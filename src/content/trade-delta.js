@@ -40,7 +40,7 @@
     valueMissing: 'Cote temporairement indisponible',
     noValue: 'Pas de Value publiée pour cet objet',
     totalLabel: 'Value Rolimon’s :',
-    ruLabel: 'Value RoUtility :',
+    totalsLabel: 'Values :',
     ruNote: '\nRoUtility : un objet sans value RoUtility compte à sa value Rolimon’s.',
     totalOk: 'Total selon les cotes Rolimon’s, Robux inclus',
     totalMissing: 'Total Value temporairement indisponible',
@@ -129,7 +129,7 @@
     valueMissing: 'Value temporarily unavailable',
     noValue: 'No published value for this item',
     totalLabel: 'Rolimon’s Value:',
-    ruLabel: 'RoUtility Value:',
+    totalsLabel: 'Values:',
     ruNote: '\nRoUtility: an item RoUtility doesn’t value counts at its Rolimon’s value.',
     totalOk: 'Total using Rolimon’s values, including Robux',
     totalMissing: 'Total Value temporarily unavailable',
@@ -641,7 +641,7 @@
   // La Value a sa petite ligne sous le RAP, alignée sur l'icône Robux de Roblox.
   // Si une carte de hauteur fixe la coupe, elle passe sur la vignette.
   const CHIP_CSS = `
-    :host{display:block;clear:both;width:max-content;max-width:100%;margin:-2px 0 0;line-height:1;color:inherit}
+    :host{display:flex;flex-wrap:wrap;align-items:center;column-gap:6px;clear:both;width:max-content;max-width:100%;margin:-2px 0 0;line-height:1;color:inherit}
     :host([data-below]) .v{padding:0;gap:4px;line-height:1.1;background:none;border:0;box-shadow:none}
     :host([data-inline]){display:inline-flex;vertical-align:middle;clear:none;width:auto;flex:none;margin:0 0 0 .75em}
     :host([data-inline]) .v{padding:0;gap:4px;line-height:inherit;background:none;border:0;box-shadow:none}
@@ -664,18 +664,18 @@
     .go:hover,.go:focus-visible{opacity:1;background:rgba(125,185,255,.22);outline:none}
     .go svg{width:.8em;height:.8em;display:block}
     .v .d{margin-left:.1em}
-    .ru{display:none;align-items:center;gap:5px;width:max-content;max-width:100%;margin-top:3px;padding:2px 8px 2px 6px;border-radius:999px;
+    .ru{display:none;align-items:center;gap:5px;width:max-content;max-width:100%;margin:0;padding:2px 8px 2px 6px;border-radius:999px;
       font-family:var(--rn-font-family,inherit);font-size:var(--rn-font-size,inherit);font-weight:var(--rn-font-weight,inherit);
       line-height:var(--rn-line-height,normal);white-space:nowrap;color:var(--rn-color,inherit);
       background:linear-gradient(180deg,rgba(198,97,63,.30),rgba(198,97,63,.14));border:1px solid rgba(232,140,105,.55)}
-    .ru[data-on]{display:flex}
+    .ru[data-on]{display:inline-flex}
     .ru img{display:block;width:.9em;height:.9em;flex:none}
     .ru b{font:inherit}
     .ru .d{margin-left:.35em}
     .ru{overflow:hidden}
     :host([data-below]) .ru,:host([data-inline]) .ru{padding:0;background:none;border:0}
     :host([data-over]) .ru{display:none}
-    .d[data-on][data-line]{display:flex;width:max-content;margin-top:3px}
+    .d[data-on][data-line]{display:flex;flex-basis:100%;margin-top:3px}
     :host([data-over]) .d{display:none}` + DEMAND_CSS;
   // Le petit lien vers la page Rolimon's de l'objet, au bout de sa pastille de value.
   const GO_SVG = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5H2.5v7h7V7M7 2h3v3M10 2 5.5 6.5"/></svg>';
@@ -964,20 +964,18 @@
       const demand = document.createElement('span');
       demand.className = 'd'; demand.innerHTML = DEMAND_HTML;
       dshadow.append(dstyle, demand); drow.append(dlabel, dhost);
-      const rrow = document.createElement('div');
-      rrow.dataset.rn = 'total-ru';
-      rrow.style.cssText = drow.style.cssText;
-      const rlabel = document.createElement('span'); rlabel.textContent = TEXT.ruLabel;
-      const rvalue = document.createElement('b');
-      rvalue.style.cssText = 'font:inherit;font-weight:600;white-space:nowrap;';
-      const ramount = document.createElement('span');
-      ramount.style.cssText = amount.style.cssText;
+      // Mode « les deux » : la value RoUtility au bout de la même ligne (MYd, 30 nov. : « tout en compact »).
+      const rpart = document.createElement('span');
+      rpart.style.cssText = 'display:none;align-items:center;gap:6px;';
+      const sep = document.createElement('span'); sep.textContent = '·'; sep.style.opacity = '.5';
       const ricon = document.createElement('img');
-      ricon.src = assetUrl('assets/routility-logo.png'); ricon.alt = '';
-      ricon.style.cssText = icon.style.cssText;
-      ramount.append(ricon, rvalue);
-      rrow.append(rlabel, ramount);
-      total = { node, value, amount, label, icon, drow, dlabel, dhost, demand, rrow, rlabel, rvalue };
+      ricon.src = assetUrl('assets/routility-logo.png'); ricon.alt = ''; ricon.title = 'RoUtility';
+      ricon.style.cssText = 'display:block;width:1em;height:1em;object-fit:contain;';
+      const rvalue = document.createElement('b');
+      rvalue.style.cssText = 'font:inherit;font-weight:inherit;';
+      rpart.append(sep, ricon, rvalue);
+      amount.append(rpart);
+      total = { node, value, amount, label, icon, drow, dlabel, dhost, demand, rpart, rvalue };
       totalBadges.set(side.root, total);
     }
     total.row = row;
@@ -985,8 +983,7 @@
     const sourceAmount = [...(row.querySelectorAll?.('*') || [])].reverse().find(el =>
       !el.childElementCount && /\d/.test(el.textContent || '')) || row.lastElementChild;
     for (const [source, target] of [[side.totalLabel, total.label], [sourceAmount, total.amount],
-      [side.totalLabel, total.dlabel], [sourceAmount, total.dhost],
-      [side.totalLabel, total.rlabel], [sourceAmount, total.rvalue]]) {
+      [side.totalLabel, total.dlabel], [sourceAmount, total.dhost]]) {
       if (!source) continue;
       const css = getComputedStyle(source), alt = source.style?.getPropertyValue?.('--rn-alt-fs');
       for (const property of ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'color']) {
@@ -1045,24 +1042,25 @@
       if (total.amount.title !== title) total.amount.title = title;
       total.node.style.opacity = available ? '1' : pending ? '.7' : '.8';
       let ru = analysis?.pageTotalsRu?.[index];
-      if (!available || !Number.isFinite(ru)) total.rrow.remove();
-      else {
+      const withRu = available && Number.isFinite(ru);
+      total.rpart.style.display = withRu ? 'inline-flex' : 'none';
+      const ltext = withRu ? TEXT.totalsLabel : TEXT.totalLabel;
+      if (total.label.textContent !== ltext) total.label.textContent = ltext;
+      if (withRu) {
         if (noRobux()) ru -= robuxPart(analysis, side.role);
         const rtext = number.format(ru);
         if (total.rvalue.textContent !== rtext) total.rvalue.textContent = rtext;
-        if (total.rrow.previousElementSibling !== total.node) total.node.after(total.rrow);
       }
       // Pas de table de demande (option Neuronal coupée, réseau injoignable) : pas de ligne.
       const avg = analysis?.pageDemand ? analysis.pageDemand[index] : undefined;
       if (avg === undefined) total.drow.remove();
       else {
         paintDemand(total.demand, avg, avg == null ? TEXT.demandAverageNone : TEXT.demandAverage);
-        const above = total.rrow.isConnected ? total.rrow : total.node;
-        if (total.drow.previousElementSibling !== above) above.after(total.drow);
+        if (total.drow.previousElementSibling !== total.node) total.node.after(total.drow);
       }
     }
     for (const [root, total] of totalBadges) if (!keep.has(root)) {
-      total.node.remove(); total.drow.remove(); total.rrow.remove(); totalBadges.delete(root);
+      total.node.remove(); total.drow.remove(); totalBadges.delete(root);
     }
   }
 

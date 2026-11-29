@@ -498,7 +498,6 @@ function sideHtml(title, side, a, incoming, { compact = false } = {}) {
   const blind = side.itemCount > 0 && side.unknownCount === side.itemCount && !side.robux;
   const sub = [];
   if (a.hasValues) sub.push(a.basis === 'rap' ? `Value ${fmtNum(side.value)}` : `RAP ${fmtNum(side.rap)}`);
-  if (a.showRu) sub.push(`<span class="ru-v"><img class="ru-ico" src="../assets/routility-logo.png" alt="RoUtility" title="RoUtility">${fmtNum(side.ru)}</span>`);
   if (side.robux > 0) {
     const net = incoming && side.robuxNet !== side.robux;
     sub.push(`<span class="tc-rbx"${net ? ` title="${escapeHtml(t('net de 30 %'))}"` : ''}>R$ ${fmtNum(net ? side.robuxNet : side.robux)}</span>`);
@@ -852,7 +851,7 @@ function zoomSideHtml(title, side, a, incoming) {
   return `<section class="z-side">
     <div class="z-side-h">
       <span>${title}</span>
-      <span class="z-tot">${blind ? 'N/A' : fmtFull(mainOf(side, a))}<small>RAP ${fmtNum(side.rap)}${a.showRu ? ` · <span class="ru-v"><img class="ru-ico" src="../assets/routility-logo.png" alt="RoUtility" title="RoUtility">${fmtNum(side.ru)}</span>` : ''}</small></span>
+      <span class="z-tot">${blind ? 'N/A' : fmtFull(mainOf(side, a))}<small>RAP ${fmtNum(side.rap)}</small></span>
     </div>
     ${side.items.map(i => detailRow(i, true)).join('') || `<div class="z-empty">N/A</div>`}
     ${rbx}

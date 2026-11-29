@@ -194,7 +194,7 @@ export const cachedCards = () => [...memDetails.values()].map(r => r.card).filte
 /** Ce dont depend l'analyse d'un trade : la table des cotes et deux reglages. */
 const analysisSig = (cat, settings) =>
   [cat?.ts || 0, cat?.ratio || 0, settings?.valueBasis || 'value', settings?.robuxTax !== false,
-    settings?.valueSource || 'rolimons', cat?.ruTs || 0, 2].join('|');   // 2 : RoUtility égale à Rolimon's n'est plus comptée (29 nov.)
+    settings?.valueSource || 'rolimons', cat?.ruTs || 0, 3].join('|');   // 3 : RoUtility de retour dès qu'il cote un objet, même au prix de Rolimon's (30 nov.)
 
 /** Fiche complete a partir d'un detail deja recupere (aucun appel superflu). */
 export async function makeCard(detail, kind, myId, cat, settings, prev = null) {

@@ -16,6 +16,14 @@ const item = (fr, en) => ({ fr, en });
 
 export const RELEASES = [
   {
+    version: '2.18.9',
+    title: item('RoUtility de retour, plus compact', 'RoUtility back, more compact'),
+    items: [
+      item("Values RoUtility : l'écart RoUtility revient sur les trades terminés et partout où RoUtility cote un objet, même au prix de Rolimon's. Plus compact : sur la page d'un trade, la value RoUtility se met sur la ligne de celle de Rolimon's (sous chaque objet, et une seule ligne « Values » par côté) ; dans le popup, une seule fois par trade.",
+        "RoUtility values: the RoUtility difference is back on completed trades and wherever RoUtility values an item, even at Rolimon's price. More compact: on a trade page the RoUtility value sits on the Rolimon's line (under each item, and a single “Values” line per side); in the popup, once per trade.")
+    ]
+  },
+  {
     version: '2.18.8',
     title: item('Trade ads : un seul endroit', 'Trade ads: one place'),
     items: [

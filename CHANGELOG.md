@@ -3,6 +3,11 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.18.9 : RoUtility de retour, plus compact
+
+- **Values RoUtility** : l'écart RoUtility revient sur les trades terminés (et partout) dès que RoUtility cote un objet du trade, même au prix de Rolimon's (la 2.18.4 le cachait alors). Les fiches déjà calculées sont refaites.
+- **Plus compact** : sur la page d'un trade, la value RoUtility se met sur la ligne de celle de Rolimon's, sous chaque objet (à la ligne seulement s'il manque la place), et les totaux tiennent en une ligne « Values : Rolimon's · RoUtility ». Dans le popup, RoUtility n'apparaît plus qu'une fois par trade (l'écart), plus dans les totaux de chaque côté.
+
 ## v2.18.8 : Trade ads, un seul endroit
 
 - **Trade ads** : le choix Arrêté / Ici / Sur le serveur est aussi en haut de la vue serveur (Ici reprend la main, Arrêté reprend puis coupe), il n'y a plus de bouton « Reprendre ici » à part. Les réglages passent derrière une petite roue en haut de l'onglet : les sites en puces, le rythme et la durée sur le serveur, en trois lignes.

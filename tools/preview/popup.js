@@ -30,6 +30,11 @@ const cat = {
   ratio: 1.6, changes: {}, ready: true, ts: Date.now(), stale: false
 };
 
+// `?ru=1` : le mode « les deux » (value RoUtility à côté), un item sur deux coté autrement par RoUtility.
+const RU = new URLSearchParams(location.search).has('ru');
+if (RU) Object.assign(cat, roli.applyRoutility(cat, Object.fromEntries(Object.keys(cat.assets).map((id, n) =>
+  [id, Math.round((cat.assets[id][roli.VALUE] || 1000) * (n % 2 ? 1 : 1.08))])), 'both'));
+
 // Une revision de cote recente, pour voir la pastille 🔁.
 cat.changes['a:1029025'] = { from: 340000, to: 400000, pct: 17.6, at: Date.now() - 3600e3 };
 
