@@ -136,6 +136,12 @@ your browser: RoNote never asks for, stores or types a password, and reads no co
 is sent is the ad itself and your Roblox user ID: to `api.rolimons.com` (Rolimon's), and to
 `routility.io` (RoUtility) only after you allow that optional permission.
 
+**RoOp in the chat (RoNote premium).** RoOp is a contact pinned in Roblox's chat panel, local to
+RoNote: nothing you type to it goes to Roblox or to another player. Only when you send it a command
+(like `/value name`), RoNote sends that command's text to `neuronal.live` with your premium token;
+Neuronal runs the same command as on Discord and sends back its answer. Neuronal keeps a count of
+commands, not their text.
+
 **Continue on server (RoNote premium, off by default).** Only if you click *Continue on
 server* and allow the optional `cookies` permission, RoNote reads the cookies your browser
 would itself send to `api.rolimons.com` and `routility.io` (your sessions on those two sites,

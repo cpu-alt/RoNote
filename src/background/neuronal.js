@@ -126,6 +126,34 @@ export async function neuronalWatch(set = null, retried = false) {
   }
 }
 
+/**
+ * RoOp dans le chat de Roblox (29 nov.) : `text` null → les commandes (GET), sinon la commande rejouée
+ * par Neuronal (POST). Premium : Neuronal refuse sans accès, la réponse le dit (`locked`).
+ */
+export async function neuronalRoop(text = null, retried = false) {
+  const granted = await B.permissions?.contains({ origins: NEURONAL.origins }).catch(() => false);
+  if (!granted) return { off: true };
+  if (text == null) return fetchOne('roop', 0, 'roop');
+  try {
+    const res = await fetch(NEURONAL.api + 'roop', {
+      method: 'POST', credentials: 'omit',
+      headers: { 'Content-Type': 'application/json', 'X-RoNote': B.runtime.getManifest?.().version || '1', ...(await premiumHeaders()) },
+      body: JSON.stringify({ text: String(text).slice(0, 300) })
+    });
+    if (res.status === 401 || res.status === 403) {
+      const body = await res.json().catch(() => ({}));
+      if (res.status === 401 && !retried && await premiumRetry(body.error)) return neuronalRoop(text, true);
+      return { locked: body.error || 'login', subscribeUrl: body.subscribe_url || '' };
+    }
+    if (res.status === 404 || res.status === 503) return { unavailable: true };
+    if (res.status === 429) return { [(await res.json().catch(() => ({}))).error === 'busy' ? 'busy' : 'limited']: true };
+    if (!res.ok) return { error: 'HTTP ' + res.status };
+    return { data: await res.json() };
+  } catch (e) {
+    return { error: String(e?.message || e) };
+  }
+}
+
 /** Connexion, déconnexion premium : les réponses gardées (refus compris) ne valent plus. */
 export async function neuronalForget() {
   memo = {};

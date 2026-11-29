@@ -20,7 +20,7 @@ import { passesFilters } from '../common/filters.js';
 import { historyFor, thinSeries, playerFaces, partnerTimeline, partnerStats } from '../common/player.js';
 import { eachLimit, inQuietHours, newestEntries, serialQueue } from '../common/utils.js';
 import { pollStream, markSeen, directionOf } from './streams.js';
-import { neuronalPlayerTrades, neuronalLookup, neuronalProfiles, neuronalDeals, neuronalBestPrices, neuronalProjected, neuronalDemand, shareWithNeuronal, neuronalExternal, syncHelloScript, neuronalForget, neuronalWatch } from './neuronal.js';
+import { neuronalPlayerTrades, neuronalLookup, neuronalProfiles, neuronalDeals, neuronalBestPrices, neuronalProjected, neuronalDemand, shareWithNeuronal, neuronalExternal, syncHelloScript, neuronalForget, neuronalWatch, neuronalRoop } from './neuronal.js';
 import { premiumStatus, premiumConnect, premiumKey, premiumLink, premiumVerify, premiumRobloxOAuth, premiumCancel, premiumLogout, premiumShowcase, premiumGet, premiumHeaders, premiumHas, premiumTrial } from './premium.js';
 import { proofPrepare, proofShare, proofSave } from './proof.js';
 import { recordSent, sentHistory, clearSent } from './sent.js';
@@ -1767,6 +1767,9 @@ async function handleMessage(msg, sender = null) {
     // Les items surveilles, communs a Discord (filtre « RoNote ») et a l'onglet Profils.
     case 'ronote:watch':
       return neuronalWatch(msg.set || null);
+    // RoOp, contact local du chat de Roblox (content/chat.js) : la commande part vers Neuronal, jamais vers Roblox.
+    case 'ronote:roop':
+      return neuronalRoop(typeof msg.text === 'string' ? msg.text : null);
 
     // Les Deals de Rolimon's (roli-deals.js) : demandés par la vue ouverte seulement.
     case 'ronote:roli-deals': {

@@ -140,6 +140,12 @@ passe, et ne lit aucun cookie. Ce qui part, c'est l'annonce elle-même et ton id
 Roblox : vers `api.rolimons.com` (Rolimon's), et vers `routility.io` (RoUtility) seulement
 après que tu as accordé cette permission facultative.
 
+**RoOp dans le chat (RoNote premium).** RoOp est un contact épinglé dans le panneau de chat de
+Roblox, local à RoNote : rien de ce que tu lui tapes ne part vers Roblox ni vers un autre joueur.
+Seulement quand tu lui envoies une commande (comme `/value pseudo`), RoNote envoie le texte de cette
+commande à `neuronal.live` avec ton jeton premium ; Neuronal exécute la même commande que sur
+Discord et renvoie sa réponse. Neuronal compte les commandes, il n'en garde pas le texte.
+
 **Continuer sur le serveur (RoNote premium, désactivé par défaut).** Seulement si tu cliques
 *Continuer sur le serveur* et accordes la permission facultative `cookies`, RoNote lit les cookies
 que ton navigateur enverrait lui-même à `api.rolimons.com` et `routility.io` (tes sessions sur ces

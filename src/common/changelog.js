@@ -19,6 +19,10 @@ export const RELEASES = [
     version: null,
     title: item("Accessoires empilés", "Stacked accessories"),
     items: [
+      item("Chat de Roblox : le panneau est rhabillé, plus sobre et plus léger : rangées compactes, la présence en anneau autour de l'avatar (plus rien ne se chevauche), textes coupés proprement.",
+        "Roblox chat: the panel is restyled, quieter and lighter: compact rows, presence as a ring around the avatar (nothing overlaps any more), text cut cleanly."),
+      item("RoOp dans le chat (premium) : le bot de trade de Neuronal est épinglé en tête du chat ; on lui tape les mêmes commandes que sur Discord (/value, /fair, /inventory, /compare, /trades, /partners, /help…) et il répond avec les mêmes cartes. Contact local : rien ne part vers Roblox.",
+        "RoOp in the chat (premium): Neuronal's trading bot is pinned at the top of the chat; type it the same commands as on Discord (/value, /fair, /inventory, /compare, /trades, /partners, /help…) and it answers with the same cards. A local contact: nothing goes to Roblox."),
       item("Éditeur d'avatar : les accessoires s'empilent directement dans l'éditeur de Roblox (jusqu'à 10 au lieu de 3 chapeaux et 1 par type). Le panneau RoNote sous l'avatar est retiré.",
         "Avatar editor: accessories stack right in Roblox's own editor (up to 10 instead of 3 hats and 1 per type). The RoNote panel under the avatar is removed.")
     ]
