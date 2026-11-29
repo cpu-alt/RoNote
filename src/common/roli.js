@@ -257,11 +257,11 @@ export async function getCatalog(settings) {
   const basis = settings?.valueBasis || 'value';
   if (settings && settings.useRolimons === false) return emptyCatalog(ratio);
 
-  if (mem && Date.now() - mem.ts < TTL) return { ...mem.table, basis, ratio };
+  if (mem && Date.now() - mem.ts < TTL) return withSource({ ...mem.table, basis, ratio }, settings);
   // Rolimon's vient d'echouer : l'ancienne table sert jusqu'au prochain essai,
   // au lieu de relire 300 Ko et de retelecharger les deux tables a chaque passage.
   if (failed && Date.now() < failed.retryAt) {
-    return failed.table.ready ? { ...failed.table, basis, ratio } : { ...failed.table, ratio };
+    return failed.table.ready ? withSource({ ...failed.table, basis, ratio }, settings) : { ...failed.table, ratio };
   }
 
   // Au reveil du service worker, la verification et le popup demandent la
@@ -269,7 +269,7 @@ export async function getCatalog(settings) {
   if (!pending) pending = loadCatalog().finally(() => { pending = null; });
   const table = await pending;
   // Sans table, le calcul retombe sur le RAP : la base choisie n'a plus de sens.
-  return table.ready ? { ...table, basis, ratio } : { ...table, ratio };
+  return table.ready ? withSource({ ...table, basis, ratio }, settings) : { ...table, ratio };
 }
 
 async function loadCatalog() {
@@ -331,6 +331,63 @@ async function loadCatalog() {
     failed = { table, delay, retryAt: Date.now() + delay };
     return table;
   }
+}
+
+/* ------------------------- values RoUtility ---------------------------- */
+
+/*
+ *  Réglage `valueSource` (désactivé par défaut) :
+ *    'rolimons'  : Rolimon's seul ;
+ *    'routility' : la value RoUtility remplace celle de Rolimon's quand RoUtility la cote ;
+ *    'fill'      : Rolimon's d'abord, RoUtility seulement pour les objets que Rolimon's ne cote pas.
+ *  RoUtility publie { values: { assetId: value } } (CORS ouvert). Les visages
+ *  en bundle sont retrouvés par leur ancien asset (le pont faceOf).
+ *  Noms, RAP, projected, demande : restent ceux de Rolimon's.
+ */
+const RU_URL = 'https://routility.io/api/public/values';
+const RU_KEY = 'routility';
+let ruMem = null;        // { ts, values }
+let ruPending = null;
+let ruOverlay = null;    // { key, table } : la table recalculée une fois par rafraîchissement
+
+async function loadRoutility() {
+  const now = Date.now();
+  if (!ruMem) ruMem = (await B.storage.local.get(RU_KEY))[RU_KEY] || null;
+  if (ruMem && now - ruMem.ts < TTL) return ruMem;
+  try {
+    const values = (await fetchJson(RU_URL))?.values;
+    if (!values || typeof values !== 'object' || !Object.keys(values).length) throw new Error('réponse vide');
+    ruMem = { ts: now, values };
+    await B.storage.local.set({ [RU_KEY]: ruMem });
+  } catch (e) {
+    console.debug('[RoNote] RoUtility indisponible:', e?.message || e);
+    // On garde l'ancienne table, et on ne réessaie pas avant 5 min.
+    ruMem = { ts: now - TTL + RETRY_MIN, values: ruMem?.values || {} };
+  }
+  return ruMem;
+}
+
+/** Fonction pure : la table Rolimon's avec les values RoUtility appliquées selon `mode`. */
+export function applyRoutility(table, values, mode) {
+  const pick = (entry, assetId) => {
+    const v = num(values?.[assetId]);
+    if (!v || (mode === 'fill' && entry[VALUE])) return entry;
+    const e = entry.slice(); e[VALUE] = v; return e;
+  };
+  const assets = {}, bundles = {};
+  for (const [id, e] of Object.entries(table.assets || {})) assets[id] = pick(e, id);
+  for (const [id, e] of Object.entries(table.bundles || {})) bundles[id] = pick(e, table.faceOf?.[id] || id);
+  return { ...table, assets, bundles };
+}
+
+async function withSource(table, settings) {
+  const mode = settings?.valueSource;
+  if (!table.ready || (mode !== 'routility' && mode !== 'fill')) return table;
+  if (!ruPending) ruPending = loadRoutility().finally(() => { ruPending = null; });
+  const ru = await ruPending;
+  const key = `${mode}|${table.ts}|${ru.ts}`;
+  if (ruOverlay?.key !== key) ruOverlay = { key, table: applyRoutility(table, ru.values, mode) };
+  return { ...ruOverlay.table, basis: table.basis, ratio: table.ratio };
 }
 
 export const BASIS_SHORT = { value: 'Value', rap: 'RAP', prudent: 'Prudent' };

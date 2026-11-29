@@ -232,6 +232,12 @@
       <p class="lead">D'où viennent les cotes et comment les trades sont comptés.</p>
       <label class="row switch"><input type="checkbox" id="useRolimons">
         <span><b>Utiliser les cotes Rolimon's</b><small>Cotes de la communauté et détection des objets « projected ». Rafraîchies toutes les 15 min.</small></span></label>
+      <label class="row" data-needs="useRolimons" data-keys="routility source cote value"><span><b>Values RoUtility</b><small>Prendre aussi les cotes de routility.io. Noms, RAP et projected restent ceux de Rolimon's.</small></span>
+        <select id="valueSource">
+          <option value="rolimons">Non : Rolimon's seul</option>
+          <option value="fill">Compléter : RoUtility pour les objets sans value Rolimon's</option>
+          <option value="routility">Remplacer : la value RoUtility quand elle existe</option>
+        </select></label>
       <label class="row" data-needs="useRolimons"><span><b>Base de calcul</b><small>La value est la cote sur laquelle se font les trades. Le RAP ne reflète que l'historique des ventes, et se gonfle facilement.</small></span>
         <select id="valueBasis">
           <option value="value">Value Rolimon's (recommandé)</option>

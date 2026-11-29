@@ -54,6 +54,7 @@ Par défaut, RoNote ne contacte que deux domaines, tous deux déclarés dans son
 | Domaine | Pourquoi | Ce qui est envoyé |
 |---|---|---|
 | `*.roblox.com` | Lire tes trades, les objets, les vignettes, les profils, et le meilleur prix de revente des items de ta Watchlist | Rien d'autre que la requête elle-même, avec la session Roblox déjà présente dans ton navigateur |
+| `routility.io` | Seulement si tu actives **Values RoUtility** dans les réglages : télécharger sa table publique de cotes | **Rien sur toi** : la même table publique pour tout le monde |
 | `*.rolimons.com` | Télécharger la table publique des valeurs d'objets et, quand tu ouvres un objet, son historique public (aussi sur ta propre page joueur Rolimon's, pour le profit affiché sous chaque item). Quand tu ouvres la vue Rolimon's du popup, sa page Deals publique et l'activité des deals. Avec le suivi du portefeuille, lire ton profil Rolimon's public. Quand tu ouvres la fiche d'un joueur ou son profil Roblox, lire le sien | Pour la table et les historiques, **rien te concernant** : les mêmes pages publiques pour tous. Pour le suivi du portefeuille, ton **identifiant Roblox**, déjà public, pour trouver ton profil. Pour la fiche d'un joueur, **son** identifiant Roblox, public lui aussi |
 
 Rolimon's est **désactivable** dans les réglages. Sans lui, RoNote se rabat sur le
@@ -204,6 +205,7 @@ quel compte Roblox a utilisé quelle clé. L'accès se ferme tout seul à la fin
 | `declarativeNetRequestWithHostAccess` | Corriger les en-têtes `Origin` et `Referer` des requêtes de RoNote vers Roblox, que Roblox rejetterait sinon. S'applique **uniquement aux requêtes émises par l'extension** (hors onglet), jamais à ta navigation |
 | `*.roblox.com` | Le site dont RoNote lit les trades |
 | `*.rolimons.com` | La table publique des valeurs, les historiques publics des objets, le profil Rolimon's public des joueurs dont tu ouvres la fiche et, avec le suivi du portefeuille, le tien |
+| `routility.io` | Avec les values RoUtility activées, sa table publique de cotes |
 | `routility.io` (optionnelle) | Demandée seulement si tu coches RoUtility dans les trade ads automatiques : vérifie que tu y es connecté et publie ton annonce, avec la session que tu as ouverte toi-même |
 | `cookies` (optionnelle) | Demandée seulement au clic sur *Continuer sur le serveur* (Trade ads automatiques) : lit tes cookies de session Rolimon's et RoUtility (ceux que le navigateur envoie à leurs API d'annonces) pour les confier, chiffrés, au serveur Neuronal. Jamais un cookie Roblox |
 | `neuronal.live` (optionnelle) | Demandée seulement si tu actives les Fiches Neuronal ou la contribution : ce que le réseau sait d'un joueur ou d'un objet dont tu ouvres la fiche ; avec la contribution, la présence de ton compte et tes trades terminés |

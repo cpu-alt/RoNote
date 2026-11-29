@@ -1,5 +1,6 @@
 // Reevaluation des objets possedes : module pur, aucun reseau.
 // Usage : node tools/test-revalue.mjs
+import { applyRoutility } from '../src/common/roli.js';
 import { holdingsOf, detectRevaluations, newestRevision } from '../src/common/revalue.js';
 
 let passed = 0, failed = 0;

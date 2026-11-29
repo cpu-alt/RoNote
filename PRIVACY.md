@@ -54,6 +54,7 @@ By default, RoNote contacts exactly two domains, both declared in its manifest:
 |---|---|---|
 | `*.roblox.com` | Read your trades, items, thumbnails and profiles, and the lowest resale price of the items in your Watchlist | Nothing beyond the request itself, using the Roblox session already present in your browser |
 | `*.rolimons.com` | Download the public item value table and, when you open an item, its public price history (also on your own Rolimon's player page, for the profit shown under each item). When you open the Rolimon's view of the popup, its public Deals page and deal activity. With portfolio tracking on, read your public Rolimon's profile. When you open a player's card or their Roblox profile, read theirs | For the value table and item histories, **nothing about you** : the same public pages for every user. For portfolio tracking, your **Roblox user ID**, which is already public, to look up your profile. For a player's card, **their** Roblox user ID, public as well |
+| `routility.io` | Only if you turn on **RoUtility values** in the settings: download its public item value table | **Nothing about you**: the same public table for every user |
 
 Rolimon's can be **turned off** in the settings. Without it, RoNote falls back to the
 RAP reported by Roblox and contacts nothing but Roblox.
@@ -197,6 +198,7 @@ The access closes on its own when the trial ends.
 | All sites (optional) | Only if you click *Allow screenshots* (Settings › Appearance › Proof mode): lets *Share proof* take its screenshot without a click on RoNote's icon first. Used for nothing else; you can withdraw it in the browser's extension settings |
 | `declarativeNetRequestWithHostAccess` | Fix the `Origin` and `Referer` headers on RoNote's own requests to Roblox, which Roblox would otherwise reject. Applies **only to requests issued by the extension** (outside any tab), never to your browsing |
 | `*.roblox.com` | The site whose trades RoNote reads |
+| `routility.io` | With RoUtility values on, its public value table |
 | `*.rolimons.com` | The public value table, public item histories, the public Rolimon's profile of players whose card you open and, with portfolio tracking, yours |
 | `routility.io` (optional) | Only requested if you tick RoUtility in Automatic trade ads: checks that you are signed in there and posts your ad, with the session you opened yourself |
 | `cookies` (optional) | Only requested when you click *Continue on server* in Automatic trade ads: reads your Rolimon's and RoUtility session cookies (the ones the browser sends to their trade-ad APIs) to hand them to the Neuronal server, encrypted. Never a Roblox cookie |
