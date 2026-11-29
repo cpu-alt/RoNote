@@ -436,8 +436,8 @@
      La demande passe alors en petite pastille sur la vignette, en bas à droite (le numéro de série de
      Roblox est en bas à gauche) : elle ne se coupe plus jamais et ne pousse rien. */
   const CHIP_DEMAND_CSS = DEMAND_CSS + `
-    .d[data-on]{padding:2px 6px 2px 5px;border-radius:999px;font:600 11px/14px "Builder Sans",Arial,sans-serif;color:#f4f5f7;
-      background:rgba(12,16,34,.82);border:1px solid rgba(255,255,255,.18);box-shadow:0 2px 8px rgba(0,0,0,.4)}`;
+    .d[data-on]{gap:3px;padding:2px 8px 2px 6px;border-radius:999px;font:700 11px/14px "Builder Sans",Arial,sans-serif;color:#f4f5f7;white-space:nowrap;
+      background:linear-gradient(180deg,#2b2350,#1b1636);border:1px solid rgba(190,170,255,.35);box-shadow:0 3px 10px rgba(0,0,0,.45)}`;
   function showDemandChip(badge, card, demand) {
     if (!demand || sideBySide(card)) { dropDemandChip(badge); return false; }
     if (!badge.dchip?.box?.isConnected || badge.dchip.box.parentElement !== card) {
@@ -446,16 +446,13 @@
       const style = document.createElement('style'); style.textContent = CHIP_DEMAND_CSS;
       const el = document.createElement('span'); el.className = 'd'; el.innerHTML = DEMAND_HTML;
       root.append(style, el);
-      corner.style.pointerEvents = 'auto';
+      // Un onglet à cheval sur le bord haut de la vignette, au centre : les coins restent aux repères
+      // (projected, rare, Lucky Cat) et le bas au numéro de série de Roblox.
+      Object.assign(corner.style, { pointerEvents: 'auto', top: '-9px', left: '50%', right: 'auto', transform: 'translateX(-50%)', zIndex: '4' });
       badge.dchip = { box, corner, el };
     }
     const key = JSON.stringify(demand);
     if (badge.dchip.key !== key) { badge.dchip.key = key; paintDemand(badge.dchip.el, demand.na ? null : demand.score, demandTitle(demand)); }
-    // En haut de la vignette, du côté des repères rare / Lucky Cat, et juste sous eux s'ils sont là :
-    // le bas est à Roblox (numéro de série), l'autre coin au badge projected.
-    // (le contenu des repères est dans une ombre fermée : on prend leur hauteur connue, 22 px, plus 4 d'air)
-    const top = badge.marks?.isConnected ? '33px' : '7px';
-    if (badge.dchip.corner.style.top !== top) badge.dchip.corner.style.top = top;
     return true;
   }
   function dropDemandChip(badge) {
@@ -883,29 +880,6 @@
     if (c.title == null) c.el.removeAttribute('title');
     badge.clamped = null;
   }
-  /* Mode « les deux » : la ligne RoUtility allonge le bas de la carte. Celle de Roblox a une hauteur
-     fixe : sans place, la ligne passerait sous les totaux. On agrandit la boîte qu'elle dépasse,
-     comme pour la demande (fitDemand), et on rend la marge dès que la ligne disparaît. */
-  function fitLines(badge, card) {
-    if (!badge.ruOn || badge.mode === 'overlay') {
-      if (badge.linesGrown) { restoreMargin(badge); badge.linesGrown = false; }
-      return;
-    }
-    if (badge.demand.dataset.on !== undefined) return;     // fitDemand s'en occupe déjà
-    restoreMargin(badge);
-    const bottom = badge.node.getBoundingClientRect?.().bottom;
-    if (!bottom) return;
-    let box = card;
-    for (let k = 0; k < 5 && box.parentElement && box.parentElement.getBoundingClientRect().bottom < bottom - 1; k++) box = box.parentElement;
-    let need = bottom - box.getBoundingClientRect().bottom;
-    const next = box.nextElementSibling?.getBoundingClientRect?.();
-    if (next && next.top > box.getBoundingClientRect().top) need = Math.max(need, bottom - next.top);
-    if (need > 0 && need < 64) {
-      badge.savedMargin = box.style.marginBottom; badge.marginCard = box;
-      box.style.marginBottom = `${(parseFloat(getComputedStyle(box).marginBottom) || 0) + need + 4}px`;
-      badge.linesGrown = true;
-    }
-  }
   function restoreMargin(badge) {
     if (!badge.marginCard) return;
     badge.marginCard.style.marginBottom = badge.savedMargin;
@@ -1120,7 +1094,6 @@
         showMarks(badge, card, matched && !!info.rare, !!globalThis.RoNoteMarks?.isLucky(lucky,
           { uaid: matched ? info.matchedUaid : null, assetId: item.assetId || info?.assetId, serial: serialOf(card) }));
         if (chipped) showDemandChip(badge, card, demandHere);
-        fitLines(badge, card);
       }
     }
     for (const [card, badge] of badges) if (!keep.has(card)) { dropBadge(badge); badges.delete(card); }
@@ -2399,7 +2372,23 @@
     return TEXT.insufficient;
   }
 
+  /* Roblox fige la rangée d'objets (ul.item-cards : 240 px, overflow:hidden) : la ligne RoUtility y
+     était coupée. En mode « les deux », la rangée et ses cartes prennent la hauteur de leur contenu. */
+  function layoutRu(on) {
+    let st = document.querySelector('style[data-rn="ru-layout"]');
+    if (!on && !st) return;
+    if (!st) {
+      st = document.createElement('style'); st.dataset.rn = 'ru-layout';
+      const o = 'html[data-rn-ru] .trade-list-detail-offer';
+      st.textContent = `${o} .item-cards{height:auto!important;overflow:visible!important}
+        ${o} .item-cards>li,${o} .item-cards .item-card,${o} .item-card-container{height:auto!important;vertical-align:top}
+        ${o} .item-cards .item-card-container{padding-bottom:8px}`;
+      (document.head || document.documentElement).append(st);
+    }
+    if (document.documentElement.hasAttribute?.('data-rn-ru') !== on) document.documentElement.toggleAttribute?.('data-rn-ru', on);
+  }
   function render(a, pending = false) {
+    layoutRu(!!a?.showRu);
     shownAnalysis = a;
     learnProjected(a);
     if (shownPage) { renderItems(shownPage, a, pending); renderTotals(shownPage, a, pending); }
