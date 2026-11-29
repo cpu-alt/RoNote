@@ -3,6 +3,11 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.18.6 : Trade ads refaits
+
+- **Trade ads** : un seul choix d'envoi en haut (Arrêté, Ici, Sur le serveur) remplace l'interrupteur et la carte « Pendant que tu dors » ; l'en-tête montre le prochain envoi de chaque site avec sa barre et son compteur du jour ; l'éditeur de l'annonce et les réglages (sites, rythme, durée sur le serveur) se replient et restent ouverts d'un clic à l'autre ; une lune marque dans le journal ce que le serveur a publié.
+- **Rythme malin** : RoUtility toutes les 24 min. Sa limite est de 60 annonces par 24 h : à une toutes les 15 min, tout bloquait 9 h par jour.
+
 ## v2.18.5 : Trade ads sur le serveur, accessoires empilés
 
 - **Trade ads sur le serveur** : l'annonce part dès « Continuer sur le serveur » (le bouton montre le chargement, un seul clic compte). Pendant le relais, l'onglet devient une vue à part en lecture seule : prochain envoi par site avec sa barre, compteur du jour sur la limite, annonce en ligne, journal ; seul « Reprendre ici » rend la main. Le serveur relit l'inventaire chaque heure (plus d'items déjà tradés dans les tirages). Mode malin : Rolimon's toutes les 26 min 11 s, les 55 annonces du jour.

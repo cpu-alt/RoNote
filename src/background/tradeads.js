@@ -58,7 +58,7 @@ export const SITES = {
     oauth: 'https://routility.io/api/auth/roblox?next=%2Ftrade-ads%2Fcreate',   // « Sign in with Roblox » du site
     done: (u) => u.hostname === 'routility.io' && !u.pathname.startsWith('/api/'),
     origin: 'https://routility.io/*',   // permission facultative, demandée depuis le popup
-    cooldown: 15, daily: 0,
+    cooldown: 15, daily: 60,          // 60 par 24 h glissantes (`daily_limit` de /api/ads/mine, vu le 30 nov.) : malin = 24 min
     async status() {
       const res = await fetch('https://routility.io/api/auth/me', { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(6000) });
       const d = res.status === 200 ? await res.json().catch(() => null) : null;

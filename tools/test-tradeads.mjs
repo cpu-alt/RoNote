@@ -86,7 +86,7 @@ console.log('\nEnvoi : format de chaque site');
   calls = [];
   const again = await ta.runTradeAds({ me: 42, now: 1e12 + 10 * MIN, force: true });
   check('« Publier maintenant » respecte les 15 min du site', calls.length === 0 && !Object.keys(again.results).length);
-  await ta.runTradeAds({ me: 42, now: 1e12 + 20 * MIN });
+  await ta.runTradeAds({ me: 42, now: 1e12 + 24 * MIN });
   check('intervalle 15 min passé (20 min) → nouvel envoi', calls.filter(c => c.method === 'POST').length === 2);
 }
 
@@ -171,7 +171,7 @@ console.log('Mode malin');
   reset();
   check('par défaut : malin', ta.DEFAULTS.interval === 0 && ta.sanitize({ interval: 0 }).interval === 0);
   check("Rolimon's : une toutes les 26 min 11 s (55 / 24 h, jamais plus)", Math.abs(ta.smartGap(ta.SITES.rolimons) * 60 - 1571) < 1 && 24 * 60 / ta.smartGap(ta.SITES.rolimons) <= 55);
-  check('RoUtility : le délai du site', ta.smartGap(ta.SITES.routility) === 15);
+  check('RoUtility : une toutes les 24 min (60 / 24 h, sa limite)', ta.smartGap(ta.SITES.routility) === 24);
   await ta.saveTradeAds({ on: true, offer: [1], tags: ['any'], sites: { rolimons: true, routility: true } });
   check('alarme chaque minute', alarms.get(ta.ALARM)?.periodInMinutes === 1);
   routes[ROLI] = [201, {}]; routes[RU] = [201, {}];
@@ -181,8 +181,8 @@ console.log('Mode malin');
   check('RoUtility plein (5) : la plus ancienne supprimée avant la nouvelle',
     calls.some(c => c.method === 'DELETE' && c.url.endsWith('/ad1')) && calls.findIndex(c => c.method === 'DELETE') < calls.findIndex(c => c.url === RU && c.method === 'POST'));
   calls = [];
-  await ta.runTradeAds({ me: 42, now: 1e12 + 20 * MIN });
-  check("20 min : RoUtility repart, Rolimon's attend", calls.some(c => c.url === RU && c.method === 'POST') && !calls.some(c => c.url === ROLI));
+  await ta.runTradeAds({ me: 42, now: 1e12 + 24 * MIN });
+  check("24 min : RoUtility repart, Rolimon's attend", calls.some(c => c.url === RU && c.method === 'POST') && !calls.some(c => c.url === ROLI));
   calls = [];
   await ta.runTradeAds({ me: 42, now: 1e12 + 27 * MIN });
   check("27 min : Rolimon's repart", calls.some(c => c.url === ROLI));

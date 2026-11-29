@@ -16,6 +16,16 @@ const item = (fr, en) => ({ fr, en });
 
 export const RELEASES = [
   {
+    version: '2.18.6',
+    title: item('Trade ads refaits', 'Trade ads redone'),
+    items: [
+      item("Trade ads : un seul choix d'envoi en haut (Arrêté, Ici, Sur le serveur) à la place de l'interrupteur et de la carte « Pendant que tu dors », le prochain envoi de chaque site avec sa barre, l'éditeur de l'annonce et les réglages repliés (ils restent ouverts d'un clic à l'autre), une lune dans le journal pour ce que le serveur a publié.",
+        "Trade ads: one sending choice at the top (Off, Here, On the server) instead of the switch and the “While you sleep” card, each site's next post with its bar, the ad editor and settings folded away (they stay open between clicks), a moon in the log for what the server posted."),
+      item("Rythme malin : RoUtility toutes les 24 min (sa limite est de 60 annonces par jour : à 15 min, tout bloquait 9 h).",
+        "Smart pace: RoUtility every 24 min (its limit is 60 ads a day: at 15 min everything was blocked for 9 h).")
+    ]
+  },
+  {
     version: '2.18.5',
     title: item("Trade ads sur le serveur, accessoires empilés", "Trade ads on the server, stacked accessories"),
     items: [

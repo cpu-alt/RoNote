@@ -2163,6 +2163,27 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .ta-next-bar > i { display: block; height: 100%; background: #8fb0ff; border-radius: 2px; transition: width .4s; }
 span.ta-slot { cursor: default; }
 .ta-btn.busy { cursor: progress; opacity: 1; gap: 8px; }
+/* Le choix d'envoi : trois segments, celui du serveur en bleu nuit */
+.ta-mode { margin-top: 10px; }
+.ta-mode button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.ta-mode button .ic { width: 13px; height: 13px; }
+.ta-mode button[data-ta-mode="here"][aria-checked="true"] { color: var(--win); }
+.ta-mode button[data-ta-mode="server"][aria-checked="true"] { color: #8fb0ff; }
+.ta-mode button.busy { cursor: progress; }
+.ta-head .ta-btn.ghost { padding: 5px 10px; font-size: 11.5px; }
+.ta-next.idle .ta-next-t { font-weight: 500; }
+.ta-next-s { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--dim); }
+.ta-card-h { display: flex; align-items: baseline; justify-content: space-between; }
+.ta-card-h small { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.ta-card-h small .ic { width: 11px; height: 11px; }
+.ta-edit { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; }
+.ta-edit .ic { width: 12px; height: 12px; transform: rotate(-90deg); transition: transform .15s; }
+.ta-edit[aria-expanded="true"] .ic { transform: none; }
+.ta-editor { display: grid; gap: 10px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+.ta-sub { margin: 10px 0 6px; font-size: 9.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--faint); }
+.ta-sub:first-of-type { margin-top: 4px; }
+.ta-srv { display: inline-grid; color: #8fb0ff; }
+.ta-srv .ic { width: 11px; height: 11px; }
 .ta-spin { width: 13px; height: 13px; flex: none; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .ta-spin { animation-duration: 2s; } }
 .ta-btn.wide { justify-content: center; margin-top: 8px; padding: 8px; }
@@ -2192,7 +2213,7 @@ span.ta-slot { cursor: default; }
 
 /* cartes numérotées */
 .ta-card { display: grid; gap: 9px; padding: 11px 12px; content-visibility: visible; }
-.ta-card > h3 { margin: 0; font-size: 9.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--faint); }
+.ta-card > h3, .ta-card-h > h3 { margin: 0; font-size: 9.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--faint); }
 .ta-card > h3 > i { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--surface-3); color: var(--dim); font-size: 10.5px; font-style: normal; }
 .ta-why { margin: 0; color: var(--faint); font-size: 10.5px; line-height: 1.4; }
 .ta-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--even); flex: none; }
