@@ -442,15 +442,17 @@
     if (!demand || sideBySide(card)) { dropDemandChip(badge); return false; }
     if (!badge.dchip?.box?.isConnected || badge.dchip.box.parentElement !== card) {
       dropDemandChip(badge);
-      const { box, corner, root } = cornerBox(card, 'item-demand', marksCorner(), false);
+      const { box, corner, root } = cornerBox(card, 'item-demand', 'right', false);
       const style = document.createElement('style'); style.textContent = CHIP_DEMAND_CSS;
       const el = document.createElement('span'); el.className = 'd'; el.innerHTML = DEMAND_HTML;
       root.append(style, el);
-      // Un onglet à cheval sur le bord haut de la vignette, au centre : les coins restent aux repères
-      // (projected, rare, Lucky Cat) et le bas au numéro de série de Roblox.
-      Object.assign(corner.style, { pointerEvents: 'auto', top: '-9px', left: '50%', right: 'auto', transform: 'translateX(-50%)', zIndex: '4' });
+      // Un onglet à cheval sur le bord haut de la vignette, dans le coin droit ; le bas reste au numéro de série.
+      Object.assign(corner.style, { pointerEvents: 'auto', top: '-9px', left: 'auto', right: '6px', zIndex: '4' });
       badge.dchip = { box, corner, el };
     }
+    // Les repères rare / Lucky Cat occupent ce coin : l'onglet se décale à leur gauche.
+    const right = badge.marks?.isConnected && marksCorner() === 'right' ? '34px' : '6px';
+    if (badge.dchip.corner.style.right !== right) badge.dchip.corner.style.right = right;
     const key = JSON.stringify(demand);
     if (badge.dchip.key !== key) { badge.dchip.key = key; paintDemand(badge.dchip.el, demand.na ? null : demand.score, demandTitle(demand)); }
     return true;
