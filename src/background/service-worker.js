@@ -508,8 +508,8 @@ async function stepCompleted(ctx) {
 
 /* ============================ portefeuille ============================= */
 
-const PORTFOLIO_TTL = 10 * 60 * 1000;   // profil + inventaire : 2 appels a Rolimon's
-const HISTORY_TTL = 30 * 60 * 1000;     // la serie Rolimon's ne bouge qu'une fois par jour
+const PORTFOLIO_TTL = 30 * 60 * 1000;   // profil + inventaire : 2 appels a Rolimon's, qui ne rescanne pas plus vite
+const HISTORY_TTL = 3 * 60 * 60 * 1000; // la serie Rolimon's ne bouge qu'une fois par jour (page HTML)
 const ITEM_HISTORY_TTL = 6 * 60 * 60 * 1000;   // historique d'un objet (page de 1,7 Mo)
 const ITEM_HISTORY_CAP = 20;                   // objets dont l'historique reste en cache
 const PLAYER_TTL = 30 * 60 * 1000;             // profil d'un joueur ouvert depuis sa fiche
@@ -908,11 +908,11 @@ async function tick(reason = 'manual') {
 
 /**
  * Le Lucky Cat de Rolimon's change d'exemplaire toutes les 4 a 24 h : la page
- * est relue au plus toutes les 10 min, et le resultat range sous `luckyCat`,
+ * est relue au plus toutes les 30 min, et le resultat range sous `luckyCat`,
  * ou le popup et les pages Roblox le lisent directement. Un echec garde le
  * dernier tirage connu ; au-dela d'un jour, il ne vaut plus rien.
  */
-const LUCKY_TTL = 10 * 60 * 1000;
+const LUCKY_TTL = 30 * 60 * 1000;   // page HTML ; le chat change toutes les 4 à 24 h
 const LUCKY_MAX_AGE = 24 * 60 * 60 * 1000;
 let luckyAsking = null;
 async function refreshLuckyCat(settings) {
@@ -1348,7 +1348,7 @@ async function projectedEstimates(rawIds, best = 0) {
     const hit = memo[id];
     if (hit && now - hit.at < (hit.e === undefined ? PROJ_LOCAL_RETRY : PROJ_LOCAL_TTL)) {
       if (hit.e !== undefined) out[id] = hit.e;
-    } else if (todo.length < 6) todo.push([id, it]);    // la page redemande les autres
+    } else if (todo.length < 2) todo.push([id, it]);    // 1,7 Mo chacune : deux par appel, la page redemande les autres
   }
   if (!todo.length) return out;
   await Promise.all(todo.map(async ([id, it]) => {
@@ -1439,7 +1439,7 @@ async function handleMessage(msg, sender = null) {
         if (!ids.assetId && !ids.bundleId) return { key: i.key, known: false };
         const item = resolveItem({ ...ids, recentAveragePrice: Number(i.rap) || 0 }, cat);
         const listed = !item.noValue && !item.unknown;
-        return { key: i.key, known: true, value: listed ? item.value : null, ru: item.ru || null,
+        return { key: i.key, known: true, value: listed ? item.value : null, ru: item.ru && item.ru !== item.value ? item.ru : null,
           projected: !!item.projected, rare: !!item.rare, noValue: !!item.noValue, legacyAssetId: item.legacyAssetId || 0 };
       });
       return { items, ready: !!cat.ready };
@@ -1462,7 +1462,7 @@ async function handleMessage(msg, sender = null) {
       const roliUrl = item.bundleId ? `https://www.rolimons.com/bundle/${item.bundleId}`
         : roliId ? `https://www.rolimons.com/item/${roliId}` : '';
       return { known: true, ready: !!cat.ready, roliId, roliUrl,
-        value: item.noValue ? null : item.value, rap: item.rap || 0, ru: item.ru || 0,
+        value: item.noValue ? null : item.value, rap: item.rap || 0, ru: item.ru && item.ru !== item.value ? item.ru : 0,
         demand: item.demand, trend: item.trend, projected: item.projected, rare: item.rare };
     }
     // Chercher un objet du catalogue Rolimon's (objectif du Portefeuille) :

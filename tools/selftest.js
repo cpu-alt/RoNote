@@ -533,7 +533,7 @@ try {
     };
     try {
       await Promise.all(Array.from({ length: 10 }, (_, i) => apiMod.getPlayerInfo(1000 + i)));
-      check("Rolimon's : jamais plus de 3 appels en meme temps", peak, 3);
+      check("Rolimon's : jamais plus de 2 appels en meme temps", peak, 2);
 
       globalThis.fetch = async () => new Response('{}', { status: 429, headers: { 'retry-after': '30' } });
       let first = null;
@@ -543,7 +543,7 @@ try {
       check("429 : la porte de Rolimon's est fermee", apiMod.rateHolds()['rolimons.com'] > 25000, true);
       // Le plafond de cadence apprend du refus : divise par deux, jamais sous
       // son plancher. C'est ce qui evite d'y retourner au meme rythme.
-      check('429 : le plafond de cadence est divise par deux', apiMod.rateLimits()['rolimons.com'], 15);
+      check('429 : le plafond de cadence est divise par deux', apiMod.rateLimits()['rolimons.com'], 6);
       check("429 : celle de Roblox reste ouverte", apiMod.rateHolds()['roblox.com'] || 0, 0);
 
       let calls = 0;
@@ -557,7 +557,7 @@ try {
       apiMod.clearRateHolds();
     }
     check('les portes se rouvrent', apiMod.rateHolds()['rolimons.com'], 0);
-    check('le plafond de cadence repart de son maximum', apiMod.rateLimits()['rolimons.com'], 30);
+    check('le plafond de cadence repart de son maximum', apiMod.rateLimits()['rolimons.com'], 12);
   }
 
   /* --------------------- demarrage du service worker -------------------- */

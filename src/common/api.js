@@ -46,7 +46,7 @@ const ROBLOX_TABS = 'https://www.roblox.com/*';
  * vaut pour l'hote entier : la porte se ferme pour tout le monde le temps
  * demande, au lieu de laisser chaque appel suivant aller le chercher.
  */
-const MAX_INFLIGHT = { 'roblox.com': 5, "rolimons.com": 3 };
+const MAX_INFLIGHT = { 'roblox.com': 5, "rolimons.com": 2, 'www.rolimons.com': 1 };
 
 /**
  * Plafond de cadence, en requetes par minute et par hote.
@@ -57,21 +57,29 @@ const MAX_INFLIGHT = { 'roblox.com': 5, "rolimons.com": 3 };
  * large, et on apprend. Chaque 429 divise le plafond par deux, jusqu'a un
  * plancher ; apres dix minutes sans refus, il remonte d'un cran.
  */
+// 29 nov. (« Rolimon's me met temporairement ban ») : son site bannit l'IP bien avant tout 429.
+// Son API à 12/min, ses pages HTML (item 1,7 Mo, deals, Lucky Cat, profil) à 4/min, une à la fois.
 const RATE = {
-  'roblox.com':   { start: 90, min: 15 },
-  "rolimons.com": { start: 30, min: 6 }
+  'roblox.com':       { start: 90, min: 15 },
+  "rolimons.com":     { start: 12, min: 3 },
+  'www.rolimons.com': { start: 4,  min: 1 }
 };
+const ROLI_HOLD_KEY = 'rolimonsHold';   // la pause survit au sommeil du service worker
+const ROLI_BAN = 15 * 60;               // un 403 de Rolimon's = ban de l'IP : 15 min sans rien lui demander
 const RATE_RECOVER = 10 * 60 * 1000;
 
 const gates = new Map();
 
 function gateFor(url) {
   let host = 'roblox.com';
-  try { host = new URL(url).hostname.endsWith('rolimons.com') ? 'rolimons.com' : 'roblox.com'; } catch { /* url relative : Roblox */ }
+  try {
+    const h = new URL(url).hostname;
+    host = h === 'www.rolimons.com' ? h : h.endsWith('rolimons.com') ? 'rolimons.com' : 'roblox.com';
+  } catch { /* url relative : Roblox */ }
   let g = gates.get(host);
   if (!g) {
     g = {
-      host, label: host === 'rolimons.com' ? "Rolimon's" : 'Roblox',
+      host, label: host === 'roblox.com' ? 'Roblox' : "Rolimon's", roli: host !== 'roblox.com',
       free: MAX_INFLIGHT[host], queue: [], holdUntil: 0,
       rate: RATE[host].start, tokens: RATE[host].start, filledAt: Date.now(), lastRateHit: 0
     };
@@ -110,10 +118,26 @@ const give = (g) => { const next = g.queue.shift(); if (next) next(); else g.fre
  */
 function holdBack(url, seconds) {
   const g = gateFor(url);
-  g.holdUntil = Math.max(g.holdUntil, Date.now() + Math.max(1, seconds) * 1000);
+  const until = Date.now() + Math.max(1, seconds) * 1000;
+  g.holdUntil = Math.max(g.holdUntil, until);
   g.rate = Math.max(RATE[g.host].min, Math.floor(g.rate / 2));
   g.tokens = Math.min(g.tokens, g.rate);
   g.lastRateHit = Date.now();
+  if (g.roli) {
+    // Une seule IP pour l'API et le site : un refus ferme les deux, et la pause est gardée.
+    for (const o of gates.values()) if (o.roli) o.holdUntil = Math.max(o.holdUntil, until);
+    Promise.resolve().then(() => B.storage.local.set({ [ROLI_HOLD_KEY]: g.holdUntil })).catch(() => {});
+  }
+}
+
+/** La pause Rolimon's d'avant le sommeil du service worker, relue une fois par réveil. */
+async function restoreHold(g) {
+  if (!g.roli || g.restored) return;
+  g.restored = true;
+  try {
+    const until = Number((await B.storage.local.get(ROLI_HOLD_KEY))?.[ROLI_HOLD_KEY]) || 0;
+    if (until > Date.now()) g.holdUntil = Math.max(g.holdUntil, until);
+  } catch { /* stockage absent (tests) */ }
 }
 
 /** Le plafond de cadence appris pour chaque hote, en requetes par minute. */
@@ -138,6 +162,7 @@ export function clearRateHolds() {
     g.tokens = g.rate;
     g.lastRateHit = 0;
   }
+  Promise.resolve().then(() => B.storage.local.remove(ROLI_HOLD_KEY)).catch(() => {});
 }
 
 /**
@@ -148,6 +173,7 @@ export function clearRateHolds() {
  */
 async function through(url, run) {
   const g = gateFor(url);
+  await restoreHold(g);
   if (g.holdUntil - Date.now() > RETRY_AFTER_MAX) {
     throw new ApiError('HTTP 429', 429, Math.ceil((g.holdUntil - Date.now()) / 1000), g.label);
   }
@@ -156,7 +182,9 @@ async function through(url, run) {
     const wait = g.holdUntil - Date.now();
     if (wait > 0) await sleep(Math.min(wait, RETRY_AFTER_MAX));
     await takeToken(g);
-    return await run();
+    const r = await run();
+    if (g.roli && r?.status === 403) holdBack(url, ROLI_BAN);   // les 429 : chaque appelant les tient déjà
+    return r;
   } finally {
     give(g);
   }
