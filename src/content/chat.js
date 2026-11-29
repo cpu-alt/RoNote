@@ -193,6 +193,8 @@
 
   const BOT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></svg>';
   const AVATAR = (() => { try { return `<img alt="" src="${esc(B.runtime.getURL('assets/roop.webp'))}">`; } catch { return BOT; } })();   // la photo Discord de RoOp
+  const mainSection = () => document.querySelector('#chat-container .react-chat-root>section');
+  let paneOpen = false;      // RoOp ouvert : remis en place si Roblox redessine son panneau
   let rowHost = null, paneHost = null, pane = null, commands = null, running = false;
   const log = [];       // l'historique de l'onglet : { me } ou { html }
 
@@ -216,7 +218,8 @@
   }
 
   async function open(text = '') {
-    const section = document.querySelector('#chat-container section');
+    // Le panneau Chat lui-même : les fenêtres de conversation sont aussi des <section>, et viennent AVANT lui.
+    const section = mainSection();
     if (!section) return;
     if (!paneHost) {
       paneHost = document.createElement('div');
@@ -232,7 +235,7 @@
           <input type="text" maxlength="300" autocomplete="off" spellcheck="false" placeholder="/fair Dominus Empyreus 45k"></div></div>`;
       pane = root.querySelector('.pane');
       const input = root.querySelector('input');
-      const close = () => paneHost.remove();
+      const close = () => { paneOpen = false; paneHost.remove(); };
       root.querySelector('.back').addEventListener('click', close);
       root.querySelector('.close').addEventListener('click', close);
       for (const b of root.querySelectorAll('[data-c]')) b.addEventListener('click', () => { input.value = b.dataset.c; hint(input.value); input.focus(); });
@@ -245,7 +248,8 @@
       for (const k of ['keyup', 'keypress']) input.addEventListener(k, ev => ev.stopPropagation());
     }
     pane.style.setProperty('--bg', getComputedStyle(section).backgroundColor || '#191b1d');
-    if (!paneHost.isConnected) section.append(paneHost);
+    paneOpen = true;
+    if (paneHost.parentNode !== section) section.append(paneHost);
     if (!commands) {
       const r = await ask({ type: 'ronote:roop' });
       if (r?.data?.commands) commands = r.data.commands;
@@ -309,6 +313,8 @@
       list.before(rowHost);
     }
     stack(root);
+    const main = mainSection();
+    if (paneOpen && paneHost && main && paneHost.parentNode !== main) main.append(paneHost);
     const search = root.querySelector('input[placeholder]');
     if (search && !search.dataset.rnRoop) {
       search.dataset.rnRoop = '1';
