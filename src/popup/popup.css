@@ -2150,6 +2150,18 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .ta-head .w-fact small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ta-head .w-warn { display: flex; align-items: center; gap: 6px; }
 .ta-head .w-warn .ic { width: 13px; height: 13px; flex: none; }
+/* Sur le serveur : la même carte, en bleu nuit, et une ligne par site avec le temps avant le prochain envoi */
+.ta-head.live.server { border-color: #2a3f6b; background: linear-gradient(180deg, #14203a, var(--surface) 60%); }
+.ta-head.server .ta-state .ic { width: 22px; height: 22px; color: #8fb0ff; }
+.ta-nexts { display: grid; gap: 8px; margin-top: 10px; }
+.ta-next { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; align-items: center; column-gap: 9px; row-gap: 5px; }
+.ta-next-id { display: grid; min-width: 0; }
+.ta-next-id b { font-size: 12px; }
+.ta-next-id small { font-size: 10.5px; color: var(--dim); }
+.ta-next-t { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ta-next-bar { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--line-soft); overflow: hidden; }
+.ta-next-bar > i { display: block; height: 100%; background: #8fb0ff; border-radius: 2px; transition: width .4s; }
+span.ta-slot { cursor: default; }
 .ta-btn.wide { justify-content: center; margin-top: 8px; padding: 8px; }
 
 .ta-btn { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 6px 11px; border-radius: var(--r-sm); border: 1px solid var(--line);

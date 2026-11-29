@@ -290,11 +290,11 @@ export async function saveTradeAds(patch) {
 }
 
 /**
- * Mode malin : l'écart qui remplit la limite du jour sans jamais la toucher. Rolimon's : 55 par 24 h glissantes,
- * donc une toutes les 27 min (53 par jour, toujours une place libre) au lieu de 15 min puis des heures bloquées.
+ * Mode malin : l'écart qui remplit la limite du jour sans jamais la dépasser. Rolimon's : 55 par 24 h glissantes,
+ * donc une toutes les 26 min 11 s (24 h / 55 : les 55 places, MYd 30 nov.) au lieu de 15 min puis des heures bloquées.
  * Sans limite du jour (RoUtility) : le délai du site.
  */
-export const smartGap = (site) => Math.max(site.cooldown, site.daily ? Math.ceil(24 * 60 / site.daily) : 0);
+export const smartGap = (site) => Math.max(site.cooldown, site.daily ? 24 * 60 / site.daily : 0);   // en minutes, fraction comprise
 
 /** Une alarme par intervalle choisi (chaque minute en mode malin, les écarts par site font le tri) ; coupée à l'arrêt. */
 export async function scheduleTradeAds(cfg) {

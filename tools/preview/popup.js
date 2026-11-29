@@ -356,14 +356,24 @@ const mockRuntime = {
         const { sanitize, DEFAULTS } = await import('../../src/background/tradeads.js');
         globalThis.__ta = msg.patch ? sanitize(msg.patch, globalThis.__ta) : globalThis.__ta || { ...DEFAULTS,
           log: [{ at: Date.now() - 6e5, site: 'rolimons', result: 'ok' }, { at: Date.now() - 6e5, site: 'routility', result: 'limit' }] };
+        if ((top.location.search + location.search).includes('relay') && !globalThis.__taRelaySeen) {   // ?relay : la vue « sur le serveur »
+          globalThis.__taRelaySeen = true;
+          const n = Date.now();
+          Object.assign(globalThis.__ta, { on: true, alea: true, tags: ['any', 'demand', 'upgrade', 'downgrade'], sites: { rolimons: true, routility: true },
+            last: { rolimons: n - 9 * 6e4, routility: n - 4 * 6e4 }, sent: { rolimons: Array.from({ length: 31 }, (_, i) => n - i * 26 * 6e4), routility: Array.from({ length: 58 }, (_, i) => n - i * 15 * 6e4) },
+            relay: { since: n - 5 * 36e5, until: null, sites: ['rolimons', 'routility'], next: { rolimons: n + 17 * 6e4, routility: n + 11 * 6e4 } } });
+        }
         return { cfg: globalThis.__ta, sites: {
-          rolimons: { name: "Rolimon's", login: 'https://www.rolimons.com/tradeads', state: 'unknown', on: globalThis.__ta.sites.rolimons },
+          rolimons: { name: "Rolimon's", login: 'https://www.rolimons.com/tradeads', state: 'unknown', cooldown: 15, daily: 55, on: globalThis.__ta.sites.rolimons },
           routility: { name: 'RoUtility', origin: 'https://routility.io/*', state: 'ok', account: { name: 'wars_choing' }, on: globalThis.__ta.sites.routility } } };
       }
       case 'ronote:tradeads-login':
         return { ok: true };
       case 'ronote:tradeads-post':
         return { results: {} };
+      case 'ronote:tradeads-resume':
+        if (globalThis.__ta) globalThis.__ta.relay = null;
+        return { cfg: globalThis.__ta };
       // Le Deal Sniper : trois deals de paliers et tailles différents.
       case 'ronote:watch':
         // Le filtre « RoNote » du membre sur Discord : un item, côté « possède », DM actifs

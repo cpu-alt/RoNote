@@ -170,7 +170,7 @@ console.log('Mode malin');
 {
   reset();
   check('par défaut : malin', ta.DEFAULTS.interval === 0 && ta.sanitize({ interval: 0 }).interval === 0);
-  check("Rolimon's : une toutes les 27 min (53 / 24 h, jamais bloqué)", ta.smartGap(ta.SITES.rolimons) === 27 && 24 * 60 / 27 <= 55);
+  check("Rolimon's : une toutes les 26 min 11 s (55 / 24 h, jamais plus)", Math.abs(ta.smartGap(ta.SITES.rolimons) * 60 - 1571) < 1 && 24 * 60 / ta.smartGap(ta.SITES.rolimons) <= 55);
   check('RoUtility : le délai du site', ta.smartGap(ta.SITES.routility) === 15);
   await ta.saveTradeAds({ on: true, offer: [1], tags: ['any'], sites: { rolimons: true, routility: true } });
   check('alarme chaque minute', alarms.get(ta.ALARM)?.periodInMinutes === 1);

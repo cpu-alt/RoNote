@@ -116,11 +116,6 @@ function siteHtml(k, s) {
 function nextText(cfg, sites) {
   if (!cfg.on) return t('Rien ne part tant que l’interrupteur est éteint.');
   const now = Date.now();
-  if (cfg.relay) {   // l'heure vient du serveur (relaySync à l'ouverture, puis chaque minute)
-    const due = Object.entries(cfg.relay.next || {}).map(([k, at]) => [sites[k]?.name || k, Math.max(0, Math.ceil((at - now) / 60e3))]);
-    if (!due.length) return t('Le serveur Neuronal publie à ta place.');
-    return t('Sur le serveur') + ' · ' + due.map(([n, m]) => (m ? t('{site} dans {n} min', { site: n, n: m }) : t('{site} au prochain passage', { site: n }))).join(' · ');
-  }
   const due = Object.entries(sites).filter(([k, s]) => s.on && cfg.sites[k]).map(([k, s]) => {
     const gap = cfg.interval ? Math.max(s.cooldown, cfg.interval) : smartGap(s);
     return [s.name, Math.max(0, Math.ceil(((cfg.last[k] || 0) + gap * 60e3 - now) / 60e3))];
@@ -133,22 +128,23 @@ const tagImg = (g) => `https://www.rolimons.com/images/tradetag${encodeURICompon
 const thumb = (i) => (i?.thumb ? `<img src="${escapeHtml(i.thumb)}" alt="" loading="lazy">` : `<span class="ph">${ic('box')}</span>`);
 
 /** L'aperçu de l'annonce, comme une fenêtre de trade : 4 cases de chaque côté, un clic retire. */
-function adPreview(cfg, inv) {
+function adPreview(cfg, inv, ro = false) {
+  const slot = (attrs) => (ro ? '<span class="ta-slot">' : `<button class="ta-slot" ${attrs}>`), end = ro ? '</span>' : '</button>';
   const byId = new Map(inv.map(i => [tradeId(i), i]));
   const give = Array.from({ length: MAX }, (_, n) => {
     const id = cfg.offer[n];
     if (!id) return '<span class="ta-slot empty"></span>';
     const it = byId.get(id) || askInfo.get(id);   // pas (ou plus) dans l'inventaire chargé : le catalogue
-    return `<button class="ta-slot" data-ta-offer="${id}" title="${escapeHtml(t('Retirer'))} : ${escapeHtml(it?.name || nameOf(id))}">${thumb(it)}
-      <small>${escapeHtml(it?.acronym || it?.name || nameOf(id))}</small></button>`;
+    return `${slot(`data-ta-offer="${id}" title="${escapeHtml(t('Retirer'))} : ${escapeHtml(it?.name || nameOf(id))}"`)}${thumb(it)}
+      <small>${escapeHtml(it?.acronym || it?.name || nameOf(id))}</small>${end}`;
   }).join('');
   const asks = [...cfg.items.map(id => ({ item: id })), ...cfg.tags.map(tag => ({ tag }))];
   const get = Array.from({ length: MAX }, (_, n) => {
     const a = asks[n];
     if (!a) return '<span class="ta-slot empty"></span>';
     return a.tag
-      ? `<button class="ta-slot" data-ta-tag="${escapeHtml(a.tag)}" title="${escapeHtml(t('Retirer'))}"><img src="${tagImg(a.tag)}" alt=""><small>${escapeHtml(a.tag)}</small></button>`
-      : `<button class="ta-slot" data-ta-item="${a.item}" title="${escapeHtml(t('Retirer'))} : ${escapeHtml(nameOf(a.item))}">${askInfo.get(a.item)?.thumb ? thumb(askInfo.get(a.item)) : `<span class="ph">${ic('star')}</span>`}<small>${escapeHtml(askInfo.get(a.item)?.acronym || nameOf(a.item))}</small></button>`;
+      ? `${slot(`data-ta-tag="${escapeHtml(a.tag)}" title="${escapeHtml(t('Retirer'))}"`)}<img src="${tagImg(a.tag)}" alt=""><small>${escapeHtml(a.tag)}</small>${end}`
+      : `${slot(`data-ta-item="${a.item}" title="${escapeHtml(t('Retirer'))} : ${escapeHtml(nameOf(a.item))}"`)}${askInfo.get(a.item)?.thumb ? thumb(askInfo.get(a.item)) : `<span class="ph">${ic('star')}</span>`}<small>${escapeHtml(askInfo.get(a.item)?.acronym || nameOf(a.item))}</small>${end}`;
   }).join('');
   const total = cfg.offer.reduce((sum, id) => sum + (byId.get(id)?.value || 0), 0);
   const want = cfg.items.reduce((sum, id) => sum + (askInfo.get(id)?.value || 0), 0);
@@ -206,11 +202,64 @@ function pickerHtml(cfg, all) {
       ${hidden && !showExcluded ? `<small class="ta-why">${t('{n} items cachés par les filtres', { n: hidden })}</small>` : ''}`;
 }
 
+/**
+ * Pendant le relais, un autre onglet : le serveur a la main. Rien ne se modifie ici (l'annonce, les sites, le
+ * rythme sont ceux du serveur) ; « Reprendre ici » rend la main au navigateur, et tout redevient modifiable.
+ */
+function relayView(cfg, sites, all) {
+  const now = Date.now();
+  const lastOk = cfg.log.find(l => l.result === 'ok');
+  const today = Object.values(cfg.sent || {}).reduce((n, list) => n + (list || []).filter(at => now - at < 864e5).length, 0);
+  const fact = (label, value, sub = '') => `<div class="w-fact"><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const rows = Object.entries(cfg.relay.next || {}).map(([k, at]) => {
+    const from = cfg.last[k] || cfg.relay.since, left = Math.max(0, Math.ceil((at - now) / 60e3));
+    const pct = at > from ? Math.min(100, Math.max(0, Math.round(100 * (now - from) / (at - from)))) : 100;
+    const day = (cfg.sent[k] || []).filter(x => now - x < 864e5).length, lim = sites[k]?.daily;
+    return `<div class="ta-next"><span class="ta-mark ${k}">${SITE_MARK[k] || '?'}</span>
+      <span class="ta-next-id"><b>${escapeHtml(sites[k]?.name || k)}</b><small>${lim ? t('{n} sur {m} aujourd’hui', { n: day, m: lim }) : t('{n} aujourd’hui', { n: day })}</small></span>
+      <span class="ta-next-t">${left ? t('dans {n} min', { n: left }) : t('maintenant')}</span>
+      <i class="ta-next-bar"><i style="width:${pct}%"></i></i></div>`;
+  }).join('');
+  const until = cfg.relay.until
+    ? t("Jusqu'à {h}", { h: new Date(cfg.relay.until).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) })
+    : t('Jusqu’à ce que tu reprennes ici');
+  return `<div class="pf-list ta">
+      <section class="ta-head live server">
+        <div class="ta-head-top"><div class="ta-state">${ic('moon')}${t('Sur le serveur')}</div></div>
+        <small class="ta-head-sub">${escapeHtml(until)} · ${t('tu peux éteindre ton PC')}</small>
+        <div class="w-facts">
+          ${fact(t("Aujourd'hui"), String(today), t('annonces publiées'))}
+          ${fact(t('Dernière'), lastOk ? timeAgo(lastOk.at) : '–', lastOk ? escapeHtml(sites[lastOk.site]?.name || lastOk.site) : '')}
+        </div>
+        ${rows ? `<div class="ta-nexts">${rows}</div>` : ''}
+      </section>
+      <section class="pf-card ta-card"><h3>${t('Annonce en ligne')}</h3>
+        ${adPreview(cfg, all, true)}
+        ${cfg.alea ? `<small class="ta-why">${t('Aléatoire : le serveur tire 4 nouveaux items à chaque envoi.')}</small>` : ''}
+      </section>
+      <section class="pf-card ta-card ta-relay on">
+        <button class="ta-btn wide primary" data-ta-resume>${ic('download')}${t('Reprendre ici')}</button>
+        <small class="ta-why">${flash ? escapeHtml(flash) : t('Pour changer l’annonce, les sites ou le rythme, reprends ici : le journal revient et le serveur efface tes sessions.')}</small>
+      </section>
+      <details class="pf-card ta-card ta-hist" open><summary>${ic('journal')}<b>${t('Derniers envois')}</b><small>${cfg.log.length}</small>${ic('chevron')}</summary>
+        ${cfg.log.length ? `<ul class="ta-log">${cfg.log.slice(0, 15).map(l => `<li><i class="ta-dot ${l.result === 'ok' ? 'win' : 'loss'}"></i><b>${escapeHtml(sites[l.site]?.name || l.site)}</b>
+          <span>${t(RESULTS[l.result] || RESULTS.error)}</span><small>${timeAgo(l.at)}</small></li>`).join('')}</ul>`
+          : `<p class="ta-why">${t('Rien d\'envoyé pour le moment.')}</p>`}
+      </details>
+    </div>`;
+}
+
 function paint(root) {
   if (!res?.cfg) { root.innerHTML = `<div class="empty"><b>${t('Chargement…')}</b></div>`; return; }
   if (res.locked) { root.innerHTML = `<div class="pf-list ta">${lockHtml(res)}</div>`; return; }
   const { cfg, sites } = res;
   const all = inventory();
+  if (cfg.relay) {   // le serveur a la main : une vue à part, en lecture seule
+    const scroller = root.closest('main, #list, body') || root, scroll = scroller.scrollTop;
+    root.innerHTML = relayView(cfg, sites, all);
+    scroller.scrollTop = scroll;
+    return;
+  }
   const asked = cfg.items.length + cfg.tags.length;
   const anySite = Object.entries(sites).some(([k, s]) => cfg.sites[k] && s.on);
   const ready = cfg.offer.length && asked && anySite;
@@ -237,7 +286,7 @@ function paint(root) {
           ${fact(t('Dernière'), lastOk ? timeAgo(lastOk.at) : '–', lastOk ? escapeHtml(sites[lastOk.site]?.name || lastOk.site) : '')}
         </div>
         ${ready ? '' : `<div class="w-warn">${ic('alert')} ${t(todo)}</div>`}
-        ${cfg.relay ? '' : `<button class="ta-btn wide" data-ta-now${ready ? '' : ' disabled'}>${ic('send')}${t('Publier maintenant')}</button>`}
+        <button class="ta-btn wide" data-ta-now${ready ? '' : ' disabled'}>${ic('send')}${t('Publier maintenant')}</button>
       </section>
 
       <section class="pf-card ta-card"><h3>${t('Ton annonce')}</h3>
@@ -259,7 +308,7 @@ function paint(root) {
         <div class="pf-seg" role="radiogroup" aria-label="${escapeHtml(t('Intervalle'))}">${INTERVALS.map(m =>
           `<button role="radio" aria-checked="${m === cfg.interval}" data-ta-int="${m}">${m ? m + ' min' : t('Malin')}</button>`).join('')}</div>
         <small class="ta-why">${cfg.interval ? t('Une annonce par site à cet intervalle, dans la limite du site.')
-          : t("Malin : Rolimon's toutes les 27 min (53 par jour, sans jamais tomber sur la limite de 55), RoUtility toutes les 15 min en remplaçant ta plus vieille annonce.")}</small>
+          : t("Malin : Rolimon's toutes les 26 min (55 par jour, pile la limite du site), RoUtility toutes les 15 min en remplaçant ta plus vieille annonce.")}</small>
       </section>
 
       <details class="pf-card ta-card ta-hist"><summary>${ic('download')}<b>${t('Configurations')}</b><small>${(cfg.saved || []).length}</small>${ic('chevron')}</summary>
@@ -327,16 +376,8 @@ const RELAY_ERR = {
   network: 'Serveur Neuronal injoignable, réessaie.'
 };
 
-/** La carte « Pendant que tu dors » : envoyer l'auto-post sur le serveur, ou le reprendre ici. */
+/** La carte « Pendant que tu dors » : envoyer l'auto-post sur le serveur (pendant le relais : relayView). */
 function relayHtml(cfg, ready) {
-  if (cfg.relay) {
-    return `<section class="pf-card ta-card ta-relay on"><h3>${ic('moon')}${t('Sur le serveur')}</h3>
-      <p class="ta-why">${cfg.relay.until
-        ? t("Le serveur Neuronal publie ton annonce jusqu'à {h}. Tu peux éteindre ton PC.", { h: new Date(cfg.relay.until).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) })
-        : t('Le serveur Neuronal publie ton annonce jusqu’à ce que tu reprennes ici ou que le site te déconnecte. Tu peux éteindre ton PC.')}</p>
-      <button class="ta-btn wide primary" data-ta-resume>${ic('download')}${t('Reprendre ici')}</button>
-      <small class="ta-why">${flash ? escapeHtml(flash) : t('Le journal et les derniers tirages reviennent ici ; le serveur efface tes sessions.')}</small></section>`;
-  }
   return `<section class="pf-card ta-card ta-relay"><h3>${ic('moon')}${t('Pendant que tu dors')}</h3>
     <p class="ta-why">${t('Continue l’auto-post sur le serveur Neuronal quand ton PC est éteint, avec les mêmes règles.')}</p>
     <div class="pf-seg" role="radiogroup" aria-label="${escapeHtml(t('Durée'))}">${RELAY_HOURS.map(h =>
@@ -358,6 +399,7 @@ export function renderTradeAds(listEl, portfolioReport) {
     listEl.dataset.taBound = '1';
     listEl.addEventListener('click', async (e) => {
       if (listEl.dataset.tab !== 'tradeads' || !res?.cfg) return;
+      if (res.cfg.relay && !e.target.closest('[data-ta-resume]')) return;   // lecture seule pendant le relais
       const el = e.target.closest('[data-ta-offer], [data-ta-tag], [data-ta-item], [data-ta-int], [data-ta-login], [data-ta-now], [data-ta-preset], [data-ta-pick], [data-ta-excl], [data-ta-showx], [data-ta-load], [data-ta-del], [data-ta-savecfg], [data-ta-export], [data-ta-copy], [data-ta-import], [data-ta-more], [data-ta-draw], [data-ta-hours], [data-ta-relay], [data-ta-resume]');
       if (!el) return;
       const { cfg } = res;
