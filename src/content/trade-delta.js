@@ -453,8 +453,8 @@
     if (badge.dchip.key !== key) { badge.dchip.key = key; paintDemand(badge.dchip.el, demand.na ? null : demand.score, demandTitle(demand)); }
     // En haut de la vignette, du côté des repères rare / Lucky Cat, et juste sous eux s'ils sont là :
     // le bas est à Roblox (numéro de série), l'autre coin au badge projected.
-    const below = badge.marks?.isConnected ? badge.marks.firstElementChild?.getBoundingClientRect?.() : null;
-    const top = below?.height ? `${Math.round(7 + below.height + 4)}px` : '7px';
+    // (le contenu des repères est dans une ombre fermée : on prend leur hauteur connue, 22 px, plus 4 d'air)
+    const top = badge.marks?.isConnected ? '33px' : '7px';
     if (badge.dchip.corner.style.top !== top) badge.dchip.corner.style.top = top;
     return true;
   }
