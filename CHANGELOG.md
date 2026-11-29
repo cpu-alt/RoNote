@@ -3,6 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.18.10 : RoUtility sur tous les trades
+
+- **Values RoUtility** (mode « les deux ») : l'écart RoUtility s'affiche sur tous les trades, comme avant la 2.18.4. RoUtility ne cote qu'environ 700 objets (les gros) : sur un trade de petits objets, aucun n'était coté et la ligne disparaissait. Un objet que RoUtility ne cote pas compte à sa value Rolimon's.
+
 ## v2.18.9 : RoUtility de retour, plus compact
 
 - **Values RoUtility** : l'écart RoUtility revient sur les trades terminés (et partout) dès que RoUtility cote un objet du trade, même au prix de Rolimon's (la 2.18.4 le cachait alors). Les fiches déjà calculées sont refaites.

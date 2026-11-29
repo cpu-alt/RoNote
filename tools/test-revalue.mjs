@@ -108,11 +108,15 @@ check('aucune révision : 0', [newestRevision({}), newestRevision(null)], [0, 0]
   const a = analyze({ id: 1, offers: [{ user: { id: 1 }, userAssets: [{ assetId: 1 }], robux: 0 },
     { user: { id: 2 }, userAssets: [{ assetId: 2 }], robux: 0 }] }, 1, cat, null, null, {});
   check("trade : total RoUtility, repli Rolimon's sans cote RU", [a.showRu, a.give.ru, a.get.ru, a.give.value], [true, 600, 55, 500]);
+  const none = { ...applyRoutility(t, {}, 'both'), ready: true };
+  const n = analyze({ id: 1, offers: [{ user: { id: 1 }, userAssets: [{ assetId: 2 }], robux: 0 },
+    { user: { id: 2 }, userAssets: [{ assetId: 1 }], robux: 0 }] }, 1, none, null, null, {});
+  check("aucun objet coté par RoUtility : l'écart RoUtility reste, à la value Rolimon's", [n.showRu, n.deltaRu], [true, n.deltaValue]);
   // RoUtility d'accord avec Rolimon's partout : l'écart RoUtility reste (MYd, 30 nov.), jamais la value de l'objet en double.
   const same = { ...applyRoutility(t, { 1: 500 }, 'both'), ready: true };
   const s = analyze({ id: 1, offers: [{ user: { id: 1 }, userAssets: [{ assetId: 1 }], robux: 0 },
     { user: { id: 2 }, userAssets: [{ assetId: 2 }], robux: 0 }] }, 1, same, null, null, {});
-  check("RoUtility identique : l'écart s'affiche, pas la value de l'objet en double", [s.showRu, s.give.items[0].ru, s.give.items[0].ruKnown], [true, 0, true]);
+  check("RoUtility identique : l'écart s'affiche, pas la value de l'objet en double", [s.showRu, s.give.items[0].ru], [true, 0]);
 }
 
 console.log(`\n${passed} réussis, ${failed} échoués`);

@@ -114,7 +114,6 @@ export function resolveItem(raw, cat, extra = null, bundleIds = null) {
     noValue: !community,                 // cote non publiee : le chiffre est un RAP
     // Value RoUtility, mode « les deux » seulement ; égale à celle de Rolimon's, elle ne s'affiche pas en double.
     ru: info?.ru && info.ru !== value ? info.ru : 0,
-    ruKnown: !!info?.ru,                 // RoUtility cote l'objet (même au même prix) : l'écart RoUtility s'affiche
     projected: !!info?.projected,
     rare: !!info?.rare,
     demand: info?.demand ?? -1,
@@ -283,9 +282,9 @@ export function analyze(detail, myId, cat = null, extra = null, bundleIds = null
     deltaRap: got.rap - give.rap,
     pctValue, pctRap, pctPrudent,
     // Mode « les deux » : la value RoUtility en second chiffre.
-    // Dès que RoUtility cote un objet du trade, même au prix de Rolimon's (MYd, 30 nov. : « les values ont disparu »).
-    // L'affichage le donne UNE fois par trade (l'écart), jamais en double par objet ni par côté.
-    showRu: !!cat?.ru && [give, got].some(s => s.items.some(i => i.ruKnown || i.ru > 0)),
+    // Toujours en mode « les deux » (MYd, 30 nov. : « toujours rien dans completed ») : RoUtility ne cote
+    // qu'environ 700 objets, les gros ; un objet qu'il ne cote pas compte à sa value Rolimon's (total `ru`).
+    showRu: !!cat?.ru,
     deltaRu: got.ru - give.ru,
     pctRu: pctOf(give.ru, got.ru),
 

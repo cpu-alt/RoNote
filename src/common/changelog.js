@@ -16,6 +16,14 @@ const item = (fr, en) => ({ fr, en });
 
 export const RELEASES = [
   {
+    version: '2.18.10',
+    title: item('RoUtility sur tous les trades', 'RoUtility on every trade'),
+    items: [
+      item("Values RoUtility (mode « les deux ») : l'écart RoUtility s'affiche sur tous les trades, y compris ceux dont aucun objet n'est coté par RoUtility (il ne cote qu'environ 700 objets, les gros) ; un tel objet compte à sa value Rolimon's.",
+        "RoUtility values (“both” mode): the RoUtility difference shows on every trade, including those where RoUtility values none of the items (it only values about 700, the big ones); such an item counts at its Rolimon's value.")
+    ]
+  },
+  {
     version: '2.18.9',
     title: item('RoUtility de retour, plus compact', 'RoUtility back, more compact'),
     items: [
