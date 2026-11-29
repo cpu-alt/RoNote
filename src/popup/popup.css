@@ -2162,6 +2162,9 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .ta-next-bar { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--line-soft); overflow: hidden; }
 .ta-next-bar > i { display: block; height: 100%; background: #8fb0ff; border-radius: 2px; transition: width .4s; }
 span.ta-slot { cursor: default; }
+.ta-btn.busy { cursor: progress; opacity: 1; gap: 8px; }
+.ta-spin { width: 13px; height: 13px; flex: none; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .ta-spin { animation-duration: 2s; } }
 .ta-btn.wide { justify-content: center; margin-top: 8px; padding: 8px; }
 
 .ta-btn { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 6px 11px; border-radius: var(--r-sm); border: 1px solid var(--line);

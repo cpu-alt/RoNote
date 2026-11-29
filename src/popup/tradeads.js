@@ -238,7 +238,9 @@ function relayView(cfg, sites, all) {
         ${cfg.alea ? `<small class="ta-why">${t('Aléatoire : le serveur tire 4 nouveaux items à chaque envoi.')}</small>` : ''}
       </section>
       <section class="pf-card ta-card ta-relay on">
-        <button class="ta-btn wide primary" data-ta-resume>${ic('download')}${t('Reprendre ici')}</button>
+        ${relayBusy === 'pull'
+          ? `<button class="ta-btn wide primary busy" disabled aria-busy="true"><span class="ta-spin" aria-hidden="true"></span>${t('Reprise en cours…')}</button>`
+          : `<button class="ta-btn wide primary" data-ta-resume>${ic('download')}${t('Reprendre ici')}</button>`}
         <small class="ta-why">${flash ? escapeHtml(flash) : t('Pour changer l’annonce, les sites ou le rythme, reprends ici : le journal revient et le serveur efface tes sessions.')}</small>
       </section>
       <details class="pf-card ta-card ta-hist" open><summary>${ic('journal')}<b>${t('Derniers envois')}</b><small>${cfg.log.length}</small>${ic('chevron')}</summary>
@@ -368,6 +370,7 @@ const exportText = (cfg) => JSON.stringify({ ronote: 'tradeads', v: 1, ad: pickA
 const toggle = (arr, v) => (arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v]);
 let searchTimer = 0, invTimer = 0;
 let liveTimer = 0;
+let relayBusy = '';   // 'push' | 'pull' : l'appel au serveur est en route (bouton en chargement, un seul clic compte)
 let relayHours = 0;   // par défaut : jusqu'à la reprise
 const RELAY_ERR = {
   permission: "Autorisation refusée : RoNote ne peut pas lire tes sessions.",
@@ -382,7 +385,10 @@ function relayHtml(cfg, ready) {
     <p class="ta-why">${t('Continue l’auto-post sur le serveur Neuronal quand ton PC est éteint, avec les mêmes règles.')}</p>
     <div class="pf-seg" role="radiogroup" aria-label="${escapeHtml(t('Durée'))}">${RELAY_HOURS.map(h =>
       `<button role="radio" aria-checked="${h === relayHours}" data-ta-hours="${h}">${h ? h + ' h' : t('Sans limite')}</button>`).join('')}</div>
-    <button class="ta-btn wide" data-ta-relay${ready ? '' : ' disabled'}>${ic('upload')}${t('Continuer sur le serveur')}</button>
+    ${relayBusy === 'push'
+      ? `<button class="ta-btn wide primary busy" disabled aria-busy="true"><span class="ta-spin" aria-hidden="true"></span>${t('Envoi au serveur…')}</button>
+         <small class="ta-why">${t('Le serveur reçoit ton annonce et publie la première tout de suite : quelques secondes.')}</small>`
+      : `<button class="ta-btn wide" data-ta-relay${ready ? '' : ' disabled'}>${ic('upload')}${t('Continuer sur le serveur')}</button>`}
     <small class="ta-why">${flash ? escapeHtml(flash) : t('Tes sessions Rolimon’s et RoUtility (pas Roblox) partent chiffrées, et sont effacées à la reprise, à l’échéance ou au premier refus du site.')}</small></section>`;
 }
 
@@ -407,15 +413,20 @@ export function renderTradeAds(listEl, portfolioReport) {
       if (d.taHours) { relayHours = Number(d.taHours); paint(listEl); }
       else if ('taRelay' in d) {
         // La permission est demandée ici, au clic (Chrome ne la propose que sur un geste de l'utilisateur).
-        if (!(await B.permissions.request({ permissions: ['cookies'] }).catch(() => false))) return say(listEl, t(RELAY_ERR.permission));
-        el.disabled = true;
+        if (relayBusy) return;
+        relayBusy = 'push';   // avant la question d'autorisation : un second clic pendant qu'elle s'ouvre ne compte pas
+        if (!(await B.permissions.request({ permissions: ['cookies'] }).catch(() => false))) { relayBusy = ''; return say(listEl, t(RELAY_ERR.permission)); }
+        paint(listEl);
         const r = await send({ type: 'ronote:tradeads-relay', hours: relayHours }).catch(() => null);
+        relayBusy = '';
         await load(listEl);
         if (!r?.cfg) say(listEl, t(RELAY_ERR[r?.error] || RELAY_ERR.network));
         else say(listEl, t('Le serveur a pris le relais.'));
       } else if ('taResume' in d) {
-        el.disabled = true;
+        if (relayBusy) return;
+        relayBusy = 'pull'; paint(listEl);
         const r = await send({ type: 'ronote:tradeads-resume' }).catch(() => null);
+        relayBusy = '';
         await load(listEl);
         say(listEl, r?.cfg ? t('Repris ici : le navigateur publie de nouveau.') : t(RELAY_ERR.network));
       } else if ('taMore' in d) { listCap += LIST_STEP; paint(listEl); }

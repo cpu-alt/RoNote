@@ -3,7 +3,9 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
-## En préparation : Accessoires empilés
+## v2.18.5 : Trade ads sur le serveur, accessoires empilés
+
+- **Trade ads sur le serveur** : l'annonce part dès « Continuer sur le serveur » (le bouton montre le chargement, un seul clic compte). Pendant le relais, l'onglet devient une vue à part en lecture seule : prochain envoi par site avec sa barre, compteur du jour sur la limite, annonce en ligne, journal ; seul « Reprendre ici » rend la main. Le serveur relit l'inventaire chaque heure (plus d'items déjà tradés dans les tirages). Mode malin : Rolimon's toutes les 26 min 11 s, les 55 annonces du jour.
 
 - **Chat de Roblox** : le panneau Chat s'ouvre en bas à droite (560 px au plus, la page se pousse, rien n’est recouvert ; replié, une pastille discrète en bas du bord, et les conversations repliées s'empilent au-dessus avec la photo du joueur), RoOp a sa photo de profil Discord, plus sobre et plus léger : rangées compactes, la présence en anneau autour de l'avatar (plus rien ne se chevauche), textes coupés proprement, rangées hors écran jamais dessinées.
 - **RoOp dans le chat (premium)** : le bot de trade de Neuronal est épinglé en tête du chat. On lui tape les mêmes commandes que sur Discord (`/value`, `/fair`, `/inventory`, `/compare`, `/trades`, `/partners`, `/help`…) et il répond avec les mêmes cartes. Contact local : rien ne part vers Roblox. Taper `/value pseudo` dans la recherche d'amis l'ouvre aussi.

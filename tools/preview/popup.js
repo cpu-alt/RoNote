@@ -371,7 +371,15 @@ const mockRuntime = {
         return { ok: true };
       case 'ronote:tradeads-post':
         return { results: {} };
+      case 'ronote:tradeads-relay': {   // le serveur met quelques secondes (premier envoi compris) : on voit le chargement
+        await new Promise(r => setTimeout(r, 2500));
+        const n = Date.now();
+        Object.assign(globalThis.__ta, { relay: { since: n, until: null, sites: ['rolimons', 'routility'], next: { rolimons: n + 1571e3, routility: n + 9e5 } },
+          last: { rolimons: n, routility: n }, log: [{ at: n, site: 'rolimons', result: 'ok', server: true }, ...globalThis.__ta.log] });
+        return { cfg: globalThis.__ta };
+      }
       case 'ronote:tradeads-resume':
+        await new Promise(r => setTimeout(r, 1200));
         if (globalThis.__ta) globalThis.__ta.relay = null;
         return { cfg: globalThis.__ta };
       // Le Deal Sniper : trois deals de paliers et tailles différents.
