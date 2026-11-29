@@ -6,8 +6,9 @@
  *  le remplace pas, Roblox continue d'envoyer et de recevoir les vrais
  *  messages. Une feuille de style l'ancre à DROITE (MYd, 29 nov.) : ouvert,
  *  un panneau de 300 px en bas du bord (560 px de haut au plus, pas tout
- *  l'écran), la page (#wrap) se pousse d'autant ; replié, une languette
- *  verticale de 34 px en bas du bord. Les
+ *  l'écran), la page (#wrap) se pousse d'autant ; replié, une pastille de
+ *  30 × 52 px en bas du bord, l'icône seule (le mot « Chat » reste lu par
+ *  les lecteurs d'écran), qui sort de quelques pixels au survol. Les
  *  fenêtres de conversation de Roblox s'ouvrent à sa gauche. Rangées de 44 px, le point
  *  de présence devient un anneau autour de l'avatar (plus rien ne se
  *  chevauche), textes coupés proprement, rangées hors écran jamais peintes
@@ -44,16 +45,16 @@
     #chat-container .react-chat-root>div:first-child{right:308px!important}
     #chat-container section.react-chat-top-radius:has(>[aria-expanded="true"]){height:min(560px,calc(100dvh - 56px))!important;
       border-radius:12px 0 0 0!important;border-width:1px 0 0 1px!important}
-    #chat-container .react-chat-root:has(section>[aria-expanded="false"]){bottom:24px!important}
-    #chat-container section.react-chat-top-radius:has(>[aria-expanded="false"]){width:34px!important;height:96px!important;
-      border-radius:10px 0 0 10px!important;border-right:0!important;opacity:.85;transition:opacity .15s}
-    #chat-container section.react-chat-top-radius:has(>[aria-expanded="false"]):hover{opacity:1}
-    #chat-container section>[aria-expanded="false"]{height:96px;min-height:0!important;padding:10px 0!important;gap:8px!important;
-      flex-direction:column!important;align-items:center!important;justify-content:center!important;writing-mode:vertical-rl}
-    #chat-container section>[aria-expanded="false"] .text-title-medium{font-size:12px!important;letter-spacing:.04em}
-    #chat-container section>[aria-expanded="false"]::before{content:"";width:14px;height:14px;flex:none;background:currentColor;opacity:.8;
+    #chat-container .react-chat-root:has(section>[aria-expanded="false"]){bottom:28px!important}
+    #chat-container section.react-chat-top-radius:has(>[aria-expanded="false"]){width:30px!important;height:52px!important;
+      border-radius:14px 0 0 14px!important;border-right:0!important;box-shadow:0 2px 10px rgba(0,0,0,.25)!important;
+      transform:translateX(2px);transition:transform .18s ease,width .18s ease}
+    #chat-container section.react-chat-top-radius:has(>[aria-expanded="false"]):hover{width:36px!important;transform:none}
+    #chat-container section>[aria-expanded="false"]{height:52px;min-height:0!important;padding:0!important;
+      align-items:center!important;justify-content:center!important}
+    #chat-container section>[aria-expanded="false"]>*{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    #chat-container section>[aria-expanded="false"]::before{content:"";width:16px;height:16px;background:currentColor;opacity:.85;
       -webkit-mask:var(--rn-bubble) center/contain no-repeat;mask:var(--rn-bubble) center/contain no-repeat}
-    #chat-container section>[aria-expanded="false"]>button{display:none!important}
     #chat-container{--rn-bubble:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.9 20A9 9 0 1 0 4 16.1L2 22Z'/%3E%3C/svg%3E")}
     body:has(#chat-container section>[aria-expanded="true"]) #wrap{padding-right:300px}
     #chat-container .react-chat-thread-list{scrollbar-width:thin;scrollbar-gutter:stable;overscroll-behavior:contain}
@@ -77,13 +78,14 @@
       padding:6px 12px;border:0;background:color-mix(in srgb,#3b82f6 12%,transparent);color:inherit;font:inherit;
       text-align:left;cursor:pointer}
     .row:hover{background:color-mix(in srgb,#3b82f6 20%,transparent)}
-    .ic{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#3b82f6,#6366f1);color:#fff}
+    .ic{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#0b0b0b;color:#fff;overflow:hidden;flex:none}
+    .ic img{width:100%;height:100%;object-fit:cover;display:block}
     .nm{font-weight:600;display:flex;align-items:center;gap:6px;white-space:nowrap}
     .tag{font-size:10px;font-weight:500;color:#93c5fd;border:1px solid color-mix(in srgb,#93c5fd 45%,transparent);border-radius:4px;padding:0 4px}
     .sub{font-size:12px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .pane{position:absolute;inset:48px 0 0 0;display:flex;flex-direction:column;background:var(--bg,#191b1d);z-index:5}
     .hd{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent)}
-    .ic.sm2{width:24px;height:24px}.ic.sm2 svg{width:14px;height:14px}
+    .ic.sm2{width:24px;height:24px}
     .hd b{font-weight:600}.hd small{opacity:.6;font-size:11px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .x{border:0;background:none;color:inherit;font:inherit;font-size:16px;line-height:1;cursor:pointer;padding:2px 4px;opacity:.75}
     .x:hover{opacity:1}
@@ -174,6 +176,7 @@
   }
 
   const BOT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></svg>';
+  const AVATAR = (() => { try { return `<img alt="" src="${esc(B.runtime.getURL('assets/roop.webp'))}">`; } catch { return BOT; } })();   // la photo Discord de RoOp
   let rowHost = null, paneHost = null, pane = null, commands = null, running = false;
   const log = [];       // l'historique de l'onglet : { me } ou { html }
 
@@ -181,7 +184,7 @@
     rowHost = document.createElement('div');
     rowHost.dataset.rn = 'roop-row';
     const root = rowHost.attachShadow({ mode: 'closed' });
-    root.innerHTML = `<style>${CSS}</style><button class="row" type="button"><span class="ic">${BOT}</span><span style="min-width:0">
+    root.innerHTML = `<style>${CSS}</style><button class="row" type="button"><span class="ic">${AVATAR}</span><span style="min-width:0">
       <span class="nm">RoOp <span class="tag">Premium</span></span>
       <span class="sub">${esc(L('Tape /help pour toutes les commandes', 'Type /help for every command'))}</span></span></button>`;
     root.querySelector('.row').addEventListener('click', () => open());
@@ -204,7 +207,7 @@
       paneHost.dataset.rn = 'roop-pane';
       const root = paneHost.attachShadow({ mode: 'closed' });
       root.innerHTML = `<style>${CSS}</style><div class="pane">
-        <div class="hd"><button class="x back" type="button" aria-label="${esc(L('Retour', 'Back'))}">←</button><span class="ic sm2">${BOT}</span><b>RoOp</b>
+        <div class="hd"><button class="x back" type="button" aria-label="${esc(L('Retour', 'Back'))}">←</button><span class="ic sm2">${AVATAR}</span><b>RoOp</b>
           <small>${esc(L('bot Neuronal, local à RoNote', 'Neuronal bot, local to RoNote'))}</small>
           <button class="x close" type="button" aria-label="${esc(L('Fermer', 'Close'))}">×</button></div>
         <div class="log" aria-live="polite"></div>

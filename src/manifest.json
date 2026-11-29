@@ -62,7 +62,7 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["assets/rolimons-logo.webp", "assets/routility-logo.png", "icons/icon48.png"],
+      "resources": ["assets/roop.webp", "assets/rolimons-logo.webp", "assets/routility-logo.png", "icons/icon48.png"],
       "matches": ["https://www.roblox.com/*"]
     }
   ],
