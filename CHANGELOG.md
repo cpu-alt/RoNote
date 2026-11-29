@@ -5,7 +5,7 @@ l'utilisateur, pas la liste des commits.
 
 ## En préparation : Accessoires empilés
 
-- **Chat de Roblox** : le panneau Chat devient une colonne à droite (la page se pousse, rien n’est recouvert ; replié, un onglet fin sur le bord), plus sobre et plus léger : rangées compactes, la présence en anneau autour de l'avatar (plus rien ne se chevauche), textes coupés proprement, rangées hors écran jamais dessinées.
+- **Chat de Roblox** : le panneau Chat s'ouvre en bas à droite (560 px au plus, la page se pousse, rien n’est recouvert ; replié, une petite languette en bas du bord), RoOp a son icône de robot, plus sobre et plus léger : rangées compactes, la présence en anneau autour de l'avatar (plus rien ne se chevauche), textes coupés proprement, rangées hors écran jamais dessinées.
 - **RoOp dans le chat (premium)** : le bot de trade de Neuronal est épinglé en tête du chat. On lui tape les mêmes commandes que sur Discord (`/value`, `/fair`, `/inventory`, `/compare`, `/trades`, `/partners`, `/help`…) et il répond avec les mêmes cartes. Contact local : rien ne part vers Roblox. Taper `/value pseudo` dans la recherche d'amis l'ouvre aussi.
 - **Éditeur d'avatar** : les accessoires s'empilent directement dans l'éditeur de Roblox (jusqu'à 10 au lieu de 3 chapeaux et 1 par type). Le panneau RoNote sous l'avatar est retiré.
 
