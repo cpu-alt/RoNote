@@ -2632,3 +2632,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .pf-meta .pf-rap { color: var(--dim); }
 .pf-nl .pf-ver { color: var(--win); border: 1px solid color-mix(in srgb, var(--win) 40%, transparent); background: none; }
 .pf-card .pf-ad .ncl-h, .pf-card .ncl-h { flex-wrap: nowrap; }
+
+/* Value RoUtility (mode « les deux ») : son logo devant le chiffre. */
+.ru-v { white-space: nowrap; }
+.ru-ico { display: inline-block; width: .9em; height: .9em; margin-right: 3px; vertical-align: -1px; }

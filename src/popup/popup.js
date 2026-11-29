@@ -498,7 +498,7 @@ function sideHtml(title, side, a, incoming, { compact = false } = {}) {
   const blind = side.itemCount > 0 && side.unknownCount === side.itemCount && !side.robux;
   const sub = [];
   if (a.hasValues) sub.push(a.basis === 'rap' ? `Value ${fmtNum(side.value)}` : `RAP ${fmtNum(side.rap)}`);
-  if (a.showRu) sub.push(`<span title="RoUtility">RU ${fmtNum(side.ru)}</span>`);
+  if (a.showRu) sub.push(`<span class="ru-v"><img class="ru-ico" src="../assets/routility-logo.svg" alt="RoUtility" title="RoUtility">${fmtNum(side.ru)}</span>`);
   if (side.robux > 0) {
     const net = incoming && side.robuxNet !== side.robux;
     sub.push(`<span class="tc-rbx"${net ? ` title="${escapeHtml(t('net de 30 %'))}"` : ''}>R$ ${fmtNum(net ? side.robuxNet : side.robux)}</span>`);
@@ -597,7 +597,7 @@ function detailRow(i, big = false) {
     ? `<b style="color:var(--face)">N/A</b><span>${t('sans cote')}</span>`
     : i.noValue
       ? `<b class="novalue">N/A</b><span>RAP ${fmtNum(i.rap)} · ${t('pas de value')}</span>`
-      : `<b>${fmtFull(i.value)}</b><span>RAP ${fmtNum(i.rap)}${i.ru ? ` · <span title="RoUtility">RU ${fmtNum(i.ru)}</span>` : ''}</span>`;
+      : `<b>${fmtFull(i.value)}</b><span>RAP ${fmtNum(i.rap)}${i.ru ? ` · <span class="ru-v"><img class="ru-ico" src="../assets/routility-logo.svg" alt="RoUtility" title="RoUtility">${fmtNum(i.ru)}</span>` : ''}</span>`;
 
   const ti = tiKey(i);
   return `<a class="det-row${big ? ' big' : ''}" href="${escapeHtml(itemUrl(i))}" target="_blank" rel="noreferrer" title="${escapeHtml(itemTitle(i))}"${ti ? ` data-ti="${ti}"` : ''}>
@@ -848,7 +848,7 @@ function zoomSideHtml(title, side, a, incoming) {
   return `<section class="z-side">
     <div class="z-side-h">
       <span>${title}</span>
-      <span class="z-tot">${blind ? 'N/A' : fmtFull(mainOf(side, a))}<small>RAP ${fmtNum(side.rap)}${a.showRu ? ` · RU ${fmtNum(side.ru)}` : ''}</small></span>
+      <span class="z-tot">${blind ? 'N/A' : fmtFull(mainOf(side, a))}<small>RAP ${fmtNum(side.rap)}${a.showRu ? ` · <span class="ru-v"><img class="ru-ico" src="../assets/routility-logo.svg" alt="RoUtility" title="RoUtility">${fmtNum(side.ru)}</span>` : ''}</small></span>
     </div>
     ${side.items.map(i => detailRow(i, true)).join('') || `<div class="z-empty">N/A</div>`}
     ${rbx}

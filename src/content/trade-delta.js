@@ -634,10 +634,15 @@
     .go:hover,.go:focus-visible{opacity:1;background:rgba(125,185,255,.22);outline:none}
     .go svg{width:.8em;height:.8em;display:block}
     .v .d{margin-left:.1em}
-    .ru{display:none;align-items:center;gap:3px;margin-left:1px;padding-left:5px;border-left:1px solid rgba(125,185,255,.4)}
-    .ru[data-on]{display:inline-flex}
-    .ru i{font-style:normal;font-size:.72em;font-weight:700;letter-spacing:.03em;opacity:.7}
+    .ru{display:none;align-items:center;gap:5px;width:max-content;max-width:100%;margin-top:3px;padding:2px 8px 2px 6px;border-radius:999px;
+      font-family:var(--rn-font-family,inherit);font-size:var(--rn-font-size,inherit);font-weight:var(--rn-font-weight,inherit);
+      line-height:var(--rn-line-height,normal);white-space:nowrap;color:var(--rn-color,inherit);
+      background:linear-gradient(180deg,rgba(198,97,63,.30),rgba(198,97,63,.14));border:1px solid rgba(232,140,105,.55)}
+    .ru[data-on]{display:flex}
+    .ru img{display:block;width:.9em;height:.9em;flex:none}
     .ru b{font:inherit}
+    :host([data-below]) .ru,:host([data-inline]) .ru{padding:0;background:none;border:0}
+    :host([data-over]) .ru{display:none}
     .d[data-on][data-line]{display:flex;width:max-content;margin-top:3px}
     :host([data-over]) .d{display:none}` + DEMAND_CSS;
   // Le petit lien vers la page Rolimon's de l'objet, au bout de sa pastille de value.
@@ -713,12 +718,12 @@
       go.className = 'go'; go.setAttribute('role', 'link'); go.tabIndex = 0; go.innerHTML = GO_SVG;
       // Mode « les deux » : la value RoUtility, dans la meme pastille.
       const ru = document.createElement('span'); ru.className = 'ru'; ru.title = 'RoUtility';
-      const ruTag = document.createElement('i'); ruTag.textContent = 'RU';
+      const ruTag = document.createElement('img'); ruTag.src = assetUrl('assets/routility-logo.svg'); ruTag.alt = '';
       const ruValue = document.createElement('b'); ru.append(ruTag, ruValue);
-      pill.append(label, value, ru, go);
+      pill.append(label, value, go);
       const demand = document.createElement('span');
       demand.className = 'd'; demand.innerHTML = DEMAND_HTML;
-      shadow.append(style, pill, demand);
+      shadow.append(style, pill, ru, demand);
       badge = { node, pill, label, value, ru, ruValue, go, goId: null, demand };
       // La carte de Roblox réagit au clic (ajouter l'objet au trade, ouvrir sa page) : le lien
       // garde son clic pour lui et ouvre Rolimon's dans un nouvel onglet.
@@ -2299,6 +2304,8 @@
       const cell = document.createElement('div');
       cell.className = 'cell';
       cell.dataset.metric = label;
+      const ico = { Value: 'assets/rolimons-logo.webp', RoUtility: 'assets/routility-logo.svg' }[label];
+      if (ico) { cell.dataset.ico = ''; cell.style.setProperty('--rn-ico', `url("${assetUrl(ico)}")`); }
       const arrow = document.createElement('span');
       arrow.className = 'arrow flat';
       arrow.setAttribute('aria-hidden', 'true');

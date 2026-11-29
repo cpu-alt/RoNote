@@ -193,7 +193,8 @@ export const cachedCards = () => [...memDetails.values()].map(r => r.card).filte
 
 /** Ce dont depend l'analyse d'un trade : la table des cotes et deux reglages. */
 const analysisSig = (cat, settings) =>
-  [cat?.ts || 0, cat?.ratio || 0, settings?.valueBasis || 'value', settings?.robuxTax !== false].join('|');
+  [cat?.ts || 0, cat?.ratio || 0, settings?.valueBasis || 'value', settings?.robuxTax !== false,
+    settings?.valueSource || 'rolimons', cat?.ruTs || 0].join('|');
 
 /** Fiche complete a partir d'un detail deja recupere (aucun appel superflu). */
 export async function makeCard(detail, kind, myId, cat, settings, prev = null) {

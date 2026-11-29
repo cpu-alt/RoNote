@@ -98,7 +98,8 @@
         background:linear-gradient(145deg,rgba(37,40,53,.97),rgba(24,26,36,.97));border:1px solid rgba(180,190,220,.16);
         box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 3px 10px rgba(0,0,0,.1);
         transition:background .2s ease,border-color .2s ease,color .2s ease,box-shadow .2s ease}
-      .cell::before{content:attr(data-metric);position:absolute;top:7px;left:0;right:0;text-align:center;font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;opacity:.65}
+      .cell::before{content:attr(data-metric);position:absolute;top:7px;left:50%;transform:translateX(-50%);width:max-content;text-align:center;font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;opacity:.65}
+      .cell[data-ico]::before{padding-left:14px;background:var(--rn-ico) no-repeat 0 50%/10px 10px;opacity:.8}
       .cell[data-tone="neutral"]{color:#c7cbd8}
       ${o.show === 'both' ? '' : `.cell[data-metric="${o.show === 'value' ? 'RAP' : 'Value'}"]{display:none}`}
       ${cell('up', up)}
