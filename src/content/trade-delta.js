@@ -933,7 +933,13 @@
       const rlabel = document.createElement('span'); rlabel.textContent = TEXT.ruLabel;
       const rvalue = document.createElement('b');
       rvalue.style.cssText = 'font:inherit;font-weight:600;white-space:nowrap;';
-      rrow.append(rlabel, rvalue);
+      const ramount = document.createElement('span');
+      ramount.style.cssText = amount.style.cssText;
+      const ricon = document.createElement('img');
+      ricon.src = assetUrl('assets/routility-logo.svg'); ricon.alt = '';
+      ricon.style.cssText = icon.style.cssText;
+      ramount.append(ricon, rvalue);
+      rrow.append(rlabel, ramount);
       total = { node, value, amount, label, icon, drow, dlabel, dhost, demand, rrow, rlabel, rvalue };
       totalBadges.set(side.root, total);
     }
