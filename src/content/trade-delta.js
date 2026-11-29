@@ -383,6 +383,7 @@
     badge.shelf?.remove();
     dropFlag(badge);
     dropMarks(badge);
+    dropDemandChip(badge);
   }
   // Le numéro de série que Roblox écrit sur une carte (« #1371 »), pour reconnaître l'exemplaire Lucky Cat.
   function serialOf(card) {
@@ -430,6 +431,38 @@
     badge.marks = box;
     badge.marksKey = key;
     badge.marksCorner = corner;
+  }
+  /* Mode « les deux » : sous l'objet, deux lignes de value (Rolimon's, RoUtility) prennent toute la place.
+     La demande passe alors en petite pastille sur la vignette, en bas à droite (le numéro de série de
+     Roblox est en bas à gauche) : elle ne se coupe plus jamais et ne pousse rien. */
+  const CHIP_DEMAND_CSS = DEMAND_CSS + `
+    .d[data-on]{padding:2px 6px 2px 5px;border-radius:999px;font:600 11px/14px "Builder Sans",Arial,sans-serif;color:#f4f5f7;
+      background:rgba(12,16,34,.82);border:1px solid rgba(255,255,255,.18);box-shadow:0 2px 8px rgba(0,0,0,.4)}`;
+  function showDemandChip(badge, card, demand) {
+    if (!demand || sideBySide(card)) { dropDemandChip(badge); return false; }
+    if (!badge.dchip?.box?.isConnected || badge.dchip.box.parentElement !== card) {
+      dropDemandChip(badge);
+      const { box, corner, root } = cornerBox(card, 'item-demand', 'right', false);
+      const style = document.createElement('style'); style.textContent = CHIP_DEMAND_CSS;
+      const el = document.createElement('span'); el.className = 'd'; el.innerHTML = DEMAND_HTML;
+      root.append(style, el);
+      corner.style.pointerEvents = 'auto';
+      badge.dchip = { box, corner, el };
+    }
+    const key = JSON.stringify(demand);
+    if (badge.dchip.key !== key) { badge.dchip.key = key; paintDemand(badge.dchip.el, demand.na ? null : demand.score, demandTitle(demand)); }
+    // Le bas de la vignette : la première image de la carte (carrée, en haut).
+    const img = card.querySelector('img:not([data-rn] img)');
+    const r = img?.getBoundingClientRect?.(), c = card.getBoundingClientRect?.();
+    if (r && c && r.height > 20) {
+      const top = `${Math.max(7, Math.round(r.bottom - c.top - 7 - 18))}px`;
+      if (badge.dchip.corner.style.top !== top) badge.dchip.corner.style.top = top;
+    }
+    return true;
+  }
+  function dropDemandChip(badge) {
+    badge.dchip?.box?.remove();
+    badge.dchip = null;
   }
   function dropMarks(badge) {
     badge.marks?.remove();
@@ -1052,10 +1085,13 @@
         const available = matched && Number.isFinite(info.value) && info.value > 0;
         const rapFallback = matched && info.noValue && Number.isFinite(item.rap) && item.rap >= 0;
         paintRu(badge, matched ? info.ru : 0);
+        const demandHere = matched ? info.demand : null;
+        const chipped = !!analysis?.showRu && itemValues && showDemandChip(badge, card, demandHere);
+        if (!chipped) dropDemandChip(badge);
         paintBadge(badge, available ? number.format(info.value) : rapFallback ? number.format(item.rap) : pending ? '…' : 'N/A',
           available || rapFallback ? 'ok' : pending ? 'wait' : 'none',
           available ? TEXT.currentValue : rapFallback ? TEXT.rapUsed : TEXT.valueMissing, card,
-          matched ? info.demand : null);
+          chipped ? null : demandHere);
         linkBadge(badge, roliUrl(matched ? { assetId: item.assetId || info.assetId, bundleId: item.bundleId || info.bundleId,
           legacyAssetId: info.legacyAssetId } : item));
         showFlag(badge, card, matched && typeof info.projected === 'boolean'
