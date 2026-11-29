@@ -14,7 +14,7 @@ const catalog = {ready:true,ts:1,assets:Object.assign({111:['Signature Kicks',''
 // ?ru=1 : mode « les deux », quelques values RoUtility posées à côté.
 if (new URLSearchParams(location.search).get('ru')) {
   const {applyRoutility} = await import('/src/common/roli.js');
-  Object.assign(catalog, applyRoutility(catalog, {111: 950, 222: 1700, 305: 14000, 301: 8500}, 'both'));
+  Object.assign(catalog, applyRoutility(catalog, {101: 1650, 102: 4200, 201: 520, 202: 8800}, 'both'));
 }
 globalThis.chrome = {runtime:{id:"preview",getURL:path=>'/src/'+path,sendMessage:async ({type,page,items})=>{
   if (type === 'ronote:lucky-cat') return { luckyCat: window.__lucky || null };

@@ -218,6 +218,7 @@ export function analyzePage(page, detail, cat, captured = null, { extra = null, 
     const net = index === 1 && !s.robuxNet ? netRobux(robux) : robux;
     a[key].rap = amount(s.rapTotal) ? s.rapTotal : a[key].rap + net;
     a[key].value += net;
+    a[key].ru += net;
     a[key].pageRap = amount(s.rapTotal);
   }
   a.rapAvailable = ['give', 'get'].every(k => a[k].pageRap || a[k].items.every(i => i.rap > 0));
@@ -253,6 +254,7 @@ export function analyzePage(page, detail, cat, captured = null, { extra = null, 
   }) : null;
   a.deltaRap = a.get.rap - a.give.rap;
   a.deltaValue = a.get.value - a.give.value;
+  a.deltaRu = a.get.ru - a.give.ru;
   return a;
 }
 
