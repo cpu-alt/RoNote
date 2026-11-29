@@ -641,6 +641,8 @@
     .ru[data-on]{display:flex}
     .ru img{display:block;width:.9em;height:.9em;flex:none}
     .ru b{font:inherit}
+    .ru .d{margin-left:.35em}
+    .ru{overflow:hidden}
     :host([data-below]) .ru,:host([data-inline]) .ru{padding:0;background:none;border:0}
     :host([data-over]) .ru{display:none}
     .d[data-on][data-line]{display:flex;width:max-content;margin-top:3px}
@@ -863,7 +865,9 @@
     delete d.dataset.compact;
     if (badge.mode === 'below') {
       d.dataset.line = '';
-      if (d.parentNode !== badge.pill.parentNode) badge.pill.after(d);
+      // Sa ligne vient après la value, et après RoUtility quand elle est là.
+      const above = badge.ru.hasAttribute('data-on') ? badge.ru : badge.pill;
+      if (d.previousSibling !== above) above.after(d);
       clampName(badge, card);
       let probe = demandProbe(badge, d);
       if (probe === null) { badge.demandLater = true; return; }
@@ -878,7 +882,8 @@
         const top = probe.getBoundingClientRect().top;
         if (top > d.getBoundingClientRect().top) need = Math.max(need, bottom - top);
       }
-      if (need > 0 && need < 40) {
+      // Avec la ligne RoUtility, la carte a besoin d'une ligne de plus : on accepte de l'agrandir davantage.
+      if (need > 0 && need < (badge.ru.hasAttribute('data-on') ? 64 : 40)) {
         badge.savedMargin = box.style.marginBottom; badge.marginCard = box;
         box.style.marginBottom = `${(parseFloat(getComputedStyle(box).marginBottom) || 0) + need + 3}px`;
         probe = demandProbe(badge, d);
@@ -888,11 +893,13 @@
       if (seen !== false) return;
     }
     delete d.dataset.line;
-    badge.pill.append(d);
+    // Faute de ligne à elle : au bout de la ligne RoUtility (plus courte) s'il y en a une, sinon dans la pastille.
+    const host = badge.ru.hasAttribute('data-on') ? badge.ru : badge.pill;
+    host.append(d);
     // La pastille rétrécit (points de suspension) plutôt que de déborder : on compare aussi sa largeur.
     // Hors de l'écran, impossible de savoir s'il est coupé : réessayé au prochain dessin.
     if (demandSeen(badge, d) === null) badge.demandLater = true;
-    const fits = () => demandSeen(badge, d) !== false && badge.pill.scrollWidth <= badge.pill.clientWidth + 1;
+    const fits = () => demandSeen(badge, d) !== false && host.scrollWidth <= host.clientWidth + 1;
     if (!fits()) d.dataset.compact = '';
     if (!fits()) delete d.dataset.on;
   }
