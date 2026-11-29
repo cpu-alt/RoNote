@@ -629,6 +629,8 @@ const EN = {
   'Cotes communautaires + détection des items « projected ». Rafraîchies toutes les 15 min.': 'Community values + detection of “projected” items. Refreshed every 15 min.',
   'Base de calcul': 'Calculation basis',
   'Source des values': 'Value source',
+  'Cotes RoUtility': 'RoUtility values',
+  'routility.io injoignable : {e}': 'routility.io unreachable: {e}',
   "Les noms, le RAP et les objets « projected » viennent toujours de Rolimon's.": "Names, RAP and “projected” items always come from Rolimon's.",
   'La cote de référence.': 'The reference values.',
   "Les cotes de routility.io ; Rolimon's pour un objet qu'elle ne cote pas.": "routility.io values; Rolimon's for an item it doesn't value.",

@@ -351,6 +351,7 @@ const RU_KEY = 'routility';
 let ruMem = null;        // { ts, values }
 let ruPending = null;
 let ruOverlay = null;    // { key, table } : la table recalculée une fois par rafraîchissement
+let ruError = '';        // la dernière panne, montrée dans les réglages
 
 async function loadRoutility() {
   const now = Date.now();
@@ -360,9 +361,11 @@ async function loadRoutility() {
     const values = (await fetchJson(RU_URL))?.values;
     if (!values || typeof values !== 'object' || !Object.keys(values).length) throw new Error('réponse vide');
     ruMem = { ts: now, values };
+    ruError = '';
     await B.storage.local.set({ [RU_KEY]: ruMem });
   } catch (e) {
     console.debug('[RoNote] RoUtility indisponible:', e?.message || e);
+    ruError = String(e?.message || e);
     // On garde l'ancienne table, et on ne réessaie pas avant 5 min.
     ruMem = { ts: now - TTL + RETRY_MIN, values: ruMem?.values || {} };
   }
@@ -391,7 +394,8 @@ async function withSource(table, settings) {
   const ru = await ruPending;
   const key = `${mode}|${table.ts}|${ru.ts}`;
   if (ruOverlay?.key !== key) ruOverlay = { key, table: applyRoutility(table, ru.values, mode) };
-  return { ...ruOverlay.table, basis: table.basis, ratio: table.ratio };
+  return { ...ruOverlay.table, basis: table.basis, ratio: table.ratio,
+    ruCount: Object.keys(ru.values || {}).length, ruTs: ru.ts, ruError };
 }
 
 export const BASIS_SHORT = { value: 'Value', rap: 'RAP', prudent: 'Prudent' };

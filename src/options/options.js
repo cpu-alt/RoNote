@@ -538,6 +538,10 @@ function renderDiag() {
       settings.useRolimons && !state?.valueCount ? 'err' : (state?.valueStale ? 'warn' : ''),
       state?.valueStale ? t('table non actualisée')
         : state?.valueTs ? t('à jour {ago}', { ago: timeAgo(state.valueTs) }) : ''),
+    settings.valueSource === 'routility' || settings.valueSource === 'both'
+      ? cell(t('Cotes RoUtility'), state?.ruCount ? String(state.ruCount) : t('aucune'),
+        state?.ruCount ? (state?.ruError ? 'warn' : '') : 'err',
+        state?.ruError ? t('routility.io injoignable : {e}', { e: state.ruError }) : '') : '',
     cell(t('Dernier trade reçu'), newest.inbound ? timeAgo(newest.inbound) : 'N/A',
       belowMark.inbound ? 'warn' : '',
       belowMark.inbound ? t('{n} trade(s) plus ancien(s) que le suivi, jamais notifié(s)', { n: belowMark.inbound }) : '')

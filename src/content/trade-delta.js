@@ -40,6 +40,7 @@
     valueMissing: 'Cote temporairement indisponible',
     noValue: 'Pas de Value publiée pour cet objet',
     totalLabel: 'Value Rolimon’s :',
+    ruLabel: 'Value RoUtility :',
     ruNote: '\nRoUtility : un objet sans value RoUtility compte à sa value Rolimon’s.',
     totalOk: 'Total selon les cotes Rolimon’s, Robux inclus',
     totalMissing: 'Total Value temporairement indisponible',
@@ -128,6 +129,7 @@
     valueMissing: 'Value temporarily unavailable',
     noValue: 'No published value for this item',
     totalLabel: 'Rolimon’s Value:',
+    ruLabel: 'RoUtility Value:',
     ruNote: '\nRoUtility: an item RoUtility doesn’t value counts at its Rolimon’s value.',
     totalOk: 'Total using Rolimon’s values, including Robux',
     totalMissing: 'Total Value temporarily unavailable',
@@ -923,7 +925,7 @@
       const rrow = document.createElement('div');
       rrow.dataset.rn = 'total-ru';
       rrow.style.cssText = drow.style.cssText;
-      const rlabel = document.createElement('span'); rlabel.textContent = 'RoUtility';
+      const rlabel = document.createElement('span'); rlabel.textContent = TEXT.ruLabel;
       const rvalue = document.createElement('b');
       rvalue.style.cssText = 'font:inherit;font-weight:600;white-space:nowrap;';
       rrow.append(rlabel, rvalue);

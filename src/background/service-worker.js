@@ -871,6 +871,8 @@ async function tick(reason = 'manual') {
     state.valueStale = !!ctx.cat?.stale;
     state.valueTs = ctx.cat?.ts || 0;
     state.valueCount = ctx.cat?.count ?? 0;
+    state.ruCount = ctx.cat?.ruCount ?? 0;
+    state.ruError = ctx.cat?.ruError || '';
     state.lastOkAt = Date.now();
     if (ctx.history.length) await pushHistory(ctx.history.reverse(), settings.historyLimit);
     await commitStore(state, streams);
