@@ -281,7 +281,7 @@ export function analyze(detail, myId, cat = null, extra = null, bundleIds = null
     deltaRap: got.rap - give.rap,
     pctValue, pctRap, pctPrudent,
     // Mode « les deux » : la value RoUtility en second chiffre.
-    showRu: !!cat?.ru && hasValues,
+    showRu: !!cat?.ru,
     deltaRu: got.ru - give.ru,
     pctRu: pctOf(give.ru, got.ru),
 
