@@ -255,6 +255,7 @@ export function analyzePage(page, detail, cat, captured = null, { extra = null, 
   a.deltaRap = a.get.rap - a.give.rap;
   a.deltaValue = a.get.value - a.give.value;
   a.deltaRu = a.get.ru - a.give.ru;
+  a.pctRu = a.give.ru > 0 ? (a.deltaRu / a.give.ru) * 100 : (a.get.ru > 0 ? 100 : 0);
   return a;
 }
 

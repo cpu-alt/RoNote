@@ -718,7 +718,7 @@
       go.className = 'go'; go.setAttribute('role', 'link'); go.tabIndex = 0; go.innerHTML = GO_SVG;
       // Mode « les deux » : la value RoUtility, dans la meme pastille.
       const ru = document.createElement('span'); ru.className = 'ru'; ru.title = 'RoUtility';
-      const ruTag = document.createElement('img'); ruTag.src = assetUrl('assets/routility-logo.svg'); ruTag.alt = '';
+      const ruTag = document.createElement('img'); ruTag.src = assetUrl('assets/routility-logo.png'); ruTag.alt = '';
       const ruValue = document.createElement('b'); ru.append(ruTag, ruValue);
       pill.append(label, value, go);
       const demand = document.createElement('span');
@@ -936,7 +936,7 @@
       const ramount = document.createElement('span');
       ramount.style.cssText = amount.style.cssText;
       const ricon = document.createElement('img');
-      ricon.src = assetUrl('assets/routility-logo.svg'); ricon.alt = '';
+      ricon.src = assetUrl('assets/routility-logo.png'); ricon.alt = '';
       ricon.style.cssText = icon.style.cssText;
       ramount.append(ricon, rvalue);
       rrow.append(rlabel, ramount);
@@ -2310,7 +2310,7 @@
       const cell = document.createElement('div');
       cell.className = 'cell';
       cell.dataset.metric = label;
-      const ico = { Value: 'assets/rolimons-logo.webp', RoUtility: 'assets/routility-logo.svg' }[label];
+      const ico = { Value: 'assets/rolimons-logo.webp', RoUtility: 'assets/routility-logo.png' }[label];
       if (ico) { cell.dataset.ico = ''; cell.style.setProperty('--rn-ico', `url("${assetUrl(ico)}")`); }
       const arrow = document.createElement('span');
       arrow.className = 'arrow flat';
