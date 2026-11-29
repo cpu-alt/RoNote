@@ -92,7 +92,7 @@
       .cell[data-tone="${sel}"] .arrow{background:${t.arrow}}`;
     return `
       :host{color-scheme:dark;container-type:inline-size}*{box-sizing:border-box}
-      .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font:650 ${z.font}px/1.4 "Builder Sans",Arial,sans-serif;color:#f4f5f7}
+      .row{display:grid;grid-template-columns:repeat(var(--rn-cols,2),minmax(0,1fr));gap:10px;font:650 ${z.font}px/1.4 "Builder Sans",Arial,sans-serif;color:#f4f5f7}
       .cell{position:relative;min-width:0;min-height:${z.h + 18}px;display:flex;align-items:center;justify-content:center;gap:8px;padding:23px 12px 9px;border-radius:12px;
         white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:normal;
         background:linear-gradient(145deg,rgba(37,40,53,.97),rgba(24,26,36,.97));border:1px solid rgba(180,190,220,.16);
@@ -100,7 +100,7 @@
         transition:background .2s ease,border-color .2s ease,color .2s ease,box-shadow .2s ease}
       .cell::before{content:attr(data-metric);position:absolute;top:7px;left:0;right:0;text-align:center;font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;opacity:.65}
       .cell[data-tone="neutral"]{color:#c7cbd8}
-      ${o.show === 'both' ? '' : `.row{grid-template-columns:1fr}.cell[data-metric="${o.show === 'value' ? 'RAP' : 'Value'}"]{display:none}`}
+      ${o.show === 'both' ? '' : `.cell[data-metric="${o.show === 'value' ? 'RAP' : 'Value'}"]{display:none}`}
       ${cell('up', up)}
       ${cell('down', down)}
       .arrow{width:${z.arrow}px;height:${Math.round(z.arrow * 1.15)}px;flex:none;background:#8a91a0;

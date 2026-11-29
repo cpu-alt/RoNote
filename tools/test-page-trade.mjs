@@ -60,6 +60,8 @@ const la = analyzePage(labeled, ld, {ready:true,assets:{10:['a','',1,1200],20:['
 assert.equal(la.deltaRap, 336);
 assert.equal(la.deltaValue, 636, 'net Robux are added once');
 assert.equal(la.valueAvailable, true);
+const lr = analyzePage(labeled, ld, {ready:true,ru:true,assets:{10:['a','',1,1200,0,0,0,0,1500],20:['b','',1,1400]}});
+assert.deepEqual([lr.showRu, lr.pageTotalsRu, lr.pageItems[1][0].ru], [true, [1400, 1500], 1500], 'RoUtility : totals and items');
 assert.equal(analyzePage(labeled,ld,null).rapAvailable, true);
 assert.equal(analyzePage(labeled,ld,null).valueAvailable, false);
 const withIds = { offers: ld.offers.map((o, index) => ({ ...o, userAssets: o.userAssets.map(i => ({ ...i, id: 900 + index, serialNumber: 123 + index })) })) };

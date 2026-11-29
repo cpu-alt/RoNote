@@ -27,7 +27,7 @@ const BOOLS = ['enabled', 'watchInbound', 'watchCompleted', 'watchOutbound', 'wa
   'onlyWins', 'ignoreProjected', 'alwaysNotifyCounters',
   'showRare', 'showLuckyCat', 'pageDelta', 'pageItemValues', 'itemPageValue', 'profileCard', 'profileHeader', 'profilePanel', 'profileChart', 'profileTrades', 'sentHistory', 'bannerPct', 'listBadges', 'gamePlayButton', 'composeInPopup', 'listLabels', 'sidePanel', 'syncDevices',
   'anonShowValues', 'anonShowRobux'];
-const SELECTS = ['lang', 'uiTheme', 'valueSource', 'valueBasis', 'bannerShow', 'bannerFormat', 'bannerStyle', 'bannerSize',
+const SELECTS = ['lang', 'uiTheme', 'valueBasis', 'bannerShow', 'bannerFormat', 'bannerStyle', 'bannerSize',
   'listShow', 'listFormat', 'listStyle', 'listSize', 'projectedSize', 'projectedShape', 'projectedCorner', 'demandIcon', 'proofMask', 'proofScope'];
 const NUM_SELECTS = ['pollSeconds', 'historyLimit', 'pageBgDim', 'pageBgBlur'];
 // [min, max, décimales] : une saisie hors bornes est ramenée dedans.
@@ -453,6 +453,7 @@ function fill() {
   showShareState();
   for (const k of BOOLS) { const el = $('#' + k); if (el) el.checked = !!settings[k]; }
   for (const k of SELECTS) { const el = $('#' + k); if (el) el.value = String(settings[k] ?? DEFAULTS[k]); }
+  for (const r of document.querySelectorAll('input[name="valueSource"]')) r.checked = r.value === (settings.valueSource || DEFAULTS.valueSource);
   for (const k of NUM_SELECTS) { const el = $('#' + k); if (el) el.value = String(settings[k] ?? DEFAULTS[k]); }
   for (const k of Object.keys(NUMS)) { const el = $('#' + k); if (el) el.value = settings[k] ?? DEFAULTS[k]; }
   for (const k of OUTCOME_KEYS) { const el = $('#no-' + k); if (el) el.checked = !!settings.notifyOutbound?.[k]; }
@@ -663,6 +664,7 @@ const forgetPreview = (keys) => { for (const k of keys) delete previewColor[k]; 
 function wire() {
   for (const k of BOOLS) $('#' + k)?.addEventListener('change', e => set({ [k]: e.target.checked }));
   for (const k of SELECTS) $('#' + k)?.addEventListener('change', e => set({ [k]: e.target.value }));
+  for (const r of document.querySelectorAll('input[name="valueSource"]')) r.addEventListener('change', () => set({ valueSource: r.value }));
   // Neuronal : la permission sur neuronal.live n'est demandée qu'ici, au moment
   // d'activer (le navigateur exige que la demande parte du geste, avant tout
   // await). Refusée, l'option reste décochée ; coupée, la permission est rendue.

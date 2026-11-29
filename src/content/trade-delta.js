@@ -40,6 +40,7 @@
     valueMissing: 'Cote temporairement indisponible',
     noValue: 'Pas de Value publiée pour cet objet',
     totalLabel: 'Value Rolimon’s :',
+    ruNote: '\nRoUtility : un objet sans value RoUtility compte à sa value Rolimon’s.',
     totalOk: 'Total selon les cotes Rolimon’s, Robux inclus',
     totalMissing: 'Total Value temporairement indisponible',
     copyHistory: 'Historique de cet exemplaire sur Rolimon’s',
@@ -127,6 +128,7 @@
     valueMissing: 'Value temporarily unavailable',
     noValue: 'No published value for this item',
     totalLabel: 'Rolimon’s Value:',
+    ruNote: '\nRoUtility: an item RoUtility doesn’t value counts at its Rolimon’s value.',
     totalOk: 'Total using Rolimon’s values, including Robux',
     totalMissing: 'Total Value temporarily unavailable',
     copyHistory: 'This copy’s history on Rolimon’s',
@@ -2274,7 +2276,7 @@
     host._style = style;
     style.textContent = globalThis.RoNoteBanner ? globalThis.RoNoteBanner.css(bannerSettings) : `
       :host{color-scheme:dark;container-type:inline-size}*{box-sizing:border-box}
-      .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:hidden;border:1px solid rgba(255,255,255,.1);border-radius:8px;background:rgba(24,26,32,.94);font:600 13px/1.4 "Builder Sans",Arial,sans-serif;color:#f4f5f7}
+      .row{display:grid;grid-template-columns:repeat(var(--rn-cols,2),minmax(0,1fr));overflow:hidden;border:1px solid rgba(255,255,255,.1);border-radius:8px;background:rgba(24,26,32,.94);font:600 13px/1.4 "Builder Sans",Arial,sans-serif;color:#f4f5f7}
       .cell{min-width:0;min-height:34px;display:flex;align-items:center;justify-content:center;gap:7px;padding:7px 10px;white-space:nowrap;font-variant-numeric:tabular-nums;transition:background-color .16s ease,color .16s ease}
       .cell+.cell{border-left:1px solid rgba(255,255,255,.09)}
       .cell[data-tone="up"]{background:rgba(45,212,126,.055)}
@@ -2290,7 +2292,8 @@
     row.className = 'row';
     row.setAttribute('role', 'status');
     row.setAttribute('aria-live', 'polite');
-    for (const label of ['RAP', 'Value']) {
+    // La troisième case, RoUtility, ne paraît qu'en mode « les deux » (render).
+    for (const label of ['RAP', 'Value', 'RoUtility']) {
       const cell = document.createElement('div');
       cell.className = 'cell';
       cell.dataset.metric = label;
@@ -2319,13 +2322,20 @@
     shownAnalysis = a;
     learnProjected(a);
     if (shownPage) { renderItems(shownPage, a, pending); renderTotals(shownPage, a, pending); }
-    for (const [index, field] of ['rap', 'value'].entries()) {
-      const label = index ? 'Value' : 'RAP';
+    const showRu = !!a?.showRu, ruCell = host._row.children[2];
+    ruCell.style.display = showRu ? '' : 'none';
+    const shown = (bannerSettings?.bannerShow === 'rap' || bannerSettings?.bannerShow === 'value' ? 1 : 2) + (showRu ? 1 : 0);
+    host._row.style.setProperty('--rn-cols', String(shown));
+    for (const [index, field] of ['rap', 'value', 'ru'].entries()) {
+      if (field === 'ru' && !showRu) continue;
+      const label = ['RAP', 'Value', 'RoUtility'][index];
+      // RoUtility suit la value : même disponibilité, même raison quand elle manque.
+      const base = field === 'ru' ? 'value' : field;
       const cell = host._row.children[index];
       const items = a ? [...a.give.items, ...a.get.items] : [];
-      const explicit = a?.[field + 'Available'];
+      const explicit = a?.[base + 'Available'];
       const available = a && (typeof explicit === 'boolean' ? explicit : !a.incomplete &&
-        (field !== 'value' || (a.hasValues && !a.valueVeryStale)) && items.every(i => i[field] > 0));
+        (base !== 'value' || (a.hasValues && !a.valueVeryStale)) && items.every(i => i[base] > 0));
       // Robux cachés (proof) : les deux côtés perdent leur part de Robux, comme dans les totaux.
       // Le RAP sans Robux : la somme des RAP des objets de la page (le total de Roblox compte les Robux bruts).
       const bare = role => {
@@ -2338,14 +2348,15 @@
       const pct = available && gv > 0 ? delta / gv * 100 : null;
       cell.dataset.tone = delta < 0 ? 'down' : delta > 0 ? 'up' : 'neutral';
       cell.children[0].className = `arrow ${delta < 0 ? 'down' : delta > 0 ? '' : 'flat'}`;
-      const text = !available ? `${label} · ${pending && field === 'value' ? '…' : 'N/A'}`
+      const text = !available ? `${label} · ${pending && base === 'value' ? '…' : 'N/A'}`
         : globalThis.RoNoteBanner ? globalThis.RoNoteBanner.amount(delta, pct, bannerSettings)
         : `${signed(delta)} (${pct === null ? 'N/A' : signed(Math.round(pct)) + '%'})`;
       if (cell.children[1].textContent !== text) cell.children[1].textContent = text;
       cell.title = available ? TEXT.explanation +
         (a.valueStale ? TEXT.cached : '') +
-        (field === 'value' && items.some(i => i.noValue) ? TEXT.rapForUnvalued : '')
-        : missingWhy(a, field);
+        (base === 'value' && items.some(i => i.noValue) ? TEXT.rapForUnvalued : '') +
+        (field === 'ru' ? TEXT.ruNote : '')
+        : missingWhy(a, base);
     }
     tidyBannerBoundary();
     proofFollow();
