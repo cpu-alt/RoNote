@@ -452,8 +452,15 @@
     const key = JSON.stringify(demand);
     if (badge.dchip.key !== key) { badge.dchip.key = key; paintDemand(badge.dchip.el, demand.na ? null : demand.score, demandTitle(demand)); }
     // Le bas de la vignette : la première image de la carte (carrée, en haut).
-    const img = card.querySelector('img:not([data-rn] img)');
-    const r = img?.getBoundingClientRect?.(), c = card.getBoundingClientRect?.();
+    const c = card.getBoundingClientRect?.();
+    // La vignette : le premier bloc de la carte presque aussi large qu'elle et à peu près carré.
+    let thumb = null;
+    for (const el of card.querySelectorAll('*')) {
+      if (el.closest('[data-rn]')) continue;
+      const q = el.getBoundingClientRect?.();
+      if (q && c && q.width >= c.width * .7 && q.height >= q.width * .7 && q.height <= q.width * 1.3) { thumb = el; break; }
+    }
+    const r = thumb?.getBoundingClientRect?.();
     if (r && c && r.height > 20) {
       const top = `${Math.max(7, Math.round(r.bottom - c.top - 7 - 18))}px`;
       if (badge.dchip.corner.style.top !== top) badge.dchip.corner.style.top = top;
