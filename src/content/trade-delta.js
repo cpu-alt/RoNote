@@ -442,7 +442,7 @@
     if (!demand || sideBySide(card)) { dropDemandChip(badge); return false; }
     if (!badge.dchip?.box?.isConnected || badge.dchip.box.parentElement !== card) {
       dropDemandChip(badge);
-      const { box, corner, root } = cornerBox(card, 'item-demand', 'right', false);
+      const { box, corner, root } = cornerBox(card, 'item-demand', marksCorner(), false);
       const style = document.createElement('style'); style.textContent = CHIP_DEMAND_CSS;
       const el = document.createElement('span'); el.className = 'd'; el.innerHTML = DEMAND_HTML;
       root.append(style, el);
@@ -451,20 +451,11 @@
     }
     const key = JSON.stringify(demand);
     if (badge.dchip.key !== key) { badge.dchip.key = key; paintDemand(badge.dchip.el, demand.na ? null : demand.score, demandTitle(demand)); }
-    // Le bas de la vignette : la première image de la carte (carrée, en haut).
-    const c = card.getBoundingClientRect?.();
-    // La vignette : le premier bloc de la carte presque aussi large qu'elle et à peu près carré.
-    let thumb = null;
-    for (const el of card.querySelectorAll('*')) {
-      if (el.closest('[data-rn]')) continue;
-      const q = el.getBoundingClientRect?.();
-      if (q && c && q.width >= c.width * .7 && q.height >= q.width * .7 && q.height <= q.width * 1.3) { thumb = el; break; }
-    }
-    const r = thumb?.getBoundingClientRect?.();
-    if (r && c && r.height > 20) {
-      const top = `${Math.max(7, Math.round(r.bottom - c.top - 7 - 18))}px`;
-      if (badge.dchip.corner.style.top !== top) badge.dchip.corner.style.top = top;
-    }
+    // En haut de la vignette, du côté des repères rare / Lucky Cat, et juste sous eux s'ils sont là :
+    // le bas est à Roblox (numéro de série), l'autre coin au badge projected.
+    const below = badge.marks?.isConnected ? badge.marks.firstElementChild?.getBoundingClientRect?.() : null;
+    const top = below?.height ? `${Math.round(7 + below.height + 4)}px` : '7px';
+    if (badge.dchip.corner.style.top !== top) badge.dchip.corner.style.top = top;
     return true;
   }
   function dropDemandChip(badge) {
@@ -804,7 +795,7 @@
     const text = ru > 0 ? number.format(ru) : '';
     const b = badge.ruValue;
     if (b.textContent === text) return;
-    b.textContent = text; if (text) badge.ru.setAttribute('data-on', ''); else badge.ru.removeAttribute('data-on'); badge.checked = false;
+    b.textContent = text; badge.ruOn = !!text; if (text) badge.ru.setAttribute('data-on', ''); else badge.ru.removeAttribute('data-on'); badge.checked = false;
   }
   function paintBadge(badge, text, state, title, card, demand = null) {
     // Values coupées : la pastille reste en place, cachée, pour le badge projected.
@@ -892,6 +883,29 @@
     if (c.title == null) c.el.removeAttribute('title');
     badge.clamped = null;
   }
+  /* Mode « les deux » : la ligne RoUtility allonge le bas de la carte. Celle de Roblox a une hauteur
+     fixe : sans place, la ligne passerait sous les totaux. On agrandit la boîte qu'elle dépasse,
+     comme pour la demande (fitDemand), et on rend la marge dès que la ligne disparaît. */
+  function fitLines(badge, card) {
+    if (!badge.ruOn || badge.mode === 'overlay') {
+      if (badge.linesGrown) { restoreMargin(badge); badge.linesGrown = false; }
+      return;
+    }
+    if (badge.demand.dataset.on !== undefined) return;     // fitDemand s'en occupe déjà
+    restoreMargin(badge);
+    const bottom = badge.node.getBoundingClientRect?.().bottom;
+    if (!bottom) return;
+    let box = card;
+    for (let k = 0; k < 5 && box.parentElement && box.parentElement.getBoundingClientRect().bottom < bottom - 1; k++) box = box.parentElement;
+    let need = bottom - box.getBoundingClientRect().bottom;
+    const next = box.nextElementSibling?.getBoundingClientRect?.();
+    if (next && next.top > box.getBoundingClientRect().top) need = Math.max(need, bottom - next.top);
+    if (need > 0 && need < 64) {
+      badge.savedMargin = box.style.marginBottom; badge.marginCard = box;
+      box.style.marginBottom = `${(parseFloat(getComputedStyle(box).marginBottom) || 0) + need + 4}px`;
+      badge.linesGrown = true;
+    }
+  }
   function restoreMargin(badge) {
     if (!badge.marginCard) return;
     badge.marginCard.style.marginBottom = badge.savedMargin;
@@ -906,7 +920,7 @@
     if (badge.mode === 'below') {
       d.dataset.line = '';
       // Sa ligne vient après la value, et après RoUtility quand elle est là.
-      const above = badge.ru.hasAttribute('data-on') ? badge.ru : badge.pill;
+      const above = badge.ruOn ? badge.ru : badge.pill;
       if (d.previousSibling !== above) above.after(d);
       clampName(badge, card);
       let probe = demandProbe(badge, d);
@@ -923,7 +937,7 @@
         if (top > d.getBoundingClientRect().top) need = Math.max(need, bottom - top);
       }
       // Avec la ligne RoUtility, la carte a besoin d'une ligne de plus : on accepte de l'agrandir davantage.
-      if (need > 0 && need < (badge.ru.hasAttribute('data-on') ? 64 : 40)) {
+      if (need > 0 && need < (badge.ruOn ? 64 : 40)) {
         badge.savedMargin = box.style.marginBottom; badge.marginCard = box;
         box.style.marginBottom = `${(parseFloat(getComputedStyle(box).marginBottom) || 0) + need + 3}px`;
         probe = demandProbe(badge, d);
@@ -934,7 +948,7 @@
     }
     delete d.dataset.line;
     // Faute de ligne à elle : au bout de la ligne RoUtility (plus courte) s'il y en a une, sinon dans la pastille.
-    const host = badge.ru.hasAttribute('data-on') ? badge.ru : badge.pill;
+    const host = badge.ruOn ? badge.ru : badge.pill;
     host.append(d);
     // La pastille rétrécit (points de suspension) plutôt que de déborder : on compare aussi sa largeur.
     // Hors de l'écran, impossible de savoir s'il est coupé : réessayé au prochain dessin.
@@ -1093,7 +1107,7 @@
         const rapFallback = matched && info.noValue && Number.isFinite(item.rap) && item.rap >= 0;
         paintRu(badge, matched ? info.ru : 0);
         const demandHere = matched ? info.demand : null;
-        const chipped = !!analysis?.showRu && itemValues && showDemandChip(badge, card, demandHere);
+        const chipped = !!analysis?.showRu && itemValues && !!demandHere && !sideBySide(card);
         if (!chipped) dropDemandChip(badge);
         paintBadge(badge, available ? number.format(info.value) : rapFallback ? number.format(item.rap) : pending ? '…' : 'N/A',
           available || rapFallback ? 'ok' : pending ? 'wait' : 'none',
@@ -1105,6 +1119,8 @@
           ? info.projected : !!projectedKnown.get(itemKey(item)), Number(item.assetId || (matched && info.assetId)) || 0);
         showMarks(badge, card, matched && !!info.rare, !!globalThis.RoNoteMarks?.isLucky(lucky,
           { uaid: matched ? info.matchedUaid : null, assetId: item.assetId || info?.assetId, serial: serialOf(card) }));
+        if (chipped) showDemandChip(badge, card, demandHere);
+        fitLines(badge, card);
       }
     }
     for (const [card, badge] of badges) if (!keep.has(card)) { dropBadge(badge); badges.delete(card); }
