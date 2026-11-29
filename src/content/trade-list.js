@@ -321,7 +321,8 @@
     }
 
     if (!nameBox || !firstLine) return;
-    if (prefs.style === 'text' && prefs.size === 'm') {
+    // Trois lignes (mode RoUtility « les deux ») : elles ne s'alignent plus sur pseudo + statut, on centre.
+    if (prefs.style === 'text' && prefs.size === 'm' && badge.children.length < 3) {
       // Texte seul, taille de la page : chaque ligne à la hauteur de celle
       // d'en face : RAP face au pseudo, Value face au statut. Une seule ligne
       // affichée : face au pseudo, là où Roblox mettait la date.
