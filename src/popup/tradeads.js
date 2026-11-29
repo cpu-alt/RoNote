@@ -99,17 +99,13 @@ const chip = (attr, value, label, on) =>
 
 const SITE_MARK = { rolimons: 'R', routility: 'U' };
 
-function siteHtml(k, s) {
+/** Un site dans les réglages : une puce qui s'allume, son état en point, « Se connecter » s'il le faut. */
+function siteChip(k, s) {
   const [tone, label] = STATES[s.state] || STATES.unknown;
-  const who = s.account?.name ? `@${escapeHtml(s.account.name)}` : t(label);
-  // Un seul bouton : l'autorisation du site si elle manque (même geste), puis le login Roblox du site.
-  const btn = s.state === 'ok' ? '' : `<button class="ta-btn primary" data-ta-login="${k}">${t('Se connecter avec Roblox')}</button>`;
-  return `<div class="ta-site${s.on ? ' on' : ''}">
-    <span class="ta-mark ${k}">${SITE_MARK[k] || '?'}</span>
-    <span class="ta-site-id"><b>${escapeHtml(s.name)}</b><small><i class="ta-dot ${tone}"></i>${who}</small></span>
-    ${btn}
-    <label class="ta-switch" title="${escapeHtml(t('Publier sur ce site'))}"><input type="checkbox" data-ta-site="${k}"${s.on ? ' checked' : ''}><i></i></label>
-  </div>`;
+  const who = s.account?.name ? '@' + s.account.name : t(label);
+  return `<span class="ta-chip-site"><button class="ta-chip${s.on ? ' on' : ''}" data-ta-sitebtn="${k}" aria-pressed="${!!s.on}" title="${escapeHtml(who)}">
+      <span class="ta-mark ${k}">${SITE_MARK[k] || '?'}</span>${escapeHtml(s.name)}<i class="ta-dot ${tone}"></i></button>
+    ${s.state === 'ok' ? '' : `<button class="ta-link" data-ta-login="${k}">${t('Se connecter')}</button>`}</span>`;
 }
 
 const tagImg = (g) => `https://www.rolimons.com/images/tradetag${encodeURIComponent(g)}-420.png`;   // les vraies vignettes des tags Rolimons
@@ -244,6 +240,40 @@ const sec = (id, icon, title, count, body) => `<details class="pf-card ta-card t
     <summary>${ic(icon)}<b>${title}</b>${count == null ? '' : `<small>${count}</small>`}${ic('chevron')}</summary>${body}</details>`;
 
 /**
+ * L'en-tête des deux vues : l'état, la roue des réglages (ici seulement) et LE choix d'envoi
+ * Arrêté / Ici / Sur le serveur. Pendant le relais, « Ici » reprend la main et « Arrêté » reprend puis coupe.
+ */
+function headHtml(cfg, { mode, ready, state, icon, extra = '', sub, gear }) {
+  const busyOn = { server: relayBusy === 'push', here: relayBusy === 'pull' && relayStop !== true, off: relayBusy === 'pull' && relayStop === true };
+  const btn = (m, ico, label) => {
+    const busy = busyOn[m];
+    const off = !busy && (relayBusy || (m !== 'off' && !ready && mode !== 'server'));
+    return `<button role="radio" aria-checked="${busy || (!relayBusy && m === mode)}" data-ta-mode="${m}"${off ? ' disabled' : ''}${busy ? ' aria-busy="true" class="busy"' : ''}>
+      ${busy ? '<span class="ta-spin" aria-hidden="true"></span>' : ic(ico)}${t(busy ? (m === 'server' ? 'Envoi…' : 'Reprise…') : label)}</button>`;
+  };
+  return `<div class="ta-head-top"><div class="ta-state">${icon}${state}</div>
+      <div class="ta-head-act">${extra}${gear ? `<button class="ta-gear" data-ta-gear aria-expanded="${openSec.has('settings')}" title="${escapeHtml(t('Réglages'))}">${ic('settings')}</button>` : ''}</div></div>
+    <div class="pf-seg ta-mode" role="radiogroup" aria-label="${escapeHtml(t('Envoi'))}">
+      ${btn('off', 'pause', 'Arrêté')}${btn('here', 'send', 'Ici')}${btn('server', 'moon', 'Sur le serveur')}</div>
+    <small class="ta-head-sub">${flash ? escapeHtml(flash) : sub}</small>`;
+}
+
+/** Le panneau des réglages, sous l'en-tête : trois lignes, rien de plus. */
+function settingsHtml(cfg, sites) {
+  const row = (label, body, tip = '') => `<div class="ta-set-row"><span${tip ? ` title="${escapeHtml(tip)}"` : ''}>${label}</span><div>${body}</div></div>`;
+  return `<section class="pf-card ta-card ta-set">
+      ${row(t('Sites'), `<div class="ta-chips">${Object.entries(sites).map(([k, s]) => siteChip(k, s)).join('')}</div>`)}
+      ${row(t('Rythme'), `<div class="pf-seg sm" role="radiogroup" aria-label="${escapeHtml(t('Intervalle'))}">${INTERVALS.map(m =>
+        `<button role="radio" aria-checked="${m === cfg.interval}" data-ta-int="${m}">${m ? m + '′' : t('Malin')}</button>`).join('')}</div>`,
+        t("Malin : chaque site au rythme exact de sa limite du jour. Rolimon's toutes les 26 min (55 par jour), RoUtility toutes les 24 min (60 par jour, ta plus vieille annonce laisse la place)."))}
+      ${row(t('Serveur'), `<div class="pf-seg sm" role="radiogroup" aria-label="${escapeHtml(t('Durée'))}">${RELAY_HOURS.map(h =>
+        `<button role="radio" aria-checked="${h === relayHours}" data-ta-hours="${h}">${h ? h + ' h' : '∞'}</button>`).join('')}</div>`,
+        t('Tes sessions Rolimon’s et RoUtility (pas Roblox) partent chiffrées, et sont effacées à la reprise, à l’échéance ou au premier refus du site.'))}
+      <small class="ta-why">${cfg.interval ? t('Une annonce par site à cet intervalle, dans la limite du site.') : t("Malin : Rolimon's toutes les 26 min, RoUtility toutes les 24 min, pile leur limite du jour.")}</small>
+    </section>`;
+}
+
+/**
  * Pendant le relais, un autre onglet : le serveur a la main. Rien ne se modifie ici (l'annonce, les sites, le
  * rythme sont ceux du serveur) ; « Reprendre ici » rend la main au navigateur, et tout redevient modifiable.
  */
@@ -257,8 +287,9 @@ function relayView(cfg, sites, all) {
     : t('Jusqu’à ce que tu reprennes ici');
   return `<div class="pf-list ta">
       <section class="ta-head live server">
-        <div class="ta-head-top"><div class="ta-state">${ic('moon')}${t('Sur le serveur')}</div></div>
-        <small class="ta-head-sub">${escapeHtml(until)} · ${t('tu peux éteindre ton PC')}</small>
+        ${headHtml(cfg, { mode: 'server', ready: true, state: t('Sur le serveur'), icon: ic('moon'),
+          sub: relayBusy === 'pull' ? t('Le serveur rend la main : journal et derniers tirages reviennent ici.')
+            : `${escapeHtml(until)} · ${t('tu peux éteindre ton PC. Pour modifier l’annonce, choisis Ici.')}` })}
         <div class="w-facts">
           ${fact(t("Aujourd'hui"), String(today), t('annonces publiées'))}
           ${fact(t('Dernière'), lastOk ? timeAgo(lastOk.at) : '–', lastOk ? escapeHtml(sites[lastOk.site]?.name || lastOk.site) : '')}
@@ -267,12 +298,6 @@ function relayView(cfg, sites, all) {
       </section>
       <section class="pf-card ta-card"><h3>${t('Annonce en ligne')}</h3>
         ${adPreview(cfg, all, true)}
-      </section>
-      <section class="pf-card ta-card ta-relay on">
-        ${relayBusy === 'pull'
-          ? `<button class="ta-btn wide primary busy" disabled aria-busy="true"><span class="ta-spin" aria-hidden="true"></span>${t('Reprise en cours…')}</button>`
-          : `<button class="ta-btn wide primary" data-ta-resume>${ic('download')}${t('Reprendre ici')}</button>`}
-        <small class="ta-why">${flash ? escapeHtml(flash) : t('Pour changer l’annonce, les sites ou le rythme, reprends ici : le journal revient et le serveur efface tes sessions.')}</small>
       </section>
       <details class="pf-card ta-card ta-hist" open><summary>${ic('journal')}<b>${t('Derniers envois')}</b><small>${cfg.log.length}</small>${ic('chevron')}</summary>
         ${logHtml(cfg, sites)}
@@ -293,20 +318,12 @@ function paint(root) {
   }
   const asked = cfg.items.length + cfg.tags.length;
   const anySite = Object.entries(sites).some(([k, s]) => cfg.sites[k] && s.on);
-  const ready = cfg.offer.length && asked && anySite;
+  const ready = (cfg.offer.length || (cfg.alea && all.length)) && asked && anySite;   // Aléatoire : le tirage remplit l'offre
   const scroller = root.closest('main, #list, body') || root, scroll = scroller.scrollTop;   // un clic redessine tout : on reste où on était
   const lastOk = cfg.log.find(l => l.result === 'ok');
-  const todo = !anySite ? 'Coche au moins un site.' : !cfg.offer.length ? 'Choisis au moins un item à offrir.' : 'Choisis au moins un tag ou un item demandé.';
+  const todo = !anySite ? 'Coche au moins un site.' : !(cfg.offer.length || (cfg.alea && all.length)) ? 'Choisis au moins un item à offrir.' : 'Choisis au moins un tag ou un item demandé.';
   const byId = new Map(all.map(i => [tradeId(i), i]));
   const offered = cfg.offer.reduce((sum, id) => sum + (byId.get(id)?.value || 0), 0);
-  const mode = cfg.on ? 'here' : 'off';
-  // Un seul choix d'envoi : Arrêté, Ici (ce navigateur), Sur le serveur (le relais, PC éteint possible).
-  const modeBtn = (m, icon, label) => {
-    const busy = m === 'server' && relayBusy === 'push';
-    const off = !busy && m !== 'off' && !ready;
-    return `<button role="radio" aria-checked="${m === mode || busy}" data-ta-mode="${m}"${off ? ' disabled' : ''}${busy ? ' aria-busy="true" class="busy"' : ''}>
-      ${busy ? '<span class="ta-spin" aria-hidden="true"></span>' : ic(icon)}${t(busy ? 'Envoi…' : label)}</button>`;
-  };
   const rows = siteRows(cfg, sites, localNext(cfg, sites));
   const sub = relayBusy === 'push' ? t('Le serveur reçoit ton annonce et publie la première tout de suite : quelques secondes.')
     : cfg.on ? t('Ce navigateur publie tant que RoNote est ouvert dans Chrome.')
@@ -314,11 +331,8 @@ function paint(root) {
   const editing = openSec.has('edit') || !ready;   // une annonce incomplète s'ouvre d'office
   root.innerHTML = `<div class="pf-list ta">
       <section class="ta-head${cfg.on ? ' live' : ''}">
-        <div class="ta-head-top"><div class="ta-state"><span class="ta-pulse"></span>${t(cfg.on ? 'En ligne' : 'Arrêté')}</div>
-          ${ready && cfg.on ? `<button class="ta-btn ghost" data-ta-now title="${escapeHtml(t('Publier maintenant, dans le délai propre à chaque site'))}">${ic('send')}${t('Publier')}</button>` : ''}</div>
-        <div class="pf-seg ta-mode" role="radiogroup" aria-label="${escapeHtml(t('Envoi'))}">
-          ${modeBtn('off', 'pause', 'Arrêté')}${modeBtn('here', 'send', 'Ici')}${modeBtn('server', 'moon', 'Sur le serveur')}</div>
-        <small class="ta-head-sub">${flash ? escapeHtml(flash) : sub}</small>
+        ${headHtml(cfg, { mode: cfg.on ? 'here' : 'off', ready, state: t(cfg.on ? 'En ligne' : 'Arrêté'), icon: '<span class="ta-pulse"></span>', sub, gear: true,
+          extra: ready && cfg.on ? `<button class="ta-btn ghost" data-ta-now title="${escapeHtml(t('Publier maintenant, dans le délai propre à chaque site'))}">${ic('send')}${t('Publier')}</button>` : '' })}
         <div class="w-facts">
           ${fact(t("Aujourd'hui"), String(todayCount(cfg)), t('annonces publiées'))}
           ${fact(t('Dernière'), lastOk ? timeAgo(lastOk.at) : '–', lastOk ? escapeHtml(sites[lastOk.site]?.name || lastOk.site) : '')}
@@ -326,6 +340,7 @@ function paint(root) {
         ${rows ? `<div class="ta-nexts">${rows}</div>` : ''}
         ${ready ? '' : `<div class="w-warn">${ic('alert')} ${t(todo)}</div>`}
       </section>
+      ${openSec.has('settings') ? settingsHtml(cfg, sites) : ''}
 
       <section class="pf-card ta-card"><div class="ta-card-h"><h3>${t('Ton annonce')}</h3>
           <small>${cfg.alea ? t('Aléatoire') : offered ? fmtNum(offered) : `${cfg.offer.length}/${MAX}`} ${ic('swap')} ${asked}/${MAX}</small></div>
@@ -338,19 +353,6 @@ function paint(root) {
           <label class="ta-note"><span>${t("Message de l'annonce")} <small>(RoUtility)</small></span>
             <input class="ta-q" type="text" maxlength="200" data-ta-note value="${escapeHtml(cfg.note || '')}" placeholder="${escapeHtml(t('Ex. : ouvert aux overpays, pas de lowball'))}"></label></div>` : ''}
       </section>
-
-      ${sec('settings', 'settings', t('Réglages'), null, `
-        <h4 class="ta-sub">${t('Où publier')}</h4>
-        ${Object.entries(sites).map(([k, s]) => siteHtml(k, s)).join('')}
-        <h4 class="ta-sub">${t('Rythme')}</h4>
-        <div class="pf-seg" role="radiogroup" aria-label="${escapeHtml(t('Intervalle'))}">${INTERVALS.map(m =>
-          `<button role="radio" aria-checked="${m === cfg.interval}" data-ta-int="${m}">${m ? m + ' min' : t('Malin')}</button>`).join('')}</div>
-        <small class="ta-why">${cfg.interval ? t('Une annonce par site à cet intervalle, dans la limite du site.')
-          : t("Malin : chaque site au rythme exact de sa limite du jour. Rolimon's toutes les 26 min (55 par jour), RoUtility toutes les 24 min (60 par jour, ta plus vieille annonce laisse la place).")}</small>
-        <h4 class="ta-sub">${t('Sur le serveur')}</h4>
-        <div class="pf-seg" role="radiogroup" aria-label="${escapeHtml(t('Durée'))}">${RELAY_HOURS.map(h =>
-          `<button role="radio" aria-checked="${h === relayHours}" data-ta-hours="${h}">${h ? h + ' h' : t('Sans limite')}</button>`).join('')}</div>
-        <small class="ta-why">${t('Tes sessions Rolimon’s et RoUtility (pas Roblox) partent chiffrées, et sont effacées à la reprise, à l’échéance ou au premier refus du site.')}</small>`)}
 
       ${sec('configs', 'download', t('Configurations'), (cfg.saved || []).length, `
         ${(cfg.saved || []).length ? `<ul class="ta-saved">${cfg.saved.map((c, n) => `<li>
@@ -404,6 +406,7 @@ const exportText = (cfg) => JSON.stringify({ ronote: 'tradeads', v: 1, ad: pickA
 const toggle = (arr, v) => (arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v]);
 let searchTimer = 0, invTimer = 0;
 let liveTimer = 0;
+let relayStop = false;   // la reprise en cours finit par « Arrêté »
 let relayBusy = '';   // 'push' | 'pull' : l'appel au serveur est en route (bouton en chargement, un seul clic compte)
 let relayHours = 0;   // par défaut : jusqu'à la reprise
 const RELAY_ERR = {
@@ -412,6 +415,16 @@ const RELAY_ERR = {
   premium: 'Réservé aux abonnés, comme l’auto-post.', empty_ad: 'Ton annonce est vide.',
   network: 'Serveur Neuronal injoignable, réessaie.'
 };
+
+/** Reprendre la main (« Ici ») ; `stop` : puis tout couper (« Arrêté »). */
+async function pullRelay(listEl, stop) {
+  relayBusy = 'pull'; relayStop = stop; paint(listEl);
+  const r = await send({ type: 'ronote:tradeads-resume' }).catch(() => null);
+  if (r?.cfg && stop) await send({ type: 'ronote:tradeads-save', patch: { on: false } }).catch(() => null);
+  relayBusy = ''; relayStop = false;
+  await load(listEl);
+  say(listEl, !r?.cfg ? t(RELAY_ERR.network) : stop ? t('Repris ici et arrêté.') : t('Repris ici : le navigateur publie de nouveau.'));
+}
 
 /** « Sur le serveur » : la permission au clic (Chrome ne la propose que sur un geste), puis l'annonce part. */
 async function pushRelay(listEl) {
@@ -438,24 +451,21 @@ export function renderTradeAds(listEl, portfolioReport) {
     listEl.dataset.taBound = '1';
     listEl.addEventListener('click', async (e) => {
       if (listEl.dataset.tab !== 'tradeads' || !res?.cfg) return;
-      if (res.cfg.relay && !e.target.closest('[data-ta-resume]')) return;   // lecture seule pendant le relais
-      const el = e.target.closest('[data-ta-offer], [data-ta-tag], [data-ta-item], [data-ta-int], [data-ta-login], [data-ta-now], [data-ta-preset], [data-ta-pick], [data-ta-excl], [data-ta-showx], [data-ta-load], [data-ta-del], [data-ta-savecfg], [data-ta-export], [data-ta-copy], [data-ta-import], [data-ta-more], [data-ta-draw], [data-ta-hours], [data-ta-mode], [data-ta-edit], [data-ta-resume]');
+      if (res.cfg.relay && !e.target.closest('[data-ta-mode]')) return;   // lecture seule pendant le relais : seul le choix d'envoi répond
+      const el = e.target.closest('[data-ta-offer], [data-ta-tag], [data-ta-item], [data-ta-int], [data-ta-login], [data-ta-now], [data-ta-preset], [data-ta-pick], [data-ta-excl], [data-ta-showx], [data-ta-load], [data-ta-del], [data-ta-savecfg], [data-ta-export], [data-ta-copy], [data-ta-import], [data-ta-more], [data-ta-draw], [data-ta-hours], [data-ta-mode], [data-ta-edit], [data-ta-gear], [data-ta-sitebtn]');
       if (!el) return;
       const { cfg } = res;
       const d = el.dataset;
       if (d.taHours) { relayHours = Number(d.taHours); paint(listEl); }
       else if (d.taMode) {
-        if (d.taMode === 'server') await pushRelay(listEl);
+        if (relayBusy) return;
+        if (cfg.relay) { if (d.taMode !== 'server') await pullRelay(listEl, d.taMode === 'off'); }
+        else if (d.taMode === 'server') await pushRelay(listEl);
         else if ((d.taMode === 'here') !== !!cfg.on) save(listEl, { on: d.taMode === 'here' });
       } else if ('taEdit' in d) { openSec.has('edit') ? openSec.delete('edit') : openSec.add('edit'); paint(listEl); }
-      else if ('taResume' in d) {
-        if (relayBusy) return;
-        relayBusy = 'pull'; paint(listEl);
-        const r = await send({ type: 'ronote:tradeads-resume' }).catch(() => null);
-        relayBusy = '';
-        await load(listEl);
-        say(listEl, r?.cfg ? t('Repris ici : le navigateur publie de nouveau.') : t(RELAY_ERR.network));
-      } else if ('taMore' in d) { listCap += LIST_STEP; paint(listEl); }
+      else if ('taGear' in d) { openSec.has('settings') ? openSec.delete('settings') : openSec.add('settings'); paint(listEl); }
+      else if (d.taSitebtn) save(listEl, { sites: { [d.taSitebtn]: !cfg.sites[d.taSitebtn] } });
+      else if ('taMore' in d) { listCap += LIST_STEP; paint(listEl); }
       else if ('taDraw' in d) { el.disabled = true; await drawNow(listEl); }
       else if (d.taPick) { pickTab = d.taPick; paint(listEl); }
       else if (d.taExcl) save(listEl, { exclude: toggle(cfg.exclude || [], Number(d.taExcl)) });

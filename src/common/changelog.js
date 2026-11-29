@@ -16,6 +16,14 @@ const item = (fr, en) => ({ fr, en });
 
 export const RELEASES = [
   {
+    version: '2.18.8',
+    title: item('Trade ads : un seul endroit', 'Trade ads: one place'),
+    items: [
+      item("Trade ads : le choix Arrêté / Ici / Sur le serveur est aussi en haut de la vue serveur (Ici reprend la main, Arrêté reprend puis coupe) : plus de bouton « Reprendre ici » à part. Les réglages passent derrière une petite roue en haut : sites en puces, rythme et durée sur le serveur, trois lignes.",
+        "Trade ads: the Off / Here / On the server choice is also at the top of the server view (Here takes back over, Off takes back over then stops): no separate “Resume here” button any more. Settings sit behind a small gear at the top: sites as chips, pace and time on the server, three lines.")
+    ]
+  },
+  {
     version: '2.18.7',
     title: item('Aléatoire en une tuile', 'Random as one tile'),
     items: [
