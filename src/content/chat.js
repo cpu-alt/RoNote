@@ -57,6 +57,9 @@
       transform:translateX(4px);transition:transform .18s ease}
     #chat-container .react-chat-root>section:has(>[aria-expanded="false"]):hover,#chat-container section.react-chat-dialog-shell:has(>[aria-expanded="false"]):hover{transform:none}
     #chat-container section.react-chat-dialog-shell:has(>[aria-expanded="false"]){position:fixed!important;right:0;bottom:var(--rn-b,92px)}
+    /* replié, seul l'en-tête reste : sinon le focus que Roblox donne au champ de message fait défiler la
+       pastille jusqu'à lui, et la photo laisse place à un champ vide */
+    #chat-container .react-chat-root>section:has(>[aria-expanded="false"])>:not(:first-child),#chat-container section.react-chat-dialog-shell:has(>[aria-expanded="false"])>:not(:first-child){display:none!important}
     #chat-container .react-chat-root>section>[aria-expanded="false"],#chat-container section.react-chat-dialog-shell>[aria-expanded="false"]{height:56px;min-height:0!important;padding:0 0 0 2px!important;
       align-items:center!important;justify-content:center!important;border-radius:inherit!important}
     #chat-container .react-chat-root>section>[aria-expanded="false"]>*{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -65,6 +68,10 @@
     #chat-container section.react-chat-dialog-shell>[aria-expanded="false"]>:not(.react-chat-dialog-header-main),
     #chat-container section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-header-main>:not(.react-chat-dialog-avatar-wrap){display:none!important}
     #chat-container section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-header-main{flex:none!important;justify-content:center}
+    #chat-container section.react-chat-dialog-shell:has(>[aria-expanded="false"]){border-color:color-mix(in srgb,currentColor 14%,transparent)!important;outline:0!important}
+    #chat-container section.react-chat-dialog-shell>[aria-expanded="false"]:not(:has(.react-chat-avatar-headshot img))>*{display:none!important}
+    #chat-container section.react-chat-dialog-shell>[aria-expanded="false"]:not(:has(.react-chat-avatar-headshot img))::before{content:"";width:18px;height:18px;background:currentColor;opacity:.85;
+      -webkit-mask:var(--rn-bubble) center/contain no-repeat;mask:var(--rn-bubble) center/contain no-repeat}
     #chat-container{--rn-bubble:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.9 20A9 9 0 1 0 4 16.1L2 22Z'/%3E%3C/svg%3E")}
     #chat-container .react-chat-thread-list{scrollbar-width:thin;scrollbar-gutter:stable;overscroll-behavior:contain}
     #chat-container .react-chat-row{min-height:44px;padding:6px 12px!important;gap:10px!important;
