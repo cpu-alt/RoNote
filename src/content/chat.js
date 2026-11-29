@@ -4,7 +4,10 @@
  * --------------------------------------------------------------------------
  *  Le panneau « Chat » de roblox.com est celui de Roblox (ReactChat) : on ne
  *  le remplace pas, Roblox continue d'envoyer et de recevoir les vrais
- *  messages. Une feuille de style le rend sobre : rangées de 44 px, le point
+ *  messages. Une feuille de style l'ancre à DROITE (MYd, 29 nov.) : ouvert,
+ *  une colonne de 300 px sous la barre de Roblox, la page (#wrap) se pousse
+ *  d'autant ; replié, un onglet vertical de 36 px au milieu du bord. Les
+ *  fenêtres de conversation de Roblox s'ouvrent à sa gauche. Rangées de 44 px, le point
  *  de présence devient un anneau autour de l'avatar (plus rien ne se
  *  chevauche), textes coupés proprement, rangées hors écran jamais peintes
  *  (content-visibility), barre de défilement fine qui ne mord plus sur l'heure.
@@ -36,7 +39,18 @@
   // ---- 1. Le chat de Roblox, rhabillé -----------------------------------
   const LOOK = `
     #chat-container section.react-chat-top-radius{position:relative;width:300px!important;box-shadow:none!important;contain:layout paint}
-    #chat-container section.react-chat-top-radius:has(>[aria-expanded="true"]){height:440px!important}
+    #chat-container .react-chat-root{right:0!important}
+    #chat-container .react-chat-root>div:first-child{right:308px!important}
+    #chat-container section.react-chat-top-radius:has(>[aria-expanded="true"]){height:calc(100dvh - 40px)!important;
+      border-radius:0!important;border-width:0 0 0 1px!important}
+    #chat-container .react-chat-root:has(section>[aria-expanded="false"]){bottom:calc(50dvh - 60px)!important}
+    #chat-container section.react-chat-top-radius:has(>[aria-expanded="false"]){width:36px!important;height:120px!important;
+      border-radius:10px 0 0 10px!important;border-right:0!important}
+    #chat-container section>[aria-expanded="false"]{height:120px;min-height:0!important;padding:10px 0!important;
+      justify-content:center!important;writing-mode:vertical-rl}
+    #chat-container section>[aria-expanded="false"]>button{display:none!important}
+    body:has(#chat-container section>[aria-expanded="true"]) #wrap{padding-right:300px}
+    body:has(#chat-container section>[aria-expanded="false"]) #wrap{padding-right:36px}
     #chat-container .react-chat-thread-list{scrollbar-width:thin;scrollbar-gutter:stable;overscroll-behavior:contain}
     #chat-container .react-chat-row{min-height:44px;padding:6px 12px!important;gap:10px!important;
       content-visibility:auto;contain-intrinsic-size:auto 44px}
