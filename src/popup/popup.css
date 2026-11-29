@@ -2244,6 +2244,13 @@ span.ta-slot { cursor: default; }
 .ta-side-h { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 700; color: var(--dim); }
 .ta-side-h small { color: var(--faint); font-weight: 650; }
 .ta-slots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+/* Aléatoire : une grande tuile à la place des quatre cases (même hauteur que le côté demandé) */
+.ta-alea { grid-column: 1 / -1; display: grid; place-content: center; justify-items: center; gap: 3px; min-height: 100%; aspect-ratio: 1; padding: 10px; text-align: center;
+  border-radius: var(--r-sm); border: 1px solid #2a3f6b; background: radial-gradient(120% 90% at 50% 0%, #1b2a4a, var(--surface-2, #15181f) 70%); }
+.ta-alea .ic { width: 38px; height: 38px; color: #8fb0ff; margin-bottom: 4px; }
+.ta-alea b { font-size: 13px; }
+.ta-alea small { font-size: 10.5px; color: var(--dim); line-height: 1.3; }
+.ta-alea .ta-alea-n { color: var(--faint); }
 .ta-slot { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; aspect-ratio: 1; min-width: 0; padding: 4px; border-radius: var(--r-sm);
   border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); font: inherit; cursor: pointer; overflow: hidden; }
 .ta-slot.empty { border-style: dashed; border-color: var(--line-soft); background: none; cursor: default; }

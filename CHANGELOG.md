@@ -3,6 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.18.7 : Aléatoire en une tuile
+
+- **Trade ads** : en mode Aléatoire, le côté « Tu offres » montre une grande tuile (4 items tirés à chaque envoi, parmi combien d'items) au lieu des items du dernier tirage, qui changent de toute façon. Les annonces partent toujours avec de vrais items.
+
 ## v2.18.6 : Trade ads refaits
 
 - **Trade ads** : un seul choix d'envoi en haut (Arrêté, Ici, Sur le serveur) remplace l'interrupteur et la carte « Pendant que tu dors » ; l'en-tête montre le prochain envoi de chaque site avec sa barre et son compteur du jour ; l'éditeur de l'annonce et les réglages (sites, rythme, durée sur le serveur) se replient et restent ouverts d'un clic à l'autre ; une lune marque dans le journal ce que le serveur a publié.

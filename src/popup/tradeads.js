@@ -119,7 +119,13 @@ const thumb = (i) => (i?.thumb ? `<img src="${escapeHtml(i.thumb)}" alt="" loadi
 function adPreview(cfg, inv, ro = false) {
   const slot = (attrs) => (ro ? '<span class="ta-slot">' : `<button class="ta-slot" ${attrs}>`), end = ro ? '</span>' : '</button>';
   const byId = new Map(inv.map(i => [tradeId(i), i]));
-  const give = Array.from({ length: MAX }, (_, n) => {
+  // Aléatoire : les 4 items changent à chaque envoi, montrer ceux du dernier tirage tromperait. Une grande tuile
+  // dit la règle et combien d'items peuvent sortir ; les envois partent toujours avec de vrais items (MYd, 30 nov.).
+  const possibles = cfg.alea ? inv.filter(i => i.value >= 1000 && !i.projected && !eggTest(i) && !(cfg.exclude || []).includes(tradeId(i))).length : 0;
+  const give = cfg.alea ? `<div class="ta-alea">${ic('dice')}<b>${t('Aléatoire')}</b>
+      <small>${t('4 items tirés à chaque envoi')}</small>
+      <small class="ta-alea-n">${possibles ? t('parmi {n} items', { n: fmtNum(possibles) }) : t('value 1 000 et plus')}</small></div>`
+    : Array.from({ length: MAX }, (_, n) => {
     const id = cfg.offer[n];
     if (!id) return '<span class="ta-slot empty"></span>';
     const it = byId.get(id) || askInfo.get(id);   // pas (ou plus) dans l'inventaire chargé : le catalogue
@@ -136,11 +142,11 @@ function adPreview(cfg, inv, ro = false) {
   }).join('');
   const total = cfg.offer.reduce((sum, id) => sum + (byId.get(id)?.value || 0), 0);
   const want = cfg.items.reduce((sum, id) => sum + (askInfo.get(id)?.value || 0), 0);
-  const bal = total && want ? `<div class="ta-bal" title="${escapeHtml(t("Équilibre de l'annonce"))}"><i style="width:${Math.round(100 * total / (total + want))}%"></i></div>
+  const bal = total && want && !cfg.alea ? `<div class="ta-bal" title="${escapeHtml(t("Équilibre de l'annonce"))}"><i style="width:${Math.round(100 * total / (total + want))}%"></i></div>
     <small class="ta-why">${want > total ? t('Tu demandes {p} % de plus que ce que tu offres', { p: Math.round(100 * (want - total) / total) })
       : t('Tu offres {p} % de plus que ce que tu demandes', { p: Math.round(100 * (total - want) / want) })}</small>` : '';
   return `<div class="ta-trade">
-      <div class="ta-side"><div class="ta-side-h"><span>${t('Tu offres')}</span><small>${total ? fmtNum(total) : `${cfg.offer.length}/${MAX}`}</small></div><div class="ta-slots">${give}</div></div>
+      <div class="ta-side"><div class="ta-side-h"><span>${t('Tu offres')}</span><small>${cfg.alea ? '4/4' : total ? fmtNum(total) : `${cfg.offer.length}/${MAX}`}</small></div><div class="ta-slots">${give}</div></div>
       <span class="ta-swap">${ic('swap')}</span>
       <div class="ta-side"><div class="ta-side-h"><span>${t('Tu demandes')}</span><small>${want ? fmtNum(want) : `${asks.length}/${MAX}`}</small></div><div class="ta-slots">${get}</div></div>
     </div>${bal}`;
@@ -261,7 +267,6 @@ function relayView(cfg, sites, all) {
       </section>
       <section class="pf-card ta-card"><h3>${t('Annonce en ligne')}</h3>
         ${adPreview(cfg, all, true)}
-        ${cfg.alea ? `<small class="ta-why">${t('Aléatoire : le serveur tire 4 nouveaux items à chaque envoi.')}</small>` : ''}
       </section>
       <section class="pf-card ta-card ta-relay on">
         ${relayBusy === 'pull'
@@ -323,7 +328,7 @@ function paint(root) {
       </section>
 
       <section class="pf-card ta-card"><div class="ta-card-h"><h3>${t('Ton annonce')}</h3>
-          <small>${offered ? fmtNum(offered) : `${cfg.offer.length}/${MAX}`} ${ic('swap')} ${asked}/${MAX}</small></div>
+          <small>${cfg.alea ? t('Aléatoire') : offered ? fmtNum(offered) : `${cfg.offer.length}/${MAX}`} ${ic('swap')} ${asked}/${MAX}</small></div>
         ${all.length ? `<div class="ta-presets">${Object.entries(PRESETS).map(([k, p]) =>
           `<button data-ta-preset="${k}" title="${escapeHtml(t(p.hint))}"${k === 'random' && cfg.alea ? ' class="on"' : ''}>${escapeHtml(t(p.label))}</button>`).join('')}</div>` : ''}
         ${cfg.alea ? `<small class="ta-why">${t('Aléatoire : 4 nouveaux items (value 1 000 et plus) à chaque envoi. Choisis un autre modèle ou un item pour arrêter.')}</small>` : ''}

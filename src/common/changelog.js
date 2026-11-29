@@ -16,6 +16,14 @@ const item = (fr, en) => ({ fr, en });
 
 export const RELEASES = [
   {
+    version: '2.18.7',
+    title: item('Aléatoire en une tuile', 'Random as one tile'),
+    items: [
+      item("Trade ads : en mode Aléatoire, le côté « Tu offres » montre une grande tuile (4 items tirés à chaque envoi, parmi combien d'items) au lieu des items du dernier tirage, qui changent de toute façon. Les annonces partent toujours avec de vrais items.",
+        "Trade ads: in Random mode, the “You offer” side shows one big tile (4 items drawn on every post, out of how many items) instead of the last draw's items, which change anyway. Ads still go out with real items.")
+    ]
+  },
+  {
     version: '2.18.6',
     title: item('Trade ads refaits', 'Trade ads redone'),
     items: [
