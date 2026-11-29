@@ -447,11 +447,11 @@
       const el = document.createElement('span'); el.className = 'd'; el.innerHTML = DEMAND_HTML;
       root.append(style, el);
       // Un onglet à cheval sur le bord haut de la vignette, dans le coin droit ; le bas reste au numéro de série.
-      Object.assign(corner.style, { pointerEvents: 'auto', top: '-9px', left: 'auto', right: '6px', zIndex: '4' });
+      Object.assign(corner.style, { pointerEvents: 'auto', top: '-9px', left: 'auto', right: '-6px', zIndex: '4' });
       badge.dchip = { box, corner, el };
     }
     // Les repères rare / Lucky Cat occupent ce coin : l'onglet se décale à leur gauche.
-    const right = badge.marks?.isConnected && marksCorner() === 'right' ? '34px' : '6px';
+    const right = badge.marks?.isConnected && marksCorner() === 'right' ? '24px' : '-6px';
     if (badge.dchip.corner.style.right !== right) badge.dchip.corner.style.right = right;
     const key = JSON.stringify(demand);
     if (badge.dchip.key !== key) { badge.dchip.key = key; paintDemand(badge.dchip.el, demand.na ? null : demand.score, demandTitle(demand)); }
