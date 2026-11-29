@@ -125,6 +125,18 @@
     const valued = a && !a.incomplete;
     if (o.show !== 'value') col.append(line('RAP', a?.deltaRap, a?.pctRap, o));
     if (o.show !== 'rap') col.append(line('Value', valued ? a.deltaValue : null, valued ? a.pctValue : null, o));
+    // Mode « les deux » : l'écart RoUtility en troisième ligne, son logo pour libellé.
+    if (a?.showRu) {
+      const ru = line('RoUtility', valued ? a.deltaRu : null, valued ? a.pctRu : null, o);
+      const url = (globalThis.browser || globalThis.chrome)?.runtime?.getURL?.('assets/routility-logo.png');
+      if (url) {
+        const ico = document.createElement('img');
+        ico.src = url; ico.alt = ''; ico.className = 'ronote-lb-ico';
+        if (o.labels) ru.firstElementChild.replaceWith(ico); else ru.prepend(ico);
+        ru.title = 'RoUtility';
+      }
+      col.append(ru);
+    }
     write(col, o);
     return col;
   }
@@ -136,6 +148,7 @@
     .ronote-lb{display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap}
     .ronote-lb-line{display:flex;align-items:center;justify-content:flex-end;gap:.4em}
     .ronote-lb-val{font-weight:700;font-size:1.1em;font-variant-numeric:tabular-nums}
+    .ronote-lb-ico{width:.95em;height:.95em;border-radius:.2em;flex:none}
     .ronote-lb:not([data-style="text"]){gap:3px}
     .ronote-lb:not([data-style="text"]) .ronote-lb-val{padding:.1em .45em;border-radius:.45em;border:1px solid transparent;line-height:1.15}
   `;
