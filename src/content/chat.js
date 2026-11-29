@@ -35,8 +35,8 @@
 
   // ---- 1. Le chat de Roblox, rhabillé -----------------------------------
   const LOOK = `
-    #chat-container section.react-chat-top-radius{position:relative;width:300px!important;height:440px!important;
-      box-shadow:none!important;contain:layout paint}
+    #chat-container section.react-chat-top-radius{position:relative;width:300px!important;box-shadow:none!important;contain:layout paint}
+    #chat-container section.react-chat-top-radius:has(>[aria-expanded="true"]){height:440px!important}
     #chat-container .react-chat-thread-list{scrollbar-width:thin;scrollbar-gutter:stable;overscroll-behavior:contain}
     #chat-container .react-chat-row{min-height:44px;padding:6px 12px!important;gap:10px!important;
       content-visibility:auto;contain-intrinsic-size:auto 44px}
