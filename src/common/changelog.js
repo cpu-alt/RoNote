@@ -16,6 +16,14 @@ const item = (fr, en) => ({ fr, en });
 
 export const RELEASES = [
   {
+    version: '2.18.11',
+    title: item('RoOp refait', 'RoOp redone'),
+    items: [
+      item("Chat RoOp refait : le panneau s'élargit à l'ouverture, un accueil range les commandes en tuiles par thème (prix des items, joueurs et trades) avec tes dernières recherches, et chaque commande s'ouvre en formulaire (un champ par paramètre, avec un exemple) : plus besoin de connaître la syntaxe. En bas, « / » propose les commandes (flèches, Entrée). Chaque réponse garde sa question, avec ↻ pour la relancer.",
+        "RoOp chat redone: the panel widens when it opens, a home screen lays out the commands as tiles by theme (item prices, players and trades) with your recent searches, and each command opens as a form (one field per parameter, with an example): no syntax to remember. At the bottom, “/” suggests commands (arrows, Enter). Each answer keeps its question, with ↻ to run it again.")
+    ]
+  },
+  {
     version: '2.18.10',
     title: item('RoUtility sur tous les trades', 'RoUtility on every trade'),
     items: [

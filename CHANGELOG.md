@@ -3,6 +3,11 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.18.11 : RoOp refait
+
+- **Chat RoOp** : le panneau passe de 300 à 420 px quand RoOp est ouvert. Un accueil range les commandes en tuiles par thème (prix des items, joueurs et trades, autres) avec les dernières recherches ; chaque commande s'ouvre en formulaire (un champ par paramètre, sa description en exemple, les obligatoires marqués), RoNote compose « nom:valeur » lui-même. La barre du bas propose les commandes dès « / » (flèches, Entrée, Tab) ; taper toute la commande marche toujours. Chaque réponse garde sa question, en clair (« /fair Dominus Empyreus · 45k »), avec ↻ pour la relancer ; une commande mal remplie rouvre son formulaire.
+- Aperçu : `tools/preview/chat.html` (faux RoOp, `?lang=fr`).
+
 ## v2.18.10 : RoUtility sur tous les trades
 
 - **Values RoUtility** (mode « les deux ») : l'écart RoUtility s'affiche sur tous les trades, comme avant la 2.18.4. RoUtility ne cote qu'environ 700 objets (les gros) : sur un trade de petits objets, aucun n'était coté et la ligne disparaissait. Un objet que RoUtility ne cote pas compte à sa value Rolimon's.

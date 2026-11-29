@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RoNote : aperçu du chat RoOp</title>
+<!-- Le vrai content/chat.js sur une copie du panneau Chat de roblox.com, avec un faux RoOp (?lang=fr pour le français). -->
+<style>
+  body{margin:0;min-height:100vh;background:#1b0f3a;color:#fff;font:14px system-ui,sans-serif}
+  #wrap{padding:24px}
+  .react-chat-root{position:fixed;right:0;bottom:0}
+  .react-chat-root>section{position:fixed;right:0;bottom:0;height:560px;background:#3a1678;border:1px solid #5b3aa0;display:flex;flex-direction:column}
+  .react-chat-root>section>[aria-expanded]{height:48px;display:flex;align-items:center;padding:0 14px;font-weight:700;font-size:16px}
+  .react-chat-root input{margin:0 12px 8px;height:30px;border-radius:8px;border:1px solid #6b4ab0;background:#2a1160;color:#fff;padding:0 10px}
+  .react-chat-row{display:flex;align-items:center}
+  .react-chat-avatar-headshot{border-radius:50%;background:#6b4ab0}
+</style>
+</head>
+<body>
+<div id="wrap"><h1>Roblox page</h1><p>The RoOp chat sits on the right.</p></div>
+<div id="chat-container"><div class="react-chat-root"><section>
+  <div aria-expanded="true">Chat</div>
+  <input placeholder="Search for friends">
+  <div class="react-chat-thread-list">
+    <div class="react-chat-row"><span class="react-chat-avatar-headshot"></span><div class="react-chat-row-body"><div class="react-chat-row-title">hold_corporation</div><div>ok bro</div></div></div>
+    <div class="react-chat-row"><span class="react-chat-avatar-headshot"></span><div class="react-chat-row-body"><div class="react-chat-row-title">gubert</div><div>deal?</div></div></div>
+  </div>
+</section></div></div>
+<script>
+  if (new URLSearchParams(location.search).get('lang') === 'fr') document.documentElement.lang = 'fr';
+  const P = (name, required, description) => ({ name, required, description });
+  const COMMANDS = [
+    { name: 'value', description: "An item's value, RAP, demand and trend", params: [P('item', true, 'Item name or acronym, e.g. Dominus Empyreus')] },
+    { name: 'fair', description: 'How much to give for a projected item', params: [P('item', true, 'Item name or acronym'), P('offer', false, 'Your offer, e.g. 45k')] },
+    { name: 'inventory', description: "A player's limiteds and their total", params: [P('player', true, 'Roblox username')] },
+    { name: 'compare', description: 'Two inventories side by side', params: [P('player1', true, 'First username'), P('player2', true, 'Second username')] },
+    { name: 'trades', description: "A player's latest proven trades", params: [P('player', true, 'Roblox username'), P('count', false, 'How many, 1 to 10')] },
+    { name: 'partners', description: 'Who a player trades with most', params: [P('player', true, 'Roblox username')] },
+    { name: 'sales', description: "An item's latest sales", params: [P('item', true, 'Item name'), P('count', false, 'How many')] },
+    { name: 'resellers', description: 'The cheapest copies on sale', params: [P('item', true, 'Item name')] },
+    { name: 'crypto', description: 'Crypto prices', params: [P('coin', false, 'e.g. btc')] },
+    { name: 'help', description: 'Every command', params: [] }
+  ];
+  const answer = (text) => {
+    const [cmd] = text.slice(1).split(' ');
+    const arg = (text.match(/:"([^"]+)"|:(\S+)/) || [])[1] || (text.match(/:"([^"]+)"|:(\S+)/) || [])[2] || text.split(' ').slice(1).join(' ');
+    if (cmd === 'help') return { messages: [{ content: '**RoOp commands**\nPick one in the list, or type `/` below.' }] };
+    if (!arg) return { error: 'missing:item', usage: { name: cmd, params: ['item'] } };
+    return { messages: [{ embeds: [{ title: arg, url: 'https://www.rolimons.com/', color: 0x3b82f6,
+      description: `**Value** 45,000 · **RAP** 41,230\nDemand **High** · Trend **Stable**`,
+      fields: [{ name: 'Lowball', value: '38k', inline: true }, { name: 'Fair', value: '43k', inline: true }, { name: 'Max', value: '47k', inline: true }],
+      footer: { text: 'Neuronal · prices from Rolimon’s' } }] }] };
+  };
+  const store = {};
+  window.chrome = { runtime: { id: 'preview', getURL: (p) => '../../src/' + p,
+    sendMessage: async (msg) => {
+      await new Promise(r => setTimeout(r, msg.text ? 900 : 300));
+      if (msg.type !== 'ronote:roop') return null;
+      return msg.text ? { data: answer(msg.text) } : { data: { commands: COMMANDS } };
+    } },
+    storage: { local: { get: async (k) => ({ [k]: store[k] }), set: async (o) => Object.assign(store, o) } } };
+</script>
+<script src="../../src/content/chat.js"></script>
+</body>
+</html>
