@@ -115,8 +115,12 @@ function siteHtml(k, s) {
 /** Quand part la prochaine annonce sur chaque site coché (même règle que le worker). */
 function nextText(cfg, sites) {
   if (!cfg.on) return t('Rien ne part tant que l’interrupteur est éteint.');
-  if (cfg.relay) return t('Le serveur Neuronal publie à ta place.');
   const now = Date.now();
+  if (cfg.relay) {   // l'heure vient du serveur (relaySync à l'ouverture, puis chaque minute)
+    const due = Object.entries(cfg.relay.next || {}).map(([k, at]) => [sites[k]?.name || k, Math.max(0, Math.ceil((at - now) / 60e3))]);
+    if (!due.length) return t('Le serveur Neuronal publie à ta place.');
+    return t('Sur le serveur') + ' · ' + due.map(([n, m]) => (m ? t('{site} dans {n} min', { site: n, n: m }) : t('{site} au prochain passage', { site: n }))).join(' · ');
+  }
   const due = Object.entries(sites).filter(([k, s]) => s.on && cfg.sites[k]).map(([k, s]) => {
     const gap = cfg.interval ? Math.max(s.cooldown, cfg.interval) : smartGap(s);
     return [s.name, Math.max(0, Math.ceil(((cfg.last[k] || 0) + gap * 60e3 - now) / 60e3))];
@@ -215,7 +219,8 @@ function paint(root) {
   const todo = !anySite ? 'Coche au moins un site.' : !cfg.offer.length ? 'Choisis au moins un item à offrir.' : 'Choisis au moins un tag ou un item demandé.';
   const byId = new Map(all.map(i => [tradeId(i), i]));
   const offered = cfg.offer.reduce((sum, id) => sum + (byId.get(id)?.value || 0), 0);
-  const today = cfg.log.filter(l => l.result === 'ok' && Date.now() - l.at < 864e5).length;
+  // Les envois des 24 dernières heures (navigateur et serveur), pas le journal : il ne garde que les 30 dernières lignes.
+  const today = Object.values(cfg.sent || {}).reduce((n, list) => n + (list || []).filter(at => Date.now() - at < 864e5).length, 0);
   const fact = (label, value, sub = '') => `<div class="w-fact"><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
   // Même dessin que la fiche d'un objet : l'état en grand, quatre chiffres, puis l'annonce et ses réglages.
   root.innerHTML = `<div class="pf-list ta">
@@ -232,7 +237,7 @@ function paint(root) {
           ${fact(t('Dernière'), lastOk ? timeAgo(lastOk.at) : '–', lastOk ? escapeHtml(sites[lastOk.site]?.name || lastOk.site) : '')}
         </div>
         ${ready ? '' : `<div class="w-warn">${ic('alert')} ${t(todo)}</div>`}
-        <button class="ta-btn wide" data-ta-now${ready ? '' : ' disabled'}>${ic('send')}${t('Publier maintenant')}</button>
+        ${cfg.relay ? '' : `<button class="ta-btn wide" data-ta-now${ready ? '' : ' disabled'}>${ic('send')}${t('Publier maintenant')}</button>`}
       </section>
 
       <section class="pf-card ta-card"><h3>${t('Ton annonce')}</h3>
@@ -313,6 +318,7 @@ const exportText = (cfg) => JSON.stringify({ ronote: 'tradeads', v: 1, ad: pickA
 
 const toggle = (arr, v) => (arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v]);
 let searchTimer = 0, invTimer = 0;
+let liveTimer = 0;
 let relayHours = 0;   // par défaut : jusqu'à la reprise
 const RELAY_ERR = {
   permission: "Autorisation refusée : RoNote ne peut pas lire tes sessions.",
@@ -464,4 +470,11 @@ export function renderTradeAds(listEl, portfolioReport) {
   }
   paint(listEl);
   load(listEl);
+  clearInterval(liveTimer);
+  // Pendant le relais : l'état du serveur chaque minute, sans redessiner sous un champ en cours de frappe.
+  liveTimer = setInterval(() => {
+    if (listEl.dataset.tab !== 'tradeads' || !listEl.isConnected) return clearInterval(liveTimer);
+    if (!res?.cfg?.relay || document.visibilityState !== 'visible' || listEl.contains(document.activeElement)) return;
+    load(listEl);
+  }, 60e3);
 }

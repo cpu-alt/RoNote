@@ -308,11 +308,14 @@ console.log('\nModèles d\'annonce');
   const sansPerm = await ta.relayPush(12, { me: 42, inventaire: [{ id: 1, value: 5000 }] });
   check('sans la permission cookies : rien ne part', sansPerm.error === 'permission' && !calls.some(c => c.url === RELAY));
   granted.add('cookies');
-  routes[RELAY] = [200, { active: true, since: 1e9, until: 1e9 + 43200, sites: ['rolimons'] }];
+  routes[RELAY] = [200, { active: true, since: 1e9, until: 1e9 + 43200, sites: ['rolimons'], next: { rolimons: 2e12 },
+    sent: { rolimons: [1e12 + 5] }, log: [{ at: 1e12 + 5, site: 'rolimons', result: 'ok', offer: 1, server: true }] }];
   const push = await ta.relayPush(12, { me: 42, inventaire: [{ id: 1, value: 5000 }], offerable: new Set([1]) });
   const envoi = calls.find(c => c.url === RELAY);
   check('l\'annonce part avec la session du site connecté seulement', push.cfg?.relay && JSON.stringify(Object.keys(envoi.body.sessions)) === '["rolimons"]'
     && envoi.body.sessions.rolimons[0].name === '_RoliVerification' && envoi.body.hours === 12 && JSON.stringify(envoi.body.ad.offer) === '[1]');
+  check('le premier envoi du serveur (au clic) est déjà dans le journal, avec la prochaine heure', push.cfg.log[0]?.server
+    && push.cfg.sent.rolimons.includes(1e12 + 5) && push.cfg.relay.next.rolimons === 2e12);
   check('jeton premium envoyé, jamais les cookies du navigateur', /^Bearer /.test(envoi.headers.Authorization || '') && envoi.credentials === 'omit');
   check('aucun cookie Roblox demandé', !JSON.stringify(envoi.body).includes('ROBLOSECURITY'));
   calls = [];

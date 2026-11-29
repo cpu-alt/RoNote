@@ -172,7 +172,7 @@ export const DEFAULTS = {
   saved: [],                          // configurations enregistrées : [{ name, ad }]
   sites: { rolimons: true, routility: false },
   last: {}, sent: {}, status: {}, log: [],
-  relay: null                         // { since, until, sites } : l'auto-post tourne sur le serveur Neuronal (relais)
+  relay: null                         // { since, until, sites, next } : l'auto-post tourne sur le serveur Neuronal (relais)
 };
 
 const NOTE_MAX = 200, SAVED_MAX = 12, EXCLUDE_MAX = 1000;
@@ -395,7 +395,8 @@ export async function relayPush(hours, inputs) {
     pool: cfg.reqAlea ? (inputs.demandables || []).slice(0, 8000) : [] };
   const r = await relayCall('tradeads/relay', { ad, sessions, hours: RELAY_HOURS.includes(Number(hours)) ? Number(hours) : 0, last: cfg.last, sent: cfg.sent });
   if (!r.data?.active) return { error: r.data?.error || 'network' };
-  cfg.relay = { since: r.data.since * 1000, until: r.data.until ? r.data.until * 1000 : null, sites: r.data.sites };
+  merge(cfg, r.data);   // le premier envoi part au clic : il est déjà dans le journal
+  cfg.relay = { since: r.data.since * 1000, until: r.data.until ? r.data.until * 1000 : null, sites: r.data.sites, next: r.data.next || {} };
   cfg.on = true;
   await saveConfig(cfg);
   return { cfg };
@@ -422,7 +423,7 @@ export async function relaySync() {
   if (r.status !== 200) return cfg;
   merge(cfg, r.data);
   if (!r.data.active) cfg.relay = null;
-  else cfg.relay = { ...cfg.relay, until: r.data.until ? r.data.until * 1000 : null, sites: r.data.sites };
+  else cfg.relay = { ...cfg.relay, until: r.data.until ? r.data.until * 1000 : null, sites: r.data.sites, next: r.data.next || {} };
   await saveConfig(cfg);
   return cfg;
 }
