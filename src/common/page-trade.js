@@ -235,6 +235,7 @@ export function analyzePage(page, detail, cat, captured = null, { extra = null, 
     return { assetId: raw.assetId || 0, bundleId: raw.bundleId || 0, legacyAssetId: item?.legacyAssetId || 0,
       name: raw.byName ? raw.name : undefined,
       value: cat?.ready && !cat?.veryStale && item && !item.noValue && !item.unknown ? item.value : null,
+      ru: cat?.ru && !cat?.veryStale && item?.ru ? item.ru : null,
       uaid: item?.uaid ?? null, serial: item?.serial ?? null,
       matchedUaid: !page.composer && samePageOffers(detail, captured) ? item?.uaid ?? null : null,
       instances: samePageOffers(detail, captured) ? (captured.offers.find(o => Number(o.user?.id) === detail.offers[index].user.id)?.userAssets || [])
@@ -245,6 +246,7 @@ export function analyzePage(page, detail, cat, captured = null, { extra = null, 
       demand: cat?.ready && item && !item.unknown ? demandOf(demand, item) : null };
   }); });
   a.pageTotals = page.sides.map((side, index) => index === detail.mine ? a.give.value : a.get.value);
+  a.pageTotalsRu = a.showRu ? page.sides.map((side, index) => index === detail.mine ? a.give.ru : a.get.ru) : null;
   a.pageDemand = a.pageItems.flat().some(p => p.demand) ? page.sides.map((side, index) => {
     const items = a[index === detail.mine ? 'give' : 'get'].items;
     return demandAverage(a.pageItems[index].map((p, k) => ({ demand: p.demand, value: items[k]?.value })));

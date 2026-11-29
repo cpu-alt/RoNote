@@ -1437,7 +1437,7 @@ async function handleMessage(msg, sender = null) {
         if (!ids.assetId && !ids.bundleId) return { key: i.key, known: false };
         const item = resolveItem({ ...ids, recentAveragePrice: Number(i.rap) || 0 }, cat);
         const listed = !item.noValue && !item.unknown;
-        return { key: i.key, known: true, value: listed ? item.value : null,
+        return { key: i.key, known: true, value: listed ? item.value : null, ru: item.ru || null,
           projected: !!item.projected, rare: !!item.rare, noValue: !!item.noValue, legacyAssetId: item.legacyAssetId || 0 };
       });
       return { items, ready: !!cat.ready };
@@ -1460,7 +1460,7 @@ async function handleMessage(msg, sender = null) {
       const roliUrl = item.bundleId ? `https://www.rolimons.com/bundle/${item.bundleId}`
         : roliId ? `https://www.rolimons.com/item/${roliId}` : '';
       return { known: true, ready: !!cat.ready, roliId, roliUrl,
-        value: item.noValue ? null : item.value, rap: item.rap || 0,
+        value: item.noValue ? null : item.value, rap: item.rap || 0, ru: item.ru || 0,
         demand: item.demand, trend: item.trend, projected: item.projected, rare: item.rare };
     }
     // Chercher un objet du catalogue Rolimon's (objectif du Portefeuille) :

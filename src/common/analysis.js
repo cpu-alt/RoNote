@@ -112,6 +112,7 @@ export function resolveItem(raw, cat, extra = null, bundleIds = null) {
     ratio,
     unknown: !(value > 0),
     noValue: !community,                 // cote non publiee : le chiffre est un RAP
+    ru: info?.ru || 0,                   // value RoUtility, mode « les deux » seulement
     projected: !!info?.projected,
     rare: !!info?.rare,
     demand: info?.demand ?? -1,
@@ -209,6 +210,8 @@ function sideOf(offer, cat, extra, bundleIds, opts) {
     rap: sum('rap'),
     value: sum('value'),
     prudent: sum('prudent'),
+    // Total RoUtility : un objet que RoUtility ne cote pas compte a sa value Rolimon's.
+    ru: known.reduce((s, i) => s + (i.ru || i.value), 0),
     itemCount: items.length,
     unknownCount: items.length - known.length,
     unknownItems: items.filter(i => i.unknown).map(i => i.name),
@@ -238,8 +241,8 @@ export function analyze(detail, myId, cat = null, extra = null, bundleIds = null
   const got  = sideOf(theirRaw, cat, extra, bundleIds, opts);
 
   // Les Robux comptent dans les totaux : donnes bruts, recus nets d'impot.
-  give.value += give.robux; give.rap += give.robux; give.prudent += give.robux;
-  got.value += got.robuxNet; got.rap += got.robuxNet; got.prudent += got.robuxNet;
+  give.value += give.robux; give.rap += give.robux; give.prudent += give.robux; give.ru += give.robux;
+  got.value += got.robuxNet; got.rap += got.robuxNet; got.prudent += got.robuxNet; got.ru += got.robuxNet;
 
   const allItems = [...give.items, ...got.items];
   // Aucune cote communautaire sur ce trade (Rolimon's coupe, injoignable, ou
@@ -277,6 +280,10 @@ export function analyze(detail, myId, cat = null, extra = null, bundleIds = null
     deltaValue: got.value - give.value,
     deltaRap: got.rap - give.rap,
     pctValue, pctRap, pctPrudent,
+    // Mode « les deux » : la value RoUtility en second chiffre.
+    showRu: !!cat?.ru && hasValues,
+    deltaRu: got.ru - give.ru,
+    pctRu: pctOf(give.ru, got.ru),
 
     hasValues,
     faceCount: give.faces + got.faces,

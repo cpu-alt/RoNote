@@ -1,6 +1,7 @@
 // Reevaluation des objets possedes : module pur, aucun reseau.
 // Usage : node tools/test-revalue.mjs
 import { applyRoutility } from '../src/common/roli.js';
+import { analyze } from '../src/common/analysis.js';
 import { holdingsOf, detectRevaluations, newestRevision } from '../src/common/revalue.js';
 
 let passed = 0, failed = 0;
@@ -99,10 +100,14 @@ check('aucune révision : 0', [newestRevision({}), newestRevision(null)], [0, 0]
 {
   const t = { assets: { 1: ['A', '', 100, 500], 2: ['B', '', 50, 0] }, bundles: { 9: ['F', '', 70, 80] }, faceOf: { 9: 3 } };
   const ru = { 1: 600, 2: 55, 3: 90 };
-  const r = applyRoutility(t, ru, 'routility'), f = applyRoutility(t, ru, 'fill');
+  const r = applyRoutility(t, ru, 'routility'), b = applyRoutility(t, ru, 'both');
   check('RoUtility remplace', [r.assets[1][3], r.assets[2][3], r.bundles[9][3]], [600, 55, 90]);
-  check('RoUtility complète seulement', [f.assets[1][3], f.assets[2][3], f.bundles[9][3]], [500, 55, 80]);
+  check('les deux : Rolimon\'s garde, RoUtility à côté', [b.assets[1][3], b.assets[1][8], b.bundles[9][8], b.ru], [500, 600, 90, true]);
   check("table Rolimon's intacte", t.assets[1][3], 500);
+  const cat = { ...b, ready: true };
+  const a = analyze({ id: 1, offers: [{ user: { id: 1 }, userAssets: [{ assetId: 1 }], robux: 0 },
+    { user: { id: 2 }, userAssets: [{ assetId: 2 }], robux: 0 }] }, 1, cat, null, null, {});
+  check("trade : total RoUtility, repli Rolimon's sans cote RU", [a.showRu, a.give.ru, a.get.ru, a.give.value], [true, 600, 55, 500]);
 }
 
 console.log(`\n${passed} réussis, ${failed} échoués`);

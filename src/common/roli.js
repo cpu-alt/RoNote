@@ -69,7 +69,7 @@ const MIN_CHANGE_PCT = 3;
  * Un tableau plutot qu'un objet : 2 500 fiches en `storage.local`, la
  * difference se compte en centaines de kilo-octets.
  */
-export const NAME = 0, ACRO = 1, RAP = 2, VALUE = 3, DEMAND = 4, TREND = 5, PROJ = 6, RARE = 7;
+export const NAME = 0, ACRO = 1, RAP = 2, VALUE = 3, DEMAND = 4, TREND = 5, PROJ = 6, RARE = 7, RU = 8;   // RU : value RoUtility, posee seulement en mode « les deux »
 
 /** `-1` chez Rolimon's = « non renseigne ». */
 const num = (v) => (typeof v === 'number' && v > 0 ? v : 0);
@@ -107,7 +107,8 @@ export function readEntry(entry) {
     rawValue: entry[VALUE],
     demand: entry[DEMAND], trend: entry[TREND],
     projected: !!entry[PROJ], rare: !!entry[RARE],
-    noValue: !entry[VALUE]
+    noValue: !entry[VALUE],
+    ru: entry[RU] || 0
   };
 }
 
@@ -339,7 +340,8 @@ async function loadCatalog() {
  *  Réglage `valueSource` (désactivé par défaut) :
  *    'rolimons'  : Rolimon's seul ;
  *    'routility' : la value RoUtility remplace celle de Rolimon's quand RoUtility la cote ;
- *    'fill'      : Rolimon's d'abord, RoUtility seulement pour les objets que Rolimon's ne cote pas.
+ *    'both'      : la value Rolimon's reste le chiffre de calcul, la value RoUtility est
+ *                  posee a cote (colonne RU) et chaque vue l'affiche en second.
  *  RoUtility publie { values: { assetId: value } } (CORS ouvert). Les visages
  *  en bundle sont retrouvés par leur ancien asset (le pont faceOf).
  *  Noms, RAP, projected, demande : restent ceux de Rolimon's.
@@ -371,18 +373,20 @@ async function loadRoutility() {
 export function applyRoutility(table, values, mode) {
   const pick = (entry, assetId) => {
     const v = num(values?.[assetId]);
-    if (!v || (mode === 'fill' && entry[VALUE])) return entry;
-    const e = entry.slice(); e[VALUE] = v; return e;
+    if (!v) return entry;
+    const e = entry.slice();
+    if (mode === 'both') e[RU] = v; else e[VALUE] = v;
+    return e;
   };
   const assets = {}, bundles = {};
   for (const [id, e] of Object.entries(table.assets || {})) assets[id] = pick(e, id);
   for (const [id, e] of Object.entries(table.bundles || {})) bundles[id] = pick(e, table.faceOf?.[id] || id);
-  return { ...table, assets, bundles };
+  return { ...table, assets, bundles, ru: mode === 'both' };
 }
 
 async function withSource(table, settings) {
   const mode = settings?.valueSource;
-  if (!table.ready || (mode !== 'routility' && mode !== 'fill')) return table;
+  if (!table.ready || (mode !== 'routility' && mode !== 'both')) return table;
   if (!ruPending) ruPending = loadRoutility().finally(() => { ruPending = null; });
   const ru = await ruPending;
   const key = `${mode}|${table.ts}|${ru.ts}`;

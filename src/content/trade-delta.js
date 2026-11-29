@@ -630,6 +630,10 @@
     .go:hover,.go:focus-visible{opacity:1;background:rgba(125,185,255,.22);outline:none}
     .go svg{width:.8em;height:.8em;display:block}
     .v .d{margin-left:.1em}
+    .ru{display:none;align-items:center;gap:3px;margin-left:1px;padding-left:5px;border-left:1px solid rgba(125,185,255,.4)}
+    .ru[data-on]{display:inline-flex}
+    .ru i{font-style:normal;font-size:.72em;font-weight:700;letter-spacing:.03em;opacity:.7}
+    .ru b{font:inherit}
     .d[data-on][data-line]{display:flex;width:max-content;margin-top:3px}
     :host([data-over]) .d{display:none}` + DEMAND_CSS;
   // Le petit lien vers la page Rolimon's de l'objet, au bout de sa pastille de value.
@@ -703,11 +707,15 @@
       const value = document.createElement('b');
       const go = document.createElement('span');
       go.className = 'go'; go.setAttribute('role', 'link'); go.tabIndex = 0; go.innerHTML = GO_SVG;
-      pill.append(label, value, go);
+      // Mode « les deux » : la value RoUtility, dans la meme pastille.
+      const ru = document.createElement('span'); ru.className = 'ru'; ru.title = 'RoUtility';
+      const ruTag = document.createElement('i'); ruTag.textContent = 'RU';
+      const ruValue = document.createElement('b'); ru.append(ruTag, ruValue);
+      pill.append(label, value, ru, go);
       const demand = document.createElement('span');
       demand.className = 'd'; demand.innerHTML = DEMAND_HTML;
       shadow.append(style, pill, demand);
-      badge = { node, pill, label, value, go, goId: null, demand };
+      badge = { node, pill, label, value, ru, ruValue, go, goId: null, demand };
       // La carte de Roblox réagit au clic (ajouter l'objet au trade, ouvrir sa page) : le lien
       // garde son clic pour lui et ouvre Rolimon's dans un nouvel onglet.
       const stop = (e) => { e.stopPropagation(); };
@@ -740,6 +748,13 @@
     return badge;
   }
 
+  /** La value RoUtility de la pastille (mode « les deux ») ; a poser AVANT paintBadge, qui remesure. */
+  function paintRu(badge, ru) {
+    const text = ru > 0 ? number.format(ru) : '';
+    const b = badge.ruValue;
+    if (b.textContent === text) return;
+    b.textContent = text; if (text) badge.ru.setAttribute('data-on', ''); else badge.ru.removeAttribute('data-on'); badge.checked = false;
+  }
   function paintBadge(badge, text, state, title, card, demand = null) {
     // Values coupées : la pastille reste en place, cachée, pour le badge projected.
     if (!itemValues) { badge.node.style.display = 'none'; badge.checked = false; return; }
@@ -903,7 +918,14 @@
       const demand = document.createElement('span');
       demand.className = 'd'; demand.innerHTML = DEMAND_HTML;
       dshadow.append(dstyle, demand); drow.append(dlabel, dhost);
-      total = { node, value, amount, label, icon, drow, dlabel, dhost, demand };
+      const rrow = document.createElement('div');
+      rrow.dataset.rn = 'total-ru';
+      rrow.style.cssText = drow.style.cssText;
+      const rlabel = document.createElement('span'); rlabel.textContent = 'RoUtility';
+      const rvalue = document.createElement('b');
+      rvalue.style.cssText = 'font:inherit;font-weight:600;white-space:nowrap;';
+      rrow.append(rlabel, rvalue);
+      total = { node, value, amount, label, icon, drow, dlabel, dhost, demand, rrow, rlabel, rvalue };
       totalBadges.set(side.root, total);
     }
     total.row = row;
@@ -911,7 +933,8 @@
     const sourceAmount = [...(row.querySelectorAll?.('*') || [])].reverse().find(el =>
       !el.childElementCount && /\d/.test(el.textContent || '')) || row.lastElementChild;
     for (const [source, target] of [[side.totalLabel, total.label], [sourceAmount, total.amount],
-      [side.totalLabel, total.dlabel], [sourceAmount, total.dhost]]) {
+      [side.totalLabel, total.dlabel], [sourceAmount, total.dhost],
+      [side.totalLabel, total.rlabel], [sourceAmount, total.rvalue]]) {
       if (!source) continue;
       const css = getComputedStyle(source), alt = source.style?.getPropertyValue?.('--rn-alt-fs');
       for (const property of ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'color']) {
@@ -969,16 +992,25 @@
       const title = available ? TEXT.totalOk : TEXT.totalMissing;
       if (total.amount.title !== title) total.amount.title = title;
       total.node.style.opacity = available ? '1' : pending ? '.7' : '.8';
+      let ru = analysis?.pageTotalsRu?.[index];
+      if (!available || !Number.isFinite(ru)) total.rrow.remove();
+      else {
+        if (noRobux()) ru -= robuxPart(analysis, side.role);
+        const rtext = number.format(ru);
+        if (total.rvalue.textContent !== rtext) total.rvalue.textContent = rtext;
+        if (total.rrow.previousElementSibling !== total.node) total.node.after(total.rrow);
+      }
       // Pas de table de demande (option Neuronal coupée, réseau injoignable) : pas de ligne.
       const avg = analysis?.pageDemand ? analysis.pageDemand[index] : undefined;
       if (avg === undefined) total.drow.remove();
       else {
         paintDemand(total.demand, avg, avg == null ? TEXT.demandAverageNone : TEXT.demandAverage);
-        if (total.drow.previousElementSibling !== total.node) total.node.after(total.drow);
+        const above = total.rrow.isConnected ? total.rrow : total.node;
+        if (total.drow.previousElementSibling !== above) above.after(total.drow);
       }
     }
     for (const [root, total] of totalBadges) if (!keep.has(root)) {
-      total.node.remove(); total.drow.remove(); totalBadges.delete(root);
+      total.node.remove(); total.drow.remove(); total.rrow.remove(); totalBadges.delete(root);
     }
   }
 
@@ -997,6 +1029,7 @@
           (!item.assetId && !item.bundleId && info.name && info.name === item.name));
         const available = matched && Number.isFinite(info.value) && info.value > 0;
         const rapFallback = matched && info.noValue && Number.isFinite(item.rap) && item.rap >= 0;
+        paintRu(badge, matched ? info.ru : 0);
         paintBadge(badge, available ? number.format(info.value) : rapFallback ? number.format(item.rap) : pending ? '…' : 'N/A',
           available || rapFallback ? 'ok' : pending ? 'wait' : 'none',
           available ? TEXT.currentValue : rapFallback ? TEXT.rapUsed : TEXT.valueMissing, card,
@@ -1035,6 +1068,7 @@
       const info = invInfo.get(invKey(item));
       keep.add(card);
       const badge = ensureBadge(invBadges, card, item.priceEl);
+      paintRu(badge, info?.known ? info.ru : 0);
       if (info?.known && info.value) paintBadge(badge, number.format(info.value), 'ok', TEXT.currentValue, card);
       else if (info?.known && Number.isFinite(item.rap) && item.rap >= 0) paintBadge(badge, number.format(item.rap), 'ok', TEXT.rapUsed, card);
       else paintBadge(badge, info?.known ? 'N/A' : '…', info?.known ? 'none' : 'wait', TEXT.noValue, card);
@@ -1077,7 +1111,7 @@
       for (const item of missing.slice(0, 150)) if (!returned.has(item.key)) unknown(item.key);
       for (const r of res.items || []) {
         if (r.known === false) unknown(r.key);
-        else invInfo.set(r.key, { known: true, value: r.value || 0, projected: !!r.projected, rare: !!r.rare, legacyAssetId: r.legacyAssetId || 0 });
+        else invInfo.set(r.key, { known: true, value: r.value || 0, ru: r.ru || 0, projected: !!r.projected, rare: !!r.rare, legacyAssetId: r.legacyAssetId || 0 });
       }
       if (invInfo.size > 3000) invInfo.delete(invInfo.keys().next().value);
     } catch {

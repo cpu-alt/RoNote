@@ -122,6 +122,7 @@
     parts.push(data.value > 0
       ? (inRow ? amount : `<span><span class="k">Value</span>${amount}</span>`)
       : `<span class="k">${fr ? 'Pas de value' : 'No value'}</span>`);
+    if (data.ru > 0) parts.push(`<span><span class="k">RoUtility</span>${esc(number.format(data.ru))}</span>`);
     if (data.rap > 0 && !inRow) parts.push(`<span><span class="k">RAP</span>${esc(number.format(data.rap))}</span>`);
     if (DEMAND[data.demand]) parts.push(`<span><span class="k">${fr ? 'Demande' : 'Demand'}</span>${DEMAND[data.demand]}</span>`);
     if (TREND[data.trend]) parts.push(`<span><span class="k">${fr ? 'Tendance' : 'Trend'}</span>${TREND[data.trend]}</span>`);
