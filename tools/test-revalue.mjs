@@ -95,5 +95,15 @@ console.log('\nLa révision la plus récente');
 check('la plus récente, possédée ou non', newestRevision(changes), T + 20);
 check('aucune révision : 0', [newestRevision({}), newestRevision(null)], [0, 0]);
 
+// Values RoUtility : remplacer, compléter, et le visage en bundle lu par son ancien asset.
+{
+  const t = { assets: { 1: ['A', '', 100, 500], 2: ['B', '', 50, 0] }, bundles: { 9: ['F', '', 70, 80] }, faceOf: { 9: 3 } };
+  const ru = { 1: 600, 2: 55, 3: 90 };
+  const r = applyRoutility(t, ru, 'routility'), f = applyRoutility(t, ru, 'fill');
+  check('RoUtility remplace', [r.assets[1][3], r.assets[2][3], r.bundles[9][3]], [600, 55, 90]);
+  check('RoUtility complète seulement', [f.assets[1][3], f.assets[2][3], f.bundles[9][3]], [500, 55, 80]);
+  check("table Rolimon's intacte", t.assets[1][3], 500);
+}
+
 console.log(`\n${passed} réussis, ${failed} échoués`);
 process.exit(failed ? 1 : 0);
