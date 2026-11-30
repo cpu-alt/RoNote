@@ -27,7 +27,7 @@ On répond à l'utilisateur en **français** ; l'extension est en français **et
 
 - **Chaque texte visible passe par `src/common/i18n.js`**, en français et en anglais.
 - **Sortir une version** (détail dans `docs/publication-auto.md`) : même numéro dans les deux manifestes et
-  `package.json`, une section `## vX.Y.Z : titre` en tête de `CHANGELOG.md`, une entrée dans
+  `package.json` (et le badge des deux README), une section `## vX.Y.Z : titre` en tête de `CHANGELOG.md`, une entrée dans
   `src/common/changelog.js`, puis le tag `vX.Y.Z` (le workflow publie). Ne pas taguer sans qu'on le demande.
 - **Vie privée** : rien ne part vers Neuronal sans le consentement explicite de l'utilisateur (carte
   « Rejoindre la carte Neuronal ? »). Toute nouvelle donnée envoyée ou permission ajoutée doit être
@@ -44,7 +44,7 @@ On répond à l'utilisateur en **français** ; l'extension est en français **et
   `graphify-out/` s'il existe **avant** de grepper ; sinon `/graphify` une fois pour le créer (ignoré par git).
   Ne pas y mettre `dist/`, `node_modules/` ni `store-assets/`.
 - **Agent Skills d'Anthropic** (`document-skills`, `example-skills`) : seulement quand on demande un fichier
-  (.docx, .pdf, .xlsx, .pptx) ou un visuel ; jamais pour le code du bot.
+  (.docx, .pdf, .xlsx, .pptx) ou un visuel ; jamais pour le code de l'extension.
 - **OmniRoute** : routeur de modèles côté poste, rien à faire dans le dépôt.
 
 ## Documentation : lire seulement ce qui sert à la tâche
