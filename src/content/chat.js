@@ -46,10 +46,10 @@
     #chat-container .react-chat-root{right:0!important}
     #chat-container .react-chat-root>section:has(>[aria-expanded="true"]){height:min(560px,calc(100dvh - 56px))!important;
       border-radius:12px 0 0 0!important;border-width:1px 0 0 1px!important}
-    body:has(#chat-container .react-chat-root>section>[aria-expanded="true"]) #wrap{padding-right:300px}
+    html[data-rn-chat="open"] #wrap{padding-right:300px}
     /* RoOp ouvert : le panneau s'élargit (420 px), la page et les conversations suivent */
     #chat-container .react-chat-root>section[data-rn-wide]:has(>[aria-expanded="true"]){width:420px!important}
-    body:has(#chat-container .react-chat-root>section[data-rn-wide]>[aria-expanded="true"]) #wrap{padding-right:420px}
+    html[data-rn-chat="wide"] #wrap{padding-right:420px}
     #chat-container .react-chat-root:has(>section[data-rn-wide]>[aria-expanded="true"])>div:first-child{right:428px!important}
     /* les conversations ouvertes : à gauche du panneau, ou à gauche des pastilles quand il est replié */
     #chat-container .react-chat-root>div:first-child{right:308px!important}
@@ -475,6 +475,15 @@
     const s = mainSection();
     if (!s) return;
     if (on) s.setAttribute('data-rn-wide', ''); else s.removeAttribute('data-rn-wide');
+    syncWrap();
+  }
+
+  /** La page se pousse selon le chat : un attribut sur <html> plutôt qu'un body:has(), qui recalculait le style de toute la page à chaque mutation. */
+  function syncWrap() {
+    const s = mainSection();
+    const v = s?.firstElementChild?.getAttribute('aria-expanded') !== 'true' ? '' : s.hasAttribute('data-rn-wide') ? 'wide' : 'open';
+    const h = document.documentElement;
+    if ((h.dataset.rnChat || '') !== v) { if (v) h.dataset.rnChat = v; else delete h.dataset.rnChat; }
   }
 
   async function send(text) {
@@ -527,6 +536,7 @@
     const main = mainSection();
     if (paneOpen && paneHost && main && paneHost.parentNode !== main) main.append(paneHost);
     if (paneOpen && main && !main.hasAttribute('data-rn-wide')) widen(true);   // Roblox a redessiné son panneau
+    syncWrap();
     const search = root.querySelector('input[placeholder]');
     if (search && !search.dataset.rnRoop) {
       search.dataset.rnRoop = '1';

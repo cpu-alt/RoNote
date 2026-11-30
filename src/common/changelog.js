@@ -16,6 +16,14 @@ const item = (fr, en) => ({ fr, en });
 
 export const RELEASES = [
   {
+    version: '2.18.12',
+    title: item('Pages Roblox plus légères', 'Lighter Roblox pages'),
+    items: [
+      item("Les pages de Roblox chargent de nouveau vite : le chat rhabillé faisait recalculer toute la page à chaque changement, ce n'est plus le cas.",
+        "Roblox pages load fast again: the restyled chat made the whole page recompute its styles on every change, it no longer does.")
+    ]
+  },
+  {
     version: '2.18.11',
     title: item('RoOp refait', 'RoOp redone'),
     items: [

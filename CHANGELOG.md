@@ -3,6 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.18.12 : pages Roblox plus légères
+
+- **Chargement des pages** : le chat rhabillé poussait la page avec une règle CSS `body:has(…)`, qui faisait recalculer le style de toute la page à chaque changement du DOM (des milliers pendant le chargement d'une page Roblox). Un attribut sur `<html>`, mis à jour par le script quand le chat s'ouvre, se replie ou s'élargit, le remplace : même rendu, pages fluides.
+
 ## v2.18.11 : RoOp refait
 
 - **Chat RoOp** : le panneau passe de 300 à 420 px quand RoOp est ouvert. Un accueil range les commandes en tuiles par thème (prix des items, joueurs et trades, autres) avec les dernières recherches ; chaque commande s'ouvre en formulaire (un champ par paramètre, sa description en exemple, les obligatoires marqués), RoNote compose « nom:valeur » lui-même. La barre du bas propose les commandes dès « / » (flèches, Entrée, Tab) ; taper toute la commande marche toujours. Chaque réponse garde sa question, en clair (« /fair Dominus Empyreus · 45k »), avec ↻ pour la relancer ; une commande mal remplie rouvre son formulaire.
