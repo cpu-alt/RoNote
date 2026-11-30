@@ -1159,8 +1159,13 @@
         setTimeout(schedule, 8050);
         return;
       }
-      // Inconnu ou absent de la réponse : redemandé dans 8 s.
-      const unknown = (key) => { retryUnknownAt = Date.now() + 8000; invInfo.set(key, { known: false, retryAt: retryUnknownAt }); };
+      // Inconnu ou absent de la réponse : redemandé de plus en plus rarement (8 s, 16 s… 10 min).
+      const unknown = (key) => {
+        const tries = (invInfo.get(key)?.tries || 0) + 1;
+        const at = Date.now() + Math.min(8000 * 2 ** (tries - 1), 600000);
+        retryUnknownAt = retryUnknownAt ? Math.min(retryUnknownAt, at) : at;
+        invInfo.set(key, { known: false, retryAt: at, tries });
+      };
       const returned = new Set((res.items || []).map(r => r.key));
       for (const item of missing.slice(0, 150)) if (!returned.has(item.key)) unknown(item.key);
       for (const r of res.items || []) {
@@ -1205,10 +1210,19 @@
   let undo = [];
   const nearbyLines = [];
   const clearNearbyLines = () => returnStyles(nearbyLines);
+  // Mesurer la frontière parcourt tout ce qui suit le bandeau (souvent l'inventaire entier du partenaire) :
+  // seulement quand le bandeau a bougé, pas à chaque mise à jour.
+  let tidiedAt = '', tidiedAround = [];
   function tidyBannerBoundary() {
     if (!host?.isConnected) return;
     const h = host.getBoundingClientRect();
     if (!h.width || !h.height) return;
+    // La place du bandeau, et ses voisins immédiats à chaque niveau : un filet ajouté par Roblox change un voisin.
+    const around = [];
+    for (let n = host, d = 0; n?.parentElement && d < 8; n = n.parentElement, d++) around.push(n.parentElement, n.nextElementSibling);
+    const where = [h.top, h.left, h.width, h.height].map(Math.round).join(',') + '|' + nearbyLines.length;
+    if (where === tidiedAt && around.length === tidiedAround.length && around.every((n, i) => n === tidiedAround[i])) return;
+    tidiedAt = where; tidiedAround = around;
     const hide = (el, property, value) => borrowStyle(nearbyLines, el, property, value);
     // Le filet qui reste peut appartenir à un conteneur, ou être un fond d'un
     // pixel plutôt qu'un <hr>. Seule la frontière immédiate est examinée.
@@ -2157,7 +2171,7 @@
    * « Copier le diagnostic de la page » : la structure réelle de la page, pour
    * corriger la lecture sans deviner. Local seulement, réécrit au plus toutes les 4 s.
    * -------------------------------------------------------------------- */
-  let diagAt = 0;
+  let diagSig = '';
   function skeleton(root, budget = 9000) {
     let out = '';
     const walk = (n, d) => {
@@ -2187,8 +2201,7 @@
     return out;
   }
   function writeDiag(page) {
-    if (Date.now() - diagAt < 4000 || !page?.composer) return;
-    diagAt = Date.now();
+    if (!page?.composer) return;
     try {
       const heads = [...(page.inventories || []), page.sides[0].heading, page.sides[1].heading].filter(Boolean);
       let root = heads[0]?.parentElement;
@@ -2456,7 +2469,8 @@
       lastPlaceTry = Date.now();
       mountComposer(page);
     }
-    writeDiag(page);
+    // Le diagnostic force des dizaines de mises en page : une fois par trade affiché, pas toutes les 4 s.
+    if (sig !== diagSig) { diagSig = sig; writeDiag(page); }
     if (sig === signature && host?.isConnected && Date.now() < retryAt) {
       fitHost();
       tidyBannerBoundary();
@@ -2564,7 +2578,7 @@
   ticker = setInterval(() => {
     if (!alive()) return;
     if (!document.hidden && (onPage() || host) &&
-        (location.href !== lastUrl || Date.now() >= retryAt || (shownPage?.composer && !profileLink?.isConnected))) schedule();
+        (location.href !== lastUrl || Date.now() >= retryAt || (shownPage?.composer && profileLink && !profileLink.isConnected))) schedule();
   }, 2000);
   schedule();
 })();

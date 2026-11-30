@@ -3,6 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.18.13 : écran de counter plus fluide
+
+- **Page de composition (counter, envoi)** : le diagnostic ne s'écrit plus toutes les 4 s (des centaines de mesures forcées et une écriture de stockage à chaque fois), la mise à jour ne repart plus toutes les 2 s sans raison, la frontière sous le bandeau n'est remesurée que si le bandeau ou ses voisins changent, et un item sans value est redemandé de plus en plus rarement (jusqu'à 10 min). Mesuré sur la capture de la vraie page : 756 → 30 mises en page forcées en 8 s au repos.
+
 ## v2.18.12 : pages Roblox plus légères
 
 - **Chargement des pages** : le chat rhabillé poussait la page avec une règle CSS `body:has(…)`, qui faisait recalculer le style de toute la page à chaque changement du DOM (des milliers pendant le chargement d'une page Roblox). Un attribut sur `<html>`, mis à jour par le script quand le chat s'ouvre, se replie ou s'élargit, le remplace : même rendu, pages fluides.

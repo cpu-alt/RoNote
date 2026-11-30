@@ -16,6 +16,14 @@ const item = (fr, en) => ({ fr, en });
 
 export const RELEASES = [
   {
+    version: '2.18.13',
+    title: item('Counter plus fluide', 'Smoother counters'),
+    items: [
+      item("L'écran de counter et d'envoi de Roblox ne rame plus : RoNote arrête de remesurer toute la page en boucle quand rien ne bouge.",
+        "Roblox's counter and send screen no longer lags: RoNote stops re-measuring the whole page in a loop when nothing changes.")
+    ]
+  },
+  {
     version: '2.18.12',
     title: item('Pages Roblox plus légères', 'Lighter Roblox pages'),
     items: [
