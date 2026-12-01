@@ -37,7 +37,7 @@ const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; }
 const write = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* navigation privée */ } };
 
 const SOURCES = [['both', 'Les deux'], ['classic', 'Classique'], ['neuronal', 'Neuronal']];
-const TIERS = ['ghost', 'rookie', 'novice', 'beginner', 'casual', 'regular', 'active', 'experienced', 'veteran'];
+const TIERS = ['ghost', 'rookie', 'novice', 'beginner', 'casual', 'regular', 'active', 'experienced', 'veteran', 'expert'];
 const MINS = [0, 10e3, 50e3, 100e3, 500e3, 1e6];
 const PAGE = 15;
 const KEEP_MS = 2 * 60e3;

@@ -16,6 +16,14 @@ const item = (fr, en) => ({ fr, en });
 
 export const RELEASES = [
   {
+    version: null,
+    title: item('Palier expert dans Profils', 'Expert tier in Profiles'),
+    items: [
+      item("Onglet Profils : nouveau palier « expert » pour les joueurs Neuronal à plus de 500 annonces, qui n'avaient pas de fiche jusqu'ici.",
+        "Profiles tab: a new expert tier for Neuronal players with more than 500 trade ads, who had no card until now.")
+    ]
+  },
+  {
     version: '2.18.13',
     title: item('Counter plus fluide', 'Smoother counters'),
     items: [
