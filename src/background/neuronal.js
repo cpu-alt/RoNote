@@ -44,7 +44,8 @@ async function cache() {
 // Les grandes listes (Profils : jusqu'à 140 ko ; Deals) ne vont pas dans storage.session :
 // chaque écriture y recopie TOUT le cache. Gardées en mémoire seulement ; un worker
 // réveillé les relit, et le cache HTTP du navigateur (ETag → 304) rend ça presque gratuit.
-const VOLATILE = /^(profiles:|deals$|demand$)/;
+// Best prices (tous les limiteds) et Deals par période en font partie : ils y étaient réécrits chaque minute.
+const VOLATILE = /^(profiles:|deals\d*$|demand$|bestprices$)/;
 
 async function remember(key, value, ttl) {
   const m = await cache();
@@ -79,8 +80,10 @@ async function fetchOne(kind, id, path = `${kind}/${id}`, retried = false) {
       // La table de demande est la même pour tous : elle part sans jeton.
       headers: { 'X-RoNote': B.runtime.getManifest?.().version || '1', ...(path === 'demand' ? {} : await premiumHeaders()) },
       credentials: 'omit',
-      // La table de demande est revalidée (ETag → 304) : le cache HTTP la gardait 1 h après un changement du serveur.
-      ...(path === 'demand' ? { cache: 'no-cache' } : {})
+      // Revalidées (ETag → 304) : le cache HTTP gardait la table de demande 1 h après un changement du
+      // serveur, et une fiche oubliée (trade arrivé, `forget`) revenait de lui, périmée, pendant 10 à 30 min.
+      // Le TTL de RoNote reste celui qui décide quand demander : ceci ne coûte qu'un 304.
+      ...(path === 'demand' || kind === 'player' || kind === 'item' ? { cache: 'no-cache' } : {})
     });
     // 401 / 403 : réservé aux abonnés (pas connecté, plus d'abonnement, compte Roblox à vérifier).
     if (res.status === 401 || res.status === 403) {

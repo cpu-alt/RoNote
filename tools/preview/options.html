@@ -52,6 +52,10 @@ const mock = {
           Object.assign(settings, structuredClone(DEFAULTS), msg.settings || {}, keep);
           return { settings };
         }
+        case 'ronote:projected-mine':
+          return { elite: !new URLSearchParams(location.search).has('free'), items: [
+            { id: 1029025, name: "Jester's Cap", rap: 48000, value: 48000, noValue: true, count: 2, thumb: null, estimate: { fair: 15800, low: 12600, high: 16600 } },
+            { id: 1365767, name: 'Valkyrie Helm', rap: 61000, value: 61000, noValue: true, count: 1, thumb: null, estimate: null } ] };
         case 'ronote:mute': {
           const q = String(msg.query || '');
           if (!/^[A-Za-z0-9_]{3,20}$/.test(q)) return { error: 'unknown' };

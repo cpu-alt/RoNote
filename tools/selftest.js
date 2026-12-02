@@ -100,7 +100,17 @@ try {
   await import('../src/common/changelog.js');
   await import('../src/common/revalue.js');
   await import('../src/common/counter-match.js');
-  await import('../src/common/fluid.js');
+  const { morph } = await import('../src/common/fluid.js');
+  const box = document.createElement('div');
+  morph(box, '<ul><li><img src="data:,">a</li><li>b</li></ul><input value="x">');
+  const img = box.querySelector('img'), li2 = box.querySelectorAll('li')[1];
+  box.querySelector('input').value = 'tapé';
+  morph(box, '<ul><li class="on"><img src="data:,">a</li><li>c</li><li>d</li></ul><input value="y">');
+  check('morph : même résultat qu’un innerHTML', box.innerHTML, '<ul><li class="on"><img src="data:,">a</li><li>c</li><li>d</li></ul><input value="y">');
+  check('morph : les nœuds inchangés restent (vignette, ligne)', [box.querySelector('img') === img, box.querySelectorAll('li')[1] === li2], [true, true]);
+  check('morph : la valeur d’un champ suit le gabarit', box.querySelector('input').value, 'y');
+  morph(box, '<ul><li>a</li></ul>');
+  check('morph : le surplus disparaît', box.innerHTML, '<ul><li>a</li></ul>');
   await import('../src/background/neuronal.js');
   await import('../src/background/premium.js');
   await import('../src/background/tradeads.js');
@@ -316,6 +326,13 @@ try {
   const wlist = [{ id: 5, kind: 'asset', name: 'x', target: 1000 }, { id: 6, kind: 'bundle', name: 'y', target: 10 }];
   check('watchlist : alerte sous la cible seulement', wl.hitsOf(wlist, wp, {}).map(h => h.id), [5]);
   check('watchlist : même prix, pas de 2e alerte', wl.hitsOf(wlist, wp, { a5: { hitAt: Date.now(), hitBp: 900 } }).length, 0);
+  const msg = await import('../src/background/messages.js');
+  const conv = (id, mid, from, unread) => ({ id, type: 'one_to_one', unread_message_count: unread,
+    user_data: { [from]: { combined_name: 'Bob (@bob)' } }, preview_message: { id: mid, sender_user_id: from, content: 'yo' } });
+  const convs = [conv('c1', 'm1', 7, 2), conv('c2', 'm2', 1, 1), conv('c3', 'm3', 8, 0)];
+  check('messages : non lu, venu de l’autre', msg.unreadMessages(convs, {}, 1).map(h => [h.convId, h.name, h.unread]), [['c1', 'Bob (@bob)', 2]]);
+  check('messages : déjà notifié, pas deux fois', msg.unreadMessages(convs, msg.lastIds(convs), 1).length, 0);
+  check('messages : nouveau message, nouvelle alerte', msg.unreadMessages([conv('c1', 'm9', 7, 3)], msg.lastIds(convs), 1).length, 1);
   const wlPopup = await import('../src/popup/watchlist.js');
   check('watchlist : états sous / proche / loin', [{ bp: 90, target: 100 }, { bp: 105, target: 100 }, { bp: 200, target: 100 }].map(wlPopup.stateOf), ['hit', 'near', '']);
   check('watchlist : moins cher encore, nouvelle alerte', wl.hitsOf(wlist, { a5: 800 }, { a5: { hitAt: Date.now(), hitBp: 900 } }).length, 1);
@@ -431,7 +448,8 @@ try {
     'Volume', 'Ping', '1 minute', '2 minutes', '5 minutes',
     'Value {v}', 'RAP {v}', 'bundle #{id}', 'Value {a} vs RAP {b}', 'Total value', 'proj',
     'Français', 'English', 'bundles', 'Volume', 'Notifications', 'Ping', 'Flex', 'Popup', 'Format', 'Style', 'Interface', 'Neuronal', 'Discord',
-    'Deals', 'Premium', 'Pause', 'Trades', 'My items', 'Trade ads', 'Watchlist', "Rolimon's", 'Trading']);
+    'Deals', 'Premium', 'Pause', 'Trades', 'My items', 'Trade ads', 'Watchlist', "Rolimon's", 'Trading',
+    'Values', 'Values {ago}', 'Value changes', 'Style', 'Upgrade', 'Downgrade', 'vs RAP', 'vs value', 'Best price', 'RoUtility']);
   const reallyMissing = [...missingT].filter(x => !SAME.has(x));
   check(`${calls} appels a t() : tous traduits en anglais`, reallyMissing, []);
 
@@ -933,6 +951,34 @@ try {
       same.push(diff <= 2);
     }
     check('fonds animés : chacun boucle sans saut', same, same.map(() => true));
+  }
+
+  // --- 1er déc. : les événements du jour ne sont jamais coupés (compteurs de l'accueil), et les jeux rapides.
+  {
+    const { keepWithToday } = await import('../src/common/state.js');
+    const now = new Date(2026, 11, 1, 18, 0);
+    const today = Array.from({ length: 150 }, (_, i) => ({ at: now.getTime() - i * 60e3 }));
+    const old = Array.from({ length: 200 }, (_, i) => ({ at: new Date(2026, 10, 30, 12).getTime() - i * 60e3 }));
+    check("journal : les 150 événements d'aujourd'hui gardés malgré 100", keepWithToday([...today, ...old], 100, now).length, 150);
+    check('journal : sinon la limite', keepWithToday(old, 100, now).length, 100);
+    const { placeIdOf } = await import('../src/popup/quickjoin.js');
+    check('jeu : lien', placeIdOf('https://www.roblox.com/games/920587237/Adopt-Me'), 920587237);
+    check('jeu : lien localisé', placeIdOf('https://www.roblox.com/fr/games/606849621/Jailbreak'), 606849621);
+    check('jeu : ID seul', placeIdOf(' 1818 '), 1818);
+    check('jeu : lien de lancement', placeIdOf('https://www.roblox.com/games/start?placeId=4924922222'), 4924922222);
+    check('jeu : texte refusé', placeIdOf('adopt me'), 0);
+    const { diffRu } = await import('../src/common/roli.js');
+    check('RoUtility : une value qui bouge de 10 % est relevée', diffRu({ 1: 100, 2: 100 }, { 1: 110, 2: 101 }, 5), { 'a:1': { from: 100, to: 110, pct: 10, at: 5 } });
+    check('RoUtility : rien sans table précédente', diffRu(null, { 1: 110 }, 5), {});
+    const sg = await import('../src/common/suggest.js');
+    check('suggestions : trois configurations d’office', sg.presetsOf({}).length, 3);
+    await import('../src/common/presets-ui.js');
+    const vc = await import('../src/popup/vchanges.js');
+    const rows = [{ id: 1, name: 'Valk', acronym: 'VV', from: 10, to: 12, owned: 1 }, { id: 2, name: 'Dom', acronym: 'DE', from: 10, to: 8, owned: 0 }];
+    check('value changes : hausses', vc.shownOf(rows, 'up').map(x => x.id), [1]);
+    check('value changes : baisses', vc.shownOf(rows, 'down').map(x => x.id), [2]);
+    check('value changes : à moi', vc.shownOf(rows, 'mine').map(x => x.id), [1]);
+    check('value changes : initiales', vc.shownOf(rows, 'all', 'de').map(x => x.id), [2]);
   }
 } catch (e) {
   fail++;

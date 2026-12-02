@@ -16,7 +16,8 @@ import { fmtNum, timeAgo, escapeHtml } from '../common/utils.js';
 import { send } from '../common/ui.js';
 import { ic } from '../common/icons.js';
 import { lockHtml } from './lock.js';
-import { smartGap, MIN_VALUES, OP_VALUES, RELAY_HOURS, pickAd, onlyAd, tirageAlea, isEgg as eggTest } from '../background/tradeads.js';
+import { morph } from '../common/fluid.js';
+import { smartGap, MIN_VALUES, OP_VALUES, RELAY_HOURS, pickAd, onlyAd, tirageAlea, isEgg as eggTest, sanitize } from '../background/tradeads.js';
 
 const TAGS = ['any', 'demand', 'rares', 'robux', 'upgrade', 'downgrade', 'rap', 'wishlist', 'projecteds', 'adds'];
 const INTERVALS = [0, 15, 30, 60, 120];   // 0 = malin (background/tradeads.js `smartGap`)
@@ -125,7 +126,7 @@ function adPreview(cfg, inv, ro = false) {
     const id = cfg.offer[n];
     if (!id) return '<span class="ta-slot empty"></span>';
     const it = byId.get(id) || askInfo.get(id);   // pas (ou plus) dans l'inventaire chargé : le catalogue
-    return `${slot(`data-ta-offer="${id}" title="${escapeHtml(t('Retirer'))} : ${escapeHtml(it?.name || nameOf(id))}"`)}${thumb(it)}
+    return `${slot(`data-ta-unoffer="${n}" title="${escapeHtml(t('Retirer'))} : ${escapeHtml(it?.name || nameOf(id))}"`)}${thumb(it)}
       <small>${escapeHtml(it?.acronym || it?.name || nameOf(id))}</small>${end}`;
   }).join('');
   const asks = [...cfg.items.map(id => ({ item: id })), ...cfg.tags.map(tag => ({ tag }))];
@@ -184,8 +185,9 @@ function pickerHtml(cfg, all) {
       ${excl.length ? `<button class="ta-link" data-ta-showx>${showExcluded ? t('← Retour à mes items') : t('{n} items exclus : les voir', { n: excl.length })}</button>` : ''}
       <div class="ta-items">${list.slice(0, listCap).map(i => {
         const id = tradeId(i), on = cfg.offer.includes(id), x = excl.includes(id);
+        const copies = i.count > 1 ? ` <small class="ta-copies">×${on ? `${cfg.offer.filter(o => o === id).length}/` : ''}${i.count}</small>` : '';
         return `<div class="ta-row"><button class="ta-item${on ? ' on' : ''}" role="checkbox" aria-checked="${on}" ${x ? 'disabled' : `data-ta-offer="${id}"`}>${thumb(i)}
-          <span class="ta-item-n">${escapeHtml(i.name)}${i.projected ? ' <em>P</em>' : ''}${dots(i.demand)}</span><b>${fmtNum(i.value)}</b></button>
+          <span class="ta-item-n">${escapeHtml(i.name)}${copies}${i.projected ? ' <em>P</em>' : ''}${dots(i.demand)}</span><b>${fmtNum(i.value)}</b></button>
           <button class="ta-x" data-ta-excl="${id}" title="${escapeHtml(t(x ? 'Remettre dans la liste' : 'Exclure : ne jamais offrir cet item'))}">${ic(x ? 'undo' : 'ban')}</button></div>`;
       }).join('') || `<p class="ta-why">${t('Aucun item ne passe les filtres.')}</p>`}</div>
       ${list.length > listCap ? `<button class="ta-link" data-ta-more>${t('Voir {n} de plus', { n: Math.min(LIST_STEP, list.length - listCap) })}</button>` : ''}
@@ -308,11 +310,12 @@ function relayView(cfg, sites, all) {
 function paint(root) {
   if (!res?.cfg) { root.innerHTML = `<div class="empty"><b>${t('Chargement…')}</b></div>`; return; }
   if (res.locked) { root.innerHTML = `<div class="pf-list ta">${lockHtml(res)}</div>`; return; }
+  // Chaque clic redessine : seuls les nœuds qui changent bougent (vignettes, défilement de la liste, focus intacts).
   const { cfg, sites } = res;
   const all = inventory();
   if (cfg.relay) {   // le serveur a la main : une vue à part, en lecture seule
     const scroller = root.closest('main, #list, body') || root, scroll = scroller.scrollTop;
-    root.innerHTML = relayView(cfg, sites, all);
+    morph(root, relayView(cfg, sites, all));
     scroller.scrollTop = scroll;
     return;
   }
@@ -329,7 +332,7 @@ function paint(root) {
     : cfg.on ? t('Ce navigateur publie tant que RoNote est ouvert dans Chrome.')
     : t('Choisis Ici pour publier depuis ce navigateur, ou Sur le serveur pour continuer PC éteint.');
   const editing = openSec.has('edit') || !ready;   // une annonce incomplète s'ouvre d'office
-  root.innerHTML = `<div class="pf-list ta">
+  morph(root, `<div class="pf-list ta">
       <section class="ta-head${cfg.on ? ' live' : ''}">
         ${headHtml(cfg, { mode: cfg.on ? 'here' : 'off', ready, state: t(cfg.on ? 'En ligne' : 'Arrêté'), icon: '<span class="ta-pulse"></span>', sub, gear: true,
           extra: ready && cfg.on ? `<button class="ta-btn ghost" data-ta-now title="${escapeHtml(t('Publier maintenant, dans le délai propre à chaque site'))}">${ic('send')}${t('Publier')}</button>` : '' })}
@@ -370,7 +373,7 @@ function paint(root) {
         <small class="ta-why">${t("Un fichier .json garde l'annonce, les filtres, les exclus et le rythme : à réimporter ou à partager.")}</small>`)}
 
       ${sec('log', 'journal', t('Derniers envois'), cfg.log.length, logHtml(cfg, sites))}
-    </div>`;
+    </div>`);
   scroller.scrollTop = scroll;
 }
 
@@ -390,9 +393,18 @@ async function refreshAsk(root) {
   if (r?.items?.length && root.dataset.tab === 'tradeads') paint(root);
 }
 
+const withCfg = (cfg) => ({ ...res, cfg, sites: Object.fromEntries(Object.entries(res.sites || {}).map(([k, s]) => [k, { ...s, on: !!cfg.sites[k] }])) });
+let saveSeq = 0;
+
+/** Le changement s'affiche tout de suite (même nettoyage que le worker), l'écriture suit ; seule la
+ *  réponse du DERNIER enregistrement est reprise, pour qu'un clic rapide ne soit pas défait puis refait. */
 async function save(root, patch) {
+  const seq = ++saveSeq;
+  res = withCfg(sanitize(patch, res.cfg));
+  paint(root);
   const r = await send({ type: 'ronote:tradeads-save', patch }).catch(() => null);
-  if (r?.cfg) res = { ...res, cfg: r.cfg, sites: Object.fromEntries(Object.entries(res.sites || {}).map(([k, s]) => [k, { ...s, on: !!r.cfg.sites[k] }])) };
+  if (seq !== saveSeq) return;
+  if (r?.cfg) res = withCfg(r.cfg);
   paint(root);
   refreshAsk(root);
 }
@@ -452,7 +464,7 @@ export function renderTradeAds(listEl, portfolioReport) {
     listEl.addEventListener('click', async (e) => {
       if (listEl.dataset.tab !== 'tradeads' || !res?.cfg) return;
       if (res.cfg.relay && !e.target.closest('[data-ta-mode]')) return;   // lecture seule pendant le relais : seul le choix d'envoi répond
-      const el = e.target.closest('[data-ta-offer], [data-ta-tag], [data-ta-item], [data-ta-int], [data-ta-login], [data-ta-now], [data-ta-preset], [data-ta-pick], [data-ta-excl], [data-ta-showx], [data-ta-load], [data-ta-del], [data-ta-savecfg], [data-ta-export], [data-ta-copy], [data-ta-import], [data-ta-more], [data-ta-draw], [data-ta-hours], [data-ta-mode], [data-ta-edit], [data-ta-gear], [data-ta-sitebtn]');
+      const el = e.target.closest('[data-ta-offer], [data-ta-unoffer], [data-ta-tag], [data-ta-item], [data-ta-int], [data-ta-login], [data-ta-now], [data-ta-preset], [data-ta-pick], [data-ta-excl], [data-ta-showx], [data-ta-load], [data-ta-del], [data-ta-savecfg], [data-ta-export], [data-ta-copy], [data-ta-import], [data-ta-more], [data-ta-draw], [data-ta-hours], [data-ta-mode], [data-ta-edit], [data-ta-gear], [data-ta-sitebtn]');
       if (!el) return;
       const { cfg } = res;
       const d = el.dataset;
@@ -484,9 +496,13 @@ export function renderTradeAds(listEl, portfolioReport) {
         const ok = await navigator.clipboard.writeText(exportText(cfg)).then(() => true, () => false);
         say(listEl, ok ? t('Configuration copiée') : t('Copie refusée par le navigateur'));
       } else if ('taImport' in d) listEl.querySelector('[data-ta-file]')?.click();
+      else if (d.taUnoffer) save(listEl, { offer: cfg.offer.filter((_, n) => n !== Number(d.taUnoffer)) });   // une case = un exemplaire
       else if (d.taOffer) {
-        const next = toggle(cfg.offer, Number(d.taOffer));
-        if (next.length <= MAX) save(listEl, { offer: next });
+        // Un clic ajoute un exemplaire de plus tant qu'on en possède et qu'il reste une case ; ensuite il les retire tous.
+        const id = Number(d.taOffer), have = cfg.offer.filter(x => x === id).length;
+        const owned = inventory().find(i => tradeId(i) === id)?.count || 1;
+        if (have < owned && cfg.offer.length < MAX) save(listEl, { offer: [...cfg.offer, id] });
+        else if (have) save(listEl, { offer: cfg.offer.filter(x => x !== id) });
       } else if (d.taTag) {
         const next = toggle(cfg.tags, d.taTag);
         if (next.length + cfg.items.length <= MAX) save(listEl, { tags: next });
@@ -542,9 +558,6 @@ export function renderTradeAds(listEl, portfolioReport) {
         clearTimeout(invTimer);   // un seul dessin par pause de frappe, pas un par lettre
         invTimer = setTimeout(() => {
           paint(listEl);
-          const q = listEl.querySelector('[data-ta-invq]');
-          q?.focus();
-          q?.setSelectionRange(q.value.length, q.value.length);
         }, 120);
         return;
       }
@@ -555,9 +568,6 @@ export function renderTradeAds(listEl, portfolioReport) {
         const r = await send({ type: 'ronote:catalog-search', query }).catch(() => null);
         found = (r?.items || []).filter(i => i.assetId > 0);
         paint(listEl);
-        const q = listEl.querySelector('[data-ta-q]');
-        q?.focus();
-        q?.setSelectionRange(q.value.length, q.value.length);
       }, 250);
     });
   }

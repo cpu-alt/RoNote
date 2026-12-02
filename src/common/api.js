@@ -808,6 +808,33 @@ async function postOffer(id, { myId, partnerId, give = [], get = [], giveRobux =
   }
 }
 
+/**
+ * 1er déc. : Roblox accepte-t-il un trade entre moi et ce joueur ? (réglages de trade du joueur,
+ * compte limité, moi-même…) `{ canTrade, status }`, gardé 5 min par joueur. Sans réponse : null.
+ */
+const canTradeCache = new Map();
+export async function canTradeWith(userId) {
+  const uid = Number(userId);
+  const hit = canTradeCache.get(uid);
+  if (hit && Date.now() - hit.at < 5 * 60e3) return hit.v;
+  try {
+    const j = await apiGet(`${TRADES}/users/${uid}/can-trade-with`, { allowRelay: false });
+    const v = { canTrade: j?.canTrade !== false, status: String(j?.status || '') };
+    canTradeCache.set(uid, { at: Date.now(), v });
+    return v;
+  } catch { return null; }
+}
+
+/** 1er déc. : le nom et l'icône d'un jeu (pied du popup, « jeux rapides »). Lus une fois, à l'ajout. */
+export async function getPlaceInfo(placeId) {
+  const id = Number(placeId);
+  const [d, th] = await Promise.all([
+    apiGet(`https://games.roblox.com/v1/games/multiget-place-details?placeIds=${id}`, { allowRelay: false }).catch(() => null),
+    apiGet(`${THUMBS}/places/gameicons?placeIds=${id}&returnPolicy=PlaceHolder&size=150x150&format=Png&isCircular=false`, { allowRelay: false }).catch(() => null)
+  ]);
+  return { placeId: id, name: String(d?.[0]?.name || ''), thumb: String(th?.data?.[0]?.imageUrl || '') };
+}
+
 /** Un identifiant d'exemplaire v2 (UUID), le seul que l'API v2 accepte. */
 export const isInstanceId = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || ''));
 
@@ -1124,6 +1151,15 @@ export async function getCreatorItems(userId, cursor = '') {
     })).filter(i => i.id),
     next: String(j?.nextPageCursor || '')
   };
+}
+
+/**
+ * Les conversations du chat Roblox, la plus récente d'abord : non-lus, dernier message, noms des
+ * participants. Ce que le panneau Chat de roblox.com lit lui-même (une requête, une page).
+ */
+export async function getChatConversations() {
+  const j = await apiGet('https://apis.roblox.com/platform-chat-api/v1/get-user-conversations?cursor=&pageSize=30', { allowRelay: false });
+  return Array.isArray(j?.conversations) ? j.conversations : [];
 }
 
 const headshots = new Map();

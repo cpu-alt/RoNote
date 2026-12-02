@@ -1,0 +1,187 @@
+/**
+ * ==========================================================================
+ *  L'AVATAR EN 3D, POUR L'APERÇU DES MINIATURES (avatar-plus.js, 1er déc.)
+ * --------------------------------------------------------------------------
+ *  Roblox publie le modèle 3D de l'avatar (thumbnails /v1/users/avatar-3d) :
+ *  un JSON avec la caméra de sa miniature, la boîte englobante, et les
+ *  empreintes d'un .obj, d'un .mtl et des textures sur son CDN. On les lit,
+ *  puis un petit rendu WebGL (sans bibliothèque) dessine l'avatar avec la
+ *  caméra que règlent les curseurs : l'aperçu suit en direct, sans attendre
+ *  que Roblox redessine. La pose reste celle de l'avatar (pas l'emote).
+ * ==========================================================================
+ */
+(() => {
+  if (globalThis.RoNote3D) return;
+
+  /** L'empreinte d'un fichier → son adresse sur le CDN de Roblox (t0 à t7, choisi par l'empreinte). */
+  const cdn = (hash) => { let i = 31; for (const c of hash) i ^= c.charCodeAt(0); return `https://t${i % 8}.rbxcdn.com/${hash}`; };
+
+  async function meta(userId) {
+    for (let n = 0; n < 10; n++) {
+      const r = await fetch(`https://thumbnails.roblox.com/v1/users/avatar-3d?userId=${Number(userId)}`, { credentials: 'include' }).then(x => x.json()).catch(() => null);
+      if (r?.state === 'Completed' && r.imageUrl) return fetch(r.imageUrl).then(x => x.json());
+      if (r?.state && r.state !== 'Pending') throw new Error(r.state);
+      await new Promise(res => setTimeout(res, 1500));
+    }
+    throw new Error('3D indisponible');
+  }
+
+  function parseMtl(text) {
+    const mats = {};
+    let cur = null;
+    for (const line of text.split('\n')) {
+      const [k, ...rest] = line.trim().split(/\s+/);
+      if (k === 'newmtl') mats[cur = rest.join(' ')] = { kd: [1, 1, 1], map: '', d: 1 };
+      else if (!cur) continue;
+      else if (k === 'Kd') mats[cur].kd = rest.slice(0, 3).map(Number);
+      else if (k === 'map_Kd') mats[cur].map = rest.join(' ');
+      else if (k === 'd') mats[cur].d = Number(rest[0]);
+    }
+    return mats;
+  }
+
+  /** Un .obj → des lots de triangles par matériau : [x y z u v nx ny nz] à la suite. */
+  function parseObj(text) {
+    const v = [], vt = [], vn = [], groups = {};
+    let g = groups[''] = [];
+    for (const line of text.split('\n')) {
+      const p = line.trim().split(/\s+/);
+      if (p[0] === 'v') v.push(+p[1], +p[2], +p[3]);
+      else if (p[0] === 'vt') vt.push(+p[1], +p[2]);
+      else if (p[0] === 'vn') vn.push(+p[1], +p[2], +p[3]);
+      else if (p[0] === 'usemtl') g = groups[p.slice(1).join(' ')] ||= [];
+      else if (p[0] === 'f') {
+        const idx = p.slice(1).map(s => s.split('/').map(n => parseInt(n, 10) - 1));
+        for (let k = 1; k + 1 < idx.length; k++) {           // un polygone : en éventail
+          for (const [a, b, c] of [idx[0], idx[k], idx[k + 1]]) {
+            g.push(v[a * 3], v[a * 3 + 1], v[a * 3 + 2], vt[b * 2] ?? 0, vt[b * 2 + 1] ?? 0, vn[c * 3] ?? 0, vn[c * 3 + 1] ?? 1, vn[c * 3 + 2] ?? 0);
+          }
+        }
+      }
+    }
+    return Object.entries(groups).filter(([, a]) => a.length).map(([mtl, a]) => ({ mtl, data: new Float32Array(a) }));
+  }
+
+  async function load(userId) {
+    const m = await meta(userId);
+    const [obj, mtl] = await Promise.all([fetch(cdn(m.obj)).then(r => r.text()), fetch(cdn(m.mtl)).then(r => r.text())]);
+    const mats = parseMtl(mtl);
+    const maps = [...new Set(Object.values(mats).map(x => x.map).filter(Boolean))];
+    const images = Object.fromEntries(await Promise.all(maps.map(async h =>
+      [h, await fetch(cdn(h)).then(r => r.blob()).then(b => createImageBitmap(b, { imageOrientation: 'flipY' })).catch(() => null)])));
+    return { meta: m, groups: parseObj(obj), mats, images };
+  }
+
+  /* ------------------------------ le rendu ------------------------------ */
+
+  const VS = `attribute vec3 p;attribute vec2 t;attribute vec3 n;uniform mat4 mvp;varying vec2 vt;varying vec3 vn;
+    void main(){vt=t;vn=n;gl_Position=mvp*vec4(p,1.0);}`;
+  const FS = `precision mediump float;varying vec2 vt;varying vec3 vn;uniform sampler2D tex;uniform vec3 kd;uniform float d;
+    void main(){vec4 c=texture2D(tex,vt);if(c.a*d<0.08)discard;
+      float l=0.58+0.42*max(dot(normalize(vn),normalize(vec3(0.35,0.9,0.45))),0.0)+0.12*max(dot(normalize(vn),normalize(vec3(-0.6,0.3,-0.7))),0.0);
+      gl_FragColor=vec4(c.rgb*kd*l,c.a*d);}`;
+
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm = (a) => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); };
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  function mvpOf(eye, at, fovDeg, aspect) {
+    const f = 1 / Math.tan(fovDeg * Math.PI / 360), near = 0.1, far = 500;
+    const z = norm(sub(eye, at)), x = norm(cross([0, 1, 0], z)), y = cross(z, x);
+    const view = [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1];
+    const proj = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
+    const out = new Float32Array(16);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+      let s = 0;
+      for (let k = 0; k < 4; k++) s += proj[k * 4 + r] * view[c * 4 + k];
+      out[c * 4 + r] = s;
+    }
+    return out;
+  }
+
+  /**
+   * La caméra de Roblox pour ces réglages. Le JSON 3D donne la caméra de la miniature « corps entier »
+   * telle que Roblox la calcule pour les réglages ENREGISTRÉS (`saved`) : on en déduit sa caméra
+   * neutre (angle, élévation, distance d'ajustement), puis on applique les réglages en cours. Tête :
+   * même angle, cadrée sur le haut de la boîte. Exposé pour les tests.
+   */
+  function cameraFor(m, type, s, saved = { fov: m.camera.fov, rot: 0, dist: 1 }) {
+    const { min, max } = m.aabb;
+    const c = [(min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2];
+    const p = [m.camera.position.x, m.camera.position.y, m.camera.position.z];
+    const rel = sub(p, c);
+    const d0 = Math.hypot(...rel);
+    const pitch = Math.asin(rel[1] / d0);
+    const yaw = Math.atan2(rel[0], rel[2]) - saved.rot * Math.PI / 180 + s.rot * Math.PI / 180;
+    const tanH = (deg) => Math.tan(deg * Math.PI / 360);
+    const fit = d0 / (saved.dist || 1) * tanH(saved.fov);            // distance neutre × tan(fov/2)
+    let at = c, d = fit / tanH(s.fov) * s.dist;
+    if (type === 1) {
+      // shortcut: la tête d'un personnage Roblox (R6 comme R15 à l'échelle 1) a son centre à ~4,5 studs des pieds ;
+      // le haut de la boîte, lui, est souvent un chapeau. Faux pour un avatar mis à l'échelle : à reprendre avec le squelette.
+      at = [c[0], Math.min(min.y + 4.5, max.y - 0.5), c[2]];
+      d = 1.6 / tanH(s.fov) * s.dist;
+    }
+    const eye = [at[0] + d * Math.cos(pitch) * Math.sin(yaw), at[1] + d * Math.sin(pitch), at[2] + d * Math.cos(pitch) * Math.cos(yaw)];
+    return { eye, at };
+  }
+
+  function view(canvas, model) {
+    const gl = canvas.getContext('webgl', { antialias: true, alpha: true, preserveDrawingBuffer: false });
+    if (!gl) throw new Error('WebGL indisponible');
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    gl.useProgram(prog);
+    const loc = (n) => gl.getAttribLocation(prog, n), uni = (n) => gl.getUniformLocation(prog, n);
+    const white = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, white);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
+    const texOf = {};
+    for (const [h, img] of Object.entries(model.images)) {
+      if (!img) continue;
+      const t = texOf[h] = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    }
+    // Les lots opaques d'abord, les transparents ensuite : sinon ils masquent ce qui est derrière.
+    const parts = model.groups.map(g => {
+      const mat = model.mats[g.mtl] || { kd: [1, 1, 1], map: '', d: 1 };
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, g.data, gl.STATIC_DRAW);
+      return { buf, count: g.data.length / 8, mat, tex: texOf[mat.map] || white };
+    }).sort((a, b) => b.mat.d - a.mat.d);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+    return function draw(cam, fovDeg) {
+      const w = canvas.width = canvas.clientWidth * devicePixelRatio, h = canvas.height = canvas.clientHeight * devicePixelRatio;
+      gl.viewport(0, 0, w, h);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.uniformMatrix4fv(uni('mvp'), false, mvpOf(cam.eye, cam.at, fovDeg, w / h || 1));
+      for (const part of parts) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, part.buf);
+        for (const [name, size, off] of [['p', 3, 0], ['t', 2, 12], ['n', 3, 20]]) {
+          const l = loc(name);
+          if (l < 0) continue;
+          gl.enableVertexAttribArray(l);
+          gl.vertexAttribPointer(l, size, gl.FLOAT, false, 32, off);
+        }
+        gl.bindTexture(gl.TEXTURE_2D, part.tex);
+        gl.uniform3fv(uni('kd'), part.mat.kd);
+        gl.uniform1f(uni('d'), part.mat.d);
+        gl.drawArrays(gl.TRIANGLES, 0, part.count);
+      }
+    };
+  }
+
+  globalThis.RoNote3D = { load, view, cameraFor, parseObj, parseMtl, cdn };
+})();

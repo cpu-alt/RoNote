@@ -154,6 +154,17 @@ body.paused .me > .me-av { box-shadow: 0 0 0 1.5px var(--warn); }
 .mm-x .ic { width: 13px; height: 13px; }
 .mm-hint { margin: 2px 8px 6px; padding: 8px 10px; border-radius: 9px; background: var(--accent-soft, #4d9fff1f); color: var(--fg); font-size: 11.5px; line-height: 1.45; }
 .mm-sep { height: 1px; margin: 4px 6px; background: var(--line-soft); }
+/* 1er déc. : les vues du menu en tuiles, trois par ligne. */
+.mm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 2px 2px 4px; }
+.mm-row.mm-tile {
+  flex-direction: column; justify-content: center; gap: 5px; min-height: 58px; padding: 8px 4px;
+  border: 1px solid var(--line-soft); border-radius: 11px; background: var(--surface-2); text-align: center; font-size: 11px; font-weight: 600;
+  transition: background var(--d-fast), border-color var(--d-fast), transform var(--d-mod) var(--spring-pop);
+}
+.mm-row.mm-tile > .ic { width: 18px; height: 18px; color: var(--accent); }
+.mm-row.mm-tile > span { flex: none; line-height: 1.2; }
+.mm-row.mm-tile:hover, .mm-row.mm-tile:focus-visible { border-color: var(--line); background: var(--surface-3); }
+.mm-row.mm-tile:active { transform: scale(.95); }
 
 /* Surveillance en pause : la reprise est sur la ligne d'état, là où on le lit. */
 .st-resume {
@@ -464,7 +475,7 @@ button.icon.spin span { animation: spin .8s linear infinite; }
 .chip .proj-ic { width: 10px; height: 10px; filter: none; }
 /* Diamant « rare » et Lucky Cat : dans le coin opposé au triangle projected. */
 .tc-mk { position: absolute; top: -4px; left: -4px; display: flex; gap: 2px; font-size: 11px; pointer-events: none; }
-.det-n b .rn-mark, .w-nl .rn-mark { font-size: 12px; margin-left: 2px; }
+.w-nl .rn-mark { font-size: 12px; margin-left: 2px; }
 
 .tc-amt { margin-top: 7px; font-size: 15px; font-weight: 800; letter-spacing: -.3px; font-variant-numeric: tabular-nums; }
 /* Dans la carte : vignettes plus petites, le total et une info sur la même ligne. */
@@ -514,31 +525,41 @@ button.icon.spin span { animation: spin .8s linear infinite; }
 .chip.face   { background: #241a33; color: var(--face); }
 .chip.tax    { background: #10261d; color: #6fd7a0; }
 
-/* --------------------------- détail des objets ------------------------- */
-
-.det-row {
-  display: grid; grid-template-columns: 28px 1fr auto; gap: 9px; align-items: center;
-  padding: 5px 12px; text-decoration: none; color: inherit; transition: background var(--d-fast);
+/* ------------------- les objets du zoom, en tuiles -------------------
+   1er déc. : comme l'éditeur de trade (.ctr-chip), une tuile par objet, quatre
+   par ligne (la limite de Roblox) ; le côté reçu est teinté de vert, le donné
+   reste neutre, une flèche entre les deux. */
+.z-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.z-tile {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0;
+  padding: 8px 4px 6px; border-radius: var(--r-md); text-decoration: none; color: var(--fg);
+  background: linear-gradient(180deg, var(--surface-2), #141a27); border: 1px solid var(--line);
+  transition: border-color var(--d-fast), transform var(--d-mod) var(--spring-pop), box-shadow var(--d-fast);
+  animation: z-tile-in .32s var(--ease) both;
 }
-.det-row:hover { background: #ffffff08; }
-.det-row img, .det-row .ph {
-  width: 28px; height: 28px; border-radius: 8px; object-fit: cover;
-  background: var(--surface-2); border: 1px solid var(--line);
+.z-tile:nth-child(2) { animation-delay: .04s; } .z-tile:nth-child(3) { animation-delay: .08s; }
+.z-tile:nth-child(4) { animation-delay: .12s; } .z-tile:nth-child(5) { animation-delay: .16s; }
+@keyframes z-tile-in { from { opacity: 0; transform: translateY(6px) scale(.96); } }
+a.z-tile:hover { border-color: #3d4a66; transform: translateY(-2px); box-shadow: 0 6px 16px #0007; }
+a.z-tile:active { transform: scale(.96); }
+.z-tile img, .z-tile .ph { width: 48px; height: 48px; margin-bottom: 3px; object-fit: contain; display: grid; place-items: center; color: var(--faint); }
+.z-tile .ph .ic { width: 55%; height: 55%; opacity: .75; }
+.z-tile-n { max-width: 100%; font-size: 10px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.z-tile-n .proj-ic { width: 10px; height: 10px; margin-right: 3px; filter: none; }
+.z-tile b { font-size: 12.5px; font-weight: 800; letter-spacing: -.2px; font-variant-numeric: tabular-nums; }
+.z-tile small { font-size: 9.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.z-marks { position: absolute; top: 4px; right: 4px; display: flex; gap: 2px; font-size: 11px; font-style: normal; pointer-events: none; }
+.z-tile-rbx { border-color: #1f5a37; background: linear-gradient(180deg, #12291c, #0f1a15); }
+.z-tile-rbx .ph { border-radius: 50%; background: #10331f; color: #74d68a; font-size: 14px; font-weight: 800; }
+.z-tile-rbx b { color: #74d68a; }
+.z-side[data-side="get"] .z-tile:not(.z-tile-rbx) { border-color: #22523b80; }
+.z-side[data-side="get"] .z-side-h > span:first-child { color: #6fd7a0; }
+.z-side[data-side="get"] + .z-side::before {
+  content: "⇅"; display: grid; place-items: center; width: 26px; height: 26px; margin: -4px auto 6px;
+  border-radius: 50%; background: var(--surface-2); border: 1px solid var(--line); color: var(--faint); font-size: 13px;
 }
-.det-row .ph { display: grid; place-items: center; font-size: 11px; color: var(--faint); }
-.det-n { min-width: 0; }
-.det-n b { display: block; font-size: 11.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.det-n span { font-size: 10px; color: var(--faint); }
-.det-v { text-align: right; font-variant-numeric: tabular-nums; }
-.det-v b { display: block; font-size: 12px; font-weight: 700; }
-.det-v span { font-size: 10px; color: var(--faint); }
-
-/* Une ligne d'objet en grand : c'est tout l'intérêt du zoom. */
-.det-row.big { grid-template-columns: 44px 1fr auto; padding: 7px 6px; border-radius: 12px; }
-.det-row.big img, .det-row.big .ph { width: 44px; height: 44px; border-radius: 11px; font-size: 17px; }
-.det-row.big .det-n b { font-size: 13px; }
-.det-row.big .det-n span { font-size: 10.5px; }
-.det-row.big .det-v b { font-size: 14px; }
+.z-side-h > span:first-child small { margin-left: 4px; padding: 0 5px; border-radius: 6px; background: #ffffff0d; font-weight: 700; letter-spacing: 0; }
+@media (prefers-reduced-motion: reduce) { .z-tile { animation: none; } }
 
 /* ------------------------------- erreur -------------------------------- */
 
@@ -1094,8 +1115,6 @@ em.up { color: var(--win); }
 .z-tot { font-size: 14px; font-weight: 800; letter-spacing: -.2px; color: var(--fg); font-variant-numeric: tabular-nums; text-transform: none; }
 .z-tot small { margin-left: 6px; font-size: 10px; font-weight: 500; color: var(--faint); }
 .z-empty { padding: 12px 0; text-align: center; color: var(--faint); }
-.z-rbx { margin-top: 5px; padding: 0 6px; font-size: 11.5px; font-weight: 650; color: #74d68a; }
-.z-rbx s { color: var(--faint); font-weight: 400; }
 .z-body .flags { margin-top: 12px; }
 
 .z-msg {
@@ -1396,7 +1415,7 @@ button.icon .ic { width: 16px; height: 16px; }
 .tc-status .ic { width: 11px; height: 11px; vertical-align: -1.5px; }
 .tc-link .ic { width: 12px; height: 12px; vertical-align: -2px; margin-right: 2px; }
 .tc-mid .ic { width: 15px; height: 15px; }
-.tc-tile.ph .ic, .det-row .ph .ic, .rec-row .ph .ic, .w-img.ph .ic { width: 55%; height: 55%; opacity: .75; }
+.tc-tile.ph .ic, .rec-row .ph .ic, .w-img.ph .ic { width: 55%; height: 55%; opacity: .75; }
 .err-msg .ic { width: 12px; height: 12px; vertical-align: -2px; }
 .chip .ic { width: 11px; height: 11px; vertical-align: -2px; }
 .ls-stats .ic { width: 8px; height: 8px; vertical-align: 0; }
@@ -1797,6 +1816,38 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .foot .join { height: 24px; padding: 0 9px 0 8px; font-size: 11px; color: #d3d7ff; }
 .foot .join:hover { text-decoration: none; }
 .foot .join .ic { width: 14px; height: 14px; vertical-align: 0; }
+
+/* Jeux rapides (1er déc.) : trois emplacements dans le pied, un clic lance le jeu. */
+.foot { position: relative; }
+.qj { display: flex; gap: 5px; }
+.qj-wrap { position: relative; display: flex; }
+.qj-slot {
+  display: grid; place-items: center; width: 26px; height: 26px; padding: 0; overflow: hidden; cursor: pointer;
+  border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--dim); font: 700 10px/1 inherit;
+  transition: border-color var(--d-fast), transform var(--d-mod) var(--spring-pop), box-shadow var(--d-fast);
+}
+.qj-slot img { width: 100%; height: 100%; object-fit: cover; }
+.qj-slot:hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: 0 4px 10px #0006; }
+.qj-slot:active { transform: scale(.92); }
+.qj-slot.add { border-style: dashed; background: none; color: var(--faint); }
+.qj-slot.add .ic { width: 12px; height: 12px; }
+.qj-del {
+  position: absolute; top: -5px; right: -5px; display: grid; place-items: center; width: 14px; height: 14px; padding: 0;
+  border-radius: 50%; border: 0; background: var(--surface-3); color: var(--dim); cursor: pointer; opacity: 0; transition: opacity var(--d-fast);
+}
+.qj-del .ic { width: 8px; height: 8px; stroke-width: 3; }
+.qj-wrap:hover .qj-del, .qj-del:focus-visible { opacity: 1; }
+.qj-del:hover { color: var(--loss); }
+.qj-pop {
+  position: absolute; left: 10px; right: 10px; bottom: calc(100% + 6px); z-index: 5;
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border-radius: 12px;
+  background: var(--surface); border: 1px solid #2c3a5c; box-shadow: 0 12px 30px #000a; animation: rise .18s ease-out;
+}
+.qj-pop input { flex: 1; min-width: 0; height: 28px; padding: 0 8px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); font: inherit; font-size: 12px; }
+.qj-pop input:focus { outline: none; border-color: var(--accent); }
+.qj-pop button { height: 28px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid #23405f; background: #13213a; color: #9dcbff; font: inherit; font-size: 11.5px; font-weight: 650; cursor: pointer; }
+.qj-err { flex-basis: 100%; color: var(--loss); font-size: 10.5px; }
+.qj-err:empty { display: none; }
 
 /* ================================ Neuronal ================================
    La section des fiches joueur et objet : ce que le réseau Neuronal en sait
@@ -2294,11 +2345,19 @@ span.ta-slot { cursor: default; }
   color: var(--fg); font: inherit; font-size: 11.5px; text-align: left; cursor: pointer; }
 .ta-item:hover { background: var(--surface-2); }
 .ta-item.on { background: #13213a; border-color: #2a4a7a; }
+/* Le moindre retour au doigt : la ligne s'allume en fondu, s'enfonce un instant au clic, et une case
+   qui se remplit apparaît en douceur (seule la nouvelle : l'écran n'est plus redessiné en entier). */
+.ta-item, .ta-slot { transition: background var(--d-fast), border-color var(--d-fast), transform var(--d-fast); }
+.ta-item:active, .ta-slot:not(.empty):active { transform: scale(.98); }
+.ta-slot:not(.empty) { animation: ta-in .18s ease-out; }
+@keyframes ta-in { from { opacity: 0; transform: scale(.9); } }
+@media (prefers-reduced-motion: reduce) { .ta-slot:not(.empty) { animation: none; } .ta-item:active, .ta-slot:active { transform: none; } }
 .ta-item img, .ta-item .ph { flex: none; width: 26px; height: 26px; border-radius: 6px; background: var(--surface-2); object-fit: contain; }
 .ta-item .ph { display: grid; place-items: center; color: var(--faint); }
 .ta-item .ph .ic { width: 13px; height: 13px; }
 .ta-item-n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ta-item-n em { color: var(--spec); font-style: normal; font-size: 9.5px; font-weight: 800; }
+.ta-copies { color: var(--accent, #00a2ff); font-size: 10px; font-weight: 800; }
 .ta-item b { flex: none; color: var(--dim); font-size: 10.5px; font-weight: 650; }
 .ta-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .ta-row { display: flex; align-items: center; gap: 2px; min-width: 0; }
@@ -2695,3 +2754,97 @@ span.ta-slot { cursor: default; }
 /* Value RoUtility (mode « les deux ») : son logo devant le chiffre. */
 .ru-v { white-space: nowrap; }
 .ru-ico { display: inline-block; width: .9em; height: .9em; margin-right: 3px; vertical-align: -1px; }
+
+/* ================= Value changes (vchanges.js, 1er déc.) ================= */
+.dc-switch { overflow-x: auto; scrollbar-width: none; }
+.dc-switch button { flex: none; }
+.vc-src button { min-width: 90px; }
+.vc-day { position: sticky; top: -1px; z-index: 1; padding: 8px 2px 6px; background: var(--bg, #0c1018); color: var(--faint);
+  font-size: 10px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
+.vc-row { display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 10px; width: 100%; padding: 7px 10px 7px 7px;
+  border-radius: var(--r-lg); border: 1px solid var(--line-soft); background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer;
+  transition: border-color var(--d-fast), transform var(--d-mod) var(--spring-pop); }
+.vc-row:hover { border-color: var(--line); }
+.vc-row:active { transform: scale(.985); }
+.vc-row.mine { border-color: #4d9fff40; background: linear-gradient(90deg, #4d9fff10, var(--surface) 60%); }
+.vc-mine { margin-left: 5px; padding: 1px 6px; border-radius: 999px; background: #4d9fff22; color: var(--accent); font-size: 9.5px; font-style: normal; font-weight: 750; vertical-align: 1px; }
+.vc-ar { color: var(--faint); }
+.vc-pct { padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.vc-pct.up { background: #2fd07022; color: var(--win); }
+.vc-pct.down { background: #ff5f6622; color: var(--loss); }
+.vc-row .mi-num small:not(.win):not(.loss) { color: var(--faint); font-weight: 500; }
+
+/* ============ suggestion de trade dans l'éditeur (counter.js, 1er déc.) ============ */
+.ctr-sug { display: flex; align-items: center; gap: 6px; }
+.ctr-sug-p { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 4px 0 9px;
+  border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-2); color: var(--face); }
+.ctr-sug-p .ic { flex: none; width: 14px; height: 14px; }
+.ctr-sug-p select { flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: var(--fg); font: inherit; font-size: 12px; font-weight: 600; outline: none; cursor: pointer; }
+.ctr-sug-p select option { background: var(--surface); }
+.ctr-sug-go { flex: none; height: 32px; padding: 0 14px; border-radius: var(--r-md); cursor: pointer; font: inherit; font-size: 12px; font-weight: 700;
+  border: 1px solid #5a3f7a; color: #f1e4ff; background: linear-gradient(135deg, #6d3fb5, #3f5fc9);
+  box-shadow: 0 4px 14px #6d3fb540; transition: filter var(--d-fast), transform var(--d-mod) var(--spring-pop); }
+.ctr-sug-go:hover:not(:disabled) { filter: brightness(1.12); }
+.ctr-sug-go:active:not(:disabled) { transform: scale(.95); }
+.ctr-sug-go:disabled { opacity: .45; cursor: default; box-shadow: none; }
+.ctr-sug-go small { margin-left: 4px; font-weight: 600; opacity: .8; font-variant-numeric: tabular-nums; }
+.ctr-sug-cfg { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r-md); border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--dim); cursor: pointer; }
+.ctr-sug-cfg:hover { color: var(--fg); }
+.ctr-sug-cfg .ic { width: 14px; height: 14px; }
+.ctr-real { color: #ffc861; }
+
+/* ============ panneau ⚙ de la suggestion (presets-ui.js dans l'éditeur, 1er déc.) ============ */
+.ctr-sug-cfg.on { color: var(--accent); border-color: var(--accent); }
+.ctr-cfg { padding: 10px; border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--surface-2); animation: tsvIn .2s var(--ease); }
+.ctr-cfg[hidden] { display: none; }
+.ctr-cfg .sg-list { display: grid; gap: 8px; }
+.ctr-cfg .sg-card { padding: 0; border: 0; background: none; }
+.ctr-cfg .sg-card.builtin .sg-grid { opacity: .6; }
+.ctr-cfg .sg-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.ctr-cfg .sg-head > .ic { flex: none; width: 14px; height: 14px; color: var(--face); }
+.ctr-cfg .sg-card.pj .sg-head > .ic { color: var(--warn); }
+.ctr-cfg .sg-name { flex: 1; min-width: 0; height: 28px; padding: 0 7px; border-radius: 7px; border: 1px solid transparent; background: none; color: var(--fg); font: inherit; font-size: 13px; font-weight: 700; }
+.ctr-cfg .sg-name:not(:disabled):hover, .ctr-cfg .sg-name:focus { border-color: var(--line); background: var(--surface); outline: none; }
+.ctr-cfg .sg-head small { color: var(--faint); font-size: 10.5px; }
+.ctr-cfg .sg-kind { padding: 1px 7px; border-radius: 999px; background: #ffffff0d; color: var(--dim); font-size: 10px; font-weight: 700; white-space: nowrap; }
+.ctr-cfg .sg-x, .ctr-cfg .sg-dup { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 7px; border: 1px solid var(--line); border-radius: 7px;
+  background: var(--surface); color: var(--dim); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+.ctr-cfg .sg-x { width: 26px; padding: 0; justify-content: center; border-color: transparent; background: none; }
+.ctr-cfg .sg-x:hover { color: var(--loss); background: #3a1c1e; }
+.ctr-cfg .sg-dup:hover { color: var(--fg); }
+.ctr-cfg .sg-x .ic, .ctr-cfg .sg-dup .ic { width: 12px; height: 12px; }
+.ctr-cfg .sg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.ctr-cfg .sg-grid label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ctr-cfg .sg-grid label.wide, .ctr-cfg .sg-grid label.sg-check { grid-column: 1 / -1; }
+.ctr-cfg .sg-grid label > span:first-child { color: var(--dim); font-size: 10.5px; font-weight: 600; }
+.ctr-cfg .sg-grid input[type=number], .ctr-cfg .sg-grid select { width: 100%; height: 28px; padding: 0 7px; border-radius: 7px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--fg); font: inherit; font-size: 12px; }
+.ctr-cfg .sg-grid input:focus, .ctr-cfg .sg-grid select:focus { outline: none; border-color: var(--accent); }
+.ctr-cfg .sg-in { position: relative; display: block; }
+.ctr-cfg .sg-in i { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: var(--faint); font-style: normal; font-size: 10.5px; pointer-events: none; }
+.ctr-cfg label.sg-check { flex-direction: row !important; align-items: center; gap: 7px !important; cursor: pointer; }
+.ctr-cfg label.sg-check span { color: var(--fg) !important; font-size: 11.5px !important; font-weight: 500 !important; }
+.ctr-cfg .sg-pj { display: grid; gap: 5px; margin-top: 9px; }
+.ctr-cfg .sg-pj-row { display: grid; grid-template-columns: auto 30px 1fr 86px; align-items: center; gap: 7px; padding: 5px 7px; border-radius: 9px;
+  border: 1px solid var(--line-soft); background: var(--surface); cursor: pointer; }
+.ctr-cfg .sg-pj-row.on { border-color: #ffb02e66; background: #ffb02e0d; }
+.ctr-cfg .sg-pj-row.gone { opacity: .6; }
+.ctr-cfg .sg-pj-row > input[type=checkbox] { accent-color: #ffb02e; }
+.ctr-cfg .sg-pj-img { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 7px; background: var(--surface-2); color: var(--faint); }
+.ctr-cfg .sg-pj-img img { width: 28px; height: 28px; object-fit: contain; }
+.ctr-cfg .sg-pj-img .ic { width: 14px; height: 14px; }
+.ctr-cfg .sg-pj-id { display: flex; flex-direction: column; min-width: 0; }
+.ctr-cfg .sg-pj-id b { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctr-cfg .sg-pj-id > small { color: var(--dim); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctr-cfg .sg-pj-id em { font-style: normal; color: var(--faint); } .ctr-cfg .sg-pj-id em.warn { color: var(--warn); }
+.ctr-cfg .sg-pj-price input { width: 100%; height: 26px; padding: 0 24px 0 6px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); font: inherit; font-size: 11.5px; }
+.ctr-cfg .sg-pj-price input:disabled { opacity: .4; }
+.ctr-cfg .sg-pj-note { margin-top: 6px; color: var(--faint); font-size: 10.5px; line-height: 1.45; }
+.ctr-cfg .sg-adds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.ctr-cfg .sg-add { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 8px; border: 1px dashed var(--line);
+  background: none; color: var(--dim); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+.ctr-cfg .sg-add:hover { color: var(--fg); border-color: var(--accent); }
+.ctr-cfg .sg-add .ic { width: 12px; height: 12px; } .ctr-cfg .sg-add.pj .ic { color: var(--warn); }
+.ctr-cfg-all { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+.ctr-cfg-all .ic { width: 11px; height: 11px; }

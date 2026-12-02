@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="user-data" data-userid="2778878982">
+<meta name="csrf-token" data-token="demo">
+<title>RoNote : aperçu de la page avatar</title>
+<style>
+  body { margin: 0; padding: 24px; background: #111216; color: #fff; font: 14px system-ui, sans-serif; }
+  .col { width: 320px; }
+  .av { width: 320px; height: 320px; border-radius: 10px; background: #2a2c33; }
+  .links { margin-top: 8px; display: flex; gap: 12px; }
+</style>
+</head>
+<body>
+<!-- Faux éditeur d'avatar : le lien « Redessiner » sert d'ancre à avatar-plus.js. Les appels Roblox sont simulés
+     ci-dessous ; Enregistrer et Réinitialiser écrivent dans la console au lieu du compte. ?lang=en : en anglais. -->
+<div class="col">
+  <div class="av"></div>
+  <div class="links"><a href="#">2D</a><span>Redessiner</span></div>
+</div>
+<script>
+  if (new URLSearchParams(location.search).get('lang') === 'en') document.documentElement.lang = 'en';
+  history.replaceState(null, '', '/my/avatar' + location.search);
+  let draws = 0;
+  const saved = { avatarThumbnailCustomizations: [{ thumbnailType: 2, emoteAssetId: 10478377385, camera: { fieldOfViewDeg: 28.45, yRotDeg: -0.85, distanceScale: 1 } }] };
+  const json = (v, s = 200) => new Response(JSON.stringify(v), { status: s, headers: { 'Content-Type': 'application/json' } });
+  // ?m3d=<adresse rbxcdn du JSON 3D d'un avatar> : l'aperçu 3D sur un vrai modèle (le CDN de Roblox est public).
+  const m3d = new URLSearchParams(location.search).get('m3d');
+  const realFetch = window.fetch.bind(window);
+  window.fetch = async (url, opts = {}) => {
+    url = String(url);
+    if (url.includes('rbxcdn.com')) return realFetch(url);
+    if (url.includes('/avatar-3d')) return m3d ? json({ state: 'Completed', imageUrl: 'https://' + m3d.replace(/^https?:\/\//, '') }) : json({ state: 'Error' });
+    const m = (opts.method || 'GET').toUpperCase();
+    if (m !== 'GET') console.log('[aperçu]', m, url, opts.body || '');
+    if (url.includes('/v2/avatar/avatar')) return json({ assets: [{ id: 1, name: 'Valkyrie Helm', assetType: { id: 8 } }, { id: 2, name: 'Shirt', assetType: { id: 11 } }] });
+    if (url.includes('/v1/assets?')) return json({ data: [] });
+    if (url.includes('thumbnail-customizations')) return json(saved);
+    if (url.includes('/v1/emotes')) return json([{ assetId: 87740997180359, assetName: '[Limited] Body Explosion', position: 1 }, { assetId: 10147921916, assetName: 'LOLA ATTITUDE - REFLEX', position: 3 }]);
+    if (url.includes('thumbnail-customization')) { draws++; return json({}); }
+    if (url.includes('redraw-thumbnail')) return json({});
+    if (url.includes('thumbnails.roblox.com')) return json({ data: [{ state: 'Completed', imageUrl: 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="38" y="${20 + draws * 4}" width="24" height="24" rx="4" fill="#f5c542"/><rect x="34" y="${46 + draws * 4}" width="32" height="34" rx="3" fill="#4d9fff"/></svg>`) }] });
+    return json({}, 404);
+  };
+</script>
+<script src="/src/content/avatar-3d.js"></script>
+<script src="/src/content/avatar-plus.js"></script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 import { B } from './shim.js';
 import { DEFAULTS } from './defaults.js';
 import { schedulePush, touchLocal } from './sync.js';
+import { normalizePreset, PRESET_MAX } from './suggest.js';
 
 const KEY_SETTINGS = 'settings';
 const KEY_STATE    = 'state';
@@ -38,7 +39,9 @@ export function withDefaults(s) {
     ignoredUsers: Array.isArray(stored.ignoredUsers) ? stored.ignoredUsers : [],
     favUsers: Array.isArray(stored.favUsers) ? stored.favUsers : [],
     laterUsers: Array.isArray(stored.laterUsers) ? stored.laterUsers : [],
-    watchList: Array.isArray(stored.watchList) ? stored.watchList : []
+    watchList: Array.isArray(stored.watchList) ? stored.watchList : [],
+    quickJoins: Array.isArray(stored.quickJoins) ? stored.quickJoins : [],
+    tradePresets: Array.isArray(stored.tradePresets) ? stored.tradePresets : []
   };
 }
 
@@ -57,6 +60,13 @@ export function sanitizeSettings(raw) {
       if (Array.isArray(v)) {
         out[k] = v.filter(w => Number(w?.id) > 0).slice(0, 60).map(w => ({ id: Number(w.id), kind: w.kind === 'bundle' ? 'bundle' : 'asset',
           name: String(w.name || '').slice(0, 60), target: Math.max(0, Math.floor(Number(w.target) || 0)) }));
+      }
+    } else if (k === 'tradePresets') {
+      if (Array.isArray(v)) out[k] = v.slice(0, PRESET_MAX).map(normalizePreset);
+    } else if (k === 'quickJoins') {
+      if (Array.isArray(v)) {
+        out[k] = v.filter(g => Number(g?.placeId) > 0).slice(0, 3).map(g => ({ placeId: Number(g.placeId), name: String(g.name || '').slice(0, 60),
+          thumb: /^https:\/\/[\w.-]+\.rbxcdn\.com\//.test(g.thumb || '') ? String(g.thumb).slice(0, 300) : '' }));
       }
     } else if (k === 'ignoredUsers' || k === 'favUsers' || k === 'laterUsers') {
       if (Array.isArray(v)) {
@@ -232,10 +242,22 @@ export async function getHistory() {
   return Array.isArray(h) ? h : [];
 }
 
+/**
+ * 1er déc. : les événements d'aujourd'hui (le journal est du plus récent au plus ancien) ne sont jamais
+ * coupés : les tuiles « Reçus / Conclus aujourd'hui » les comptent. Avant, un journal de 100 ou 300
+ * événements (trades filtrés et réévaluations compris) perdait les trades du matin dès l'après-midi.
+ */
+export function keepWithToday(hist, limit, now = new Date()) {
+  const since = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  let n = 0;
+  while (n < hist.length && hist[n]?.at >= since) n++;
+  return hist.slice(0, Math.max(limit, n));
+}
+
 export async function pushHistory(entries, limit = DEFAULTS.historyLimit, trim = false) {
   if (!entries?.length && !trim) return;
   const hist = await getHistory();
-  await B.storage.local.set({ [KEY_HISTORY]: [...entries, ...hist].slice(0, limit) });
+  await B.storage.local.set({ [KEY_HISTORY]: keepWithToday([...entries, ...hist], limit) });
 }
 
 export async function clearHistory() {

@@ -414,6 +414,25 @@ export async function notifyRevaluations(hits, settings) {
   return id;
 }
 
+/**
+ * Un message privé Roblox : une notification par conversation. Effacée puis recréée, elle
+ * réapparaît au message suivant (sinon Chrome la mettrait à jour sans la montrer).
+ */
+export async function notifyMessage(m, settings) {
+  const id = `ronote:msg:${m.convId}`;
+  const icon = IS_FIREFOX ? null : await iconData(m.headshot);
+  await safe(() => B.notifications.clear(id));
+  await create(id, {
+    title: `💬 ${m.name || t('Joueur inconnu')}`,
+    message: m.text || t('Nouveau message'),
+    contextMessage: plural(m.unread, '{n} message non lu', '{n} messages non lus'),
+    iconUrl: icon || FALLBACK_ICON,
+    requireInteraction: settings.requireInteraction,
+    priority: 2
+  });
+  await rememberNotif(id, { url: 'https://www.roblox.com/home' });
+}
+
 /** Un item de la watchlist sous sa cible : un clic ouvre sa page Roblox. */
 export async function notifyWatch(title, message, url) {
   const id = `ronote:watch:${Date.now()}`;

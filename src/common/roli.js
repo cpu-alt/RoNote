@@ -54,9 +54,10 @@ const KEY_CHANGES = 'roliChanges';
 export const CACHE_VERSION = 4;
 
 // Fraicheur de la table. Une revision de cote chez Rolimon's se voyait
-// jusqu'a 3 h plus tard dans les trades ; 15 min, c'est huit appels par
-// heure pour deux tables, bien loin de la limite de Rolimon's.
-const TTL = 15 * 60 * 1000;
+// jusqu'a 3 h plus tard dans les trades. 1er dec. : 15 -> 5 min, les alertes de
+// revaluation arrivaient trop tard ; 24 appels par heure pour deux tables (Rolimon's
+// garde lui-meme sa reponse ~1 min), loin de sa limite.
+const TTL = 5 * 60 * 1000;
 const VERY_STALE = 24 * 60 * 60 * 1000;   // au-dela, on ne filtre plus dessus
 const CHANGE_WINDOW = 7 * 24 * 60 * 60 * 1000;
 const CHANGE_CAP = 4000;
@@ -352,6 +353,37 @@ let ruMem = null;        // { ts, values }
 let ruPending = null;
 let ruOverlay = null;    // { key, table } : la table recalculée une fois par rafraîchissement
 let ruError = '';        // la dernière panne, montrée dans les réglages
+const RU_CHANGES = 'routilityChanges';
+
+/** Les values RoUtility qui ont bougé (≥ 3 %), au format des révisions Rolimon's, clés `a:assetId`. */
+export function diffRu(prev, next, at) {
+  const out = {};
+  if (!prev) return out;
+  for (const [id, v] of Object.entries(next || {})) {
+    const from = num(prev[id]), to = num(v);
+    if (!from || !to || from === to) continue;
+    const pct = ((to - from) / from) * 100;
+    if (Math.abs(pct) >= MIN_CHANGE_PCT) out['a:' + id] = { from, to, pct, at };
+  }
+  return out;
+}
+
+/**
+ * Les dernières révisions de values, pour l'onglet Value changes. `routility` : relit RoUtility si sa
+ * table a vieilli (seulement si la permission routility.io est accordée, sinon `off`).
+ */
+export async function valueChanges(source, settings) {
+  if (source === 'routility') {
+    const allowed = await B.permissions?.contains?.({ origins: ['https://routility.io/*'] }).catch(() => false);
+    if (!allowed) return { off: true };
+    if (!ruPending) ruPending = loadRoutility().finally(() => { ruPending = null; });
+    const ru = await ruPending;
+    const changes = pruneChanges((await B.storage.local.get(RU_CHANGES))[RU_CHANGES]);
+    return { changes, ts: ru.ts, error: ruError || null };
+  }
+  const cat = await getCatalog(settings);
+  return { changes: cat.changes || {}, ts: cat.ts, off: settings?.useRolimons === false };
+}
 
 async function loadRoutility() {
   const now = Date.now();
@@ -360,9 +392,11 @@ async function loadRoutility() {
   try {
     const values = (await fetchJson(RU_URL))?.values;
     if (!values || typeof values !== 'object' || !Object.keys(values).length) throw new Error('réponse vide');
+    // 1er déc. : comme pour Rolimon's, les values qui ont bougé depuis la lecture précédente (onglet Value changes).
+    const changes = pruneChanges({ ...(await B.storage.local.get(RU_CHANGES))[RU_CHANGES], ...diffRu(ruMem?.values, values, now) });
     ruMem = { ts: now, values };
     ruError = '';
-    await B.storage.local.set({ [RU_KEY]: ruMem });
+    await B.storage.local.set({ [RU_KEY]: ruMem, [RU_CHANGES]: changes });
   } catch (e) {
     console.debug('[RoNote] RoUtility indisponible:', e?.message || e);
     ruError = String(e?.message || e);

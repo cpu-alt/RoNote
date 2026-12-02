@@ -16,6 +16,7 @@ export const DEFAULTS = {
   watchCompleted: true,       // trades finalises
   watchOutbound: true,        // suivi de mes trades envoyes (onglet Outbound)
   watchRejectedError: true,   // "Rejected due to an error" (onglet Inactive)
+  notifyMessages: true,       // messages privés Roblox : une notif bureau par message reçu (background/messages.js)
 
   // --- Suivi des trades envoyes -----------------------------------------
   autoTrackOutbound: false,   // suivre automatiquement TOUS les trades envoyes
@@ -47,7 +48,8 @@ export const DEFAULTS = {
     accepted: 'success',      // trade accepte / complete
     declined: 'ping',         // refuse, contre, expire
     error:    'alert',        // « Rejected due to an error », intervention Roblox
-    revalued: 'coins'         // objet possede reevalue par Rolimon's
+    revalued: 'coins',        // objet possede reevalue par Rolimon's
+    message:  'ping'          // message prive Roblox
   },
   volume: 0.6,
   // Trade recu ou conclu : le son dit sa qualite (5 notes, du tres mauvais au
@@ -122,6 +124,10 @@ export const DEFAULTS = {
   ignoredUsers: [],           // [{id, name}]
   favUsers: [],               // joueurs favoris [{id, name, at}]
   laterUsers: [],
+  quickJoins: [],
+  tradePresets: [],           // configurations de suggestion de trade (common/suggest.js), en plus des trois d'office
+  tradePreset: 'balanced',    // la configuration choisie dans l'éditeur
+             // jeux à rejoindre d'un clic, pied du popup [{placeId, name, thumb}] (3 au plus, popup/quickjoin.js)
   watchList: [],              // watchlist : items voulus [{id, kind: 'asset'|'bundle', name, target}] (background/watchlist.js)             // joueurs à qui envoyer un trade plus tard [{id, name, at}]
   alwaysNotifyCounters: true, // une contre-offre passe outre les filtres
 
@@ -154,14 +160,15 @@ export const SOUNDS = {
 };
 
 /** Familles de son, dans l'ordre ou elles sont jouees quand plusieurs tombent ensemble. */
-export const SOUND_GROUPS = ['inbound', 'accepted', 'error', 'declined', 'revalued'];
+export const SOUND_GROUPS = ['inbound', 'accepted', 'error', 'declined', 'revalued', 'message'];
 
 const GROUP_OF = {
   inbound: 'inbound', counter: 'inbound',
   completed: 'accepted', outbound_accepted: 'accepted',
   outbound_declined: 'declined', outbound_countered: 'declined', outbound_expired: 'declined',
   trade_error: 'error',
-  revalued: 'revalued'
+  revalued: 'revalued',
+  message: 'message'
 };
 
 /** Famille de son d'un type d'evenement (inconnu -> comme un trade recu). */

@@ -8,6 +8,7 @@ import { $, send, ask, applyLang, onStoredChange } from '../common/ui.js';
 import { THEMES, THEME_KEYS, matchTheme, paintBackground, themeFromFile } from './themes.js';
 import { fluidHover } from '../common/fluid.js';
 import { mountPremium, repaintPremium } from './premium.js';
+import { mountPresets } from '../common/presets-ui.js';
 
 /** Le bandeau de diagnostic sert aussi a annoncer qu'on n'a pas pu repondre. */
 function showUnreachable() {
@@ -20,7 +21,7 @@ function showUnreachable() {
 
 /* Chaque reglage vit dans un champ du meme nom : les interrupteurs, les
    listes (texte ou nombre) et les champs numeriques bornes. */
-const BOOLS = ['enabled', 'watchInbound', 'watchCompleted', 'watchOutbound', 'watchRejectedError',
+const BOOLS = ['enabled', 'watchInbound', 'watchCompleted', 'notifyMessages', 'watchOutbound', 'watchRejectedError',
   'autoTrackOutbound', 'autoTrackCounters', 'notifyUntrackedOutbound',
   'desktopNotifications', 'showItems', 'requireInteraction', 'openOnClick', 'badge',
   'sound', 'soundByQuality', 'useRolimons', 'rolimonsProfit', 'rolimonsAdFree', 'trackPortfolio', 'robuxTax', 'revalAlerts',
@@ -384,7 +385,7 @@ async function toPageBg(file) {
 }
 const validIcon = (v) => typeof v === 'string' && /^data:image\/(png|jpeg|gif|webp);base64,/.test(v) && v.length < 2e6;
 
-const SOUND_KEYS = ['inbound', 'accepted', 'declined', 'error', 'revalued'];
+const SOUND_KEYS = ['inbound', 'accepted', 'declined', 'error', 'revalued', 'message'];
 
 /* Les sons importés (clé `customSounds`) : [{ id, name, data }], joués par
    le service worker sous le nom « custom:<id> ». */
@@ -465,6 +466,7 @@ function fill() {
   $('#qh-end').value = settings.quietHours.end;
   $('#qh-still').checked = !!settings.quietHours.stillNotify;
   renderIgnored();
+  drawPresets(false);
   renderDiag();
   renderNews();
   renderLooks();
@@ -1140,6 +1142,7 @@ if (globalThis.RoNoteMarks) document.head.append(Object.assign(document.createEl
 wire();
 wireNav();
 mountPremium($('#premium'));
+const drawPresets = mountPresets($('#presets'), () => settings, save);
 load();
 
 /**

@@ -248,7 +248,7 @@ function spark(g, pts, x, y, w, h, color) {
  */
 export const FLEX_W = 1200, FLEX_H = 760, FLEX_S = 2;
 /** La zone du graphique, en coordonnées de la carte (le popup y calcule les tracés). */
-export const FLEX_PLOT = { x: 72, y: 350, w: 1056, h: 176 };
+export const FLEX_PLOT = { x: 64, y: 356, w: 984, h: 176 };
 
 const TONE = { win: '#3ee6a0', loss: '#ff5c7a', even: '#a9b8d0' };
 const rgba = (hex, a) => {
@@ -301,7 +301,7 @@ export async function drawWallet(canvas, w, logoUrl, { clear = false } = {}) {
   // Le gain, en vedette : libellé, gros chiffre en dégradé, pastille du %.
   // En mode anonyme, le % prend la place du montant.
   const gainWord = { win: t('GAIN'), loss: t('PERTE'), even: t('VARIATION') }[tone];
-  const kicker = w.change ? `${gainWord} ${t('SUR')} ${w.change.label.toUpperCase()}` : t('VARIATION');
+  const kicker = !w.change ? t('VARIATION') : w.change.all ? `${gainWord} ${w.change.label.toUpperCase()}` : `${gainWord} ${t('SUR')} ${w.change.label.toUpperCase()}`;
   text(g, kicker, PAD, 136, { size: 16, weight: 800, color, spacing: 2.5 });
   const heroText = !w.change ? 'N/A' : w.anon ? pctText(w.change.pct) : signed(w.change.d);
   const heroSize = fit(g, heroText, 560, 112, 850);
@@ -333,19 +333,19 @@ export async function drawWallet(canvas, w, logoUrl, { clear = false } = {}) {
 
   // Le graphique, dans un panneau de verre.
   const px = PAD - 8, pw = Wd - 2 * (PAD - 8);
-  box(px, 264, pw, 320, 24, clear ? 'rgba(8,12,22,.74)' : 'rgba(255,255,255,.035)', 'rgba(255,255,255,.08)');
+  box(px, 264, pw, 336, 24, clear ? 'rgba(8,12,22,.74)' : 'rgba(255,255,255,.035)', 'rgba(255,255,255,.08)');
   if (w.chart) plot(g, w.chart, px, pw, 264);
-  else text(g, t('Pas encore de courbe Rolimon’s.'), Wd / 2, 430, { size: 20, weight: 600, color: '#7f8ca3', align: 'center' });
+  else text(g, t('Pas encore de courbe Rolimon’s.'), Wd / 2, 438, { size: 20, weight: 600, color: '#7f8ca3', align: 'center' });
 
   // La barre de chiffres, comme les totaux d'une offre.
   const tiles = w.tiles.map(([label, n, prefix = '']) => [label, typeof n === 'string' ? n : n ? prefix + full(n) : 'N/A']);
-  box(px, 600, pw, 84, 20, clear ? 'rgba(8,12,22,.74)' : 'rgba(255,255,255,.04)', 'rgba(255,255,255,.07)');
+  box(px, 612, pw, 76, 20, clear ? 'rgba(8,12,22,.74)' : 'rgba(255,255,255,.04)', 'rgba(255,255,255,.07)');
   const cw = pw / tiles.length;
   tiles.forEach(([label, value], i) => {
     const cx = px + cw * i;
-    if (i) { g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(cx, 616, 1, 52); }
-    text(g, label.toUpperCase(), cx + 28, 632, { size: 13, weight: 700, color: '#8795ad', spacing: 1.5 });
-    text(g, value, cx + 28, 664, { size: fit(g, value, cw - 56, 26, 800), weight: 800, color: '#f3f6fc' });
+    if (i) { g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(cx, 626, 1, 48); }
+    text(g, label.toUpperCase(), cx + 28, 641, { size: 13, weight: 700, color: '#8795ad', spacing: 1.5 });
+    text(g, value, cx + 28, 672, { size: fit(g, value, cw - 56, 26, 800), weight: 800, color: '#f3f6fc' });
   });
 
   // Pied : d'où viennent les chiffres, et la date du relevé.
@@ -356,44 +356,119 @@ export async function drawWallet(canvas, w, logoUrl, { clear = false } = {}) {
 }
 
 /**
- * Le graphique du Portefeuille : les courbes choisies (tracés déjà calculés
- * par le popup, même modèle et même lissage), l'aire de la première, les
- * repères, la légende et les dates de la période.
+ * Le graphique du Portefeuille, à la manière d'un graphique de cours : la
+ * ligne du départ de la période, l'aire au-dessus en vert (gagné) et en
+ * dessous en rouge (perdu), le plus haut et le plus bas posés sur la courbe,
+ * le dernier relevé étiqueté sur l'axe de droite, des dates en abscisse.
+ * Tracés et textes viennent du popup (même modèle, même lissage).
  */
 function plot(g, c, px, pw, top) {
   const { x, y, w, h } = FLEX_PLOT;
-  // Légende à gauche, période à droite.
+  const axisX = x + w + 14;
+  const signedPct = (p) => `${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p).toFixed(1)}%`;
+  const toneOf = (p) => (p > 0 ? TONE.win : p < 0 ? TONE.loss : TONE.even);
+
+  // Légende : chaque courbe et sa variation sur la période ; les dates à droite.
   let lx = px + 24;
   for (const line of c.lines) {
     g.beginPath(); g.arc(lx + 5, top + 34, 5, 0, Math.PI * 2); g.fillStyle = line.color; g.fill();
     text(g, line.label, lx + 18, top + 40, { size: 17, weight: 700, color: '#e8eef8' });
     g.font = `700 17px ${FONT}`;
-    lx += 18 + g.measureText(line.label).width + 22;
+    lx += 18 + g.measureText(line.label).width + 10;
+    const pct = signedPct(line.pct);
+    text(g, pct, lx, top + 40, { size: 15, weight: 800, color: toneOf(line.pct) });
+    g.font = `800 15px ${FONT}`;
+    lx += g.measureText(pct).width + 26;
   }
   text(g, `${c.from}  →  ${c.to}`, px + pw - 24, top + 40, { size: 15, weight: 600, color: '#8795ad', align: 'right' });
-  // Repères discrets.
-  g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1; g.setLineDash([4, 6]);
-  for (const f of [0, .5, 1]) { g.beginPath(); g.moveTo(x, y + f * h); g.lineTo(x + w, y + f * h); g.stroke(); }
+
+  // Grille : quatre lignes, une verticale par date intermédiaire, les dates dessous.
+  const TICKS = 5, span = Math.max(1, c.t1 - c.t0);
+  const long = span > 200 * 864e5;
+  g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 1; g.setLineDash([3, 7]);
+  for (const f of [0, 1 / 3, 2 / 3, 1]) { g.beginPath(); g.moveTo(x, y + f * h); g.lineTo(x + w, y + f * h); g.stroke(); }
+  for (let i = 1; i < TICKS - 1; i++) { const tx = x + w * i / (TICKS - 1); g.beginPath(); g.moveTo(tx, y); g.lineTo(tx, y + h); g.stroke(); }
   g.setLineDash([]);
-  text(g, c.top, x, y - 8, { size: 13, weight: 700, color: '#7f8ca3' });
-  text(g, c.bottom, x, y + h + 20, { size: 13, weight: 700, color: '#7f8ca3' });
-  // Aire sous la première courbe, puis les courbes, la première par-dessus.
+  for (let i = 0; i < TICKS; i++) {
+    const d = new Date(c.t0 + span * i / (TICKS - 1))
+      .toLocaleDateString(locale(), long ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' });
+    text(g, d, x + w * i / (TICKS - 1), y + h + 54, { size: 13, weight: 700, color: '#6f7c93', align: i === 0 ? 'left' : i === TICKS - 1 ? 'right' : 'center' });
+  }
+
+  // Aire de la première courbe, entre elle et la ligne du départ : vert au-dessus, rouge en dessous.
   const [first] = c.lines;
+  const by = c.base.y;
   const area = new Path2D(first.path);
-  area.lineTo(first.end[0], y + h); area.lineTo(first.start[0], y + h); area.closePath();
-  const fill = g.createLinearGradient(0, y, 0, y + h);
-  fill.addColorStop(0, rgba(first.color, .38)); fill.addColorStop(1, rgba(first.color, 0));
-  g.fillStyle = fill; g.fill(area);
+  area.lineTo(first.end[0], by); area.lineTo(first.start[0], by); area.closePath();
+  for (const [from, to, col, far] of [[y, by, TONE.win, 0], [by, y + h, TONE.loss, 1]]) {
+    if (to - from < 1) continue;
+    g.save();
+    g.beginPath(); g.rect(x - 2, from, w + 4, to - from); g.clip();
+    const f = g.createLinearGradient(0, from, 0, to);
+    f.addColorStop(far, rgba(col, .34)); f.addColorStop(1 - far, rgba(col, .03));
+    g.fillStyle = f; g.fill(area);
+    g.restore();
+  }
+  g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 1.2; g.setLineDash([6, 6]);
+  g.beginPath(); g.moveTo(x, by); g.lineTo(x + w, by); g.stroke();
+  g.setLineDash([]);
+
+  // Les courbes, la première par-dessus, qui s'allument de gauche à droite.
   g.lineJoin = 'round'; g.lineCap = 'round';
   for (const line of [...c.lines].reverse()) {
+    const main = line === first;
     g.save();
-    if (line === first) { g.shadowColor = rgba(line.color, .6); g.shadowBlur = 14; }
-    g.strokeStyle = line.color; g.lineWidth = line === first ? 3.5 : 2.5; g.globalAlpha = line === first ? 1 : .85;
+    const stroke = g.createLinearGradient(x, 0, x + w, 0);
+    stroke.addColorStop(0, rgba(line.color, main ? .45 : .35)); stroke.addColorStop(1, rgba(line.color, main ? 1 : .85));
+    if (main) { g.shadowColor = rgba(line.color, .65); g.shadowBlur = 16; }
+    g.strokeStyle = stroke; g.lineWidth = main ? 4 : 2.5;
     g.stroke(new Path2D(line.path));
     g.restore();
   }
+
+  // Plus haut, plus bas : un point et une pastille (valeur, jour), au-dessus ou en dessous.
+  for (const [m, up] of [[c.hi, true], [c.lo, false]]) {
+    if (!m) continue;
+    const col = up ? TONE.win : TONE.loss;
+    g.beginPath(); g.arc(m.x, m.y, 5, 0, Math.PI * 2); g.fillStyle = '#f3f6fc'; g.fill();
+    g.lineWidth = 2.5; g.strokeStyle = first.color; g.stroke();
+    const day = new Date(m.at).toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
+    const s = `${up ? '▲' : '▼'} ${m.text} · ${day}`;
+    g.font = `800 14px ${FONT}`;
+    const bw = g.measureText(s).width + 18;
+    const bx = Math.min(Math.max(m.x - bw / 2, x), x + w - bw);
+    const cy = up ? m.y - 24 : m.y + 24;
+    g.beginPath(); g.roundRect(bx, cy - 13, bw, 26, 13);
+    g.fillStyle = 'rgba(10,15,28,.92)'; g.fill();
+    g.strokeStyle = rgba(col, .45); g.lineWidth = 1.2; g.stroke();
+    text(g, s, bx + bw / 2, cy + 5, { size: 14, weight: 800, color: col, align: 'center' });
+  }
+
+  // Le dernier relevé : point qui rayonne, pointillé jusqu'à l'axe.
   for (const line of c.lines) {
-    g.beginPath(); g.arc(line.end[0], line.end[1], 9, 0, Math.PI * 2); g.fillStyle = rgba(line.color, .25); g.fill();
-    g.beginPath(); g.arc(line.end[0], line.end[1], 4.5, 0, Math.PI * 2); g.fillStyle = line.color; g.fill();
+    const [ex, ey] = line.end;
+    for (const [r, a] of [[20, .1], [12, .22]]) { g.beginPath(); g.arc(ex, ey, r, 0, Math.PI * 2); g.fillStyle = rgba(line.color, a); g.fill(); }
+    g.beginPath(); g.arc(ex, ey, 5.5, 0, Math.PI * 2); g.fillStyle = line.color; g.fill();
+  }
+  g.strokeStyle = rgba(first.color, .6); g.lineWidth = 1.2; g.setLineDash([2, 4]);
+  g.beginPath(); g.moveTo(first.end[0] + 8, c.now.y); g.lineTo(axisX, c.now.y); g.stroke();
+  g.setLineDash([]);
+
+  // Axe de droite : le dernier relevé d'abord, puis le départ, puis les bornes, sans chevauchement.
+  const taken = [];
+  const free = (ty) => taken.every(o => Math.abs(o - ty) > 24);
+  const tag = (s, ty, fill, ink, stroke) => {
+    g.font = `800 13px ${FONT}`;
+    const bw = g.measureText(s).width + 14;
+    g.beginPath(); g.roundRect(axisX, ty - 12, bw, 24, 7);
+    g.fillStyle = fill; g.fill();
+    if (stroke) { g.strokeStyle = stroke; g.lineWidth = 1; g.stroke(); }
+    text(g, s, axisX + 7, ty + 5, { size: 13, weight: 800, color: ink });
+    taken.push(ty);
+  };
+  tag(c.now.text, c.now.y, first.color, '#06101f');
+  if (free(by)) tag(c.base.text, by, 'rgba(10,15,28,.9)', '#c3cde0', 'rgba(255,255,255,.22)');
+  for (const [s, ty] of [[c.top, y], [c.bottom, y + h]]) {
+    if (free(ty)) { text(g, s, axisX + 7, ty + 5, { size: 13, weight: 700, color: '#6f7c93' }); taken.push(ty); }
   }
 }

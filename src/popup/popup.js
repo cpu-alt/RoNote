@@ -7,13 +7,15 @@ import { DEMAND_LABEL, TREND_LABEL } from '../common/roli.js';
 import { t, p as plural, locale } from '../common/i18n.js';
 import { ic, fillIcons } from '../common/icons.js';
 import { partnerTimeline, partnerStats, accountAge, YOUNG_ACCOUNT_DAYS } from '../common/player.js';
-import { withDefaults, withStateDefaults } from '../common/state.js';
+import { withDefaults, withStateDefaults, keepWithToday } from '../common/state.js';
 import { $, send, ask, applyLang as applyPageLang, onStoredChange, factHtml, REDUCED_MOTION } from '../common/ui.js';
 import { renderProfiles } from './profiles.js';
 import { renderDeals, compose } from './deals.js';
+import { renderQuickJoins } from './quickjoin.js';
 import { renderMyItems } from './myitems.js';
 import { renderWatchlist } from './watchlist.js';
 import { renderRoliDeals } from './roli-deals.js';
+import { renderValueChanges } from './vchanges.js';
 import { nwTradeCard } from './nwcard.js';
 import { lockHtml } from './lock.js';
 import { FLEX_PLOT } from './recap.js';
@@ -197,11 +199,14 @@ function renderHeader() {
     const ago = state.valueTs ? timeAgo(state.valueTs) : '';
     cotes.innerHTML = state.valueStale
       ? ic('clock') + ' ' + escapeHtml(t('cotes {ago}', { ago }))
-      : escapeHtml(t('{n} cotes · {ago}', { n: fmtNum(state.valueCount), ago }));
+      : escapeHtml(t('Values {ago}', { ago }));
+    cotes.title = t("{n} objets cotés par Rolimon's. La table des values est relue toutes les 5 min : c'est l'heure du dernier relevé.", { n: fmtNum(state.valueCount) });
     cotes.style.color = state.valueStale ? 'var(--warn)' : '';
   } else {
     cotes.textContent = '';
   }
+
+  if (settings) renderQuickJoins($('#quick-joins'), () => data.settings);
 
   const seeded = state?.snapshot?.at;
   $('#foot-meta').textContent = trackedCount
@@ -254,6 +259,9 @@ function renderMe() {
 
 const menuRow = (act, icon, label, extra = '') =>
   `<button class="mm-row" role="menuitem" data-mm="${act}">${ic(icon)}<span>${label}</span>${extra}</button>`;
+// 1er déc. : les vues en tuiles (trois par ligne), les réglages du moment en lignes dessous.
+const menuTile = (act, icon, label) =>
+  `<button class="mm-row mm-tile" role="menuitem" data-mm="${act}">${ic(icon)}<span>${label}</span></button>`;
 
 function fillMeMenu() {
   const menu = $('#me-menu');
@@ -290,15 +298,19 @@ function fillMeMenu() {
   menu.innerHTML = `${head}${list}
     ${menuRow('add', others.length ? 'swap' : 'plus', t(others.length ? 'Changer ou ajouter un compte' : 'Ajouter un compte'))}
     <div class="mm-hint"${hint ? '' : ' hidden'}>${escapeHtml(hint)}</div>
+    <div class="mm-sec">${t('Outils')}</div>
+    <div class="mm-grid">
+      ${menuTile('history', 'journal', t('Journal'))}
+      ${menuTile('profiles', 'radar', t('Profils'))}
+      ${menuTile('deals', 'flame', t('Deals'))}
+      ${menuTile('vchanges', 'chart', t('Value changes'))}
+      ${menuTile('tradeads', 'send', t('Trade ads'))}
+      ${menuTile('coin', 'coin', t('Pile ou face'))}
+    </div>
     <div class="mm-sep"></div>
     ${menuRow('anon', anon ? 'eye-off' : 'eye', t(anon ? 'Quitter le mode anonyme' : 'Mode anonyme'), '<kbd>H</kbd>')}
     ${menuRow('pause', data.settings?.enabled ? 'pause' : 'play', t(data.settings?.enabled ? 'Mettre en pause' : 'Reprendre la surveillance'))}
-    ${menuRow('history', 'journal', t('Journal'))}
-    ${menuRow('profiles', 'radar', t('Profils'))}
-    ${menuRow('deals', 'flame', t('Deals'))}
-    ${menuRow('tradeads', 'send', t('Trade ads automatiques'))}
     ${menuRow('premium', 'star', t('Premium'))}
-    ${menuRow('coin', 'coin', t('Pile ou face'))}
     ${me ? menuRow('profile', 'external', t('Mon profil Roblox')) : ''}`;
 }
 
@@ -370,6 +382,7 @@ async function onMeMenu(e) {
   } else if (act === 'coin') selectTab('coin');
   else if (act === 'profiles') selectTab('profiles');
   else if (act === 'deals') selectTab('deals');
+  else if (act === 'vchanges') selectTab('vchanges');
   else if (act === 'tradeads') selectTab('tradeads');
   else if (act === 'premium') B.tabs.create({ url: B.runtime.getURL('options/options.html#s-premium') });
   else if (act === 'history') selectTab('history');
@@ -591,24 +604,6 @@ function flagsHtml(a, { max = 0 } = {}) {
 const itemUrl = (i) => (i.bundleId
   ? `https://www.roblox.com/bundles/${i.bundleId}`
   : `https://www.roblox.com/catalog/${i.assetId}`);
-
-function detailRow(i, big = false) {
-  const img = i.thumb
-    ? `<img src="${escapeHtml(i.thumb)}" alt="" data-icon="${itemIcon(i)}">`
-    : `<div class="ph">${ic(itemIcon(i))}</div>`;
-  const right = i.unknown
-    ? `<b style="color:var(--face)">N/A</b><span>${t('sans cote')}</span>`
-    : i.noValue
-      ? `<b class="novalue">N/A</b><span>RAP ${fmtNum(i.rap)} · ${t('pas de value')}</span>`
-      : `<b>${fmtFull(i.value)}</b><span>RAP ${fmtNum(i.rap)}${i.ru ? ` · <span class="ru-v"><img class="ru-ico" src="../assets/routility-logo.png" alt="RoUtility" title="RoUtility">${fmtNum(i.ru)}</span>` : ''}</span>`;
-
-  const ti = tiKey(i);
-  return `<a class="det-row${big ? ' big' : ''}" href="${escapeHtml(itemUrl(i))}" target="_blank" rel="noreferrer" title="${escapeHtml(itemTitle(i))}"${ti ? ` data-ti="${ti}"` : ''}>
-    ${img}
-    <div class="det-n"><b>${i.projected ? projBadge() + ' ' : ''}${escapeHtml(i.name)}${marksHtml(i) ? ' ' + marksHtml(i) : ''}</b><span>${escapeHtml(itemTags(i))}</span></div>
-    <div class="det-v">${right}</div>
-  </a>`;
-}
 
 /* ============================== une carte =============================== */
 
@@ -843,18 +838,33 @@ function outcomeHtml(c) {
   </section>`;
 }
 
+/** 1er déc. : un objet du zoom en tuile, comme dans l'éditeur de trade (counter.js) ; le clic ouvre sa fiche (data-ti). */
+function zoomTile(i) {
+  const ti = tiKey(i);
+  const val = i.unknown || i.noValue ? `<b class="novalue">N/A</b>` : `<b>${fmtNum(i.value)}</b>`;
+  return `<a class="z-tile" href="${escapeHtml(itemUrl(i))}" target="_blank" rel="noreferrer" title="${escapeHtml([itemTitle(i), itemTags(i), i.ru ? `RoUtility ${fmtNum(i.ru)}` : ''].filter(Boolean).join(' · '))}"${ti ? ` data-ti="${ti}"` : ''}>
+    ${i.thumb ? `<img src="${escapeHtml(i.thumb)}" alt="" loading="lazy">` : `<span class="ph">${ic(itemIcon(i))}</span>`}
+    ${i.serial ? `<i class="ctr-serial">#${escapeHtml(String(i.serial))}</i>` : ''}
+    ${marksHtml(i) ? `<i class="z-marks">${marksHtml(i)}</i>` : ''}
+    <span class="z-tile-n">${i.projected ? projBadge() : ''}${escapeHtml(i.acronym || i.name || '?')}</span>
+    ${val}<small>${i.unknown ? t('sans cote') : `RAP ${fmtNum(i.rap)}`}</small>
+  </a>`;
+}
+
 function zoomSideHtml(title, side, a, incoming) {
   const blind = side.itemCount > 0 && side.unknownCount === side.itemCount && !side.robux;
   const rbx = side.robux > 0
-    ? `<div class="z-rbx">R$ ${fmtNum(incoming ? side.robuxNet : side.robux)}${incoming && side.robuxNet !== side.robux ? ` <s>${t('net de 30 %')}</s>` : ''}</div>`
+    ? `<span class="z-tile z-tile-rbx" title="${escapeHtml(incoming && side.robuxNet !== side.robux ? t('net de 30 %') : 'Robux')}">
+        <span class="ph">R$</span><span class="z-tile-n">Robux</span><b>${fmtNum(incoming ? side.robuxNet : side.robux)}</b>
+        <small>${incoming && side.robuxNet !== side.robux ? `<s>${fmtNum(side.robux)}</s>` : '&nbsp;'}</small></span>`
     : '';
-  return `<section class="z-side">
+  const tiles = side.items.map(zoomTile).join('') + rbx;
+  return `<section class="z-side" data-side="${incoming ? 'get' : 'give'}">
     <div class="z-side-h">
-      <span>${title}</span>
+      <span>${title} <small>${side.items.length}</small></span>
       <span class="z-tot">${blind ? 'N/A' : fmtFull(mainOf(side, a))}<small>RAP ${fmtNum(side.rap)}</small></span>
     </div>
-    ${side.items.map(i => detailRow(i, true)).join('') || `<div class="z-empty">N/A</div>`}
-    ${rbx}
+    ${tiles ? `<div class="z-tiles">${tiles}</div>` : `<div class="z-empty">N/A</div>`}
   </section>`;
 }
 
@@ -2177,13 +2187,27 @@ function walletFlexData(anon = false) {
     // Anonyme : les repères du graphique parlent en % depuis le début de la période.
     const base = m.lines[0].base;
     const label = (v) => m.percent ? fmtPct(v) : anon && WALLET_SERIES[primary].money ? fmtPct(base ? (v - base) / base * 100 : 0) : WALLET_SERIES[primary].money ? fmtNum(v) : fmtFull(v);
+    // Plus haut et plus bas de la première courbe, sauf aux deux bouts (le départ et « maintenant » ont leur repère).
+    const vals = m.lines[0].vals, n = vals.length;
+    let hi = 0, lo = 0;
+    vals.forEach((v, i) => { if (v > vals[hi]) hi = i; if (v < vals[lo]) lo = i; });
+    // Les repères posés sur la courbe disent le montant exact : « 1.8M » au départ comme à l'arrivée ne disait rien.
+    const exact = (v) => (!m.percent && !anon && WALLET_SERIES[primary].money ? new Intl.NumberFormat(locale()).format(Math.round(v)) : label(v));
+    const mark = (i) => (i > 0 && i < n - 1 && vals[hi] !== vals[lo])
+      ? { x: xy(i, vals[i])[0], y: xy(i, vals[i])[1], text: exact(vals[i]), at: pts[i].at } : null;
     chart = {
       lines: m.lines.map(l => {
         const pts2 = l.vals.map((v, i) => xy(i, v));
-        return { color: WALLET_SERIES[l.key].color, label: t(WALLET_SERIES[l.key].label), path: smoothPath(pts2), end: pts2[pts2.length - 1], start: pts2[0] };
+        const last = pts[n - 1][l.key] || 0;
+        return { color: WALLET_SERIES[l.key].color, label: t(WALLET_SERIES[l.key].label), path: smoothPath(pts2), end: pts2[n - 1], start: pts2[0],
+          pct: l.base ? (last - l.base) / l.base * 100 : 0 };
       }),
       top: label(max), bottom: label(m.min),
-      from: fmtDate(pts[0].at), to: fmtDate(pts[pts.length - 1].at),
+      base: { y: xy(0, vals[0])[1], text: exact(vals[0]) },
+      now: { y: xy(n - 1, vals[n - 1])[1], text: exact(vals[n - 1]) },
+      hi: mark(hi), lo: mark(lo),
+      t0: pts[0].at, t1: pts[n - 1].at,
+      from: fmtDate(pts[0].at), to: fmtDate(pts[n - 1].at),
       box: FLEX_PLOT
     };
   }
@@ -2192,7 +2216,7 @@ function walletFlexData(anon = false) {
     value: now,
     anon,
     asOf: last.at || null,
-    change: pts.length >= 2 ? { d: delta, pct, label: t(RANGE_LONG[range.key] || '30 jours') } : null,
+    change: pts.length >= 2 ? { d: delta, pct, label: t(RANGE_LONG[range.key] || '30 jours'), all: range.key === 'all' } : null,
     chart, tiles
   };
 }
@@ -2937,6 +2961,8 @@ function renderList() {
   if (tab === 'watch') { lastListSig = ''; if (entering) renderWatchlist(listEl); return; }
   // Les Deals de Rolimon's, sans serveur : relus en direct tant que la vue est ouverte (roli-deals.js).
   if (tab === 'rdeals') { lastListSig = ''; if (entering) renderRoliDeals(listEl); return; }
+  // Value changes : les révisions de Rolimon's ou de RoUtility relevées par le worker (vchanges.js).
+  if (tab === 'vchanges') { lastListSig = ''; if (entering) renderValueChanges(listEl, () => B.runtime.openOptionsPage()); return; }
   // L'auto-post de trade ads (tradeads.js) : relu en arrivant sur l'onglet seulement.
   if (tab === 'tradeads') { lastListSig = ''; if (entering) tradeAdsMod().then(({ renderTradeAds }) => { if (tab === 'tradeads') renderTradeAds(listEl, data.report); }); return; }
   if (tab === 'home') {
@@ -3372,7 +3398,7 @@ const STORED = ['settings', 'state', 'history', 'portfolio', 'portfolioReport'];
 function adoptStored(got) {
   if ('settings' in got) data.settings = withDefaults(got.settings);
   if ('state' in got) data.state = withStateDefaults(got.state);
-  if ('history' in got) data.history = (Array.isArray(got.history) ? got.history : []).slice(0, 100);
+  if ('history' in got) data.history = keepWithToday(Array.isArray(got.history) ? got.history : [], 100);
   if ('history' in got || 'state' in got) data.history = mineOnly(data.history);
   if ('portfolio' in got) data.portfolio = Array.isArray(got.portfolio) ? got.portfolio : [];
   if ('portfolioReport' in got) data.report = got.portfolioReport && typeof got.portfolioReport === 'object' ? got.portfolioReport : null;
@@ -3451,7 +3477,7 @@ document.querySelector('.tabs')?.addEventListener('keydown', (e) => {
 
 // Profils et Deals partagent l'icône Profils : elle rouvre la vue choisie en dernier.
 const DISCOVER_KEY = 'ronote.discover';
-const DISCOVER_VIEWS = ['profiles', 'deals', 'myitems', 'watch', 'rdeals'];
+const DISCOVER_VIEWS = ['profiles', 'deals', 'myitems', 'watch', 'rdeals', 'vchanges'];
 const discoverView = () => { try { const v = localStorage.getItem(DISCOVER_KEY); return DISCOVER_VIEWS.includes(v) ? v : 'profiles'; } catch { return 'profiles'; } };
 document.querySelectorAll('.tab').forEach(el => {
   el.addEventListener('click', (e) => {

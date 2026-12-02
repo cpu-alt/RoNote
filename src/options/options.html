@@ -29,6 +29,7 @@
       <a href="#s-filters"><i data-ic="filter"></i>Filtres</a>
       <span class="nav-group">Trading</span>
       <a href="#s-send"><i data-ic="send"></i>Envoyer des trades</a>
+      <a href="#s-suggest"><i data-ic="sparkle"></i>Suggestions de trade</a>
       <a href="#s-value"><i data-ic="chart"></i>Valeurs</a>
       <span class="nav-group">Affichage</span>
       <a href="#s-roblox"><i data-ic="grid"></i>Sur roblox.com</a>
@@ -102,6 +103,8 @@
         <span><b>Trades complétés</b><small>Onglet « Completed » : confirmation qu'un échange est passé.</small></span></label>
       <label class="row switch"><input type="checkbox" id="watchOutbound">
         <span><b>Mes trades envoyés</b><small>Onglet « Outbound ». Nécessaire au suivi ci-dessous et pour reconnaître les contre-offres.</small></span></label>
+      <label class="row switch" data-keys="message messages chat dm privé private"><input type="checkbox" id="notifyMessages">
+        <span><b>Messages privés</b><small>Une notification avec la photo, le nom et le texte de chaque message reçu sur le chat de Roblox.</small></span></label>
       <label class="row switch"><input type="checkbox" id="watchRejectedError">
         <span><b>« Rejected due to an error »</b><small>Onglet « Inactive » : trades annulés par une erreur Roblox, dans les deux sens.</small></span></label>
 
@@ -171,6 +174,8 @@
         <span class="btnrow"><select id="snd-error"></select><button class="btn" data-play="error" type="button" title="Écouter"><i data-ic="play"></i></button></span></div>
       <div class="row" data-needs="sound"><span><b>Objet réévalué</b></span>
         <span class="btnrow"><select id="snd-revalued"></select><button class="btn" data-play="revalued" type="button" title="Écouter"><i data-ic="play"></i></button></span></div>
+      <div class="row" data-needs="sound"><span><b>Message privé</b></span>
+        <span class="btnrow"><select id="snd-message"></select><button class="btn" data-play="message" type="button" title="Écouter"><i data-ic="play"></i></button></span></div>
       <label class="row switch" data-needs="sound" data-keys="son sound qualité quality bon mauvais good bad note"><input type="checkbox" id="soundByQuality">
         <span><b>Le son dit si le trade est bon</b><small>Trade reçu ou conclu : une note de très mauvais à très bon, à la place du son choisi. Un trade sans cote garde son son.</small></span></label>
       <div class="row grades" data-needs="sound soundByQuality" data-keys="son sound qualité quality écouter"><span><b>Écouter les cinq notes</b></span>
@@ -226,12 +231,20 @@
         <span><b>Envoi rapide : mes objets récents</b><small>RoNote premium Insider ou Elite : sous « Trade with … », les objets que tu as mis récemment de ton côté ; un clic les remet dans ton offre. Gardé seulement sur cet ordinateur ; le couper efface l'historique.</small></span></label>
     </section>
 
+    <!-- ======================== Suggestions de trade ======================= -->
+    <section class="card" id="s-suggest">
+      <h2><i data-ic="sparkle"></i>Suggestions de trade</h2>
+      <p class="lead">Dans l'éditeur de trade, « Suggérer » compose un trade à partir des deux inventaires selon la configuration choisie. Rien ne part sans ta confirmation.</p>
+      <p class="hint top">Le gain se compte en % de ce que tu donnes, sur la base de valeur choisie dans Valeurs. Les objets en hold et sans cote ne sont jamais proposés. Ce qui est déjà posé d'un seul côté (un deal, par exemple) reste en place.</p>
+      <div id="presets" class="sg-list"></div>
+    </section>
+
     <!-- =============================== Valeurs ============================= -->
     <section class="card" id="s-value">
       <h2><i data-ic="chart"></i>Valeurs</h2>
       <p class="lead">D'où viennent les cotes et comment les trades sont comptés.</p>
       <label class="row switch"><input type="checkbox" id="useRolimons">
-        <span><b>Utiliser les cotes Rolimon's</b><small>Cotes de la communauté et détection des objets « projected ». Rafraîchies toutes les 15 min.</small></span></label>
+        <span><b>Utiliser les cotes Rolimon's</b><small>Cotes de la communauté et détection des objets « projected ». Rafraîchies toutes les 5 min.</small></span></label>
       <div class="row src-row" data-needs="useRolimons" data-keys="routility rolimons source cote value">
         <span><b>Source des values</b><small>Les noms, le RAP et les objets « projected » viennent toujours de Rolimon's.</small></span>
         <div class="src-pick" role="radiogroup" aria-label="Source des values">

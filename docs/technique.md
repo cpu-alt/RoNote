@@ -734,7 +734,7 @@ d'un trade. Depuis la v2.10, RoNote les croise avec **ce que tu possèdes** :
 
 Le seuil (10 % par défaut, 3 % au minimum : en dessous, `roli.js` ne retient même
 pas la révision) vaut à la hausse comme à la baisse. L'alerte arrive au plus
-~15 min après la révision chez Rolimon's, la fraîcheur de la table.
+~5 min après la révision chez Rolimon's (15 min avant le 1er déc.), la fraîcheur de la table.
 
 La détection est un module pur, testé à part (`tools/test-revalue.mjs`) et sur
 l'inventaire réel anonymisé dans les auto-tests.
@@ -1273,3 +1273,47 @@ fenêtre par-dessus le zoom). Le code ne part que vers Roblox ; rien n'est stock
 - Chaque script garde un repli (`observe` direct) si `RoNoteRoute` manque. `tradedom.js` doit rester premier
   dans son groupe du manifeste (c'est déjà la condition de `RoNoteDom`).
 - `play-button` et `nav-players` restent sur tout le site (jeux et barre partout), mais groupent déjà leur travail.
+
+## Les compteurs du jour (accueil, 1er déc.)
+
+« Reçus / Conclus aujourd'hui » se comptent dans le journal (`history`), de minuit à minuit en heure locale.
+Deux coupes leur faisaient perdre des trades : le popup ne recevait que les 100 derniers événements
+(`uiData`), et `pushHistory` coupait le journal à `historyLimit`. Les trades filtrés et les réévaluations
+y prennent aussi de la place. `keepWithToday` (`common/state.js`) garde toujours tous les événements du
+jour, aux deux endroits. Le journal peut donc dépasser sa taille le temps d'une journée.
+
+La liste `Completed` de Roblox est triée par date de **création** (vérifié le 1er déc. sur un vrai compte) :
+un trade créé il y a quelques jours et conclu aujourd'hui peut être loin dans la liste. `stepCompleted`
+en lit donc 100 au lieu de 25 (un seul appel dans les deux cas).
+
+## Value changes (`popup/vchanges.js`, 1er déc.)
+
+Ni Rolimon's ni RoUtility ne publient l'historique de leurs révisions : RoNote les relève lui-même. À chaque
+nouvelle table (toutes les 5 min), `roli.js` compare les values à la précédente et garde ce qui a bougé
+d'au moins 3 %, sur 7 jours (`roliChanges` ; `routilityChanges` via `diffRu` pour RoUtility). Conséquence :
+la liste commence le jour où RoNote tourne, et RoUtility n'est suivi que si sa table est lue, c'est-à-dire
+si `valueSource` l'utilise ou si l'onglet est ouvert avec la permission routility.io accordée.
+
+## L'aperçu 3D des miniatures d'avatar (`content/avatar-3d.js`, 1er déc.)
+
+`thumbnails.roblox.com/v1/users/avatar-3d` (avec la session) rend un JSON sur le CDN : `camera` (position,
+fov), `aabb`, et les empreintes d'un `.obj`, d'un `.mtl` et des textures. Une empreinte devient une adresse
+`https://t{n}.rbxcdn.com/{empreinte}`, avec `n` = (31 XOR chaque caractère) % 8. Un petit rendu WebGL dessine le
+modèle, sans bibliothèque.
+
+La caméra du JSON est celle de la miniature corps entier pour les réglages **enregistrés** (vérifié : son fov
+est celui enregistré). `cameraFor` en déduit la caméra neutre (angle, élévation, distance × tan(fov/2)) puis
+applique les curseurs : avec les valeurs enregistrées, on retombe exactement sur la caméra de Roblox
+(`tools/test-avatar3d.mjs`). La tête est une approximation (centre à ~4,5 studs des pieds). La pose de
+l'emote n'est pas dans le modèle : seul le « Rendu Roblox » la montre.
+
+## Trade ads : redessiner sans tout recréer (`morph`, 2 déc.)
+
+L'onglet Trade ads est un seul gabarit HTML redessiné à chaque clic. En `innerHTML`, chaque clic recréait
+les ~60 lignes d'items : la liste (qui défile dans sa propre zone de 220 px) remontait en haut, les
+vignettes se rechargeaient, et le champ de recherche perdait son curseur. `morph(root, html)`
+(`common/fluid.js`) compare l'ancien DOM au nouveau **par position** et ne touche qu'aux nœuds qui changent.
+C'est suffisant parce que le gabarit est toujours le même ; une liste qu'on réordonne demanderait des clés.
+Les écouteurs sont délégués sur `listEl` : rien à rebrancher. `save()` affiche d'abord le résultat de
+`sanitize()` (le même nettoyage que le worker), puis reprend la réponse du worker, mais seulement celle du
+**dernier** enregistrement : sinon, sur deux clics rapides, la réponse au premier effacerait un instant le second.

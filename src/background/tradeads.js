@@ -179,7 +179,20 @@ const NOTE_MAX = 200, SAVED_MAX = 12, EXCLUDE_MAX = 1000;
 /** Ce qu'une configuration exportée ou enregistrée contient (jamais l'interrupteur ni le journal). */
 export const AD_KEYS = ['offer', 'alea', 'reqAlea', 'op', 'items', 'tags', 'interval', 'noEggs', 'minValue', 'noProjected', 'exclude', 'note', 'sites'];
 export const pickAd = (cfg) => Object.fromEntries(AD_KEYS.map(k => [k, cfg[k]]));
-const ids = (v) => [...new Set((Array.isArray(v) ? v : []).map(Number).filter(n => Number.isInteger(n) && n > 0))];
+const many = (v) => (Array.isArray(v) ? v : []).map(Number).filter(n => Number.isInteger(n) && n > 0);
+const ids = (v) => [...new Set(many(v))];
+
+/** L'offre réduite à ce qui est encore possédé : un item en N exemplaires y figure N fois au plus.
+ *  `offerable` : Map id → exemplaires (un Set compte pour 1), ou null pour tout garder. */
+export function ownedOnly(offer, offerable) {
+  if (!offerable) return offer;
+  const left = new Map();
+  return offer.filter(id => {
+    const n = left.has(id) ? left.get(id) : (offerable.get?.(id) ?? (offerable.has(id) ? 1 : 0));
+    left.set(id, n - 1);
+    return n > 0;
+  });
+}
 
 /** Ce que le popup peut changer, nettoyé : le reste (journal, horodatages) n'appartient qu'au worker. */
 export function sanitize(patch, cur = DEFAULTS) {
@@ -193,7 +206,7 @@ export function sanitize(patch, cur = DEFAULTS) {
   if ('noProjected' in patch) out.noProjected = !!patch.noProjected;
   if ('note' in patch) out.note = String(patch.note || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, NOTE_MAX);
   if ('exclude' in patch) out.exclude = ids(patch.exclude).slice(0, EXCLUDE_MAX);
-  if ('offer' in patch) { out.offer = ids(patch.offer).slice(0, MAX_SIDE); out.alea = !!patch.alea; }   // toucher aux items à la main éteint l'aléatoire
+  if ('offer' in patch) { out.offer = many(patch.offer).slice(0, MAX_SIDE); out.alea = !!patch.alea; }   // toucher aux items à la main éteint l'aléatoire
   out.offer = out.offer.filter(id => !out.exclude.includes(id));   // un item exclu n'est jamais offert
   if ('tags' in patch) out.tags = [...new Set((patch.tags || []).filter(x => TAGS.includes(x)))].slice(0, MAX_SIDE);
   if ('items' in patch) { out.items = ids(patch.items); if (!('reqAlea' in patch)) out.reqAlea = false; }   // choisir à la main éteint la demande aléatoire
@@ -317,7 +330,7 @@ export async function runTradeAds({ me, offerable = null, inventaire = null, dem
   const locked = await tradeAdsLocked(me);
   if (locked) return { skipped: 'premium', locked };
   applyDraws(cfg, { inventaire, demandables, rnd });
-  const offer = offerable ? cfg.offer.filter(id => offerable.has(id)) : cfg.offer;
+  const offer = ownedOnly(cfg.offer, offerable);
   if (!offer.length || !(cfg.items.length + cfg.tags.length)) return { skipped: 'empty' };
   const ad = { offer, items: cfg.items, tags: cfg.tags, note: cfg.note };
   const results = {};
@@ -377,7 +390,7 @@ function merge(cfg, v) {
   }
   const seen = new Set(cfg.log.map(l => l.at + l.site));
   cfg.log = [...(v.log || []).filter(l => !seen.has(l.at + l.site)), ...cfg.log].sort((a, b) => b.at - a.at).slice(0, LOG_CAP);
-  if (Array.isArray(v.offer) && v.offer.length) cfg.offer = ids(v.offer).slice(0, MAX_SIDE);
+  if (Array.isArray(v.offer) && v.offer.length) cfg.offer = many(v.offer).slice(0, MAX_SIDE);
   if (Array.isArray(v.items) && (cfg.reqAlea || v.items.length)) cfg.items = ids(v.items).slice(0, MAX_SIDE - cfg.tags.length);
   return cfg;
 }
@@ -390,7 +403,7 @@ export async function relayPush(hours, inputs) {
   const sessions = {};
   for (const k of Object.keys(SITES)) if (cfg.sites[k]) { const c = await sessionOf(k); if (c.length) sessions[k] = c; }
   if (!Object.keys(sessions).length) return { error: 'no_session' };
-  const offer = inputs.offerable ? cfg.offer.filter(id => inputs.offerable.has(id)) : cfg.offer;
+  const offer = ownedOnly(cfg.offer, inputs.offerable);
   const ad = { ...pickAd(cfg), offer, inventaire: (inputs.inventaire || []).slice(0, 2000),
     pool: cfg.reqAlea ? (inputs.demandables || []).slice(0, 8000) : [] };
   const r = await relayCall('tradeads/relay', { ad, sessions, hours: RELAY_HOURS.includes(Number(hours)) ? Number(hours) : 0, last: cfg.last, sent: cfg.sent });

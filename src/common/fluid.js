@@ -79,3 +79,33 @@ function light(el) {
 function off(host) {
   host?.querySelector(':scope > .fh')?.classList.remove('on');
 }
+
+/**
+ * Met `root` à l'image de `html` en ne touchant qu'aux nœuds qui changent, au lieu d'un `innerHTML` :
+ * les vignettes ne se rechargent pas, une liste qui défile reste où elle était, le champ en cours de
+ * frappe garde le focus et son curseur. Comparaison par position, sans clé : fait pour des écrans
+ * redessinés depuis le même gabarit (trade ads), pas pour des listes qu'on réordonne.
+ */
+export function morph(root, html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  patch(root, tpl.content);
+}
+
+function patch(from, to) {
+  const a = [...from.childNodes], b = [...to.childNodes];
+  b.forEach((n, i) => {
+    const o = a[i];
+    if (!o) return from.appendChild(n);
+    if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName) return from.replaceChild(n, o);
+    if (o.nodeType !== 1) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return; }
+    if (o.isEqualNode(n)) return;
+    for (const { name } of [...o.attributes]) if (!n.hasAttribute(name)) o.removeAttribute(name);
+    for (const { name, value } of [...n.attributes]) if (o.getAttribute(name) !== value) o.setAttribute(name, value);
+    // L'attribut ne suffit plus une fois le champ touché : on recale la valeur, sauf sous les doigts.
+    if ('checked' in o && o.checked !== n.checked) o.checked = n.checked;
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(o.nodeName) && o.type !== 'file' && o !== document.activeElement && o.value !== n.value) o.value = n.value;
+    patch(o, n);
+  });
+  for (let i = a.length - 1; i >= b.length; i--) a[i].remove();
+}

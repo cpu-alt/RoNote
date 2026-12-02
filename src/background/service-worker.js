@@ -3,10 +3,10 @@ import * as api from '../common/api.js';
 import { ApiError } from '../common/api.js';
 import {
   getSettings, saveSettings, replaceSettings, adoptSyncedSettings, getState, setState, getStreams, saveStreams,
-  pushHistory, getHistory, clearHistory, getPortfolio, savePortfolio,
+  pushHistory, getHistory, keepWithToday, clearHistory, getPortfolio, savePortfolio,
   getPortfolioReport, savePortfolioReport
 } from '../common/state.js';
-import { getCatalog, readEntry } from '../common/roli.js';
+import { getCatalog, readEntry, valueChanges } from '../common/roli.js';
 import { pageDetail, analyzePage, capturedForPage, resolveNames, findByName, addKnownInstances } from '../common/page-trade.js';
 import { setLang, t } from '../common/i18n.js';
 import { pullSettings, isSettingsChange, notifiedElsewhere, shareNotifs, closedElsewhere, leaveSync } from '../common/sync.js';
@@ -25,6 +25,7 @@ import { premiumStatus, premiumConnect, premiumKey, premiumLink, premiumVerify, 
 import { proofPrepare, proofShare, proofSave } from './proof.js';
 import { recordSent, sentHistory, clearSent } from './sent.js';
 import { roliDeals } from './roli-deals.js';
+import { checkMessages } from './messages.js';
 import { checkWatchlist, readWatchPrices, watchKey, WATCH_MAX, WATCH_FREE } from './watchlist.js';
 import { ALARM as TRADEADS_ALARM, tradeAdsStatus, saveTradeAds, scheduleTradeAds, runTradeAds, tradeAdsLogin, onTradeAdsTab, drawTradeAds, relayPush, relayPull, getConfig as getTradeAdsConfig } from './tradeads.js';
 import {
@@ -238,7 +239,12 @@ B.tabs?.onUpdated?.addListener((tabId, info) => { onTradeAdsTab(tabId, info).cat
 async function tradeAdsInputs({ pool = false } = {}) {
   const [state, report] = await Promise.all([getState(), getPortfolioReport()]);
   const inventaire = (report?.items || []).map(i => ({ id: i.kind === 'bundle' ? i.faceAssetId : i.id, value: i.value, name: i.name, projected: i.projected })).filter(i => i.id > 0);
-  const offerable = inventaire.length ? new Set(inventaire.map(i => i.id)) : null;
+  // id → exemplaires possédés : une annonce peut offrir le même item autant de fois qu'on l'a.
+  const offerable = inventaire.length ? new Map() : null;
+  for (const i of report?.items || []) {
+    const id = i.kind === 'bundle' ? i.faceAssetId : i.id;
+    if (offerable && id > 0) offerable.set(id, (offerable.get(id) || 0) + (i.count || 1));
+  }
   // Aucune requête en plus : la table Rolimon's déjà en cache, sans projected, œuf, ni item sans vraie value.
   let demandables = null;
   if (pool || (await getTradeAdsConfig()).reqAlea) {
@@ -486,7 +492,9 @@ async function stepInbound(ctx) {
 
 /** 4) Onglet Completed. */
 async function stepCompleted(ctx) {
-  const r = await pollStream('completed', ctx.streams, { pageLimit: PAGE_LIMIT });
+  // 1er déc. : Roblox trie cette liste par date de CRÉATION ; un trade créé il y a quelques jours et conclu
+  // aujourd'hui pouvait être au-delà des 25 premiers, donc jamais vu ni compté. 100 : toujours un seul appel.
+  const r = await pollStream('completed', ctx.streams, { pageLimit: 100 });
   ctx.snapshot.completed = r.all.slice(0, SNAPSHOT_LIMIT).map(liteTrade);
   if (r.seeded) return;
 
@@ -897,6 +905,7 @@ async function tick(reason = 'manual') {
     await flushThumbs({ force: true });
     await refreshLuckyCat(settings);
     await safe(() => checkWatchlist(settings));     // watchlist : une requête catalogue toutes les 2 min au plus
+    await safe(() => checkMessages(settings, me.id)); // messages privés Roblox : une requête par passage
   } catch (e) {
     console.error('[RoNote] tick:', e);
   } finally {
@@ -1251,7 +1260,9 @@ async function profileNeuronal(id) {
   if (!await B.permissions?.contains({ origins: NEURONAL.origins }).catch(() => false)) return null;
   try {
     const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 3000);
-    const r = await fetch(`${NEURONAL.api}discord/${id}`, { credentials: 'omit', signal: ctl.signal }).finally(() => clearTimeout(tm));
+    // `X-RoNote` : la garde du site refuse (401) tout /ext/ sans lui ; Discord et palier ne s'affichaient jamais.
+    const r = await fetch(`${NEURONAL.api}discord/${id}`, { credentials: 'omit', signal: ctl.signal,
+      headers: { 'X-RoNote': B.runtime.getManifest?.().version || '1' } }).finally(() => clearTimeout(tm));
     if (!r.ok) return null;
     const j = await r.json();
     const d = j?.discord;
@@ -1281,7 +1292,7 @@ async function uiData({ lite = false } = {}) {
     lite ? null : B.storage.local.get('streams'),
     getPortfolio(), getPortfolioReport()
   ]);
-  const out = { settings, state, history: history.slice(0, 100), portfolio, report };
+  const out = { settings, state, history: keepWithToday(history, 100), portfolio, report };
   if (stored) {
     const streams = stored.streams || {};
     const per = (f) => Object.fromEntries(Object.entries(streams).map(([k, v]) => [k, f(v)]));
@@ -1599,6 +1610,17 @@ async function handleMessage(msg, sender = null) {
       if (!await premiumHas('proof')) return { locked: true };
       return { estimates: await projectedEstimates(msg.ids) };
     }
+    // 1er déc. : mes projecteds (rapport du portefeuille, aucun appel de plus) avec leur prix réel
+    // estimé pour Elite (Neuronal, sinon le calcul local) : Réglages › Suggestions et l'éditeur de trade.
+    case 'ronote:projected-mine': {
+      const [report, state] = await Promise.all([getPortfolioReport(), getState()]);
+      if (!report?.items || Number(report.userId) !== Number(state.userId)) return { items: [], noReport: true };
+      const items = report.items.filter(i => i.projected && i.kind === 'asset')
+        .map(i => ({ id: i.id, name: i.name, acronym: i.acronym, rap: i.rap, value: i.value, noValue: i.noValue, count: i.count, thumb: i.thumb || null }));
+      const elite = items.length ? await premiumHas('proof') : false;
+      const est = elite ? await safe(() => projectedEstimates(items.map(i => i.id)), {}) : {};
+      return { elite, items: items.map(i => ({ ...i, estimate: est?.[i.id] || null })) };
+    }
     // La fiche d'un objet (popup) : son best price et ses 5 revendeurs les moins chers (Roblox,
     // pour tout le monde), et le vrai prix d'un projected pour Elite.
     case 'ronote:item-market': {
@@ -1771,6 +1793,26 @@ async function handleMessage(msg, sender = null) {
     case 'ronote:roop':
       return neuronalRoop(typeof msg.text === 'string' ? msg.text : null);
 
+    // 1er déc. : l'onglet Value changes (popup/vchanges.js). Les révisions relevées à chaque lecture des
+    // tables (aucun appel de plus pour Rolimon's), les 150 plus récentes, nommées, illustrées, et « à toi ».
+    case 'ronote:value-changes': {
+      const settings = await getSettings();
+      const source = msg.source === 'routility' ? 'routility' : 'rolimons';
+      const res = await safe(() => valueChanges(source, settings), { error: 'indisponible' });
+      if (!res?.changes) return res;
+      const [cat, report] = await Promise.all([getCatalog(settings), getPortfolioReport()]);
+      const mine = Number(report?.userId) === Number((await getState()).userId) ? report?.holdings || {} : {};
+      const rows = Object.entries(res.changes).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 150).map(([key, c]) => {
+        const id = Number(key.slice(2)), bundle = key[0] === 'b';
+        const it = resolveItem(bundle ? { bundleId: id } : { assetId: id }, cat);
+        return { key, id, kind: bundle ? 'bundle' : 'asset', name: it.name || '#' + id, acronym: it.acronym || '',
+          from: c.from, to: c.to, pct: c.pct, at: c.at, owned: Number(mine[key]) || 0, it };
+      });
+      const thumbs = await safe(() => resolveThumbs(rows.map(r => thumbKeysFor(r.it))), []);
+      await flushThumbs();
+      return { ts: res.ts, error: res.error || null, items: rows.map(({ it, ...r }, n) => ({ ...r, thumb: thumbs?.[n] || null })) };
+    }
+
     // Les Deals de Rolimon's (roli-deals.js) : demandés par la vue ouverte seulement.
     case 'ronote:roli-deals': {
       if (!await rolimonsOn()) return { off: true };
@@ -1809,6 +1851,10 @@ async function handleMessage(msg, sender = null) {
     // « Deja trade avec lui » (Profils, Deals, 18 nov.) : pour chaque partenaire connu du journal local
     // (et des envois notes par l'envoi rapide), trades conclus, envoyes, recus, gain net, dernier contact.
     // Aucune requete : tout est deja en local. Le popup le demande une fois par ouverture.
+    case 'ronote:place-info': {
+      const id = Number(msg.placeId);
+      return id > 0 ? safe(() => api.getPlaceInfo(id), { placeId: id }) : { error: 'jeu inconnu' };
+    }
     case 'ronote:partners': {
       const by = new Map();
       for (const h of await getHistory()) {
@@ -2066,9 +2112,11 @@ async function handleMessage(msg, sender = null) {
       const state = await getState();
       if (!state.userId) return { error: 'non connecté' };
       if (!partnerId) return { error: 'partenaire inconnu' };
-      const [settings, inv] = await Promise.all([
+      // 1er déc. : un NOUVEAU trade demande d'abord à Roblox si ce joueur accepte les trades (réglages, compte limité).
+      const [settings, inv, can] = await Promise.all([
         getSettings(),
-        Promise.allSettled([collectiblesOf(state.userId, msg.fresh, true), collectiblesOf(partnerId, msg.fresh)])
+        Promise.allSettled([collectiblesOf(state.userId, msg.fresh, true), collectiblesOf(partnerId, msg.fresh)]),
+        msg.tradeId ? null : api.canTradeWith(partnerId)
       ]);
       const cat = await getCatalog(settings);
       // Les objets echangeables de Roblox (v2) : visages, UGC et doublons compris. Un objet du trade
@@ -2089,7 +2137,7 @@ async function handleMessage(msg, sender = null) {
       me.items = me.items.map((i, n) => lite(i, n));
       them.items = them.items.map((i, n) => lite(i, n + me.items.length));
       await flushThumbs();
-      return { me, them, myId: state.userId };
+      return { me, them, myId: state.userId, blocked: can?.canTrade === false ? can.status || 'unknown' : null };
     }
 
     /** Envoie la contre-offre composee dans le popup (deux clics cote interface). */

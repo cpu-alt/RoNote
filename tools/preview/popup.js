@@ -46,6 +46,8 @@ const SETTINGS = {
   // La question « Rejoindre la carte Neuronal ? » : seulement avec ?join=1 (sinon elle encombre chaque capture).
   neuronalAsked: !new URLSearchParams(location.search).has('join'),
   ignoredUsers: [],
+  // Une config « Écouler un projected » de démo, pour « Suggérer » dans l'éditeur.
+  tradePresets: [{ id: 'pj', kind: 'projected', name: 'Écouler mes projecteds', lossMin: 5, lossMax: 25, get: 4 }],
   lang: new URLSearchParams(location.search).get('lang') || 'fr'
 };
 
@@ -520,6 +522,26 @@ const mockRuntime = {
       }
       // Les deux inventaires de l'éditeur de contre-offre : les objets du
       // trade, puis des limiteds réels du fixture de portefeuille.
+      // Value changes : de vrais items de la table, révisions inventées ; ?ru=0 : RoUtility non autorisé.
+      case 'ronote:value-changes': {
+        if (msg.source === 'routility' && new URLSearchParams(location.search).get('ru') === '0') return { off: true };
+        const ids = Object.keys(fxPortfolio.playerassets).slice(0, 18);
+        const now = Date.now();
+        return { ts: now - 3 * 60e3, items: ids.map((id, n) => {
+          const r = analysis.resolveItem({ assetId: Number(id), recentAveragePrice: 0 }, cat);
+          const from = r.value || r.rap || 1000, pct = (n % 3 === 1 ? -1 : 1) * (5 + (n * 7) % 40) * (msg.source === 'routility' ? 0.6 : 1);
+          return { key: 'a:' + id, id: Number(id), kind: 'asset', name: r.name, acronym: r.acronym || '', from, to: Math.round(from * (1 + pct / 100)), pct,
+            at: now - n * 5 * 3600e3, owned: n % 4 === 0 ? 1 + (n % 3) : 0, thumb: thumbFor(r) };
+        }) };
+      }
+      // Mes projecteds (Écouler un projected) : ceux de l'inventaire de démo, prix réel estimé au tiers du RAP.
+      case 'ronote:projected-mine': {
+        const items = Object.keys(fxPortfolio.playerassets).map(id => analysis.resolveItem({ assetId: Number(id), recentAveragePrice: 0 }, cat))
+          .filter(r => r.projected).map(r => ({ id: r.assetId, name: r.name, acronym: r.acronym, rap: r.rap, value: r.value, noValue: r.noValue, count: 1,
+            thumb: thumbFor(r), estimate: { fair: Math.round(r.rap / 3), low: Math.round(r.rap / 4), high: Math.round(r.rap / 2.6) } }));
+        return { elite: true, items };
+      }
+      case 'ronote:place-info': return { placeId: msg.placeId, name: 'Jeu #' + msg.placeId, thumb: '' };
       case 'ronote:counter-load': {
         await new Promise(r => setTimeout(r, 500));
         const card = CARDS.inbound.find(c => c.partner.id === Number(msg.partnerId)) || CARDS.inbound[0];
@@ -536,7 +558,10 @@ const mockRuntime = {
         const ids = Object.keys(fxPortfolio.playerassets);
         return {
           myId: ME,
-          me: { items: [...fromTrade(card.analysis.give.items), ...extra(ids.slice(0, 24), 700000)] },
+          // ?blocked=1 : Roblox refuse un trade avec ce joueur (can-trade-with)
+          blocked: new URLSearchParams(location.search).has('blocked') ? 'UserCannotTrade' : null,
+          // + quelques projecteds de l'inventaire de démo (Écouler un projected).
+          me: { items: [...fromTrade(card.analysis.give.items), ...extra([...ids.slice(0, 24), ...ids.slice(24).filter(id => analysis.resolveItem({ assetId: Number(id) }, cat).projected).slice(0, 3)], 700000)] },
           // Le premier objet demandé manque (inventaire incomplet) : il s'affiche « non vérifié ».
           them: { complete: false, partial: true, items: [...fromTrade(card.analysis.get.items.slice(1)), ...extra(ids.slice(24, 60), 800000)] }
         };
@@ -603,7 +628,7 @@ const mockChrome = {
     },
     onChanged: { addListener: (fn) => storeListeners.push(fn) }
   },
-  tabs: { create: ({ url }) => { log.textContent = '→ ouvrirait ' + url; } },
+  tabs: { create: ({ url }) => { log.textContent = '→ ouvrirait ' + url; }, query: async () => [] },
   // ?deny=1 : la boîte de permission refusée.
   permissions: {
     request: async () => !new URLSearchParams(location.search).has('deny'),

@@ -123,7 +123,7 @@
         "content/nav-players.js",
         "content/sent-history.js",
         "content/play-button.js",
-        "content/avatar-plus.js",
+        "content/avatar-3d.js", "content/avatar-plus.js",
         "content/chat.js"
       ],
       "run_at": "document_idle",
