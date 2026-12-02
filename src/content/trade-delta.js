@@ -16,6 +16,7 @@
   };
   const assetUrl = (path) => { try { return B.runtime.getURL(path); } catch { return ''; } };
   const fr = (document.documentElement.lang || navigator.language || '').startsWith('fr');
+  const de = /^de/i.test(document.documentElement.lang || navigator.language || '');
   // Groupés comme les chiffres de Roblox : « 14 996 » en français, « 14,996 » en anglais.
   const number = new Intl.NumberFormat(fr ? 'fr-FR' : 'en-US', { maximumFractionDigits: 0 });
   // La note de demande, au dixième : « 3,7 » en français, « 3.7 » en anglais.
@@ -112,6 +113,95 @@
     demandRoliRank: (rank, of, days) => `Affinée d’un demi-point au plus par Neuronal : n°${rank} sur ${of} objets tradés en ${days} jours.`,
     demandAverage: 'Demande moyenne de ce côté, pondérée par la value de chaque objet : celle de Rolimon’s quand l’objet en a une, sinon le classement Neuronal des trades sur 30 jours. Les projected et les petits objets ne comptent pas.',
     demandAverageNone: 'Demande N/A : aucun objet noté de ce côté.'
+  } : de ? {
+    projected: 'Projected: RAP durch Weiterverkäufe aufgebläht, unzuverlässige Zahl',
+    tipGive: 'Ungefähr geben, in RAP',
+    tipStart: 'Starte bei',
+    tipMax: 'Nie mehr als',
+    tipShare: (p) => `wert ≈ ${p} % des angezeigten RAP`,
+    tipInflated: 'Aufgeblähter RAP',
+    tipBasis: { neuronal: 'Wie /projected check auf Discord', value: 'Aus seiner Rolimon’s-Value', pump: 'Preis vor dem Pump und letzte Verkäufe', sales: 'Letzte Verkäufe, ohne Pumper' },
+    tipNone: 'Zu wenige saubere Verkäufe, um den echten Preis zu schätzen.',
+    tipWait: 'Echter Preis wird geschätzt…',
+    tipOffer: 'Mit RoNote Elite steht hier sein geschätzter echter Preis.',
+    currentValue: 'Aktuelle Rolimon’s-Value',
+    openRolimons: 'Auf Rolimon’s öffnen',
+    rapUsed: 'Aktueller RAP verwendet: keine veröffentlichte Value für dieses Item.',
+    valueMissing: 'Value vorübergehend nicht verfügbar',
+    noValue: 'Keine veröffentlichte Value für dieses Item',
+    totalLabel: 'Rolimon’s-Value:',
+    totalsLabel: 'Values:',
+    ruNote: '\nRoUtility: Ein Item ohne RoUtility-Value zählt mit seiner Rolimon’s-Value.',
+    totalOk: 'Summe nach Rolimon’s-Values, inklusive Robux',
+    totalMissing: 'Gesamt-Value vorübergehend nicht verfügbar',
+    copyHistory: 'Verlauf dieses Exemplars auf Rolimon’s',
+    copyUnknown: 'Verlauf nicht verfügbar: Die ID dieses Exemplars kam nicht an.',
+    showSerials: 'Seriennummern zeigen', blurSerials: 'Seriennummern verwischen',
+    profile: (who) => `${who || 'Diesen Spieler'} auf Rolimon’s öffnen`,
+    flex: 'Trade-Bild erstellen',
+    proof: 'Proof-Modus: die anderen Trades der Liste verbergen (Name, Avatar, Datum, Gewinne)',
+    proofLoading: 'Trade wird gelesen…',
+    proofNotCompleted: 'Öffne einen abgeschlossenen Trade, um seinen Proof zu machen.',
+    proofTradeWith: (who) => `Trade mit @${who}`,
+    proofMaskTitle: 'Liste verbergen', proofMaskLabel: 'Die anderen Trades werden zu', proofMasks: ['Punkten', 'Unschärfe', 'Nichts', 'Bild'],
+    proofScopeLabel: 'Auf', proofScopes: ['Die anderen Trades', 'Die ganze Liste'],
+    proofImport: 'Bild wählen', proofChangeImage: 'Ändern', proofRemoveImage: 'Entfernen', proofBadImage: 'Bild nicht lesbar.',
+    proofSerials: 'Seriennummern verwischen', proofRobux: 'Robux verbergen (als gäbe es keine)',
+    proofTextTitle: 'Der Proof',
+    proofSwap: 'Sender und Empfänger tauschen',
+    proofMultiTitle: 'Mehrere Trades',
+    proofMultiHint: 'Füge diesen Trade hinzu, öffne den nächsten in der Liste und füge ihn auch hinzu: Der Proof fasst alle hinzugefügten Trades zusammen (Items, Values, Namen, Daten), mit einem Bild pro Trade.',
+    proofMultiAdd: 'Diesen Trade hinzufügen', proofMultiAdded: 'Schon hinzugefügt', proofMultiClear: 'Alle entfernen',
+    proofMultiCount: (n) => `${n} Trade${n > 1 ? 's' : ''} im Proof`, proofMultiRemove: 'Diesen Trade entfernen',
+    proofMultiAdding: 'Trade wird aufgenommen…', proofMultiOk: 'Trade hinzugefügt. Öffne den nächsten in der Liste.',
+    proofSendingPart: (k, n) => `Bild ${k}/${n} wird gesendet…`,
+    proofPick: 'Aus der Liste wählen', proofPickHint: 'Klicke links in der Liste die Trades an, die dazukommen sollen, dann OK.',
+    proofPickCount: (n) => n ? `${n} Trade${n > 1 ? 's' : ''} gewählt` : 'Kein Trade gewählt',
+    proofPickOk: 'OK', proofPickCancel: 'Abbrechen', proofPickRun: (k, n) => `Trade ${k}/${n}: öffnen und aufnehmen…`,
+    proofPickDone: (n) => `${n} Trade${n > 1 ? 's' : ''} zum Proof hinzugefügt.`, proofPickNone: 'Keine Trade-Liste auf dieser Seite.',
+    proofZoneLabel: 'Screenshot', proofZones: ['Der Trade', 'Trade + Liste'],
+    proofPreview: 'Vorschau der Nachricht',
+    proofHint: 'Der Screenshot nimmt, was auf dem Bildschirm ist: Lass den ganzen Trade sichtbar. Das Panel verschwindet für die Aufnahme.',
+    proofSend: 'An meine DMs senden',
+    proofAllowSend: 'Erlauben, dann senden',
+    proofAllowHint: 'Ein kleines Fenster öffnet sich: Klicke auf „Erlauben“ und bestätige Chromes Anfrage. Der Rest passiert von allein.',
+    proofSending: 'Aufnehmen und senden…', proofSaving: 'Aufnehmen…',
+    proofSent: 'Gesendet: Schau in deine DMs von RoOp Tracker auf Discord.',
+    proofSave: 'Bild herunterladen', proofSaved: 'Bild in deinen Downloads gespeichert.',
+    proofCopy: 'Text kopieren', proofCopied: 'Text kopiert.',
+    proofLocked: (signedIn) => signedIn ? 'Senden an Discord ist für Neuronal-Elite-Mitglieder (RoOp Tracker schickt es dir per DM).' : 'Senden an Discord nur mit Elite: Verbinde RoNote mit Discord (Einstellungen › Premium).',
+    proofShareBtn: 'Mit Chromes Tab-Freigabe aufnehmen',
+    proofKeys: 'Esc schließt · Strg+Enter sendet',
+    proofClose: 'Schließen und Proof-Modus verlassen',
+    proofFailed: (why) => `Fehlgeschlagen (${why}).`,
+    proofErrors: { capture: 'Chrome blockiert den Screenshot: Erlaube ihn zuerst.',
+      share: 'Tab-Freigabe abgebrochen oder abgelehnt.', subscribe: 'Nur für Neuronal-Elite-Mitglieder.', login: 'Verbinde RoNote mit Discord (Einstellungen › Premium).',
+      link: 'Verknüpfe dein Roblox-Konto in Einstellungen › Premium.', dm_closed: 'Deine DMs sind zu: Erlaube Nachrichten von RoOp Tracker.',
+      tracker_offline: 'RoOp Tracker ist offline: Versuch es in einer Minute nochmal.', too_large: 'Screenshot zu groß: Verkleinere das Fenster oder nimm nur den Trade auf.',
+      rate_limited: 'Zu viele Proofs in dieser Stunde: Versuch es später nochmal.', bad_date: 'Datum im Format MM/TT/JJJJ erwartet.', network: 'Neuronal nicht erreichbar: Versuch es nochmal.' },
+    resend: 'Nochmal senden',
+    proofBatchLocked: 'Proof mehrerer Trades in einem Bild: nur mit Elite (Einstellungen › Neuronal und Premium).',
+    proofBtn: 'Proof', proofBtnTitle: 'Proof dieses Trades vorbereiten (verbirgt die Liste, Screenshot, Rolimons-Text)',
+    resendTitle: (who) => `Neuen Trade mit ${who || 'diesem Spieler'} öffnen`,
+    catalog: 'Rolimon’s-Values noch nicht geladen.',
+    stale: 'Rolimon’s-Values zu alt.',
+    noFigure: 'Keine Zahl für: ',
+    unreachable: 'Extension nicht erreichbar: Lade die Seite neu.',
+    insufficient: 'Nicht genug Daten, um diesen Unterschied zu berechnen.',
+    explanation: 'Erhalten − gegeben, im Verhältnis zu dem, was du gibst. Inklusive Robux; schon netto angezeigte Beträge werden nicht nochmal besteuert.',
+    cached: ' Preise aus dem Cache; Aktualisierung gerade nicht möglich.',
+    rapForUnvalued: ' RAP für Items ohne Value verwendet.',
+    demandLabel: 'Demand:',
+    demandWhy: (days) => `Die Demand beruht darauf, wie oft das Item in den letzten ${days} Tagen getradet wurde (von Neuronal belegte Trades).`,
+    demandRank: (s, rank, of, n, days) => `Demand ${s}/5: #${rank} von ${of} Items, ${n} Trade${n > 1 ? 's' : ''} in ${days} Tagen.`,
+    demandNone: (days) => `Demand 1/5: kein Trade von Neuronal in ${days} Tagen gesehen.`,
+    demandProjected: 'Demand N/A: Projected-Item, sein Trade-Volumen ist unzuverlässig.',
+    demandSmall: 'Demand N/A: kleines Item, nicht bewertet.',
+    demandRoli: (s, label) => `Demand ${s}/5: Demand „${label}“ auf Rolimon’s.`,
+    demandRoliLabels: ['Terrible', 'Low', 'Normal', 'High', 'Amazing'],
+    demandRoliRank: (rank, of, days) => `Mit Neuronal um bis zu einen halben Punkt verfeinert: #${rank} von ${of} in ${days} Tagen getradeten Items.`,
+    demandAverage: 'Durchschnittliche Demand dieser Seite, gewichtet nach der Value jedes Items: Rolimon’s-Demand, wenn das Item eine hat, sonst Neuronals 30-Tage-Trade-Ranking. Projected- und kleine Items zählen nicht.',
+    demandAverageNone: 'Demand N/A: kein bewertetes Item auf dieser Seite.'
   } : {
     projected: 'Projected: RAP inflated by resales, unreliable figure',
     tipGive: 'Give about, in RAP',
@@ -2089,7 +2179,7 @@
   }
   const clear = () => {
     flexControl?.remove(); globalThis.RoNoteFlex?.close();
-    proofControl?.remove(); autoProofOff();
+    proofControl?.remove(); proofBottom?.remove(); autoProofOff();   // le « Proof » du bas aussi : sinon il survit à l'option coupée
     resetSerials(); serialControl?.remove();
     clearNearbyLines();
     restore(); host?.remove(); host = null; signature = ''; generation++;
@@ -2531,6 +2621,8 @@
     try { observer?.disconnect(); clearInterval(ticker); clearTimeout(timer); clearTimeout(projectedSave); } catch { /* not set up yet */ }
     try { clear(); clearInventories(); } catch { /* not set up yet, or page already gone */ }
     try { closeTip(); clearTimeout(estTimer); } catch { /* not set up yet */ }
+    // Un lot ou un choix en cours retient le panneau (proofHeld) : ses écouteurs en capture avaleraient les clics de la liste.
+    try { closeProofPanel(); document.documentElement.removeAttribute('data-rn-proof'); } catch { /* not set up yet */ }
   }
   function schedule() {
     if (timer || dead) return;

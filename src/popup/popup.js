@@ -419,8 +419,13 @@ function itemTitle(i) {
 
 const itemClasses = (i) => [
   i.unknown ? 'unk' : '', i.isFace ? 'face' : '',
-  i.speculative ? 'spec' : '', i.projected ? 'proj' : '', i.moved ? 'moved' : ''
+  i.speculative ? 'spec' : '', i.projected ? 'proj' : '', i.moved ? 'moved' : '', i.onHold ? 'hold' : ''
 ].filter(Boolean).join(' ');
+
+// Un objet en hold, d'un côté ou de l'autre : Roblox refuse l'acceptation, le bouton se grise.
+const heldIn = (a) => !!a && [...(a.give?.items || []), ...(a.get?.items || [])].some(i => i.onHold);
+// La même horloge que l'éditeur de trade (counter.js).
+const holdMark = () => `<i class="ctr-hold" title="${escapeHtml(t('En hold : pas échangeable pour le moment'))}">${ic('clock')}</i>`;
 
 const itemIcon = (i) => (i.isFace ? 'face' : i.unknown ? 'help' : 'box');
 
@@ -458,7 +463,7 @@ const partnerName = (c) => escapeHtml(c.partner?.displayName || c.partner?.name 
 const partnerHandle = (c) => (c.partner?.name && c.partner.name !== c.partner.displayName
   ? ` <span class="s">@${escapeHtml(c.partner.name)}</span>` : '');
 const avatarHtml = (c) => (c.headshot
-  ? `<img class="av" src="${escapeHtml(c.headshot)}" alt="" data-icon="">`
+  ? `<img class="av" src="${escapeHtml(c.headshot)}" alt="" data-icon="" loading="lazy" decoding="async">`
   : '<div class="av ph"></div>');
 /** L'avatar ouvre la fiche du joueur ; sans identifiant connu, il reste une image. */
 const avatarBtn = (c, ring) => (Number(c.partner?.id)
@@ -490,11 +495,11 @@ function tilesHtml(side) {
     const title = escapeHtml(itemTitle(i));
     const ti = tiKey(i);
     const tile = i.thumb
-      ? `<img class="tc-tile ${cls}" src="${escapeHtml(i.thumb)}" alt="" title="${title}" data-icon="${itemIcon(i)}"${ti ? ` data-ti="${ti}"` : ''} decoding="async">`
+      ? `<img class="tc-tile ${cls}" src="${escapeHtml(i.thumb)}" alt="" title="${title}" data-icon="${itemIcon(i)}"${ti ? ` data-ti="${ti}"` : ''} loading="lazy" decoding="async">`
       : `<div class="tc-tile ph ${cls}" title="${title}"${ti ? ` data-ti="${ti}"` : ''}>${ic(itemIcon(i))}</div>`;
     const marks = marksHtml(i);
-    return i.projected || marks
-      ? `<span class="tc-tw">${tile}${i.projected ? projBadge() : ''}${marks ? `<span class="tc-mk">${marks}</span>` : ''}</span>`
+    return i.projected || marks || i.onHold
+      ? `<span class="tc-tw">${tile}${i.projected ? projBadge() : ''}${marks ? `<span class="tc-mk">${marks}</span>` : ''}${i.onHold ? holdMark() : ''}</span>`
       : tile;
   }).join('');
   const rest = side.items.slice(cut);
@@ -627,9 +632,10 @@ function cardHtml(c, { outbound = false, enter = false } = {}) {
     : '';
   // Un trade reçu s'accepte d'ici (deux clics) ; la contre-offre s'ouvre sur Roblox.
   const incoming = actionable && !outbound;
+  const held = heldIn(a);
   const ok = incoming
-    ? `<button class="tc-btn ok${armed === 'ok' ? ' armed' : ''}" data-act="ok" data-trade="${c.tradeId}" data-kind="inbound" data-armed="${armed === 'ok' ? 1 : 0}"
-         title="${escapeHtml(t('Accepter ce trade'))}">${armed === 'ok' ? t('Accepter ?') : ic('check')}</button>`
+    ? `<button class="tc-btn ok${armed === 'ok' ? ' armed' : ''}" data-act="ok" data-trade="${c.tradeId}" data-kind="inbound" data-armed="${armed === 'ok' ? 1 : 0}"${held ? ' disabled' : ''}
+         title="${escapeHtml(held ? t('Un objet est en hold : Roblox refuserait le trade.') : t('Accepter ce trade'))}">${armed === 'ok' ? t('Accepter ?') : ic('check')}</button>`
     : '';
   const ctr = incoming
     ? `<button class="tc-btn ctr" data-ctr="${c.tradeId}" title="${escapeHtml(t('Contre-offre'))}">${ic('counter')}</button>`
@@ -845,7 +851,7 @@ function zoomTile(i) {
   return `<a class="z-tile" href="${escapeHtml(itemUrl(i))}" target="_blank" rel="noreferrer" title="${escapeHtml([itemTitle(i), itemTags(i), i.ru ? `RoUtility ${fmtNum(i.ru)}` : ''].filter(Boolean).join(' · '))}"${ti ? ` data-ti="${ti}"` : ''}>
     ${i.thumb ? `<img src="${escapeHtml(i.thumb)}" alt="" loading="lazy">` : `<span class="ph">${ic(itemIcon(i))}</span>`}
     ${i.serial ? `<i class="ctr-serial">#${escapeHtml(String(i.serial))}</i>` : ''}
-    ${marksHtml(i) ? `<i class="z-marks">${marksHtml(i)}</i>` : ''}
+    ${marksHtml(i) ? `<i class="z-marks">${marksHtml(i)}</i>` : ''}${i.onHold ? holdMark() : ''}
     <span class="z-tile-n">${i.projected ? projBadge() : ''}${escapeHtml(i.acronym || i.name || '?')}</span>
     ${val}<small>${i.unknown ? t('sans cote') : `RAP ${fmtNum(i.rap)}`}</small>
   </a>`;
@@ -880,6 +886,7 @@ function zoomHtml(c, kind) {
   const canDecline = !!a && (kind === 'outbound' || kind === 'inbound')
     && (!c.status || c.status === 'Open' || c.status === 'Unknown');
   const declineLabel = outbound ? 'Annuler le trade' : 'Refuser le trade';
+  const held = canDecline && !outbound && heldIn(a);
 
   return `<div class="zoom-card w-sheet" role="dialog" aria-modal="true">
     <header class="z-head">
@@ -903,12 +910,12 @@ function zoomHtml(c, kind) {
       ${a ? zoomSideHtml(t('Vous donnez'), a.give, a, false) : ''}
       ${a ? flagsHtml(a) : ''}
     </div>
-    <div class="z-msg" hidden></div>
+    ${held ? `<div class="z-msg err">${escapeHtml(t('Un objet est en hold : Roblox refuserait le trade.'))}</div>` : '<div class="z-msg" hidden></div>'}
     <footer class="z-foot">
       <button class="z-open">${t('Ouvrir sur Roblox')} ${ic('external')}</button>
       ${canDecline && !outbound ? `<button class="z-counter">${ic('counter')} ${t('Contre-offre')}</button>` : ''}
       ${canDecline ? `<button class="z-decline" data-kind="${kind}">${t(declineLabel)}</button>` : ''}
-      ${canDecline && !outbound ? `<button class="z-accept">${ic('check')} ${t('Accepter')}</button>` : ''}
+      ${canDecline && !outbound ? `<button class="z-accept"${held ? ' disabled' : ''}>${ic('check')} ${t('Accepter')}</button>` : ''}
     </footer>
   </div>`;
 }
@@ -974,7 +981,7 @@ async function sendDecline(tradeId, kind) {
     type: 'ronote:decline', tradeId, kind: card?.kind || kind,
     partner: card?.partner?.displayName || card?.partner?.name || '',
     partnerId: card?.partner?.id || null
-  });
+  }).catch((e) => ({ error: String(e?.message || e) }));   // worker injoignable : l'erreur s'affiche, le bouton revient
   if (res?.ok) {
     forgetTrade(tradeId);
     if (res.state) data.state = res.state;
@@ -994,7 +1001,7 @@ async function sendAccept(tradeId) {
     type: 'ronote:accept', tradeId,
     partner: card?.partner?.displayName || card?.partner?.name || '',
     partnerId: card?.partner?.id || null
-  });
+  }).catch((e) => ({ error: String(e?.message || e) }));   // sinon le bouton restait sur « Acceptation… »
   if (res?.twoStep?.key) res = await askTwoStepCode(res.twoStep);
   if (res?.ok) {
     forgetTrade(tradeId);
@@ -1963,10 +1970,22 @@ function dayLabel(at) {
   const days = Math.round((startOf(new Date()) - startOf(new Date(at))) / 864e5);
   if (days === 0) return t("Aujourd'hui");
   if (days === 1) return t('Hier');
-  return new Date(at).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
+  return fmtAt(jrFormats().day, at);
 }
 
-const clock = (at) => new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+// toLocale*String recrée un formateur à chaque ligne du journal : deux gardés, refaits si la langue change.
+let jrFmt = null;
+function jrFormats() {
+  if (jrFmt?.loc !== locale()) {
+    jrFmt = { loc: locale(),
+      day: new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }),
+      time: new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit' }) };
+  }
+  return jrFmt;
+}
+// Une date illisible donnait « Invalid Date » ; format() jetterait : on rend vide.
+const fmtAt = (f, at) => { const d = new Date(at); return Number.isNaN(d.getTime()) ? '' : f.format(d); };
+const clock = (at) => fmtAt(jrFormats().time, at);
 
 function journalRow(h) {
   const info = KIND_INFO[h.kind] || { label: '', tone: 'even' };
@@ -2312,7 +2331,11 @@ function toggleAnon() {
   applyAnon();
   if (data.state) renderHeader();
   lastListSig = ''; walletSig = '';
-  if (!zoomed && !document.getElementById('zoom')) renderList();
+  // Mes items et Trade ads ne se redessinent qu'en arrivant sur l'onglet : on les y fait « rentrer ».
+  if (!zoomed && !document.getElementById('zoom')) {
+    if (tab === 'myitems' || tab === 'tradeads') delete listEl.dataset.tab;
+    renderList();
+  }
 }
 
 function saveWallet() {
@@ -2956,7 +2979,7 @@ function renderList() {
   // Le Deal Sniper : relu en arrivant, puis chaque minute tant que l'onglet est affiché (deals.js).
   if (tab === 'deals') { lastListSig = ''; if (entering) renderDeals(listEl, () => B.runtime.openOptionsPage()); return; }
   // Mes items : le best price de mon inventaire (Insider/Elite), relu en arrivant sur l'onglet (myitems.js).
-  if (tab === 'myitems') { lastListSig = ''; if (entering) renderMyItems(listEl, data.report); return; }
+  if (tab === 'myitems') { lastListSig = ''; if (entering) renderMyItems(listEl, data.report, hideAmounts()); return; }
   // La watchlist : sans serveur, prix lus sur Roblox par le worker (watchlist.js).
   if (tab === 'watch') { lastListSig = ''; if (entering) renderWatchlist(listEl); return; }
   // Les Deals de Rolimon's, sans serveur : relus en direct tant que la vue est ouverte (roli-deals.js).
@@ -2964,7 +2987,7 @@ function renderList() {
   // Value changes : les révisions de Rolimon's ou de RoUtility relevées par le worker (vchanges.js).
   if (tab === 'vchanges') { lastListSig = ''; if (entering) renderValueChanges(listEl, () => B.runtime.openOptionsPage()); return; }
   // L'auto-post de trade ads (tradeads.js) : relu en arrivant sur l'onglet seulement.
-  if (tab === 'tradeads') { lastListSig = ''; if (entering) tradeAdsMod().then(({ renderTradeAds }) => { if (tab === 'tradeads') renderTradeAds(listEl, data.report); }); return; }
+  if (tab === 'tradeads') { lastListSig = ''; if (entering) tradeAdsMod().then(({ renderTradeAds }) => { if (tab === 'tradeads') renderTradeAds(listEl, data.report, hideAmounts()); }); return; }
   if (tab === 'home') {
     const sig = homeSignature();
     if (!entering && sig === lastListSig) return;

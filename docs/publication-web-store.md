@@ -26,7 +26,8 @@ Retour au [README](../README.md).
 > **Le nom et le résumé ne se saisissent pas.** La console les affiche en
 > « Titre issu du package » / « Résumé issu du package » : ils viennent du
 > manifeste, via `_locales/`. Un navigateur en français verra
-> « RoNote : alertes et values de trades pour Roblox », tous les autres
+> « RoNote : alertes et values de trades pour Roblox », un navigateur en allemand
+> « RoNote: Trade-Alerts & Values für Roblox » (depuis la 2.19.0), tous les autres
 > « RoNote: Trade Alerts & Values for Roblox » (depuis la 2.17.0). Rien à faire ici.
 
 **Detailed description**

@@ -6,8 +6,8 @@ let n = 0;
 const check = (name, fn) => { fn(); n++; console.log('  ✓ ' + name); };
 console.log('Proof de plusieurs trades');
 
-const t1 = { labels: [['Dominus Empyreus (DE)'], ['Valkyrie Helm (VH)', '500 Robux']], values: [100000, 90000], sender: 'bob', receiver: 'wars_choing', date: '11/14/2026' };
-const t2 = { labels: [['Dominus Empyreus (DE)', 'Sparkle Time Fedora (STF)'], ['Clockwork Headphones']], values: [50000, 72000], sender: 'alice', receiver: 'wars_choing', date: '11/12/2026' };
+const t1 = { labels: [['Dominus Empyreus (DE)'], ['Valkyrie Helm (VH)', '500 Robux']], values: [100000, 90000], sender: 'bob', receiver: 'DemoTrader', date: '11/14/2026' };
+const t2 = { labels: [['Dominus Empyreus (DE)', 'Sparkle Time Fedora (STF)'], ['Clockwork Headphones']], values: [50000, 72000], sender: 'alice', receiver: 'DemoTrader', date: '11/12/2026' };
 
 check('un même objet compté, les Robux additionnés', () => {
   assert.deepEqual(groupLabels(['A', 'B', 'A', '100 Robux', '50 Robux']), ['A x2', 'B', '150 Robux']);
@@ -25,7 +25,7 @@ check('un trade sans value : pas de ligne Values', () => {
 check('Sender / Receiver sans doublon', () => {
   const f = mergeProof([t1, t2]);
   assert.equal(f.sender, 'bob, alice');
-  assert.equal(f.receiver, 'wars_choing');
+  assert.equal(f.receiver, 'DemoTrader');
 });
 check('Date : la première et la dernière, dans l\'ordre', () => {
   assert.equal(mergeProof([t1, t2]).date, '11/12/2026 - 11/14/2026');

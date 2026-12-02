@@ -3,7 +3,7 @@
 **English** · *[Français](README.fr.md)*
 
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.18.13-brightgreen.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.19.0-brightgreen.svg)](CHANGELOG.md)
 [![Tests](https://github.com/cpu-alt/RoNote/actions/workflows/tests.yml/badge.svg)](https://github.com/cpu-alt/RoNote/actions/workflows/tests.yml)
 
 A browser extension (Chrome / Edge / Brave / Opera / Firefox) that tells you on your
@@ -69,7 +69,7 @@ And the number that matters, everywhere, is the **value**, not the RAP.
   badge and background in one click. Export your theme to a file and share it.
 - **Appearance settings**: colours, style, size and format for the banner, the list
   column and the *projected* badge, with a live preview
-- **English and French**, detected automatically
+- **English, French and German**, detected automatically
 
 **Accept** an inbound trade from the popup in two deliberate clicks (accepting
 moves items and cannot be undone). **Counter** right in the popup: both

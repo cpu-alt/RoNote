@@ -34,7 +34,7 @@
     return false;
   };
   const fr = (document.documentElement.lang || navigator.language || '').toLowerCase().startsWith('fr');
-  const L = (f, e) => fr ? f : e;
+  const L = (f, e, d) => fr ? f : globalThis.RoNoteDE?.(e, d) ?? e;   // d : l'allemand d'une phrase à variables
   const compact = new Intl.NumberFormat(fr ? 'fr-FR' : 'en-US', { notation: 'compact', maximumFractionDigits: 1 });
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const PATH = /^(?:\/[a-z]{2}(?:[-_][a-z]{2})?)?\/users\/(\d+)\/trade\/?$/i;
@@ -93,7 +93,9 @@
   try {
     B.storage?.local?.get('settings').then(got => apply(got?.settings)).catch(() => {});
     B.storage?.onChanged?.addListener((ch, area) => {
-      if (area === 'local' && ch.settings && alive()) apply(ch.settings.newValue);
+      if (area !== 'local' || !alive()) return;
+      if (ch.settings) apply(ch.settings.newValue);
+      if (ch.prepTrade) prepWant = ch.prepTrade.newValue || null;   // « Préparer le trade » vers un onglet déjà ouvert
     });
   } catch { /* contexte invalide */ }
 
@@ -112,7 +114,8 @@
   }
   // Le panier tel qu'il est au clic : après la réponse de Roblox, la page peut déjà l'avoir vidé.
   document.addEventListener('click', (e) => {
-    if (!enabled || !e.target?.closest?.("button") || !partnerOf(true)) return;
+    // alive() : après une mise à jour, partnerOf() appellerait sendMessage, qui lève tout de suite.
+    if (!enabled || !alive() || !e.target?.closest?.("button") || !partnerOf(true)) return;
     pending = snap() || pending;
   }, true);
 
@@ -156,6 +159,10 @@
     .t .q{position:absolute;right:1px;top:1px;z-index:1;min-width:12px;height:12px;padding:0 3px;border-radius:6px;display:none;
       align-items:center;justify-content:center;font:700 8.5px/1 Arial,sans-serif;color:#fff;background:#2f9e6a;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
     .t.in .q{display:flex}
+    .t.hold{cursor:not-allowed;opacity:.38;filter:grayscale(1)}
+    .t.hold:hover,.t.hold:focus-visible{opacity:.55;transform:none;box-shadow:inset 0 0 0 1px rgba(245,165,36,.6)}
+    .t.hold::after{content:"";opacity:1;background:none}
+    .t .hd{position:absolute;inset:auto 0 0;z-index:1;font:700 7.5px/11px Arial,sans-serif;letter-spacing:.04em;text-align:center;color:#1a1200;background:#f5a524}
     .t .pj{position:absolute;left:2px;top:2px;z-index:1;width:12px;height:12px;border-radius:3px;display:flex;align-items:center;justify-content:center;
       background:var(--pj);box-shadow:0 0 0 1px rgba(0,0,0,.35)}
     .t .pj svg{width:9px;height:9px}
@@ -167,6 +174,7 @@
     .keys{opacity:.45;font-size:10.5px;white-space:nowrap}
     @media(prefers-reduced-motion:reduce){.t,.t::after,.lbl{transition:none}}`;
   const LABEL = L('Récents', 'Recent');
+  const HOLD = L('En hold : pas échangeable pour le moment', 'On hold: not tradable yet');
   // Le triangle du badge Projected (projected-badge.js), en miniature.
   const TRI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 1.6 21h20.8L12 2.8z" fill="none" stroke="#1a1200" stroke-width="3" stroke-linejoin="round"/><path d="M12 9.6v5" stroke="#1a1200" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="18" r="1.6" fill="#1a1200"/></svg>';
 
@@ -180,17 +188,17 @@
     }
     const items = (data.items || []).slice(0, SHOWN);
     if (!items.length) return `<span class="muted">${L('Tes objets apparaîtront ici après ton prochain envoi.', 'Your items will show up here after your next send.')}</span>`;
-    return `<div class="row">${items.map((i, k) => `<button class="t${i.withThem ? ' them' : ''}" type="button" data-k="${k}"
-      aria-label="${esc(i.name)} · ${esc(compact.format(i.value || 0))}${i.projected ? ' · Projected' : ''}">${i.thumb && /^https:\/\//.test(i.thumb)
+    return `<div class="row">${items.map((i, k) => `<button class="t${i.withThem ? ' them' : ''}${i.hold ? ' hold' : ''}" type="button" data-k="${k}"
+      ${i.hold ? 'aria-disabled="true" ' : ''}aria-label="${esc(i.name)} · ${esc(compact.format(i.value || 0))}${i.projected ? ' · Projected' : ''}${i.hold ? ' · ' + esc(HOLD) : ''}">${i.thumb && /^https:\/\//.test(i.thumb)
         ? `<img src="${esc(i.thumb)}" alt="" loading="lazy" decoding="async">`
         : `<span class="ph">${esc((i.acronym || i.name || '?').slice(0, 4))}</span>`}${i.projected ? `<span class="pj">${TRI}</span>` : ''}${
-        i.rare ? '<span class="rr">💎</span>' : ''}${i.n > 1 ? `<span class="n">${i.n}</span>` : ''}<span class="q"></span></button>`).join('')}</div>
+        i.rare ? '<span class="rr">💎</span>' : ''}${i.hold ? '<span class="hd">HOLD</span>' : i.n > 1 ? `<span class="n">${i.n}</span>` : ''}<span class="q"></span></button>`).join('')}</div>
       <span class="tip" hidden></span>`;
   }
 
   function draw() {
     if (!shadow) return;
-    const sig = JSON.stringify([data && (data.locked || data.error || (data.items || []).slice(0, SHOWN).map(i => i.name + i.n + (i.thumb || '')))]);
+    const sig = JSON.stringify([data && (data.locked || data.error || (data.items || []).slice(0, SHOWN).map(i => i.name + i.n + (i.thumb || '') + (i.hold ? 'h' : '')))]);
     if (shadow._sig === sig) return;
     shadow._sig = sig;
     const inner = content();
@@ -206,7 +214,7 @@
       const show = () => { if (!tip) return; tip.hidden = false; const q = inOffer.get(it.name) || 0;
         tip.innerHTML = `<b>${esc(it.name)}</b> · ${esc(compact.format(it.value || 0))}${
         it.projected ? ' · <span class="p">Projected</span>' : ''}${q ? ` · ${q} ${esc(L('dans ton offre', 'in your offer'))}` : ''}
-        <span class="keys">· ${esc(L('clic +1 · clic droit −1', 'click +1 · right-click −1'))}</span>`; };
+        ${it.hold ? `· <span class="p">${esc(HOLD)}</span>` : `<span class="keys">· ${esc(L('clic +1 · clic droit −1', 'click +1 · right-click −1'))}</span>`}`; };
       b._show = show;
       const hide = () => { if (tip) tip.hidden = true; };
       b.addEventListener('mouseenter', show); b.addEventListener('focus', show);
@@ -228,11 +236,15 @@
   // « Your Offer » et « Your Request » portent la même classe (relevé le 18 nov.) : la première est mon offre.
   const myOffer = () => document.querySelector('.trade-request-window-offer');
   const offerCount = () => myOffer()?.querySelectorAll('.trade-request-item .thumbnail-2d-container').length || 0;
-  function cardFor(panel, it) {
+  // La carte de `it` : par son lien quand on a l'id, par le nom seulement sans (« Ice Valkyrie Helm » contient « Valkyrie Helm »).
+  function matcher(it) {
     const re = it.bundleId ? new RegExp(`/bundles/${it.bundleId}(?:/|$)`) : it.assetId ? new RegExp(`/catalog/${it.assetId}(?:/|$)`) : null;
-    const cards = [...panel.querySelectorAll('.trade-inventory-card')].filter(c => !c.classList.contains('is-unavailable'));
-    return cards.find(c => re && [...c.querySelectorAll('a[href]')].some(a => re.test(a.getAttribute('href'))))
-      || cards.find(c => it.name && (c.textContent || '').includes(it.name)) || null;
+    return re ? (c) => [...c.querySelectorAll('a[href]')].some(a => re.test(a.getAttribute('href')))
+      : (c) => !!it.name && (c.textContent || '').includes(it.name);
+  }
+  function cardFor(panel, it) {
+    const is = matcher(it);
+    return [...panel.querySelectorAll('.trade-inventory-card')].find(c => !c.classList.contains('is-unavailable') && is(c)) || null;
   }
   const press = (card) => {
     const o = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
@@ -261,7 +273,7 @@
     if (!it.name) return 'missing';
     const st = await search(panel, it.name);
     if (!st) return 'missing';
-    const shown = () => [...panel.querySelectorAll('.trade-inventory-card')].some(c => (c.textContent || '').includes(it.name));
+    const shown = () => [...panel.querySelectorAll('.trade-inventory-card')].some(matcher(it));
     const settle = st.changed ? 13 : 1;
     for (let k = 0; k < 40 && !card; k++) { await wait(60); card = cardFor(panel, it); if (!card && k >= settle && shown()) break; }
     const res = card ? ((await addCard(card)) ? 'ok' : 'missing') : inMine > 0 ? 'all' : onHold(panel, it) ? 'hold' : 'missing';
@@ -296,8 +308,8 @@
     }, 1500);
   }
   // Une copie en hold porte la même classe qu'une copie déjà mise dans l'offre ; seul le texte « Holding » les distingue.
-  const onHold = (panel, it) => [...panel.querySelectorAll('.trade-inventory-card.is-unavailable')]
-    .some(c => (c.textContent || '').includes(it.name) && /holding|en attente/i.test(c.textContent || ''));
+  const onHold = (panel, it) => { const is = matcher(it); return [...panel.querySelectorAll('.trade-inventory-card.is-unavailable')]
+    .some(c => is(c) && /holding|en attente/i.test(c.textContent || '')); };
 
   // Ce qui est déjà dans « Your Offer » : les boutons « Remove <nom> » de Roblox le disent, un par copie.
   // Un observateur sur la seule offre (pas sur la page) remet les compteurs à jour quand elle change.
@@ -345,12 +357,14 @@
     say('ok', L('Retiré', 'Removed'));
   }
   async function addOne(tile, it) {
+    // Tous mes exemplaires sont en hold (inventaire lu par le worker) : Roblox refuserait, on n'essaie même pas.
+    if (it.hold) { flash(tile, 'miss'); say('miss', HOLD); return; }
     const panel = myPanel();
     const why = panel ? await addFrom(panel, it, inOffer.get(it.name) || 0) : 'missing';
     const ok = why === 'ok';
     flash(tile, ok ? 'ok' : 'miss');
     const q = removeButtons().filter(x => nameOfRemove(x) === it.name).length;
-    say(ok ? 'ok' : 'miss', ok ? (q > 1 ? L(`Ajouté · ${q} dans l'offre`, `Added · ${q} in offer`) : L('Ajouté', 'Added'))
+    say(ok ? 'ok' : 'miss', ok ? (q > 1 ? L(`Ajouté · ${q} dans l'offre`, `Added · ${q} in offer`, `Hinzugefügt · ${q} im Angebot`) : L('Ajouté', 'Added'))
       : why === 'all' ? L('Toutes tes copies sont déjà dans l’offre', 'All your copies are already in the offer')
         : why === 'hold' ? L('En attente (hold)', 'On hold') : L('Plus dans ton inventaire', 'Not in your inventory'));
   }
@@ -408,27 +422,34 @@
    * dans les 3 minutes, on l'ajoute : mes objets depuis mon inventaire, les siens depuis le sien. Une
    * seule fois (la demande est effacée avant de commencer). Indépendant de l'option « Envoi rapide ».
    */
-  let prepping = false;
+  let prepping = false, prepWant = null, prepUrl = '';
   async function prep(pid) {
     if (prepping || !pid) return;
-    let got = null;
-    try { got = await B.storage.local.get('prepTrade'); } catch { return; }
-    const want = got?.prepTrade;
+    // Une lecture par arrivée sur la page (pas toutes les 1,2 s) ; ensuite storage.onChanged tient prepWant à jour.
+    if (prepUrl !== location.href) {
+      prepUrl = location.href;
+      try { prepWant = (await B.storage.local.get('prepTrade'))?.prepTrade || null; } catch { return; }
+    }
+    const want = prepWant;
     if (!want || Number(want.uid) !== pid || Date.now() - (want.at || 0) > 180e3) return;
     const panels = document.querySelectorAll('.trade-inventory-panel');
     if (panels.length < 2) return;                       // la page n'est pas encore prête : au tour suivant
     prepping = true;
+    prepWant = null;
     try { await B.storage.local.remove('prepTrade'); } catch { /* ignore */ }
     const conv = (i) => ({ assetId: Number(i.assetId ?? i.id) || 0, bundleId: Number(i.bundleId) || 0, name: i.name || '' });
-    let done = 0, total = 0;
+    // cardFor() ne prend que des cartes disponibles : un item en hold n'est jamais ajouté, seulement compté.
+    let done = 0, total = 0, held = 0;
     for (const [panel, list] of [[panels[0], want.mine || []], [panels[1], want.theirs || []]]) {
       for (const raw of list.slice(0, 8)) {
         total++;
-        if ((await addFrom(panel, conv(raw))) === 'ok') done++;
+        const res = await addFrom(panel, conv(raw));
+        if (res === 'ok') done++; else if (res === 'hold') held++;
       }
     }
-    toast(done === total ? L(`Trade préparé : ${done} item${done > 1 ? 's' : ''} ajouté${done > 1 ? 's' : ''}`, `Trade ready: ${done} item${done > 1 ? 's' : ''} added`)
-      : L(`Trade préparé : ${done}/${total} items (les autres ne sont pas dans l'inventaire)`, `Trade ready: ${done}/${total} items (the others aren't in the inventory)`), done === total);
+    toast(done === total ? L(`Trade préparé : ${done} item${done > 1 ? 's' : ''} ajouté${done > 1 ? 's' : ''}`, `Trade ready: ${done} item${done > 1 ? 's' : ''} added`, `Trade bereit: ${done} Item${done > 1 ? 's' : ''} hinzugefügt`)
+      : held ? L(`Trade préparé : ${done}/${total} items (${held} en hold, pas échangeable${held > 1 ? 's' : ''} pour le moment)`, `Trade ready: ${done}/${total} items (${held} on hold, not tradable yet)`, `Trade bereit: ${done}/${total} Items (${held} im Hold, noch nicht tradebar)`)
+        : L(`Trade préparé : ${done}/${total} items (les autres ne sont pas dans l'inventaire)`, `Trade ready: ${done}/${total} items (the others aren't in the inventory)`, `Trade bereit: ${done}/${total} Items (die anderen sind nicht im Inventar)`), done === total);
     prepping = false;
   }
   function toast(text, ok) {
@@ -445,7 +466,7 @@
   let lastUrl = '';
   function tick() {
     if (!alive()) return;
-    if (!prepping && PATH.test(location.pathname)) prep(partnerOf());
+    if (!prepping && !document.hidden && PATH.test(location.pathname)) prep(partnerOf());
     if (!enabled) return;
     const pid = partnerOf();
     if (!pid || !composing()) { if (host?.isConnected) host.remove(); lastUrl = location.href; return; }

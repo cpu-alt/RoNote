@@ -25,8 +25,10 @@
  * ==========================================================================
  */
 
-export const LANGS = { fr: 'Français', en: 'English' };
-const LOCALES = { fr: 'fr-FR', en: 'en-US' };
+import { DE } from './i18n-de.js';
+
+export const LANGS = { fr: 'Français', en: 'English', de: 'Deutsch' };
+const LOCALES = { fr: 'fr-FR', en: 'en-US', de: 'de-DE' };
 
 /* ------------------------------ dictionnaire ---------------------------- */
 
@@ -46,56 +48,6 @@ const EN = {
   "{n} objets cotés par Rolimon's. La table des values est relue toutes les 5 min : c'est l'heure du dernier relevé.": "{n} items valued by Rolimon's. The values table is reloaded every 5 min: this is when it was last read.",
   'Jeux rapides': 'Quick join',
   'Outils': 'Tools',
-  'Équilibré': 'Balanced',
-  'Suggérer': 'Suggest',
-  'Autre': 'Next',
-  'Configuration de suggestion': 'Suggestion setup',
-  "Aucune combinaison ne tient dans cette configuration : élargis la fourchette de gain ou le nombre d'objets.": 'No combination fits this setup: widen the gain range or the number of items.',
-  'Suggestion : vérifie-la, puis envoie (ou « Autre »).': 'Suggestion: check it, then send (or “Next”).',
-  'Suggestions de trade': 'Trade suggestions',
-  "Dans l'éditeur de trade, « Suggérer » compose un trade à partir des deux inventaires selon la configuration choisie. Rien ne part sans ta confirmation.": 'In the trade editor, “Suggest” builds a trade from both inventories using the chosen setup. Nothing is sent without your confirmation.',
-  "Le gain se compte en % de ce que tu donnes, sur la base de valeur choisie dans Valeurs. Les objets en hold et sans cote ne sont jamais proposés. Ce qui est déjà posé d'un seul côté (un deal, par exemple) reste en place.": 'Gain is counted in % of what you give, on the value basis chosen in Values. Items on hold or without a value are never suggested. Whatever is already placed on one side only (a deal, for example) stays.',
-  'Gain maximum': 'Maximum gain',
-  'Peu importe': 'Any',
-  'Upgrade (moins d’objets reçus)': 'Upgrade (fewer items received)',
-  'Downgrade (plus d’objets reçus)': 'Downgrade (more items received)',
-  'Objets donnés (max)': 'Items given (max)',
-  'Objets reçus (max)': 'Items received (max)',
-  'Value minimum par objet': 'Minimum value per item',
-  'Accepter les projected': 'Allow projected items',
-  'd’office': 'built-in',
-  'Nouvelle configuration': 'New setup',
-  'Ma config': 'My setup',
-  'Écouler un projected': 'Offload a projected',
-  'Écouler mes projecteds': 'Offload my projecteds',
-  'Configuration de trade': 'Trade setup',
-  'Perte minimum': 'Minimum loss',
-  'Perte maximum': 'Maximum loss',
-  'Accepter des projected en retour': 'Accept projected items in return',
-  'Lecture de ton inventaire…': 'Reading your inventory…',
-  'Ton inventaire n’est pas encore relevé : active « Suivre mon portefeuille » dans Valeurs.': 'Your inventory hasn’t been read yet: turn on “Track my portfolio” in Values.',
-  'Aucun projected dans ton inventaire.': 'No projected item in your inventory.',
-  'plus dans ton inventaire': 'no longer in your inventory',
-  'réel': 'real',
-  'ton prix': 'your price',
-  'estimation': 'estimate',
-  "value Rolimon's": "Rolimon's value",
-  'prix réel inconnu : fixe-le': 'real price unknown: set it',
-  'prix': 'price',
-  'Ton prix réel pour {name}': 'Your real price for {name}',
-  'Coche les projecteds à écouler (aucun coché : tous). Laisse le prix vide pour l’estimation, ou fixe le tien.': 'Tick the projecteds to offload (none ticked: all). Leave the price empty for the estimate, or set your own.',
-  'L’estimation du prix réel (Neuronal) est réservée à Elite ; sinon, une vraie value Rolimon’s ou ton prix.': 'The real-price estimate (Neuronal) is Elite only; otherwise a real Rolimon’s value or your price.',
-  'perte {a}–{b} %': 'loss {a}–{b}%',
-  'Dupliquer': 'Duplicate',
-  'Modifier cette configuration': 'Edit this setup',
-  'Toutes les configurations dans les réglages': 'All setups in settings',
-  'Dupliquer pour la modifier': 'Duplicate to edit it',
-  '(copie)': '(copy)',
-  'Compté à son prix réel, pas à son RAP gonflé': 'Counted at its real price, not its inflated RAP',
-  'Aucun de tes projecteds choisis n’est dans ton inventaire échangeable (absent ou en hold).': 'None of your chosen projecteds is in your tradable inventory (missing or on hold).',
-  'Aucun échange ne tient dans ta marge de perte avec cet inventaire (ou tes projecteds sont en hold).': 'No trade fits your loss range with this inventory.',
-  'Prix réel inconnu pour {names} : fixe-le dans Réglages › Suggestions de trade.': 'Real price unknown for {names}: set it in Settings › Trade suggestions.',
-  'Écoule {name} au prix réel ~{price} : tu perds {loss} %. Vérifie, puis envoie (ou « Autre »).': 'Offloads {name} at its real price ~{price}: you lose {loss}%. Check it, then send (or “Next”).',
   'Value changes': 'Value changes',
   'Trade ads': 'Trade ads',
   'Source': 'Source',
@@ -456,7 +408,10 @@ const EN = {
   "Affichage": "Display",
   "Compte": "Account",
   "Envoyer des trades": "Sending trades",
-  "Sur roblox.com": "On roblox.com",
+  "Sur Roblox et Rolimon's": "On Roblox and Rolimon's",
+  "Roblox et Rolimon's": "Roblox and Rolimon's",
+  "Ce que RoNote ajoute aux pages de Roblox et de Rolimon's. Chaque ajout se coupe ici, page par page.": "What RoNote adds to Roblox and Rolimon's pages. Each addition can be turned off here, page by page.",
+  'Voir les {n} versions plus anciennes': 'Show {n} older versions',
   "Neuronal et Premium": "Neuronal and Premium",
   "Sur rolimons.com": "On rolimons.com",
   "L'essentiel : surveillance, langue, cadence et synchronisation entre tes appareils.": "The essentials: monitoring, language, pace and sync between your devices.",
@@ -466,7 +421,6 @@ const EN = {
   "Les trades reçus qui ne méritent pas d’alerte. Ils restent visibles dans le popup.": "Received trades that don't deserve an alert. They stay visible in the popup.",
   "Composer, contrer et envoyer : l'éditeur de RoNote et ce qu'il retient de tes envois.": "Compose, counter and send: RoNote's editor and what it remembers of your sent trades.",
   "D'où viennent les cotes et comment les trades sont comptés.": "Where values come from and how trades are counted.",
-  "Ce que RoNote ajoute aux pages de Roblox. Chaque ajout se coupe ici, page par page.": "What RoNote adds to Roblox pages. Each addition can be turned off here, page by page.",
   "Le style du popup, de cette page, et ton thème.": "The style of the popup, of this page, and your theme.",
   "Le réseau Neuronal (neuronal.live) et les fonctions RoNote premium. Rien ne part sans ton accord.": "The Neuronal network (neuronal.live) and RoNote premium features. Nothing is sent without your consent.",
   "Exporter, importer, remettre à zéro.": "Export, import, reset.",
@@ -678,6 +632,10 @@ const EN = {
   "Composer le trade dans RoNote": "Build the trade in RoNote",
   "Le bouton Trade (Profils, Deals) ouvre l'éditeur de RoNote : les deux inventaires, l'écart en direct, puis l'envoi en deux clics. Sinon, la page trade de Roblox.": "The Trade button (Profiles, Deals) opens RoNote's editor: both inventories, the live balance, then a two-click send. Otherwise, Roblox's trade page.",
   "contre-offre envoyée depuis RoNote": "counter-offer sent from RoNote",
+  "trade envoyé depuis RoNote": "trade sent from RoNote",
+  'non connecté': 'not signed in',
+  'partenaire inconnu': 'unknown partner',
+  'identifiant de trade invalide': 'invalid trade ID',
   'Jouer un son': 'Play a sound',
   "Un son différent par type d'événement. Le bouton": 'A different sound per event type. The',
   'fait écouter la sonnerie choisie.': 'button previews the chosen tone.',
@@ -993,6 +951,11 @@ const EN = {
   'Chaque mise à jour de RoNote, de la plus récente à la plus ancienne.': 'Every RoNote update, newest first.',
   'En préparation': 'In progress',
   'Version installée': 'Installed version',
+  'Nouveau': 'New',
+  'Un objet est en hold : Roblox refuserait le trade.': 'An item is on hold: Roblox would decline the trade.',
+  "Pas trouvé dans l'inventaire, pas ajouté : {names}.": 'Not found in the inventory, not added: {names}.',
+  'Active « Fiches Neuronal » dans Réglages › Valeurs.': 'Turn on “Neuronal sheets” in Settings › Values.',
+  'En hold, pas ajouté : {names}. Roblox refuserait tout le trade.': 'On hold, not added: {names}. Roblox would reject the whole trade.',
   'Prochaine version': 'Next version',
 
   /* --- réglages, refonte ----------------------------------------------- */
@@ -1796,7 +1759,8 @@ const EN = {
   "La vérification a expiré : recommence.": "Verification expired: try again.",
 };
 
-const DICT = { en: EN };
+// L'allemand (2 déc. 2026) : une phrase pas encore traduite retombe sur l'anglais, pas sur le français.
+const DICT = { en: EN, de: { ...EN, ...DE } };
 
 /* -------------------------------- moteur -------------------------------- */
 

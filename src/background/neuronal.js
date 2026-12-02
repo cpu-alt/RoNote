@@ -34,6 +34,32 @@ const STORE_MAX = 300;
 const pending = new Map();   // 'player:123' -> Promise de la lecture en cours
 let memo = null;             // { 'player:123': { until, value } }, copie de storage.session
 
+/**
+ * LES LIMITES DE NEURONAL SUR /ext/ (09b_garde_web.py, ronote_garde) : 30 requêtes par minute et par IP,
+ * 200 fiches différentes par heure et par IP, 60 par minute et par abonné. Au-delà : 429 avec
+ * Retry-After (10 s, ou 10 min pour les fiches), jamais de bannissement. Sans compteur ici, les
+ * décorations des pages Roblox (projected) pouvaient tout prendre, et l'onglet ouvert ensuite tombait
+ * sur « Trop de demandes ». On compte donc avant d'envoyer : les décorations s'arrêtent à RATE_LOW pour
+ * laisser de la marge à ce que l'utilisateur ouvre, et après un 429 plus rien ne part avant la fin de
+ * la pause annoncée. Compteur en mémoire : un worker réveillé repart de zéro, au pire un refus de plus.
+ */
+const RATE_WIN = 60e3, RATE_MAX = 28, RATE_LOW = 20;
+let rateSent = [], ratePausedUntil = 0;
+/** La requête peut-elle partir ? `low` : une décoration de page, qui cède la place. Exporté pour le test. */
+export function rateBudget(low = false, now = Date.now()) {
+  if (now < ratePausedUntil) return false;
+  rateSent = rateSent.filter(t => now - t < RATE_WIN);
+  if (rateSent.length >= (low ? RATE_LOW : RATE_MAX)) return false;
+  rateSent.push(now);
+  return true;
+}
+/** Neuronal a dit 429 : plus rien jusqu'à la fin de la pause qu'il annonce (une minute s'il ne dit rien). */
+export function ratePause(res, now = Date.now()) {
+  ratePausedUntil = now + Math.min(900, Number(res?.headers?.get?.('retry-after')) || 60) * 1000;
+}
+/** Remise à zéro, pour les tests. */
+export function rateReset() { rateSent = []; ratePausedUntil = 0; }
+
 async function cache() {
   if (memo) return memo;
   const got = await B.storage.session?.get(STORE_KEY).catch(() => null);
@@ -48,6 +74,7 @@ async function cache() {
 const VOLATILE = /^(profiles:|deals\d*$|demand$|bestprices$)/;
 
 async function remember(key, value, ttl) {
+  if (value?.limited) return;   // le compteur (rateBudget) refuse déjà sans réseau pendant la pause : rien à garder
   const m = await cache();
   m[key] = { until: Date.now() + ttl, value };
   if (VOLATILE.test(key)) return;
@@ -74,8 +101,10 @@ async function forget(keys) {
 }
 
 async function fetchOne(kind, id, path = `${kind}/${id}`, retried = false) {
+  // Les projected décorent les pages : priorité basse. Un nouvel essai après 401 est déjà compté.
+  if (!retried && !rateBudget(kind === 'projected')) return { limited: true };
   try {
-    const res = await fetch(NEURONAL.api + path, {
+    const res = await fetch(NEURONAL.api + path, { signal: AbortSignal.timeout(15000),
       // RoNote premium (premium.js) : le jeton de l'abonné, que Neuronal vérifie à chaque appel.
       // La table de demande est la même pour tous : elle part sans jeton.
       headers: { 'X-RoNote': B.runtime.getManifest?.().version || '1', ...(path === 'demand' ? {} : await premiumHeaders()) },
@@ -93,7 +122,7 @@ async function fetchOne(kind, id, path = `${kind}/${id}`, retried = false) {
     }
     // 404 : la route n'est pas encore déployée sur le site ; 503 : elle y est, coupée.
     if (res.status === 404 || res.status === 503) return { unavailable: true };
-    if (res.status === 429) return { limited: true };
+    if (res.status === 429) { ratePause(res); return { limited: true }; }
     if (!res.ok) return { error: 'HTTP ' + res.status };
     return { data: await res.json() };
   } catch (e) {
@@ -109,8 +138,9 @@ export async function neuronalWatch(set = null, retried = false) {
   const granted = await B.permissions?.contains({ origins: NEURONAL.origins }).catch(() => false);
   if (!granted) return { off: true };
   if (!set) return fetchOne('watch', 0, 'watch');
+  if (!retried && !rateBudget()) return { limited: true };
   try {
-    const res = await fetch(NEURONAL.api + 'watch', {
+    const res = await fetch(NEURONAL.api + 'watch', { signal: AbortSignal.timeout(15000),
       method: 'POST', credentials: 'omit',
       headers: { 'Content-Type': 'application/json', 'X-RoNote': B.runtime.getManifest?.().version || '1', ...(await premiumHeaders()) },
       body: JSON.stringify({ items: (set.items || []).slice(0, 20).map(Number).filter(Boolean), side: set.side || 'any' })
@@ -137,8 +167,9 @@ export async function neuronalRoop(text = null, retried = false) {
   const granted = await B.permissions?.contains({ origins: NEURONAL.origins }).catch(() => false);
   if (!granted) return { off: true };
   if (text == null) return fetchOne('roop', 0, 'roop');
+  if (!retried && !rateBudget()) return { limited: true };
   try {
-    const res = await fetch(NEURONAL.api + 'roop', {
+    const res = await fetch(NEURONAL.api + 'roop', { signal: AbortSignal.timeout(15000),
       method: 'POST', credentials: 'omit',
       headers: { 'Content-Type': 'application/json', 'X-RoNote': B.runtime.getManifest?.().version || '1', ...(await premiumHeaders()) },
       body: JSON.stringify({ text: String(text).slice(0, 300) })
@@ -149,7 +180,11 @@ export async function neuronalRoop(text = null, retried = false) {
       return { locked: body.error || 'login', subscribeUrl: body.subscribe_url || '' };
     }
     if (res.status === 404 || res.status === 503) return { unavailable: true };
-    if (res.status === 429) return { [(await res.json().catch(() => ({}))).error === 'busy' ? 'busy' : 'limited']: true };
+    if (res.status === 429) {
+      const busy = (await res.json().catch(() => ({}))).error === 'busy';   // une commande tourne déjà : pas une limite
+      if (!busy) ratePause(res);
+      return { [busy ? 'busy' : 'limited']: true };
+    }
     if (!res.ok) return { error: 'HTTP ' + res.status };
     return { data: await res.json() };
   } catch (e) {
@@ -290,7 +325,8 @@ export async function neuronalProjected(ids, now = Date.now()) {
   }
   if (todo.length) {
     const r = await fetchOne('projected', 0, 'projected?ids=' + todo.join(','));
-    if (!r.data) { projDown = { at: now, value: r }; return r; }
+    // Un refus du compteur local (`limited`, aucune requête partie) ne dit rien de Neuronal : pas 10 min de coupure.
+    if (!r.data) { if (!r.limited) projDown = { at: now, value: r }; return r; }
     projDown = null;
     for (const id of todo) {
       const v = r.data.items?.[id] ?? null;
@@ -384,7 +420,7 @@ export function tradeReport(detail, myId, seenAt = Date.now()) {
 
 async function post(path, body) {
   try {
-    const res = await fetch(NEURONAL.api + path, {
+    const res = await fetch(NEURONAL.api + path, { signal: AbortSignal.timeout(15000),
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-RoNote': B.runtime.getManifest?.().version || '1' },
       credentials: 'omit',

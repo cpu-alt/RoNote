@@ -31,7 +31,7 @@ globalThis.fetch = async (u) => {
   return new Response('{}', { status: 500 });
 };
 
-const { recordSent, sentHistory, clearSent, SENT_CAP } = await import('../src/background/sent.js');
+const { recordSent, sentHistory, clearSent, SENT_CAP, markHeld } = await import('../src/background/sent.js');
 let passed = 0, failed = 0;
 const check = (label, ok) => { if (ok) { passed++; console.log('  ✓ ' + label); } else { failed++; console.error('  ✗ ' + label); } };
 
@@ -79,6 +79,12 @@ for (let i = 0; i < SENT_CAP + 10; i++) await recordSent({ tradeId: 100 + i, par
 check(`${SENT_CAP} envois au plus`, store.get('sentLog').length === SENT_CAP);
 await clearSent();
 check('couper l’option efface l’historique', !store.has('sentLog') && (await sentHistory(7, settings)).items.length === 0);
+
+// Objets récents en hold : grisés seulement si TOUS mes exemplaires le sont.
+const inv = { items: [{ assetId: 1, onHold: true }, { assetId: 2, onHold: true }, { assetId: 2 }, { bundleId: 3, onHold: true }] };
+const marked = markHeld({ items: [{ assetId: 1 }, { assetId: 2 }, { bundleId: 3 }, { assetId: 4 }] }, inv).items.map(i => i.hold);
+check('hold : tout en hold grisé, un exemplaire libre suffit, absent non marqué', JSON.stringify(marked) === '[true,false,true,false]');
+check('hold : sans inventaire, rien n’est marqué', markHeld({ items: [{ assetId: 1 }] }, null).items[0].hold === undefined);
 
 console.log(`\n${passed} réussis, ${failed} échoués`);
 if (failed) process.exit(1);

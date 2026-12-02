@@ -412,8 +412,18 @@ try {
   // jamais illisible : c'est tout l'interet de ne pas utiliser de cles.
   check('phrase inconnue : repli sur le francais',
     i18n.t('Une phrase jamais traduite'), 'Une phrase jamais traduite');
-  check('resolveLang', [i18n.resolveLang('fr'), i18n.resolveLang('en'), i18n.resolveLang('zz')],
-    ['fr', 'en', i18n.resolveLang('auto')]);
+  check('resolveLang', [i18n.resolveLang('fr'), i18n.resolveLang('en'), i18n.resolveLang('de'), i18n.resolveLang('zz')],
+    ['fr', 'en', 'de', i18n.resolveLang('auto')]);
+
+  // L'allemand : chaque phrase anglaise a sa traduction, avec les mêmes {variables} ; une phrase
+  // absente retombe sur l'anglais, pas sur le français.
+  const { DE } = await import('../src/common/i18n-de.js');
+  const enDict = i18n.dictFor('en');
+  const vars = (s) => (String(s).match(/\{\w+\}/g) || []).sort().join();
+  check('allemand : toutes les phrases traduites', Object.keys(enDict).filter(k => !(k in DE)), []);
+  check('allemand : mêmes {variables} que l’anglais', Object.keys(DE).filter(k => vars(DE[k]) !== vars(enDict[k] ?? k)), []);
+  i18n.setLang('de');
+  check('allemand : traduit', i18n.t('Vous donnez'), DE['Vous donnez']);
   i18n.setLang('fr');
 
   /* Couverture : toute phrase passee a t() doit exister en anglais, sinon
@@ -447,7 +457,7 @@ try {
     'projected', 'rare', 'bundle', 'value', 'Notifications', 'Maintenance', 'Test',
     'Volume', 'Ping', '1 minute', '2 minutes', '5 minutes',
     'Value {v}', 'RAP {v}', 'bundle #{id}', 'Value {a} vs RAP {b}', 'Total value', 'proj',
-    'Français', 'English', 'bundles', 'Volume', 'Notifications', 'Ping', 'Flex', 'Popup', 'Format', 'Style', 'Interface', 'Neuronal', 'Discord',
+    'Français', 'English', 'Deutsch', 'bundles', 'Volume', 'Notifications', 'Ping', 'Flex', 'Popup', 'Format', 'Style', 'Interface', 'Neuronal', 'Discord',
     'Deals', 'Premium', 'Pause', 'Trades', 'My items', 'Trade ads', 'Watchlist', "Rolimon's", 'Trading',
     'Values', 'Values {ago}', 'Value changes', 'Style', 'Upgrade', 'Downgrade', 'vs RAP', 'vs value', 'Best price', 'RoUtility']);
   const reallyMissing = [...missingT].filter(x => !SAME.has(x));
@@ -970,9 +980,6 @@ try {
     const { diffRu } = await import('../src/common/roli.js');
     check('RoUtility : une value qui bouge de 10 % est relevée', diffRu({ 1: 100, 2: 100 }, { 1: 110, 2: 101 }, 5), { 'a:1': { from: 100, to: 110, pct: 10, at: 5 } });
     check('RoUtility : rien sans table précédente', diffRu(null, { 1: 110 }, 5), {});
-    const sg = await import('../src/common/suggest.js');
-    check('suggestions : trois configurations d’office', sg.presetsOf({}).length, 3);
-    await import('../src/common/presets-ui.js');
     const vc = await import('../src/popup/vchanges.js');
     const rows = [{ id: 1, name: 'Valk', acronym: 'VV', from: 10, to: 12, owned: 1 }, { id: 2, name: 'Dom', acronym: 'DE', from: 10, to: 8, owned: 0 }];
     check('value changes : hausses', vc.shownOf(rows, 'up').map(x => x.id), [1]);

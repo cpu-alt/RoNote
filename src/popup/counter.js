@@ -23,9 +23,7 @@ import { t } from '../common/i18n.js';
 import { ic } from '../common/icons.js';
 import { send } from '../common/ui.js';
 import { openOverlay, releaseFocus } from './overlay.js';
-import { adopt } from '../common/counter-match.js';
-import { presetsOf, suggestTrades, BUILTIN_PRESETS, realPrice } from '../common/suggest.js';
-import { mountPresets } from '../common/presets-ui.js';
+import { adopt, adoptTradable } from '../common/counter-match.js';
 
 const INSTANCE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -91,9 +89,24 @@ function load(card, fresh = false) {
     ed.original = signature();
     ed.give = adopt(cur.give, res.me); ed.get = adopt(cur.get, res.them);
     if (ed.prefill) {                             // nouveau trade : seulement ce qu'on retrouve vraiment
-      const found = (l, side) => adopt(l, side).filter(i => INSTANCE_ID.test(String(i.uaid || '')) && !i.gone);
+      const held = [], missing = [];
+      const label = (i) => i.acronym || i.name || '?';
+      const found = (l, side) => {
+        const r = adoptTradable(l, side);           // jamais un exemplaire en hold : Roblox refuserait tout le trade
+        held.push(...r.held.map(label));
+        const ok = (i) => INSTANCE_ID.test(String(i.uaid || '')) && !i.gone;
+        // Pas retrouvé dans l'inventaire : il manque au trade, on le dit au lieu de l'écarter en silence.
+        missing.push(...r.items.filter(i => !ok(i)).map(label));
+        return r.items.filter(ok);
+      };
       ed.give = found(ed.prefill.give, res.me); ed.get = found(ed.prefill.get, res.them);
       ed.prefill = null;
+      const names = (l) => [...new Set(l)].join(', ');
+      const notes = [
+        held.length ? t('En hold, pas ajouté : {names}. Roblox refuserait tout le trade.', { names: names(held) }) : '',
+        missing.length ? t("Pas trouvé dans l'inventaire, pas ajouté : {names}.", { names: names(missing) }) : ''
+      ].filter(Boolean);
+      if (notes.length) ed.msg = { text: notes.join(' ') };
     }
     paint();
   }).catch((e) => {
@@ -121,8 +134,7 @@ const signature = () => JSON.stringify([
 function simulate() {
   const settings = ed.deps.settings || {};
   const tax = settings.robuxTax !== false;
-  // Un projected à écouler compte à son prix réel (ed.real), pas à son RAP gonflé : l'écart affiché est le vrai.
-  const sum = (items, f) => items.reduce((s, i) => s + (i.unknown ? 0 : Number(ed.real?.[String(i.uaid)] ?? i[f]) || 0), 0);
+  const sum = (items, f) => items.reduce((s, i) => s + (i.unknown ? 0 : Number(i[f]) || 0), 0);
   const all = [...ed.give, ...ed.get];
   const hasValues = all.some(i => !i.unknown && !i.noValue);
   let basis = BASIS_FIELD[settings.valueBasis] ? settings.valueBasis : 'value';
@@ -160,9 +172,6 @@ function sheetHtml() {
     </header>
     <div class="z-body ctr-body">
       <section class="ctr-sim" data-part="sim"></section>
-      <section class="ctr-sug" data-part="sug"></section>
-      <section class="ctr-cfg" data-part="cfg" hidden><div class="sg-list" data-cfg-box></div>
-        <button class="ctr-cfg-all" data-sug-all>${t('Toutes les configurations dans les réglages')} ${ic('external')}</button></section>
       <section class="ctr-side" data-part="give"></section>
       <section class="ctr-side" data-part="get"></section>
       <section class="ctr-shelf">
@@ -195,8 +204,9 @@ const serialHtml = (i) => (i.serial ? `<i class="ctr-serial">#${escapeHtml(Strin
 const nameHtml = (i, cls) => `<span class="${cls}">${i.projected ? ed.deps.projHtml?.() || '' : ''}${escapeHtml(i.acronym || i.name || '?')}</span>`;
 const tipOf = (...bits) => escapeHtml(bits.filter(Boolean).join(' · '));
 const projTip = (i) => (i.projected ? t('PROJECTED : RAP gonflé artificiellement') : '');
-const priceText = (i) => (ed.real?.[String(i.uaid)] ? `<span class="ctr-real" title="${escapeHtml(t('Compté à son prix réel, pas à son RAP gonflé'))}">~${fmtNum(ed.real[String(i.uaid)])}</span>`
-  : i.unknown ? t('sans cote') : fmtNum(i.value));
+// La base du réglage `valueBasis` (comme les totaux de simulate) : sinon une puce disait la value et le total le RAP.
+const basisField = () => BASIS_FIELD[ed.deps.settings?.valueBasis] || 'value';
+const priceText = (i) => (i.unknown ? t('sans cote') : fmtNum(i[basisField()] ?? i.value));
 
 function chipHtml(i, sideKey) {
   const state = i.gone ? 'gone' : i.onHold ? 'hold' : i.unsure ? 'unsure' : '';
@@ -243,10 +253,11 @@ function shelfHtml() {
   const chosen = new Set((ed.shelf === 'me' ? ed.give : ed.get).map(i => String(i.uaid)));
   const full = chosen.size >= MAX_ITEMS;
   const q = ed.query.trim().toLowerCase();
+  const f = basisField();
   const items = (inv?.items || [])
     .filter(i => !q || (i.name || '').toLowerCase().includes(q) || (i.acronym || '').toLowerCase() === q
       || (q[0] === '#' && String(i.serial || '') === q.slice(1)))
-    .sort((x, y) => (y.value || 0) - (x.value || 0));
+    .sort((x, y) => (y[f] || 0) - (x[f] || 0));
   if (!items.length) return `<div class="ctr-note">${t(q ? 'Aucun objet ne correspond.' : 'Aucun limited dans cet inventaire.')}</div>`;
   const partial = inv?.partial || inv?.complete === false
     ? `<div class="ctr-note warn">${ic('alert')} ${t('Inventaire chargé en partie ({n} objets) : certains peuvent manquer.', { n: fmtNum(inv.items.length) })}</div>` : '';
@@ -264,101 +275,9 @@ function shelfHtml() {
   }).join('');
 }
 
-/* ----------------- 1er déc. : la suggestion de trade (common/suggest.js) ----------------- */
-
-const presetName = (p) => (BUILTIN_PRESETS.some(b => b.id === p.id) ? t(p.name) : p.name);
-const currentPreset = () => {
-  const all = presetsOf(ed.deps.settings);
-  return all.find(p => p.id === (ed.presetId || ed.deps.settings?.tradePreset)) || all[0];
-};
-
-function sugHtml() {
-  const all = presetsOf(ed.deps.settings), cur = currentPreset(), s = ed.sugg;
-  const ready = !ed.loading && ed.me && ed.them;
-  return `<label class="ctr-sug-p">${ic('sparkle')}<select data-preset aria-label="${escapeHtml(t('Configuration de suggestion'))}">${all.map(p =>
-      `<option value="${escapeHtml(p.id)}"${p.id === cur.id ? ' selected' : ''}>${escapeHtml(presetName(p))} · ${p.kind === 'projected'
-        ? t('perte {a}–{b} %', { a: p.lossMin, b: p.lossMax }) : `${p.min}–${p.max} %`}</option>`).join('')}</select></label>
-    <button class="ctr-sug-go" data-suggest${ready && !ed.busy && !ed.suggBusy ? '' : ' disabled'}>${t(s?.list.length ? 'Autre' : 'Suggérer')}${s?.list.length ? ` <small>${s.i + 1}/${s.list.length}</small>` : ''}</button>
-    <button class="ctr-sug-cfg${ed.cfgOpen ? ' on' : ''}" data-sug-cfg aria-expanded="${!!ed.cfgOpen}" title="${escapeHtml(t('Modifier cette configuration'))}" aria-label="${escapeHtml(t('Modifier cette configuration'))}">${ic('settings')}</button>`;
-}
-
-/** Le panneau ⚙ : la configuration choisie, modifiable ici (le même composant que les réglages). */
-function toggleCfg() {
-  const box = ed.wrap.querySelector('[data-part="cfg"]');
-  ed.cfgOpen = !ed.cfgOpen;
-  box.hidden = !ed.cfgOpen;
-  if (ed.cfgOpen) {
-    ed.cfgDraw ||= mountPresets(box.querySelector('[data-cfg-box]'), () => ed.deps.settings, async (patch) => {
-      const res = await send({ type: 'ronote:settings', patch }).catch(() => null);
-      if (!ed) return;
-      if (res?.settings) Object.assign(ed.deps.settings, res.settings);
-      ed.sugg = null; ed.real = null; ed.pjMine = null;     // la config a changé : la prochaine suggestion repart d'elle
-      paintSug();
-    }, { focus: () => currentPreset().id, onCreate: (id) => { ed.presetId = id; send({ type: 'ronote:settings', patch: { tradePreset: id } }).catch(() => {}); } });
-    ed.cfgDraw();
-  }
-  paintSug();
-}
-const paintSug = () => { if (ed) ed.wrap.querySelector('[data-part="sug"]').innerHTML = sugHtml(); };
-
-/** « Suggérer » : la meilleure combinaison pour la configuration ; ensuite « Autre » passe à la suivante. */
-async function suggest() {
-  if (!ed || ed.loading || ed.busy || ed.suggBusy || !ed.me || !ed.them) return;
-  const preset = currentPreset();
-  if (!ed.sugg) {
-    // Ce qui est déjà posé d'un seul côté reste (un deal : ce que tu veux recevoir) ; les deux côtés remplis : tout est recomposé.
-    ed.fixed ||= { give: ed.get.length ? [] : ed.give, get: ed.give.length ? [] : ed.get };
-    const basis = BASIS_FIELD[ed.deps.settings?.valueBasis] ? ed.deps.settings.valueBasis : 'value';
-    let prices = {}, missing = [], owned = 0;
-    if (preset.kind === 'projected') {
-      // Le prix réel de mes projecteds : le mien (config), sinon l'estimation du worker, sinon une vraie value.
-      const card = ed.card;
-      ed.suggBusy = true;
-      const mine = ed.pjMine ||= await send({ type: 'ronote:projected-mine' }).catch(() => null);
-      ed.suggBusy = false;
-      if (!ed || ed.card !== card) return;
-      const manual = new Map(preset.items.map(x => [x.id, x.price]));
-      const known = new Map((mine?.items || []).map(i => [i.id, i]));
-      for (const i of ed.me.items || []) {
-        const id = Number(i.assetId);
-        if (!i.projected || !id || (manual.size && !manual.has(id)) || id in prices) continue;
-        if (!i.onHold) owned++;
-        const r = realPrice(manual.get(id), known.get(id)?.estimate, known.get(id) || i);
-        if (r.price) prices[id] = r.price; else missing.push(i.name);
-      }
-    }
-    const list = suggestTrades(ed.me.items || [], ed.them.items || [], preset,
-      { basis, fixedGive: preset.kind === 'projected' ? [] : ed.fixed.give, fixedGet: ed.fixed.get, prices });
-    ed.sugg = { list, i: -1, missing: [...new Set(missing)], noProjected: preset.kind === 'projected' && !owned };
-  }
-  const s = ed.sugg;
-  disarm();
-  if (!s.list.length) {
-    ed.sugg = null;
-    ed.msg = { err: true, text: preset.kind !== 'projected'
-      ? t("Aucune combinaison ne tient dans cette configuration : élargis la fourchette de gain ou le nombre d'objets.")
-      : s.noProjected ? t('Aucun de tes projecteds choisis n’est dans ton inventaire échangeable (absent ou en hold).')
-      : s.missing.length ? t('Prix réel inconnu pour {names} : fixe-le dans Réglages › Suggestions de trade.', { names: s.missing.slice(0, 3).join(', ') })
-        : t('Aucun échange ne tient dans ta marge de perte avec cet inventaire (ou tes projecteds sont en hold).') };
-    paint({ shelf: false });
-    return;
-  }
-  s.i = (s.i + 1) % s.list.length;
-  const pick = s.list[s.i];
-  ed.give = [...pick.give]; ed.get = [...pick.get];
-  ed.giveRobux = 0; ed.getRobux = 0;
-  ed.real = pick.offload ? { [String(pick.give[0].uaid)]: pick.offload.price } : null;
-  ed.msg = { text: pick.offload
-    ? t('Écoule {name} au prix réel ~{price} : tu perds {loss} %. Vérifie, puis envoie (ou « Autre »).',
-      { name: pick.offload.name, price: fmtNum(pick.offload.price), loss: pick.offload.loss.toFixed(1) })
-    : t('Suggestion : vérifie-la, puis envoie (ou « Autre »).') };
-  paint();
-}
-
 function paint({ shelf = true } = {}) {
   if (!ed) return;
   const w = ed.wrap;
-  w.querySelector('[data-part="sug"]').innerHTML = sugHtml();
   const sim = simulate();
   w.querySelector('[data-part="sim"]').innerHTML = ed.deps.balanceHtml(sim, { big: true })
     + `<div class="ctr-sim-l">${t('Tu donnes {a} · tu reçois {b}', { a: fmtFull(sim.mainGive), b: fmtFull(sim.mainGet) })}</div>`;
@@ -370,7 +289,12 @@ function paint({ shelf = true } = {}) {
     b.setAttribute('aria-selected', String(on));
   });
   if (shelf) w.querySelector('[data-part="shelf"]').innerHTML = shelfHtml();
+  paintFoot();
+}
 
+/** Le bouton d'envoi, Rétablir et la note : aussi redessinés à chaque frappe dans un champ Robux. */
+function paintFoot() {
+  const w = ed.wrap;
   const changed = signature() !== ed.original;
   const chosen = [...ed.give, ...ed.get];
   const gone = chosen.some(i => i.gone);
@@ -440,11 +364,7 @@ function bind(w) {
       disarm(); paint();
       return;
     }
-    if ('suggest' in el.dataset) { suggest(); return; }
-    if ('sugCfg' in el.dataset) { toggleCfg(); return; }
-    if ('sugAll' in el.dataset) { B.tabs.create({ url: B.runtime.getURL('options/options.html#s-suggest') }); return; }
     if ('reset' in el.dataset) {
-      ed.sugg = null; ed.fixed = null; ed.real = null;
       const a = ed.card.analysis;
       ed.give = adopt(a?.give?.items, ed.me);
       ed.get = adopt(a?.get?.items, ed.them);
@@ -460,13 +380,6 @@ function bind(w) {
     if ('tsvResend' in el.dataset) resendCode();
   });
 
-  w.addEventListener('change', (e) => {
-    if (!ed || !e.target.matches('[data-preset]')) return;
-    ed.presetId = e.target.value; ed.sugg = null; ed.real = null;
-    ed.cfgDraw?.();                                   // le panneau ⚙ suit la configuration choisie
-    send({ type: 'ronote:settings', patch: { tradePreset: ed.presetId } }).catch(() => {});
-    paint({ shelf: false });
-  });
   w.addEventListener('input', (e) => {
     if (!ed) return;
     if (e.target.matches('[data-tsv-code]')) {
@@ -489,9 +402,12 @@ function bind(w) {
     const sim = simulate();
     w.querySelector('[data-part="sim"]').innerHTML = ed.deps.balanceHtml(sim, { big: true })
       + `<div class="ctr-sim-l">${t('Tu donnes {a} · tu reçois {b}', { a: fmtFull(sim.mainGive), b: fmtFull(sim.mainGet) })}</div>`;
+    paintFoot();   // sinon le bouton (et Ctrl+Entrée) gardait l'état d'avant la frappe, ou « Confirmer » désarmé
   });
   // Entrée dans le champ du code : valide.
   w.addEventListener('keydown', (e) => {
+    // Échap vide la recherche (geste natif du champ) sans fermer l'éditeur ni perdre la composition.
+    if (ed && e.key === 'Escape' && e.target.matches('.ctr-search input') && e.target.value) { e.stopPropagation(); return; }
     if (ed && e.key === 'Enter' && e.target.matches('[data-tsv-code]')) { e.preventDefault(); submitCode(); return; }
     // Ctrl+Entrée (⌘+Entrée sur Mac) : comme le bouton, deux fois (armer, puis envoyer).
     if (ed && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -558,7 +474,7 @@ function settle(res) {
     text: res?.challenge
       ? (card.mode === 'new' ? t("Roblox demande une vérification : le trade s'est ouvert sur roblox.com, termine-le là-bas.")
         : t("Roblox demande une vérification : le trade s'est ouvert sur roblox.com, termine la contre-offre là-bas."))
-      : t('Échec : {why}', { why: res?.error || '?' })
+      : t('Échec : {why}', { why: t(res?.error || '?') })
   };
   paint({ shelf: false });
 }
@@ -628,7 +544,8 @@ async function resendCode() {
 
 /** Ouvert ? (Échap et le clavier du popup en tiennent compte.) */
 export const counterOpen = () => !!ed;
-export const closeCounterEditor = close;
+// Échap pendant l'envoi ne ferme rien : la réponse de Roblox doit encore arriver ici (onSent, bandeau « envoyé »).
+export const closeCounterEditor = () => { if (!ed?.busy && !ed?.tsv?.busy) close(); };
 
 /**
  * Un nouveau trade avec `partner` ({ id, name, displayName, thumb }), composé et envoyé ici.

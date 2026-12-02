@@ -21,7 +21,8 @@
 
   // Pose sur tout roblox.com (l'application est monopage), actif seulement la
   // ou il y a un trade a lire.
-  const onTradesPage = () => /^\/trades(?:[/?#]|$)/i.test(location.pathname);
+  // Avec ou sans préfixe de langue (/fr/trades), comme trade-delta.js.
+  const onTradesPage = () => /^(?:\/[a-z]{2}(?:[-_][a-z]{2})?)?\/trades(?:[/?#]|$)/i.test(location.pathname);
 
   let lastSent = '';
 

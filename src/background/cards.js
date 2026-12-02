@@ -258,7 +258,11 @@ export async function makeCard(detail, kind, myId, cat, settings, prev = null) {
 /** Etiquette l'etape qui a echoue : sans ca, un echec est indiagnosticable. */
 async function step(label, fn) {
   try { return await fn(); }
-  catch (e) { throw new Error(`${label}: ${e?.message || e}`); }
+  catch (e) {
+    // Une ApiError garde sa classe : safeCard doit reconnaître un 429 (sinon : carte vide notifiée, jamais refaite).
+    if (e instanceof ApiError) { e.message = `${label}: ${e.message}`; throw e; }
+    throw new Error(`${label}: ${e?.message || e}`);
+  }
 }
 
 export const liteTrade = (t) => ({

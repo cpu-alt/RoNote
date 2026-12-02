@@ -26,7 +26,7 @@
   };
   const assetUrl = (p) => { try { return B.runtime.getURL(p); } catch { return ''; } };
   const fr = (document.documentElement.lang || navigator.language || '').toLowerCase().startsWith('fr');
-  const L = (f, e) => fr ? f : e;
+  const L = (f, e, d) => fr ? f : globalThis.RoNoteDE?.(e, d) ?? e;   // d : l'allemand d'une phrase à variables
   const full = new Intl.NumberFormat(fr ? 'fr-FR' : 'en-US', { maximumFractionDigits: 0 });
   const compact = new Intl.NumberFormat(fr ? 'fr-FR' : 'en-US', { notation: 'compact', maximumFractionDigits: 1 });
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -168,6 +168,8 @@
     .th{display:flex;gap:3px}
     .th img,.th .x{width:30px;height:30px;border-radius:7px;background:rgba(255,255,255,.07);object-fit:contain}
     .th .x{display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:800}
+    .th .q{position:relative;display:inline-flex}
+    .th .q b{position:absolute;right:-3px;bottom:-3px;padding:2px 3px;border-radius:5px;font-size:9px;font-weight:800;line-height:1;color:#fff;background:#7c3aed;box-shadow:0 0 0 1.5px #1b1530}
     .gain{font-size:12.5px;font-weight:800;white-space:nowrap}
     .lock{display:flex;flex-direction:column;align-items:flex-start;gap:8px;font-size:13px;opacity:.9}
     .lock a{color:#0b0b14;font-weight:800;text-decoration:none;padding:6px 12px;border-radius:999px;
@@ -192,9 +194,9 @@
   function ago(t) {
     const d = Math.floor((Date.now() - t) / DAY);
     if (d < 1) return L("aujourd'hui", 'today');
-    if (d < 60) return L(`il y a ${d} j`, `${d}d ago`);
-    if (d < 730) return L(`il y a ${Math.round(d / 30)} mois`, `${Math.round(d / 30)}mo ago`);
-    return L(`il y a ${Math.floor(d / 365)} ans`, `${Math.floor(d / 365)}y ago`);
+    if (d < 60) return L(`il y a ${d} j`, `${d}d ago`, `vor ${d} T.`);
+    if (d < 730) return L(`il y a ${Math.round(d / 30)} mois`, `${Math.round(d / 30)}mo ago`, `vor ${Math.round(d / 30)} Mon.`);
+    return L(`il y a ${Math.floor(d / 365)} ans`, `${Math.floor(d / 365)}y ago`, `vor ${Math.floor(d / 365)} J.`);
   }
   function meta(d) {
     const out = [];
@@ -204,9 +206,9 @@
     const m = d.mine;
     if (m) {
       const parts = [];
-      if (m.received) parts.push(L(`${m.received} reçu${m.received > 1 ? 's' : ''}`, `${m.received} received`));
-      if (m.sent) parts.push(L(`${m.sent} envoyé${m.sent > 1 ? 's' : ''}`, `${m.sent} sent`));
-      if (m.done) parts.push(L(`${m.done} conclu${m.done > 1 ? 's' : ''}`, `${m.done} completed`));
+      if (m.received) parts.push(L(`${m.received} reçu${m.received > 1 ? 's' : ''}`, `${m.received} received`, `${m.received} erhalten`));
+      if (m.sent) parts.push(L(`${m.sent} envoyé${m.sent > 1 ? 's' : ''}`, `${m.sent} sent`, `${m.sent} gesendet`));
+      if (m.done) parts.push(L(`${m.done} conclu${m.done > 1 ? 's' : ''}`, `${m.done} completed`, `${m.done} abgeschlossen`));
       const net = m.net != null && m.net !== 0
         ? ` · <b class="${m.net > 0 ? 'good' : 'bad'}">${m.net > 0 ? '+' : '−'}${esc(compact.format(Math.abs(m.net)))}</b>` : '';
       out.push(`<span>${L('Avec toi', 'With you')} : <b>${parts.join(', ')}</b>${net}</span>`);
@@ -260,9 +262,22 @@
     }
     const list = trades.data?.recent || [];
     if (!list.length) return `<div class="pane">${head}<p class="note">${trades.error ? L('Neuronal injoignable.', 'Neuronal unreachable.') : L('Aucun trade prouvé récemment.', 'No proven trade lately.')}</p></div>`;
-    const thumbs = (arr, more) => `<span class="th">${arr.slice(0, 3).map(i => i.thumb && /^https:\/\//.test(i.thumb)
-      ? `<img src="${esc(i.thumb)}" alt="" title="${esc(i.name)} · ${esc(compact.format(i.value || 0))}" loading="lazy" decoding="async">`
-      : `<span class="x" title="${esc(i.name)}">${esc((i.name || '?').slice(0, 2))}</span>`).join('')}${(arr.length > 3 || more) ? `<span class="x">+${arr.length - 3 + (more || 0)}</span>` : ''}</span>`;
+    // Plusieurs exemplaires du même item : une vignette « ×N » (Neuronal donne `n` ; des doublons répétés sont regroupés).
+    const grouped = (arr) => {
+      const m = new Map();
+      for (const i of arr) {
+        const k = i.id ? 'i' + i.id : 'n' + i.name, g = m.get(k), n = Math.max(1, Number(i.n) || 1);
+        if (g) g.n += n; else m.set(k, { ...i, n });
+      }
+      return [...m.values()];
+    };
+    const thumbs = (raw, more) => {
+      const arr = grouped(raw);
+      return `<span class="th">${arr.slice(0, 3).map(i => `<span class="q">${i.thumb && /^https:\/\//.test(i.thumb)
+        ? `<img src="${esc(i.thumb)}" alt="" title="${esc(i.name)}${i.n > 1 ? ' ×' + i.n : ''} · ${esc(compact.format(i.value || 0))}" loading="lazy" decoding="async">`
+        : `<span class="x" title="${esc(i.name)}${i.n > 1 ? ' ×' + i.n : ''}">${esc((i.name || '?').slice(0, 2))}</span>`}${i.n > 1 ? `<b>×${i.n}</b>` : ''}</span>`).join('')}${
+        (arr.length > 3 || more) ? `<span class="x">+${arr.length - 3 + (more || 0)}</span>` : ''}</span>`;
+    };
     const rows = list.slice(0, 5).map(t => {
       const at = t.at < 1e12 ? t.at * 1000 : t.at;
       const net = (t.got || 0) - (t.gave || 0);
@@ -355,7 +370,7 @@
       inv = `<div class="inv">${open && items.length > PREVIEW ? `<input class="q" type="search" data-q placeholder="${esc(L('Chercher un objet…', 'Search an item…'))}">` : ''}<div class="grid">${list.map(item).join('')}</div>
         ${rest > 0 ? `<button class="b more" type="button" data-more>${open
           ? L('Réduire', 'Show less')
-          : L(`Voir son inventaire (${d.kinds} limiteds)`, `View inventory (${d.kinds} limiteds)`)}</button>` : ''}</div>`;
+          : L(`Voir son inventaire (${d.kinds} limiteds)`, `View inventory (${d.kinds} limiteds)`, `Inventar ansehen (${d.kinds} Limiteds)`)}</button>` : ''}</div>`;
     } else if (!d.private) {
       inv = `<p class="note">${L('Aucun limited connu de Rolimon’s.', 'No limiteds known to Rolimon’s.')}</p>`;
     }
@@ -508,6 +523,7 @@
   function onClick(e) {
     const keep = e.target.closest('[data-keep]');
     if (keep) {
+      if (!alive()) return;                       // extension mise à jour : sendMessage lèverait avant le .finally
       const key = keep.dataset.keep;
       keep.disabled = true;
       B.runtime.sendMessage({ type: 'ronote:keep-user', key, userId: dataId, on: !kept[key].has(Number(dataId)) })
@@ -523,10 +539,11 @@
     const copy = e.target.closest('[data-copy]');
     if (copy) {
       const span = copy.querySelector('span');
-      const was = span.textContent;
+      // Le libellé d'origine gardé une fois : un 2e clic pendant « Copié ! » le figeait.
+      const was = (span.dataset.label ??= span.textContent);
       navigator.clipboard?.writeText(copy.dataset.copy).then(() => {
         span.textContent = L('Copié !', 'Copied!');
-        setTimeout(() => { span.textContent = was; }, 1200);
+        clearTimeout(span._t); span._t = setTimeout(() => { span.textContent = was; }, 1200);
       }, () => {});
     }
   }

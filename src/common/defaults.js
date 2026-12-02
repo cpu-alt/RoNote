@@ -123,12 +123,9 @@ export const DEFAULTS = {
   ignoreProjected: false,     // ignorer les trades contenant un item "projected"
   ignoredUsers: [],           // [{id, name}]
   favUsers: [],               // joueurs favoris [{id, name, at}]
-  laterUsers: [],
-  quickJoins: [],
-  tradePresets: [],           // configurations de suggestion de trade (common/suggest.js), en plus des trois d'office
-  tradePreset: 'balanced',    // la configuration choisie dans l'éditeur
-             // jeux à rejoindre d'un clic, pied du popup [{placeId, name, thumb}] (3 au plus, popup/quickjoin.js)
-  watchList: [],              // watchlist : items voulus [{id, kind: 'asset'|'bundle', name, target}] (background/watchlist.js)             // joueurs à qui envoyer un trade plus tard [{id, name, at}]
+  laterUsers: [],             // joueurs à qui envoyer un trade plus tard [{id, name, at}]
+  quickJoins: [],             // jeux à rejoindre d'un clic, pied du popup [{placeId, name, thumb}] (3 au plus, popup/quickjoin.js)
+  watchList: [],              // watchlist : items voulus [{id, kind: 'asset'|'bundle', name, target}] (background/watchlist.js)
   alwaysNotifyCounters: true, // une contre-offre passe outre les filtres
 
   // --- Heures silencieuses -----------------------------------------------

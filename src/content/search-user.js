@@ -21,7 +21,7 @@
   globalThis.__rnSearchUser = true;
 
   const fr = (document.documentElement.lang || navigator.language || '').toLowerCase().startsWith('fr');
-  const L = (f, e) => fr ? f : e;
+  const L = (f, e, d) => fr ? f : globalThis.RoNoteDE?.(e, d) ?? e;   // d : l'allemand d'une phrase à variables
   const full = new Intl.NumberFormat(fr ? 'fr-FR' : 'en-US', { maximumFractionDigits: 0 });
   const compact = new Intl.NumberFormat(fr ? 'fr-FR' : 'en-US', { notation: 'compact', maximumFractionDigits: 1 });
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -98,9 +98,9 @@
   function age(t) {
     if (!t) return '';
     const d = (Date.now() - t) / 864e5;
-    if (d >= 365) { const y = Math.floor(d / 365.25); return L(`${y} an${y > 1 ? 's' : ''}`, `${y} yr${y > 1 ? 's' : ''}`); }
-    if (d >= 60) return L(`${Math.floor(d / 30)} mois`, `${Math.floor(d / 30)} mo`);
-    return L(`${Math.floor(d)} j`, `${Math.floor(d)}d`);
+    if (d >= 365) { const y = Math.floor(d / 365.25); return L(`${y} an${y > 1 ? 's' : ''}`, `${y} yr${y > 1 ? 's' : ''}`, `${y} J.`); }
+    if (d >= 60) return L(`${Math.floor(d / 30)} mois`, `${Math.floor(d / 30)} mo`, `${Math.floor(d / 30)} Mon.`);
+    return L(`${Math.floor(d)} j`, `${Math.floor(d)}d`, `${Math.floor(d)} T.`);
   }
 
   function html({ u, card }) {

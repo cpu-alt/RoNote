@@ -284,6 +284,8 @@ async function load(root, live = false) {
   // En direct (80 cartes au plus) : rien de changé, on ne touche à rien ; sinon la liste est
   // redessinée dans son ordre, les annonces nouvelles animées, la position de lecture gardée.
   if (sig(res) === sig(last)) return;
+  // On tape dans le filtre d'items : le redessin viderait le champ et ses suggestions. Ce sera au tour suivant.
+  if (document.activeElement?.matches?.('[data-if-q]') && root.contains(document.activeElement)) return;
   const before = seen;
   last = res;
   const top = root.scrollTop;

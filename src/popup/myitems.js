@@ -19,6 +19,7 @@ import { send } from '../common/ui.js';
 import { discoverSwitch } from './deals.js';
 import { lockHtml } from './lock.js';
 import { askTwoStepCode } from './twostep.js';
+import { captureFocus, releaseFocus } from './overlay.js';
 
 const KEY = 'ronote.myitems';
 const MINS = [0, 1.2, 1.5, 2];
@@ -33,6 +34,9 @@ const write = (p) => { try { localStorage.setItem(KEY, JSON.stringify(p)); } cat
 
 let last = null;          // la dernière réponse du worker
 let report = null;        // l'inventaire du Portefeuille
+let hidden = false;       // mode anonyme (montants masqués), comme le Portefeuille
+// Masqué : un faux nombre fixe et flouté (popup.js `amount`), rien du vrai ne reste dans la page.
+const money = (n) => (hidden ? `<span class="amt" aria-label="${t('montant masqué')}">${fmtNum(8880000)}</span>` : fmtNum(n));
 
 /** Mes items en vente, avec ratio et gain (best price − RAP, par copie). Exposé pour les tests. */
 export function rowsOf(items, prices) {
@@ -70,9 +74,9 @@ function rowHtml(r) {
   return `<div class="mi-row">
     <button class="mi-open" data-open="${url}" title="${escapeHtml(t('Ouvrir sur Roblox'))}">
       <span class="mi-img">${img}${r.count > 1 ? `<i class="nc-n">×${r.count}</i>` : ''}</span>
-      <span class="mi-id"><b>${escapeHtml(r.name)}</b><small>RAP ${fmtNum(r.rap)}${r.value > 0 && r.value !== r.rap ? ` · Value ${fmtNum(r.value)}` : ''} · ${r.bp
-        ? `${t('Meilleur prix')} <b>${fmtNum(r.bp)}</b>` : t('personne ne le vend')}</small></span>
-      ${r.bp ? `<span class="mi-num"><b class="mi-ratio ${tone}">x${r.ratio.toFixed(2)}</b><small class="${r.gain >= 0 ? 'win' : 'loss'}">${r.gain >= 0 ? '+' : '−'}${fmtNum(Math.abs(r.gain))}</small></span>`
+      <span class="mi-id"><b>${escapeHtml(r.name)}</b><small>RAP ${money(r.rap)}${r.value > 0 && r.value !== r.rap ? ` · Value ${money(r.value)}` : ''} · ${r.bp
+        ? `${t('Meilleur prix')} <b>${money(r.bp)}</b>` : t('personne ne le vend')}</small></span>
+      ${r.bp ? `<span class="mi-num"><b class="mi-ratio ${tone}">x${r.ratio.toFixed(2)}</b><small class="${r.gain >= 0 ? 'win' : 'loss'}">${r.gain >= 0 ? '+' : '−'}${money(Math.abs(r.gain))}</small></span>`
         : `<span class="mi-num"><b class="mi-ratio solo">${t('Seul')}</b></span>`}
     </button>
     <button class="mi-sell" data-mi-sell="${escapeHtml(r.key)}">${t('Vendre')}</button>
@@ -86,7 +90,6 @@ function rowHtml(r) {
  */
 function sellDialog(r) {
   return new Promise((resolve) => {
-    const back = document.activeElement;
     const wrap = document.createElement('div');
     wrap.className = 'tsv-modal';
     wrap.innerHTML = `<div class="tsv-box mi-sd" role="dialog" aria-modal="true" aria-label="${escapeHtml(t('Mettre en vente'))}">
@@ -103,7 +106,7 @@ function sellDialog(r) {
     const $ = (q) => wrap.querySelector(q);
     const input = $('input'), ok = $('.tsv-ok'), err = $('.tsv-err'), sub = $('.tsv-head span');
     let q = null, busy = false, armed = '';
-    const done = (res) => { wrap.remove(); if (back?.isConnected) back.focus?.(); resolve(res); };
+    const done = (res) => { wrap.remove(); releaseFocus(); resolve(res); };
     const exact = (n) => Number(n).toLocaleString('en-US');   // une confirmation d'argent : jamais « 63k »
     const price = () => Number(input.value.replace(/\D/g, '')) || 0;
     const refresh = () => {
@@ -134,11 +137,13 @@ function sellDialog(r) {
     }
     input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, 10); err.textContent = ''; if (q) refresh(); });
     wrap.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !busy) { e.stopPropagation(); done({ cancelled: true }); }
+      // Échap ne remonte jamais : pendant la mise en vente, il aurait fermé ce qui est derrière.
+      if (e.key === 'Escape') { e.stopPropagation(); if (!busy) done({ cancelled: true }); }
       if (e.key === 'Enter' && e.target === input) { e.preventDefault(); submit(); }
     });
     ok.addEventListener('click', submit);
     $('[data-cancel]').addEventListener('click', () => !busy && done({ cancelled: true }));
+    captureFocus(wrap, '[data-cancel]');   // Tab reste dans la fenêtre, le focus revient au bouton Vendre
     send({ type: 'ronote:sell', dry: true, kind: r.kind, id: r.id }).catch((e) => ({ error: String(e?.message || e) })).then((res) => {
       if (!wrap.isConnected) return;
       q = res?.quote;
@@ -181,8 +186,8 @@ function paint(root) {
   const solo = p.all && !p.min ? idle.filter(r => matches(r, q)).sort((a, b) => (b.value || b.rap) - (a.value || a.rap)) : [];
   const tot = totalsOf(rows);
   const strip = `<div class="mi-tot">
-    <span><small>${t('Revente au best price')}</small><b>${fmtNum(tot.worth)}</b></span>
-    <span><small>${t('Profit possible')}</small><b class="win">+${fmtNum(tot.profit)}</b></span>
+    <span><small>${t('Revente au best price')}</small><b>${money(tot.worth)}</b></span>
+    <span><small>${t('Profit possible')}</small><b class="win">+${money(tot.profit)}</b></span>
     <span><small>${t('Au-dessus du RAP')}</small><b>${tot.above}/${rows.length}</b></span></div>`;
   root.innerHTML = head(shown.length + solo.length) + strip + (shown.length + solo.length
     ? `<div class="mi-list">${shown.map(rowHtml).join('')}${solo.length ? `<p class="mi-sep">${t('Personne ne les vend : tu serais le seul')}</p>${solo.map(rowHtml).join('')}` : ''}</div>`
@@ -190,8 +195,9 @@ function paint(root) {
     + (unlisted && !solo.length ? `<p class="mi-foot">${t('{n} autres items : personne ne les vend en ce moment.', { n: unlisted })}</p>` : '');
 }
 
-export async function renderMyItems(root, inventory) {
+export async function renderMyItems(root, inventory, hideAmounts = false) {
   report = inventory;
+  hidden = hideAmounts;
   if (!root.dataset.miBound) {
     root.dataset.miBound = '1';
     root.addEventListener('click', (e) => {

@@ -14,11 +14,48 @@
 
 const item = (fr, en) => ({ fr, en });
 
+/** « 2.18.10 » plus récente que « 2.18.9 » : comparaison chiffre à chiffre, pas en texte. */
+export function isNewer(a, b) {
+  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+}
+
 export const RELEASES = [
   {
-    version: null,
-    title: item('Palier expert dans Profils', 'Expert tier in Profiles'),
+    version: '2.19.0',
+    title: item('RoNote en allemand, grand ménage', 'RoNote in German, big cleanup'),
     items: [
+      item("RoNote parle allemand : popup, réglages, notifications et textes ajoutés sur roblox.com. À choisir dans Réglages › Général › Langue.",
+        "RoNote speaks German: popup, settings, notifications and the texts added on roblox.com. Pick it in Settings › General › Language."),
+      item("Réglages : le menu de gauche va pile à la bonne section, sans glisser par les autres ; « Sur rolimons.com » rejoint « Roblox et Rolimon's » ; « Quoi de neuf » plus court.",
+        "Settings: the left menu goes straight to the right section without sliding through the others; “On rolimons.com” joins “Roblox and Rolimon's”; shorter “What's new”."),
+      item("Derniers trades (carte de profil et RoOp) : un item en plusieurs exemplaires affiche « ×2 », « ×3 »…",
+        "Latest trades (profile card and RoOp): an item traded in several copies shows “×2”, “×3”…"),
+      item("Accepter un trade qui contient un objet en hold est bloqué : Roblox le refuserait. L'objet porte une horloge.",
+        "Accepting a trade with an item on hold is blocked: Roblox would decline it. The item shows a clock."),
+      item("Tes contre-offres sont de nouveau suivies automatiquement : refus, contre et acceptation te sont notifiés.",
+        "Your counter-offers are tracked automatically again: declines, counters and accepts are notified."),
+      item("Pendant une limite de débit Roblox, un trade reçu n'est plus notifié vide puis oublié : il attend la fin de la pause.",
+        "During a Roblox rate limit, an incoming trade is no longer notified empty and then forgotten: it waits for the pause to end."),
+      item("Dizaines de petites corrections : bouton « Écouter » des sons, Échap dans l'éditeur, ajout rapide qui confondait deux noms proches, mode anonyme dans Mes items et Trade ads, watchlist et heures silencieuses, textes anglais.",
+        "Dozens of small fixes: the sound “Play” button, Escape in the editor, quick add confusing similar names, anonymous mode in My items and Trade ads, watchlist and quiet hours, English texts."),
+      item("Plus économe : les trade ads ne réveillent plus tout chaque minute, chaque requête a un délai maximal, les longues listes du popup ne dessinent que ce qui est visible.",
+        "Lighter: trade ads no longer wake everything every minute, every request has a time limit, long popup lists only draw what is visible."),
+      item("Envoi rapide : un objet récent dont tous tes exemplaires sont en hold est grisé (« HOLD ») et ne s'ajoute plus au trade.",
+        "Quick add: a recent item whose copies are all on hold is greyed out (“HOLD”) and can no longer be added to the trade."),
+      item("Remplissage auto : seuls les items échangeables sont ajoutés au trade. Un item en hold est laissé de côté et signalé, au lieu de bloquer l'envoi.",
+        "Auto fill: only tradable items are added to the trade. An item on hold is left out and named, instead of blocking the send."),
+      item("Page d'accueil : la vidéo est plus naturelle. La souris se déplace comme une vraie main, les boutons s'allument à son passage, et la boucle repart en fondu.",
+        "Welcome page: the video feels more natural. The mouse moves like a real hand, buttons light up as it passes, and the loop restarts with a fade."),
+      item("Mise à jour plus propre : « Quoi de neuf » déplie toutes les versions sautées depuis la tienne, et les onglets Rolimon's ouverts sont rechargés comme ceux de Roblox.",
+        "Cleaner updates: “What's new” expands every version you skipped since yours, and open Rolimon's tabs are reloaded like Roblox ones."),
+      item("Jeux rapides : le jeu ne se relance plus tout seul. La page de lancement de Roblox se ferme dès qu'on change d'onglet.",
+        "Quick joins: the game no longer relaunches on its own. Roblox's launch page closes as soon as you switch tabs."),
+      item("RoOp refait pour le web : une barre de recherche (item, joueur, « vs joueur »), des fiches avec courbe, onglets et actions (envoyer un trade, comparer avec moi, watchlist), sans commandes Discord.",
+        "RoOp rebuilt for the web: one search bar (item, player, “vs player”), cards with a chart, tabs and actions (send a trade, compare with me, watchlist), no Discord commands."),
+      item("Moins de « Trop de demandes » chez Neuronal : les requêtes sont comptées avant de partir, et après un refus l'extension attend la fin de la pause.",
+        "Fewer “Too many requests” from Neuronal: requests are counted before they go out, and after a refusal the extension waits for the pause to end."),
       item("Trade ads plus fluides : chaque clic s'affiche tout de suite, la liste des items ne remonte plus en haut, les vignettes ne clignotent plus.",
         "Smoother trade ads: every click shows at once, the item list no longer jumps back to the top, thumbnails no longer flicker."),
       item("Trade ads : un item possédé en plusieurs exemplaires peut être offert plusieurs fois dans la même annonce (chaque clic en ajoute un, « ×2/4 » à côté du nom).",
@@ -47,12 +84,6 @@ export const RELEASES = [
         "Tidier account menu: views as tiles, quick settings below."),
       item("Page avatar : personnalise la miniature de ton avatar (pose, champ de vision, rotation, distance), corps entier et tête.",
         "Avatar page: customize your avatar thumbnail (pose, field of view, rotation, distance), full body and head."),
-      item("Suggestions de trade : « Suggérer » compose un trade selon ta configuration (gain, style, nombre d'objets), à vérifier puis envoyer.",
-        "Trade suggestions: “Suggest” builds a trade from your setup (gain, style, item count), to check then send."),
-      item("Écouler un projected : choisis tes projecteds et ta marge de perte, RoNote propose des trades comptés à leur prix réel, jamais à leur RAP gonflé.",
-        "Offload a projected: pick your projecteds and your loss range, RoNote suggests trades counted at their real price, never their inflated RAP."),
-      item("Les configurations de suggestion se modifient directement dans l'éditeur de trade (bouton des réglages à côté de « Suggérer »), sans ouvrir les réglages.",
-        "Suggestion setups can be edited right in the trade editor (settings button next to “Suggest”), without opening the settings."),
       item("Contre-offre : quand tu as plusieurs exemplaires d'un objet, RoNote en prend un qui n'est pas en hold. Avant, c'est le plus récent qui partait — souvent celui qui sort d'un trade, donc bloqué — et Roblox refusait tout l'envoi (« One or more items in the trade are invalid »). Si tous les exemplaires sont en hold, l'objet est signalé et l'envoi attend.",
         "Counter-offer: when you own several copies of an item, RoNote now picks one that is not on hold. It used to send the newest copy — often the one just received in a trade, so held — and Roblox rejected the whole offer (“One or more items in the trade are invalid”). If every copy is on hold, the item is flagged and sending waits.")
     ]

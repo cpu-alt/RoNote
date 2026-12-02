@@ -15,6 +15,7 @@ import { send } from '../common/ui.js';
 import { t } from '../common/i18n.js';
 import { ic } from '../common/icons.js';
 import { escapeHtml } from '../common/utils.js';
+import { captureFocus, releaseFocus } from './overlay.js';
 
 const TEXT = {
   authenticator: () => t("Entre le code à 6 chiffres de ton application d'authentification."),
@@ -24,7 +25,6 @@ const TEXT = {
 
 export function askTwoStepCode({ key, media }) {
   return new Promise((resolve) => {
-    const back = document.activeElement;
     const wrap = document.createElement('div');
     wrap.className = 'tsv-modal';
     wrap.innerHTML = `<div class="tsv tsv-box" role="dialog" aria-modal="true" aria-label="${escapeHtml(t('Vérification en deux étapes'))}">
@@ -43,7 +43,7 @@ export function askTwoStepCode({ key, media }) {
     document.body.appendChild(wrap);
     const input = wrap.querySelector('.tsv-code'), ok = wrap.querySelector('.tsv-ok'), err = wrap.querySelector('.tsv-err');
     let busy = false;
-    const done = (res) => { wrap.remove(); if (back?.isConnected) back.focus?.(); resolve(res); };
+    const done = (res) => { wrap.remove(); releaseFocus(); resolve(res); };
     const setBusy = (on) => {
       busy = on;
       input.disabled = on; ok.disabled = on;
@@ -67,7 +67,8 @@ export function askTwoStepCode({ key, media }) {
       if (input.value.length === 6) submit();
     });
     wrap.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !busy) { e.stopPropagation(); done({ cancelled: true }); }
+      // Échap ne remonte jamais : pendant la vérification, il fermait le zoom du trade derrière (et son message d'erreur).
+      if (e.key === 'Escape') { e.stopPropagation(); if (!busy) done({ cancelled: true }); }
       if (e.key === 'Enter' && e.target === input) { e.preventDefault(); submit(); }
     });
     ok.addEventListener('click', submit);
@@ -77,7 +78,7 @@ export function askTwoStepCode({ key, media }) {
       const res = await send({ type: 'ronote:2sv', key, resend: true }).catch(() => null);
       if (res?.ok) b.textContent = t('Code renvoyé'); else err.textContent = t('Impossible de renvoyer le code.');
     });
-    // Un clic à côté ne ferme pas : on ne perd pas un code à moitié tapé.
-    input.focus();
+    // Un clic à côté ne ferme pas : on ne perd pas un code à moitié tapé. Tab reste dans la fenêtre.
+    captureFocus(wrap, '.tsv-code');
   });
 }

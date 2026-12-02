@@ -68,3 +68,14 @@ export function adopt(chosen, side) {
     return sure ? { ...rest, gone: true } : { ...rest, unsure: true };
   });
 }
+
+/**
+ * Remplissage auto d'un nouveau trade (Profils, Deals) : seulement des exemplaires échangeables. Un
+ * objet en hold, d'un côté comme de l'autre, ferait refuser tout le trade : il est mis à part (`held`)
+ * pour être signalé. adopt() prend déjà une copie libre s'il y en a une ; reste en hold ce qui l'est partout.
+ */
+export function adoptTradable(chosen, side) {
+  const items = [], held = [];
+  for (const i of adopt(chosen, side)) (i.onHold ? held : items).push(i);
+  return { items, held };
+}

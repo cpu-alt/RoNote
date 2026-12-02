@@ -29,10 +29,9 @@
       <a href="#s-filters"><i data-ic="filter"></i>Filtres</a>
       <span class="nav-group">Trading</span>
       <a href="#s-send"><i data-ic="send"></i>Envoyer des trades</a>
-      <a href="#s-suggest"><i data-ic="sparkle"></i>Suggestions de trade</a>
       <a href="#s-value"><i data-ic="chart"></i>Valeurs</a>
       <span class="nav-group">Affichage</span>
-      <a href="#s-roblox"><i data-ic="grid"></i>Sur roblox.com</a>
+      <a href="#s-roblox"><i data-ic="grid"></i>Roblox et Rolimon's</a>
       <a href="#s-look"><i data-ic="palette"></i>Apparence</a>
       <span class="nav-group">Compte</span>
       <a href="#s-premium"><i data-ic="star"></i>Neuronal et Premium</a>
@@ -64,6 +63,7 @@
           <option value="auto">Automatique (langue du navigateur)</option>
           <option value="fr">Français</option>
           <option value="en">English</option>
+          <option value="de">Deutsch</option>
         </select>
       </label>
       <label class="row switch" data-keys="sidebar side panel barre latérale popup fenêtre"><input type="checkbox" id="sidePanel">
@@ -231,14 +231,6 @@
         <span><b>Envoi rapide : mes objets récents</b><small>RoNote premium Insider ou Elite : sous « Trade with … », les objets que tu as mis récemment de ton côté ; un clic les remet dans ton offre. Gardé seulement sur cet ordinateur ; le couper efface l'historique.</small></span></label>
     </section>
 
-    <!-- ======================== Suggestions de trade ======================= -->
-    <section class="card" id="s-suggest">
-      <h2><i data-ic="sparkle"></i>Suggestions de trade</h2>
-      <p class="lead">Dans l'éditeur de trade, « Suggérer » compose un trade à partir des deux inventaires selon la configuration choisie. Rien ne part sans ta confirmation.</p>
-      <p class="hint top">Le gain se compte en % de ce que tu donnes, sur la base de valeur choisie dans Valeurs. Les objets en hold et sans cote ne sont jamais proposés. Ce qui est déjà posé d'un seul côté (un deal, par exemple) reste en place.</p>
-      <div id="presets" class="sg-list"></div>
-    </section>
-
     <!-- =============================== Valeurs ============================= -->
     <section class="card" id="s-value">
       <h2><i data-ic="chart"></i>Valeurs</h2>
@@ -275,19 +267,12 @@
       <label class="row" data-needs="useRolimons trackPortfolio revalAlerts"><span><b>Seuil de réévaluation</b><small>Variation minimale de la cote, à la hausse comme à la baisse, en %.</small></span>
         <input type="number" id="revalMinPercent" min="3" max="100" step="1"></label>
       <p class="hint">Quel que soit le réglage, la value et le RAP restent tous deux affichés. Un objet sans cote n'est jamais compté comme 0 : il est exclu des totaux et signalé.</p>
-
-
-      <h3>Sur rolimons.com</h3>
-      <label class="row switch" data-needs="useRolimons"><input type="checkbox" id="rolimonsProfit">
-        <span><b>Mon profit sur Rolimon's</b><small>Sur ta page joueur Rolimon's, sous chaque item : ce qu'il a pris ou perdu (value, RAP) depuis le jour où tu l'as.</small></span></label>
-      <label class="row switch"><input type="checkbox" id="rolimonsAdFree">
-        <span><b>Rolimon's sans pubs</b><small>Retire les publicités de rolimons.com : les pages chargent plus vite. Rien n'est bloqué ailleurs.</small></span></label>
     </section>
 
-    <!-- ============================ Sur roblox.com ========================= -->
+    <!-- ======================= Sur Roblox et Rolimon's ==================== -->
     <section class="card" id="s-roblox">
-      <h2><i data-ic="grid"></i>Sur roblox.com</h2>
-      <p class="lead">Ce que RoNote ajoute aux pages de Roblox. Chaque ajout se coupe ici, page par page.</p>
+      <h2><i data-ic="grid"></i>Sur Roblox et Rolimon's</h2>
+      <p class="lead">Ce que RoNote ajoute aux pages de Roblox et de Rolimon's. Chaque ajout se coupe ici, page par page.</p>
       <h3>Page d'un trade sur Roblox</h3>
       <label class="row switch"><input type="checkbox" id="pageDelta">
         <span><b>Ajouts RoNote sur la page des trades</b><small>Bandeau des écarts, cotes des objets et badge « projected ». S'applique tout de suite aux onglets ouverts.</small></span></label>
@@ -528,6 +513,11 @@
         </div>
       </div>
 
+      <h3>Sur rolimons.com</h3>
+      <label class="row switch" data-needs="useRolimons"><input type="checkbox" id="rolimonsProfit">
+        <span><b>Mon profit sur Rolimon's</b><small>Sur ta page joueur Rolimon's, sous chaque item : ce qu'il a pris ou perdu (value, RAP) depuis le jour où tu l'as.</small></span></label>
+      <label class="row switch"><input type="checkbox" id="rolimonsAdFree">
+        <span><b>Rolimon's sans pubs</b><small>Retire les publicités de rolimons.com : les pages chargent plus vite. Rien n'est bloqué ailleurs.</small></span></label>
     </section>
 
     <!-- ============================== Apparence ============================ -->

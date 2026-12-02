@@ -3,20 +3,21 @@
 <head>
 <meta charset="utf-8">
 <title>RoNote : aperçu du chat RoOp</title>
-<!-- Le vrai content/chat.js sur une copie du panneau Chat de roblox.com, avec un faux RoOp (?lang=fr pour le français). -->
+<!-- Les vrais content/roop.js et content/chat.js sur une copie du panneau Chat de roblox.com, avec un faux
+     service worker (?lang=fr pour le français). Essayer : « Dominus », « DemoTrader », « vs gubert », « /offsales ». -->
 <style>
   body{margin:0;min-height:100vh;background:#1b0f3a;color:#fff;font:14px system-ui,sans-serif}
   #wrap{padding:24px}
   .react-chat-root{position:fixed;right:0;bottom:0}
-  .react-chat-root>section{position:fixed;right:0;bottom:0;height:560px;background:#3a1678;border:1px solid #5b3aa0;display:flex;flex-direction:column}
+  .react-chat-root>section{position:fixed;right:0;bottom:0;height:560px;background:#232527;border:1px solid #3a3d40;display:flex;flex-direction:column}
   .react-chat-root>section>[aria-expanded]{height:48px;display:flex;align-items:center;padding:0 14px;font-weight:700;font-size:16px}
-  .react-chat-root input{margin:0 12px 8px;height:30px;border-radius:8px;border:1px solid #6b4ab0;background:#2a1160;color:#fff;padding:0 10px}
+  .react-chat-root input{margin:0 12px 8px;height:30px;border-radius:8px;border:1px solid #4a4d50;background:#1b1d1f;color:#fff;padding:0 10px}
   .react-chat-row{display:flex;align-items:center}
-  .react-chat-avatar-headshot{border-radius:50%;background:#6b4ab0}
+  .react-chat-avatar-headshot{border-radius:50%;background:#4a4d50}
 </style>
 </head>
 <body>
-<div id="wrap"><h1>Roblox page</h1><p>The RoOp chat sits on the right.</p></div>
+<div id="wrap"><h1>Roblox page</h1><p>RoOp sits on the right.</p></div>
 <div id="chat-container"><div class="react-chat-root"><section>
   <div aria-expanded="true">Chat</div>
   <input placeholder="Search for friends">
@@ -27,38 +28,55 @@
 </section></div></div>
 <script>
   if (new URLSearchParams(location.search).get('lang') === 'fr') document.documentElement.lang = 'fr';
-  const P = (name, required, description) => ({ name, required, description });
-  const COMMANDS = [
-    { name: 'value', description: "An item's value, RAP, demand and trend", params: [P('item', true, 'Item name or acronym, e.g. Dominus Empyreus')] },
-    { name: 'fair', description: 'How much to give for a projected item', params: [P('item', true, 'Item name or acronym'), P('offer', false, 'Your offer, e.g. 45k')] },
-    { name: 'inventory', description: "A player's limiteds and their total", params: [P('player', true, 'Roblox username')] },
-    { name: 'compare', description: 'Two inventories side by side', params: [P('player1', true, 'First username'), P('player2', true, 'Second username')] },
-    { name: 'trades', description: "A player's latest proven trades", params: [P('player', true, 'Roblox username'), P('count', false, 'How many, 1 to 10')] },
-    { name: 'partners', description: 'Who a player trades with most', params: [P('player', true, 'Roblox username')] },
-    { name: 'sales', description: "An item's latest sales", params: [P('item', true, 'Item name'), P('count', false, 'How many')] },
-    { name: 'resellers', description: 'The cheapest copies on sale', params: [P('item', true, 'Item name')] },
-    { name: 'crypto', description: 'Crypto prices', params: [P('coin', false, 'e.g. btc')] },
-    { name: 'help', description: 'Every command', params: [] }
-  ];
-  const answer = (text) => {
-    const [cmd] = text.slice(1).split(' ');
-    const arg = (text.match(/:"([^"]+)"|:(\S+)/) || [])[1] || (text.match(/:"([^"]+)"|:(\S+)/) || [])[2] || text.split(' ').slice(1).join(' ');
-    if (cmd === 'help') return { messages: [{ content: '**RoOp commands**\nPick one in the list, or type `/` below.' }] };
-    if (!arg) return { error: 'missing:item', usage: { name: cmd, params: ['item'] } };
-    return { messages: [{ embeds: [{ title: arg, url: 'https://www.rolimons.com/', color: 0x3b82f6,
-      description: `**Value** 45,000 · **RAP** 41,230\nDemand **High** · Trend **Stable**`,
-      fields: [{ name: 'Lowball', value: '38k', inline: true }, { name: 'Fair', value: '43k', inline: true }, { name: 'Max', value: '47k', inline: true }],
-      footer: { text: 'Neuronal · prices from Rolimon’s' } }] }] };
+  // Des vignettes de démonstration (PNG en data:, comme celles que RoOp accepte).
+  const pic = (hue, round) => {
+    const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), x = c.getContext('2d');
+    x.fillStyle = `hsl(${hue} 70% 55%)`; x.beginPath();
+    round ? x.arc(32, 32, 30, 0, 7) : x.roundRect(10, 10, 44, 44, 10); x.fill();
+    x.fillStyle = 'rgba(255,255,255,.85)'; x.beginPath(); x.arc(32, 26, 9, 0, 7); x.fill();
+    return c.toDataURL('image/png');
   };
-  const store = {};
+  const ITEMS = [
+    { assetId: 21070012, bundleId: 0, name: 'Dominus Empyreus', acronym: 'DE', value: 62000000, projected: false, thumb: pic(200) },
+    { assetId: 1031429, bundleId: 0, name: 'Domino Crown', acronym: 'DC', value: 5750000, projected: false, thumb: pic(10) },
+    { assetId: 48545806, bundleId: 0, name: 'Dominus Frigidus', acronym: 'DF', value: 30500000, projected: false, thumb: pic(180) },
+    { assetId: 2409285794, bundleId: 0, name: 'Sundae Best', acronym: '', value: 44000, projected: true, thumb: pic(320) }
+  ];
+  const USERS = { DemoTrader: { id: 321000000, name: 'DemoTrader', displayName: 'DemoTrader', thumb: pic(140, true) },
+    gubert: { id: 12345, name: 'gubert', displayName: 'Gubert', thumb: pic(30, true) } };
+  const now = Date.now();
+  const series = (n, base, drift) => Array.from({ length: n }, (_, i) => base * (1 + drift * i / n + 0.04 * Math.sin(i / 5)));
+  const trade = (k) => ({ id: 900 + k, at: Math.floor((now - k * 3.6e6 * 7) / 1000), a: { id: 12345, name: 'gubert' }, b: { id: 777, name: 'hold_corporation' },
+    partner: { id: 777, name: 'hold_corporation' },
+    gave_items: [{ id: 1, name: 'Domino Crown', n: 1, value: 5750000, thumb: pic(10) }], got_items: [{ id: 2, name: 'Sundae Best', n: 2, value: 44000, thumb: pic(320) }, { id: 3, name: 'Valk', n: 1, value: 3000000, thumb: pic(60) }],
+    gave_more: 0, got_more: k, gave: 5750000, got: 3088000 + k * 900000, parts: 2, gave_robux: 0, got_robux: k ? 0 : 50000 });
+  const answers = {
+    'ronote:catalog-search': (m) => ({ ready: true, items: m.ids ? ITEMS.filter(i => m.ids.some(x => x.assetId === i.assetId)) : ITEMS.filter(i => i.name.toLowerCase().includes(m.query.toLowerCase()) || i.acronym.toLowerCase() === m.query.toLowerCase()) }),
+    'ronote:search-user': (m) => USERS[m.query.toLowerCase()] || { error: 'unknown' },
+    'ronote:item-page': (m) => ({ known: true, ready: true, roliId: m.assetId, roliUrl: 'https://www.rolimons.com/item/' + m.assetId, value: 62000000, rap: 48250000, demand: 3, trend: 1, projected: m.assetId === 2409285794, rare: true }),
+    'ronote:item-market': () => ({ best: 51990000, resellers: [{ id: 1, name: 'sellerA', price: 51990000, serial: 12 }, { id: 2, name: 'sellerB', price: 53500000, serial: 0 }, { id: 3, name: 'sellerC', price: 60000000, serial: 4 }] }),
+    'ronote:item-history': () => { const t = Array.from({ length: 120 }, (_, i) => now - (119 - i) * 864e5 * 3); return { history: { t, v: series(120, 52e6, 0.2), r: series(120, 40e6, 0.25), p: [] } }; },
+    'ronote:neuronal': (m) => m.kind === 'item'
+      ? { data: { known: true, trades: 412, holders: 96, copies: 140, top_holders: [{ id: 12345, name: 'gubert', n: 4 }, { id: 777, name: 'hold_corporation', n: 3 }], recent: [trade(0), trade(1)] } }
+      : { data: { known: true, trades: 87, partners: 31, stats: { judged: 60, net: 4200000, won: 38, lost: 22 }, top: [{ id: 777, name: 'hold_corporation', n: 9, last: now / 1000, live: true }, { id: 778, name: 'ruby', n: 4, last: (now - 864e5 * 20) / 1000, live: false }], recent: [trade(0), trade(1), trade(2)] } },
+    'ronote:player': (m) => ({ profile: { name: m.userId === 12345 ? 'gubert' : 'DemoTrader', displayName: m.userId === 12345 ? 'Gubert' : 'DemoTrader', created: now - 864e5 * 2100, verified: false },
+      roli: { value: m.userId === 12345 ? 8400000 : 1931540, rap: m.userId === 12345 ? 6100000 : 1500000, rank: m.userId === 12345 ? 5104 : 48210, lastOnline: now - 3.6e6 * 3 } }),
+    'ronote:presence': (m) => ({ [m.userIds[0]]: 2 }),
+    'ronote:headshot': (m) => ({ url: m.userId === 12345 ? USERS.gubert.thumb : USERS.DemoTrader.thumb }),
+    'ronote:player-history': () => ({ points: Array.from({ length: 90 }, (_, i) => ({ at: now - (89 - i) * 864e5 * 4, value: 1.2e6 + i * 9000 + 80000 * Math.sin(i / 6), rap: 1e6 + i * 6000 })) }),
+    'ronote:player-faces': () => ({ faces: { ok: true, private: false, items: ITEMS.concat(ITEMS).map((i, n) => ({ kind: 'asset', id: i.assetId, name: i.name, value: i.value, count: n % 3 ? 1 : 2, total: i.value, thumb: i.thumb })) } }),
+    'ronote:wl-set': () => ({ ok: true }),
+    'ronote:keep-user': () => ({ settings: {} }),
+    'ronote:roop': (m) => m.text == null ? { data: { commands: [{ name: 'sales', params: [{ name: 'item' }] }, { name: 'dollars', params: [{ name: 'item' }] }] } }
+      : { data: { messages: [{ content: '<:rolimons:123> **Latest sales** of the item', embeds: [{ title: '📈 ' + m.text, description: '**Last sale** 49,800,000 · <t:1796203789:R>\n-# prices from Rolimon’s',
+          fields: [{ name: '🟢 Highest', value: '53.1M', inline: true }, { name: '🔴 Lowest', value: '47.2M', inline: true }, { name: 'Sales (30 d)', value: '14', inline: true }], footer: { text: 'Neuronal' } }] }] } }
+  };
+  const store = { state: { userId: 321000000, userName: 'DemoTrader' }, portfolioReport: { items: [{ kind: 'asset', id: 21070012, count: 2 }] } };
   window.chrome = { runtime: { id: 'preview', getURL: (p) => '../../src/' + p,
-    sendMessage: async (msg) => {
-      await new Promise(r => setTimeout(r, msg.text ? 900 : 300));
-      if (msg.type !== 'ronote:roop') return null;
-      return msg.text ? { data: answer(msg.text) } : { data: { commands: COMMANDS } };
-    } },
+    sendMessage: async (msg) => { await new Promise(r => setTimeout(r, 250 + Math.random() * 400)); return answers[msg.type]?.(msg) ?? null; } },
     storage: { local: { get: async (k) => ({ [k]: store[k] }), set: async (o) => Object.assign(store, o) } } };
 </script>
+<script src="../../src/content/roop.js"></script>
 <script src="../../src/content/chat.js"></script>
 </body>
 </html>

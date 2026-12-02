@@ -21,7 +21,9 @@
   if (!pageId) return;
 
   const fr = (navigator.language || '').toLowerCase().startsWith('fr');
-  const L = fr
+  const L = (navigator.language || '').toLowerCase().startsWith('de')
+    ? { profit: 'Mein Profit', from: 'Profit seit', since: 'seit dem', unknown: 'vor dem Verlauf', rap: 'RAP', noData: 'Verlauf nicht verfügbar' }
+    : fr
     ? { profit: 'Mon profit', from: 'Profit depuis', since: 'depuis le', unknown: 'avant l\'historique', rap: 'RAP', noData: 'historique indisponible' }
     : { profit: 'My profit', from: 'Profit since', since: 'since', unknown: 'before the history', rap: 'RAP', noData: 'history unavailable' };
   const MARK = 'data-rn-profit';
@@ -66,7 +68,8 @@
   function history(id) {
     if (!cache.has(id)) {
       cache.set(id, new Promise((resolve) => {
-        waiting.push(() => B.runtime.sendMessage({ type: 'ronote:item-history', itemId: id })
+        // Promise.resolve().then : après une mise à jour, sendMessage lève tout de suite (« context invalidated »).
+        waiting.push(() => Promise.resolve().then(() => B.runtime.sendMessage({ type: 'ronote:item-history', itemId: id }))
           .then(r => resolve(r?.history || null), () => resolve(null)));
         pump();
       }));

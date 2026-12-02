@@ -1,7 +1,7 @@
 import { B } from './shim.js';
 import { DEFAULTS } from './defaults.js';
 import { schedulePush, touchLocal } from './sync.js';
-import { normalizePreset, PRESET_MAX } from './suggest.js';
+import { serialQueue } from './utils.js';
 
 const KEY_SETTINGS = 'settings';
 const KEY_STATE    = 'state';
@@ -40,8 +40,7 @@ export function withDefaults(s) {
     favUsers: Array.isArray(stored.favUsers) ? stored.favUsers : [],
     laterUsers: Array.isArray(stored.laterUsers) ? stored.laterUsers : [],
     watchList: Array.isArray(stored.watchList) ? stored.watchList : [],
-    quickJoins: Array.isArray(stored.quickJoins) ? stored.quickJoins : [],
-    tradePresets: Array.isArray(stored.tradePresets) ? stored.tradePresets : []
+    quickJoins: Array.isArray(stored.quickJoins) ? stored.quickJoins : []
   };
 }
 
@@ -61,8 +60,6 @@ export function sanitizeSettings(raw) {
         out[k] = v.filter(w => Number(w?.id) > 0).slice(0, 60).map(w => ({ id: Number(w.id), kind: w.kind === 'bundle' ? 'bundle' : 'asset',
           name: String(w.name || '').slice(0, 60), target: Math.max(0, Math.floor(Number(w.target) || 0)) }));
       }
-    } else if (k === 'tradePresets') {
-      if (Array.isArray(v)) out[k] = v.slice(0, PRESET_MAX).map(normalizePreset);
     } else if (k === 'quickJoins') {
       if (Array.isArray(v)) {
         out[k] = v.filter(g => Number(g?.placeId) > 0).slice(0, 3).map(g => ({ placeId: Number(g.placeId), name: String(g.name || '').slice(0, 60),
@@ -254,12 +251,17 @@ export function keepWithToday(hist, limit, now = new Date()) {
   return hist.slice(0, Math.max(limit, n));
 }
 
-export async function pushHistory(entries, limit = DEFAULTS.historyLimit, trim = false) {
-  if (!entries?.length && !trim) return;
-  const hist = await getHistory();
-  await B.storage.local.set({ [KEY_HISTORY]: keepWithToday([...entries, ...hist], limit) });
+// Le passage et les actions du popup (accepter, contrer, envoyer) écrivent le journal en même temps :
+// à la file, sinon une des deux entrées disparaissait (lire, modifier, écrire).
+const historyWrites = serialQueue();
+export function pushHistory(entries, limit = DEFAULTS.historyLimit, trim = false) {
+  if (!entries?.length && !trim) return Promise.resolve();
+  return historyWrites(async () => {
+    const hist = await getHistory();
+    await B.storage.local.set({ [KEY_HISTORY]: keepWithToday([...entries, ...hist], limit) });
+  });
 }
 
-export async function clearHistory() {
-  await B.storage.local.set({ [KEY_HISTORY]: [] });
+export function clearHistory() {
+  return historyWrites(() => B.storage.local.set({ [KEY_HISTORY]: [] }));
 }

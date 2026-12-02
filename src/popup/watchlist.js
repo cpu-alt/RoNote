@@ -132,7 +132,11 @@ export function renderWatchlist(root) {
       if (!w) return;
       w.target = Number(e.target.value) || 0;
       await send({ type: 'ronote:wl-set', item: { id: w.id, kind: w.kind, name: w.name, target: w.target } });
+      // Tab vers la cible suivante : le redessin la détruisait, focus et frappe en cours compris.
+      const next = document.activeElement?.dataset?.wlTarget, typed = document.activeElement?.value;
       paint(root);
+      const box = next && root.querySelector(`[data-wl-target="${CSS.escape(next)}"]`);
+      if (box) { box.value = typed; keepFocus(root, `[data-wl-target="${CSS.escape(next)}"]`); }
     });
     root.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && e.target.matches?.('[data-wl-target]')) e.target.blur();

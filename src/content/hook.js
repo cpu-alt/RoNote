@@ -95,7 +95,7 @@
   // serveur (les deux « !x&& » retirés). Script changé chez Roblox : motif absent, on n'y touche pas.
   const AVATAR_JS = /-Avatar\.js(?:$|\?)/;
   const ACC_RULE = /!\w+&&(\w+\(\w+\.name\)\?(?:10|"Accessory"):)/g;
-  if (/^\/my\/avatar/i.test(location.pathname)) {
+  if (/^(?:\/[a-z]{2}(?:[-_][a-z]{2})?)?\/my\/avatar/i.test(location.pathname)) {   // préfixe de langue possible (/fr/my/avatar)
     new MutationObserver((muts, obs) => {
       for (const m of muts) for (const s of m.addedNodes) {
         if (s.tagName !== 'SCRIPT' || !AVATAR_JS.test(s.src || '')) continue;

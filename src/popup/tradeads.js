@@ -11,7 +11,7 @@
  * ==========================================================================
  */
 import { B } from '../common/shim.js';
-import { t } from '../common/i18n.js';
+import { t, locale } from '../common/i18n.js';
 import { fmtNum, timeAgo, escapeHtml } from '../common/utils.js';
 import { send } from '../common/ui.js';
 import { ic } from '../common/icons.js';
@@ -77,6 +77,8 @@ const RESULTS = {
 
 let res = null;            // { cfg, sites }
 let report = null;         // le portefeuille (items de l'inventaire)
+let hidden = false;        // mode anonyme : la value de MES items masquée, comme au Portefeuille
+const money = (n) => (hidden ? `<span class="amt" aria-label="${t('montant masqué')}">${fmtNum(8880000)}</span>` : fmtNum(n));
 let found = [];            // la recherche d'items demandés
 let query = '';
 let pickTab = 'mine';      // le sélecteur d'items : « Mes items » ou « Ce que je demande »
@@ -143,7 +145,7 @@ function adPreview(cfg, inv, ro = false) {
     <small class="ta-why">${want > total ? t('Tu demandes {p} % de plus que ce que tu offres', { p: Math.round(100 * (want - total) / total) })
       : t('Tu offres {p} % de plus que ce que tu demandes', { p: Math.round(100 * (total - want) / want) })}</small>` : '';
   return `<div class="ta-trade">
-      <div class="ta-side"><div class="ta-side-h"><span>${t('Tu offres')}</span><small>${cfg.alea ? '4/4' : total ? fmtNum(total) : `${cfg.offer.length}/${MAX}`}</small></div><div class="ta-slots">${give}</div></div>
+      <div class="ta-side"><div class="ta-side-h"><span>${t('Tu offres')}</span><small>${cfg.alea ? '4/4' : total ? money(total) : `${cfg.offer.length}/${MAX}`}</small></div><div class="ta-slots">${give}</div></div>
       <span class="ta-swap">${ic('swap')}</span>
       <div class="ta-side"><div class="ta-side-h"><span>${t('Tu demandes')}</span><small>${want ? fmtNum(want) : `${asks.length}/${MAX}`}</small></div><div class="ta-slots">${get}</div></div>
     </div>${bal}`;
@@ -187,7 +189,7 @@ function pickerHtml(cfg, all) {
         const id = tradeId(i), on = cfg.offer.includes(id), x = excl.includes(id);
         const copies = i.count > 1 ? ` <small class="ta-copies">×${on ? `${cfg.offer.filter(o => o === id).length}/` : ''}${i.count}</small>` : '';
         return `<div class="ta-row"><button class="ta-item${on ? ' on' : ''}" role="checkbox" aria-checked="${on}" ${x ? 'disabled' : `data-ta-offer="${id}"`}>${thumb(i)}
-          <span class="ta-item-n">${escapeHtml(i.name)}${copies}${i.projected ? ' <em>P</em>' : ''}${dots(i.demand)}</span><b>${fmtNum(i.value)}</b></button>
+          <span class="ta-item-n">${escapeHtml(i.name)}${copies}${i.projected ? ' <em>P</em>' : ''}${dots(i.demand)}</span><b>${money(i.value)}</b></button>
           <button class="ta-x" data-ta-excl="${id}" title="${escapeHtml(t(x ? 'Remettre dans la liste' : 'Exclure : ne jamais offrir cet item'))}">${ic(x ? 'undo' : 'ban')}</button></div>`;
       }).join('') || `<p class="ta-why">${t('Aucun item ne passe les filtres.')}</p>`}</div>
       ${list.length > listCap ? `<button class="ta-link" data-ta-more>${t('Voir {n} de plus', { n: Math.min(LIST_STEP, list.length - listCap) })}</button>` : ''}
@@ -285,7 +287,7 @@ function relayView(cfg, sites, all) {
   const onServer = Object.fromEntries(Object.entries(sites).filter(([k]) => (cfg.relay.sites || []).includes(k)).map(([k, s]) => [k, { ...s, on: true }]));
   const rows = siteRows(cfg, onServer, cfg.relay.next || {});
   const until = cfg.relay.until
-    ? t("Jusqu'à {h}", { h: new Date(cfg.relay.until).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) })
+    ? t("Jusqu'à {h}", { h: new Date(cfg.relay.until).toLocaleString(locale(), { weekday: 'short', hour: '2-digit', minute: '2-digit' }) })   // la langue de RoNote, pas celle du navigateur
     : t('Jusqu’à ce que tu reprennes ici');
   return `<div class="pf-list ta">
       <section class="ta-head live server">
@@ -346,7 +348,7 @@ function paint(root) {
       ${openSec.has('settings') ? settingsHtml(cfg, sites) : ''}
 
       <section class="pf-card ta-card"><div class="ta-card-h"><h3>${t('Ton annonce')}</h3>
-          <small>${cfg.alea ? t('Aléatoire') : offered ? fmtNum(offered) : `${cfg.offer.length}/${MAX}`} ${ic('swap')} ${asked}/${MAX}</small></div>
+          <small>${cfg.alea ? t('Aléatoire') : offered ? money(offered) : `${cfg.offer.length}/${MAX}`} ${ic('swap')} ${asked}/${MAX}</small></div>
         ${all.length ? `<div class="ta-presets">${Object.entries(PRESETS).map(([k, p]) =>
           `<button data-ta-preset="${k}" title="${escapeHtml(t(p.hint))}"${k === 'random' && cfg.alea ? ' class="on"' : ''}>${escapeHtml(t(p.label))}</button>`).join('')}</div>` : ''}
         ${cfg.alea ? `<small class="ta-why">${t('Aléatoire : 4 nouveaux items (value 1 000 et plus) à chaque envoi. Choisis un autre modèle ou un item pour arrêter.')}</small>` : ''}
@@ -416,7 +418,7 @@ function say(root, msg) {
 const exportText = (cfg) => JSON.stringify({ ronote: 'tradeads', v: 1, ad: pickAd(cfg) }, null, 2);
 
 const toggle = (arr, v) => (arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v]);
-let searchTimer = 0, invTimer = 0;
+let searchTimer = 0, invTimer = 0, searchSeq = 0;
 let liveTimer = 0;
 let relayStop = false;   // la reprise en cours finit par « Arrêté »
 let relayBusy = '';   // 'push' | 'pull' : l'appel au serveur est en route (bouton en chargement, un seul clic compte)
@@ -457,8 +459,9 @@ async function drawNow(listEl) {
 }
 
 /** Dessine l'onglet dans `listEl` ; les clics sont câblés une seule fois sur lui. */
-export function renderTradeAds(listEl, portfolioReport) {
+export function renderTradeAds(listEl, portfolioReport, hideAmounts = false) {
   report = portfolioReport;
+  hidden = hideAmounts;
   if (!listEl.dataset.taBound) {
     listEl.dataset.taBound = '1';
     listEl.addEventListener('click', async (e) => {
@@ -565,7 +568,9 @@ export function renderTradeAds(listEl, portfolioReport) {
       query = e.target.value;
       clearTimeout(searchTimer);
       searchTimer = setTimeout(async () => {
+        const seq = ++searchSeq;
         const r = await send({ type: 'ronote:catalog-search', query }).catch(() => null);
+        if (seq !== searchSeq) return;   // la réponse d'une frappe dépassée n'écrase pas la plus récente
         found = (r?.items || []).filter(i => i.assetId > 0);
         paint(listEl);
       }, 250);

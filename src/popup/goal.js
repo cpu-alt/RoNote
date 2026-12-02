@@ -108,6 +108,8 @@ export function mountGoalEditor(card, { goal, now, hidden = false, search, onSav
   let kind = goal?.kind || 'value';
   let item = goal?.item || null;
   const dateVal = goal?.deadline ? new Date(goal.deadline - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) : '';
+  // Aujourd'hui en date LOCALE : en UTC, le soir à l'ouest de Greenwich, on ne pouvait plus choisir aujourd'hui.
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   // En mode anonyme, ni la value actuelle ni une suggestion qui la trahirait.
   const suggested = hidden ? '' : Math.ceil((now * 1.25 || 100000) / 10000) * 10000;
   card.innerHTML = `<header class="z-head">
@@ -127,7 +129,7 @@ export function mountGoalEditor(card, { goal, now, hidden = false, search, onSav
         <div class="g-results" id="g-results"></div>
         <div class="g-picked" id="g-picked"></div></div>
       <label class="g-field"><span>${t('Date limite (facultatif)')}</span>
-        <input type="date" id="g-date" value="${dateVal}" min="${new Date().toISOString().slice(0, 10)}"></label>
+        <input type="date" id="g-date" value="${dateVal}" min="${today}"></label>
       <button class="rc-btn main" id="g-save">${ic('check')}<span>${t('Enregistrer')}</span></button>
       <small class="rc-note" id="g-msg"></small>
     </div>`;

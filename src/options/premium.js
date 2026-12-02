@@ -138,7 +138,10 @@ function paint() {
   const s = status || {};
   const body = s.pending ? pendingHtml(s.pending) : s.signedIn && s.me ? signedInHtml(s.me, s.roblox) : signedOutHtml();
   const msg = message || (s.error && !s.signedIn ? errorText(s.error) : '');
+  // Une clé tapée survit au redessin (« Clé inconnue… ») : on corrige la faute au lieu de tout recoller.
+  const drafts = [...root.querySelectorAll('#pm-key, #pm-trial')].map(el => [el.id, el.value]);
   root.innerHTML = body + (msg ? `<p class="pm-msg" role="status">${escapeHtml(msg)}</p>` : '');
+  for (const [id, v] of drafts) { const el = root.querySelector('#' + id); if (el) el.value = v; }
 }
 
 async function refresh(fresh = false) {
@@ -198,6 +201,7 @@ async function onSubmit(e) {
     busy = true; message = ''; paint();
     const r = await send({ type: 'ronote:premium-trial', code }).catch(() => ({ error: 'network' })) || { error: 'network' };
     busy = false;
+    if (!r.error && root.querySelector('#pm-trial')) root.querySelector('#pm-trial').value = '';   // utilisée : rien à garder
     message = r.error ? errorText(r.error === 'cooldown' ? 'trial_cooldown' : r.error) : t("Clé d'essai activée : les fonctions premium sont ouvertes jusqu'à la fin de l'essai.");
     await refresh(!r.error);
     return;

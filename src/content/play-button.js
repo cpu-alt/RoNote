@@ -16,7 +16,7 @@
   globalThis.__rnPlayButton = true;
 
   const fr = (document.documentElement.lang || navigator.language || '').toLowerCase().startsWith('fr');
-  const LABEL = fr ? 'Jouer' : 'Play';
+  const LABEL = fr ? 'Jouer' : globalThis.RoNoteDE?.('Play') ?? 'Play';
   const MARK = 'data-rn-play';
   let on = true;
   let obs = null;
@@ -51,7 +51,8 @@
     root.querySelector('button').addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();                          // la vignette est un lien : ne pas ouvrir la page du jeu
-      window.postMessage({ __ronote: 'play', placeId: a.getAttribute(MARK) }, location.origin);
+      // Relu au clic : un lien réutilisé par Roblox pour un autre jeu ne lance pas l'ancien.
+      window.postMessage({ __ronote: 'play', placeId: placeOf(a) || a.getAttribute(MARK) }, location.origin);
     });
     thumb.appendChild(host);
   }

@@ -27,6 +27,7 @@ import { loadDetailCache, cachedCards, cachedDetail } from './cards.js';
 import { serialQueue, eachLimit } from '../common/utils.js';
 import * as api from '../common/api.js';
 import { directionOf } from './streams.js';
+import { itemKeys } from '../common/counter-match.js';
 
 const KEY = 'sentLog';
 export const SENT_CAP = 150;
@@ -195,4 +196,19 @@ export async function sentHistory(partnerId, settings) {
   const value = { items, partnerId: pid };
   if (!refreshing) memo = { pid, at: Date.now(), value };
   return refreshing ? { ...value, refreshing: true } : value;
+}
+
+/**
+ * Les objets récents dont TOUS mes exemplaires sont en hold (`hold: true`) : Roblox ne les laisse pas
+ * échanger, la page d'envoi les grise au lieu de les chercher pour rien. `inv` : mon inventaire
+ * échangeable (tradableItems, le cache de l'éditeur). Sans lui, rien n'est marqué.
+ */
+export function markHeld(res, inv) {
+  if (!res?.items || !inv?.items?.length) return res;
+  const free = new Set(), held = new Set();
+  for (const i of inv.items) for (const k of itemKeys(i)) (i.onHold ? held : free).add(k);
+  return { ...res, items: res.items.map((it) => {
+    const ks = itemKeys(it);
+    return { ...it, hold: ks.some(k => held.has(k)) && !ks.some(k => free.has(k)) };
+  }) };
 }

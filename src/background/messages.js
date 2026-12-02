@@ -44,7 +44,9 @@ export async function checkMessages(settings, myId) {
   const { [KEY]: stored } = await B.storage.local.get(KEY);
   const primed = Number(stored?.me) === Number(myId);
   const hits = unreadMessages(convs, primed ? stored.ids || {} : {}, myId);
-  await B.storage.local.set({ [KEY]: { me: Number(myId), ids: lastIds(convs) } });
+  const ids = lastIds(convs);
+  // Écrit seulement si quelque chose a bougé : chaque écriture réveille les onglets Roblox (storage.onChanged), toutes les 30 s.
+  if (!primed || JSON.stringify(ids) !== JSON.stringify(stored.ids || {})) await B.storage.local.set({ [KEY]: { me: Number(myId), ids } });
   if (!primed || !hits.length || !settings.desktopNotifications) return;
   const quiet = inQuietHours(settings.quietHours);
   if (quiet && !settings.quietHours.stillNotify) return;

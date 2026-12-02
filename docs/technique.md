@@ -611,9 +611,21 @@ conséquence dans les deux cas.
 
 ## Les langues
 
-Français et anglais, réglables dans **Réglages → Général → Langue** :
-`Automatique` (suit le navigateur), `Français`, `English`. Le choix s'applique au
+Français, anglais et allemand (depuis la 2.19.0), réglables dans **Réglages → Général → Langue** :
+`Automatique` (suit le navigateur), `Français`, `English`, `Deutsch`. Le choix s'applique au
 popup, aux réglages **et aux notifications système**.
+
+**L'allemand** vit à part, dans `src/common/i18n-de.js` (`{ phrase française : allemand }`), et
+`DICT.de = { ...EN, ...DE }` : une phrase pas encore traduite retombe sur l'**anglais**, pas sur le
+français. `tools/selftest.js` vérifie que chaque phrase anglaise a son allemand, avec les mêmes `{variables}`.
+Une phrase ajoutée à `EN` doit donc l'être aussi à `DE`.
+
+Les **scripts de contenu** ne peuvent pas importer i18n.js. Ils suivent la langue de la page Roblox
+(`<html lang>`), et leur `L(fr, en, de?)` passe par `globalThis.RoNoteDE`, défini par
+`src/content/lang-de.js`, chargé en premier sur roblox.com. Ce fichier contient un dictionnaire
+`{ texte anglais : allemand }`. Une phrase à variables (`` `${n}d ago` ``) donne son allemand en 3ᵉ argument.
+Les gros blocs de textes (`TEXT` de trade-delta.js) ont une branche `de` écrite à la main. L'historique
+des versions (« Quoi de neuf ») n'existe qu'en français et en anglais : l'allemand lit l'anglais.
 
 Le français est la langue **source**. Le dictionnaire traduit depuis la phrase
 française, pas depuis une clé abstraite :
@@ -1317,3 +1329,44 @@ C'est suffisant parce que le gabarit est toujours le même ; une liste qu'on ré
 Les écouteurs sont délégués sur `listEl` : rien à rebrancher. `save()` affiche d'abord le résultat de
 `sanitize()` (le même nettoyage que le worker), puis reprend la réponse du worker, mais seulement celle du
 **dernier** enregistrement : sinon, sur deux clics rapides, la réponse au premier effacerait un instant le second.
+
+## RoOp refait pour le web (`content/roop.js`, 2 déc.)
+
+Le serveur ne connaît que les commandes Discord : `POST /ext/v1/roop` les rejoue et capture ce qu'elles
+« postent » (embeds, images). Pour des fiches vraiment web, RoOp ne passe plus par là pour l'essentiel. Il
+appelle les messages du worker qui existaient déjà : `catalog-search`, `item-page`, `item-history`,
+`item-market`, `neuronal` (fiches item / joueur de l'API extension), `search-user`, `player`,
+`player-history`, `player-faces`, `presence`, `wl-set`, `keep-user`. Seuls les ventes (`/sales`), le prix en
+dollars (`/dollars`) et les outils globaux (top projected, offsales, lasttrades, adurite) passent encore par
+le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`, sans emoji ni markdown).
+`roop.js` est un script de contenu classique (pas de module) : il expose `RoNoteRoop.create()`, que
+`chat.js` pose sur le panneau Chat. Les shadow roots sont fermés : pour le tester, utiliser
+`tools/preview/chat.html` (faux worker, vraies vignettes en `data:`).
+
+## Le quota de Neuronal (`rateBudget`, 2 déc.)
+
+`/ext/` est limité côté serveur (`09b_garde_web.py`) à 30 requêtes par minute et par IP, et à 200 fiches
+différentes par heure ; `ronote_garde` ajoute 60 par minute et par abonné. Au-delà : 429 avec `Retry-After`,
+jamais de ban. `neuronal.js` compte avant d'envoyer (28 par minute, dont 20 au plus pour les projected qui
+décorent les pages) et, après un 429, ne renvoie plus rien jusqu'à la fin du `Retry-After`. Les réponses
+« limited » ne sont plus mises en cache : pendant la pause, le compteur refuse déjà sans réseau.
+
+## Le passage d'une version à l'autre (`onInstalled`, 2 déc.)
+
+À chaque mise à jour, `onInstalled` (raison `update`) fait, dans l'ordre :
+
+- **`updatedFrom`** : la version d'avant (`details.previousVersion`) est gardée dans `storage.local`. « Quoi
+  de neuf » (`options.js`) déplie et marque « Nouveau » toutes les versions plus récentes qu'elle : quelqu'un
+  qui saute de 2.18.10 à 2.19 voit aussi 2.18.11 à 2.18.13, pas seulement les deux dernières. La comparaison
+  est numérique (`isNewer` dans `changelog.js`, testée) : en texte, « 2.18.9 » passerait après « 2.18.10 ».
+- **Les onglets roblox.com et rolimons.com** gardent l'ancien script, coupé de l'extension : ceux en
+  arrière-plan sont rechargés, celui qu'on regarde reçoit un bandeau « Recharger » (un trade peut y être en
+  cours). En attendant, chaque script de contenu vérifie `B.runtime.id` (ou passe par un `try`) avant de
+  parler au worker : après une mise à jour, `sendMessage` **lève tout de suite**, un `.catch()` ne suffit pas.
+- **Les clés devenues inutiles** sont effacées (`resaleHistory*`, `roopRecent`…) : ajouter à cette liste
+  toute clé qu'une version cesse de lire. Les caches dont le format change portent leur version
+  (`CACHE_VERSION` de la table Rolimon's) ; les réglages se migrent dans `withDefaults` (`state.js`).
+- Les alarmes et l'auto-post des trade ads sont reprogrammés : une mise à jour ne les garde pas toujours.
+
+Une fonctionnalité retirée avant publication est rangée dans `archive/` (hors de `src/`, donc ni construite
+ni vérifiée) avec ses branchements en patch : voir `archive/suggestions-de-trade/README.md`.

@@ -29,7 +29,8 @@ if (scene) {
   const asked = new URLSearchParams(location.search).get('lang');
   const got = await Promise.resolve(B?.storage?.local?.get('settings')).catch(() => null);
   const saved = got?.settings?.lang;
-  const lang = asked === 'fr' || asked === 'en' ? asked : saved === 'fr' || saved === 'en' ? saved : 'en';
+  const ok = (l) => ['fr', 'en', 'de'].includes(l);
+  const lang = ok(asked) ? asked : ok(saved) ? saved : 'en';
   applyLang(lang);
   document.title = t('Bienvenue sur RoNote');
   document.querySelectorAll('.lang button').forEach(b => {
@@ -46,45 +47,61 @@ function player() {
   const $ = (id) => document.getElementById(id);
   const win = scene.querySelector('.win'), cursor = $('cursor'), ripple = $('ripple'), cap = $('cap');
   const fill = $('fill'), track = $('track'), time = $('time'), pp = $('pp');
-  const D = 10500;                                   // durée d'un tour (ms)
-  const CH = [0, 1700, 3400];                        // débuts des chapitres
+  const D = 11000;                                   // durée d'un tour (ms)
+  const CH = [0, 1650, 3100];                        // débuts des chapitres
   const CAPS = [t('Clique sur l’icône Extensions'), t('Clique sur l’épingle à côté de RoNote'),
     t('RoNote est dans ta barre : un clic et tes trades sont là')];
-  const CLICKS = [1400, 2700, 4600];
+  const CLICKS = [1500, 2950, 4500];
 
-  // Où va le curseur, et quand. `at` : un élément de la scène, ou un point en fraction de la fenêtre.
-  const KF = [
-    { t: 0, at: [0.42, 0.72] },
-    { t: 1250, at: '#puzzle' },
-    { t: 1700, at: '#puzzle' },
-    { t: 2550, at: '#pinb' },
-    { t: 3100, at: '#pinb' },
-    { t: 4450, at: '#slot' },
-    { t: 5000, at: '#slot' },
-    { t: 6200, at: '#pop', dx: -30, dy: 40 },
-    { t: D, at: '#pop', dx: -30, dy: 40 }
+  // Les gestes de la main. Chacun part d'où le précédent s'est arrêté ; `fx`/`fy` : le point visé dans
+  // l'élément (jamais pile au centre, comme une vraie main) ; `bend` : la courbure du trajet.
+  const START = [0.40, 0.74];                        // en fraction de la fenêtre
+  const MOVES = [
+    { t0: 250, t1: 1250, at: '#puzzle', fx: .46, fy: .56, bend: .16 },
+    { t0: 1750, t1: 2700, at: '#pinb', fx: .55, fy: .48, bend: -.12 },
+    { t0: 3250, t1: 4250, at: '#slot', fx: .44, fy: .58, bend: .14 },
+    { t0: 4800, t1: 5750, at: '#pop', fx: .34, fy: .30, bend: -.10 },
+    { t0: 7400, t1: 8150, at: '#pop', fx: .52, fy: .58, bend: .08 }
   ];
-  const ease = (p) => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
-  function point(k) {
-    const w = win.getBoundingClientRect();
-    if (Array.isArray(k.at)) return [k.at[0] * w.width, k.at[1] * w.height];
-    const r = scene.querySelector(k.at).getBoundingClientRect();
-    return [r.left - w.left + r.width / 2 + (k.dx || 0), r.top - w.top + r.height / 2 + (k.dy || 0)];
+
+  function point(sel, fx = .5, fy = .5) {
+    const w = win.getBoundingClientRect(), r = scene.querySelector(sel).getBoundingClientRect();
+    return [r.left - w.left + r.width * fx, r.top - w.top + r.height * fy];
+  }
+  // Un geste humain : départ vif, longue approche (profil « minimum jerk »), sur un arc léger,
+  // qui dépasse à peine la cible puis s'y pose.
+  const jerk = (q) => q * q * q * (10 - 15 * q + 6 * q * q);
+  function gesture([ax, ay], [bx, by], bend, p) {
+    const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
+    const over = Math.min(5, len * .025);
+    const ox = bx + dx / len * over, oy = by + dy / len * over;
+    if (p > .84) {                                    // la petite correction finale
+      const e = 1 - Math.pow(1 - (p - .84) / .16, 3);
+      return [ox + (bx - ox) * e, oy + (by - oy) * e];
+    }
+    const s = jerk(Math.pow(p / .84, .85));
+    const cx = (ax + ox) / 2 - dy / len * bend * len, cy = (ay + oy) / 2 + dx / len * bend * len;
+    const u = 1 - s;
+    return [u * u * ax + 2 * u * s * cx + s * s * ox, u * u * ay + 2 * u * s * cy + s * s * oy];
   }
   function cursorAt(ms) {
-    let i = 0;
-    while (i < KF.length - 2 && KF[i + 1].t <= ms) i++;
-    const a = KF[i], b = KF[i + 1];
-    const p = ease(Math.min(1, Math.max(0, (ms - a.t) / Math.max(1, b.t - a.t))));
-    const [ax, ay] = point(a), [bx, by] = point(b);
-    return [ax + (bx - ax) * p, ay + (by - ay) * p];
+    const w = win.getBoundingClientRect();
+    let cur = [START[0] * w.width, START[1] * w.height];
+    for (const m of MOVES) {
+      if (ms < m.t0) break;
+      const to = point(m.at, m.fx, m.fy);
+      if (ms < m.t1) return gesture(cur, to, m.bend, (ms - m.t0) / (m.t1 - m.t0));
+      cur = to;
+    }
+    return cur;
   }
 
   // L'état de la scène à un instant donné : toujours recalculé, donc la recherche dans la barre marche.
+  // Comme dans Chrome : le menu reste ouvert après l'épingle, un clic sur la nouvelle icône le ferme et ouvre le popup.
   let lastS = '', lastPin = null, lastCh = -1;
   function stateAt(ms) {
-    const s = ms >= 4600 ? '3' : ms >= 2100 && ms < 3300 ? '2' : ms >= 1400 && ms < 3300 ? '1' : '0';
-    const pin = ms >= 2700;
+    const s = ms >= CLICKS[2] ? '3' : ms >= CLICKS[0] ? '1' : '0';
+    const pin = ms >= CLICKS[1];
     if (s !== lastS) scene.dataset.s = lastS = s;
     if (pin !== lastPin) { lastPin = pin; if (pin) scene.dataset.pin = ''; else delete scene.dataset.pin; }
     const ch = ms >= CH[2] ? 2 : ms >= CH[1] ? 1 : 0;
@@ -96,16 +113,30 @@ function player() {
       document.querySelectorAll('#chapters li').forEach((li, n) => li.classList.toggle('on', n === ch));
     }
   }
+  // Le survol suit la souris (et non l'horloge) : un bouton ne s'allume que quand elle est dessus.
+  const HOVER = [['#puzzle', () => true], ['.mrow.ro', () => lastS === '1'], ['#pinb', () => lastS === '1'], ['#slot', () => lastPin]];
+  function hoverAt(x, y) {
+    const w = win.getBoundingClientRect();
+    for (const [sel, live] of HOVER) {
+      const el = scene.querySelector(sel), r = el.getBoundingClientRect();
+      const on = live() && x >= r.left - w.left && x <= r.right - w.left && y >= r.top - w.top && y <= r.bottom - w.top;
+      el.classList.toggle('hov', on);
+    }
+  }
   function click(x, y) {
     ripple.style.left = x + 'px'; ripple.style.top = y + 'px';
     ripple.classList.remove('go'); void ripple.offsetWidth; ripple.classList.add('go');
-    cursor.classList.add('down'); setTimeout(() => cursor.classList.remove('down'), 140);
   }
   function draw(ms, prev) {
     const [x, y] = cursorAt(ms);
-    cursor.style.transform = `translate(${(x - 4).toFixed(1)}px,${(y - 2).toFixed(1)}px)`;
+    // La pointe de la flèche est à (3 ; 1,5) px dans l'image de 18 px.
+    cursor.style.transform = `translate(${(x - 3).toFixed(1)}px,${(y - 1.5).toFixed(1)}px)`;
+    cursor.classList.toggle('down', CLICKS.some(c => ms >= c - 70 && ms < c + 90));
     stateAt(ms);
+    hoverAt(x, y);
     if (prev != null && ms > prev && ms - prev < 200) for (const c of CLICKS) if (prev < c && ms >= c) click(x, y);
+    // Fondu au début et à la fin du tour : la boucle repart sans que la souris saute.
+    win.style.opacity = Math.max(0, Math.min(1, ms / 300, (D - ms) / 450)).toFixed(3);
     const pct = ms / D * 100;
     fill.style.width = pct + '%';
     track.setAttribute('aria-valuenow', Math.round(pct));

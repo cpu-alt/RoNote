@@ -19,7 +19,7 @@
  */
 (() => {
   const fr = (document.documentElement.lang || navigator.language || '').startsWith('fr');
-  const L = (a, b) => (fr ? a : b);
+  const L = (f, e, d) => fr ? f : globalThis.RoNoteDE?.(e, d) ?? e;   // d : l'allemand d'une phrase à variables
   const fmt = n => Number.isFinite(n) ? Math.round(n).toLocaleString('en-US') : 'N/A';
   const W = 1200, S = 2;                      // largeur logique, facteur de rendu
   const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';

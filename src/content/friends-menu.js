@@ -20,7 +20,7 @@
   globalThis.__rnFriendsMenu = true;
 
   const fr = (document.documentElement.lang || navigator.language || '').toLowerCase().startsWith('fr');
-  const L = (f, e) => fr ? f : e;
+  const L = (f, e, d) => fr ? f : globalThis.RoNoteDE?.(e, d) ?? e;   // d : l'allemand d'une phrase à variables
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const alive = () => { try { return !!B.runtime?.id; } catch { return false; } };
   const asset = (p) => { try { return B.runtime.getURL(p); } catch { return ''; } };
@@ -64,11 +64,12 @@
 
   // Les cartes de Roblox : <li class="avatar-card" id="{userId}">, cliquables en entier (pas de lien /profile).
   const text = (el) => (el?.textContent || '').trim();
+  const cardId = (card) => Number(card.id) || Number(/\/users\/(\d+)/.exec(card.querySelector('a[href*="/users/"]')?.getAttribute('href') || '')?.[1]) || 0;
   function decorate() {
     if (!pageOwner() || !alive()) return;
     for (const card of document.querySelectorAll('li.avatar-card:not([data-rn-fm])')) {
       card.dataset.rnFm = '1';
-      const id = Number(card.id) || Number(/\/users\/(\d+)/.exec(card.querySelector('a[href*="/users/"]')?.getAttribute('href') || '')?.[1]) || 0;
+      const id = cardId(card);
       if (!id || id === me()) continue;
       const box = card.querySelector('.avatar-card-container') || card;
       if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
@@ -82,7 +83,8 @@
       for (const ev of ['click', 'mousedown', 'pointerdown', 'mouseup']) host.addEventListener(ev, e => e.stopPropagation());
       const ctx = () => {
         const name = [...card.querySelectorAll('.avatar-card-label')].map(text).find(t => t.startsWith('@')) || '';
-        return { id, name: name.replace(/^@/, '').split(/\s/)[0], display: text(card.querySelector('.avatar-name, .avatar-card-name')) || name, card };
+        // L'id relu au clic : une carte réutilisée par Roblox (page suivante, onglet) ne doit pas viser l'ancien joueur.
+        return { id: cardId(card) || id, name: name.replace(/^@/, '').split(/\s/)[0], display: text(card.querySelector('.avatar-name, .avatar-card-name')) || name, card };
       };
       btn.addEventListener('click', e => { e.preventDefault(); toggle(btn, ctx()); });
       box.append(host);

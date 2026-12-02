@@ -1,7 +1,7 @@
 // Les nouveautés affichées dans les réglages : données pures.
 // Usage : node tools/test-changelog.mjs
 import { readFileSync } from 'node:fs';
-import { RELEASES } from '../src/common/changelog.js';
+import { RELEASES, isNewer as newer } from '../src/common/changelog.js';
 
 let passed = 0, failed = 0;
 function check(label, got, expected) {
@@ -11,12 +11,6 @@ function check(label, got, expected) {
 }
 
 const manifest = JSON.parse(readFileSync(new URL('../src/manifest.json', import.meta.url), 'utf8'));
-const parts = (v) => v.split('.').map(Number);
-const newer = (a, b) => {
-  const x = parts(a), y = parts(b);
-  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
-  return false;
-};
 
 console.log('\nQuoi de neuf');
 check('la version du manifeste a ses nouveautés', RELEASES.some(r => r.version === manifest.version), true);
@@ -26,6 +20,7 @@ check('de la plus récente à la plus ancienne, sans doublon', versions.every((v
 check('chaque titre existe dans les deux langues', RELEASES.every(r => r.title?.fr && r.title?.en), true);
 check('chaque version a au moins une évolution', RELEASES.every(r => r.items?.length > 0), true);
 check('chaque évolution existe dans les deux langues', RELEASES.flatMap(r => r.items).every(i => i.fr && i.en), true);
+check('2.18.10 est plus récente que 2.18.9', [newer('2.18.10', '2.18.9'), newer('2.18.9', '2.18.10'), newer('2.19.0', '2.19.0')], [true, false, false]);
 check('dates au format AAAA-MM-JJ', RELEASES.every(r => !r.date || /^\d{4}-\d{2}-\d{2}$/.test(r.date)), true);
 check('aucun emoji dans les textes',
   RELEASES.flatMap(r => [r.title, ...r.items]).every(s => !/\p{Extended_Pictographic}/u.test(s.fr + s.en)), true);

@@ -123,14 +123,11 @@ export function serialQueue() {
  * terminait jamais gardait le cycle de verification ouvert indefiniment : et
  * son verrou avec : plus aucune notification jusqu'au redemarrage du worker.
  */
-export async function fetchWithTimeout(url, init = {}, ms = 20000) {
-  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-  const timer = ctrl ? setTimeout(() => ctrl.abort(), ms) : null;
-  try {
-    return await fetch(url, ctrl ? { ...init, signal: ctrl.signal } : init);
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
+// AbortSignal.timeout (Chrome 103, Firefox 100) reste armé pendant la lecture du corps (res.json()) : l'ancienne
+// minuterie s'arrêtait aux en-têtes, une réponse coupée en route pouvait encore bloquer le cycle.
+export function fetchWithTimeout(url, init = {}, ms = 20000) {
+  const limit = AbortSignal.timeout(ms);
+  return fetch(url, { ...init, signal: init.signal ? AbortSignal.any([init.signal, limit]) : limit });
 }
 
 export function escapeHtml(s) {

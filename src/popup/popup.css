@@ -357,6 +357,8 @@ button.icon.spin span { animation: spin .8s linear infinite; }
   position: relative; overflow: hidden;
   border-radius: 16px; border: 1px solid var(--line); background: var(--surface);
   transition: border-color var(--d-fast), box-shadow var(--d-fast), transform var(--d-mod) var(--spring-pop);
+  /* Comme .pf-card : les cartes hors de l'écran ne sont ni mises en page ni peintes. */
+  content-visibility: auto; contain-intrinsic-size: auto 150px;
 }
 .tc::before {
   content: ''; position: absolute; inset: 0; pointer-events: none;
@@ -457,6 +459,10 @@ button.icon.spin span { animation: spin .8s linear infinite; }
 .tc-tile.proj  { border-color: var(--warn); }
 .tc-tile.unk   { border-color: var(--face); border-style: dashed; }
 .tc-tile.moved { outline: 1px dashed #79c0ff; outline-offset: -3px; }
+/* En hold : Roblox refuserait le trade. L'horloge de l'éditeur (.ctr-hold), en bas à droite de la vignette. */
+.tc-tile.hold  { border-color: var(--warn); border-style: dashed; }
+.tc-tw .ctr-hold { top: auto; bottom: -4px; right: -4px; width: 14px; height: 14px; pointer-events: none; }
+.z-marks + .ctr-hold { top: 22px; }
 
 /* Objet « projected » : un petit triangle ambré. Dans le coin de la vignette
    d'une carte, devant le nom dans les listes. */
@@ -581,6 +587,7 @@ a.z-tile:active { transform: scale(.96); }
 .jr-day {
   display: flex; flex-direction: column; gap: 1px; padding: 6px;
   border-radius: 16px; border: 1px solid var(--line); background: var(--surface);
+  content-visibility: auto; contain-intrinsic-size: auto 220px;   /* un jour du journal hors de l'écran : sauté */
 }
 .jr-dh {
   padding: 4px 6px; font-size: 9.5px; font-weight: 750; letter-spacing: .6px;
@@ -2773,78 +2780,3 @@ span.ta-slot { cursor: default; }
 .vc-pct.up { background: #2fd07022; color: var(--win); }
 .vc-pct.down { background: #ff5f6622; color: var(--loss); }
 .vc-row .mi-num small:not(.win):not(.loss) { color: var(--faint); font-weight: 500; }
-
-/* ============ suggestion de trade dans l'éditeur (counter.js, 1er déc.) ============ */
-.ctr-sug { display: flex; align-items: center; gap: 6px; }
-.ctr-sug-p { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 4px 0 9px;
-  border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-2); color: var(--face); }
-.ctr-sug-p .ic { flex: none; width: 14px; height: 14px; }
-.ctr-sug-p select { flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: var(--fg); font: inherit; font-size: 12px; font-weight: 600; outline: none; cursor: pointer; }
-.ctr-sug-p select option { background: var(--surface); }
-.ctr-sug-go { flex: none; height: 32px; padding: 0 14px; border-radius: var(--r-md); cursor: pointer; font: inherit; font-size: 12px; font-weight: 700;
-  border: 1px solid #5a3f7a; color: #f1e4ff; background: linear-gradient(135deg, #6d3fb5, #3f5fc9);
-  box-shadow: 0 4px 14px #6d3fb540; transition: filter var(--d-fast), transform var(--d-mod) var(--spring-pop); }
-.ctr-sug-go:hover:not(:disabled) { filter: brightness(1.12); }
-.ctr-sug-go:active:not(:disabled) { transform: scale(.95); }
-.ctr-sug-go:disabled { opacity: .45; cursor: default; box-shadow: none; }
-.ctr-sug-go small { margin-left: 4px; font-weight: 600; opacity: .8; font-variant-numeric: tabular-nums; }
-.ctr-sug-cfg { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r-md); border: 1px solid var(--line);
-  background: var(--surface-2); color: var(--dim); cursor: pointer; }
-.ctr-sug-cfg:hover { color: var(--fg); }
-.ctr-sug-cfg .ic { width: 14px; height: 14px; }
-.ctr-real { color: #ffc861; }
-
-/* ============ panneau ⚙ de la suggestion (presets-ui.js dans l'éditeur, 1er déc.) ============ */
-.ctr-sug-cfg.on { color: var(--accent); border-color: var(--accent); }
-.ctr-cfg { padding: 10px; border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--surface-2); animation: tsvIn .2s var(--ease); }
-.ctr-cfg[hidden] { display: none; }
-.ctr-cfg .sg-list { display: grid; gap: 8px; }
-.ctr-cfg .sg-card { padding: 0; border: 0; background: none; }
-.ctr-cfg .sg-card.builtin .sg-grid { opacity: .6; }
-.ctr-cfg .sg-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
-.ctr-cfg .sg-head > .ic { flex: none; width: 14px; height: 14px; color: var(--face); }
-.ctr-cfg .sg-card.pj .sg-head > .ic { color: var(--warn); }
-.ctr-cfg .sg-name { flex: 1; min-width: 0; height: 28px; padding: 0 7px; border-radius: 7px; border: 1px solid transparent; background: none; color: var(--fg); font: inherit; font-size: 13px; font-weight: 700; }
-.ctr-cfg .sg-name:not(:disabled):hover, .ctr-cfg .sg-name:focus { border-color: var(--line); background: var(--surface); outline: none; }
-.ctr-cfg .sg-head small { color: var(--faint); font-size: 10.5px; }
-.ctr-cfg .sg-kind { padding: 1px 7px; border-radius: 999px; background: #ffffff0d; color: var(--dim); font-size: 10px; font-weight: 700; white-space: nowrap; }
-.ctr-cfg .sg-x, .ctr-cfg .sg-dup { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 7px; border: 1px solid var(--line); border-radius: 7px;
-  background: var(--surface); color: var(--dim); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
-.ctr-cfg .sg-x { width: 26px; padding: 0; justify-content: center; border-color: transparent; background: none; }
-.ctr-cfg .sg-x:hover { color: var(--loss); background: #3a1c1e; }
-.ctr-cfg .sg-dup:hover { color: var(--fg); }
-.ctr-cfg .sg-x .ic, .ctr-cfg .sg-dup .ic { width: 12px; height: 12px; }
-.ctr-cfg .sg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-.ctr-cfg .sg-grid label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.ctr-cfg .sg-grid label.wide, .ctr-cfg .sg-grid label.sg-check { grid-column: 1 / -1; }
-.ctr-cfg .sg-grid label > span:first-child { color: var(--dim); font-size: 10.5px; font-weight: 600; }
-.ctr-cfg .sg-grid input[type=number], .ctr-cfg .sg-grid select { width: 100%; height: 28px; padding: 0 7px; border-radius: 7px; border: 1px solid var(--line);
-  background: var(--surface); color: var(--fg); font: inherit; font-size: 12px; }
-.ctr-cfg .sg-grid input:focus, .ctr-cfg .sg-grid select:focus { outline: none; border-color: var(--accent); }
-.ctr-cfg .sg-in { position: relative; display: block; }
-.ctr-cfg .sg-in i { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: var(--faint); font-style: normal; font-size: 10.5px; pointer-events: none; }
-.ctr-cfg label.sg-check { flex-direction: row !important; align-items: center; gap: 7px !important; cursor: pointer; }
-.ctr-cfg label.sg-check span { color: var(--fg) !important; font-size: 11.5px !important; font-weight: 500 !important; }
-.ctr-cfg .sg-pj { display: grid; gap: 5px; margin-top: 9px; }
-.ctr-cfg .sg-pj-row { display: grid; grid-template-columns: auto 30px 1fr 86px; align-items: center; gap: 7px; padding: 5px 7px; border-radius: 9px;
-  border: 1px solid var(--line-soft); background: var(--surface); cursor: pointer; }
-.ctr-cfg .sg-pj-row.on { border-color: #ffb02e66; background: #ffb02e0d; }
-.ctr-cfg .sg-pj-row.gone { opacity: .6; }
-.ctr-cfg .sg-pj-row > input[type=checkbox] { accent-color: #ffb02e; }
-.ctr-cfg .sg-pj-img { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 7px; background: var(--surface-2); color: var(--faint); }
-.ctr-cfg .sg-pj-img img { width: 28px; height: 28px; object-fit: contain; }
-.ctr-cfg .sg-pj-img .ic { width: 14px; height: 14px; }
-.ctr-cfg .sg-pj-id { display: flex; flex-direction: column; min-width: 0; }
-.ctr-cfg .sg-pj-id b { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ctr-cfg .sg-pj-id > small { color: var(--dim); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ctr-cfg .sg-pj-id em { font-style: normal; color: var(--faint); } .ctr-cfg .sg-pj-id em.warn { color: var(--warn); }
-.ctr-cfg .sg-pj-price input { width: 100%; height: 26px; padding: 0 24px 0 6px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); font: inherit; font-size: 11.5px; }
-.ctr-cfg .sg-pj-price input:disabled { opacity: .4; }
-.ctr-cfg .sg-pj-note { margin-top: 6px; color: var(--faint); font-size: 10.5px; line-height: 1.45; }
-.ctr-cfg .sg-adds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
-.ctr-cfg .sg-add { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 8px; border: 1px dashed var(--line);
-  background: none; color: var(--dim); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; }
-.ctr-cfg .sg-add:hover { color: var(--fg); border-color: var(--accent); }
-.ctr-cfg .sg-add .ic { width: 12px; height: 12px; } .ctr-cfg .sg-add.pj .ic { color: var(--warn); }
-.ctr-cfg-all { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
-.ctr-cfg-all .ic { width: 11px; height: 11px; }

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_appName__",
-  "version": "2.18.13",
+  "version": "2.19.0",
   "default_locale": "en",
   "description": "__MSG_appDesc__",
   "browser_specific_settings": {
@@ -94,6 +94,7 @@
         "https://www.roblox.com/*"
       ],
       "js": [
+        "content/lang-de.js",
         "content/relay.js",
         "content/page-bg.js",
         "content/anon.js"
@@ -124,7 +125,7 @@
         "content/sent-history.js",
         "content/play-button.js",
         "content/avatar-3d.js", "content/avatar-plus.js",
-        "content/chat.js"
+        "content/roop.js", "content/chat.js"
       ],
       "run_at": "document_idle",
       "all_frames": false

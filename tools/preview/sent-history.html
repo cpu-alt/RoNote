@@ -35,7 +35,7 @@
   const now = Date.now();
   const ITEMS = [it('Valkyrie Helm', 52000, 1001, { n: 3, withThem: true }), it('Sparkle Time Fedora', 31000, 1002, { n: 2, withThem: true, projected: true }),
     it('Clockwork Shades', 18000, 1003, { n: 1, rare: true }), it('Red Sparkle Time Fedora', 9000, 1004, { n: 4 }), it('Bombastic Hat', 4000, 1005, { n: 1 }),
-    it('Dominus Messor', 210000, 1006, { n: 1, withThem: true }), it('Ice Crown', 2500, 1007, { n: 2 })];
+    it('Dominus Messor', 210000, 1006, { n: 1, withThem: true }), it('Ice Crown', 2500, 1007, { n: 2, hold: true })];
   const VIEWS = {
     rows: { partnerId: 111, items: ITEMS, rows: [
       { id: '1', at: now - 40 * 60e3, partnerId: 111, handle: 'xxeeuss', status: 'open', give: ITEMS.slice(0, 2), value: 83000, robux: 0 },

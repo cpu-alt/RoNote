@@ -3,7 +3,7 @@
 *[English](README.md)* · **Français**
 
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.18.13-brightgreen.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.19.0-brightgreen.svg)](CHANGELOG.md)
 [![Tests](https://github.com/cpu-alt/RoNote/actions/workflows/tests.yml/badge.svg)](https://github.com/cpu-alt/RoNote/actions/workflows/tests.yml)
 
 Extension de navigateur (Chrome / Edge / Brave / Opera / Firefox) qui te prévient sur
@@ -29,7 +29,7 @@ Et le chiffre qui compte, partout, c'est la **value** : pas le RAP.
 - **Onglet Portefeuille** : la valeur de ton compte et sa courbe, puis chacun de tes collectibles avec sa cote, sa demande et sa tendance (recherche, tri, vue galerie, montants masquables)
 - **Alerte de réévaluation** : prévenu quand Rolimon's révise la cote d'un objet que tu possèdes
 - **Filtres** : seuil de valeur, joueurs ignorés, heures silencieuses
-- **Français et anglais**, détectés automatiquement
+- **Français, anglais et allemand**, détectés automatiquement
 - **Refuser ou annuler** un trade en deux clics volontaires, depuis le détail
 - **Accepter** un trade reçu, en deux clics aussi (accepter transfère des objets et ne se défait pas)
 

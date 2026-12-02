@@ -3,12 +3,11 @@ import { SOUNDS, DEFAULTS, NEURONAL } from '../common/defaults.js';
 import { timeAgo, escapeHtml } from '../common/utils.js';
 import { t, currentLang, locale } from '../common/i18n.js';
 import { ic, fillIcons } from '../common/icons.js';
-import { RELEASES } from '../common/changelog.js';
+import { RELEASES, isNewer } from '../common/changelog.js';
 import { $, send, ask, applyLang, onStoredChange } from '../common/ui.js';
 import { THEMES, THEME_KEYS, matchTheme, paintBackground, themeFromFile } from './themes.js';
 import { fluidHover } from '../common/fluid.js';
 import { mountPremium, repaintPremium } from './premium.js';
-import { mountPresets } from '../common/presets-ui.js';
 
 /** Le bandeau de diagnostic sert aussi a annoncer qu'on n'a pas pu repondre. */
 function showUnreachable() {
@@ -466,7 +465,6 @@ function fill() {
   $('#qh-end').value = settings.quietHours.end;
   $('#qh-still').checked = !!settings.quietHours.stillNotify;
   renderIgnored();
-  drawPresets(false);
   renderDiag();
   renderNews();
   renderLooks();
@@ -475,22 +473,34 @@ function fill() {
 
 /**
  * Quoi de neuf : chaque version, de la plus récente à la plus ancienne. Les
- * deux premières sont dépliées, la version installée est marquée. Rendu une
- * fois par langue : la liste ne change pas d'une relecture à l'autre.
+ * deux premières sont dépliées, la version installée est marquée. Après une
+ * mise à jour qui en saute plusieurs, toutes celles depuis l'ancienne version
+ * (`updatedFrom`, posé par le worker) sont dépliées et marquées « Nouveau ».
+ * Rendu une fois par langue : la liste ne change pas d'une relecture à l'autre.
  */
+let updatedFrom = '';
+B.storage.local.get('updatedFrom').then((r) => {
+  updatedFrom = String(r?.updatedFrom || '');
+  const box = $('#news');
+  if (updatedFrom && box?.dataset.lang) { delete box.dataset.lang; renderNews(); }   // déjà rendue sans elle
+}).catch(() => {});
 function renderNews() {
   const box = $('#news');
   if (!box || box.dataset.lang === currentLang()) return;
   box.dataset.lang = currentLang();
-  const pick = (s) => (currentLang() === 'en' ? s.en : s.fr);
+  const pick = (s) => (currentLang() === 'fr' ? s.fr : s.en);   // l'historique n'existe qu'en FR/EN : l'allemand lit l'anglais
   const installed = B.runtime.getManifest?.().version || '';
-  box.innerHTML = RELEASES.map((r, n) => {
+  let keep = 8;     // 76 versions dépliables faisaient de cette section un tiers de la page
+  const rels = RELEASES.map((r, n) => {
+    const fresh = !!r.version && !!updatedFrom && isNewer(r.version, updatedFrom) && r.version !== installed;
+    if (fresh) keep = Math.max(keep, n + 1);    // tout ce qui est arrivé depuis ta version reste visible
     const tag = !r.version ? `<span class="rel-tag dev">${t('En préparation')}</span>`
-      : r.version === installed ? `<span class="rel-tag">${t('Version installée')}</span>` : '';
+      : r.version === installed ? `<span class="rel-tag">${t('Version installée')}</span>`
+        : fresh ? `<span class="rel-tag">${t('Nouveau')}</span>` : '';
     const date = r.date
       ? `<span class="rel-date">${new Date(r.date + 'T12:00:00').toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })}</span>`
       : '';
-    return `<details class="rel"${n < 2 ? ' open' : ''}>
+    return `<details class="rel"${n < 2 || fresh ? ' open' : ''}>
       <summary>
         <span class="rel-v">${r.version ? 'v' + escapeHtml(r.version) : escapeHtml(t('Prochaine version'))}</span>
         <span class="rel-t">${escapeHtml(pick(r.title))}</span>
@@ -499,7 +509,15 @@ function renderNews() {
       </summary>
       <ul>${r.items.map(i => `<li>${escapeHtml(pick(i))}</li>`).join('')}</ul>
     </details>`;
-  }).join('');
+  });
+  const old = rels.length - keep;
+  box.innerHTML = rels.slice(0, keep).join('') + (old > 0
+    ? `<div class="news-old" hidden>${rels.slice(keep).join('')}</div>
+      <button type="button" class="btn ghost news-more">${escapeHtml(t('Voir les {n} versions plus anciennes', { n: old }))}</button>` : '');
+  box.querySelector('.news-more')?.addEventListener('click', (e) => {
+    box.querySelector('.news-old').hidden = false;
+    e.currentTarget.remove();
+  });
 }
 
 function renderIgnored() {
@@ -592,6 +610,7 @@ function runSearch() {
   // du survol resterait seule dans le vide.
   document.querySelector('#nav > .fh')?.classList.remove('on');
   placeNavInd();
+  spyNav();          // la section allumée a pu disparaître du filtre
 }
 
 /* ------------------------------ sauvegarde ---------------------------- */
@@ -985,8 +1004,9 @@ function wire() {
   $('#btn-reset').addEventListener('click', async (e) => {
     if (!confirm(t("Réinitialiser le suivi ?\n\nLes trades actuellement présents seront enregistrés comme « déjà vus » et ne déclencheront aucune notification. Les trades épinglés seront désépinglés."))) return;
     e.target.textContent = '…';
-    await send({ type: 'ronote:reset-dedup' });
-    await load();
+    // Worker injoignable : le bouton ne reste pas sur « … », la page le dit.
+    const r = await ask({ type: 'ronote:reset-dedup' });
+    if (r) await load(); else showUnreachable();
     e.target.textContent = t('Réinitialiser');
   });
 
@@ -1083,15 +1103,34 @@ function wireNav() {
   const sections = [...document.querySelectorAll('main section[id]')];
   sections.forEach((s, i) => s.style.setProperty('--i', i));
   links[0]?.classList.add('on');   // en haut de page, avant tout défilement
-  const spy = new IntersectionObserver((entries) => {
-    for (const e of entries) {
-      if (!e.isIntersecting) continue;
-      const href = '#' + e.target.id;
-      links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === href));
-      placeNavInd();
+  setNavOn = (href) => { links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === href)); placeNavInd(); };
+  // La section lue : la dernière dont le haut a passé la ligne de lecture (sous la barre collante en fenêtre
+  // étroite) ; tout en bas de la page, la dernière visible, sinon une courte section finale ne s'allumerait jamais.
+  spyNav = () => {
+    if (navLock) return;
+    const shown = sections.filter(s => !s.hidden);
+    const line = (narrow.matches ? $('.side').getBoundingClientRect().bottom : 0) + 110;
+    const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
+    let cur = shown[0];
+    for (const s of shown) {
+      const top = s.getBoundingClientRect().top;
+      if (top <= line || (atEnd && top < innerHeight - 80)) cur = s;
     }
-  }, { rootMargin: '-10% 0px -75% 0px' });
-  sections.forEach(s => spy.observe(s));
+    if (cur) setNavOn('#' + cur.id);
+  };
+  let raf = 0;
+  addEventListener('scroll', () => { if (!navLock && !raf) raf = requestAnimationFrame(() => { raf = 0; spyNav(); }); }, { passive: true });
+  // Le défilement lancé par un clic est fini (ou repris en main) : la section choisie reste allumée
+  // jusqu'au prochain défilement de l'utilisateur.
+  const unlock = () => { navLock = false; clearTimeout(lockTimer); };
+  addEventListener('scrollend', unlock);
+  for (const ev of ['wheel', 'touchstart', 'keydown']) addEventListener(ev, unlock, { passive: true });
+  $('#nav').addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    goToSection(a.getAttribute('href'));
+  });
   // La pastille de la section lue glisse d'un lien à l'autre, et le survol a
   // la sienne, plus discrète (common/fluid.js).
   $('#nav').insertAdjacentHTML('afterbegin', '<span class="nav-ind" aria-hidden="true"></span>');
@@ -1101,6 +1140,30 @@ function wireNav() {
   placeNavInd();
   // La version vient du manifeste : le pied de page ne peut plus prendre de retard.
   $('#version').textContent = 'RoNote v' + (B.runtime.getManifest?.().version || '');
+}
+
+let navLock = false, lockTimer = 0, setNavOn = () => {}, spyNav = () => {};
+const narrow = matchMedia('(max-width: 900px)');
+
+/**
+ * Va à une section (ou à un sous-titre, `#s-quiet`) : son lien s'allume tout de suite et le reste pendant le
+ * défilement, au lieu que la pastille glisse sur chaque section traversée. L'adresse suit sans ajouter
+ * d'entrée à l'historique.
+ */
+function goToSection(hash, smooth = true) {
+  const el = document.getElementById(decodeURIComponent(String(hash).slice(1)));
+  const sec = el?.closest('section[id]');
+  if (!sec || sec.hidden) return;
+  setNavOn('#' + sec.id);
+  navLock = true;
+  clearTimeout(lockTimer);
+  lockTimer = setTimeout(() => { navLock = false; }, 2500);   // filet : pas de `scrollend` si rien n'a défilé
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView({ behavior: smooth && !still ? 'smooth' : 'instant', block: 'start' });
+  history.replaceState(null, '', hash);
+  // Le clavier repart de là (Tab), comme avec un lien d'ancre natif.
+  el.setAttribute('tabindex', '-1');
+  el.focus({ preventScroll: true });
 }
 
 /** Pose la pastille sur le lien actif. Première pose sans glissade. */
@@ -1114,6 +1177,8 @@ function placeNavInd() {
   ind.style.height = on.offsetHeight + 'px';
   ind.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
   if (!ind.classList.contains('ready')) requestAnimationFrame(() => ind.classList.add('ready'));
+  // Fenêtre étroite : le menu est une ligne qui défile ; le lien allumé reste en vue.
+  if (narrow.matches) $('#nav').scrollTo({ left: on.offsetLeft - ($('#nav').clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
 }
 
 let hashDone = false;
@@ -1132,7 +1197,7 @@ async function load() {
   // n'existe qu'une fois rendue, le défilement natif est donc passé trop tôt.
   if (!hashDone && location.hash) {
     hashDone = true;
-    requestAnimationFrame(() => document.querySelector(location.hash)?.scrollIntoView());
+    requestAnimationFrame(() => goToSection(location.hash, false));
   }
 }
 
@@ -1142,7 +1207,6 @@ if (globalThis.RoNoteMarks) document.head.append(Object.assign(document.createEl
 wire();
 wireNav();
 mountPremium($('#premium'));
-const drawPresets = mountPresets($('#presets'), () => settings, save);
 load();
 
 /**

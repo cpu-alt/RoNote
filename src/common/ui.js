@@ -63,15 +63,15 @@ export function applyLang(setting, onFirst = null) {
  * rafale : on les regroupe plutot que de redessiner cinq fois de suite.
  */
 export function onStoredChange(keys, ms, fn) {
-  let timer = null;
+  let timer = null, values = {};
   B.storage?.onChanged?.addListener((changes, area) => {
     if (area !== 'local') return;
     const hit = keys.filter(k => changes[k]);
     if (!hit.length) return;
     clearTimeout(timer);
-    const values = {};
+    // Cumulées : le passage écrit `history` puis `state` à quelques ms ; la 2e écriture effaçait la 1re.
     for (const k of hit) values[k] = changes[k].newValue;
-    timer = setTimeout(() => fn(values), ms);
+    timer = setTimeout(() => { const v = values; values = {}; fn(v); }, ms);
   });
 }
 

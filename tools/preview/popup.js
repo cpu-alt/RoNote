@@ -46,8 +46,6 @@ const SETTINGS = {
   // La question « Rejoindre la carte Neuronal ? » : seulement avec ?join=1 (sinon elle encombre chaque capture).
   neuronalAsked: !new URLSearchParams(location.search).has('join'),
   ignoredUsers: [],
-  // Une config « Écouler un projected » de démo, pour « Suggérer » dans l'éditeur.
-  tradePresets: [{ id: 'pj', kind: 'projected', name: 'Écouler mes projecteds', lossMin: 5, lossMax: 25, get: 4 }],
   lang: new URLSearchParams(location.search).get('lang') || 'fr'
 };
 
@@ -372,7 +370,7 @@ const mockRuntime = {
         }
         return { cfg: globalThis.__ta, sites: {
           rolimons: { name: "Rolimon's", login: 'https://www.rolimons.com/tradeads', state: 'unknown', cooldown: 15, daily: 55, on: globalThis.__ta.sites.rolimons },
-          routility: { name: 'RoUtility', origin: 'https://routility.io/*', state: 'ok', account: { name: 'wars_choing' }, on: globalThis.__ta.sites.routility } } };
+          routility: { name: 'RoUtility', origin: 'https://routility.io/*', state: 'ok', account: { name: 'DemoTrader' }, on: globalThis.__ta.sites.routility } } };
       }
       case 'ronote:tradeads-login':
         return { ok: true };
@@ -534,13 +532,6 @@ const mockRuntime = {
             at: now - n * 5 * 3600e3, owned: n % 4 === 0 ? 1 + (n % 3) : 0, thumb: thumbFor(r) };
         }) };
       }
-      // Mes projecteds (Écouler un projected) : ceux de l'inventaire de démo, prix réel estimé au tiers du RAP.
-      case 'ronote:projected-mine': {
-        const items = Object.keys(fxPortfolio.playerassets).map(id => analysis.resolveItem({ assetId: Number(id), recentAveragePrice: 0 }, cat))
-          .filter(r => r.projected).map(r => ({ id: r.assetId, name: r.name, acronym: r.acronym, rap: r.rap, value: r.value, noValue: r.noValue, count: 1,
-            thumb: thumbFor(r), estimate: { fair: Math.round(r.rap / 3), low: Math.round(r.rap / 4), high: Math.round(r.rap / 2.6) } }));
-        return { elite: true, items };
-      }
       case 'ronote:place-info': return { placeId: msg.placeId, name: 'Jeu #' + msg.placeId, thumb: '' };
       case 'ronote:counter-load': {
         await new Promise(r => setTimeout(r, 500));
@@ -560,8 +551,7 @@ const mockRuntime = {
           myId: ME,
           // ?blocked=1 : Roblox refuse un trade avec ce joueur (can-trade-with)
           blocked: new URLSearchParams(location.search).has('blocked') ? 'UserCannotTrade' : null,
-          // + quelques projecteds de l'inventaire de démo (Écouler un projected).
-          me: { items: [...fromTrade(card.analysis.give.items), ...extra([...ids.slice(0, 24), ...ids.slice(24).filter(id => analysis.resolveItem({ assetId: Number(id) }, cat).projected).slice(0, 3)], 700000)] },
+          me: { items: [...fromTrade(card.analysis.give.items), ...extra(ids.slice(0, 24), 700000)] },
           // Le premier objet demandé manque (inventaire incomplet) : il s'affiche « non vérifié ».
           them: { complete: false, partial: true, items: [...fromTrade(card.analysis.get.items.slice(1)), ...extra(ids.slice(24, 60), 800000)] }
         };

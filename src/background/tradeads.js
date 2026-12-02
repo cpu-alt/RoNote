@@ -45,7 +45,7 @@ export const SITES = {
     // Pas de « qui suis-je » connu chez Rolimon's : l'état vient du dernier envoi (422 = vérification à refaire).
     async status(cfg) { return cfg.status?.rolimons || 'unknown'; },
     async post(ad, me) {
-      const res = await fetch('https://api.rolimons.com/tradeads/v1/createad', {
+      const res = await fetch('https://api.rolimons.com/tradeads/v1/createad', { signal: AbortSignal.timeout(15000),
         method: 'POST', credentials: 'include', headers: json,
         body: JSON.stringify({ player_id: me, offer_item_ids: ad.offer, request_item_ids: ad.items, request_tags: ad.tags })
       });
@@ -65,7 +65,7 @@ export const SITES = {
       return d?.roblox_id ? { ok: true, robloxId: Number(d.roblox_id), name: String(d.username || '') } : 'login';
     },
     async post(ad) {
-      const res = await fetch('https://routility.io/api/ads/', {
+      const res = await fetch('https://routility.io/api/ads/', { signal: AbortSignal.timeout(15000),
         method: 'POST', credentials: 'include', headers: json,
         body: JSON.stringify({
           offering: ad.offer.map(id => ({ asset_id: String(id) })),
@@ -84,14 +84,14 @@ export const SITES = {
     // Mode malin : 5 annonces en ligne au plus, alors la plus ancienne part pour laisser la place à la nouvelle
     // (format de /ads/mine relevé dans l'extension RoUtility : { ads: [{ id, created_at }] }).
     async refresh() {
-      const res = await fetch('https://routility.io/api/ads/mine', { credentials: 'include', cache: 'no-store' });
+      const res = await fetch('https://routility.io/api/ads/mine', { signal: AbortSignal.timeout(15000), credentials: 'include', cache: 'no-store' });
       const d = res.status === 200 ? await res.json().catch(() => null) : null;
       const ads = d?.ads;
       // Depuis la mise à jour : `posted_24h` / `daily_limit` → inutile d'envoyer quand le jour est plein.
       if (typeof d?.posted_24h === 'number' && d.daily_limit && d.posted_24h >= d.daily_limit) return 'daily';
       if (!Array.isArray(ads) || ads.length < 5) return;
       const old = [...ads].sort((a, b) => Number(a.created_at) - Number(b.created_at))[0];
-      if (/^[\w-]{1,40}$/.test(String(old?.id))) await fetch('https://routility.io/api/ads/' + old.id, { method: 'DELETE', credentials: 'include' });
+      if (/^[\w-]{1,40}$/.test(String(old?.id))) await fetch('https://routility.io/api/ads/' + old.id, { signal: AbortSignal.timeout(15000), method: 'DELETE', credentials: 'include' });
     }
   }
 };
@@ -322,22 +322,26 @@ export async function scheduleTradeAds(cfg) {
  * `offerable` : les ids encore dans l'inventaire (un item vendu n'est pas offert).
  * `inventaire` : ces items avec leur value, leur nom et `projected` : le tirage du modèle Aléatoire.
  */
-export async function runTradeAds({ me, offerable = null, inventaire = null, demandables = null, force = false, now = Date.now(), rnd = Math.random } = {}) {
+export async function runTradeAds({ me, offerable = null, inventaire = null, demandables = null, inputs = null, force = false, now = Date.now(), rnd = Math.random } = {}) {
   const cfg = await getConfig();
   if (!cfg.on && !force) return { skipped: 'off' };
   if (cfg.relay) return { skipped: 'relay' };          // le serveur publie : le navigateur ne double pas
+  // En mode malin l'alarme sonne chaque minute, un site n'est dû que toutes les ~25 min : sans site dû, rien
+  // n'est lu, tiré ni écrit (avant : inventaire, catalogue, Premium et tirage à chaque minute, pour rien).
+  const waitOf = (site) => (force ? site.cooldown : cfg.interval ? Math.max(site.cooldown, cfg.interval) : smartGap(site)) * MIN;
+  const due = Object.entries(SITES).filter(([k, site]) => cfg.sites[k] && now - (cfg.last[k] || 0) >= waitOf(site) - 30e3);   // l'alarme peut sonner quelques secondes en avance
+  if (!due.length) return { skipped: 'wait', results: {} };
+  if (inputs) ({ me, offerable, inventaire, demandables } = await inputs());
   if (!me) return { skipped: 'me' };
   const locked = await tradeAdsLocked(me);
   if (locked) return { skipped: 'premium', locked };
+  const drawn = { offer: cfg.offer, items: cfg.items };
   applyDraws(cfg, { inventaire, demandables, rnd });
   const offer = ownedOnly(cfg.offer, offerable);
   if (!offer.length || !(cfg.items.length + cfg.tags.length)) return { skipped: 'empty' };
   const ad = { offer, items: cfg.items, tags: cfg.tags, note: cfg.note };
   const results = {};
-  for (const [k, site] of Object.entries(SITES)) {
-    if (!cfg.sites[k]) continue;
-    const wait = (force ? site.cooldown : cfg.interval ? Math.max(site.cooldown, cfg.interval) : smartGap(site)) * MIN;
-    if (now - (cfg.last[k] || 0) < wait - 30e3) continue;   // l'alarme peut sonner quelques secondes en avance
+  for (const [k, site] of due) {
     const day = (cfg.sent[k] || []).filter(at => now - at < 24 * 60 * MIN);
     if (site.daily && day.length >= site.daily) { results[k] = 'daily'; continue; }
     if (!(await permitted(site))) { results[k] = 'perm'; continue; }
@@ -349,7 +353,11 @@ export async function runTradeAds({ me, offerable = null, inventaire = null, dem
     cfg.status[k] = r === 'ok' ? 'ok' : r === 'login' ? 'login' : cfg.status[k];
     cfg.log = [{ at: now, site: k, result: r, offer: offer.length }, ...cfg.log].slice(0, LOG_CAP);
   }
-  await saveConfig(cfg);
+  // Relue avant d'écrire : les envois ont pris du temps, l'utilisateur a pu couper l'auto-post ou changer
+  // l'annonce dans le popup. Seul ce que ce tour a produit est reporté (avant : la config entière était réécrite).
+  const cur = await getConfig();
+  await saveConfig({ ...cur, last: cfg.last, sent: cfg.sent, status: cfg.status, log: cfg.log,
+    ...(cfg.offer !== drawn.offer ? { offer: cfg.offer } : {}), ...(cfg.items !== drawn.items ? { items: cfg.items } : {}) });
   return { results };
 }
 
@@ -367,7 +375,7 @@ async function relayCall(path, body) {
   for (let essai = 0; essai < 2; essai++) {
     const headers = { 'X-RoNote': B.runtime.getManifest?.().version || '1', ...(await premiumHeaders()) };
     if (body) headers['Content-Type'] = 'application/json';
-    const res = await fetch(NEURONAL.api + path, { method: body ? 'POST' : 'GET', headers, credentials: 'omit',
+    const res = await fetch(NEURONAL.api + path, { signal: AbortSignal.timeout(15000), method: body ? 'POST' : 'GET', headers, credentials: 'omit',
       body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000) }).catch(() => null);
     const data = res ? await res.json().catch(() => ({})) : { error: 'network' };
     if (res?.status === 401 && essai === 0 && await premiumRetry(data.error)) continue;

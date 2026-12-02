@@ -151,5 +151,21 @@ console.log('\nRoute absente, option ou permission coupée');
   check('tuile sans roli (ancien serveur) : /item/<id>', ancien.includes('data-open="https://www.rolimons.com/item/7"'));
 }
 
+{
+  // Le quota de Neuronal (30/min par IP) : on compte avant d'envoyer, et un 429 fait taire tout le monde.
+  const { rateBudget, ratePause, rateReset } = await import('../src/background/neuronal.js');
+  rateReset();
+  const t0 = 1e12;
+  let low = 0; while (rateBudget(true, t0)) low++;
+  check('décorations de page : 20 par minute', low === 20);
+  let more = 0; while (rateBudget(false, t0)) more++;
+  check('ce que l’utilisateur ouvre garde sa marge (28 en tout)', low + more === 28);
+  check('une minute plus tard, ça repart', rateBudget(false, t0 + 60e3));
+  rateReset();
+  ratePause({ headers: { get: () => '600' } }, t0);
+  check('après un 429 : rien avant la fin du Retry-After', !rateBudget(false, t0 + 599e3) && rateBudget(false, t0 + 600e3));
+  rateReset();
+}
+
 console.log(`\n${passed} réussis, ${failed} échoués`);
 process.exit(failed ? 1 : 0);

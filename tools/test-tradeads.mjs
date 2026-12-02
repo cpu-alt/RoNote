@@ -155,9 +155,9 @@ console.log('\nÉtat des sites');
 {
   reset();
   await ta.saveTradeAds({ sites: { routility: true } });
-  routes[ME] = [200, { roblox_id: 42, username: 'wars_choing' }];
+  routes[ME] = [200, { roblox_id: 42, username: 'DemoTrader' }];
   let s = (await ta.tradeAdsStatus()).sites;
-  check('RoUtility connecté, avec le compte', s.routility.state === 'ok' && s.routility.account.name === 'wars_choing');
+  check('RoUtility connecté, avec le compte', s.routility.state === 'ok' && s.routility.account.name === 'DemoTrader');
   check('Rolimon\'s : inconnu avant le premier envoi', s.rolimons.state === 'unknown');
   check('deux sites seulement', Object.keys(s).join() === 'rolimons,routility');
   routes[ME] = [401, {}];

@@ -32,10 +32,11 @@
   const number = new Intl.NumberFormat(fr ? 'fr-FR' : 'en-US', { maximumFractionDigits: 0 });
 
   // Mêmes niveaux que roli.js (DEMAND_LABEL / TREND_LABEL), dans les deux langues.
+  const L = (f, e) => fr ? f : globalThis.RoNoteDE?.(e) ?? e;
   const DEMAND = fr ? ['Terrible', 'Faible', 'Normale', 'Bonne', 'Élevée', 'Très élevée']
-    : ['Terrible', 'Low', 'Normal', 'Good', 'High', 'Amazing'];
+    : ['Terrible', 'Low', 'Normal', 'Good', 'High', 'Amazing'].map(s => L(s, s));
   const TREND = fr ? ['En baisse', 'Instable', 'Stable', 'En hausse', 'Fluctuante']
-    : ['Lowering', 'Unstable', 'Stable', 'Raising', 'Fluctuating'];
+    : ['Lowering', 'Unstable', 'Stable', 'Raising', 'Fluctuating'].map(s => L(s, s));
 
   /** {assetId, bundleId} de la page, ou null hors d'une page d'objet. */
   function pageItem() {
@@ -121,21 +122,21 @@
     const amount = `<span class="v">${esc(number.format(data.value))}</span>`;
     parts.push(data.value > 0
       ? (inRow ? amount : `<span><span class="k">Value</span>${amount}</span>`)
-      : `<span class="k">${fr ? 'Pas de value' : 'No value'}</span>`);
+      : `<span class="k">${L('Pas de value', 'No value')}</span>`);
     if (data.ru > 0) parts.push(`<span><span class="k">RoUtility</span>${esc(number.format(data.ru))}</span>`);
     if (data.rap > 0 && !inRow) parts.push(`<span><span class="k">RAP</span>${esc(number.format(data.rap))}</span>`);
-    if (DEMAND[data.demand]) parts.push(`<span><span class="k">${fr ? 'Demande' : 'Demand'}</span>${DEMAND[data.demand]}</span>`);
-    if (TREND[data.trend]) parts.push(`<span><span class="k">${fr ? 'Tendance' : 'Trend'}</span>${TREND[data.trend]}</span>`);
+    if (DEMAND[data.demand]) parts.push(`<span><span class="k">${L('Demande', 'Demand')}</span>${DEMAND[data.demand]}</span>`);
+    if (TREND[data.trend]) parts.push(`<span><span class="k">${L('Tendance', 'Trend')}</span>${TREND[data.trend]}</span>`);
     const flags = [];
-    if (data.projected) flags.push(`<span class="proj" title="${fr ? 'RAP gonflé par des reventes, chiffre peu fiable' : 'RAP inflated by resales, unreliable figure'}">${WARN}Projected</span>`);
-    if (data.rare && globalThis.RoNoteMarks?.DIAMOND) flags.push(`<span class="rare" title="${fr ? 'Objet rare selon Rolimon’s' : 'Rare item according to Rolimon’s'}">${globalThis.RoNoteMarks.DIAMOND}</span>`);
+    if (data.projected) flags.push(`<span class="proj" title="${L('RAP gonflé par des reventes, chiffre peu fiable', 'RAP inflated by resales, unreliable figure')}">${WARN}Projected</span>`);
+    if (data.rare && globalThis.RoNoteMarks?.DIAMOND) flags.push(`<span class="rare" title="${L('Objet rare selon Rolimon’s', 'Rare item according to Rolimon’s')}">${globalThis.RoNoteMarks.DIAMOND}</span>`);
     const body = `<img class="logo" alt="" src="${logo}">` + parts.join('') + flags.join('');
     // Toute la ligne mène à la fiche Rolimon's : une seule cible, évidente.
     const roliUrl = /^https:\/\/www\.rolimons\.com\/(item|bundle)\/\d+$/.test(data.roliUrl || '') ? data.roliUrl
       : data.roliId ? `https://www.rolimons.com/item/${Number(data.roliId)}` : '';
     const row = roliUrl
       ? `<a class="r" href="${roliUrl}" target="_blank" rel="noopener noreferrer"
-          title="${fr ? 'Voir sur Rolimon’s' : 'View on Rolimon’s'}">${body}${ARROW.replace('<svg', '<svg class="go"')}</a>`
+          title="${L('Voir sur Rolimon’s', 'View on Rolimon’s')}">${body}${ARROW.replace('<svg', '<svg class="go"')}</a>`
       : `<span class="r">${body}</span>`;
     return `<style>${CSS}</style>${inRow ? `<div class="inrow">${row}</div>` : row}`;
   }
@@ -279,7 +280,7 @@
     dead = true;
     observer?.disconnect();
     clearTimeout(timer);
-    try { host?.remove(); } catch { /* ignore */ }
+    try { remove(); } catch { /* ignore */ }   // remove() : le libellé « Value » cloné dans la rangée part aussi
   }
 
   // Roblox navigue parfois sans recharger, et React redessine le panneau :

@@ -16,7 +16,7 @@
   globalThis.__rnNavPlayers = true;
 
   const fr = (document.documentElement.lang || navigator.language || '').toLowerCase().startsWith('fr');
-  const L = (f, e) => (fr ? f : e);
+  const L = (f, e, d) => fr ? f : globalThis.RoNoteDE?.(e, d) ?? e;   // d : l'allemand d'une phrase à variables
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const MAX = 8;   // par liste : la barre n'est pas un carnet d'adresses
 

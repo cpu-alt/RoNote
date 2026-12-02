@@ -5,7 +5,8 @@
  * qui garde ainsi ses coches justes.
  */
 (() => {
-  if (globalThis.__rnAvatarPlus || !/^\/my\/avatar/i.test(location.pathname)) return;
+  // Préfixe de langue possible (/fr/my/avatar), comme hook.js.
+  if (globalThis.__rnAvatarPlus || !/^(?:\/[a-z]{2}(?:[-_][a-z]{2})?)?\/my\/avatar/i.test(location.pathname)) return;
   globalThis.__rnAvatarPlus = true;
 
   const fr = (document.documentElement.lang || navigator.language || '').toLowerCase().startsWith('fr');
@@ -28,6 +29,8 @@
     loading3d: 'Loading the 3D avatar…', no3d: '3D preview unavailable: showing Roblox’s render only.',
     emoteNote: 'The pose only shows on Roblox’s render, after saving.'
   };
+  // Page Roblox en allemand : les libellés anglais passent par le dictionnaire de content/lang-de.js.
+  if (!fr) for (const k in L) L[k] = globalThis.RoNoteDE?.(L[k]) ?? L[k];
   const ACC = new Set([8, 41, 42, 43, 44, 45, 46, 47]);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const getJson = (url) => fetch(url, { credentials: 'include' }).then(r => (r.ok ? r.json() : null)).catch(() => null);

@@ -323,7 +323,7 @@ console.log('\nNouveau trade composé dans le popup');
     giveItems: [{ uaid: uuid(1), assetId: 1028606, name: 'Red Baseball Cap' }], getItems: [{ uaid: uuid(2), assetId: 1028720, name: 'Viking Helm' }] });
   check('le trade part par POST /v2/trades/send', r?.ok === true && calls.some(c => c === 'POST https://trades.roblox.com/v2/trades/send'));
   check('son numéro revient', r.tradeId === 4242);
-  check('il est déjà vu dans les « Envoyés » : pas d\'alerte de son propre envoi', store.get('streams').outbound.seen.includes(4242));
+  check('il n’est pas marqué vu : le passage suivant le suit (contre-offre liée, suivi auto)', !(store.get('streams')?.outbound?.seen || []).includes(4242));
   const ligne = (store.get('state')?.snapshot?.outbound || []).find(t => t.tradeId === 4242);
   check('… et il est DANS les « Envoyés » tout de suite, avec son partenaire', !!ligne?.pending && ligne.partner?.id === 9);
   check('la carte du trade revient avec la réponse : rien à relire chez Roblox',

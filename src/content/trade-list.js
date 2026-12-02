@@ -110,7 +110,9 @@
   const USER_LINK = 'a[href*="/users/"]';
   // Lettres et chiffres de toutes les écritures : un pseudo japonais (色あせたヴァンパイア) devenait vide et sa ligne restait nue.
   const norm = (s) => String(s || '').normalize('NFKC').toLowerCase().replace(/^@/, '').replace(/[^\p{L}\p{N}]/gu, '');
-  const sameName = (a, b) => !!a && !!b && (a === b || a.includes(b) || b.includes(a));
+  // Égalité stricte : par rang décalé, « Max » ne doit pas prendre la ligne de « Maxwell ».
+  // Le début du nom suffit seulement quand Roblox l'a tronqué (« … »).
+  const sameName = (want, row) => !!want && !!row.name && (want === row.name || (row.cut && want.startsWith(row.name)));
 
   /**
    * La ligne d'un lien de profil : son plus proche ancêtre qui porte du
@@ -205,7 +207,7 @@
       const name = firstText(row);
       if (!name) continue;
       seen.add(row);
-      rows.push({ row, name: norm(name), top: row.getBoundingClientRect().top });
+      rows.push({ row, name: norm(name), cut: /(?:…|\.\.\.)$/.test(name), top: row.getBoundingClientRect().top });
     }
     rows.sort((a, b) => a.top - b.top);
     return rows;
@@ -395,8 +397,8 @@
       for (let i = 0; i < rows.length && i < list.length; i++) {
         if (rows[i].row.dataset.rnBadge) continue;
         const entry = list[i];
-        const want = norm(entry.partner?.displayName) || norm(entry.partner?.name);
-        if (!sameName(want, rows[i].name)) continue;
+        // La ligne montre le nom d'affichage, ou le @pseudo : l'un des deux, à l'identique.
+        if (!sameName(norm(entry.partner?.displayName), rows[i]) && !sameName(norm(entry.partner?.name), rows[i])) continue;
         const id = Number(entry.tradeId);
         if (!id) continue;
         matches.push({ row: rows[i].row, tradeId: id });

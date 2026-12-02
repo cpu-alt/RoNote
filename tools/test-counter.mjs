@@ -1,6 +1,6 @@
 // Contre-offre : un objet du trade n'est déclaré « plus là » que si c'est sûr.
 // Usage : node tools/test-counter.mjs
-import { adopt } from '../src/common/counter-match.js';
+import { adopt, adoptTradable } from '../src/common/counter-match.js';
 
 let passed = 0, failed = 0;
 const check = (label, ok) => { if (ok) { passed++; console.log('  ✓ ' + label); } else { failed++; console.error('  ✗ ' + label); } };
@@ -41,6 +41,12 @@ console.log('\nRetrouver le trade dans l\'inventaire');
       { items: [{ uaid: 'h3', assetId: 400, serial: 3, onHold: true }, ...held], complete: true })[0].uaid === 'h2');
   check('tous en hold : l’objet reste, marque en hold (l’editeur bloque l’envoi)',
     adopt([{ uaid: 7, assetId: 400 }], { items: [held[0]], complete: true })[0].onHold === true);
+  // Remplissage auto (nouveau trade) : un objet en hold n'est jamais mis dans le trade.
+  const af = adoptTradable([{ assetId: 400 }, { assetId: 400 }], { items: held, complete: true });
+  check('remplissage auto : deux demandés, un libre, un en hold : seul le libre entre',
+    af.items.map(i => i.uaid).join() === 'h2' && af.held.map(i => i.uaid).join() === 'h1');
+  check('remplissage auto : tout en hold : rien n’entre, tout est signalé',
+    adoptTradable([{ assetId: 400 }], { items: [held[0]], complete: true }).items.length === 0);
 
   const again = adopt(adopt([{ uaid: 99, assetId: 300 }], { items: inv }), { items: [...inv, { uaid: 99, assetId: 300 }] });
   check('rechargé : l\'état « non vérifié » s\'efface', again[0].uaid === 99 && !again[0].unsure);

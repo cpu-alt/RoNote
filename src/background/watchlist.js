@@ -17,6 +17,7 @@ import { getCatalogDetails } from '../common/api.js';
 import { notifyWatch } from './notifier.js';
 import { premiumHas } from './premium.js';
 import { t } from '../common/i18n.js';
+import { inQuietHours } from '../common/utils.js';
 
 export const WATCH_MAX = 60;
 export const WATCH_FREE = 3;                 // 26 nov. : au-delà, Insider ou Elite (premiumHas('watchlist'))
@@ -78,7 +79,9 @@ export function checkWatchlist(settings, { force = false, full } = {}) {
       }
       const next = { checkedAt: now, items };
       await B.storage.local.set({ [KEY]: next });
-      if (settings.desktopNotifications !== false) {
+      // Heures silencieuses : comme les trades et les messages (« notifier quand même » les laisse passer).
+      const quiet = inQuietHours(settings.quietHours) && !settings.quietHours?.stillNotify;
+      if (settings.desktopNotifications !== false && !quiet) {
         for (const h of hits) {
           await safe(() => notifyWatch(t('{name} à {n} R$', { name: h.name, n: h.bp.toLocaleString('en-US') }),
             t('Sous ta cible de {n} R$ : clique pour l\'acheter avant les autres.', { n: Number(h.target).toLocaleString('en-US') }), watchUrl(h)));

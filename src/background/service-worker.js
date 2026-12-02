@@ -8,7 +8,7 @@ import {
 } from '../common/state.js';
 import { getCatalog, readEntry, valueChanges } from '../common/roli.js';
 import { pageDetail, analyzePage, capturedForPage, resolveNames, findByName, addKnownInstances } from '../common/page-trade.js';
-import { setLang, t } from '../common/i18n.js';
+import { setLang, t, t as tr } from '../common/i18n.js';   // `tr` : là où `t` désigne un trade
 import { pullSettings, isSettingsChange, notifiedElsewhere, shareNotifs, closedElsewhere, leaveSync } from '../common/sync.js';
 import { NEURONAL } from '../common/defaults.js';
 import { thumbKeysFor, resolveItem } from '../common/analysis.js';
@@ -23,7 +23,7 @@ import { pollStream, markSeen, directionOf } from './streams.js';
 import { neuronalPlayerTrades, neuronalLookup, neuronalProfiles, neuronalDeals, neuronalBestPrices, neuronalProjected, neuronalDemand, shareWithNeuronal, neuronalExternal, syncHelloScript, neuronalForget, neuronalWatch, neuronalRoop } from './neuronal.js';
 import { premiumStatus, premiumConnect, premiumKey, premiumLink, premiumVerify, premiumRobloxOAuth, premiumCancel, premiumLogout, premiumShowcase, premiumGet, premiumHeaders, premiumHas, premiumTrial } from './premium.js';
 import { proofPrepare, proofShare, proofSave } from './proof.js';
-import { recordSent, sentHistory, clearSent } from './sent.js';
+import { recordSent, sentHistory, clearSent, markHeld } from './sent.js';
 import { roliDeals } from './roli-deals.js';
 import { checkMessages } from './messages.js';
 import { checkWatchlist, readWatchPrices, watchKey, WATCH_MAX, WATCH_FREE } from './watchlist.js';
@@ -144,9 +144,14 @@ B.runtime.onInstalled.addListener(async (details) => {
   await safe(() => syncAdFree(settings));
   // Les alarmes ne survivent pas toujours à une mise à jour de l'extension : sans ça, l'auto-post s'arrêtait en silence.
   await safe(() => scheduleTradeAds());
-  if (details.reason === 'update') await safe(refreshRobloxTabs);
-  // 2.18.3 : les ventes resale-data de Roblox (figées depuis janvier 2025) ne servent plus.
-  await B.storage.local.remove(['resaleHistory', 'resaleHistory2']).catch(() => {});
+  if (details.reason === 'update') {
+    // La version d'avant : « Quoi de neuf » déplie toutes les versions sautées depuis (options.js).
+    if (details.previousVersion) await B.storage.local.set({ updatedFrom: details.previousVersion }).catch(() => {});
+    await safe(refreshRobloxTabs);
+  }
+  // Clés devenues inutiles : 2.18.3, les ventes resale-data de Roblox (figées depuis janvier 2025) ;
+  // 2.19, les commandes récentes de l'ancien RoOp (le nouveau garde ses fiches dans `roopViews`).
+  await B.storage.local.remove(['resaleHistory', 'resaleHistory2', 'roopRecent']).catch(() => {});
   await safe(syncFromCloud);
   // Première installation : la page d'accueil (merci + comment épingler l'icône) remplace la notification.
   if (details.reason === 'install') {
@@ -173,12 +178,12 @@ B.runtime.onStartup?.addListener(async () => {
 });
 
 /**
- * Après une mise à jour, les onglets roblox.com gardent l'ancien script, coupé de l'extension : plus de
+ * Après une mise à jour, les onglets roblox.com et rolimons.com gardent l'ancien script, coupé de l'extension : plus de
  * values ni de boutons jusqu'au F5. Les onglets en arrière-plan sont rechargés tout de suite ; l'onglet
  * qu'on regarde (un trade peut être en cours) reçoit seulement un bandeau « Recharger ».
  */
 async function refreshRobloxTabs() {
-  const tabs = await B.tabs.query({ url: 'https://www.roblox.com/*' });
+  const tabs = await B.tabs.query({ url: ['https://www.roblox.com/*', 'https://www.rolimons.com/*'] });
   const msg = t('RoNote vient de se mettre à jour.'), btn = t('Recharger la page');
   for (const tab of tabs) {
     if (!tab.active && !tab.audible) { await safe(() => B.tabs.reload(tab.id)); continue; }
@@ -262,7 +267,7 @@ async function tradeAdsInputs({ pool = false } = {}) {
 
 /** Un tour d'auto-post (tradeads.js) : le compte suivi, et seulement les items encore dans l'inventaire. */
 async function postTradeAds(force = false) {
-  return runTradeAds({ ...(await tradeAdsInputs()), force });
+  return runTradeAds({ inputs: tradeAdsInputs, force });   // lus seulement si un site est dû
 }
 
 async function configureAlarm(settings) {
@@ -361,8 +366,9 @@ async function stepInactive(ctx) {
     if (status === 'RejectedDueToError' || status === 'InterventionRequired') {
       if (!ctx.settings.watchRejectedError) continue;
       const card = await eventCard(ctx, t, 'trade_error');
-      card.statusLabel = OUTCOMES[status].title
-        + (dir === 'outbound' ? ' · trade envoyé' : dir === 'inbound' ? ' · trade reçu' : '');
+      // Traduit morceau par morceau : la phrase collée n'existe pas dans le dictionnaire (restait en français).
+      card.statusLabel = tr(OUTCOMES[status].title)
+        + (dir === 'outbound' ? ' ' + tr('· trade envoyé') : dir === 'inbound' ? ' ' + tr('· trade reçu') : '');
       ctx.events.push(card);
       record(ctx, card, { status });
       continue;
@@ -497,6 +503,9 @@ async function stepCompleted(ctx) {
   const r = await pollStream('completed', ctx.streams, { pageLimit: 100 });
   ctx.snapshot.completed = r.all.slice(0, SNAPSHOT_LIMIT).map(liteTrade);
   if (r.seeded) return;
+  // Un trade conclu ailleurs (accepté sur roblox.com, ou par le partenaire) change les deux inventaires : sans
+  // ça, l'éditeur et l'envoi rapide proposaient pendant 3 min des objets déjà partis (Roblox refuse tout le trade).
+  if (r.fresh.length) dropCollectibles(ctx.me?.id, ...r.fresh.map(t => t.user?.id));
 
   for (const t of r.fresh) {
     // Un trade que J'AI envoye et qui aboutit, c'est « ton trade a ete
@@ -884,7 +893,7 @@ async function tick(reason = 'manual') {
     state.lastOkAt = Date.now();
     if (ctx.history.length) await pushHistory(ctx.history.reverse(), settings.historyLimit);
     await commitStore(state, streams);
-    await setBadge(state.inboundCount, settings, false);
+    await setBadge(state.inboundCount, settings, !!state.lastError);   // une étape a échoué (429, réseau) : le « ! » reste
 
     // Portefeuille : chiffres du moment, liste des objets, historique Rolimon's.
     // Le plus souvent rien n'est du : l'etat vient d'etre ecrit, inutile de
@@ -986,8 +995,9 @@ async function sentCard(tradeId, myId, msg) {
 async function afterSend(tradeId, partner = null) {
   const id = Number(tradeId);
   if (!id) return null;
-  const state = await editStore((st, streams) => {
-    markSeen(streams, 'outbound', [id]);
+  // Pas marqué « vu » : le passage suivant doit le voir NOUVEAU pour le lier à la contre-offre (myCounters)
+  // et le suivre (autoTrackCounters / autoTrackOutbound). Un nouvel envoi ne déclenche aucune alerte.
+  const state = await editStore((st) => {
     st.snapshot ||= { inbound: [], completed: [], outbound: [], at: 0 };
     const list = Array.isArray(st.snapshot.outbound) ? st.snapshot.outbound : [];
     if (!list.some(t => Number(t.tradeId) === id)) {
@@ -1130,6 +1140,7 @@ B.notifications.onButtonClicked?.addListener(async (id, idx) => {
   if (idx === 0 && rec.url) await openUrl(rec.url);
   if (idx === 1 && rec.userId) {
     const settings = await getSettings();
+    setLang(settings.lang);          // réveil à froid par ce clic : la langue n'est pas encore posée
     if (!settings.ignoredUsers.some(u => Number(u.id) === Number(rec.userId))) {
       await saveSettings({ ignoredUsers: [...settings.ignoredUsers, { id: rec.userId, name: rec.userName }] });
       await notifySystem(t('Utilisateur ignoré'), t("{who} ne déclenchera plus d'alerte.", { who: rec.userName }));
@@ -1142,6 +1153,22 @@ B.notifications.onClosed?.addListener(async (id, byUser) => {
   await forgetNotif(id);
   // Fermee a la main ici : elle disparait aussi de mes autres appareils.
   if (byUser && id.startsWith('ronote:')) await safe(async () => shareNotifs([id], await getSettings(), true));
+});
+
+/* La page de lancement de Roblox (/games/start) ne redirige pas : laissée ouverte, chaque rechargement
+   (onglet en veille réactivé, onglets restaurés au démarrage) relance le jeu. Elle est donc fermée dès
+   qu'on passe à un autre onglet : le client est lancé, ou la demande « Ouvrir Roblox ? » a eu sa réponse. */
+const LAUNCH_RE = /^https:\/\/www\.roblox\.com\/games\/start(?:[?#/]|$)/;
+B.tabs.onActivated?.addListener(async ({ tabId }) => {
+  const { playTabs = [] } = await B.storage.session.get('playTabs');
+  if (!playTabs.length) return;
+  const stay = playTabs.filter(id => id === tabId);
+  for (const id of playTabs) {
+    if (id === tabId) continue;
+    const tab = await B.tabs.get(id).catch(() => null);
+    if (tab && LAUNCH_RE.test(tab.url || '')) await safe(() => B.tabs.remove(id));
+  }
+  await B.storage.session.set({ playTabs: stay });
 });
 
 /* ============================ messages ================================= */
@@ -1610,17 +1637,6 @@ async function handleMessage(msg, sender = null) {
       if (!await premiumHas('proof')) return { locked: true };
       return { estimates: await projectedEstimates(msg.ids) };
     }
-    // 1er déc. : mes projecteds (rapport du portefeuille, aucun appel de plus) avec leur prix réel
-    // estimé pour Elite (Neuronal, sinon le calcul local) : Réglages › Suggestions et l'éditeur de trade.
-    case 'ronote:projected-mine': {
-      const [report, state] = await Promise.all([getPortfolioReport(), getState()]);
-      if (!report?.items || Number(report.userId) !== Number(state.userId)) return { items: [], noReport: true };
-      const items = report.items.filter(i => i.projected && i.kind === 'asset')
-        .map(i => ({ id: i.id, name: i.name, acronym: i.acronym, rap: i.rap, value: i.value, noValue: i.noValue, count: i.count, thumb: i.thumb || null }));
-      const elite = items.length ? await premiumHas('proof') : false;
-      const est = elite ? await safe(() => projectedEstimates(items.map(i => i.id)), {}) : {};
-      return { elite, items: items.map(i => ({ ...i, estimate: est?.[i.id] || null })) };
-    }
     // La fiche d'un objet (popup) : son best price et ses 5 revendeurs les moins chers (Roblox,
     // pour tout le monde), et le vrai prix d'un projected pour Elite.
     case 'ronote:item-market': {
@@ -1851,6 +1867,14 @@ async function handleMessage(msg, sender = null) {
     // « Deja trade avec lui » (Profils, Deals, 18 nov.) : pour chaque partenaire connu du journal local
     // (et des envois notes par l'envoi rapide), trades conclus, envoyes, recus, gain net, dernier contact.
     // Aucune requete : tout est deja en local. Le popup le demande une fois par ouverture.
+    case 'ronote:play-game': {
+      const id = Number(msg.placeId);
+      if (!(id > 0)) return { error: 'jeu inconnu' };
+      const tab = await B.tabs.create({ url: `https://www.roblox.com/games/start?placeId=${id}` });
+      const { playTabs = [] } = await B.storage.session.get('playTabs');
+      await B.storage.session.set({ playTabs: [...playTabs, tab.id].slice(-5) });
+      return { ok: true };
+    }
     case 'ronote:place-info': {
       const id = Number(msg.placeId);
       return id > 0 ? safe(() => api.getPlaceInfo(id), { placeId: id }) : { error: 'jeu inconnu' };
@@ -1905,7 +1929,11 @@ async function handleMessage(msg, sender = null) {
       const p = await premiumGet();
       if (!p.token) return { locked: 'login' };
       if (!p.me?.features?.profiles) return { locked: 'subscribe' };
-      return sentHistory(msg.partnerId, settings);
+      // Mon inventaire échangeable (le cache de l'éditeur, souvent déjà chaud) : les objets tout en hold sont grisés.
+      const uid = (await getState()).userId;
+      const [res, inv] = await Promise.all([sentHistory(msg.partnerId, settings),
+        uid ? collectiblesOf(uid, false, true).catch(() => null) : null]);
+      return markHeld(res, inv);
     }
     // Un trade envoyé depuis la page de Roblox (content/hook.js → relay.js) : même traitement.
     case 'ronote:page-sent':
@@ -2392,6 +2420,8 @@ function collectiblesOf(userId, fresh = false, mine = false) {
   const hit = collectiblesCache.get(uid);
   if (!fresh && hit && Date.now() - hit.at < (mine ? MY_COLLECTIBLES_TTL : COLLECTIBLES_TTL)) return hit.p;
   const p = api.getTradableItems(uid);
+  // Chaque survol du bouton Trade (inv-warm) en ajoute un : les entrées expirées partent au fil de l'eau.
+  for (const [k, v] of collectiblesCache) if (Date.now() - v.at > MY_COLLECTIBLES_TTL) collectiblesCache.delete(k);
   collectiblesCache.set(uid, { at: Date.now(), p });
   p.then((v) => { if (!v?.complete && !v?.private) collectiblesCache.delete(uid); },
     () => collectiblesCache.delete(uid));

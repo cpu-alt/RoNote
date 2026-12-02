@@ -5,8 +5,11 @@
  */
 import { B } from '../common/shim.js';
 
-const fr = (navigator.language || '').startsWith('fr');
-const TEXT = fr ? {
+const nav = (navigator.language || '').slice(0, 2);
+const TEXT = nav === 'de' ? {
+  title: 'Screenshots erlauben', why: 'Nur einmal: Danach kann RoNote den Trade für deinen Proof aufnehmen, ohne zu fragen. Chrome zeigt gleich sein Berechtigungsfenster: Bestätige es.',
+  allow: 'Erlauben', done: 'Fertig: Der Proof wird gesendet, du kannst zurück zu Roblox.', refused: 'Abgelehnt. Versuch es nochmal oder nutze die Tab-Freigabe im Panel.'
+} : nav === 'fr' ? {
   title: 'Autoriser les captures', why: 'Une seule fois : RoNote pourra ensuite capturer le trade pour ton proof sans rien demander. Chrome va afficher sa fenêtre de permission : accepte.',
   allow: 'Autoriser', done: 'C’est bon : le proof part, tu peux revenir sur Roblox.', refused: 'Refusé. Tu peux réessayer, ou utiliser le partage d’onglet du panneau.'
 } : {

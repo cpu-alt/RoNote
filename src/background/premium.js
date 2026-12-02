@@ -49,7 +49,7 @@ async function call(path, { method = 'GET', body, token } = {}) {
   if (body) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = 'Bearer ' + token;
   try {
-    const res = await fetch(NEURONAL.api + path, {
+    const res = await fetch(NEURONAL.api + path, { signal: AbortSignal.timeout(15000),
       method, headers, credentials: 'omit', body: body ? JSON.stringify(body) : undefined
     });
     let data = null;
@@ -100,6 +100,7 @@ async function renew(force = false) {
   const p = await premiumGet();
   if (!p.token) return p;
   if (!force && p.exp - Date.now() / 1000 > RENEW_BEFORE) return p;
+  if (!await granted()) return p;               // permission Neuronal retirée : rien ne part (vie privée)
   if (renewing) return renewing;
   renewing = (async () => {
     const r = await call('auth/refresh', { method: 'POST', token: p.token });

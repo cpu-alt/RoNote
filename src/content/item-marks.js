@@ -37,7 +37,7 @@
     return !!asset && asset === Number(lucky.assetId) && !!serial && serial === Number(lucky.serial);
   }
 
-  const rareTitle = () => (fr ? 'Objet rare selon Rolimon’s' : 'Rare item according to Rolimon’s');
+  const rareTitle = () => (fr ? 'Objet rare selon Rolimon’s' : globalThis.RoNoteDE?.('Rare item according to Rolimon’s') ?? 'Rare item according to Rolimon’s');
   const luckyTitle = (lucky) => {
     const copy = lucky?.name ? `${lucky.name}${lucky.serial ? ' #' + lucky.serial : ''}` : '';
     return fr

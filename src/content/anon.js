@@ -15,11 +15,12 @@
   globalThis.__rnAnon = true;
 
   // Le pseudo part toujours ; le solde de Robux seulement si les réglages ne le gardent pas (`anonShowRobux`).
-  const NAME_CSS = `
+  // Le mot dans la langue de Roblox, lu à l'application (au document_start, <html> n'a pas encore sa langue).
+  const NAME_CSS = (w) => `
     .age-bracket-label-username{font-size:0!important;letter-spacing:0!important}
-    .age-bracket-label-username::after{content:"Anonymous";font-size:12px;font-weight:600}
+    .age-bracket-label-username::after{content:"${w}";font-size:12px;font-weight:600}
     nav li:first-child>a[href$="/users/profile"]>span:last-child>*{display:none!important}
-    nav li:first-child>a[href$="/users/profile"]>span:last-child::after{content:"Anonymous"}
+    nav li:first-child>a[href$="/users/profile"]>span:last-child::after{content:"${w}"}
     nav li:first-child>a[href$="/users/profile"] img,.age-bracket-label img{visibility:hidden!important}`;
   const ROBUX_CSS = `
     #nav-robux-amount,#nav-robux-balance{font-size:0!important;letter-spacing:0!important}
@@ -27,7 +28,8 @@
   let style = null;
   let anon = false, showRobux = false;
   const apply = () => {
-    const css = anon ? NAME_CSS + (showRobux ? '' : ROBUX_CSS) : '';
+    const fr = (document.documentElement?.lang || navigator.language || '').toLowerCase().startsWith('fr');
+    const css = anon ? NAME_CSS(fr ? 'Anonyme' : globalThis.RoNoteDE?.('Anonymous') ?? 'Anonymous') + (showRobux ? '' : ROBUX_CSS) : '';
     if (css && !style) {
       style = document.createElement('style');
       style.dataset.rn = 'anon';

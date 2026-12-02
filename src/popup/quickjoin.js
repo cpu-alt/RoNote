@@ -86,7 +86,8 @@ function ask(slot) {
 async function onClick(e) {
   const el = e.target.closest('button');
   if (!el) return;
-  if (el.dataset.qjPlay) { B.tabs.create({ url: `https://www.roblox.com/games/start?placeId=${Number(el.dataset.qjPlay)}` }); return; }
+  // Par le service worker : il referme la page de lancement ensuite (un rechargement relancerait le jeu).
+  if (el.dataset.qjPlay) { send({ type: 'ronote:play-game', placeId: Number(el.dataset.qjPlay) }).catch(() => {}); return; }
   if (el.dataset.qjDel) {
     const list = [...(getSettings()?.quickJoins || [])];
     list.splice(Number(el.dataset.qjDel), 1);
