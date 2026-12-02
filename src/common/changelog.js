@@ -41,7 +41,13 @@ export const RELEASES = [
       item("Dizaines de petites corrections : bouton « Écouter » des sons, Échap dans l'éditeur, ajout rapide qui confondait deux noms proches, mode anonyme dans Mes items et Trade ads, watchlist et heures silencieuses, textes anglais.",
         "Dozens of small fixes: the sound “Play” button, Escape in the editor, quick add confusing similar names, anonymous mode in My items and Trade ads, watchlist and quiet hours, English texts."),
       item("Plus économe : les trade ads ne réveillent plus tout chaque minute, chaque requête a un délai maximal, les longues listes du popup ne dessinent que ce qui est visible.",
-        "Lighter: trade ads no longer wake everything every minute, every request has a time limit, long popup lists only draw what is visible."),
+        "Lighter: trade ads no longer wake everything every minute, every request has a time limit, long popup lists only draw what is visible.")
+    ]
+  },
+  {
+    version: '2.18.19',
+    title: item('Plus jamais d’objet en hold, mises à jour propres', 'No more held items, clean updates'),
+    items: [
       item("Envoi rapide : un objet récent dont tous tes exemplaires sont en hold est grisé (« HOLD ») et ne s'ajoute plus au trade.",
         "Quick add: a recent item whose copies are all on hold is greyed out (“HOLD”) and can no longer be added to the trade."),
       item("Remplissage auto : seuls les items échangeables sont ajoutés au trade. Un item en hold est laissé de côté et signalé, au lieu de bloquer l'envoi.",
@@ -51,7 +57,13 @@ export const RELEASES = [
       item("Mise à jour plus propre : « Quoi de neuf » déplie toutes les versions sautées depuis la tienne, et les onglets Rolimon's ouverts sont rechargés comme ceux de Roblox.",
         "Cleaner updates: “What's new” expands every version you skipped since yours, and open Rolimon's tabs are reloaded like Roblox ones."),
       item("Jeux rapides : le jeu ne se relance plus tout seul. La page de lancement de Roblox se ferme dès qu'on change d'onglet.",
-        "Quick joins: the game no longer relaunches on its own. Roblox's launch page closes as soon as you switch tabs."),
+        "Quick joins: the game no longer relaunches on its own. Roblox's launch page closes as soon as you switch tabs.")
+    ]
+  },
+  {
+    version: '2.18.18',
+    title: item('Messages privés, trade ads, RoOp refait', 'Private messages, trade ads, RoOp rebuilt'),
+    items: [
       item("RoOp refait pour le web : une barre de recherche (item, joueur, « vs joueur »), des fiches avec courbe, onglets et actions (envoyer un trade, comparer avec moi, watchlist), sans commandes Discord.",
         "RoOp rebuilt for the web: one search bar (item, player, “vs player”), cards with a chart, tabs and actions (send a trade, compare with me, watchlist), no Discord commands."),
       item("Moins de « Trop de demandes » chez Neuronal : les requêtes sont comptées avant de partir, et après un refus l'extension attend la fin de la pause.",
@@ -61,29 +73,53 @@ export const RELEASES = [
       item("Trade ads : un item possédé en plusieurs exemplaires peut être offert plusieurs fois dans la même annonce (chaque clic en ajoute un, « ×2/4 » à côté du nom).",
         "Trade ads: an item you own several copies of can be offered several times in the same ad (each click adds one, “×2/4” next to the name)."),
       item("Messages privés Roblox en notification bureau : photo, nom, texte et nombre de non-lus, avec leur propre son (Réglages › Son) et un interrupteur (Réglages › Trades surveillés).",
-        "Roblox private messages as desktop notifications: picture, name, text and unread count, with their own sound (Settings › Sound) and a switch (Settings › Watched trades)."),
+        "Roblox private messages as desktop notifications: picture, name, text and unread count, with their own sound (Settings › Sound) and a switch (Settings › Watched trades).")
+    ]
+  },
+  {
+    version: '2.18.17',
+    title: item('Profils Neuronal et Flex refait', 'Neuronal profiles and a new Flex'),
+    items: [
       item("Onglet Profils : nouveau palier « expert » pour les joueurs Neuronal à plus de 500 annonces, qui n'avaient pas de fiche jusqu'ici.",
         "Profiles tab: a new expert tier for Neuronal players with more than 500 trade ads, who had no card until now."),
       item("Flex du portefeuille : le graphique devient un vrai graphique de cours (gagné en vert, perdu en rouge, plus haut et plus bas, dernier relevé sur l'axe, dates).",
         "Portfolio Flex: the chart becomes a real price chart (gains in green, losses in red, high and low, latest reading on the axis, dates)."),
       item("Cartes de profil : le Discord et le rang Neuronal d'un joueur s'affichent enfin.",
-        "Profile cards: a player's Discord and Neuronal tier finally show up."),
-      item("Envoyer un trade : si le joueur n'accepte pas les trades, RoNote le dit tout de suite au lieu de te laisser composer pour rien.",
-        "Sending a trade: if the player doesn't accept trades, RoNote says so right away instead of letting you build it for nothing."),
-      item("L'aperçu d'un trade montre ses objets en tuiles, comme l'éditeur.",
-        "A trade's preview shows its items as tiles, like the editor."),
-      item("Reçus et conclus aujourd'hui : plus aucun trade de la journée oublié, même un jour chargé.",
-        "Received and completed today: no trade of the day is missed anymore, even on a busy day."),
-      item("Values Rolimon's relues toutes les 5 min au lieu de 15 : trades et alertes de réévaluation plus réactifs.",
-        "Rolimon's values reloaded every 5 min instead of 15: trades and revaluation alerts react faster."),
-      item("Jeux rapides : trois emplacements dans le pied du popup pour lancer un jeu en un clic.",
-        "Quick join: three slots in the popup footer to launch a game in one click."),
+        "Profile cards: a player's Discord and Neuronal tier finally show up.")
+    ]
+  },
+  {
+    version: '2.18.16',
+    title: item('Value changes et miniatures de l’avatar', 'Value changes and avatar thumbnails'),
+    items: [
       item("Nouvel onglet Value changes : les dernières values revues par Rolimon's ou RoUtility, par jour, avec tes objets marqués.",
         "New Value changes tab: the latest values revised by Rolimon's or RoUtility, by day, with your items marked."),
       item("Menu du compte rangé : les vues en tuiles, les réglages du moment dessous.",
         "Tidier account menu: views as tiles, quick settings below."),
       item("Page avatar : personnalise la miniature de ton avatar (pose, champ de vision, rotation, distance), corps entier et tête.",
-        "Avatar page: customize your avatar thumbnail (pose, field of view, rotation, distance), full body and head."),
+        "Avatar page: customize your avatar thumbnail (pose, field of view, rotation, distance), full body and head.")
+    ]
+  },
+  {
+    version: '2.18.15',
+    title: item('Jeux rapides et values plus fraîches', 'Quick joins and fresher values'),
+    items: [
+      item("Reçus et conclus aujourd'hui : plus aucun trade de la journée oublié, même un jour chargé.",
+        "Received and completed today: no trade of the day is missed anymore, even on a busy day."),
+      item("Values Rolimon's relues toutes les 5 min au lieu de 15 : trades et alertes de réévaluation plus réactifs.",
+        "Rolimon's values reloaded every 5 min instead of 15: trades and revaluation alerts react faster."),
+      item("Jeux rapides : trois emplacements dans le pied du popup pour lancer un jeu en un clic.",
+        "Quick join: three slots in the popup footer to launch a game in one click.")
+    ]
+  },
+  {
+    version: '2.18.14',
+    title: item('Contre-offres sans objet en hold', 'Counter-offers without held items'),
+    items: [
+      item("Envoyer un trade : si le joueur n'accepte pas les trades, RoNote le dit tout de suite au lieu de te laisser composer pour rien.",
+        "Sending a trade: if the player doesn't accept trades, RoNote says so right away instead of letting you build it for nothing."),
+      item("L'aperçu d'un trade montre ses objets en tuiles, comme l'éditeur.",
+        "A trade's preview shows its items as tiles, like the editor."),
       item("Contre-offre : quand tu as plusieurs exemplaires d'un objet, RoNote en prend un qui n'est pas en hold. Avant, c'est le plus récent qui partait — souvent celui qui sort d'un trade, donc bloqué — et Roblox refusait tout l'envoi (« One or more items in the trade are invalid »). Si tous les exemplaires sont en hold, l'objet est signalé et l'envoi attend.",
         "Counter-offer: when you own several copies of an item, RoNote now picks one that is not on hold. It used to send the newest copy — often the one just received in a trade, so held — and Roblox rejected the whole offer (“One or more items in the trade are invalid”). If every copy is on hold, the item is flagged and sending waits.")
     ]
