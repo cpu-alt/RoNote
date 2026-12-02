@@ -1976,7 +1976,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .ctr-note { grid-column: 1 / -1; padding: 14px 8px; color: var(--faint); font-size: 12px; text-align: center; }
 .ctr-note.err { color: var(--loss); }
 .ctr-note.warn { padding: 6px 8px; color: var(--warn); font-size: 11px; }
-.ctr-chip.unsure { border-color: var(--warn); }
+.ctr-chip.unsure, .ctr-chip.hold { border-color: var(--warn); }
 .ctr-chip.gone img { filter: grayscale(1); }
 .ctr-serial { position: absolute; top: 4px; left: 4px; padding: 0 4px; border-radius: 4px; background: var(--surface-3); color: var(--dim); font-size: 9px; font-style: normal; font-weight: 650; font-variant-numeric: tabular-nums; }
 .ctr-flag { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--surface-3); color: var(--warn); }

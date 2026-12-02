@@ -23,6 +23,7 @@ l'utilisateur, pas la liste des commits.
 - **Jeux rapides (pied du popup)** : trois emplacements pour lancer un jeu en un clic. « + » ajoute le jeu de l'onglet ouvert s'il est sur une page de jeu Roblox, sinon demande un lien ou un ID ; × retire.
 - **Envoyer un trade (Profils, Deals)** : l'éditeur demande d'abord à Roblox si le joueur accepte les trades (`can-trade-with`). S'il les refuse (ses réglages, compte limité) ou si ton compte ne peut pas échanger, c'est dit tout de suite et le bouton passe à « Trade impossible », au lieu de laisser composer un trade qui échouera.
 - **Aperçu d'un trade (clic sur une carte)** : les objets s'affichent en tuiles, comme dans l'éditeur (vignette, série, value, RAP), quatre par ligne ; les Robux ont leur tuile, le côté reçu est teinté de vert et une flèche sépare les deux côtés.
+- **Contre-offre : objets en hold**. Quand plusieurs exemplaires d'un objet sont dans l'inventaire, RoNote reprenait le **premier** rendu par Roblox (`tradableItems`, trié du plus récent au plus ancien) : c'est justement celui qui vient d'arriver par un trade, donc le plus souvent en **hold**. Roblox refusait alors la contre-offre entière avec « One or more items in the trade are invalid », sans dire lequel — alors que le même trade composé sur le site passait. Désormais l'éditeur choisit un exemplaire échangeable (à série égale d'abord), et si tous sont en hold l'objet est marqué dans l'éditeur et l'envoi est bloqué avec le vrai motif.
 
 ## v2.18.13 : écran de counter plus fluide
 

@@ -52,7 +52,9 @@ export const RELEASES = [
       item("Écouler un projected : choisis tes projecteds et ta marge de perte, RoNote propose des trades comptés à leur prix réel, jamais à leur RAP gonflé.",
         "Offload a projected: pick your projecteds and your loss range, RoNote suggests trades counted at their real price, never their inflated RAP."),
       item("Les configurations de suggestion se modifient directement dans l'éditeur de trade (bouton des réglages à côté de « Suggérer »), sans ouvrir les réglages.",
-        "Suggestion setups can be edited right in the trade editor (settings button next to “Suggest”), without opening the settings.")
+        "Suggestion setups can be edited right in the trade editor (settings button next to “Suggest”), without opening the settings."),
+      item("Contre-offre : quand tu as plusieurs exemplaires d'un objet, RoNote en prend un qui n'est pas en hold. Avant, c'est le plus récent qui partait — souvent celui qui sort d'un trade, donc bloqué — et Roblox refusait tout l'envoi (« One or more items in the trade are invalid »). Si tous les exemplaires sont en hold, l'objet est signalé et l'envoi attend.",
+        "Counter-offer: when you own several copies of an item, RoNote now picks one that is not on hold. It used to send the newest copy — often the one just received in a trade, so held — and Roblox rejected the whole offer (“One or more items in the trade are invalid”). If every copy is on hold, the item is flagged and sending waits.")
     ]
   },
   {

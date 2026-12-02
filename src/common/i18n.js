@@ -647,6 +647,7 @@ const EN = {
   "Aucun objet ne correspond.": "No item matches.",
   "Aucun limited dans cet inventaire.": "No limiteds in this inventory.",
   "En hold : pas échangeable pour le moment": "On hold: can't be traded yet",
+  "Un objet est en hold : Roblox refuserait tout le trade. Retire-le avant d’envoyer.": "An item is on hold: Roblox would reject the whole trade. Remove it before sending.",
   "Quatre objets maximum par côté": "Four items max per side",
   "Tu donnes {a} · tu reçois {b}": "You give {a} · you get {b}",
   "Envoi…": "Sending…",
