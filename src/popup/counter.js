@@ -192,15 +192,16 @@ const projTip = (i) => (i.projected ? t('PROJECTED : RAP gonflé artificiellemen
 const priceText = (i) => (i.unknown ? t('sans cote') : fmtNum(i.value));
 
 function chipHtml(i, sideKey) {
-  const state = i.gone ? 'gone' : i.unsure ? 'unsure' : '';
+  const state = i.gone ? 'gone' : i.onHold ? 'hold' : i.unsure ? 'unsure' : '';
   const tip = i.gone ? t("Plus dans l'inventaire : retire-le")
-    : i.unsure ? t("Pas retrouvé dans l'inventaire chargé : Roblox vérifiera à l'envoi")
-      : t('Retirer {name}', { name: i.name });
+    : i.onHold ? t('En hold : pas échangeable pour le moment')
+      : i.unsure ? t("Pas retrouvé dans l'inventaire chargé : Roblox vérifiera à l'envoi")
+        : t('Retirer {name}', { name: i.name });
   return `<button class="ctr-chip${state ? ' ' + state : ''}" data-drop="${sideKey}" data-uaid="${escapeHtml(String(i.uaid))}"
       title="${tipOf(tip, i.serial ? '#' + i.serial : '', projTip(i))}">
     ${thumbHtml(i)}
     ${serialHtml(i)}
-    ${state ? `<i class="ctr-flag">${ic(i.gone ? 'ban' : 'help')}</i>` : ''}
+    ${state ? `<i class="ctr-flag">${ic(i.gone ? 'ban' : i.onHold ? 'clock' : 'help')}</i>` : ''}
     ${nameHtml(i, 'ctr-chip-n')}
     <b>${priceText(i)}</b>
     <i class="ctr-x">${ic('x')}</i>
@@ -274,10 +275,12 @@ function paint({ shelf = true } = {}) {
   const changed = signature() !== ed.original;
   const chosen = [...ed.give, ...ed.get];
   const gone = chosen.some(i => i.gone);
+  // Roblox refuse la contre-offre entiere des qu'un exemplaire est en hold.
+  const held = chosen.some(i => i.onHold);
   // La contre-offre part en v2 : chaque objet doit avoir son identifiant d'exemplaire (UUID).
   const noId = chosen.some(i => !INSTANCE_ID.test(String(i.uaid || '')));
   const unsure = chosen.some(i => i.unsure);
-  const sendable = !ed.loading && !ed.busy && !ed.tsv && !gone && !noId && changed
+  const sendable = !ed.loading && !ed.busy && !ed.tsv && !gone && !held && !noId && changed
     && (ed.give.length || ed.giveRobux) && (ed.get.length || ed.getRobux);
   const btn = w.querySelector('[data-send]');
   btn.disabled = !sendable;
@@ -292,9 +295,10 @@ function paint({ shelf = true } = {}) {
   const msg = w.querySelector('.z-msg');
   const note = ed.msg
     || (gone ? { text: t("Un objet du trade d'origine n'est plus dans l'inventaire : retire-le avant d'envoyer."), err: true }
-      : !ed.loading && noId ? { text: t("Un objet n'a pas pu être identifié : recharge les inventaires ou retire-le."), err: true }
-        : !ed.loading && unsure ? { text: t("Un objet n'a pas été vérifié (Roblox n'a pas répondu) : il reste dans le trade, Roblox tranchera à l'envoi.") }
-          : null);
+      : held ? { text: t('Un objet est en hold : Roblox refuserait tout le trade. Retire-le avant d’envoyer.'), err: true }
+        : !ed.loading && noId ? { text: t("Un objet n'a pas pu être identifié : recharge les inventaires ou retire-le."), err: true }
+          : !ed.loading && unsure ? { text: t("Un objet n'a pas été vérifié (Roblox n'a pas répondu) : il reste dans le trade, Roblox tranchera à l'envoi.") }
+            : null);
   msg.hidden = !note;
   if (note) { msg.className = 'z-msg' + (note.err ? ' err' : ''); msg.textContent = note.text; }
 }

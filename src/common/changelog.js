@@ -20,7 +20,9 @@ export const RELEASES = [
     title: item('Palier expert dans Profils', 'Expert tier in Profiles'),
     items: [
       item("Onglet Profils : nouveau palier « expert » pour les joueurs Neuronal à plus de 500 annonces, qui n'avaient pas de fiche jusqu'ici.",
-        "Profiles tab: a new expert tier for Neuronal players with more than 500 trade ads, who had no card until now.")
+        "Profiles tab: a new expert tier for Neuronal players with more than 500 trade ads, who had no card until now."),
+      item("Contre-offre : quand tu as plusieurs exemplaires d'un objet, RoNote en prend un qui n'est pas en hold. Avant, c'est le plus récent qui partait — souvent celui qui sort d'un trade, donc bloqué — et Roblox refusait tout l'envoi (« One or more items in the trade are invalid »). Si tous les exemplaires sont en hold, l'objet est signalé et l'envoi attend.",
+        "Counter-offer: when you own several copies of an item, RoNote now picks one that is not on hold. It used to send the newest copy — often the one just received in a trade, so held — and Roblox rejected the whole offer (“One or more items in the trade are invalid”). If every copy is on hold, the item is flagged and sending waits.")
     ]
   },
   {

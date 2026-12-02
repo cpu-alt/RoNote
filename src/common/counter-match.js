@@ -57,7 +57,11 @@ export function adopt(chosen, side) {
     if (exact[n]) return exact[n];
     const free = (i) => !used.has(i.uaid) && sameItem(i, c);
     const serial = num(c.serial);
-    const hit = (serial && inventory.find(i => free(i) && num(i.serial) === serial)) || inventory.find(free);
+    const pick = (ok) => (serial && inventory.find(i => ok(i) && num(i.serial) === serial)) || inventory.find(ok);
+    // Un exemplaire en hold fait refuser TOUTE la contre-offre par Roblox (« One or more
+    // items in the trade are invalid ») : entre deux doublons, on prend celui qui part.
+    // Si tous sont en hold, on le garde quand meme : l'editeur le signale et bloque l'envoi.
+    const hit = pick(i => free(i) && !i.onHold) || pick(free);
     if (hit) { used.add(hit.uaid); return hit; }
     const sure = itemKeys(c).some(k => absent.has(k)) || !!s.complete;
     const { gone, unsure, ...rest } = c;

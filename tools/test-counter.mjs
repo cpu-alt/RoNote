@@ -30,6 +30,18 @@ console.log('\nRetrouver le trade dans l\'inventaire');
   check('un doublon ne vole pas l\'exemplaire exact de l\'autre', two[0].uaid === 11 && two[1].uaid === 12);
   check('ancien format (tableau) toujours accepté', adopt([{ uaid: 13, assetId: 200 }], inv)[0].uaid === 13);
   check('inventaire vide et non vérifié : rien ne change', !adopt([{ uaid: 1, assetId: 1 }], { items: [] })[0].gone);
+  // 2 dec. : l'exemplaire le plus recent est le premier de l'inventaire v2, et c'est
+  // celui qui sort d'un trade, donc le plus souvent en hold. Le prendre faisait refuser
+  // toute la contre-offre (« One or more items in the trade are invalid »).
+  const held = [{ uaid: 'h1', assetId: 400, onHold: true }, { uaid: 'h2', assetId: 400 }];
+  check('doublon en hold : on prend l’exemplaire libre',
+    adopt([{ uaid: 7, assetId: 400 }], { items: held, complete: true })[0].uaid === 'h2');
+  check('serie demandee en hold : un libre plutot qu’un refus de Roblox',
+    adopt([{ uaid: 7, assetId: 400, serial: 3 }],
+      { items: [{ uaid: 'h3', assetId: 400, serial: 3, onHold: true }, ...held], complete: true })[0].uaid === 'h2');
+  check('tous en hold : l’objet reste, marque en hold (l’editeur bloque l’envoi)',
+    adopt([{ uaid: 7, assetId: 400 }], { items: [held[0]], complete: true })[0].onHold === true);
+
   const again = adopt(adopt([{ uaid: 99, assetId: 300 }], { items: inv }), { items: [...inv, { uaid: 99, assetId: 300 }] });
   check('rechargé : l\'état « non vérifié » s\'efface', again[0].uaid === 99 && !again[0].unsure);
 }

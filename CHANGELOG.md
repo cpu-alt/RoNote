@@ -3,6 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## En préparation
+
+- **Contre-offre : objets en hold**. Quand plusieurs exemplaires d'un objet sont dans l'inventaire, RoNote reprenait le **premier** rendu par Roblox (`tradableItems`, trié du plus récent au plus ancien) : c'est justement celui qui vient d'arriver par un trade, donc le plus souvent en **hold**. Roblox refusait alors la contre-offre entière avec « One or more items in the trade are invalid », sans dire lequel — alors que le même trade composé sur le site passait. Désormais l'éditeur choisit un exemplaire échangeable (à série égale d'abord), et si tous sont en hold l'objet est marqué dans l'éditeur et l'envoi est bloqué avec le vrai motif.
+
 ## v2.18.13 : écran de counter plus fluide
 
 - **Page de composition (counter, envoi)** : le diagnostic ne s'écrit plus toutes les 4 s (des centaines de mesures forcées et une écriture de stockage à chaque fois), la mise à jour ne repart plus toutes les 2 s sans raison, la frontière sous le bandeau n'est remesurée que si le bandeau ou ses voisins changent, et un item sans value est redemandé de plus en plus rarement (jusqu'à 10 min). Mesuré sur la capture de la vraie page : 756 → 30 mises en page forcées en 8 s au repos.
