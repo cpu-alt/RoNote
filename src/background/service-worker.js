@@ -1339,7 +1339,7 @@ const TWO_STEP_TTL = 5 * 60e3;
 async function askTwoStep(challenge, msg) {
   if (challenge === true || msg.challengeHeaders) return { challenge: true, error: 'vérification en deux étapes requise' };
   let media = null;
-  try { media = await api.twoStepStart(challenge); } catch { media = null; }
+  try { media = await api.twoStepStart(challenge, (await getState()).userId); } catch { media = null; }
   if (!media) return { challenge: true, error: 'vérification en deux étapes requise' };
   for (const [k, v] of twoStepPending) if (Date.now() - v.at > TWO_STEP_TTL) twoStepPending.delete(k);
   const key = crypto.randomUUID();
@@ -2191,7 +2191,7 @@ async function handleMessage(msg, sender = null) {
         await setBadge(state.inboundCount, await getSettings(), false);
         // La contre-offre est un nouveau trade envoyé : dans les « Envoyés » tout de suite aussi.
         let newId = null;
-        try { newId = Number(JSON.parse(res.body || '{}')?.id) || null; } catch { /* réponse sans id */ }
+        newId = api.createdTradeId(res.body);
         const after = newId ? await afterSend(newId, { id: Number(msg.partnerId), name: msg.partner || '', displayName: msg.partner || '' }) : null;
         const card = newId ? await sentCard(newId, state0.userId, msg) : null;
         await pushHistory([{
@@ -2222,7 +2222,7 @@ async function handleMessage(msg, sender = null) {
         }, msg.challengeHeaders || {});
         dropCollectibles(state0.userId, partnerId);
         let tradeId = null;
-        try { tradeId = Number(JSON.parse(res.body || '{}')?.id) || null; } catch { /* réponse sans id */ }
+        tradeId = api.createdTradeId(res.body);
         // son propre envoi n'est pas une nouveauté, et il entre dans les « Envoyés » tout de suite
         const sentState = tradeId ? await afterSend(tradeId, { id: partnerId, name: msg.partner || '', displayName: msg.partner || '' }) : null;
         const card = tradeId ? await sentCard(tradeId, state0.userId, msg) : null;

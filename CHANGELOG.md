@@ -3,6 +3,13 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.1 : l'envoi de trade remarche après la mise à jour de Roblox
+
+- **Envoyer un trade, contre-offrir, accepter depuis RoNote** : Roblox a refait sa page de trade et signe désormais les écritures de ses API (en-tête `x-bound-auth-token`, lié au navigateur). Quand l'envoi passe par un onglet roblox.com, RoNote demande cette signature au site lui-même (sa propre fonction, dans la page) et joint le jeton CSRF de la page : la requête est la même que celle du bouton « Send » de Roblox. RoNote ne voit jamais la clé.
+- **La nouvelle vérification des trades** : Roblox demande maintenant la vérification en deux étapes d'un trade par un code d'erreur (23) au lieu des en-têtes de défi. RoNote affiche le champ du code (application, e-mail ou SMS), valide le défi des trades chez Roblox, puis renvoie le trade. Avant, l'envoi échouait avec un message incompréhensible.
+- **Compte bloqué par Roblox** : quand Roblox refuse un trade pour une restriction temporaire (il répond « OK » sans créer le trade), RoNote le dit, avec la durée restante, au lieu d'annoncer un trade envoyé qui n'existe pas.
+- Le numéro d'un trade envoyé est relu sous son nouveau nom (`tradeId`) : le trade entre de nouveau tout de suite dans les « Envoyés ».
+
 ## v2.19.0 : RoNote en allemand, grand ménage
 
 - **RoNote parle allemand** : popup, réglages, notifications, page d'accueil et textes ajoutés sur roblox.com (cartes de profil, RoOp, page d'un trade, historique d'envoi…). « Automatique » choisit l'allemand pour un navigateur en allemand ; sur roblox.com, les ajouts suivent la langue de Roblox. Une phrase pas encore traduite s'affiche en anglais, jamais en français. Le vocabulaire du trading reste en anglais (Trade, Value, RAP, Projected…), comme dans la communauté.

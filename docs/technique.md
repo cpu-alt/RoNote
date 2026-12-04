@@ -1259,6 +1259,39 @@ fenêtre par-dessus le zoom). Le code ne part que vers Roblox ; rien n'est stock
 (`?challenge=email` pour l'e-mail) : `123456` passe, tout autre code est refusé.
 
 
+## La page de trade refaite par Roblox (2.19.1, 4 déc.)
+
+Roblox a remplacé sa page de trade par une application React (`Trades.js`, `#trades-web-app`). Relevé le 4 déc. en
+lisant ce script et la vraie page, **sans rien envoyer** :
+
+- **Rien n'a changé** dans les adresses ni dans les corps : `POST trades.roblox.com/v2/trades/send` et
+  `…/v2/trades/{id}/counter` avec `{ senderOffer, recipientOffer }` (`userId`, `robux`,
+  `collectibleItemInstanceIds`) ; `POST /v1/trades/{id}/accept` et `/decline` ; `GET /v1/trades/{type}`,
+  `/v2/trades/{id}`, `/v2/users/{id}/tradableItems`, `/v1/users/{id}/can-trade-with` (le site lit aussi la v2,
+  qui rend `currencyTransferEligibility`). Les classes de la page (`.trade-inventory-card`, `.trade-request-item`,
+  `.trade-request-window-offer`, `.trade-row`, `.trade-list-detail-offer`, `.trade-buttons`…) sont toujours là.
+- **Écritures signées** : la balise `meta[name="hardware-backed-authentication-data"]` met `trades.roblox.com`
+  (et presque toutes les API) dans `boundAuthTokenWhitelist`. Le client HTTP du site joint à chaque écriture
+  `x-bound-auth-token`, signé par une clé non exportable du navigateur. `relayPost` s'exécute donc dans le monde
+  de la page (`world: 'MAIN'`, repli sur le monde isolé si le navigateur refuse) et demande l'en-tête à
+  `CoreRobloxUtilities.boundAuthTokensHttpUtil.buildConfigBoundAuthToken({ url, method, data })`, la fonction
+  que le site appelle lui-même. L'extension ne lit jamais la clé. Le jeton CSRF vient de `meta[name="csrf-token"]`.
+  L'envoi direct du service worker ne peut pas porter cet en-tête : s'il est refusé, le relais prend la suite.
+- **Vérification des trades (code 23, `TradeFrictionEncountered`)** : plus d'en-têtes `rblx-challenge-*`. Le site
+  fait `POST /v1/trade-friction/two-step-verification/generate` (le corps est l'identifiant du défi, une chaîne),
+  la 2SV habituelle avec `actionType: 'ItemTrade'`, puis `POST …/redeem { challengeToken, verificationToken }` et
+  renvoie le trade sans en-tête. RoNote suit le même chemin (`challenge.type = 'tradefriction'`) dans le panneau de
+  code existant ; « renvoyer le code » garde le même défi. Le code 23 n'est pas rejoué depuis un onglet : il vaut
+  pour le compte.
+- **Restriction économique** : `send`, `counter` et `accept` peuvent répondre **200** avec
+  `{ FailureReason, ExpirationTimeInMinutes }` sans créer de trade. `economicRestriction` en fait une erreur.
+- **Numéro du trade créé** : le site lit `tradeId` dans la réponse ; `createdTradeId` prend `tradeId`, puis `id`.
+- Les numéros de trade ont maintenant 14 à 16 chiffres (mesuré : tous sous `Number.MAX_SAFE_INTEGER`).
+
+Non vérifié pour de vrai : un envoi réel (aucun trade envoyé pendant le relevé), le texte exact du refus du code 23,
+et si Roblox refuse déjà une écriture sans `x-bound-auth-token`.
+
+
 ## Synchro entre appareils (`common/sync.js`)
 
 - Option `syncDevices`, **locale** à chaque appareil (comme le consentement Neuronal, voir `LOCAL_ONLY`) et

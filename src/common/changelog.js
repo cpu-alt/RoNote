@@ -23,6 +23,18 @@ export function isNewer(a, b) {
 
 export const RELEASES = [
   {
+    version: '2.19.1',
+    title: item("L'envoi de trade remarche", 'Sending trades works again'),
+    items: [
+      item("Roblox a changé sa page de trade : envoyer, contre-offrir et accepter depuis RoNote remarchent, avec la même requête que le bouton de Roblox.",
+        "Roblox changed its trade page: sending, countering and accepting from RoNote work again, with the same request as Roblox's own button."),
+      item("La nouvelle vérification en deux étapes des trades est prise en charge : RoNote demande le code puis renvoie le trade.",
+        "Roblox's new two-step verification for trades is supported: RoNote asks for the code, then sends the trade again."),
+      item("Si Roblox bloque tes trades pour un temps, RoNote le dit avec la durée restante au lieu d'annoncer un envoi réussi.",
+        "If Roblox blocks your trades for a while, RoNote says so with the time left instead of reporting a successful send.")
+    ]
+  },
+  {
     version: '2.19.0',
     title: item('RoNote en allemand, grand ménage', 'RoNote in German, big cleanup'),
     items: [

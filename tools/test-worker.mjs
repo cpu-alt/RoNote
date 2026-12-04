@@ -340,5 +340,80 @@ console.log('\nNouveau trade composé dans le popup');
   route = null;
 }
 
+console.log('\nNouveau trade : la vérification des trades de Roblox (code 23, 4 déc.)');
+{
+  preset();
+  const envois = [];
+  let redeem = null, verify = null, generate = 0;
+  route = async (url, json, init) => {
+    if (url.endsWith('/v2/trades/send')) {
+      envois.push(init.headers || {});
+      return redeem ? json({ tradeId: 5151 }) : json({ errors: [{ code: 23, message: 'Trade friction encountered.' }] }, 403);
+    }
+    if (url.endsWith('/trade-friction/two-step-verification/generate')) { generate++; return json('defi-trade-1'); }
+    if (url.includes('/configuration')) return json({ primaryMediaType: 'Authenticator' });
+    if (url.includes('/authenticator/verify')) { verify = JSON.parse(init.body); return json({ verificationToken: 'jeton-t' }); }
+    if (url.endsWith('/trade-friction/two-step-verification/redeem')) { redeem = JSON.parse(init.body); return json(true); }
+    return null;
+  };
+  await import(SW + '?run=friction');
+  const send = (msg) => new Promise(res => listeners.message.at(-1)(msg, {}, res));
+  const uuid = (n) => `0000000${n}-0000-4000-8000-000000000000`;
+  const r1 = await send({ type: 'ronote:send-trade', partnerId: 9, partner: 'bob', give: [uuid(1)], get: [uuid(2)] });
+  check('le code 23 ouvre la saisie du code, pas une erreur', r1?.twoStep?.media === 'authenticator' && !r1.error);
+  check('Roblox ouvre le défi des trades une seule fois', generate === 1);
+  check('le refus n’est pas renvoyé depuis un onglet (il vaut pour le compte)', envois.length === 1);
+  const again = await send({ type: 'ronote:2sv', key: r1?.twoStep?.key, resend: true });
+  check('renvoyer le code garde le même défi', again?.ok === true && generate === 1);
+  const r2 = await send({ type: 'ronote:2sv', key: r1?.twoStep?.key, code: '123456' });
+  check('le code est vérifié pour une action « ItemTrade » sur le défi des trades', verify?.actionType === 'ItemTrade' && verify?.challengeId === 'defi-trade-1');
+  check('le jeton est échangé chez Roblox (redeem)', redeem?.challengeToken === 'defi-trade-1' && redeem?.verificationToken === 'jeton-t');
+  check('puis le trade repart, et son numéro (tradeId) revient', r2?.ok === true && r2.tradeId === 5151 && envois.length === 2);
+  route = null;
+}
+
+console.log('\nNouveau trade : Roblox répond 200 mais bloque le compte (restriction économique)');
+{
+  preset();
+  route = async (url, json) => (url.endsWith('/v2/trades/send') ? json({ FailureReason: 'TradeLimitExceeded', ExpirationTimeInMinutes: 90 }) : null);
+  await import(SW + '?run=restriction');
+  const send = (msg) => new Promise(res => listeners.message.at(-1)(msg, {}, res));
+  const uuid = (n) => `0000000${n}-0000-4000-8000-000000000000`;
+  const r = await send({ type: 'ronote:send-trade', partnerId: 9, give: [uuid(1)], get: [uuid(2)] });
+  check('ce n’est pas un succès', !r?.ok && /TradeLimitExceeded/.test(r?.error || '') && /2 h/.test(r.error));
+  check('aucun trade fantôme : ni numéro ni carte « Envoyés »', !r?.tradeId && !r?.card && !r?.state);
+  route = null;
+}
+
+console.log('\nÉcriture relayée par un onglet roblox.com : l’en-tête signé par le site');
+{
+  preset();
+  const vus = [];
+  route = async (url, json, init) => {
+    if (!url.endsWith('/v2/trades/send')) return null;
+    const h = init.headers || {};
+    vus.push(h);
+    return h['x-bound-auth-token'] ? json({ tradeId: 6262 }) : json({ errors: [{ code: 0, message: 'Unauthorized' }] }, 401);
+  };
+  const worlds = [];
+  const before = { tabs: chrome.tabs, scripting: chrome.scripting };
+  chrome.tabs = { query: async () => [{ id: 7 }] };
+  chrome.scripting = { executeScript: async ({ func, args, world }) => { if (String(args[0]).endsWith('/v2/trades/send')) worlds.push(world); return [{ result: await func(...args) }]; } };
+  globalThis.document = { documentElement: {}, querySelector: () => ({ dataset: { token: 'csrf-page' } }) };
+  globalThis.CoreRobloxUtilities = { boundAuthTokensHttpUtil: {
+    buildConfigBoundAuthToken: async (cfg) => ({ ...cfg, headers: { 'x-bound-auth-token': `v1|${cfg.method}|signé` } }) } };
+  await import(SW + '?run=relay-bat');
+  const send = (msg) => new Promise(res => listeners.message.at(-1)(msg, {}, res));
+  const uuid = (n) => `0000000${n}-0000-4000-8000-000000000000`;
+  const r = await send({ type: 'ronote:send-trade', partnerId: 9, give: [uuid(1)], get: [uuid(2)] });
+  check('le relais s’exécute dans le monde de la page', worlds[0] === 'MAIN');
+  const relay = vus.find(h => h['x-bound-auth-token']);
+  check('il joint l’en-tête que le site a signé, et le jeton CSRF de la page', relay?.['x-bound-auth-token'] === 'v1|POST|signé' && relay['x-csrf-token'] === 'csrf-page');
+  check('le trade part par l’onglet', r?.ok === true && r.via === 'onglet' && r.tradeId === 6262);
+  Object.assign(chrome, before);
+  delete globalThis.document; delete globalThis.CoreRobloxUtilities;
+  route = null;
+}
+
 console.log(`\n${passed} réussis, ${failed} échoués.`);
 process.exit(failed ? 1 : 0);

@@ -222,7 +222,7 @@ export class ApiError extends Error {
  * repond sans succes passe la main au suivant, sauf avec `firstAnswer` : pour
  * une ecriture, Roblox donnerait la meme reponse depuis n'importe quel onglet.
  */
-async function relayInTabs(url, func, { firstAnswer = false, args = [] } = {}) {
+async function relayInTabs(url, func, { firstAnswer = false, args = [], world = '' } = {}) {
   if (!B.tabs?.query || !B.scripting?.executeScript) return { note: 'relais indisponible' };
   let tabs = [];
   try { tabs = await B.tabs.query({ url: ROBLOX_TABS }); } catch { return { note: 'relais refusé' }; }
@@ -230,7 +230,9 @@ async function relayInTabs(url, func, { firstAnswer = false, args = [] } = {}) {
   for (const tab of tabs) {
     if (!tab.id || tab.discarded) continue;
     try {
-      const [inj] = await B.scripting.executeScript({ target: { tabId: tab.id }, args: [url, ...args], func });
+      const inject = (w) => B.scripting.executeScript({ target: { tabId: tab.id }, args: [url, ...args], func, ...(w ? { world: w } : {}) });
+      // Un navigateur qui ne connaît pas le monde demandé : le monde isolé, comme avant.
+      const [inj] = await inject(world).catch((e) => (world ? inject('') : Promise.reject(e)));
       if (inj?.result?.ok) return inj.result;
       if (firstAnswer && inj?.result) return { ...inj.result, note: `HTTP ${inj.result.status}` };
     } catch { /* onglet inaccessible, on essaie le suivant */ }
@@ -560,19 +562,36 @@ export async function probeTradeDetail(id) {
  * Rejoue une requete depuis un onglet roblox.com ouvert. La page y est
  * first-party : elle a le cookie, le bon `Origin`, et peut aller chercher elle
  * meme un jeton CSRF frais. C'est le chemin le plus fiable pour une ECRITURE.
+ *
+ * 4 déc. (« on ne peut plus envoyer de trade ») : le site joint désormais à ses
+ * écritures sur trades.roblox.com (et presque toutes ses API) l'en-tête
+ * `x-bound-auth-token`, signé par une clé liée au navigateur. Le relais tourne
+ * donc dans le monde de la page (`MAIN`) et demande cet en-tête au site lui-même
+ * (`CoreRobloxUtilities.boundAuthTokensHttpUtil.buildConfigBoundAuthToken`, la
+ * fonction que son propre client HTTP appelle) : l'extension ne voit ni ne
+ * manipule jamais la clé. Sans cette fonction, l'envoi part comme avant.
  */
 function relayPost(url, body = '{}', extra = {}, method = 'POST') {
   return relayInTabs(url, async (u, b, x, m) => {
-    const send = (token) => fetch(u, {
+    const bound = async () => {
+      try {
+        const util = globalThis.CoreRobloxUtilities?.boundAuthTokensHttpUtil;
+        if (typeof util?.buildConfigBoundAuthToken !== 'function') return {};
+        const cfg = await util.buildConfigBoundAuthToken({ url: u, method: m, data: b });
+        const v = cfg?.headers?.['x-bound-auth-token'];
+        return v ? { 'x-bound-auth-token': String(v) } : {};
+      } catch { return {}; }
+    };
+    const send = async (token) => fetch(u, {
       method: m,
       credentials: 'include',
-      headers: { 'Content-Type': 'application/json', ...x, ...(token ? { 'x-csrf-token': token } : {}) },
+      headers: { 'Content-Type': 'application/json', ...x, ...(await bound()), ...(token ? { 'x-csrf-token': token } : {}) },
       body: b
     });
     try {
-      // Roblox refuse le premier envoi et joint un jeton frais : c'est
-      // le protocole normal, pas une erreur.
-      let r = await send('');
+      // Le jeton CSRF de la page, s'il y est ; sinon Roblox refuse le premier
+      // envoi et joint un jeton frais : c'est le protocole normal, pas une erreur.
+      let r = await send(document.querySelector('meta[name="csrf-token"]')?.dataset?.token || '');
       if (r.status === 403) {
         const token = r.headers.get('x-csrf-token');
         if (token) r = await send(token);
@@ -583,7 +602,39 @@ function relayPost(url, body = '{}', extra = {}, method = 'POST') {
     } catch (e) {
       return { ok: false, status: 0, body: String(e) };
     }
-  }, { firstAnswer: true, args: [body, extra, method] });
+  }, { firstAnswer: true, args: [body, extra, method], world: 'MAIN' });
+}
+
+/** Le code d'erreur Roblox d'un corps de réponse (`errors[0].code`), ou null. */
+const errorCodeOf = (text) => {
+  try { const c = JSON.parse(text || '{}')?.errors?.[0]?.code; return Number.isFinite(c) ? c : null; } catch { return null; }
+};
+
+/**
+ * 4 déc. : le nouvel écran de trade de Roblox demande la vérification en deux étapes par le code
+ * d'erreur 23 (`TradeFrictionEncountered`), sans en-têtes `rblx-challenge-*`. Le site appelle
+ * alors `trade-friction/two-step-verification/generate` puis `…/redeem` et renvoie le trade.
+ */
+export const TRADE_FRICTION = 23;
+const frictionChallenge = () => ({ id: 'trade-friction', type: 'tradefriction', meta: { actionType: 'ItemTrade' } });
+
+/**
+ * 4 déc. : Roblox répond 200 SANS créer le trade quand le compte est sous restriction économique
+ * (`{ FailureReason, ExpirationTimeInMinutes }`) ; son site l'affiche comme une erreur. Avant, RoNote
+ * le prenait pour un succès.
+ */
+export function economicRestriction(text) {
+  let j = null;
+  try { j = JSON.parse(text || '{}'); } catch { return null; }
+  if (!j || j.FailureReason === undefined || j.ExpirationTimeInMinutes === undefined) return null;
+  const hours = Math.max(1, Math.ceil((Number(j.ExpirationTimeInMinutes) || 0) / 60));
+  return Object.assign(new ApiError(`Roblox bloque tes trades (${j.FailureReason || 'restriction'}) : encore ${hours > 24 ? `${Math.ceil(hours / 24)} j` : `${hours} h`}`, 403),
+    { restriction: String(j.FailureReason || ''), hours });
+}
+
+/** Le numéro d'un trade créé : `tradeId` (ce que lit le nouveau site) ou `id` (avant). */
+export function createdTradeId(text) {
+  try { const j = JSON.parse(text || '{}'); return Number(j?.tradeId ?? j?.id) || null; } catch { return null; }
 }
 
 /** Le défi « vérification en deux étapes » d'une réponse Roblox, ou null. */
@@ -621,6 +672,11 @@ async function apiPost(url, payload = {}, extra = {}, method = 'POST') {
   // Un défi dès l'envoi direct : le relais en déclencherait un second, inutile.
   const direct = challengeOf(res);
   if (direct) throw Object.assign(new ApiError('vérification en deux étapes requise', 403), { challenge: { ...direct, via: 'direct' } });
+  const directText = res ? await res.clone().text().catch(() => '') : '';
+  // La vérification des trades (code 23) vaut pour le compte : la redemander depuis un onglet ne change rien.
+  if (errorCodeOf(directText) === TRADE_FRICTION) {
+    throw Object.assign(new ApiError('vérification en deux étapes requise', res.status), { code: TRADE_FRICTION, challenge: frictionChallenge() });
+  }
 
   // Le service worker n'a pas toujours le cookie ni le bon Origin. Depuis un
   // onglet Roblox, la requete est indistinguable de celle du site.
@@ -630,13 +686,17 @@ async function apiPost(url, payload = {}, extra = {}, method = 'POST') {
   if (relCh) throw Object.assign(new ApiError('vérification en deux étapes requise', 403), { challenge: { ...relCh, via: 'onglet' } });
 
   let reason = netErr ? `Réseau: ${netErr.message}` : `HTTP ${res?.status ?? 0}`;
+  const text = relayed?.body || directText;
+  const code = errorCodeOf(text);
+  if (code === TRADE_FRICTION) {
+    throw Object.assign(new ApiError('vérification en deux étapes requise', relayed?.status || 403), { code, challenge: frictionChallenge() });
+  }
   // Roblox explique souvent le refus dans le corps : « Trade is not active »…
   try {
-    const body = JSON.parse(relayed?.body || (res ? await res.clone().text() : '') || '{}');
-    const msg = body?.errors?.[0]?.message;
+    const msg = JSON.parse(text || '{}')?.errors?.[0]?.message;
     if (msg) reason = msg;
   } catch { /* corps illisible : on garde le statut */ }
-  throw new ApiError(reason, relayed?.status || res?.status || 0);
+  throw Object.assign(new ApiError(reason, relayed?.status || res?.status || 0), { code });
 }
 
 /* ================ vérification en deux étapes (2SV) ================
@@ -649,8 +709,21 @@ const TSV = 'https://twostepverification.roblox.com/v1';
 const MEDIA = { authenticator: 'authenticator', email: 'email', sms: 'sms' };
 
 /** Prépare la saisie : rend le mode (`authenticator`, `email`, `sms`), ou null si l'extension ne sait pas le passer (clé de sécurité…). */
-export async function twoStepStart(ch) {
-  if (ch?.type !== 'twostepverification') return null;
+export async function twoStepStart(ch, userId = 0) {
+  if (ch?.type === 'tradefriction') {
+    // La vérification des trades (4 déc.) : Roblox ouvre le défi à la demande ; le relancer (« renvoyer le
+    // code ») garde le même défi. `ch` est gardé tel quel par le service worker pendant la saisie.
+    const me = Number(ch.meta?.userId || userId);
+    if (!me) return null;
+    if (!ch.meta?.challengeId) {
+      const g = await apiPost(`${TRADES}/trade-friction/two-step-verification/generate`, {});
+      let cid = '';
+      try { const j = JSON.parse(g.body || '""'); cid = typeof j === 'string' ? j : String(j?.challengeId || ''); } catch { /* réponse illisible */ }
+      if (!cid) return null;
+      ch.meta = { ...ch.meta, challengeId: cid };
+    }
+    ch.meta = { ...ch.meta, userId: me, actionType: 'ItemTrade' };
+  } else if (ch?.type !== 'twostepverification') return null;
   const uid = Number(ch.meta?.userId), cid = ch.meta?.challengeId, actionType = ch.meta?.actionType || 'Generic';
   if (!uid || !cid) return null;
   let media = 'authenticator';
@@ -677,6 +750,12 @@ export async function twoStepFinish(ch, media, code) {
     throw Object.assign(new ApiError('code refusé', e?.status || 400), { badCode: true });
   }
   if (!token) throw Object.assign(new ApiError('code refusé', 400), { badCode: true });
+  if (ch.type === 'tradefriction') {
+    // Le site échange le jeton contre l'autorisation de trader, puis renvoie le trade tel quel : aucun en-tête.
+    const r = await apiPost(`${TRADES}/trade-friction/two-step-verification/redeem`, { challengeToken: cid, verificationToken: token });
+    if (/^\s*false\s*$/i.test(r.body || '')) throw new ApiError('vérification refusée par Roblox', 403);
+    return {};
+  }
   const meta = { verificationToken: token, rememberDevice: false, challengeId: cid, actionType };
   await apiPost('https://apis.roblox.com/challenge/v1/continue',
     { challengeId: ch.id, challengeType: ch.type, challengeMetadata: JSON.stringify(meta) });
@@ -705,7 +784,10 @@ export async function acceptTrade(tradeId, headers = {}) {
   const id = String(tradeId).replace(/[^0-9]/g, '');
   if (!id) throw new ApiError('identifiant de trade invalide', 0);
   try {
-    return await apiPost(`${TRADES}/trades/${id}/accept`, {}, headers);
+    const res = await apiPost(`${TRADES}/trades/${id}/accept`, {}, headers);
+    const blocked = economicRestriction(res.body);
+    if (blocked) throw blocked;
+    return res;
   } catch (e) {
     if (isChallenge(e)) e.challenge ||= true;
     throw e;
@@ -801,7 +883,10 @@ async function postOffer(id, { myId, partnerId, give = [], get = [], giveRobux =
   if (!recipientOffer.collectibleItemInstanceIds.length && !recipientOffer.robux) throw new ApiError('demande au moins un objet', 0);
   if (!senderOffer.collectibleItemInstanceIds.length && !senderOffer.robux) throw new ApiError('offre au moins un objet', 0);
   try {
-    return await apiPost(id ? `${TRADES_V2}/trades/${id}/counter` : `${TRADES_V2}/trades/send`, { senderOffer, recipientOffer }, headers);
+    const res = await apiPost(id ? `${TRADES_V2}/trades/${id}/counter` : `${TRADES_V2}/trades/send`, { senderOffer, recipientOffer }, headers);
+    const blocked = economicRestriction(res.body);
+    if (blocked) throw blocked;
+    return res;
   } catch (e) {
     if (isChallenge(e)) e.challenge ||= true;
     throw e;
