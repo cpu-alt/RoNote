@@ -3,6 +3,11 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.4 : envois plus directs
+
+- **Envoyer, contre-offrir, accepter : une requête de moins.** Quand Roblox refuse une écriture faite depuis le service worker (il lui manque l'en-tête signé du site) puis l'accepte depuis un onglet roblox.com, RoNote s'en souvient pour la session : les envois suivants passent tout de suite par l'onglet, sans la tentative vouée à l'échec. Sans onglet ouvert, rien ne change.
+- Le relais par l'onglet ne réessaie plus deux fois un onglet simplement inaccessible.
+
 ## v2.19.3 : plus de vieilles notifications après une mise à jour
 
 - **Mise à jour depuis une 2.18 : plus de rafale de vieux trades.** Depuis la 2.19.0, RoNote lit les 100 derniers trades terminés au lieu de 25 (un trade créé il y a quelques jours et conclu aujourd'hui n'était pas vu). Les trades 26 à 100, jamais lus avant, passaient pour nouveaux et étaient tous notifiés au premier passage. Chaque flux retient maintenant combien de trades il lit : ceux qu'une liste plus longue fait apparaître pour la première fois sont enregistrés sans alerte, comme au premier lancement. Les vrais nouveaux trades, même loin dans la liste, notifient toujours.

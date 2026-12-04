@@ -410,6 +410,10 @@ console.log('\nÉcriture relayée par un onglet roblox.com : l’en-tête signé
   const relay = vus.find(h => h['x-bound-auth-token']);
   check('il joint l’en-tête que le site a signé, et le jeton CSRF de la page', relay?.['x-bound-auth-token'] === 'v1|POST|signé' && relay['x-csrf-token'] === 'csrf-page');
   check('le trade part par l’onglet', r?.ok === true && r.via === 'onglet' && r.tradeId === 6262);
+  const avant = vus.length;
+  const r2 = await send({ type: 'ronote:send-trade', partnerId: 9, give: [uuid(1)], get: [uuid(2)] });
+  check('le trade suivant part tout de suite par l’onglet : plus d’envoi direct voué à l’échec',
+    r2?.ok === true && r2.via === 'onglet' && vus.length === avant + 1 && !!vus.at(-1)['x-bound-auth-token']);
   Object.assign(chrome, before);
   delete globalThis.document; delete globalThis.CoreRobloxUtilities;
   route = null;

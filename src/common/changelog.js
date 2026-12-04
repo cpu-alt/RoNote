@@ -23,6 +23,14 @@ export function isNewer(a, b) {
 
 export const RELEASES = [
   {
+    version: '2.19.4',
+    title: item('Envois plus directs', 'More direct sends'),
+    items: [
+      item("Envoyer, contre-offrir ou accepter un trade : après le premier envoi, RoNote passe tout de suite par l'onglet roblox.com, sans requête perdue.",
+        "Sending, countering or accepting a trade: after the first send, RoNote goes straight through the roblox.com tab, with no wasted request.")
+    ]
+  },
+  {
     version: '2.19.3',
     title: item('Plus de vieilles notifications', 'No more old notifications'),
     items: [

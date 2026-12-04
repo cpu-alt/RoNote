@@ -1280,6 +1280,8 @@ lisant ce script et la vraie page, **sans rien envoyer** :
   `CoreRobloxUtilities.boundAuthTokensHttpUtil.buildConfigBoundAuthToken({ url, method, data })`, la fonction
   que le site appelle lui-même. L'extension ne lit jamais la clé. Le jeton CSRF vient de `meta[name="csrf-token"]`.
   L'envoi direct du service worker ne peut pas porter cet en-tête : s'il est refusé, le relais prend la suite.
+  Refus direct (401/403) puis succès par l'onglet : l'hôte entre dans `tabFirst` (mémoire du worker) et ses
+  écritures suivantes partent d'abord par l'onglet (2.19.4) ; sans onglet qui réponde, le chemin direct reste tenté.
 - **Vérification des trades (code 23, `TradeFrictionEncountered`)** : plus d'en-têtes `rblx-challenge-*`. Le site
   fait `POST /v1/trade-friction/two-step-verification/generate` (le corps est l'identifiant du défi, une chaîne),
   la 2SV habituelle avec `actionType: 'ItemTrade'`, puis `POST …/redeem { challengeToken, verificationToken }` et

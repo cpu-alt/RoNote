@@ -231,8 +231,9 @@ async function relayInTabs(url, func, { firstAnswer = false, args = [], world = 
     if (!tab.id || tab.discarded) continue;
     try {
       const inject = (w) => B.scripting.executeScript({ target: { tabId: tab.id }, args: [url, ...args], func, ...(w ? { world: w } : {}) });
-      // Un navigateur qui ne connaît pas le monde demandé : le monde isolé, comme avant.
-      const [inj] = await inject(world).catch((e) => (world ? inject('') : Promise.reject(e)));
+      // Un navigateur qui ne connaît pas le monde demandé : le monde isolé, comme avant. Un onglet seulement
+      // inaccessible n'est pas réessayé (deux injections ratées par onglet, pour rien).
+      const [inj] = await inject(world).catch((e) => (world && /world/i.test(String(e?.message || e)) ? inject('') : Promise.reject(e)));
       if (inj?.result?.ok) return inj.result;
       if (firstAnswer && inj?.result) return { ...inj.result, note: `HTTP ${inj.result.status}` };
     } catch { /* onglet inaccessible, on essaie le suivant */ }
@@ -647,6 +648,16 @@ function readChallenge([id, type, raw] = []) {
 const challengeOf = (res) => readChallenge(['rblx-challenge-id', 'rblx-challenge-type', 'rblx-challenge-metadata']
   .map(h => res?.headers?.get?.(h) || ''));
 
+/**
+ * 4 déc. : hôtes dont une écriture directe a été refusée (401/403, sans défi) puis acceptée depuis un
+ * onglet : il leur manquait l'en-tête signé que seul l'onglet sait joindre. Pour le reste de la session
+ * du worker, leurs écritures partent tout de suite par l'onglet : plus de requête vouée à l'échec, ni
+ * d'écritures non signées répétées chez Roblox. Sans onglet ouvert, le chemin direct reste tenté.
+ */
+const tabFirst = new Set();
+const hostOf = (url) => { try { return new URL(url).host; } catch { return ''; } };
+export const prefersTab = (url) => tabFirst.has(hostOf(url));
+
 async function apiPost(url, payload = {}, extra = {}, method = 'POST') {
   // `_via` (25 nov.) : une action rejouée après la 2SV repart par le chemin qui a reçu le défi, et UNE fois :
   // le jeton de vérification ne sert qu'une fois, un second envoi (direct puis onglet) en redemandait un.
@@ -659,8 +670,12 @@ async function apiPost(url, payload = {}, extra = {}, method = 'POST') {
     return fetchWithTimeout(url, { method, credentials: 'include', headers, body });
   };
 
-  let res = null, netErr = null;
-  if (only !== 'onglet') { try { res = await send(); } catch (e) { netErr = e; } }
+  let res = null, netErr = null, relayed = null;
+  if (!only && tabFirst.has(hostOf(url))) {
+    relayed = await relayPost(url, body, extra, method);
+    if (!relayed?.status) relayed = null;          // aucun onglet n'a répondu : le chemin direct, comme avant
+  }
+  if (!relayed && only !== 'onglet') { try { res = await send(); } catch (e) { netErr = e; } }
 
   // Jeton perime ou absent : Roblox en renvoie un frais dans l'en-tete du refus.
   const fresh = res?.headers?.get?.('x-csrf-token');
@@ -680,8 +695,11 @@ async function apiPost(url, payload = {}, extra = {}, method = 'POST') {
 
   // Le service worker n'a pas toujours le cookie ni le bon Origin. Depuis un
   // onglet Roblox, la requete est indistinguable de celle du site.
-  const relayed = only === 'direct' ? null : await relayPost(url, body, extra, method);
-  if (relayed?.ok) return { ok: true, via: 'onglet', body: relayed.body || '' };
+  if (!relayed && only !== 'direct') relayed = await relayPost(url, body, extra, method);
+  if (relayed?.ok) {
+    if (res?.status === 401 || res?.status === 403) tabFirst.add(hostOf(url));
+    return { ok: true, via: 'onglet', body: relayed.body || '' };
+  }
   const relCh = readChallenge(relayed?.ch);
   if (relCh) throw Object.assign(new ApiError('vérification en deux étapes requise', 403), { challenge: { ...relCh, via: 'onglet' } });
 
