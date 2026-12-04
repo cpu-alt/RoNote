@@ -122,6 +122,20 @@ pages.Inbound = [at(9990, -600), at(9989, -601)];
 check('cache purgé : les anciens trades qui remontent n\'alertent pas', await poll('inbound', big), []);
 check('… mais ils sont comptés', big.inbound.belowMark, 2);
 
+console.log('\nFenêtre élargie (Completed lu sur 100 au lieu de 25, 2.19.0)');
+{
+  // Un flux enregistré par une version qui lisait 25 trades : pas de `window`, 25 ids vus.
+  const old = Array.from({ length: 100 }, (_, i) => at(50000 - i, -i * 60));
+  const s = { completed: { seen: old.slice(0, 25).map(t => t.id), newest: T0, seededAt: 1, belowMark: 0 } };
+  pages.Completed = [at(60001, 5), ...old];
+  const r1 = (await pollStream('completed', s, { pageLimit: 100 })).fresh.map(t => t.id);
+  check('les trades 26 à 100 jamais lus ne notifient pas : seul le vrai nouveau', r1, [60001]);
+  check('la fenêtre lue est retenue', s.completed.window, 100);
+  pages.Completed = [at(60002, 10), ...old.slice(0, 40), at(60003, -3000), ...old.slice(40)];
+  const r2 = (await pollStream('completed', s, { pageLimit: 100 })).fresh.map(t => t.id).sort();
+  check('ensuite, un trade conclu loin dans la liste notifie bien', r2, [60002, 60003]);
+}
+
 // Une réponse vide/malformée ne doit jamais générer d'alerte.
 globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 check('réponse API vide : aucune alerte', await poll('inbound'), []);

@@ -44,6 +44,15 @@ export const STREAMS = {
  */
 export const RECENT_SLACK_MS = 60 * 60 * 1000;
 
+/**
+ * Fenêtre lue avant que chaque flux retienne la sienne (`window`) : la longueur de page de toutes les versions
+ * jusqu'à la 2.18. 4 déc. (« en refreshant j'ai reçu plein d'anciennes notifications ») : la 2.19.0 a porté
+ * la page Completed de 25 à 100 ; les trades 26 à 100, jamais lus donc jamais « vus », ont tous été notifiés
+ * au premier passage. Les trades qu'une fenêtre élargie fait apparaître pour la première fois sont désormais
+ * enregistrés en silence, comme la photo du premier lancement.
+ */
+export const OLD_WINDOW = 25;
+
 const createdAt = (t) => {
   const ms = Date.parse(t?.created);
   return Number.isFinite(ms) ? ms : 0;
@@ -69,7 +78,7 @@ export async function pollStream(kind, streams, { seedLimit = 100, pageLimit = 2
 
   if (seeding) {
     // Premier contact : on photographie l'existant sans rien notifier.
-    streams[kind] = { seen: ids.slice(0, SEEN_CAP), newest: newestOnPage, seededAt: Date.now(), belowMark: 0 };
+    streams[kind] = { seen: ids.slice(0, SEEN_CAP), newest: newestOnPage, seededAt: Date.now(), belowMark: 0, window: seedLimit };
     return { fresh: [], seeded: true, all };
   }
 
@@ -85,10 +94,13 @@ export async function pollStream(kind, streams, { seedLimit = 100, pageLimit = 2
     ? all.reduce((m, t) => (seen.has(Number(t.id)) ? Math.max(m, createdAt(t)) : m), 0)
     : prev.newest;
 
+  // La liste arrive du plus récent au plus ancien : au-delà de l'ancienne fenêtre, des trades jamais lus.
+  const window = Number(prev.window) || OLD_WINDOW;
   let belowMark = 0;
-  const fresh = all.filter(t => {
+  const fresh = all.filter((t, pos) => {
     const id = Number(t.id);
     if (!Number.isFinite(id) || seen.has(id)) return false;       // deja vu
+    if (pos >= window) return false;                               // fenêtre élargie : l'existant, en silence
     const created = createdAt(t);
     if (cfg.mode === 'recent' && created && reference && created < reference - RECENT_SLACK_MS) {
       belowMark++;                                                 // ancien trade qui remonte
@@ -103,7 +115,8 @@ export async function pollStream(kind, streams, { seedLimit = 100, pageLimit = 2
     seen: [...new Set([...ids, ...prevSeen])].slice(0, SEEN_CAP),
     newest: Math.max(reference || 0, newestOnPage),
     seededAt: prev.seededAt,
-    belowMark: (migrating ? 0 : (prev.belowMark || 0)) + belowMark
+    belowMark: (migrating ? 0 : (prev.belowMark || 0)) + belowMark,
+    window: Math.max(window, pageLimit)
   };
 
   return { fresh, seeded: false, all };

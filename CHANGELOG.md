@@ -3,6 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.3 : plus de vieilles notifications après une mise à jour
+
+- **Mise à jour depuis une 2.18 : plus de rafale de vieux trades.** Depuis la 2.19.0, RoNote lit les 100 derniers trades terminés au lieu de 25 (un trade créé il y a quelques jours et conclu aujourd'hui n'était pas vu). Les trades 26 à 100, jamais lus avant, passaient pour nouveaux et étaient tous notifiés au premier passage. Chaque flux retient maintenant combien de trades il lit : ceux qu'une liste plus longue fait apparaître pour la première fois sont enregistrés sans alerte, comme au premier lancement. Les vrais nouveaux trades, même loin dans la liste, notifient toujours.
+
 ## v2.19.2 : des Robux dans les trade ads automatiques
 
 - **Trade ads automatiques : offrir des Robux en plus des items.** Nouveau champ « Robux offerts en plus » dans l'éditeur de l'annonce (Trade ads › Choisir les items, le message…). Le montant part avec chaque annonce Rolimon's (`offer_robux`, le même champ que le site), et il est gardé dans les configurations enregistrées et exportées. Rolimon's refuse plus de 50 % du RAP offert : au-delà, RoNote envoie le maximum permis. RoUtility n'a pas de champ Robux : l'annonce y part sans. Le montant s'affiche à côté de la value offerte (masqué en mode anonyme).

@@ -23,6 +23,14 @@ export function isNewer(a, b) {
 
 export const RELEASES = [
   {
+    version: '2.19.3',
+    title: item('Plus de vieilles notifications', 'No more old notifications'),
+    items: [
+      item("Après une mise à jour depuis une 2.18, RoNote ne notifie plus d'un coup des dizaines de vieux trades terminés.",
+        "After updating from a 2.18 version, RoNote no longer notifies dozens of old completed trades at once.")
+    ]
+  },
+  {
     version: '2.19.2',
     title: item('Des Robux dans les trade ads', 'Robux in trade ads'),
     items: [

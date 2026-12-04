@@ -26,6 +26,7 @@ grand déjà vu : la plupart des nouveaux trades reçus passaient à la trappe s
 | `seen` | Ensemble borné (2000/flux) des ids déjà traités → un trade ne peut jamais alerter deux fois. |
 | `newest` | Date de création la plus récente vue sur le flux → un ancien trade jamais vu qui remonte dans la liste (créé plus d'une heure avant) n'alerte pas, même si le cache est purgé. |
 | `seededAt` | Photo initiale silencieuse de l'existant → pas de flot d'alertes au premier lancement. |
+| `window` | Nombre de trades lus sur ce flux (2.19.3). Une page plus longue qu'avant (Completed : 25 → 100 en 2.19.0) fait apparaître des trades jamais lus : ceux au-delà de l'ancienne fenêtre sont enregistrés en silence. Absent = 25. |
 
 Conséquences concrètes :
 
