@@ -3,6 +3,12 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.7 : réglages en branches, « Envoyer un trade »
+
+- **Mass send : chaque réglage choisi sort en branche sous son bloc.** Paliers, liste, inventaire minimum, marge, délai… : une pastille par réglage, attachée au bloc par un petit coude ; son × l'enlève sans ouvrir l'inspecteur. Seuls les réglages changés apparaissent, et *Ranger* tient compte de la hauteur des branches.
+- *Comment ça marche* ne s'ouvre plus en grand : un petit **?** en bas à gauche de la toile l'affiche dans une bulle, qui se ferme d'un clic ailleurs ou avec Échap.
+- **Envoyer un trade depuis le popup.** Un nouveau bouton dans l'en-tête (ou la touche **T**) : tu tapes le pseudo ou l'ID d'un joueur et l'éditeur de trade de RoNote s'ouvre avec lui. Si l'éditeur est coupé dans les réglages, la page d'échange de Roblox s'ouvre à la place.
+
 ## v2.19.6 : mass send sur une toile, avec ses sources
 
 - **Le mass send devient une toile, comme n8n.** Les blocs se posent où tu veux et tu **tires toi-même les liaisons**, du rond de droite d'un bloc (sa sortie) à l'entrée du suivant. Lâchée dans le vide, une liaison propose les blocs qui peuvent suivre ; tirée depuis une entrée reliée, elle se détache ; un clic la sélectionne pour la couper. Glisser un bloc de la colonne *Blocs* le pose sur la toile, le cliquer l'insère à sa place, déjà relié. Molette pour zoomer, glisser le fond pour se déplacer, *Ranger* et *Tout voir* en bas à gauche. Seuls les blocs reliés à la chaîne du Compte comptent : un bloc posé sans liaison est signalé et ignoré, une liaison à contresens est refusée avec la raison. Les scénarios déjà enregistrés sont reliés tout seuls.

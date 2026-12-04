@@ -1,6 +1,6 @@
 {
   "name": "ronote",
-  "version": "2.19.6",
+  "version": "2.19.7",
   "private": true,
   "type": "module",
   "description": "Extension navigateur : alertes de trades Roblox (reçus / terminés) avec dédup fiable par ID de trade.",

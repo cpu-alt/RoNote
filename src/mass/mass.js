@@ -95,6 +95,83 @@ function summary(b) {
   }
 }
 
+/* ------------------------------ les branches ------------------------------ */
+/**
+ * Ce que le joueur a choisi dans un bloc, une pastille par choix, accrochée
+ * sous le bloc comme une branche : chaque élément d'une liste (item, palier,
+ * joueur) et chaque réglage qui n'est plus celui d'un bloc neuf. Le × d'une
+ * pastille retire l'élément ou remet le réglage par défaut.
+ */
+const BRANCH_MAX = 6;
+function paramsOf(b) {
+  const D = BLOCKS[b.type]?.defaults || {};
+  const out = [];
+  const list = (key, label) => (b[key] || []).forEach((x, i) => out.push({ label: label(x), rm: () => { b[key] = b[key].filter((_, j) => j !== i); } }));
+  const set = (key, label, keep = (v) => v !== D[key]) => {
+    if (b[key] !== undefined && keep(b[key])) out.push({ label: label(b[key]), rm: () => { b[key] = structuredClone(D[key]); } });
+  };
+  const days = (v) => tt('{n} j', { n: v });
+  switch (b.type) {
+    case 'list': list('users', u => u.name || String(u.id)); break;
+    case 'owners': list('items', i => i.name); break;
+    case 'rolimons':
+      list('items', i => i.name);
+      set('days', v => tt('en ligne < {d}', { d: days(v) }));
+      set('held', v => tt('copie < {d}', { d: days(v) }));
+      set('max', v => tt('{n} joueurs max', { n: v }));
+      break;
+    case 'discovery':
+      set('kind', v => tt(DISCOVERY_KINDS[v] || v));
+      list('tiers', x => x);
+      set('min', v => tt('inventaire ≥ {v}', { v: fmtNum(v) }));
+      set('noStorage', () => tt('stockage inclus'));
+      set('max', v => tt('{n} joueurs max', { n: v }));
+      break;
+    case 'partners': set('days', v => tt('{n} derniers jours', { n: v })); break;
+    case 'give':
+      set('mode', () => tt('Lot fixe'));
+      list('items', i => i.name);
+      if (b.mode !== 'fixed') set('max', v => tt('≤ {n} par trade', { n: v }));
+      break;
+    case 'strategy': set('kind', v => tt(STRATEGIES[v]?.[0] || v)); break;
+    case 'basis': set('kind', v => tt(BASES[v] || v)); break;
+    case 'request':
+      set('mode', () => tt("L'item qu'il possède"));
+      set('max', v => tt('≤ {n} par trade', { n: v }));
+      break;
+    case 'margin':
+      set('min', v => tt('min {v} %', { v }));
+      set('max', v => tt('max {v} %', { v }));
+      set('theirMin', v => tt('lui au RAP ≥ {v} %', { v }));
+      break;
+    case 'demand': set('min', v => '≥ ' + tt(DEMANDS[v] || '')); break;
+    case 'range':
+      set('min', v => '≥ ' + fmtNum(v));
+      set('max', v => '≤ ' + fmtNum(v));
+      break;
+    case 'exclude':
+      for (const [k, l] of [['projected', 'projecteds'], ['rare', 'rares'], ['falling', 'en baisse']]) {
+        set(k, v => (v ? tt('sans {x}', { x: tt(l) }) : tt('avec {x}', { x: tt(l) })));
+      }
+      break;
+    case 'pace':
+      set('delay', v => tt('{n} s', { n: v }));
+      set('maxTrades', v => tt('{n} trades', { n: v }));
+      set('skipDays', v => tt('relance après {d}', { d: days(v) }));
+      break;
+  }
+  return out;
+}
+
+function branchHtml(b) {
+  const ps = paramsOf(b);
+  if (!ps.length) return '';
+  const more = ps.length - BRANCH_MAX;
+  return `<div class="branch">${ps.slice(0, BRANCH_MAX).map((p, i) =>
+    `<span class="br" title="${esc(p.label)}"><span>${esc(p.label)}</span><button data-prm="${esc(b.id)}:${i}" title="${esc(tt('Retirer'))}">${ic('x')}</button></span>`).join('')}${
+    more > 0 ? `<span class="br more">+${more}</span>` : ''}</div>`;
+}
+
 /* ---------------------------------- côté ---------------------------------- */
 function renderSide() {
   const fl = $('#flows');
@@ -149,6 +226,9 @@ function zoomAt(px, py, z) {
   applyView();
 }
 
+/** La hauteur affichée de chaque bloc (branche comprise), pour ranger sans chevauchement. */
+const nodeHeights = () => new Map([...document.querySelectorAll('#nodes .node')].map(el => [el.dataset.node, el.offsetHeight]));
+
 /** Cadrer : la toile montre tous les blocs, sans dépasser 100 %. */
 function fitView() {
   const cv = $('#canvas');
@@ -190,11 +270,12 @@ function renderCanvas() {
       <div class="node s${def.stage}${b.id === S.sel ? ' on' : ''}${e ? ' err' : w ? ' warn' : ''}${live.has(b.id) ? '' : ' off'}"
         data-node="${esc(b.id)}" style="left:${b.x}px;top:${b.y}px;width:${NODE_W}px">
         ${ports.in ? `<span class="port in" data-in="${esc(b.id)}" title="${esc(tt('Entrée'))}"></span>` : ''}
-        <div class="nh"><span class="ico">${ic(def.icon)}</span>
+        <div class="card"><div class="nh"><span class="ico">${ic(def.icon)}</span>
           <span class="nt"><span class="stg">${esc(tt(STAGES[def.stage]))}</span><b>${esc(tt(def.title))}</b></span>
           ${b.type === 'account' ? '' : `<button class="mini nx" data-rm="${esc(b.id)}" title="${esc(tt('Retirer'))}">${ic('x')}</button>`}</div>
-        <div class="sm">${esc(summary(b))}</div>
-        ${e ? `<div class="pb">${esc(e.text)}</div>` : w ? `<div class="pb w">${esc(w.text)}</div>` : ''}
+        ${b.type === 'account' || !paramsOf(b).length ? `<div class="sm">${esc(summary(b))}</div>` : ''}
+        ${e ? `<div class="pb">${esc(e.text)}</div>` : w ? `<div class="pb w">${esc(w.text)}</div>` : ''}</div>
+        ${branchHtml(b)}
         ${ports.out ? `<span class="port out" data-out="${esc(b.id)}" title="${esc(tt('Sortie : tire une liaison'))}"></span>` : ''}
       </div>`;
   }).join('');
@@ -354,6 +435,7 @@ const closeQuick = () => { $('#qadd').hidden = true; S.quick = null; };
 function onDown(ev) {
   if (ev.button !== 0) return;
   if (!ev.target.closest('.qadd')) closeQuick();
+  if (S.help && !ev.target.closest('.help-pop, #z-help')) toggleHelp(false);
   const cv = $('#canvas');
   const out = ev.target.closest('[data-out]');
   const inn = ev.target.closest('[data-in]');
@@ -370,7 +452,7 @@ function onDown(ev) {
     renderCanvas();
     return;
   }
-  if (ev.target.closest('[data-rm], #wire-x, .cv-tools, .cv-probs, .qadd, .toast')) return;
+  if (ev.target.closest('[data-rm], [data-prm], #wire-x, .cv-tools, .cv-probs, .qadd, .toast, .help-pop')) return;
   const hit = ev.target.closest('[data-link]');
   if (hit) { S.selLink = Number(hit.dataset.link); S.sel = null; renderCanvas(); renderInspector(); return; }
   const node = ev.target.closest('[data-node]');
@@ -477,9 +559,8 @@ const itemPicker = (b, help) => `<div class="field"><label for="cat-q">${esc(tt(
 /** L'inspecteur glisse par-dessus la toile quand un bloc, une liaison ou l'aide est choisi. */
 function renderInspector() {
   const el = $('#inspector');
-  const open = !!(block() || (S.selLink != null && S.flow.links[S.selLink]) || S.help);
+  const open = !!(block() || (S.selLink != null && S.flow.links[S.selLink]));
   el.classList.toggle('open', open);
-  $('#z-help').classList.toggle('on', S.help && !block() && S.selLink == null);
   if (!open) { el.innerHTML = ''; return; }
   if (S.selLink != null && S.flow.links[S.selLink]) {
     const l = S.flow.links[S.selLink];
@@ -489,7 +570,7 @@ function renderInspector() {
     return;
   }
   const b = block();
-  if (!b) { el.innerHTML = helpHtml(); return; }
+  if (!b) return;
   const def = BLOCKS[b.type];
   let body = '';
   switch (b.type) {
@@ -592,11 +673,21 @@ function helpHtml() {
     ['plus', 'Glisse un bloc de la colonne de gauche sur la toile, ou clique-le : il se range et se relie tout seul.'],
     ['swap', 'Tire une liaison depuis le rond à droite d’un bloc jusqu’au bloc suivant. Lâchée dans le vide, elle te propose la suite.'],
     ['x', 'Clique une liaison pour la couper ; tire depuis une entrée reliée pour la détacher.'],
+    ['filter', 'Chaque réglage choisi sort en branche sous son bloc : le × d’une pastille l’enlève.'],
     ['radar', 'Commence par une source : liste définie, derniers owners actifs d’un item, Profile discovery…']
   ];
-  return `<div class="insp-h"><span class="ico">${ic('help')}</span><b>${esc(tt('Comment ça marche'))}</b><span class="grow"></span>${closeBtn()}</div>
+  return `<b class="hp-t">${esc(tt('Comment ça marche'))}</b>
     <div class="howto">${steps.map(([i, s]) => `<div>${ic(i)}<span>${esc(tt(s))}</span></div>`).join('')}</div>
     <p class="muted">${esc(tt('Seuls les blocs reliés à la chaîne du Compte comptent. Molette : zoom ; glisser le fond : se déplacer ; Suppr : retirer la sélection.'))}</p>`;
+}
+
+/** L'aide : une bulle au-dessus du « ? », fermée par défaut ; un clic ailleurs la referme. */
+function toggleHelp(force) {
+  S.help = force ?? !S.help;
+  const el = $('#help-pop');
+  if (S.help) el.innerHTML = helpHtml();
+  el.hidden = !S.help;
+  $('#z-help').classList.toggle('on', S.help);
 }
 
 function fillGive(chosen) {
@@ -752,6 +843,14 @@ function bind() {
   cv.addEventListener('pointercancel', () => { S.drag = null; renderCanvas(); });
   cv.addEventListener('wheel', onWheel, { passive: false });
   cv.addEventListener('click', (ev) => {
+    const prm = ev.target.closest('[data-prm]');
+    if (prm) {
+      const [id, i] = prm.dataset.prm.split(':');
+      const b = blockById(id);
+      paramsOf(b || {})[Number(i)]?.rm();
+      if (b) { touch(); if (S.sel === id) renderInspector(); }
+      return;
+    }
     const rm = ev.target.closest('#nodes [data-rm]');
     if (rm) { S.sel = rm.dataset.rm; S.selLink = null; removeSelected(); return; }
     if (ev.target.closest('#wire-x')) { removeSelected(); renderInspector(); return; }
@@ -763,15 +862,15 @@ function bind() {
   $('#z-in').addEventListener('click', () => zoomAt(cv.clientWidth / 2, cv.clientHeight / 2, S.view.z * 1.2));
   $('#z-out').addEventListener('click', () => zoomAt(cv.clientWidth / 2, cv.clientHeight / 2, S.view.z / 1.2));
   $('#z-fit').addEventListener('click', fitView);
-  $('#z-help').addEventListener('click', () => { S.help = !S.help; S.sel = null; S.selLink = null; renderCanvas(); renderInspector(); });
-  $('#tidy').addEventListener('click', () => { S.flow = tidy(S.flow); touch(); requestAnimationFrame(fitView); });
+  $('#z-help').addEventListener('click', () => toggleHelp());
+  $('#tidy').addEventListener('click', () => { S.flow = tidy(S.flow, nodeHeights()); touch(); requestAnimationFrame(fitView); });
   window.addEventListener('resize', () => applyView());
 
   for (const id of ['#preview-sheet']) {
     $(id).addEventListener('click', (ev) => { if (ev.target === ev.currentTarget || ev.target.closest('[data-close]')) $(id).hidden = true; });
   }
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') { $('#preview-sheet').hidden = true; closeQuick(); if (S.drag) { S.drag = null; renderCanvas(); } return; }
+    if (ev.key === 'Escape') { $('#preview-sheet').hidden = true; closeQuick(); toggleHelp(false); if (S.drag) { S.drag = null; renderCanvas(); } return; }
     if ((ev.key === 'Delete' || ev.key === 'Backspace') && !ev.target.closest('input, textarea, select, [contenteditable]')) {
       ev.preventDefault(); removeSelected(); renderInspector();
     }
@@ -792,7 +891,7 @@ function bind() {
   });
   insp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.id === 'user-q') addUser(); });
   insp.addEventListener('click', (ev) => {
-    if (ev.target.closest('[data-close-insp]')) { S.sel = null; S.selLink = null; S.help = false; renderCanvas(); renderInspector(); return; }
+    if (ev.target.closest('[data-close-insp]')) { S.sel = null; S.selLink = null; renderCanvas(); renderInspector(); return; }
     if (ev.target.closest('[data-cut]')) { removeSelected(); renderInspector(); return; }
     const b = block();
     if (!b) return;
@@ -882,7 +981,6 @@ async function boot() {
   S.me = r?.me || null;
   S.meName = r?.meName || '';
   const want = new URLSearchParams(location.search).get('tpl');
-  S.help = !S.flows.length;   // la première fois : l'aide est ouverte
   applyView();
   openFlow(want && TEMPLATES[want] ? Object.assign(fromTemplate(want), { name: tt(TEMPLATES[want].name) })
     : S.flows[0] || starterFlow(tt('Mon mass send')));

@@ -1459,3 +1459,9 @@ ni vérifiée) avec ses branchements en patch : voir `archive/suggestions-de-tra
   sur la toile : glisser le fond = se déplacer, glisser un bloc = le déplacer (grille de 10), tirer depuis un port =
   une liaison (lâchée dans le vide : les blocs qui peuvent suivre ; depuis une entrée reliée : la liaison se
   détache). Molette = zoom autour du pointeur. Le cadrage ne descend pas sous 70 % pour rester lisible.
+- **Les branches (2.19.7)** : sous la carte d'un bloc, une pastille par réglage choisi (`paramsOf` dans
+  `mass/mass.js`) : chaque élément d'une liste (joueurs, items, paliers) et chaque valeur qui diffère de
+  `BLOCKS[type].defaults`. Le × d'une pastille remet la valeur par défaut ou retire l'élément. Six pastilles au plus,
+  puis « +N ». Le résumé d'une ligne ne s'affiche que si le bloc n'a aucune branche (sauf le Compte). Comme les blocs
+  n'ont plus tous la même hauteur, *Ranger* mesure chaque bloc (`tidy(flow, heights)`) pour empiler les sources
+  sans chevauchement. Les ports restent calés sur la carte, la branche ne bouge pas les liaisons.

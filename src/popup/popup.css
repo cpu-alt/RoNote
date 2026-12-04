@@ -2794,3 +2794,14 @@ span.ta-slot { cursor: default; }
 .upd-go:disabled { opacity: .6; cursor: default; }
 .upd-x { border: 0; background: none; color: var(--dim); cursor: pointer; display: grid; place-items: center; padding: 2px; }
 .upd-x .ic { color: inherit; }
+
+/* « Envoyer un trade » : une petite carte en haut, un champ et un bouton. */
+.zoom-card.st-card { flex: 1 1 auto; align-self: flex-start; margin-top: 46px; }
+.st-form { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; }
+.st-form input { flex: 1; min-width: 0; height: 34px; padding: 0 11px; border: 1px solid var(--line); border-radius: 10px; background: #0000002a; color: inherit; font: inherit; font-size: 13px; }
+.st-form input:focus { outline: none; border-color: #3d8eff; }
+.st-go { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px; border: 0; border-radius: 10px; background: #1d6ae0; color: #fff; font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; }
+.st-go:hover { background: #3d8eff; }
+.st-go:disabled { opacity: .6; cursor: progress; }
+.st-go .ic { width: 14px; height: 14px; }
+.st-form .h-uerr { flex-basis: 100%; margin: 0; }

@@ -23,6 +23,16 @@ export function isNewer(a, b) {
 
 export const RELEASES = [
   {
+    version: '2.19.7',
+    title: item('Réglages en branches, Envoyer un trade', 'Settings as branches, Send a trade'),
+    items: [
+      item("Mass send : chaque réglage choisi sort en branche sous son bloc, et son × l'enlève. « Comment ça marche » tient dans un petit « ? ».",
+        "Mass send: each setting you pick branches out under its block, and its × removes it. “How it works” now sits behind a small “?”."),
+      item("Envoyer un trade : un bouton dans l'en-tête du popup (ou la touche T), tu tapes un pseudo et l'éditeur s'ouvre avec ce joueur.",
+        "Send a trade: a button in the popup header (or the T key), type a username and the editor opens with that player.")
+    ]
+  },
+  {
     version: '2.19.6',
     title: item('Mass send sur une toile', 'Mass send on a canvas'),
     items: [

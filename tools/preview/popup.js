@@ -451,6 +451,11 @@ const mockRuntime = {
       case 'ronote:item-history':
         await new Promise(r => setTimeout(r, 350));   // le temps de voir le chargement
         return { history: demoItemHistory(Number(msg.itemId)) };
+      case 'ronote:find-user': {   // « Envoyer un trade » : les deux joueurs de l'aperçu, par pseudo ou ID
+        const q = String(msg.query || '').trim().toLowerCase();
+        const u = [bob, alice].find(x => x.name.toLowerCase() === q || String(x.id) === q);
+        return u ? { id: u.id, name: u.name, thumb: u.thumb || '' } : { error: 'unknown' };
+      }
       case 'ronote:player': {
         // Shedletsky joue ici le compte de 12 jours, pour voir l'alerte « compte
         // récent » ; Roblox, l'inventaire privé.

@@ -935,6 +935,7 @@ document.addEventListener('keydown', (e) => {
     const to = /^[1-9]$/.test(e.key) && document.querySelectorAll('.tab:not([hidden])')[Number(e.key) - 1];
     if (to) { e.preventDefault(); to.click(); return; }
     if (key === 'r') { e.preventDefault(); $('#btn-refresh').click(); return; }
+    if (key === 't') { e.preventDefault(); $('#btn-trade').click(); return; }
   }
   if (tab === 'coin' && !zoom && !side && !e.target.closest?.('.tabs')) coinMod.mod?.coinKey(listEl, e);
   if (e.key !== 'Escape') return;
@@ -3556,6 +3557,36 @@ $('#btn-resume').addEventListener('click', async () => {
 });
 
 $('#btn-options').addEventListener('click', () => B.runtime.openOptionsPage());
+/* 4 déc. : « Envoyer un trade » depuis l'en-tête. Un pseudo (ou un ID), et l'éditeur de RoNote s'ouvre
+   avec ce joueur ; si l'éditeur est coupé dans les réglages, la page d'échange de Roblox. */
+$('#btn-trade').addEventListener('click', () => {
+  const wrap = openOverlay(`<div class="zoom-card st-card" role="dialog" aria-modal="true">
+    <header class="z-head"><b class="head">${t('Envoyer un trade')}</b>
+      <button class="z-close" title="${t('Fermer')}">${ic('x')}</button></header>
+    <form class="z-body st-form" id="st-form">
+      <input id="st-q" type="text" spellcheck="false" autocomplete="off" placeholder="${escapeHtml(t('Pseudo ou ID Roblox'))}">
+      <button class="st-go" type="submit">${ic('swap')} ${t('Composer')}</button>
+      <div class="h-uerr" id="st-err" hidden></div>
+    </form></div>`, closeZoom, { focus: false });
+  const input = wrap.querySelector('#st-q'), err = wrap.querySelector('#st-err'), go = wrap.querySelector('.st-go');
+  input.focus();
+  wrap.querySelector('#st-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const q = input.value.trim();
+    if (!q) { input.focus(); return; }
+    go.disabled = true; err.hidden = true;
+    const hit = await send({ type: 'ronote:find-user', query: q }).catch(() => ({ error: 'unreachable' }));
+    go.disabled = false;
+    const fail = !hit?.id ? t(hit?.error === 'unreachable' ? 'Roblox ne répond pas, réessaie.' : 'Joueur introuvable.')
+      : hit.id === Number(data.state?.userId) ? t("C'est ton propre compte.") : '';
+    if (fail) { err.textContent = fail; err.hidden = false; input.select(); return; }
+    const partner = { id: hit.id, name: hit.name, displayName: hit.name, thumb: hit.thumb || '' };
+    if (!compose.open(partner, [], [])) {
+      closeZoom();
+      B.tabs.create({ url: `https://www.roblox.com/users/${hit.id}/trade` });
+    }
+  });
+});
 $('#btn-mass').addEventListener('click', () => { B.tabs.create({ url: B.runtime.getURL('mass/mass.html') }); if (!IN_PANEL) window.close(); });
 
 /* 4 déc. : une nouvelle version de RoNote. Du store : téléchargée, elle attend que l'extension soit au

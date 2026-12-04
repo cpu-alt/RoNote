@@ -201,20 +201,25 @@ export function removeBlock(flow, id) {
 
 /**
  * Range la toile : les sources en colonne à gauche, la chaîne en ligne,
- * les blocs non reliés en dessous. Ne touche pas aux liaisons.
+ * les blocs non reliés en dessous. Ne touche pas aux liaisons. `heights`
+ * (id → hauteur affichée, branches de paramètres comprises) : la toile la
+ * connaît, le rangement s'en sert pour que rien ne se chevauche.
  */
-export function tidy(flow) {
+export function tidy(flow, heights = null) {
+  const h = (b) => Math.max(GAP_Y - 28, Number(heights?.get?.(b.id)) || GAP_Y - 28);
   const chain = chainOf(flow);
   const onChain = new Set(chain.map(b => b.id));
   const sources = (flow.blocks || []).filter(isSource);
   const loose = (flow.blocks || []).filter(b => !onChain.has(b.id) && !isSource(b));
   const pos = new Map();
-  const top = 60;
-  const srcH = Math.max(0, sources.length - 1) * GAP_Y;
-  sources.forEach((b, i) => pos.set(b.id, { x: 40, y: top + i * GAP_Y }));
-  const rowY = top + Math.round(srcH / 2);
+  const top = 60, gap = 28;
+  let y = top;
+  for (const b of sources) { pos.set(b.id, { x: 40, y }); y += h(b) + gap; }
+  const srcBottom = sources.length ? y - gap : top;
+  const rowY = sources.length ? top + Math.max(0, Math.round((srcBottom - top) / 2 - 40)) : top;
   chain.forEach((b, i) => pos.set(b.id, { x: 40 + GAP_X * (i + 1), y: rowY }));
-  const lowY = top + Math.max(srcH, 0) + GAP_Y * 1.5;
+  const chainBottom = Math.max(rowY, ...chain.map(b => rowY + h(b)));
+  const lowY = Math.max(srcBottom, chainBottom) + gap * 2;
   loose.forEach((b, i) => pos.set(b.id, { x: 40 + GAP_X * (i + 1), y: lowY }));
   return { ...flow, blocks: (flow.blocks || []).map(b => ({ ...b, ...(pos.get(b.id) || {}) })) };
 }
