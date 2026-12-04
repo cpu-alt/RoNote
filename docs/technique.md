@@ -1408,3 +1408,24 @@ décorent les pages) et, après un 429, ne renvoie plus rien jusqu'à la fin du 
 
 Une fonctionnalité retirée avant publication est rangée dans `archive/` (hors de `src/`, donc ni construite
 ni vérifiée) avec ses branchements en patch : voir `archive/suggestions-de-trade/README.md`.
+
+## Mass send : une chaîne de blocs, un job réveillé par alarme (2.19.5)
+
+- **Le scénario** (`common/mass.js`, pur) est une liste ordonnée de blocs `{ id, type, …réglages }`. Chaque type a
+  une étape (Compte → Je donne → Cibles → Méthode → Je demande → Règles → Envoi) : l'ordre est libre à l'écran,
+  mais `validateFlow` refuse un bloc placé avant une étape déjà passée, un bloc unique en double, un bloc requis
+  absent, et les incohérences (« l'item qu'il possède » sans bloc Propriétaires, upgrade avec un seul item…).
+  `compileFlow` en tire les réglages que lisent le moteur et l'envoi.
+- **Une offre** (`planOffer`) : 12 candidats par côté au plus, triés par valeur ; mes combinaisons (≤ 4) sont
+  triées une fois, puis pour chaque combinaison demandée une dichotomie trouve ce que je peux donner pour rester
+  dans `[profit min, profit max]`. On vise 25 % de la fourchette : un trade juste rentable passe plus souvent.
+  « Value et RAP » exige la marge sur les deux chiffres ; Projected mass exige en plus que le joueur gagne au RAP.
+- **L'envoi** (`background/mass.js`) est un job en `storage.local` (`massJob`) : file des cibles, curseur de chaque
+  source, compteurs, journal (300 lignes). Le service worker peut dormir : l'alarme `ronote:mass` le réveille.
+  Un tour regarde 6 cibles / 20 s au plus et envoie **un** trade, puis attend le délai (30 s au moins : plancher
+  des alarmes de Chrome, ±20 %). 429 → pause de 10 min, la cible reste en tête ; vérification en deux étapes →
+  job en pause (jamais contournée) ; 5 erreurs de suite → pause. `massSent` retient qui a été contacté (90 j).
+- **Les cibles** : `inventory.roblox.com/v2/assets/{id}/owners` (session de l'utilisateur, 100 copies par page,
+  les inventaires privés y sont vides et sautés ; pas de bundles), une liste collée, ou les partenaires du journal.
+- Le réseau passe par `deps` fourni par le service worker (`massDeps`) : le module se teste sans réseau
+  (`tools/test-mass.mjs`). L'envoi réutilise `sendNewTrade`, le même chemin que le bouton « Envoyer » du popup.

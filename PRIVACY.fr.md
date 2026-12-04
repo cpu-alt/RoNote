@@ -156,6 +156,12 @@ publier ton annonce sur ces sites pendant la durée choisie, ou sans limite jusq
 jamais, et **les efface** quand tu cliques *Reprendre ici*, à l'échéance, au premier refus d'un site
 ou quand ton accès se termine.
 
+**Une installation depuis le zip GitHub** (mode développeur) ne se met pas à jour seule :
+toutes les 6 heures au plus, RoNote lit le numéro de la dernière version publique sur
+`api.github.com` (`/repos/cpu-alt/RoNote/releases/latest`), sans cookie et **sans rien envoyer
+te concernant**, pour te proposer de la télécharger. Une installation depuis un store ne fait pas
+cette requête : c'est le navigateur qui cherche les mises à jour.
+
 **Sans ces options, aucune requête ne part vers un autre domaine.**
 
 ## L'utilisation de ta session Roblox
@@ -182,7 +188,17 @@ son éditeur : tu choisis les objets et les Robux de chaque côté, l'écart est
 puis l'envoi se confirme en deux clics, de la même façon. Pour te proposer les
 objets, RoNote lit les limiteds des deux joueurs sur `inventory.roblox.com`, au
 moment où tu ouvres l'éditeur ; rien n'en est conservé. RoNote **ne crée jamais de
-trade de lui-même** : il n'envoie qu'en réponse à un trade reçu, sur ton clic.
+trade de lui-même** : chaque envoi part d'un clic, ou d'un mass send que tu as lancé.
+
+**Mass send (depuis la 2.19.5).** Sur sa page Mass send, tu assembles un scénario (tes items à
+donner, les joueurs à contacter, tes règles de profit) puis tu cliques *Lancer* et confirmes :
+RoNote envoie alors des trades **depuis ta session Roblox**, un par un, au rythme choisi (30 s
+d'écart au moins), jusqu'au nombre maximal fixé, et s'arrête au premier frein de Roblox
+(limite de débit, vérification en deux étapes). Pour trouver les joueurs, il lit sur
+`inventory.roblox.com` la liste publique des propriétaires de l'item choisi et l'inventaire
+échangeable de chaque joueur, ou reprend les partenaires de ton propre journal. Les scénarios, le
+journal de l'envoi et la liste des joueurs déjà contactés restent sur ton PC (`storage.local`) ;
+**rien n'est envoyé à RoNote ni à Neuronal**. Tu peux mettre en pause ou arrêter à tout moment.
 
 Sur `roblox.com/my/avatar`, le panneau RoNote peut aussi **changer ce que porte ton
 avatar** (`avatar.roblox.com`), seulement sur ton clic : porter ou retirer un

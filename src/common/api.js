@@ -938,6 +938,24 @@ export async function getPlaceInfo(placeId) {
   return { placeId: id, name: String(d?.[0]?.name || ''), thumb: String(th?.data?.[0]?.imageUrl || '') };
 }
 
+/**
+ * 4 déc. (mass send) : les propriétaires d'un item, cent copies par page, les plus récentes
+ * d'abord. Il faut être connecté ; un inventaire privé y laisse un propriétaire vide, qu'on
+ * saute. Les bundles (visages) et les items au nouveau format n'y répondent pas (400).
+ * @returns { owners: [{ id, name }], next }
+ */
+export async function getItemOwners(assetId, cursor = '') {
+  const q = new URLSearchParams({ limit: '100', sortOrder: 'Desc' });
+  if (cursor) q.set('cursor', cursor);
+  const j = await apiGet(`https://inventory.roblox.com/v2/assets/${Number(assetId)}/owners?${q}`, { allowRelay: false });
+  const owners = [];
+  for (const row of j?.data || []) {
+    const o = row?.owner;
+    if (o && Number(o.id) > 0 && (!o.type || o.type === 'User')) owners.push({ id: Number(o.id), name: String(o.name || '') });
+  }
+  return { owners, next: String(j?.nextPageCursor || '') };
+}
+
 /** Un identifiant d'exemplaire v2 (UUID), le seul que l'API v2 accepte. */
 export const isInstanceId = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || ''));
 

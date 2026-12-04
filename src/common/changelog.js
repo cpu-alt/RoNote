@@ -23,6 +23,18 @@ export function isNewer(a, b) {
 
 export const RELEASES = [
   {
+    version: '2.19.5',
+    title: item('Mass send en blocs', 'Block-built mass send'),
+    items: [
+      item("Mass send : une page où tu assembles ton envoi en blocs (items donnés, cibles, stratégie Projected mass ou Flip, value / RAP, profit min et max, rythme), avec un aperçu avant de lancer.",
+        "Mass send: a page where you build your run from blocks (items given, targets, Projected mass or Flip strategy, value / RAP, min and max profit, pace), with a preview before launching."),
+      item("Pendant l'envoi : un trade à la fois, journal en direct, pause, reprise et arrêt ; pause automatique sur la vérification en deux étapes ou une limite de Roblox.",
+        "While sending: one trade at a time, live log, pause, resume and stop; automatic pause on two-step verification or a Roblox rate limit."),
+      item("Une nouvelle version de RoNote s'annonce dans le popup, avec « Installer maintenant ».",
+        "A new RoNote version shows up in the popup, with “Install now”.")
+    ]
+  },
+  {
     version: '2.19.4',
     title: item('Envois plus directs', 'More direct sends'),
     items: [

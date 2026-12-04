@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="fr" data-ui="neuronal">
+<head>
+  <meta charset="utf-8">
+  <title>RoNote : Mass send</title>
+  <link rel="stylesheet" href="mass.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <img src="../icons/icon32.png" alt="" width="26" height="26">
+      <div><div class="name">RoNote</div><div class="sub">Mass send</div></div>
+    </div>
+
+    <div class="side-h"><span>Mes scénarios</span><button class="mini" id="new-flow" title="Nouveau scénario"><i data-ic="plus"></i></button></div>
+    <div class="flows" id="flows"></div>
+
+    <div class="side-h"><span>Modèles</span></div>
+    <div class="tpls" id="tpls"></div>
+
+    <p class="side-note">Les trades partent depuis ta session Roblox, un par un, au rythme choisi. Rien ne part sans le bouton « Lancer ».</p>
+    <p class="side-note warn-note">Envoyer beaucoup de trades est une automatisation que Roblox peut freiner ou sanctionner : garde un rythme raisonnable et un nombre de trades modeste.</p>
+  </aside>
+
+  <main class="main">
+    <header class="bar">
+      <input id="flow-name" class="flow-name" maxlength="60" spellcheck="false" aria-label="Nom du scénario">
+      <span class="grow"></span>
+      <span class="saved" id="saved"></span>
+      <button class="btn ghost" id="arrange" title="Remettre les blocs dans l'ordre des étapes"><i data-ic="list"></i><span>Réordonner</span></button>
+      <button class="btn ghost" id="preview"><i data-ic="eye"></i><span>Aperçu</span></button>
+      <button class="btn primary" id="start"><i data-ic="play"></i><span>Lancer</span></button>
+    </header>
+
+    <section class="run" id="run" hidden></section>
+
+    <div class="work">
+      <div class="canvas" id="canvas" aria-label="Chaîne de blocs"></div>
+      <aside class="inspector" id="inspector"></aside>
+    </div>
+  </main>
+</div>
+
+<div class="sheet" id="palette" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="pal-title">
+    <div class="sheet-h"><b id="pal-title">Ajouter un bloc</b><button class="mini" data-close title="Fermer"><i data-ic="x"></i></button></div>
+    <div class="pal" id="pal"></div>
+  </div>
+</div>
+
+<div class="sheet" id="preview-sheet" hidden>
+  <div class="sheet-card wide" role="dialog" aria-modal="true" aria-labelledby="pv-title">
+    <div class="sheet-h"><b id="pv-title">Aperçu : ce qui partirait</b><button class="mini" data-close title="Fermer"><i data-ic="x"></i></button></div>
+    <div id="pv-body" class="pv"></div>
+  </div>
+</div>
+
+<script type="module" src="mass.js"></script>
+</body>
+</html>

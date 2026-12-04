@@ -3556,6 +3556,32 @@ $('#btn-resume').addEventListener('click', async () => {
 });
 
 $('#btn-options').addEventListener('click', () => B.runtime.openOptionsPage());
+$('#btn-mass').addEventListener('click', () => { B.tabs.create({ url: B.runtime.getURL('mass/mass.html') }); if (!IN_PANEL) window.close(); });
+
+/* 4 déc. : une nouvelle version de RoNote. Du store : téléchargée, elle attend que l'extension soit au
+   repos ; « Installer maintenant » la lance tout de suite. Du zip GitHub : un lien vers la release. */
+async function renderUpdate(op = 'check') {
+  const box = $('#upd');
+  const r = await send({ type: 'ronote:update', op }).catch(() => null);
+  const u = r?.info;
+  if (!u || sessionStorage.getItem('updHidden') === u.version) { box.hidden = true; return; }
+  const msg = u.manual ? t('RoNote {v} est sorti', { v: u.version })
+    : u.ready ? t('Mise à jour {v} prête', { v: u.version }) : t('Mise à jour {v} en téléchargement…', { v: u.version });
+  const btn = u.manual ? t('Télécharger') : u.ready ? t('Installer maintenant') : '';
+  box.innerHTML = `${ic('download')}<span class="upd-t">${escapeHtml(msg)}</span>`
+    + (btn ? `<button class="upd-go">${escapeHtml(btn)}</button>` : '')
+    + `<button class="upd-x" title="${escapeHtml(t('Plus tard'))}">${ic('x')}</button>`;
+  box.hidden = false;
+  box.querySelector('.upd-go')?.addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    e.currentTarget.textContent = u.manual ? t('Ouverture…') : t('Redémarrage…');
+    await send({ type: 'ronote:update', op: 'install' }).catch(() => null);
+    if (u.manual && !IN_PANEL) window.close();
+  });
+  box.querySelector('.upd-x').addEventListener('click', () => { sessionStorage.setItem('updHidden', u.version); box.hidden = true; });
+}
+renderUpdate();
+onStoredChange(['updateInfo'], 200, () => renderUpdate('get'));
 
 // Bouton a la Phantom : du popup vers la barre laterale, et retour. Le choix
 // reste (reglage `sidePanel`) : l'icone de RoNote rouvre ensuite le meme mode.

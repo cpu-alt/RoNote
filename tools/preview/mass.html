@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>RoNote : aperçu du Mass send</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05070b; }
+  iframe { display: block; width: 100%; height: 100%; border: 0; }
+</style>
+</head>
+<body>
+<iframe id="f" title="mass send"></iframe>
+<script type="module">
+/**
+ * Aperçu de la page Mass send, alimentée par un faux service worker. C'est la
+ * vraie page (mass.html, .css, .js) ; le moteur aussi (common/mass.js) :
+ * l'aperçu des offres est calculé pour de vrai sur des inventaires inventés.
+ *   ?lang=en   interface en anglais
+ *   ?run=1     un envoi en cours, avec son journal
+ *   ?tpl=flip  ouvre un modèle
+ */
+const M = await import('../../src/common/mass.js');
+const q = new URLSearchParams(location.search);
+const settings = { lang: q.get('lang') || 'fr' };
+const it = (n, uaid, name, value, rap, extra = {}) => ({ uaid, assetId: 1000 + n, name, value, rap, demand: 3, trend: 2, thumb: null, ...extra });
+const mine = [
+  it(1, 'u1', 'Sparkle Time Fedora', 52000, 50500), it(2, 'u2', 'Dominus Messor', 41000, 43800), it(3, 'u3', 'Bluesteel Bathelm', 9200, 14800, { projected: true }),
+  it(4, 'u4', 'Red Sparkle Time Fedora', 7400, 7100), it(5, 'u5', 'Clockwork’s Shades', 3900, 4100, { onHold: true }), it(6, 'u6', 'Shaggy', 2900, 2650),
+  it(7, 'u7', 'Rainbow Shaggy', 1700, 1900), it(8, 'u8', 'Purple Banded Top Hat', 1200, 2600, { projected: true })
+];
+const theirs = (uid) => [it(20, 't' + uid + 'a', 'Valkyrie Helm', 47000, 46000), it(21, 't' + uid + 'b', 'Gold Clockwork Headphones', 8300, 8800),
+  it(22, 't' + uid + 'c', 'Dark Ice Crown', 4400, 4200, { demand: 4 }), it(23, 't' + uid + 'd', 'Telamon’s Chicken Suit', 2100, 1900, { demand: 1 })];
+let flows = [];
+const now = Date.now();
+const flow = M.fromTemplate('projected');
+flow.blocks.find(b => b.type === 'give').items = mine.filter(i => i.projected);
+let job = q.get('run') ? {
+  name: 'Projected mass', status: 'running', cfg: M.compileFlow(flow), nextAt: now + 41000, pauseUntil: 0,
+  stats: { sent: 7, skipped: 12, examined: 19, errors: 0 },
+  log: [
+    { at: now - 20000, kind: 'sent', uid: 55, name: 'k1ngcoby', give: ['Bluesteel Bathelm'], get: ['Gold Clockwork Headphones'], margin: 9.8, tradeId: 7123 },
+    { at: now - 22000, kind: 'skip', uid: 56, name: 'Robotarsooooo', reason: 'private' },
+    { at: now - 25000, kind: 'skip', uid: 57, name: 'AgeOldSilence', reason: 'no-match' },
+    { at: now - 85000, kind: 'sent', uid: 58, name: 'yeahwayne', give: ['Purple Banded Top Hat', 'Bluesteel Bathelm'], get: ['Dark Ice Crown', 'Shaggy'], margin: 6.2, tradeId: 7122 }
+  ]
+} : null;
+
+const mock = {
+  runtime: {
+    getURL: (p) => p, getManifest: () => ({ version: '2.19.5' }),
+    async sendMessage(msg) {
+      if (msg.type !== 'ronote:mass') return { ok: true };
+      switch (msg.op) {
+        case 'state': return { flows, job, me: 2778878982, meName: 'wars_choing' };
+        case 'save': flows = [msg.flow, ...flows.filter(f => f.id !== msg.flow.id)]; return { flow: msg.flow, flows };
+        case 'delete': flows = flows.filter(f => f.id !== msg.id); return { flows };
+        case 'my-items': return { items: mine };
+        case 'catalog': return { items: [{ id: 1029025, name: 'The Classic ROBLOX Fedora', acronym: 'CF', value: 12000, rap: 11800 }, { id: 1031429, name: 'Domino Crown', acronym: 'DC', value: 5200000, rap: 4900000 }]
+          .filter(i => i.name.toLowerCase().includes(String(msg.q).toLowerCase())) };
+        case 'user': return /^[A-Za-z0-9_]{3,20}$/.test(msg.q) ? { user: { id: 400 + msg.q.length, name: msg.q } } : { error: 'introuvable' };
+        case 'preview': {
+          const cfg = M.compileFlow(msg.flow);
+          const log = [55, 56, 57, 58].map((uid, n) => {
+            const p = M.planOffer(mine, n === 1 ? [] : theirs(uid), cfg, null);
+            return p.skip ? { at: now, kind: 'skip', uid, name: 'player' + uid, reason: n === 1 ? 'private' : p.skip }
+              : { at: now, kind: 'offer', uid, name: 'player' + uid, give: p.give.map(i => i.name), get: p.get.map(i => i.name), margin: p.margin };
+          });
+          return { ok: true, log, queued: 12, more: true };
+        }
+        case 'start': job = { name: msg.flow.name, status: 'running', cfg: M.compileFlow(msg.flow), nextAt: now + 60000, stats: { sent: 0, skipped: 0, examined: 0 }, log: [] }; return { ok: true, job };
+        case 'control': if (job) job.status = msg.action === 'pause' ? 'paused' : msg.action === 'resume' ? 'running' : 'stopped'; return { job };
+        default: return {};
+      }
+    }
+  },
+  storage: { local: { get: async () => ({ settings }), set: async () => {} }, onChanged: { addListener() {} } }
+};
+window.__ronoteMock = mock;
+const base = new URL('../../src/mass/', location.href).href;
+let html = await fetch('../../src/mass/mass.html').then(r => r.text());
+html = html.replace('<head>', `<head><base href="${base}"><script>globalThis.chrome = parent.__ronoteMock;<\/script>`);
+const frame = document.getElementById('f');
+frame.contentWindow.chrome = mock;
+if (q.get('tpl')) history.replaceState(null, '', location.pathname + location.search);
+const doc = frame.contentDocument;
+doc.open(); doc.write(html); doc.close();
+</script>
+</body>
+</html>

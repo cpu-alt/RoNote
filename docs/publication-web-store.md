@@ -241,6 +241,22 @@ n'est pas un problème pour Google, mais Roblox peut demander un retrait : et le
 retombe aussi sur les utilisateurs. C'est la raison principale de commencer en
 « Unlisted ».
 
+**Mass send (2.19.5).** La page Mass send envoie des trades en série depuis la session
+de l'utilisateur : c'est l'automatisation la plus visible de l'extension. Garde-fous à
+citer si un relecteur pose la question : rien ne part sans un clic sur *Lancer* puis une
+confirmation ; un trade toutes les 30 s au plus (±20 %) ; un plafond par lancement (200) ;
+arrêt sur la première limite de Roblox (429) ou vérification en deux étapes, que RoNote ne
+contourne jamais ; pause et arrêt à tout moment. Aucune permission nouvelle (les lectures
+passent par `*.roblox.com`, déjà déclaré) et aucune donnée nouvelle transmise hors de Roblox.
+Côté Roblox, le risque des conditions d'utilisation ci-dessus est ici le plus fort :
+l'utilisateur en est prévenu dans l'interface.
+
+**« Mise à jour disponible » (2.19.5).** `runtime.onUpdateAvailable` et
+`runtime.requestUpdateCheck` (aucune permission) ; `management.getSelf` (aucune
+permission) distingue une installation en mode développeur, seule à lire
+`api.github.com/repos/cpu-alt/RoNote/releases/latest` (réponse publique, CORS ouvert,
+sans permission d'hôte).
+
 ---
 
 ## 7. Après publication

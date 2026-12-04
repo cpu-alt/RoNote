@@ -41,6 +41,9 @@ import {
   loadDetailCache, saveDetailCache, saveDetailCacheSoon, forgetCard, resetCards, knownDetails, cachedDetail,
   rememberCapturedTrade, rememberScrapedTrade, getCapturedTrade, getScrapedTrade
 } from './cards.js';
+import { ALARM as MASS_ALARM, massTick, startJob as massStart, controlJob as massControl, previewFlow as massPreview,
+  getJob as massJob, listFlows as massFlows, saveFlow as massSaveFlow, deleteFlow as massDeleteFlow } from './mass.js';
+import { updateInfo, checkForUpdate, installNow, onUpdateAvailable } from './update.js';
 
 const ALARM = 'ronote:poll';
 const HYDRATE_PARALLEL = 3;   // trades evalues en meme temps pour le popup
@@ -165,6 +168,9 @@ B.runtime.onInstalled.addListener(async (details) => {
   tick('installed');
 });
 
+// 4 déc. : une nouvelle version téléchargée attend que l'extension soit au repos ; le popup propose de l'installer tout de suite.
+B.runtime.onUpdateAvailable?.addListener((details) => { onUpdateAvailable(details)?.catch?.(() => {}); });
+
 B.runtime.onStartup?.addListener(async () => {
   await installHeaderRules();
   await safe(syncHelloScript);
@@ -174,6 +180,7 @@ B.runtime.onStartup?.addListener(async () => {
   await safe(() => syncAdFree(settings));
   await safe(() => scheduleTradeAds());
   await safe(syncFromCloud);
+  safe(() => checkForUpdate());
   tick('startup');
 });
 
@@ -236,6 +243,7 @@ B.action.onClicked.addListener(() => { B.sidebarAction?.toggle(); });
 B.alarms.onAlarm.addListener(a => {
   if (a.name === ALARM) tick('alarm');
   if (a.name === TRADEADS_ALARM) postTradeAds();
+  if (a.name === MASS_ALARM) massTick(massDeps()).catch(() => {});
 });
 // La fenêtre « Se connecter avec Roblox » des trade ads (tradeads.js) : refermée quand le site a repris la main.
 B.tabs?.onUpdated?.addListener((tabId, info) => { onTradeAdsTab(tabId, info).catch(() => {}); });
@@ -1415,6 +1423,123 @@ function capToBest(e, best) {
 }
 const PROJ_LOCAL_KEY = 'projEstimate', PROJ_LOCAL_TTL = 6 * 60 * 60 * 1000, PROJ_LOCAL_RETRY = 30 * 60 * 1000;
 
+/**
+ * 25 nov. : un NOUVEAU trade (popup : Profils, Deals ; 4 déc. : le mass send), envoyé par l'API v2.
+ * `status` : le code HTTP d'un refus, pour que le mass send reconnaisse un 429.
+ */
+async function sendNewTrade(msg) {
+  const partnerId = Number(msg.partnerId);
+  const state0 = await getState();
+  if (!state0.userId) return { error: 'non connecté' };
+  if (!partnerId) return { error: 'partenaire inconnu' };
+  try {
+    const res = await api.sendTrade({
+      myId: state0.userId, partnerId,
+      give: msg.give || [], get: msg.get || [], giveRobux: msg.giveRobux, getRobux: msg.getRobux
+    }, msg.challengeHeaders || {});
+    dropCollectibles(state0.userId, partnerId);
+    const tradeId = api.createdTradeId(res.body);
+    // son propre envoi n'est pas une nouveauté, et il entre dans les « Envoyés » tout de suite
+    const sentState = tradeId ? await afterSend(tradeId, { id: partnerId, name: msg.partner || '', displayName: msg.partner || '' }) : null;
+    const card = tradeId ? await sentCard(tradeId, state0.userId, msg) : null;
+    await pushHistory([{
+      at: Date.now(), kind: 'sent_by_me', tradeId, uid: state0.userId,
+      partner: msg.partner || '?', partnerId, notified: false,
+      give: Number.isFinite(msg.giveValue) ? msg.giveValue : null,
+      get: Number.isFinite(msg.getValue) ? msg.getValue : null,
+      pct: Number.isFinite(msg.pct) ? msg.pct : null,
+      skipped: msg.mass ? 'mass send RoNote' : 'trade envoyé depuis RoNote'
+    }]);
+    return { ok: true, via: res.via, tradeId, state: sentState, card };
+  } catch (e) {
+    if (e?.challenge) return msg.mass ? { challenge: true, error: 'vérification en deux étapes requise' } : askTwoStep(e.challenge, msg);
+    return { error: String(e?.message || e), status: Number(e?.status) || 0 };
+  }
+}
+
+/* ------------------------------ mass send ------------------------------ */
+
+/** Mes items ou ceux d'un joueur, évalués avec le catalogue : ce que le moteur du mass send compare. */
+async function massItems(uid, mine) {
+  const [inv, settings] = await Promise.all([collectiblesOf(uid, false, mine), getSettings()]);
+  const cat = await getCatalog(settings);
+  return { private: !!inv?.private, items: (inv?.items || []).map(raw => resolveItem(raw, cat)) };
+}
+
+/** Ce que le mass send (mass.js) demande au réseau : rien d'autre ne part. */
+function massDeps() {
+  return {
+    me: async () => (await getState()).userId,
+    myItems: async () => (await massItems((await getState()).userId, true)).items,
+    theirItems: (uid) => massItems(uid, false),
+    canTrade: async (uid) => { const c = await api.canTradeWith(uid); return c ? c.canTrade : null; },
+    owners: (itemId, cursor) => api.getItemOwners(itemId, cursor),
+    partners: async (days) => {
+      const since = Date.now() - days * 86400e3;
+      const seen = new Map();
+      for (const h of await getHistory()) {
+        if (h?.at >= since && Number(h.partnerId) > 0 && !seen.has(Number(h.partnerId))) seen.set(Number(h.partnerId), { id: Number(h.partnerId), name: h.partner || '' });
+      }
+      return [...seen.values()];
+    },
+    send: ({ partnerId, partner, plan }) => sendNewTrade({
+      mass: true, partnerId, partner,
+      give: plan.give.map(i => String(i.uaid)), get: plan.get.map(i => String(i.uaid)),
+      giveValue: plan.giveValue, getValue: plan.getValue, pct: plan.margin
+    })
+  };
+}
+
+/** La page Mass send : ses scénarios, ses listes d'items, le lancement. */
+async function massMessage(msg) {
+  const deps = massDeps();
+  switch (msg.op) {
+    case 'state': {
+      const st = await getState();
+      return { flows: await massFlows(), job: await massJob(), me: st.userId || null, meName: st.userLogin || st.userName || '' };
+    }
+    case 'save': return { flow: await massSaveFlow(msg.flow), flows: await massFlows() };
+    case 'delete': await massDeleteFlow(String(msg.id || '')); return { flows: await massFlows() };
+    case 'start': return massStart(msg.flow, deps);
+    case 'control': return { job: await massControl(String(msg.action || ''), deps) };
+    case 'preview': return massPreview(msg.flow, deps, 5);
+    case 'my-items': {
+      const state = await getState();
+      if (!state.userId) return { error: 'non connecté' };
+      const { items } = await massItems(state.userId, true);
+      const thumbs = await safe(() => resolveThumbs(items.map(thumbKeysFor)), []);
+      await flushThumbs();
+      return {
+        items: items.map((i, n) => ({
+          uaid: String(i.uaid), assetId: i.assetId, bundleId: i.bundleId, legacyAssetId: i.legacyAssetId, name: i.name, acronym: i.acronym,
+          value: i.value, rap: i.rap, projected: i.projected, rare: i.rare, onHold: i.onHold, unknown: i.unknown, serial: i.serial,
+          demand: i.demand, thumb: thumbs?.[n] || null
+        }))
+      };
+    }
+    case 'catalog': {
+      // Les items cotés du catalogue Rolimon's déjà en cache (aucune requête) : le choix d'un item à cibler.
+      const cat = await getCatalog(await getSettings());
+      const q = String(msg.q || '').trim().toLowerCase();
+      const out = [];
+      for (const [id, entry] of Object.entries(cat?.assets || {})) {
+        const e = readEntry(entry);
+        if (!e || (q && !e.name.toLowerCase().includes(q) && String(e.acronym || '').toLowerCase() !== q && id !== q)) continue;
+        out.push({ id: Number(id), name: e.name, acronym: e.acronym, value: e.value, rap: e.rap, projected: e.projected, demand: e.demand });
+      }
+      out.sort((a, b) => b.value - a.value);
+      const top = out.slice(0, 30);
+      const thumbs = await safe(() => resolveThumbs(top.map(i => [assetKey(i.id)])), []);
+      await flushThumbs();
+      return { items: top.map((i, n) => ({ ...i, thumb: thumbs?.[n] || null })) };
+    }
+    case 'user': {
+      try { const u = await api.findUser(msg.q); return u ? { user: u } : { error: 'introuvable' }; } catch (e) { return { error: String(e?.message || e) }; }
+    }
+    default: return { error: 'op inconnue' };
+  }
+}
+
 async function handleMessage(msg, sender = null) {
   switch (msg.type) {
     case 'ronote:page-analysis': {
@@ -2210,35 +2335,11 @@ async function handleMessage(msg, sender = null) {
     }
 
     /** 25 nov. : un NOUVEAU trade composé dans le popup (Profils, Deals), envoyé par l'API v2. */
-    case 'ronote:send-trade': {
-      const partnerId = Number(msg.partnerId);
-      const state0 = await getState();
-      if (!state0.userId) return { error: 'non connecté' };
-      if (!partnerId) return { error: 'partenaire inconnu' };
-      try {
-        const res = await api.sendTrade({
-          myId: state0.userId, partnerId,
-          give: msg.give || [], get: msg.get || [], giveRobux: msg.giveRobux, getRobux: msg.getRobux
-        }, msg.challengeHeaders || {});
-        dropCollectibles(state0.userId, partnerId);
-        let tradeId = null;
-        tradeId = api.createdTradeId(res.body);
-        // son propre envoi n'est pas une nouveauté, et il entre dans les « Envoyés » tout de suite
-        const sentState = tradeId ? await afterSend(tradeId, { id: partnerId, name: msg.partner || '', displayName: msg.partner || '' }) : null;
-        const card = tradeId ? await sentCard(tradeId, state0.userId, msg) : null;
-        await pushHistory([{
-          at: Date.now(), kind: 'sent_by_me', tradeId, uid: state0.userId,
-          partner: msg.partner || '?', partnerId, notified: false,
-          give: Number.isFinite(msg.giveValue) ? msg.giveValue : null,
-          get: Number.isFinite(msg.getValue) ? msg.getValue : null,
-          pct: Number.isFinite(msg.pct) ? msg.pct : null,
-          skipped: 'trade envoyé depuis RoNote'
-        }]);
-        return { ok: true, via: res.via, tradeId, state: sentState, card };
-      } catch (e) {
-        if (e?.challenge) return askTwoStep(e.challenge, msg);
-        return { error: String(e?.message || e) };
-      }
+    case 'ronote:send-trade': return sendNewTrade(msg);
+    case 'ronote:mass': return massMessage(msg);
+    case 'ronote:update': {
+      if (msg.op === 'install') return installNow();
+      return { info: msg.op === 'check' ? await checkForUpdate({ force: !!msg.force }) : await updateInfo() };
     }
 
     // Le code de vérification en deux étapes, tapé dans le popup : on valide le défi

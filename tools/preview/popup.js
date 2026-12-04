@@ -257,6 +257,12 @@ const mockRuntime = {
   openOptionsPage: () => { log.textContent = '→ ouverture des réglages'; },
   async sendMessage(msg) {
     switch (msg.type) {
+      // ?update=ready (store, prête) ou ?update=github (zip) : la bannière « mise à jour disponible ».
+      case 'ronote:update': {
+        const u = new URLSearchParams(location.search).get('update');
+        if (msg.op === 'install') return { reloading: true };
+        return { info: u === 'ready' ? { version: '2.19.6', ready: true, manual: false } : u === 'github' ? { version: '2.19.6', manual: true, url: '#' } : null };
+      }
       case 'ronote:get':
       case 'ronote:refresh':
         // ?slow=1500 : un service worker endormi, qui met son temps à répondre.

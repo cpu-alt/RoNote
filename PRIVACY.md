@@ -151,6 +151,12 @@ Neuronal stores the sessions **encrypted**, uses them only to post your ad on th
 the time you chose, or with no limit until you resume, never shows them back, and **erases them** when you
 click *Resume here*, when the time runs out, when a site refuses them, or when your access ends.
 
+**An install from the GitHub zip** (developer mode) doesn't update itself: at most
+every 6 hours, RoNote reads the latest public version number from `api.github.com`
+(`/repos/cpu-alt/RoNote/releases/latest`), without cookies and **without sending
+anything about you**, to offer you the download. A store install doesn't make this
+request: the browser looks for updates itself.
+
 **Without these options, no request goes to any other domain.**
 
 ## How your Roblox session is used
@@ -175,8 +181,18 @@ RoNote can also send a **counter-offer** to an inbound trade, composed in its
 editor: you pick the items and Robux on each side, the difference is simulated, and
 sending is confirmed with two clicks the same way. To offer you the items, RoNote
 reads both players' limiteds from `inventory.roblox.com` when you open the editor;
-nothing of it is kept. RoNote **never creates a trade on its own**: it only sends in
-reply to an inbound trade, on your click.
+nothing of it is kept. RoNote **never creates a trade on its own**: every send comes
+from a click, or from a mass send you launched.
+
+**Mass send (since 2.19.5).** On its Mass send page, you assemble a scenario (your
+items to give, the players to contact, your profit rules), then click *Launch* and
+confirm: RoNote then sends trades **from your Roblox session**, one at a time, at the
+pace you chose (at least 30 s apart), up to the maximum you set, and stops at Roblox's
+first push-back (rate limit, two-step verification). To find players, it reads the
+public owner list of the chosen item and each player's tradable inventory on
+`inventory.roblox.com`, or reuses the partners from your own log. Scenarios, the send
+log and the list of players already contacted stay on your PC (`storage.local`);
+**nothing is sent to RoNote or Neuronal**. You can pause or stop at any time.
 
 On `roblox.com/my/avatar`, the RoNote panel can also **change what your avatar
 wears** (`avatar.roblox.com`), only when you click: wear or remove an accessory,

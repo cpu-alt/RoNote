@@ -3,6 +3,11 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.5 : mass send en blocs, mise à jour en un clic
+
+- **Mass send, monté avec des blocs.** Nouvelle page (bouton d'envoi en haut du popup) : un scénario est une chaîne de blocs qu'on assemble comme dans n8n, en beaucoup plus simple. *Compte* → *Items donnés* (un lot fixe, ou une réserve où RoNote choisit la meilleure combinaison) → *Cibles* (propriétaires d'un item, liste de joueurs, partenaires récents) → *Méthode* (stratégie Standard, Projected mass, Flip, Upgrade, Downgrade ; base Value, RAP ou les deux) → *Items demandés* (le meilleur de son inventaire, ou l'item qu'il possède) → *Règles* (profit min et max, un minimum négatif = perte maximale ; demande minimale ; valeur par item ; exclusions) → *Rythme* (délai, nombre de trades, pas de relance avant N jours). La chaîne signale ce qui manque ou est mal placé, *Réordonner* la remet d'aplomb, trois modèles sont prêts. *Aperçu* monte les offres des premières cibles sans rien envoyer ; *Lancer* envoie un trade à la fois depuis ta session Roblox, avec un journal en direct, pause, reprise et arrêt. L'envoi se met en pause tout seul sur la vérification en deux étapes, ralentit 10 min sur une limite de Roblox et ne relance pas un joueur déjà contacté. Les scénarios sont gardés sur le PC.
+- **Mise à jour disponible.** Le popup annonce une nouvelle version : installée depuis un store, elle est téléchargée et attend que l'extension soit au repos ; *Installer maintenant* la lance tout de suite. Installée depuis le zip GitHub, un lien mène à la dernière release.
+
 ## v2.19.4 : envois plus directs
 
 - **Envoyer, contre-offrir, accepter : une requête de moins.** Quand Roblox refuse une écriture faite depuis le service worker (il lui manque l'en-tête signé du site) puis l'accepte depuis un onglet roblox.com, RoNote s'en souvient pour la session : les envois suivants passent tout de suite par l'onglet, sans la tentative vouée à l'échec. Sans onglet ouvert, rien ne change.
