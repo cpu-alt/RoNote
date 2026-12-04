@@ -1088,7 +1088,9 @@ délai du site. Un échec compte comme un envoi pour le délai : pas de relance 
 
 - **Rolimon's** : `POST https://api.rolimons.com/tradeads/v1/createad`, JSON `{ player_id, offer_item_ids,
   request_item_ids, request_tags }` (tags : any demand rares robux upgrade downgrade rap wishlist projecteds
-  adds), 4 + 4 au plus. Auth = cookie `_RoliVerification`, posé après la vérification du compte Roblox sur
+  adds), 4 + 4 au plus. **Robux** (2.19.2) : `offer_robux` en plus, seulement s'il vaut plus de 0, comme
+  `tradeadcatalog4.js` ; le site refuse plus de 50 % du RAP offert (`robuxFor` ramène le montant au plafond
+  quand le RAP de chaque item offert est connu). Le relais Neuronal ne l'envoie pas encore. Auth = cookie `_RoliVerification`, posé après la vérification du compte Roblox sur
   rolimons.com/tradeads (code dans la description du profil). Réponses : 201 publié, 400 délai pas écoulé,
   422 vérification invalide ou expirée, 429 trop de requêtes. Limites : 15 min, **55 annonces / 24 h**
   (comptées côté RoNote). Source : la crate Rust `roli` (non officielle), pas de doc Rolimon's. Pas de

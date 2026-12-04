@@ -145,7 +145,7 @@ function adPreview(cfg, inv, ro = false) {
     <small class="ta-why">${want > total ? t('Tu demandes {p} % de plus que ce que tu offres', { p: Math.round(100 * (want - total) / total) })
       : t('Tu offres {p} % de plus que ce que tu demandes', { p: Math.round(100 * (total - want) / want) })}</small>` : '';
   return `<div class="ta-trade">
-      <div class="ta-side"><div class="ta-side-h"><span>${t('Tu offres')}</span><small>${cfg.alea ? '4/4' : total ? money(total) : `${cfg.offer.length}/${MAX}`}</small></div><div class="ta-slots">${give}</div></div>
+      <div class="ta-side"><div class="ta-side-h"><span>${t('Tu offres')}</span><small>${cfg.alea ? '4/4' : total ? money(total) : `${cfg.offer.length}/${MAX}`}${cfg.robux > 0 ? ` + ${money(cfg.robux)} R$` : ''}</small></div><div class="ta-slots">${give}</div></div>
       <span class="ta-swap">${ic('swap')}</span>
       <div class="ta-side"><div class="ta-side-h"><span>${t('Tu demandes')}</span><small>${want ? fmtNum(want) : `${asks.length}/${MAX}`}</small></div><div class="ta-slots">${get}</div></div>
     </div>${bal}`;
@@ -355,6 +355,9 @@ function paint(root) {
         ${adPreview(cfg, all)}
         <button class="ta-link ta-edit" data-ta-edit aria-expanded="${editing}">${ic('chevron')}${t(editing ? 'Fermer l’éditeur' : 'Choisir les items, le message…')}</button>
         ${editing ? `<div class="ta-editor">${pickerHtml(cfg, all)}
+          <label class="ta-note"><span>${t('Robux offerts en plus')} <small>(Rolimon's)</small></span>
+            <input class="ta-q" type="number" min="0" step="1" inputmode="numeric" data-ta-robux value="${Number(cfg.robux) || ''}" placeholder="0">
+            <small>${t('50 % du RAP offert au plus : au-delà, RoNote envoie le maximum.')}</small></label>
           <label class="ta-note"><span>${t("Message de l'annonce")} <small>(RoUtility)</small></span>
             <input class="ta-q" type="text" maxlength="200" data-ta-note value="${escapeHtml(cfg.note || '')}" placeholder="${escapeHtml(t('Ex. : ouvert aux overpays, pas de lowball'))}"></label></div>` : ''}
       </section>
@@ -542,6 +545,7 @@ export function renderTradeAds(listEl, portfolioReport, hideAmounts = false) {
       else if ('taNoproj' in el.dataset) save(listEl, { noProjected: el.checked });
       else if ('taSort' in el.dataset) { invSort = SORTS[el.value] ? el.value : 'value'; paint(listEl); }
       else if ('taNote' in el.dataset) save(listEl, { note: el.value });
+      else if ('taRobux' in el.dataset) save(listEl, { robux: Number(el.value) || 0 });
       else if ('taReqalea' in el.dataset) save(listEl, { reqAlea: el.checked }).then(() => el.checked && drawNow(listEl));
       else if ('taOp' in el.dataset) save(listEl, { op: Number(el.value) }).then(() => res?.cfg?.reqAlea && drawNow(listEl));
       else if ('taFile' in el.dataset && el.files?.[0]) {

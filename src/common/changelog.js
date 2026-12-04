@@ -23,6 +23,14 @@ export function isNewer(a, b) {
 
 export const RELEASES = [
   {
+    version: '2.19.2',
+    title: item('Des Robux dans les trade ads', 'Robux in trade ads'),
+    items: [
+      item("Trade ads automatiques : tu peux offrir des Robux en plus des items (Rolimon's, 50 % du RAP offert au plus).",
+        "Automatic trade ads: you can offer Robux on top of your items (Rolimon's, at most 50% of the offered RAP).")
+    ]
+  },
+  {
     version: '2.19.1',
     title: item("L'envoi de trade remarche", 'Sending trades works again'),
     items: [

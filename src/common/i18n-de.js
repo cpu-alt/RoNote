@@ -1167,6 +1167,8 @@ export const DE = {
   "Tu demandes {p} % de plus que ce que tu offres": "Du verlangst {p} % mehr, als du bietest",
   "Tu offres {p} % de plus que ce que tu demandes": "Du bietest {p} % mehr, als du verlangst",
   "Message de l'annonce": "Anzeigentext",
+  "Robux offerts en plus": "Zusätzlich angebotene Robux",
+  "50 % du RAP offert au plus : au-delà, RoNote envoie le maximum.": "Höchstens 50 % des angebotenen RAP: darüber sendet RoNote das Maximum.",
   "Ex. : ouvert aux overpays, pas de lowball": "Z. B. offen für Overpays, keine Lowballs",
   "Configurations": "Konfigurationen",
   "Charger cette configuration": "Diese Konfiguration laden",

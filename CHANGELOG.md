@@ -3,6 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.2 : des Robux dans les trade ads automatiques
+
+- **Trade ads automatiques : offrir des Robux en plus des items.** Nouveau champ « Robux offerts en plus » dans l'éditeur de l'annonce (Trade ads › Choisir les items, le message…). Le montant part avec chaque annonce Rolimon's (`offer_robux`, le même champ que le site), et il est gardé dans les configurations enregistrées et exportées. Rolimon's refuse plus de 50 % du RAP offert : au-delà, RoNote envoie le maximum permis. RoUtility n'a pas de champ Robux : l'annonce y part sans. Le montant s'affiche à côté de la value offerte (masqué en mode anonyme).
+
 ## v2.19.1 : l'envoi de trade remarche après la mise à jour de Roblox
 
 - **Envoyer un trade, contre-offrir, accepter depuis RoNote** : Roblox a refait sa page de trade et signe désormais les écritures de ses API (en-tête `x-bound-auth-token`, lié au navigateur). Quand l'envoi passe par un onglet roblox.com, RoNote demande cette signature au site lui-même (sa propre fonction, dans la page) et joint le jeton CSRF de la page : la requête est la même que celle du bouton « Send » de Roblox. RoNote ne voit jamais la clé.

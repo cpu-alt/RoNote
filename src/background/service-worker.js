@@ -243,7 +243,7 @@ B.tabs?.onUpdated?.addListener((tabId, info) => { onTradeAdsTab(tabId, info).cat
 /** Ce que les tirages des trade ads lisent : l'inventaire du portefeuille et, pour la demande aléatoire, le catalogue en cache. */
 async function tradeAdsInputs({ pool = false } = {}) {
   const [state, report] = await Promise.all([getState(), getPortfolioReport()]);
-  const inventaire = (report?.items || []).map(i => ({ id: i.kind === 'bundle' ? i.faceAssetId : i.id, value: i.value, name: i.name, projected: i.projected })).filter(i => i.id > 0);
+  const inventaire = (report?.items || []).map(i => ({ id: i.kind === 'bundle' ? i.faceAssetId : i.id, value: i.value, rap: i.rap, name: i.name, projected: i.projected })).filter(i => i.id > 0);
   // id → exemplaires possédés : une annonce peut offrir le même item autant de fois qu'on l'a.
   const offerable = inventaire.length ? new Map() : null;
   for (const i of report?.items || []) {

@@ -1282,6 +1282,8 @@ const EN = {
   "Tu demandes {p} % de plus que ce que tu offres": "You ask {p}% more than you offer",
   "Tu offres {p} % de plus que ce que tu demandes": "You offer {p}% more than you ask",
   "Message de l'annonce": "Ad message",
+  'Robux offerts en plus': 'Robux offered on top',
+  '50 % du RAP offert au plus : au-delà, RoNote envoie le maximum.': 'At most 50% of the offered RAP: above that, RoNote sends the maximum.',
   "Ex. : ouvert aux overpays, pas de lowball": "E.g. open to overpays, no lowballs",
   "Configurations": "Configurations",
   "Charger cette configuration": "Load this configuration",

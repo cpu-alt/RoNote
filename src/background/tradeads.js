@@ -47,7 +47,10 @@ export const SITES = {
     async post(ad, me) {
       const res = await fetch('https://api.rolimons.com/tradeads/v1/createad', { signal: AbortSignal.timeout(15000),
         method: 'POST', credentials: 'include', headers: json,
-        body: JSON.stringify({ player_id: me, offer_item_ids: ad.offer, request_item_ids: ad.items, request_tags: ad.tags })
+        body: JSON.stringify({ player_id: me, offer_item_ids: ad.offer, request_item_ids: ad.items, request_tags: ad.tags,
+          // 4 déc. (MYd) : des Robux en plus des items, comme le champ « Robux » de rolimons.com/tradeadcreate
+          // (le site n'envoie `offer_robux` que s'il vaut plus de 0).
+          ...(ad.robux > 0 ? { offer_robux: ad.robux } : {}) })
       });
       return outcome(res.status, { 201: 'ok', 400: 'cooldown', 422: 'login', 429: 'limit' });
     }
@@ -169,6 +172,7 @@ export const DEFAULTS = {
   noEggs: true, minValue: 0,          // filtres du choix des items (popup) : sans les œufs, sans les petits items
   noProjected: true, exclude: [],     // projected cachés ; items que l'utilisateur ne veut jamais offrir
   note: '',                           // texte de l'annonce (RoUtility ; Rolimon's n'en a pas)
+  robux: 0,                           // Robux offerts en plus des items (Rolimon's seulement ; 50 % du RAP offert au plus)
   saved: [],                          // configurations enregistrées : [{ name, ad }]
   sites: { rolimons: true, routility: false },
   last: {}, sent: {}, status: {}, log: [],
@@ -176,8 +180,22 @@ export const DEFAULTS = {
 };
 
 const NOTE_MAX = 200, SAVED_MAX = 12, EXCLUDE_MAX = 1000;
+export const ROBUX_MAX = 10_000_000;
+
+/**
+ * Les Robux qui partent vraiment : Rolimon's refuse plus de la moitié du RAP offert (« Offered Robux exceeds
+ * 50% of offered RAP », tradeadcatalog4.js, relevé le 4 déc.). Avec le RAP de chaque item offert connu, le
+ * montant est ramené à ce plafond ; sans lui, il part tel quel (Rolimon's tranchera).
+ */
+export function robuxFor(robux, offer, inventaire) {
+  const want = Math.max(0, Math.floor(Number(robux) || 0));
+  if (!want || !offer?.length) return 0;
+  const rap = new Map((inventaire || []).map(i => [i.id, Number(i.rap) || 0]));
+  if (!offer.every(id => rap.get(id) > 0)) return want;
+  return Math.min(want, Math.floor(offer.reduce((x, id) => x + rap.get(id), 0) / 2));
+}
 /** Ce qu'une configuration exportée ou enregistrée contient (jamais l'interrupteur ni le journal). */
-export const AD_KEYS = ['offer', 'alea', 'reqAlea', 'op', 'items', 'tags', 'interval', 'noEggs', 'minValue', 'noProjected', 'exclude', 'note', 'sites'];
+export const AD_KEYS = ['offer', 'alea', 'reqAlea', 'op', 'items', 'tags', 'interval', 'noEggs', 'minValue', 'noProjected', 'exclude', 'note', 'robux', 'sites'];
 export const pickAd = (cfg) => Object.fromEntries(AD_KEYS.map(k => [k, cfg[k]]));
 const many = (v) => (Array.isArray(v) ? v : []).map(Number).filter(n => Number.isInteger(n) && n > 0);
 const ids = (v) => [...new Set(many(v))];
@@ -205,6 +223,7 @@ export function sanitize(patch, cur = DEFAULTS) {
   if ('op' in patch) out.op = OP_VALUES.includes(Number(patch.op)) ? Number(patch.op) : 10;
   if ('noProjected' in patch) out.noProjected = !!patch.noProjected;
   if ('note' in patch) out.note = String(patch.note || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, NOTE_MAX);
+  if ('robux' in patch) out.robux = Math.min(ROBUX_MAX, Math.max(0, Math.floor(Number(patch.robux) || 0)));
   if ('exclude' in patch) out.exclude = ids(patch.exclude).slice(0, EXCLUDE_MAX);
   if ('offer' in patch) { out.offer = many(patch.offer).slice(0, MAX_SIDE); out.alea = !!patch.alea; }   // toucher aux items à la main éteint l'aléatoire
   out.offer = out.offer.filter(id => !out.exclude.includes(id));   // un item exclu n'est jamais offert
@@ -339,7 +358,7 @@ export async function runTradeAds({ me, offerable = null, inventaire = null, dem
   applyDraws(cfg, { inventaire, demandables, rnd });
   const offer = ownedOnly(cfg.offer, offerable);
   if (!offer.length || !(cfg.items.length + cfg.tags.length)) return { skipped: 'empty' };
-  const ad = { offer, items: cfg.items, tags: cfg.tags, note: cfg.note };
+  const ad = { offer, items: cfg.items, tags: cfg.tags, note: cfg.note, robux: robuxFor(cfg.robux, offer, inventaire) };
   const results = {};
   for (const [k, site] of due) {
     const day = (cfg.sent[k] || []).filter(at => now - at < 24 * 60 * MIN);

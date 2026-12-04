@@ -340,5 +340,23 @@ console.log('\nModèles d\'annonce');
   const sv = ta.sanitize({ saved: [{ name: 'A', ad: { offer: [1, 'x'], tags: ['hack', 'rap'], on: true } }, null, { name: 'sans ad' }] });
   check('configs enregistrées nettoyées', sv.saved.length === 1 && JSON.stringify(sv.saved[0].ad.offer) === '[1]' && JSON.stringify(sv.saved[0].ad.tags) === '["rap"]' && !('on' in sv.saved[0].ad));
 }
+console.log('\nRobux offerts en plus des items (Rolimon\'s, 4 déc.)');
+{
+  reset();
+  check('réglage nettoyé : négatif → 0, décimal → entier', ta.sanitize({ robux: -5 }).robux === 0 && ta.sanitize({ robux: 1234.9 }).robux === 1234);
+  check('le plafond de Rolimon\'s : la moitié du RAP offert', ta.robuxFor(9000, [1, 2], [{ id: 1, rap: 6000 }, { id: 2, rap: 4000 }]) === 5000);
+  check('sous le plafond, le montant choisi', ta.robuxFor(3000, [1, 2], [{ id: 1, rap: 6000 }, { id: 2, rap: 4000 }]) === 3000);
+  check('RAP inconnu : le montant part tel quel', ta.robuxFor(3000, [1, 9], [{ id: 1, rap: 6000 }]) === 3000);
+  await ta.saveTradeAds({ on: true, interval: 15, offer: [111, 222], items: [333], tags: [], robux: 2500, sites: { rolimons: true, routility: true } });
+  routes[ROLI] = [201, {}];
+  routes[RU] = [201, { id: 'a1' }];
+  await ta.runTradeAds({ me: 42, now: 1e12, inventaire: [{ id: 111, rap: 3000, value: 3000 }, { id: 222, rap: 1000, value: 1000 }] });
+  const roli = calls.find(c => c.url === ROLI);
+  const ru = calls.find(c => c.url === RU && c.method === 'POST');
+  check('Rolimon\'s reçoit offer_robux, ramené à 50 % du RAP offert', roli?.body?.offer_robux === 2000 && roli.body.offer_item_ids.length === 2);
+  check('RoUtility ne reçoit pas de Robux (le site n\'a pas ce champ)', ru && !JSON.stringify(ru.body).includes('robux'));
+  check('les Robux font partie d\'une configuration exportée', ta.pickAd(await ta.getConfig()).robux === 2500);
+}
+
 console.log(`\n${passed} réussis, ${failed} échoué(s)`);
 if (failed) process.exit(1);
