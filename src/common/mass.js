@@ -1,17 +1,28 @@
 /**
  * ==========================================================================
- *  MASS SEND : UN ENVOI EN SÉRIE MONTÉ AVEC DES BLOCS (4 déc.)
+ *  MASS SEND : UN ENVOI EN SÉRIE MONTÉ AVEC DES BLOCS RELIÉS (4 déc.)
  * --------------------------------------------------------------------------
- *  « Comme n8n, en beaucoup moins complexe » : un scénario est une CHAÎNE de
- *  blocs, du haut vers le bas, que le joueur assemble lui-même. Chaque bloc a
- *  une étape (Compte → Je donne → Cibles → Méthode → Je demande → Règles →
- *  Envoi) : la chaîne se lit comme une phrase, et un bloc mal placé est
- *  signalé avec la raison (« Je demande doit venir après Cibles »).
+ *  « Comme n8n, en beaucoup moins complexe » : un scénario est un GRAPHE.
+ *  Les blocs sont posés librement sur une toile et le joueur tire lui-même
+ *  les liaisons, de la sortie d'un bloc (à droite) à l'entrée d'un autre
+ *  (à gauche). Le chemin se lit comme une phrase :
+ *
+ *    [Sources] ──► Compte ──► Je donne ──► Méthode ──► Je demande ──► Règles ──► Envoi
+ *
+ *  - Les SOURCES (liste définie, derniers owners Rolimon's, Profile
+ *    discovery, propriétaires Roblox, partenaires) n'ont qu'une sortie :
+ *    autant qu'on veut, chacune reliée à la chaîne (en général au Compte).
+ *  - Les autres blocs ont une entrée et une sortie (Rythme : entrée seule),
+ *    et forment UNE chaîne qui part du Compte : une sortie mène à un seul
+ *    bloc, pas de branche.
+ *  - Seuls les blocs reliés comptent. Un bloc posé mais pas relié est
+ *    signalé et ignoré ; une liaison à contresens des étapes est refusée.
  *
  *  Ce fichier est PUR (pas de réseau, pas de stockage) : la liste des blocs,
- *  la vérification d'un scénario, sa compilation en réglages, et le calcul de
- *  l'offre faite à UN joueur à partir des deux inventaires déjà évalués.
- *  L'envoi, le rythme et le journal vivent dans background/mass.js.
+ *  le graphe (liaisons, chaîne, rangement), la vérification d'un scénario,
+ *  sa compilation en réglages, et le calcul de l'offre faite à UN joueur à
+ *  partir des deux inventaires déjà évalués. L'envoi, le rythme et le
+ *  journal vivent dans background/mass.js ; la toile dans mass/mass.js.
  *
  *  LE CALCUL D'UNE OFFRE
  *    marge = (ce que je reçois − ce que je donne) / ce que je donne, en %.
@@ -29,42 +40,60 @@ export const MAX_SIDE = 4;          // Roblox : 4 items par côté
 export const POOL_CAP = 12;         // candidats gardés par côté
 export const MIN_DELAY = 30;        // secondes entre deux envois (plancher des alarmes de Chrome)
 export const MAX_TRADES = 200;      // par lancement
+export const SOURCE_CAP = 500;      // joueurs tirés d'une source, au plus
 const AIM = 0.25;                   // où viser dans la fourchette de profit
 const SCAN = 60;                    // combinaisons regardées par fenêtre
 
-/** Les étapes, dans l'ordre de lecture de la chaîne. */
-export const STAGES = ['Compte', 'Je donne', 'Cibles', 'Méthode', 'Je demande', 'Règles', 'Envoi'];
+/** La toile : largeur d'un bloc, hauteur de ses ports, écart du rangement. */
+export const NODE_W = 214;
+export const PORT_Y = 27;
+const GAP_X = 254, GAP_Y = 118;
+
+/** Les étapes, dans l'ordre de lecture du chemin. */
+export const STAGES = ['Source', 'Compte', 'Je donne', 'Méthode', 'Je demande', 'Règles', 'Envoi'];
+
+/** Les paliers de Profile discovery (du moins au plus actif) et les seuils d'inventaire proposés. */
+export const TIERS = ['ghost', 'rookie', 'novice', 'beginner', 'casual', 'regular', 'active', 'experienced', 'veteran', 'expert'];
+export const DISCOVERY_KINDS = { both: 'Les deux', classic: 'Classique', neuronal: 'Neuronal' };
+export const MIN_VALUES = [0, 10e3, 50e3, 100e3, 500e3, 1e6];
 
 /**
  * Le catalogue des blocs. `single` : un seul par scénario ; `required` : le
- * scénario ne tourne pas sans lui. `defaults` : ce que contient un bloc neuf.
+ * scénario ne tourne pas sans lui ; `target` : une source de cibles.
+ * `defaults` : ce que contient un bloc neuf.
  */
 export const BLOCKS = {
-  account:  { stage: 0, icon: 'user',    title: 'Compte',             required: true,  single: true,
-    hint: 'Le compte Roblox connecté : ses items échangeables servent de réserve.', defaults: {} },
-  give:     { stage: 1, icon: 'box',     title: 'Items donnés',       required: true,  single: true,
-    hint: 'Ce que tu offres : un lot fixe, ou une réserve où RoNote choisit au mieux.', defaults: { mode: 'pool', items: [], max: 2 } },
-  owners:   { stage: 2, icon: 'radar',   title: "Propriétaires d'un item", required: false, single: false, target: true,
-    hint: "Chaque joueur qui possède cet item (inventaire public) : la cible classique d'un mass send.", defaults: { items: [] } },
-  list:     { stage: 2, icon: 'list',    title: 'Liste de joueurs',   required: false, single: false, target: true,
+  list:      { stage: 0, icon: 'list',    title: 'Liste définie',       target: true,
     hint: 'Des pseudos ou des identifiants Roblox, collés à la main.', defaults: { users: [] } },
-  partners: { stage: 2, icon: 'swap',    title: 'Partenaires récents', required: false, single: false, target: true,
+  rolimons:  { stage: 0, icon: 'clock',   title: 'Derniers owners actifs (Rolimons)', target: true,
+    hint: "Les propriétaires de cet item vus en ligne le plus récemment, d'après le registre des copies de Rolimon's.",
+    defaults: { items: [], days: 3, held: 0, max: 100 } },
+  discovery: { stage: 0, icon: 'radar',   title: 'Profile discovery',   target: true,
+    hint: 'Les profils que Neuronal a repérés, filtrés par palier (rookie, ghost…), valeur minimale et comptes de stockage.',
+    defaults: { kind: 'both', tiers: [], min: 0, noStorage: true, max: 100 } },
+  owners:    { stage: 0, icon: 'box',     title: "Propriétaires d'un item", target: true,
+    hint: "Chaque joueur qui possède cet item (inventaire public, liste de Roblox).", defaults: { items: [] } },
+  partners:  { stage: 0, icon: 'swap',    title: 'Partenaires récents', target: true,
     hint: "Les joueurs avec qui tu as tradé ces derniers jours (ton journal, aucune requête).", defaults: { days: 30 } },
-  strategy: { stage: 3, icon: 'sparkle', title: 'Stratégie',          required: false, single: true,
+  account:   { stage: 1, icon: 'user',    title: 'Compte',              required: true,  single: true,
+    hint: 'Le compte Roblox connecté : ses items échangeables servent de réserve.', defaults: {} },
+  give:      { stage: 2, icon: 'send',    title: 'Items donnés',        required: true,  single: true,
+    hint: 'Ce que tu offres : un lot fixe, ou une réserve où RoNote choisit au mieux.', defaults: { mode: 'pool', items: [], max: 2 } },
+  strategy:  { stage: 3, icon: 'sparkle', title: 'Stratégie',           single: true,
     hint: 'Comment monter chaque offre.', defaults: { kind: 'standard' } },
-  basis:    { stage: 3, icon: 'scale',   title: 'Base de calcul',     required: false, single: true,
+  basis:     { stage: 3, icon: 'scale',   title: 'Base de calcul',      single: true,
     hint: 'Le chiffre qui compare les deux côtés : value, RAP, ou les deux à la fois.', defaults: { kind: 'value' } },
-  request:  { stage: 4, icon: 'inbox',   title: 'Items demandés',     required: true,  single: true,
+  request:   { stage: 4, icon: 'inbox',   title: 'Items demandés',      required: true,  single: true,
     hint: "Ce que tu demandes à chaque joueur.", defaults: { mode: 'best', max: 2 } },
-  margin:   { stage: 5, icon: 'percent', title: 'Profit',             required: false, single: true,
+  margin:    { stage: 5, icon: 'percent', title: 'Profit',              single: true,
     hint: 'La fourchette de profit acceptée. Un minimum négatif = une perte maximale.', defaults: { min: 5, max: 30, theirMin: 0 } },
-  demand:   { stage: 5, icon: 'flame',   title: 'Demande minimale',   required: false, single: true,
+  demand:    { stage: 5, icon: 'flame',   title: 'Demande minimale',    single: true,
     hint: "N'accepte que les items demandés au moins à ce niveau (Rolimon's).", defaults: { min: 2 } },
-  range:    { stage: 5, icon: 'filter',  title: 'Valeur par item',    required: false, single: true,
+  range:     { stage: 5, icon: 'filter',  title: 'Valeur par item',     single: true,
     hint: 'Ignore les items demandés hors de cette fourchette.', defaults: { min: 0, max: 0 } },
-  exclude:  { stage: 5, icon: 'ban',     title: 'Exclusions',         required: false, single: true,
+  exclude:   { stage: 5, icon: 'ban',     title: 'Exclusions',          single: true,
     hint: 'Ce que tu ne veux jamais recevoir.', defaults: { projected: true, rare: false, falling: false } },
-  pace:     { stage: 6, icon: 'clock',   title: 'Rythme',             required: false, single: true,
+  pace:      { stage: 6, icon: 'clock',   title: 'Rythme',              single: true,
     hint: 'Le temps entre deux envois, le nombre de trades, et qui ne pas relancer.', defaults: { delay: 60, maxTrades: 25, skipDays: 7 } }
 };
 
@@ -80,33 +109,159 @@ export const DEMANDS = ['Terrible', 'Faible', 'Normale', 'Bonne', 'Élevée', 'T
 
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 const clampInt = (v, lo, hi, d) => Math.min(hi, Math.max(lo, Math.round(num(v, d))));
+const stageOf = (b) => BLOCKS[b?.type]?.stage ?? 99;
+export const isSource = (b) => !!BLOCKS[b?.type]?.target;
 
-/** Un bloc neuf, avec un identifiant propre au scénario. */
-export function newBlock(type, id = null) {
+/** Les ports d'un type de bloc : une source n'a pas d'entrée, le Rythme pas de sortie. */
+export const portsOf = (type) => ({ in: !!BLOCKS[type] && !BLOCKS[type].target, out: !!BLOCKS[type] && type !== 'pace' });
+
+/** Un bloc neuf, avec un identifiant propre au scénario et sa place sur la toile. */
+export function newBlock(type, at = null, id = null) {
   const def = BLOCKS[type];
   if (!def) throw new Error(`bloc inconnu : ${type}`);
-  return { id: id || `b${Math.random().toString(36).slice(2, 9)}`, type, ...structuredClone(def.defaults) };
+  return { id: id || `b${Math.random().toString(36).slice(2, 9)}`, type, x: num(at?.x), y: num(at?.y), ...structuredClone(def.defaults) };
 }
 
-/** Le scénario de départ : les blocs obligatoires, déjà dans le bon ordre. */
+/* -------------------------------- le graphe -------------------------------- */
+
+const byId = (flow) => new Map((flow.blocks || []).map(b => [b.id, b]));
+const linksOf = (flow) => (Array.isArray(flow?.links) ? flow.links : []);
+
+/**
+ * La chaîne : du Compte, en suivant les sorties. Une boucle (impossible
+ * depuis la toile, mais un scénario abîmé) s'arrête au bloc déjà vu.
+ */
+export function chainOf(flow) {
+  const map = byId(flow);
+  const start = (flow.blocks || []).find(b => b.type === 'account');
+  const out = [];
+  const seen = new Set();
+  for (let b = start; b && !seen.has(b.id); b = map.get(linksOf(flow).find(l => l.from === b.id)?.to)) {
+    seen.add(b.id);
+    out.push(b);
+  }
+  return out;
+}
+
+/** Les blocs qui comptent : la chaîne, et les sources reliées à l'un de ses blocs. */
+export function activeBlocks(flow) {
+  const chain = chainOf(flow);
+  const onChain = new Set(chain.map(b => b.id));
+  const sources = (flow.blocks || []).filter(b => isSource(b) && linksOf(flow).some(l => l.from === b.id && onChain.has(l.to)));
+  return [...sources, ...chain];
+}
+
+/**
+ * Peut-on tirer une liaison de `from` à `to` ? null si oui, sinon la raison
+ * (texte à traduire, et ses variables). La toile refuse la liaison et
+ * l'affiche ; `connect` ne l'applique jamais.
+ */
+export function linkProblem(flow, from, to) {
+  const map = byId(flow);
+  const a = map.get(from), b = map.get(to);
+  if (!a || !b || a.id === b.id) return { msg: 'Liaison impossible' };
+  if (!portsOf(a.type).out) return { msg: '« {name} » termine la chaîne : il n’a pas de sortie', vars: { name: BLOCKS[a.type].title } };
+  if (!portsOf(b.type).in) return { msg: 'Une source ne reçoit rien : relie-la vers la chaîne', vars: {} };
+  if (stageOf(a) > stageOf(b)) {
+    return { msg: '« {name} » doit venir avant « {prev} »', vars: { name: BLOCKS[b.type].title, prev: BLOCKS[a.type].title } };
+  }
+  // Une boucle : `to` mène déjà à `from`.
+  const seen = new Set();
+  for (let x = to; x && !seen.has(x); x = linksOf(flow).find(l => l.from === x)?.to) {
+    if (x === from) return { msg: 'Cette liaison ferait une boucle' };
+    seen.add(x);
+  }
+  return null;
+}
+
+/**
+ * Relie deux blocs. Une sortie ne mène qu'à un bloc : l'ancienne liaison de
+ * `from` est remplacée. Une entrée accepte toutes les sources, mais un seul
+ * bloc de la chaîne : l'ancienne liaison non-source vers `to` est remplacée.
+ */
+export function connect(flow, from, to) {
+  if (linkProblem(flow, from, to)) return flow;
+  const map = byId(flow);
+  const fromSource = isSource(map.get(from));
+  const links = linksOf(flow).filter(l => l.from !== from && (fromSource || l.to !== to || isSource(map.get(l.from))));
+  return { ...flow, links: [...links, { from, to }] };
+}
+
+export const disconnect = (flow, from, to) => ({ ...flow, links: linksOf(flow).filter(l => !(l.from === from && l.to === to)) });
+
+/** Retire un bloc et ses liaisons ; le bloc d'avant est relié au suivant (on ne casse pas la chaîne). */
+export function removeBlock(flow, id) {
+  const links = linksOf(flow);
+  const before = links.find(l => l.to === id && !isSource(byId(flow).get(l.from)));
+  const after = links.find(l => l.from === id);
+  let next = { ...flow, blocks: (flow.blocks || []).filter(b => b.id !== id), links: links.filter(l => l.from !== id && l.to !== id) };
+  if (before && after) next = connect(next, before.from, after.to);
+  return next;
+}
+
+/**
+ * Range la toile : les sources en colonne à gauche, la chaîne en ligne,
+ * les blocs non reliés en dessous. Ne touche pas aux liaisons.
+ */
+export function tidy(flow) {
+  const chain = chainOf(flow);
+  const onChain = new Set(chain.map(b => b.id));
+  const sources = (flow.blocks || []).filter(isSource);
+  const loose = (flow.blocks || []).filter(b => !onChain.has(b.id) && !isSource(b));
+  const pos = new Map();
+  const top = 60;
+  const srcH = Math.max(0, sources.length - 1) * GAP_Y;
+  sources.forEach((b, i) => pos.set(b.id, { x: 40, y: top + i * GAP_Y }));
+  const rowY = top + Math.round(srcH / 2);
+  chain.forEach((b, i) => pos.set(b.id, { x: 40 + GAP_X * (i + 1), y: rowY }));
+  const lowY = top + Math.max(srcH, 0) + GAP_Y * 1.5;
+  loose.forEach((b, i) => pos.set(b.id, { x: 40 + GAP_X * (i + 1), y: lowY }));
+  return { ...flow, blocks: (flow.blocks || []).map(b => ({ ...b, ...(pos.get(b.id) || {}) })) };
+}
+
+/**
+ * Un scénario d'avant la toile (une liste ordonnée, sans liaisons) devient un
+ * graphe : les blocs de chaîne reliés dans l'ordre des étapes, chaque source
+ * reliée au Compte, puis rangé. Un scénario qui a déjà ses liaisons ne bouge pas.
+ */
+export function ensureGraph(flow) {
+  if (Array.isArray(flow?.links)) return flow;
+  const blocks = (flow?.blocks || []).filter(b => BLOCKS[b?.type]);
+  const chain = blocks.filter(b => !isSource(b)).map((b, i) => [b, i])
+    .sort((a, b) => stageOf(a[0]) - stageOf(b[0]) || a[1] - b[1]).map(x => x[0]);
+  const links = [];
+  const seenSingle = new Set();
+  const kept = chain.filter(b => {
+    if (!BLOCKS[b.type].single) return true;
+    if (seenSingle.has(b.type)) return false;
+    seenSingle.add(b.type);
+    return true;
+  });
+  for (let i = 1; i < kept.length; i++) links.push({ from: kept[i - 1].id, to: kept[i].id });
+  const head = kept.find(b => b.type === 'account') || kept[0];
+  if (head) for (const s of blocks.filter(isSource)) links.push({ from: s.id, to: head.id });
+  return tidy({ ...flow, blocks, links });
+}
+
+/** Le scénario de départ : une source, la chaîne obligatoire et les réglages courants, déjà reliés. */
 export function starterFlow(name = 'Mon mass send') {
-  return { id: `f${Date.now().toString(36)}`, name, blocks: ['account', 'give', 'owners', 'request', 'margin', 'pace'].map(t => newBlock(t)) };
+  return ensureGraph({ id: `f${Date.now().toString(36)}`, name, blocks: ['list', 'account', 'give', 'request', 'margin', 'pace'].map(t => newBlock(t)) });
 }
 
-/** Modèles prêts à l'emploi : le même assemblage, déjà réglé. */
+/** Modèles prêts à l'emploi : le même assemblage, déjà réglé et relié. */
 export const TEMPLATES = {
   owners: {
-    name: 'Propriétaires d’un item', hint: "Tu choisis l'item que tu veux, RoNote l'envoie à chacun de ses propriétaires.",
-    blocks: [['account'], ['give'], ['owners'], ['basis', { kind: 'value' }], ['request', { mode: 'owned', max: 1 }], ['margin', { min: 0, max: 20 }], ['pace']]
+    name: 'Derniers owners d’un item', hint: "Tu choisis l'item que tu veux : RoNote l'envoie à ceux qui l'ont reçu récemment.",
+    blocks: [['rolimons'], ['account'], ['give'], ['basis', { kind: 'value' }], ['request', { mode: 'owned', max: 1 }], ['margin', { min: 0, max: 20 }], ['pace']]
   },
   projected: {
     name: 'Projected mass', hint: 'Tes projecteds partent contre de vrais items : le joueur voit un gain au RAP.',
-    blocks: [['account'], ['give', { mode: 'pool', max: 2 }], ['partners'], ['strategy', { kind: 'projected' }], ['request', { mode: 'best', max: 2 }],
-      ['margin', { min: 5, max: 40, theirMin: 0 }], ['exclude', { projected: true, rare: true, falling: false }], ['pace']]
+    blocks: [['discovery', { tiers: ['regular', 'active', 'experienced'], min: 50e3 }], ['account'], ['give', { mode: 'pool', max: 2 }], ['strategy', { kind: 'projected' }],
+      ['request', { mode: 'best', max: 2 }], ['margin', { min: 5, max: 40, theirMin: 0 }], ['exclude', { projected: true, rare: true, falling: false }], ['pace']]
   },
   flip: {
     name: 'Flip', hint: 'Des items qui se revendent bien, pris avec un petit profit.',
-    blocks: [['account'], ['give', { mode: 'pool', max: 2 }], ['owners'], ['strategy', { kind: 'flip' }], ['basis', { kind: 'both' }],
+    blocks: [['discovery', { min: 100e3 }], ['partners'], ['account'], ['give', { mode: 'pool', max: 2 }], ['strategy', { kind: 'flip' }], ['basis', { kind: 'both' }],
       ['request', { mode: 'best', max: 2 }], ['margin', { min: 3, max: 15 }], ['demand', { min: 3 }], ['pace']]
   }
 };
@@ -114,7 +269,7 @@ export const TEMPLATES = {
 export function fromTemplate(key) {
   const tpl = TEMPLATES[key];
   if (!tpl) return starterFlow();
-  return { id: `f${Date.now().toString(36)}`, name: tpl.name, blocks: tpl.blocks.map(([type, over]) => ({ ...newBlock(type), ...(over || {}) })) };
+  return ensureGraph({ id: `f${Date.now().toString(36)}`, name: tpl.name, blocks: tpl.blocks.map(([type, over]) => ({ ...newBlock(type), ...structuredClone(over || {}) })) });
 }
 
 /**
@@ -123,27 +278,39 @@ export function fromTemplate(key) {
  * lancement, « warn » prévient seulement.
  */
 export function validateFlow(flow) {
-  const blocks = Array.isArray(flow?.blocks) ? flow.blocks : [];
+  const all = Array.isArray(flow?.blocks) ? flow.blocks : [];
   const out = [];
   const err = (block, msg, vars) => out.push({ level: 'error', block, msg, vars });
   const warn = (block, msg, vars) => out.push({ level: 'warn', block, msg, vars });
-  const seen = {};
-  let stageMax = -1, stageOwner = null;
-  for (const b of blocks) {
+  const count = {};
+  for (const b of all) {
     const def = BLOCKS[b?.type];
     if (!def) { err(b?.id ?? null, 'Bloc inconnu'); continue; }
-    if (def.single && seen[b.type]) err(b.id, 'Un seul bloc « {name} » par scénario', { name: def.title });
-    seen[b.type] = (seen[b.type] || 0) + 1;
-    if (def.stage < stageMax) err(b.id, '« {name} » doit venir avant « {prev} »', { name: def.title, prev: BLOCKS[stageOwner].title });
-    if (def.stage >= stageMax) { stageMax = def.stage; stageOwner = b.type; }
+    if (def.single && count[b.type]) err(b.id, 'Un seul bloc « {name} » par scénario', { name: def.title });
+    count[b.type] = (count[b.type] || 0) + 1;
   }
+  const chain = chainOf(flow);
+  for (let i = 1; i < chain.length; i++) {
+    if (stageOf(chain[i]) < stageOf(chain[i - 1])) {
+      err(chain[i].id, '« {name} » doit venir avant « {prev} »', { name: BLOCKS[chain[i].type].title, prev: BLOCKS[chain[i - 1].type].title });
+    }
+  }
+  const active = activeBlocks(flow);
+  const live = new Set(active.map(b => b.id));
   for (const [type, def] of Object.entries(BLOCKS)) {
-    if (def.required && !seen[type]) err(null, 'Il manque le bloc « {name} »', { name: def.title });
+    if (!def.required || active.some(b => b.type === type)) continue;
+    const loose = all.find(b => b.type === type);
+    if (loose) err(loose.id, '« {name} » n’est pas relié à la chaîne du Compte', { name: def.title });
+    else err(null, 'Il manque le bloc « {name} »', { name: def.title });
   }
-  const targets = blocks.filter(b => BLOCKS[b?.type]?.target);
-  if (!targets.length) err(null, 'Ajoute au moins une source de cibles (propriétaires, liste ou partenaires)');
+  for (const b of all) {
+    if (!BLOCKS[b?.type] || live.has(b.id) || BLOCKS[b.type].required) continue;
+    warn(b.id, isSource(b) ? 'Source non reliée : relie sa sortie à la chaîne' : 'Bloc non relié : il sera ignoré');
+  }
+  const targets = active.filter(isSource);
+  if (!targets.length) err(null, 'Relie au moins une source de cibles à la chaîne');
 
-  const get = (type) => blocks.find(b => b?.type === type);
+  const get = (type) => active.find(b => b?.type === type);
   const give = get('give'), request = get('request'), strategy = get('strategy'), margin = get('margin');
   const kind = strategy?.kind || 'standard';
   if (give) {
@@ -159,14 +326,17 @@ export function validateFlow(flow) {
     if (kind === 'downgrade' && give.mode === 'fixed' && n !== 1) err(give.id, 'Un downgrade donne un seul item');
   }
   if (request) {
-    if (request.mode === 'owned' && !blocks.some(b => b?.type === 'owners')) {
-      err(request.id, "« L'item qu'il possède » a besoin d'un bloc « Propriétaires d'un item » avant lui");
+    if (request.mode === 'owned' && !targets.some(b => b.type === 'owners' || b.type === 'rolimons')) {
+      err(request.id, "« L'item qu'il possède » a besoin d'une source par item (Rolimons ou Roblox)");
     }
     if (kind === 'downgrade' && num(request.max, 1) < 2) err(request.id, 'Un downgrade demande au moins 2 items');
   }
   for (const b of targets) {
-    if (b.type === 'owners' && !(b.items || []).length) err(b.id, 'Choisis au moins un item');
+    if ((b.type === 'owners' || b.type === 'rolimons') && !(b.items || []).length) err(b.id, 'Choisis au moins un item');
     if (b.type === 'list' && !(b.users || []).length) err(b.id, 'Ajoute au moins un joueur');
+    if (b.type === 'discovery' && b.kind === 'classic' && (b.tiers || []).length && (b.tiers || []).every(x => x === 'ghost')) {
+      err(b.id, 'Le palier ghost n’existe que dans la liste Neuronal');
+    }
   }
   if (margin && num(margin.min) > num(margin.max)) err(margin.id, 'Le profit minimum dépasse le maximum');
   if (margin && num(margin.min) <= -90) err(margin.id, 'Une perte de 90 % ou plus ne se règle pas ici');
@@ -177,16 +347,28 @@ export function validateFlow(flow) {
 
 export const isRunnable = (flow) => !validateFlow(flow).some(p => p.level === 'error');
 
-/** Remet les blocs dans l'ordre des étapes, sans changer l'ordre à l'intérieur d'une étape. */
-export function autoArrange(flow) {
-  const blocks = (flow.blocks || []).map((b, i) => [b, i]);
-  blocks.sort((a, b) => (BLOCKS[a[0].type]?.stage ?? 99) - (BLOCKS[b[0].type]?.stage ?? 99) || a[1] - b[1]);
-  return { ...flow, blocks: blocks.map(x => x[0]) };
+const itemsOf = (b) => (b.items || []).map(i => ({ id: Number(i.id), name: String(i.name || '') })).filter(i => i.id > 0);
+
+/** Une source, telle que l'envoi la lit. */
+function compileSource(b) {
+  switch (b.type) {
+    case 'owners': return { source: 'owners', items: itemsOf(b) };
+    case 'rolimons': return {
+      source: 'rolimons', items: itemsOf(b), days: clampInt(b.days, 1, 365, 3), held: clampInt(b.held, 0, 3650, 0), max: clampInt(b.max, 1, SOURCE_CAP, 100)
+    };
+    case 'list': return { source: 'list', users: (b.users || []).map(u => ({ id: Number(u.id), name: String(u.name || '') })).filter(u => u.id > 0) };
+    case 'discovery': return {
+      source: 'discovery', kind: DISCOVERY_KINDS[b.kind] ? b.kind : 'both',
+      tiers: (b.tiers || []).filter(x => TIERS.includes(x)), min: Math.max(0, num(b.min)), noStorage: b.noStorage !== false,
+      max: clampInt(b.max, 1, SOURCE_CAP, 100)
+    };
+    default: return { source: 'partners', days: clampInt(b.days, 1, 365, 30) };
+  }
 }
 
-/** Les réglages d'un scénario valide : ce que le moteur et l'envoi lisent. */
+/** Les réglages d'un scénario valide : ce que le moteur et l'envoi lisent (les seuls blocs reliés). */
 export function compileFlow(flow) {
-  const blocks = flow.blocks || [];
+  const blocks = activeBlocks(flow);
   const get = (type) => blocks.find(b => b.type === type);
   const give = get('give') || BLOCKS.give.defaults;
   const request = get('request') || BLOCKS.request.defaults;
@@ -201,10 +383,7 @@ export function compileFlow(flow) {
       items: (give.items || []).map(i => String(i.uaid)).filter(Boolean),
       max: clampInt(give.max, 1, MAX_SIDE, 2)
     },
-    targets: blocks.filter(b => BLOCKS[b.type]?.target).map(b => (
-      b.type === 'owners' ? { source: 'owners', items: (b.items || []).map(i => ({ id: Number(i.id), name: String(i.name || '') })).filter(i => i.id > 0) }
-        : b.type === 'list' ? { source: 'list', users: (b.users || []).map(u => ({ id: Number(u.id), name: String(u.name || '') })).filter(u => u.id > 0) }
-          : { source: 'partners', days: clampInt(b.days, 1, 365, 30) })),
+    targets: blocks.filter(isSource).map(compileSource),
     strategy: STRATEGIES[get('strategy')?.kind] ? get('strategy').kind : 'standard',
     basis: BASES[get('basis')?.kind] ? get('basis').kind : 'value',
     request: { mode: request.mode === 'owned' ? 'owned' : 'best', max: clampInt(request.max, 1, MAX_SIDE, 2) },
@@ -222,6 +401,44 @@ export function compileFlow(flow) {
     }
   };
 }
+
+/**
+ * Le filtre d'une source Profile discovery, sur les fiches que Neuronal
+ * renvoie (`/ext/v1/profiles`) : le même que l'onglet Profils du popup.
+ */
+export function pickProfiles(list, src) {
+  return (list || [])
+    .filter(x => Number(x?.id) > 0
+      && (!src.tiers.length || src.tiers.includes(x.tier))
+      && (!src.min || num(x.value) >= src.min)
+      && !(src.noStorage && x.storage))
+    .sort((a, b) => num(b.at) - num(a.at))
+    .slice(0, src.max)
+    .map(x => ({ id: Number(x.id), name: String(x.name || '') }));
+}
+
+/**
+ * Les derniers owners actifs d'un item, d'après les copies du registre
+ * Rolimon's (voir api.parseItemCopies) : ceux vus en ligne depuis `days`
+ * jours, du plus récent au plus ancien, un joueur une fois. `held` (jours,
+ * 0 = sans condition) : seulement ceux qui ont reçu leur copie depuis.
+ */
+export function pickRecentOwners(copies, src, now = Date.now()) {
+  const since = now - src.days * 86400e3;
+  const heldSince = src.held ? now - src.held * 86400e3 : 0;
+  const seen = new Set();
+  const out = [];
+  for (const c of (copies || []).slice().sort((a, b) => num(b.online) - num(a.online))) {
+    const id = Number(c?.id);
+    if (!(id > 1) || num(c.online) < since || seen.has(id)) continue;
+    if (heldSince && num(c.at) < heldSince) continue;
+    seen.add(id);
+    out.push({ id, name: String(c.name || '') });
+    if (out.length >= src.max) break;
+  }
+  return out;
+}
+
 
 /* ------------------------------ le calcul ------------------------------ */
 

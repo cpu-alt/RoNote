@@ -23,6 +23,16 @@ export function isNewer(a, b) {
 
 export const RELEASES = [
   {
+    version: '2.19.6',
+    title: item('Mass send sur une toile', 'Mass send on a canvas'),
+    items: [
+      item("Mass send : les blocs se posent sur une toile et tu tires les liaisons toi-même, comme dans n8n.",
+        "Mass send: blocks sit on a canvas and you draw the links yourself, like in n8n."),
+      item("Choisis ta source de joueurs : liste définie, derniers owners actifs d'un item (Rolimons), Profile discovery par palier (ghost, rookie…) et valeur minimale.",
+        "Pick your player source: a set list, an item's latest active owners (Rolimons), Profile discovery by tier (ghost, rookie…) and minimum value.")
+    ]
+  },
+  {
     version: '2.19.5',
     title: item('Mass send en blocs', 'Block-built mass send'),
     items: [

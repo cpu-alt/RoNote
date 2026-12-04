@@ -1474,6 +1474,21 @@ function massDeps() {
     theirItems: (uid) => massItems(uid, false),
     canTrade: async (uid) => { const c = await api.canTradeWith(uid); return c ? c.canTrade : null; },
     owners: (itemId, cursor) => api.getItemOwners(itemId, cursor),
+    // Le registre des copies Rolimon's : la même page (gardée 2 min) que le graphique d'une fiche.
+    copies: (itemId) => api.getItemCopies(itemId),
+    // Profile discovery : les mêmes listes (et le même cache) que l'onglet Profils du popup.
+    profiles: async (kind) => {
+      const settings = await getSettings();
+      const byId = new Map();
+      for (const k of kind === 'both' ? ['classic', 'neuronal'] : [kind]) {
+        const res = await neuronalProfiles(k, '', settings);
+        if (res?.locked) throw new Error('Profile discovery : réservé au Premium');
+        if (res?.off) throw new Error('Profile discovery : active « Fiches Neuronal » dans les réglages');
+        if (!res?.data) throw new Error('Profile discovery : Neuronal ne répond pas');
+        for (const x of res.data.profiles || []) if (!byId.has(x.id) || x.at > byId.get(x.id).at) byId.set(x.id, x);
+      }
+      return [...byId.values()];
+    },
     partners: async (days) => {
       const since = Date.now() - days * 86400e3;
       const seen = new Map();

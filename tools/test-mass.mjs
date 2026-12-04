@@ -23,41 +23,89 @@ const check = (label, ok) => { if (ok) { passed++; console.log('  ✓ ' + label)
 
 const item = (uaid, assetId, value, extra = {}) => ({ uaid, assetId, name: 'I' + assetId, value, rap: extra.rap ?? value, demand: 3, trend: 2, ...extra });
 
+// Un scénario relié dans l'ordre donné (les sources vers le Compte), comme un ancien scénario migré.
+const build = (spec) => M.ensureGraph({ id: 'f', name: 'f', blocks: spec.map(([type, over]) => ({ ...M.newBlock(type), ...(over || {}) })) });
+const idOf = (f, type) => f.blocks.find(b => b.type === type).id;
+
 console.log('Assemblage des blocs');
 {
   const f = M.starterFlow();
   const errs = M.validateFlow(f).filter(p => p.level === 'error');
-  check('un scénario neuf signale ce qui manque (items à donner, item ciblé)', errs.length === 2);
-  const give = f.blocks.find(b => b.type === 'give'); give.items = [{ uaid: 'u1' }];
-  f.blocks.find(b => b.type === 'owners').items = [{ id: 5, name: 'X' }];
+  check('un scénario neuf est relié et signale ce qui manque (items à donner, joueurs de la liste)', errs.length === 2 && f.links.length === f.blocks.length - 1);
+  f.blocks.find(b => b.type === 'give').items = [{ uaid: 'u1' }];
+  f.blocks.find(b => b.type === 'list').users = [{ id: 5, name: 'X' }];
   check('rempli, il se lance', M.isRunnable(f));
-  const swapped = { ...f, blocks: [f.blocks[0], f.blocks[3], ...f.blocks.slice(1, 3), ...f.blocks.slice(4)] };
-  check('un bloc avant son étape est refusé, avec le nom du bloc', M.validateFlow(swapped).some(p => p.level === 'error' && p.block === f.blocks[1].id && p.vars?.prev === M.BLOCKS.request.title));
-  check('« Réordonner » remet la chaîne d\'aplomb', M.isRunnable(M.autoArrange(swapped)));
+
+  const cut = M.disconnect(f, idOf(f, 'give'), idOf(f, 'request'));
+  check('une liaison coupée : les blocs d\'après ne comptent plus, le lancement est refusé',
+    !M.isRunnable(cut) && M.validateFlow(cut).some(p => p.block === idOf(f, 'request') && p.level === 'error'));
+  check('… et la relier de nouveau suffit', M.isRunnable(M.connect(cut, idOf(f, 'give'), idOf(f, 'request'))));
+
+  check('liaison à contresens des étapes : refusée, avec le nom des blocs',
+    M.linkProblem(f, idOf(f, 'request'), idOf(f, 'give'))?.vars?.prev === M.BLOCKS.request.title);
+  check('une source ne reçoit pas de liaison', !!M.linkProblem(f, idOf(f, 'account'), idOf(f, 'list')));
+  check('le Rythme termine la chaîne : pas de sortie', !!M.linkProblem(f, idOf(f, 'pace'), idOf(f, 'margin')));
+  const loop = { ...f, links: [...f.links.filter(l => l.from !== idOf(f, 'margin')), { from: idOf(f, 'margin'), to: idOf(f, 'pace') }] };
+  check('une boucle est refusée', !!M.linkProblem(loop, idOf(f, 'pace'), idOf(f, 'give')) );
+
+  const extra = { ...f, blocks: [...f.blocks, M.newBlock('demand')] };
+  check('un bloc posé mais pas relié : prévenu et ignoré', M.isRunnable(extra)
+    && M.validateFlow(extra).some(p => p.level === 'warn' && p.msg.includes('non relié')) && M.compileFlow(extra).filters.minDemand === -1);
+  const dem = extra.blocks.at(-1).id;
+  const linked = M.connect(M.connect(extra, idOf(f, 'request'), dem), dem, idOf(f, 'margin'));
+  check('relié entre deux blocs, il compte (une sortie mène à un seul bloc)', M.isRunnable(linked) && M.compileFlow(linked).filters.minDemand === 2
+    && M.chainOf(linked).map(b => b.type).join() === 'account,give,request,demand,margin,pace');
+  const gone = M.removeBlock(linked, dem);
+  check('retirer un bloc recoud la chaîne', M.isRunnable(gone) && M.chainOf(gone).length === 5);
+
+  const two = { ...f, blocks: [...f.blocks, { ...M.newBlock('discovery'), tiers: ['rookie'] }] };
+  const both = M.connect(two, two.blocks.at(-1).id, idOf(f, 'account'));
+  check('plusieurs sources entrent dans le même bloc', M.compileFlow(both).targets.map(t => t.source).join() === 'list,discovery');
+
   const twice = { ...f, blocks: [...f.blocks, M.newBlock('pace')] };
   check('deux blocs Rythme : refusé', !M.isRunnable(twice));
-  const owned = { ...f, blocks: f.blocks.filter(b => b.type !== 'owners').concat() };
-  owned.blocks.splice(2, 0, { ...M.newBlock('list'), users: [{ id: 9, name: 'z' }] });
+  const owned = structuredClone(f);
   owned.blocks.find(b => b.type === 'request').mode = 'owned';
-  check('« l\'item qu\'il possède » sans bloc Propriétaires : refusé', !M.isRunnable(owned));
+  check('« l\'item qu\'il possède » sans source par item : refusé', !M.isRunnable(owned));
+
+  const old = { id: 'o', name: 'ancien', blocks: [M.newBlock('account'), M.newBlock('give'), { ...M.newBlock('owners'), items: [{ id: 5 }] }, M.newBlock('request'), M.newBlock('pace')] };
+  old.blocks[1].items = [{ uaid: 'u1' }];
+  const mig = M.ensureGraph(old);
+  check('un scénario d\'avant la toile est relié tout seul, et placé', M.isRunnable(mig) && mig.blocks.every(b => Number.isFinite(b.x) && Number.isFinite(b.y)));
+  check('ranger ne touche pas aux liaisons', JSON.stringify(M.tidy(mig).links) === JSON.stringify(mig.links));
   for (const k of Object.keys(M.TEMPLATES)) {
     const tf = M.fromTemplate(k);
     const only = M.validateFlow(tf).filter(p => p.level === 'error').map(p => p.msg);
     check(`modèle « ${k} » : bien assemblé (seuls les choix d'items manquent)`,
-      only.every(m => /Choisis|Ajoute au moins un joueur/.test(m)));
+      only.every(m => /Choisis|Ajoute au moins un joueur/.test(m)) && tf.links.length);
   }
 }
 
+console.log('Sources');
+{
+  const fs = await import('node:fs');
+  const A = await import('../src/common/api.js');
+  const copies = A.parseItemCopies(fs.readFileSync(new URL('./fixtures/rolimons-item-copies.html', import.meta.url), 'utf8'));
+  check('registre Rolimon\'s : les copies et leur owner sont lues (vraie page)', copies.length >= 40 && copies.every(c => c.uaid && c.online >= 0));
+  const now = Math.max(...copies.map(c => c.online)) + 3600e3;
+  const recent = M.pickRecentOwners(copies, { days: 30, held: 0, max: 10 }, now);
+  const onlineOf = (id) => Math.max(...copies.filter(c => c.id === id).map(c => c.online));
+  check('derniers owners actifs : du plus récemment en ligne au moins récent, un joueur une fois',
+    recent.length > 0 && recent.every((u, i) => !i || onlineOf(recent[i - 1].id) >= onlineOf(u.id)) && new Set(recent.map(u => u.id)).size === recent.length);
+  check('… seulement ceux vus en ligne depuis N jours', recent.every(u => onlineOf(u.id) >= now - 30 * 86400e3));
+  check('… et jamais le compte Roblox ni un owner caché', !M.pickRecentOwners([{ id: 1, online: now }, { id: 0, online: now }], { days: 1, held: 0, max: 5 }, now).length);
+  const profs = [{ id: 1, tier: 'rookie', value: 5e3, at: 3 }, { id: 2, tier: 'ghost', value: 2e6, at: 2 }, { id: 3, tier: 'veteran', value: 6e5, at: 1, storage: true }];
+  const pick = (o) => M.pickProfiles(profs, { tiers: [], min: 0, noStorage: false, max: 50, ...o }).map(x => x.id).join();
+  check('Profile discovery : filtre par palier', pick({ tiers: ['rookie', 'ghost'] }) === '1,2');
+  check('Profile discovery : valeur minimale et comptes de stockage', pick({ min: 1e5 }) === '2,3' && pick({ min: 1e5, noStorage: true }) === '2');
+}
+
 console.log('Calcul d\'une offre');
-const cfgOf = (over = {}) => {
-  const f = M.starterFlow();
-  f.blocks.find(b => b.type === 'give').items = (over.give || ['g1', 'g2', 'g3']).map(uaid => ({ uaid }));
-  f.blocks.find(b => b.type === 'owners').items = [{ id: 100, name: 'T' }];
-  Object.assign(f.blocks.find(b => b.type === 'margin'), over.margin || { min: 5, max: 30 });
-  Object.assign(f.blocks.find(b => b.type === 'request'), over.request || {});
-  for (const [type, p] of over.extra || []) f.blocks.splice(f.blocks.length - 1, 0, { ...M.newBlock(type), ...p });
-  return M.compileFlow(M.autoArrange(f));
-};
+const cfgOf = (over = {}) => M.compileFlow(build([
+  ['owners', { items: [{ id: 100, name: 'T' }] }], ['account'],
+  ['give', { items: (over.give || ['g1', 'g2', 'g3']).map(uaid => ({ uaid })) }],
+  ['request', over.request || {}], ['margin', over.margin || { min: 5, max: 30 }], ...(over.extra || []), ['pace']
+]));
 {
   const mine = [item('g1', 1, 1000), item('g2', 2, 500), item('g3', 3, 300), item('h', 4, 9999, { onHold: true })];
   const theirs = [item('t1', 100, 1150), item('t2', 101, 5000), item('t3', 102, 200)];
@@ -101,13 +149,8 @@ const deps = (over = {}) => {
   };
   return d;
 };
-const ready = () => {
-  const f = M.starterFlow();
-  f.blocks.find(b => b.type === 'give').items = [{ uaid: 'g1' }, { uaid: 'g2' }];
-  f.blocks.find(b => b.type === 'owners').items = [{ id: 100, name: 'T' }];
-  f.blocks.find(b => b.type === 'pace').maxTrades = 2;
-  return f;
-};
+const ready = () => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'], ['give', { items: [{ uaid: 'g1' }, { uaid: 'g2' }] }],
+  ['request'], ['margin'], ['pace', { maxTrades: 2 }]]);
 {
   let now = 1e12;
   const clock = () => now;
@@ -148,6 +191,21 @@ const ready = () => {
   check('pas d\'alarme pendant une pause', !alarms.has(R.ALARM));
   const busy = await R.startJob(ready(), d4, clock);
   check('un scénario mal assemblé ne se lance pas', (await R.startJob(M.starterFlow(), d4, clock)).error === 'invalid' && !busy.error);
+
+  await R.controlJob('stop', d4, clock); await R.controlJob('clear', d4, clock); store.delete('massSent');
+  const asked = [];
+  const d5 = deps({
+    copies: async (id) => { asked.push(id); return [{ id: 21, name: 'a', online: Date.now() - 3600e3 }, { id: 22, name: 'b', online: Date.now() - 90 * 86400e3 }]; },
+    profiles: async () => [{ id: 31, tier: 'rookie', value: 2e5, at: 2 }, { id: 32, tier: 'expert', value: 2e5, at: 1 }]
+  });
+  const mixed = build([['rolimons', { items: [{ id: 100, name: 'T' }], days: 7 }], ['discovery', { tiers: ['rookie'] }], ['account'],
+    ['give', { items: [{ uaid: 'g1' }, { uaid: 'g2' }] }], ['request'], ['margin'], ['pace', { maxTrades: 5 }]]);
+  const pv5 = await R.previewFlow(mixed, d5, 5, clock);
+  const who = pv5.log.filter(e => e.uid).map(e => e.uid);
+  check('sources Rolimon\'s et Profile discovery : seuls les owners actifs et le bon palier sont contactés', asked.join() === '100' && who.join() === '21,31');
+  const d6 = deps({ copies: async () => { throw new Error('page Rolimon\'s illisible'); }, profiles: async () => [{ id: 31, tier: 'rookie', at: 1 }] });
+  const pv6 = await R.previewFlow(mixed, d6, 5, clock);
+  check('une source qui casse est passée, les autres continuent', pv6.log.some(e => e.kind === 'error') && pv6.log.some(e => e.uid === 31));
 }
 
 console.log(`\n${passed} réussis, ${failed} échoué(s)`);

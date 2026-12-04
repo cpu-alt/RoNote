@@ -1429,3 +1429,33 @@ ni vérifiée) avec ses branchements en patch : voir `archive/suggestions-de-tra
   les inventaires privés y sont vides et sautés ; pas de bundles), une liste collée, ou les partenaires du journal.
 - Le réseau passe par `deps` fourni par le service worker (`massDeps`) : le module se teste sans réseau
   (`tools/test-mass.mjs`). L'envoi réutilise `sendNewTrade`, le même chemin que le bouton « Envoyer » du popup.
+
+## Mass send : une toile, des liaisons, des sources (2.19.6)
+
+- **Le scénario devient un graphe** : `{ blocks: [{ id, type, x, y, … }], links: [{ from, to }] }`. Les sources
+  (étape 0) n'ont qu'une sortie ; les autres blocs une entrée et une sortie (Rythme : entrée seule). Ce qui compte
+  est la **chaîne** qui part du Compte en suivant les sorties (`chainOf`), plus les sources reliées à l'un de ses
+  blocs (`activeBlocks`) : un bloc posé mais pas relié est signalé et ignoré par `compileFlow`.
+- **Une liaison** : une sortie mène à un seul bloc (pas de branche, l'ancienne est remplacée) ; une entrée prend
+  toutes les sources mais un seul bloc de chaîne. `linkProblem` refuse le contresens des étapes, les boucles, une
+  entrée de source, une sortie du Rythme : la toile affiche la raison au lieu de tirer la liaison.
+  `removeBlock` recoud la chaîne (le bloc d'avant est relié au suivant).
+- **Les anciens scénarios** (liste sans `links`) passent par `ensureGraph` : blocs de chaîne reliés dans l'ordre
+  des étapes, sources reliées au Compte, puis `tidy` (sources en colonne, chaîne en ligne, non reliés dessous).
+  `listFlows` et `saveFlow` l'appliquent : rien à migrer à la main.
+- **Derniers owners actifs (Rolimons)** : la page item de Rolimon's (la même, gardée 2 min, que le graphique d'une
+  fiche) embarque `all_copies_data` (toutes les copies ; vide sur les très gros items) et `bc_copies_data`
+  (comptes Premium) : listes parallèles `owner_ids`, `owner_names`, `uaids`, `updated` (ms, dernier changement de
+  propriétaire) et **`last_online`** (s, dernière connexion vue). `api.parseItemCopies` les lit ;
+  `pickRecentOwners` garde les owners vus en ligne depuis N jours, du plus récent au moins récent (option : copie
+  reçue depuis N jours), sans le compte Roblox (id 1) ni les owners cachés (id nul). Une page par item, pas une
+  requête par joueur. Fixture réelle tronquée : `tools/fixtures/rolimons-item-copies.html`.
+- **Profile discovery** : les mêmes listes `/ext/v1/profiles` (et le même cache) que l'onglet Profils du popup,
+  donc les mêmes conditions (« Fiches Neuronal » activé, permission accordée, Premium). `pickProfiles` applique
+  le même filtre : paliers, inventaire minimum, comptes de stockage. Une source qui casse (Neuronal coupé, page
+  Rolimon's illisible) est passée et notée au journal ; les autres continuent (`skipBroken`).
+- **La toile** (`mass/mass.js`) : un `div` transformé (`translate` + `scale`) porte les blocs en absolu et un SVG
+  pour les liaisons (courbes de Bézier, un trait large et transparent par liaison pour le clic). Pointeur capturé
+  sur la toile : glisser le fond = se déplacer, glisser un bloc = le déplacer (grille de 10), tirer depuis un port =
+  une liaison (lâchée dans le vide : les blocs qui peuvent suivre ; depuis une entrée reliée : la liaison se
+  détache). Molette = zoom autour du pointeur. Le cadrage ne descend pas sous 70 % pour rester lisible.

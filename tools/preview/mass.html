@@ -21,7 +21,7 @@
  */
 const M = await import('../../src/common/mass.js');
 const q = new URLSearchParams(location.search);
-const settings = { lang: q.get('lang') || 'fr' };
+const settings = { lang: q.get('lang') || 'fr', neuronalLookup: q.get('neuronal') !== '0' };
 const it = (n, uaid, name, value, rap, extra = {}) => ({ uaid, assetId: 1000 + n, name, value, rap, demand: 3, trend: 2, thumb: null, ...extra });
 const mine = [
   it(1, 'u1', 'Sparkle Time Fedora', 52000, 50500), it(2, 'u2', 'Dominus Messor', 41000, 43800), it(3, 'u3', 'Bluesteel Bathelm', 9200, 14800, { projected: true }),

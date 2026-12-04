@@ -1,12 +1,21 @@
 /**
  * ==========================================================================
- *  RoNote : la page Mass send (4 déc.)
+ *  RoNote : la page Mass send, une toile façon n8n (4 déc.)
  * --------------------------------------------------------------------------
- *  Un scénario = une chaîne de blocs (common/mass.js). Cette page la dessine,
- *  laisse ajouter, déplacer, régler et retirer des blocs, montre en direct
- *  ce qui cloche dans l'assemblage, et pilote l'envoi (background/mass.js) :
- *  aperçu, lancement, pause, reprise, arrêt, journal.
- *  Chaque modification est enregistrée toute seule (0,6 s après).
+ *  Un scénario = des blocs posés sur une toile et reliés à la main
+ *  (common/mass.js). Cette page dessine la toile et laisse :
+ *    - glisser un bloc de la colonne « Blocs » sur la toile, ou le cliquer
+ *      pour l'insérer à sa place dans la chaîne (relié tout seul) ;
+ *    - déplacer un bloc, faire glisser la toile, zoomer à la molette ;
+ *    - tirer une liaison du rond de droite d'un bloc (sa sortie) vers un
+ *      autre bloc ; lâchée dans le vide, elle propose les blocs qui
+ *      peuvent suivre ; tirée depuis une entrée déjà reliée, elle se
+ *      détache ; un clic sur une liaison la sélectionne (× ou Suppr) ;
+ *    - régler le bloc choisi dans l'inspecteur, à droite.
+ *  Ce qui cloche est montré sur le bloc et dans l'encart « À régler ».
+ *  Elle pilote aussi l'envoi (background/mass.js) : aperçu, lancement,
+ *  pause, reprise, arrêt, journal. Chaque modification est enregistrée
+ *  toute seule (0,6 s après).
  * ==========================================================================
  */
 import { B } from '../common/shim.js';
@@ -15,22 +24,30 @@ import { ic, fillIcons } from '../common/icons.js';
 import { $, ask, applyLang, onStoredChange } from '../common/ui.js';
 import { fmtNum, escapeHtml as esc } from '../common/utils.js';
 import {
-  BLOCKS, STAGES, STRATEGIES, BASES, DEMANDS, TEMPLATES, MAX_SIDE, MIN_DELAY, MAX_TRADES, SKIP_LABEL,
-  newBlock, starterFlow, fromTemplate, validateFlow, isRunnable, autoArrange
+  BLOCKS, STAGES, STRATEGIES, BASES, DEMANDS, TEMPLATES, TIERS, DISCOVERY_KINDS, MIN_VALUES,
+  MAX_SIDE, MIN_DELAY, MAX_TRADES, SOURCE_CAP, SKIP_LABEL, NODE_W, PORT_Y,
+  newBlock, starterFlow, fromTemplate, validateFlow, isRunnable, ensureGraph, tidy,
+  chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock
 } from '../common/mass.js';
 
-const S = { flows: [], flow: null, sel: null, me: null, meName: '', job: null, mine: null, mineErr: null, insertAt: null };
+const S = {
+  flows: [], flow: null, sel: null, selLink: null, me: null, meName: '', job: null, mine: null, mineErr: null,
+  neuronal: false, help: false, view: { x: 40, y: 40, z: 1 }, drag: null
+};
 
 const send = (op, extra = {}) => ask({ type: 'ronote:mass', op, ...extra });
 const tt = (s, v) => t(s, v);
-const blockTitle = (type) => tt(BLOCKS[type]?.title || type);
-const problems = () => validateFlow(S.flow).map(p => ({ ...p, text: tt(p.msg, translateVars(p.vars)) }));
 const translateVars = (v) => v && Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === 'string' ? tt(x) : x]));
+const problems = () => validateFlow(S.flow).map(p => ({ ...p, text: tt(p.msg, translateVars(p.vars)) }));
 const thumb = (url) => url ? `<img src="${esc(url)}" alt="" loading="lazy">` : '<span class="ph"></span>';
+const blockById = (id) => S.flow.blocks.find(b => b.id === id);
+const block = () => blockById(S.sel);
+const Z_MIN = 0.3, Z_MAX = 1.6, FIT_MIN = 0.7, SNAP = 10;
+const snap = (v) => Math.round(v / SNAP) * SNAP;
 
 /* ------------------------------ enregistrement ------------------------------ */
 let saveTimer = null;
-function touch() {
+function touch({ canvas = true } = {}) {
   $('#saved').textContent = tt('Modifications…');
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
@@ -38,10 +55,12 @@ function touch() {
     if (r?.flows) { S.flows = r.flows; renderSide(); $('#saved').textContent = tt('Enregistré'); }
     else $('#saved').textContent = tt("Pas enregistré : l'extension n'a pas répondu");
   }, 600);
-  renderCanvas(); renderSide(); renderButtons();
+  if (canvas) renderCanvas();
+  renderSide(); renderButtons();
 }
 
 /* --------------------------------- résumés --------------------------------- */
+const itemNames = (b) => (b.items || []).length ? b.items.map(i => i.name).join(', ') : tt('Aucun item choisi');
 function summary(b) {
   switch (b.type) {
     case 'account': return S.me ? tt('{name} · {n} items échangeables', { name: S.meName || S.me, n: S.mine ? S.mine.filter(i => !i.onHold).length : '…' }) : tt('Pas connecté à Roblox');
@@ -52,7 +71,13 @@ function summary(b) {
       return b.mode === 'fixed' ? tt('Lot fixe : {names}', { names: b.items.map(i => i.name).join(', ') })
         : tt(n > 1 ? 'Réserve de {n} items ({v}) · jusqu’à {max} par trade' : 'Réserve d’un item ({v}) · jusqu’à {max} par trade', { n, v, max: b.max });
     }
-    case 'owners': return (b.items || []).length ? b.items.map(i => i.name).join(', ') : tt('Aucun item choisi');
+    case 'owners': return itemNames(b);
+    case 'rolimons': return (b.items || []).length ? tt('{names} · en ligne depuis {d} j', { names: itemNames(b), d: b.days }) : tt('Aucun item choisi');
+    case 'discovery': {
+      const parts = [tt(DISCOVERY_KINDS[b.kind] || 'Les deux'), (b.tiers || []).length ? b.tiers.join(', ') : tt('tous les paliers')];
+      if (b.min) parts.push(fmtNum(b.min) + '+');
+      return parts.join(' · ');
+    }
     case 'list': return (b.users || []).length ? tt('{n} joueurs', { n: b.users.length }) : tt('Aucun joueur');
     case 'partners': return tt('Ces {n} derniers jours', { n: b.days });
     case 'strategy': return tt(STRATEGIES[b.kind]?.[0] || 'Standard');
@@ -65,7 +90,7 @@ function summary(b) {
       const l = [b.projected && tt('projecteds'), b.rare && tt('rares'), b.falling && tt('en baisse')].filter(Boolean);
       return l.length ? tt('Jamais : {l}', { l: l.join(', ') }) : tt('Rien d’exclu');
     }
-    case 'pace': return tt('Un trade toutes les {d} s · {m} au plus · relance après {k} j', { d: b.delay, m: b.maxTrades, k: b.skipDays });
+    case 'pace': return tt('Un trade toutes les {d} s · {m} au plus', { d: b.delay, m: b.maxTrades });
     default: return '';
   }
 }
@@ -78,86 +103,364 @@ function renderSide() {
       ${ic('send')}<span class="t">${esc(f.id === S.flow?.id ? S.flow.name : f.name)}</span>
       <button class="mini del" data-del="${esc(f.id)}" title="${esc(tt('Supprimer'))}">${ic('x')}</button>
     </div>`).join('') : `<div class="empty">${esc(tt('Aucun scénario enregistré'))}</div>`;
+}
+
+function renderStatic() {
   $('#tpls').innerHTML = Object.entries(TEMPLATES).map(([k, v]) =>
     `<button class="tpl" data-tpl="${k}"><b>${esc(tt(v.name))}</b><small>${esc(tt(v.hint))}</small></button>`).join('');
+  $('#pal').innerHTML = STAGES.map((name, stage) => {
+    const list = Object.entries(BLOCKS).filter(([type, d]) => d.stage === stage && type !== 'account');
+    if (!list.length) return '';
+    return `<div class="pal-g s${stage}"><h5>${esc(tt(name))}</h5>${list.map(([type, d]) => `
+      <button class="pal-b s${stage}" data-type="${type}" draggable="true" title="${esc(tt(d.hint))}">
+        <span class="ico">${ic(d.icon)}</span><b>${esc(tt(d.title))}</b></button>`).join('')}</div>`;
+  }).join('');
 }
 
-function openFlow(flow) {
-  S.flow = structuredClone(flow);
-  S.sel = S.flow.blocks[0]?.id || null;
+function renderPalette() {
+  const has = new Set(S.flow.blocks.map(b => b.type));
+  for (const el of document.querySelectorAll('.pal-b')) el.disabled = !!(BLOCKS[el.dataset.type].single && has.has(el.dataset.type));
+}
+
+function openFlow(flow, { fit = true } = {}) {
+  S.flow = ensureGraph(structuredClone(flow));
+  S.sel = null; S.selLink = null;
   $('#flow-name').value = S.flow.name;
   renderAll();
+  if (fit) requestAnimationFrame(fitView);
 }
 
-/* --------------------------------- chaîne --------------------------------- */
+/* ---------------------------------- toile ---------------------------------- */
+function applyView() {
+  const { x, y, z } = S.view;
+  $('#world').style.transform = `translate(${x}px, ${y}px) scale(${z})`;
+  const cv = $('#canvas');
+  cv.style.backgroundPosition = `${x}px ${y}px`;
+  cv.style.backgroundSize = `${22 * z}px ${22 * z}px`;
+  $('#z-pct').textContent = `${Math.round(z * 100)} %`;
+}
+
+function zoomAt(px, py, z) {
+  z = Math.min(Z_MAX, Math.max(Z_MIN, z));
+  const v = S.view;
+  v.x = px - (px - v.x) * (z / v.z);
+  v.y = py - (py - v.y) * (z / v.z);
+  v.z = z;
+  applyView();
+}
+
+/** Cadrer : la toile montre tous les blocs, sans dépasser 100 %. */
+function fitView() {
+  const cv = $('#canvas');
+  const nodes = [...document.querySelectorAll('#nodes .node')];
+  if (!nodes.length || !cv.clientWidth) return;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const el of nodes) {
+    const b = blockById(el.dataset.node);
+    if (!b) continue;
+    x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y);
+    x1 = Math.max(x1, b.x + el.offsetWidth); y1 = Math.max(y1, b.y + el.offsetHeight);
+  }
+  // Pas en dessous de 70 % : les blocs restent lisibles ; un scénario plus large se lit de gauche à droite.
+  const pad = 50;
+  const z = Math.min(1, Math.max(FIT_MIN, Math.min((cv.clientWidth - pad * 2) / (x1 - x0), (cv.clientHeight - pad * 2 - 60) / (y1 - y0))));
+  const w = (x1 - x0) * z;
+  S.view = { z, x: (w < cv.clientWidth - pad * 2 ? (cv.clientWidth - w) / 2 : pad) - x0 * z, y: Math.max(pad, (cv.clientHeight - 60 - (y1 - y0) * z) / 2) - y0 * z };
+  applyView();
+}
+
+/** Coordonnées de la toile sous un point de l'écran. */
+function toWorld(ev) {
+  const r = $('#canvas').getBoundingClientRect();
+  return { x: (ev.clientX - r.left - S.view.x) / S.view.z, y: (ev.clientY - r.top - S.view.y) / S.view.z };
+}
+
 function renderCanvas() {
   const probs = problems();
   const byBlock = new Map();
   for (const p of probs) if (p.block) (byBlock.get(p.block) || byBlock.set(p.block, []).get(p.block)).push(p);
-  let html = '<div class="chain">';
-  let prevStage = -1;
-  S.flow.blocks.forEach((b, i) => {
+  const live = new Set(activeBlocks(S.flow).map(b => b.id));
+  $('#nodes').innerHTML = S.flow.blocks.map(b => {
     const def = BLOCKS[b.type];
-    if (!def) return;
-    if (i > 0) html += link(i, def.stage < prevStage);
-    if (def.stage !== prevStage) html += `<div class="stage-l s${def.stage}">${esc(tt(STAGES[def.stage]))}</div>`;
+    if (!def) return '';
+    const ports = portsOf(b.type);
     const ps = byBlock.get(b.id) || [];
     const e = ps.find(p => p.level === 'error'), w = ps.find(p => p.level === 'warn');
-    html += `
-      <div class="node s${def.stage}${b.id === S.sel ? ' on' : ''}${e ? ' err' : w ? ' warn' : ''}" data-node="${esc(b.id)}" tabindex="0">
-        <span class="ico">${ic(def.icon)}</span>
-        <div style="min-width:0">
-          <div class="tt">${esc(tt(def.title))}${def.required ? `<span class="req">${esc(tt('requis'))}</span>` : ''}</div>
-          <div class="sm">${esc(summary(b))}</div>
-          ${e ? `<div class="pb">${esc(e.text)}</div>` : w ? `<div class="pb w">${esc(w.text)}</div>` : ''}
-        </div>
-        <div class="tools">
-          <button class="mini" data-up="${i}" title="${esc(tt('Monter'))}" ${i === 0 ? 'disabled' : ''}>${ic('chevron', 'flip')}</button>
-          <button class="mini" data-down="${i}" title="${esc(tt('Descendre'))}" ${i === S.flow.blocks.length - 1 ? 'disabled' : ''}>${ic('chevron')}</button>
-          <button class="mini" data-rm="${i}" title="${esc(tt('Retirer'))}" ${b.type === 'account' ? 'disabled' : ''}>${ic('x')}</button>
-        </div>
+    return `
+      <div class="node s${def.stage}${b.id === S.sel ? ' on' : ''}${e ? ' err' : w ? ' warn' : ''}${live.has(b.id) ? '' : ' off'}"
+        data-node="${esc(b.id)}" style="left:${b.x}px;top:${b.y}px;width:${NODE_W}px">
+        ${ports.in ? `<span class="port in" data-in="${esc(b.id)}" title="${esc(tt('Entrée'))}"></span>` : ''}
+        <div class="nh"><span class="ico">${ic(def.icon)}</span>
+          <span class="nt"><span class="stg">${esc(tt(STAGES[def.stage]))}</span><b>${esc(tt(def.title))}</b></span>
+          ${b.type === 'account' ? '' : `<button class="mini nx" data-rm="${esc(b.id)}" title="${esc(tt('Retirer'))}">${ic('x')}</button>`}</div>
+        <div class="sm">${esc(summary(b))}</div>
+        ${e ? `<div class="pb">${esc(e.text)}</div>` : w ? `<div class="pb w">${esc(w.text)}</div>` : ''}
+        ${ports.out ? `<span class="port out" data-out="${esc(b.id)}" title="${esc(tt('Sortie : tire une liaison'))}"></span>` : ''}
       </div>`;
-    prevStage = Math.max(prevStage, def.stage);
-  });
-  html += link(S.flow.blocks.length, false, true);
-  html += `<div class="chain-end"><button class="btn ghost" data-add="${S.flow.blocks.length}">${ic('plus')}<span>${esc(tt('Ajouter un bloc'))}</span></button></div></div>`;
-  const general = probs.filter(p => !p.block);
-  const all = probs.filter(p => p.level === 'error' || p.level === 'warn');
-  html += all.length
-    ? `<div class="problems"><h4>${esc(tt('À régler avant de lancer'))}</h4><ul>${(general.length ? general : all).map(p =>
-      `<li class="${p.level === 'error' ? 'e' : 'w'}">${esc(p.text)}</li>`).join('')}</ul></div>`
-    : `<div class="problems ok">${ic('check')} ${esc(tt('La chaîne est bien assemblée : tu peux faire un aperçu, puis lancer.'))}</div>`;
-  $('#canvas').innerHTML = html;
-  $('#canvas').querySelectorAll('.flip').forEach(s => { s.style.transform = 'rotate(180deg)'; });
-}
-const link = (at, bad, last = false) =>
-  `<div class="link${bad ? ' bad' : ''}${last ? ' last' : ''}"><button class="add" data-add="${at}" title="${esc(tt('Insérer un bloc ici'))}">${ic('plus')}</button></div>`;
-
-/* --------------------------------- palette --------------------------------- */
-function openPalette(at) {
-  S.insertAt = at;
-  const has = new Set(S.flow.blocks.map(b => b.type));
-  const groups = STAGES.map((name, stage) => {
-    const list = Object.entries(BLOCKS).filter(([, d]) => d.stage === stage && stage > 0);
-    if (!list.length) return '';
-    return `<div class="pal-g s${stage}"><h5>${esc(tt(name))}</h5><div class="pal-l">${list.map(([type, d]) => `
-      <button class="pal-b s${stage}" data-type="${type}" ${d.single && has.has(type) ? 'disabled' : ''}>
-        <span class="ico">${ic(d.icon)}</span><span><b>${esc(tt(d.title))}</b><small>${esc(tt(d.hint))}</small></span></button>`).join('')}</div></div>`;
   }).join('');
-  $('#pal').innerHTML = groups;
-  $('#palette').hidden = false;
+  renderWires();
+  renderProblems(probs);
+  renderPalette();
 }
 
-function insertBlock(type) {
-  const b = newBlock(type);
-  S.flow.blocks.splice(S.insertAt ?? S.flow.blocks.length, 0, b);
-  S.sel = b.id;
-  $('#palette').hidden = true;
+const wirePath = (x1, y1, x2, y2) => {
+  const d = Math.max(50, Math.abs(x2 - x1) / 2);
+  return `M${x1},${y1} C${x1 + d},${y1} ${x2 - d},${y2} ${x2},${y2}`;
+};
+const outAt = (b) => ({ x: b.x + NODE_W, y: b.y + PORT_Y });
+const inAt = (b) => ({ x: b.x, y: b.y + PORT_Y });
+
+function renderWires() {
+  const chain = chainOf(S.flow);
+  const onChain = new Set(chain.map(b => b.id));
+  const badTo = new Set(validateFlow(S.flow).filter(p => p.level === 'error' && p.vars?.prev).map(p => p.block));
+  let html = '';
+  S.flow.links.forEach((l, i) => {
+    const a = blockById(l.from), b = blockById(l.to);
+    if (!a || !b) return;
+    const p = outAt(a), q = inAt(b);
+    const d = wirePath(p.x, p.y, q.x, q.y);
+    const cls = [isSource(a) ? 'src' : '', onChain.has(b.id) ? '' : 'off', badTo.has(b.id) && !isSource(a) ? 'bad' : '', i === S.selLink ? 'on' : ''].join(' ');
+    html += `<path class="wire-hit" data-link="${i}" d="${d}"/><path class="wire ${cls}" d="${d}"/>`;
+  });
+  if (S.drag?.kind === 'wire' && S.drag.at) {
+    const fixed = S.drag.from ? outAt(blockById(S.drag.from)) : inAt(blockById(S.drag.to));
+    const [p, q] = S.drag.from ? [fixed, S.drag.at] : [S.drag.at, fixed];
+    html += `<path class="wire ghost" d="${wirePath(p.x, p.y, q.x, q.y)}"/>`;
+  }
+  $('#wires').innerHTML = html;
+  const x = $('#wire-x');
+  const l = S.flow.links[S.selLink];
+  if (l && blockById(l.from) && blockById(l.to)) {
+    const p = outAt(blockById(l.from)), q = inAt(blockById(l.to));
+    x.style.left = `${(p.x + q.x) / 2}px`; x.style.top = `${(p.y + q.y) / 2}px`;
+    x.hidden = false;
+  } else x.hidden = true;
+}
+
+function renderProblems(probs) {
+  const el = $('#probs');
+  const shown = probs.filter(p => p.level === 'error' || p.level === 'warn');
+  if (!shown.length) {
+    el.className = 'cv-probs ok';
+    el.innerHTML = `${ic('check')} ${esc(tt('Le scénario est bien relié : fais un aperçu, puis lance.'))}`;
+    return;
+  }
+  el.className = 'cv-probs';
+  const errs = shown.filter(p => p.level === 'error').length;
+  el.innerHTML = `<b>${esc(errs ? tt('À régler avant de lancer') : tt('À vérifier'))}</b><ul>${shown.slice(0, 6).map(p =>
+    `<li class="${p.level === 'error' ? 'e' : 'w'}"${p.block ? ` data-goto="${esc(p.block)}"` : ''}>${esc(p.text)}</li>`).join('')}</ul>`;
+}
+
+let toastTimer = null;
+function toast(text) {
+  const el = $('#toast');
+  el.textContent = text; el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+}
+
+/** Centre la toile sur un bloc et le choisit. */
+function focusBlock(id) {
+  const b = blockById(id), cv = $('#canvas');
+  if (!b) return;
+  S.sel = id; S.selLink = null;
+  S.view.x = cv.clientWidth / 2 - (b.x + NODE_W / 2) * S.view.z;
+  S.view.y = cv.clientHeight / 2 - (b.y + 50) * S.view.z;
+  applyView(); renderCanvas(); renderInspector();
+}
+
+/* ------------------------------ ajout de blocs ------------------------------ */
+/** Un endroit libre près de (x, y) : on descend tant qu'un bloc occupe la place. */
+function freeSpot(x, y) {
+  for (let n = 0; n < 30; n++, y += 40) {
+    if (!S.flow.blocks.some(b => Math.abs(b.x - x) < NODE_W - 20 && Math.abs(b.y - y) < 90)) break;
+  }
+  return { x: snap(x), y: snap(y) };
+}
+
+/**
+ * Le clic sur un bloc de la colonne : il s'insère à sa place, relié.
+ * Une source va au Compte ; un bloc de chaîne se glisse après le bloc
+ * choisi s'il peut le suivre, sinon après le dernier bloc de son étape.
+ */
+function insertSmart(type) {
+  const def = BLOCKS[type];
+  const chain = chainOf(S.flow);
+  let f = S.flow, nb;
+  if (def.target) {
+    const acc = chain[0];
+    const others = f.blocks.filter(isSource);
+    const top = others.length ? Math.max(...others.map(b => b.y)) + 128 : (acc?.y ?? 60);
+    nb = newBlock(type, freeSpot((acc?.x ?? 340) - 300, top));
+    f = { ...f, blocks: [...f.blocks, nb] };
+    if (acc) f = connect(f, nb.id, acc.id);
+  } else {
+    const sel = chain.find(b => b.id === S.sel);
+    const after = sel && sel.type !== 'pace' && BLOCKS[sel.type].stage <= def.stage ? sel
+      : chain.filter(b => BLOCKS[b.type].stage <= def.stage && b.type !== 'pace').at(-1);
+    const next = after && S.flow.links.find(l => l.from === after.id)?.to;
+    nb = newBlock(type, freeSpot(after ? after.x + 150 : 340, after ? after.y + 130 : 300));
+    f = { ...f, blocks: [...f.blocks, nb] };
+    if (after) {
+      f = connect(f, after.id, nb.id);
+      if (next && !linkProblem(f, nb.id, next)) f = connect(f, nb.id, next);
+    }
+  }
+  S.flow = f; S.sel = nb.id; S.selLink = null;
+  touch(); renderInspector();
+}
+
+/**
+ * Pose un bloc. Tiré d'une sortie déjà reliée (ou vers une entrée déjà
+ * reliée), il s'intercale : l'ancien voisin est rattaché au nouveau bloc.
+ */
+function addAt(type, at, linkFrom = null, linkTo = null) {
+  const nb = newBlock(type, { x: snap(at.x), y: snap(at.y) });
+  let f = { ...S.flow, blocks: [...S.flow.blocks, nb] };
+  const oldNext = linkFrom && f.links.find(l => l.from === linkFrom)?.to;
+  const oldPrev = linkTo && f.links.find(l => l.to === linkTo && !isSource(blockById(l.from)))?.from;
+  if (linkFrom) f = connect(f, linkFrom, nb.id);
+  if (linkTo) f = connect(f, nb.id, linkTo);
+  if (oldNext && !linkProblem(f, nb.id, oldNext)) f = connect(f, nb.id, oldNext);
+  if (oldPrev && portsOf(type).in && !linkProblem(f, oldPrev, nb.id)) f = connect(f, oldPrev, nb.id);
+  S.flow = f; S.sel = nb.id; S.selLink = null;
+  touch(); renderInspector();
+}
+
+/** Liaison lâchée dans le vide : les blocs qui peuvent la prolonger. */
+function openQuickAdd(ev, from, to) {
+  const at = toWorld(ev);
+  const has = new Set(S.flow.blocks.map(b => b.type));
+  const ref = blockById(from || to);
+  const fits = Object.entries(BLOCKS).filter(([type, d]) => {
+    if (type === 'account' || (d.single && has.has(type))) return false;
+    const p = portsOf(type);
+    return from ? p.in && d.stage >= BLOCKS[ref.type].stage : p.out && d.stage <= BLOCKS[ref.type].stage;
+  });
+  if (!fits.length) return;
+  const el = $('#qadd');
+  const r = $('#canvas').getBoundingClientRect();
+  el.style.left = `${Math.min(ev.clientX - r.left, r.width - 250)}px`;
+  el.style.top = `${Math.min(ev.clientY - r.top, r.height - 320)}px`;
+  el.innerHTML = `<div class="qadd-h">${esc(tt(from ? 'Ajouter après' : 'Ajouter avant'))}</div>${fits.map(([type, d]) =>
+    `<button class="qa s${d.stage}" data-qa="${type}"><span class="ico">${ic(d.icon)}</span>${esc(tt(d.title))}</button>`).join('')}`;
+  el.hidden = false;
+  S.quick = { at: from ? { x: at.x, y: at.y - PORT_Y } : { x: at.x - NODE_W, y: at.y - PORT_Y }, from, to };
+}
+const closeQuick = () => { $('#qadd').hidden = true; S.quick = null; };
+
+/* ------------------------------ souris : toile ------------------------------ */
+function onDown(ev) {
+  if (ev.button !== 0) return;
+  if (!ev.target.closest('.qadd')) closeQuick();
+  const cv = $('#canvas');
+  const out = ev.target.closest('[data-out]');
+  const inn = ev.target.closest('[data-in]');
+  if (out || inn) {
+    ev.preventDefault();
+    let from = out?.dataset.out || null, to = inn?.dataset.in || null;
+    if (inn) {
+      // Tirer depuis une entrée reliée la détache (comme dans n8n) ; sinon on tire à l'envers.
+      const l = [...S.flow.links].reverse().find(x => x.to === to);
+      if (l) { S.flow = disconnect(S.flow, l.from, l.to); from = l.from; to = null; touch({ canvas: false }); }
+    }
+    S.drag = { kind: 'wire', from, to, at: toWorld(ev) };
+    cv.setPointerCapture(ev.pointerId);
+    renderCanvas();
+    return;
+  }
+  if (ev.target.closest('[data-rm], #wire-x, .cv-tools, .cv-probs, .qadd, .toast')) return;
+  const hit = ev.target.closest('[data-link]');
+  if (hit) { S.selLink = Number(hit.dataset.link); S.sel = null; renderCanvas(); renderInspector(); return; }
+  const node = ev.target.closest('[data-node]');
+  if (node) {
+    const b = blockById(node.dataset.node);
+    const w = toWorld(ev);
+    S.drag = { kind: 'node', id: b.id, dx: w.x - b.x, dy: w.y - b.y, sx: ev.clientX, sy: ev.clientY, moved: false };
+    cv.setPointerCapture(ev.pointerId);
+    if (S.sel !== b.id) { S.sel = b.id; S.selLink = null; node.classList.add('on'); renderInspector(); }
+    return;
+  }
+  S.drag = { kind: 'pan', sx: ev.clientX, sy: ev.clientY, vx: S.view.x, vy: S.view.y, moved: false };
+  cv.setPointerCapture(ev.pointerId);
+  cv.classList.add('panning');
+}
+
+function onMove(ev) {
+  const d = S.drag;
+  if (!d) return;
+  if (d.kind === 'pan') {
+    S.view.x = d.vx + ev.clientX - d.sx; S.view.y = d.vy + ev.clientY - d.sy;
+    d.moved ||= Math.abs(ev.clientX - d.sx) + Math.abs(ev.clientY - d.sy) > 3;
+    applyView();
+  } else if (d.kind === 'node') {
+    if (!d.moved && Math.abs(ev.clientX - d.sx) + Math.abs(ev.clientY - d.sy) < 4) return;
+    d.moved = true;
+    const w = toWorld(ev), b = blockById(d.id);
+    b.x = snap(w.x - d.dx); b.y = snap(w.y - d.dy);
+    const el = document.querySelector(`[data-node="${CSS.escape(d.id)}"]`);
+    if (el) { el.style.left = `${b.x}px`; el.style.top = `${b.y}px`; el.classList.add('moving'); }
+    renderWires();
+  } else if (d.kind === 'wire') {
+    d.at = toWorld(ev);
+    const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-node]');
+    for (const el of document.querySelectorAll('.node.drop-ok, .node.drop-bad')) el.classList.remove('drop-ok', 'drop-bad');
+    if (over) {
+      const id = over.dataset.node;
+      const bad = d.from ? linkProblem(S.flow, d.from, id) : linkProblem(S.flow, id, d.to);
+      if (id !== (d.from || d.to)) over.classList.add(bad ? 'drop-bad' : 'drop-ok');
+    }
+    renderWires();
+  }
+}
+
+function onUp(ev) {
+  const d = S.drag;
+  if (!d) return;
+  S.drag = null;
+  $('#canvas').classList.remove('panning');
+  if (d.kind === 'pan') {
+    if (!d.moved && (S.sel || S.selLink != null)) { S.sel = null; S.selLink = null; renderCanvas(); renderInspector(); }
+    return;
+  }
+  if (d.kind === 'node') {
+    if (d.moved) touch(); else renderCanvas();
+    return;
+  }
+  for (const el of document.querySelectorAll('.node.drop-ok, .node.drop-bad')) el.classList.remove('drop-ok', 'drop-bad');
+  const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-node]');
+  if (over && over.dataset.node !== (d.from || d.to)) {
+    const [a, b] = d.from ? [d.from, over.dataset.node] : [over.dataset.node, d.to];
+    const bad = linkProblem(S.flow, a, b);
+    if (bad) { toast(tt(bad.msg, translateVars(bad.vars))); renderCanvas(); return; }
+    S.flow = connect(S.flow, a, b);
+    touch();
+    return;
+  }
+  renderCanvas();
+  if (!over) openQuickAdd(ev, d.from, d.to);
+}
+
+function onWheel(ev) {
+  ev.preventDefault();
+  const r = $('#canvas').getBoundingClientRect();
+  zoomAt(ev.clientX - r.left, ev.clientY - r.top, S.view.z * Math.exp(-ev.deltaY * 0.0015));
+}
+
+function removeSelected() {
+  if (S.selLink != null) {
+    const l = S.flow.links[S.selLink];
+    if (l) { S.flow = disconnect(S.flow, l.from, l.to); S.selLink = null; touch(); }
+    return;
+  }
+  const b = block();
+  if (!b || b.type === 'account') return;
+  S.flow = removeBlock(S.flow, b.id); S.sel = null;
   touch(); renderInspector();
 }
 
 /* -------------------------------- inspecteur -------------------------------- */
-const block = () => S.flow.blocks.find(b => b.id === S.sel);
 const numField = (key, label, val, { min, max, step = 1, unit = '', help = '' } = {}) => `
   <div class="field"><label for="f-${key}">${esc(label)}</label>
     <div class="unit"><input class="inp" type="number" id="f-${key}" data-k="${key}" value="${esc(val)}"
@@ -165,11 +468,28 @@ const numField = (key, label, val, { min, max, step = 1, unit = '', help = '' } 
     ${help ? `<small>${esc(help)}</small>` : ''}</div>`;
 const seg = (key, val, opts) => `<div class="seg">${opts.map(([v, l]) =>
   `<button data-seg="${key}" data-v="${esc(v)}" class="${String(val) === String(v) ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`;
+const itemPicker = (b, help) => `<div class="field"><label for="cat-q">${esc(tt('Chercher un item'))}</label>
+    <input class="inp" id="cat-q" placeholder="${esc(tt('Nom, acronyme ou ID'))}" autocomplete="off">
+    <div class="hits" id="cat-hits"></div>
+    <div class="chips">${(b.items || []).map((i, n) => `<span class="chip">${i.thumb ? `<img src="${esc(i.thumb)}" alt="">` : ''}${esc(i.name)}<button data-rmi="${n}" title="${esc(tt('Retirer'))}">${ic('x')}</button></span>`).join('')}</div>
+    <small>${esc(help)}</small></div>`;
 
+/** L'inspecteur glisse par-dessus la toile quand un bloc, une liaison ou l'aide est choisi. */
 function renderInspector() {
-  const b = block();
   const el = $('#inspector');
-  if (!b) { el.innerHTML = `<p class="muted">${esc(tt('Choisis un bloc pour le régler.'))}</p>`; return; }
+  const open = !!(block() || (S.selLink != null && S.flow.links[S.selLink]) || S.help);
+  el.classList.toggle('open', open);
+  $('#z-help').classList.toggle('on', S.help && !block() && S.selLink == null);
+  if (!open) { el.innerHTML = ''; return; }
+  if (S.selLink != null && S.flow.links[S.selLink]) {
+    const l = S.flow.links[S.selLink];
+    el.innerHTML = `<div class="insp-h"><span class="ico">${ic('swap')}</span><b>${esc(tt('Liaison'))}</b><span class="grow"></span>${closeBtn()}</div>
+      <p class="insp-hint">${esc(tt('{a} → {b}', { a: tt(BLOCKS[blockById(l.from)?.type]?.title || '?'), b: tt(BLOCKS[blockById(l.to)?.type]?.title || '?') }))}</p>
+      <button class="btn danger" data-cut>${ic('x')}<span>${esc(tt('Couper la liaison'))}</span></button>`;
+    return;
+  }
+  const b = block();
+  if (!b) { el.innerHTML = helpHtml(); return; }
   const def = BLOCKS[b.type];
   let body = '';
   switch (b.type) {
@@ -188,20 +508,34 @@ function renderInspector() {
           <input class="inp" id="give-q" placeholder="${esc(tt('Filtrer par nom'))}" autocomplete="off">
           <div class="items" id="give-items" style="margin-top:8px">${S.mine ? '' : `<p class="muted">${esc(S.mineErr || tt('Chargement de ton inventaire…'))}</p>`}</div>
           <div class="sel-sum"><span id="give-sum"></span><button class="mini" id="give-clear" title="${esc(tt('Tout désélectionner'))}">${ic('x')}</button></div></div>`;
-      el.innerHTML = head(def) + body;
+      el.innerHTML = head(b, def) + body;
       fillGive(chosen);
       return;
     }
     case 'owners':
-      body = `<div class="field"><label for="cat-q">${esc(tt('Chercher un item'))}</label>
-          <input class="inp" id="cat-q" placeholder="${esc(tt('Nom, acronyme ou ID'))}" autocomplete="off">
-          <div class="hits" id="cat-hits"></div>
-          <div class="chips">${(b.items || []).map((i, n) => `<span class="chip">${i.thumb ? `<img src="${esc(i.thumb)}" alt="">` : ''}${esc(i.name)}<button data-rmi="${n}" title="${esc(tt('Retirer'))}">${ic('x')}</button></span>`).join('')}</div>
-          <small>${esc(tt('Seuls les inventaires publics donnent leur propriétaire. Les visages (bundles) ne se listent pas.'))}</small></div>`;
+      body = itemPicker(b, tt('Seuls les inventaires publics donnent leur propriétaire. Les visages (bundles) ne se listent pas.'));
+      break;
+    case 'rolimons':
+      body = itemPicker(b, tt("Sur les très gros items, Rolimon's ne publie que les copies des comptes Premium."))
+        + numField('days', tt('Vus en ligne depuis moins de'), b.days, { min: 1, max: 365, unit: tt('j') })
+        + numField('held', tt('Ont reçu leur copie depuis moins de'), b.held, { min: 0, max: 3650, unit: tt('j'), help: tt('0 = peu importe') })
+        + numField('max', tt('Joueurs pris par item, au plus'), b.max, { min: 1, max: SOURCE_CAP });
+      break;
+    case 'discovery':
+      body = `${S.neuronal ? '' : `<p class="warn-t">${esc(tt('Active « Fiches Neuronal » dans Réglages › Valeurs : Profile discovery passe par Neuronal (Premium).'))}</p>`}
+        <div class="field"><span class="lab">${esc(tt('Liste'))}</span>${seg('kind', b.kind, Object.entries(DISCOVERY_KINDS).map(([k, v]) => [k, tt(v)]))}</div>
+        <div class="field"><span class="lab">${esc(tt('Paliers'))}</span><div class="tiers">
+          <button class="tier${(b.tiers || []).length ? '' : ' on'}" data-tier="">${esc(tt('Tous'))}</button>${TIERS.map(k =>
+            `<button class="tier t-${k}${(b.tiers || []).includes(k) ? ' on' : ''}" data-tier="${k}"${k === 'ghost' && b.kind === 'classic' ? ' disabled' : ''}>${esc(k)}</button>`).join('')}</div>
+          <small>${esc(tt('Ghost : seulement dans la liste Neuronal.'))}</small></div>
+        <div class="field"><span class="lab">${esc(tt('Inventaire minimum'))}</span><div class="tiers">${MIN_VALUES.map(v =>
+          `<button class="tier${Number(b.min) === v ? ' on' : ''}" data-minv="${v}">${esc(v ? fmtNum(v) + '+' : tt('Tout'))}</button>`).join('')}</div></div>
+        <label class="check"><input type="checkbox" data-chk="noStorage" ${b.noStorage !== false ? 'checked' : ''}> ${esc(tt('Exclure les comptes de stockage'))}</label>
+        ${numField('max', tt('Joueurs pris, au plus'), b.max, { min: 1, max: SOURCE_CAP })}`;
       break;
     case 'list':
-      body = `<div class="field"><label for="user-q">${esc(tt('Ajouter un joueur'))}</label>
-          <div style="display:flex;gap:6px"><input class="inp" id="user-q" placeholder="${esc(tt('Pseudo ou ID Roblox'))}" autocomplete="off">
+      body = `<div class="field"><label for="user-q">${esc(tt('Ajouter des joueurs'))}</label>
+          <div style="display:flex;gap:6px"><input class="inp" id="user-q" placeholder="${esc(tt('Pseudos ou ID, séparés par des espaces'))}" autocomplete="off">
           <button class="btn" id="user-add">${esc(tt('Ajouter'))}</button></div><div id="user-err" class="err-t"></div>
           <div class="chips">${(b.users || []).map((u, n) => `<span class="chip">${esc(u.name || String(u.id))}<button data-rmu="${n}" title="${esc(tt('Retirer'))}">${ic('x')}</button></span>`).join('')}</div></div>`;
       break;
@@ -219,11 +553,11 @@ function renderInspector() {
     case 'request':
       body = `<div class="opts">
           <button class="opt${b.mode === 'best' ? ' on' : ''}" data-seg="mode" data-v="best"><span><b>${esc(tt('Le meilleur de son inventaire'))}</b><small>${esc(tt('RoNote choisit chez lui ce qui passe tes règles.'))}</small></span></button>
-          <button class="opt${b.mode === 'owned' ? ' on' : ''}" data-seg="mode" data-v="owned"><span><b>${esc(tt("L'item qu'il possède"))}</b><small>${esc(tt('Seulement l’item du bloc « Propriétaires ».'))}</small></span></button></div>
+          <button class="opt${b.mode === 'owned' ? ' on' : ''}" data-seg="mode" data-v="owned"><span><b>${esc(tt("L'item qu'il possède"))}</b><small>${esc(tt('Seulement l’item de la source (Rolimons ou Roblox).'))}</small></span></button></div>
         <div style="margin-top:14px">${numField('max', tt('Items demandés par trade, au plus'), b.max, { min: 1, max: MAX_SIDE })}</div>`;
       break;
     case 'margin': {
-      const proj = S.flow.blocks.some(x => x.type === 'strategy' && x.kind === 'projected');
+      const proj = activeBlocks(S.flow).some(x => x.type === 'strategy' && x.kind === 'projected');
       body = `<div class="duo">${numField('min', tt('Profit minimum'), b.min, { min: -89, max: 500, unit: '%' })}${numField('max', tt('Profit maximum'), b.max, { min: -89, max: 500, unit: '%' })}</div>
         <p class="muted">${esc(tt('Un minimum négatif = une perte maximale acceptée (ex. −10 % pour un item très demandé). Au-delà du maximum, le joueur refuse presque toujours.'))}</p>
         ${proj ? numField('theirMin', tt('Gain du joueur au RAP, au moins'), b.theirMin, { min: -50, max: 200, unit: '%', help: tt('Projected mass : ce que le joueur voit en lisant le RAP.') }) : ''}`;
@@ -246,10 +580,24 @@ function renderInspector() {
         + numField('skipDays', tt('Ne pas relancer un joueur avant'), b.skipDays, { min: 0, max: 90, unit: tt('j'), help: tt('0 = relancer sans attendre') });
       break;
   }
-  el.innerHTML = head(def) + body;
+  el.innerHTML = head(b, def) + body;
 }
-const head = (def) => `<div class="insp-h s${def.stage}"><span class="ico">${ic(def.icon)}</span><b>${esc(tt(def.title))}</b></div>
+const closeBtn = () => `<button class="mini" data-close-insp title="${esc(tt('Fermer'))}">${ic('chevron', 'side')}</button>`;
+const head = (b, def) => `<div class="insp-h s${def.stage}"><span class="ico">${ic(def.icon)}</span><b>${esc(tt(def.title))}</b>
+    <span class="grow"></span>${b.type === 'account' ? '' : `<button class="mini" data-rm="${esc(b.id)}" title="${esc(tt('Retirer ce bloc'))}">${ic('x')}</button>`}${closeBtn()}</div>
   <p class="insp-hint">${esc(tt(def.hint))}</p>`;
+
+function helpHtml() {
+  const steps = [
+    ['plus', 'Glisse un bloc de la colonne de gauche sur la toile, ou clique-le : il se range et se relie tout seul.'],
+    ['swap', 'Tire une liaison depuis le rond à droite d’un bloc jusqu’au bloc suivant. Lâchée dans le vide, elle te propose la suite.'],
+    ['x', 'Clique une liaison pour la couper ; tire depuis une entrée reliée pour la détacher.'],
+    ['radar', 'Commence par une source : liste définie, derniers owners actifs d’un item, Profile discovery…']
+  ];
+  return `<div class="insp-h"><span class="ico">${ic('help')}</span><b>${esc(tt('Comment ça marche'))}</b><span class="grow"></span>${closeBtn()}</div>
+    <div class="howto">${steps.map(([i, s]) => `<div>${ic(i)}<span>${esc(tt(s))}</span></div>`).join('')}</div>
+    <p class="muted">${esc(tt('Seuls les blocs reliés à la chaîne du Compte comptent. Molette : zoom ; glisser le fond : se déplacer ; Suppr : retirer la sélection.'))}</p>`;
+}
 
 function fillGive(chosen) {
   const box = $('#give-items');
@@ -361,11 +709,10 @@ function bind() {
     f.name = tt(f.name);
     openFlow(f); touch();
   });
-  $('#flow-name').addEventListener('input', (ev) => { S.flow.name = ev.target.value.trim() || tt('Mon mass send'); touch(); });
-  $('#arrange').addEventListener('click', () => { S.flow = autoArrange(S.flow); touch(); });
+  $('#flow-name').addEventListener('input', (ev) => { S.flow.name = ev.target.value.trim() || tt('Mon mass send'); touch({ canvas: false }); });
   $('#preview').addEventListener('click', preview);
   $('#start').addEventListener('click', async () => {
-    const n = S.flow.blocks.find(b => b.type === 'pace')?.maxTrades ?? 25;
+    const n = activeBlocks(S.flow).find(b => b.type === 'pace')?.maxTrades ?? 25;
     if (!confirm(tt('Lancer l’envoi ? Jusqu’à {n} trades partiront de ton compte, un par un.', { n }))) return;
     clearTimeout(saveTimer); await send('save', { flow: S.flow });
     const r = await send('start', { flow: S.flow });
@@ -381,29 +728,54 @@ function bind() {
     S.job = r?.job ?? null; renderRun(); renderButtons();
   });
 
-  $('#canvas').addEventListener('click', (ev) => {
-    const add = ev.target.closest('[data-add]');
-    if (add) { openPalette(Number(add.dataset.add)); return; }
-    const mv = ev.target.closest('[data-up],[data-down]');
-    if (mv) {
-      const i = Number(mv.dataset.up ?? mv.dataset.down), j = mv.dataset.up != null ? i - 1 : i + 1;
-      const bl = S.flow.blocks; [bl[i], bl[j]] = [bl[j], bl[i]]; touch(); return;
-    }
-    const rm = ev.target.closest('[data-rm]');
-    if (rm) {
-      const [gone] = S.flow.blocks.splice(Number(rm.dataset.rm), 1);
-      if (gone?.id === S.sel) S.sel = S.flow.blocks[0]?.id || null;
-      touch(); renderInspector(); return;
-    }
-    const node = ev.target.closest('[data-node]');
-    if (node) { S.sel = node.dataset.node; renderCanvas(); renderInspector(); }
+  // La colonne des blocs : clic = insertion reliée ; glisser = posé là où on lâche.
+  $('#pal').addEventListener('click', (ev) => { const b = ev.target.closest('[data-type]'); if (b && !b.disabled) insertSmart(b.dataset.type); });
+  $('#pal').addEventListener('dragstart', (ev) => {
+    const b = ev.target.closest('[data-type]');
+    if (!b || b.disabled) { ev.preventDefault(); return; }
+    ev.dataTransfer.setData('application/x-ronote-block', b.dataset.type);
+    ev.dataTransfer.effectAllowed = 'copy';
+  });
+  const cv = $('#canvas');
+  cv.addEventListener('dragover', (ev) => { if (ev.dataTransfer.types.includes('application/x-ronote-block')) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; } });
+  cv.addEventListener('drop', (ev) => {
+    const type = ev.dataTransfer.getData('application/x-ronote-block');
+    if (!BLOCKS[type]) return;
+    ev.preventDefault();
+    const w = toWorld(ev);
+    addAt(type, { x: w.x - NODE_W / 2, y: w.y - PORT_Y });
   });
 
-  for (const id of ['#palette', '#preview-sheet']) {
+  cv.addEventListener('pointerdown', onDown);
+  cv.addEventListener('pointermove', onMove);
+  cv.addEventListener('pointerup', onUp);
+  cv.addEventListener('pointercancel', () => { S.drag = null; renderCanvas(); });
+  cv.addEventListener('wheel', onWheel, { passive: false });
+  cv.addEventListener('click', (ev) => {
+    const rm = ev.target.closest('#nodes [data-rm]');
+    if (rm) { S.sel = rm.dataset.rm; S.selLink = null; removeSelected(); return; }
+    if (ev.target.closest('#wire-x')) { removeSelected(); renderInspector(); return; }
+    const go = ev.target.closest('[data-goto]');
+    if (go) { focusBlock(go.dataset.goto); return; }
+    const qa = ev.target.closest('[data-qa]');
+    if (qa && S.quick) { const q = S.quick; closeQuick(); addAt(qa.dataset.qa, q.at, q.from, q.to); }
+  });
+  $('#z-in').addEventListener('click', () => zoomAt(cv.clientWidth / 2, cv.clientHeight / 2, S.view.z * 1.2));
+  $('#z-out').addEventListener('click', () => zoomAt(cv.clientWidth / 2, cv.clientHeight / 2, S.view.z / 1.2));
+  $('#z-fit').addEventListener('click', fitView);
+  $('#z-help').addEventListener('click', () => { S.help = !S.help; S.sel = null; S.selLink = null; renderCanvas(); renderInspector(); });
+  $('#tidy').addEventListener('click', () => { S.flow = tidy(S.flow); touch(); requestAnimationFrame(fitView); });
+  window.addEventListener('resize', () => applyView());
+
+  for (const id of ['#preview-sheet']) {
     $(id).addEventListener('click', (ev) => { if (ev.target === ev.currentTarget || ev.target.closest('[data-close]')) $(id).hidden = true; });
   }
-  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { $('#palette').hidden = true; $('#preview-sheet').hidden = true; } });
-  $('#pal').addEventListener('click', (ev) => { const b = ev.target.closest('[data-type]'); if (b && !b.disabled) insertBlock(b.dataset.type); });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') { $('#preview-sheet').hidden = true; closeQuick(); if (S.drag) { S.drag = null; renderCanvas(); } return; }
+    if ((ev.key === 'Delete' || ev.key === 'Backspace') && !ev.target.closest('input, textarea, select, [contenteditable]')) {
+      ev.preventDefault(); removeSelected(); renderInspector();
+    }
+  });
 
   const insp = $('#inspector');
   insp.addEventListener('input', (ev) => {
@@ -420,10 +792,25 @@ function bind() {
   });
   insp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.id === 'user-q') addUser(); });
   insp.addEventListener('click', (ev) => {
+    if (ev.target.closest('[data-close-insp]')) { S.sel = null; S.selLink = null; S.help = false; renderCanvas(); renderInspector(); return; }
+    if (ev.target.closest('[data-cut]')) { removeSelected(); renderInspector(); return; }
     const b = block();
     if (!b) return;
+    if (ev.target.closest('[data-rm]')) { removeSelected(); return; }
     const s = ev.target.closest('[data-seg]');
-    if (s) { b[s.dataset.seg] = s.dataset.v; touch(); renderInspector(); return; }
+    if (s) {
+      b[s.dataset.seg] = s.dataset.v;
+      if (b.type === 'discovery' && b.kind === 'classic') b.tiers = (b.tiers || []).filter(x => x !== 'ghost');
+      touch(); renderInspector(); return;
+    }
+    const tier = ev.target.closest('[data-tier]');
+    if (tier && !tier.disabled) {
+      const k = tier.dataset.tier;
+      b.tiers = !k ? [] : (b.tiers || []).includes(k) ? b.tiers.filter(x => x !== k) : [...(b.tiers || []), k];
+      touch(); renderInspector(); return;
+    }
+    const mv = ev.target.closest('[data-minv]');
+    if (mv) { b.min = Number(mv.dataset.minv); touch(); renderInspector(); return; }
     const it = ev.target.closest('[data-uaid]');
     if (it && !it.disabled) {
       const u = it.dataset.uaid;
@@ -470,8 +857,6 @@ async function addUser() {
   const inp = $('#user-q');
   const q = inp?.value.trim();
   if (!q) return;
-  const err = $('#user-err');
-  err.textContent = '';
   const parts = q.split(/[\s,;]+/).filter(Boolean).slice(0, 50);
   const b = block();
   const bad = [];
@@ -488,17 +873,22 @@ async function addUser() {
 async function boot() {
   const { settings } = await B.storage.local.get('settings');
   applyLang(settings?.lang);
+  S.neuronal = !!settings?.neuronalLookup;
   fillIcons();
+  renderStatic();
   const r = await send('state');
   S.flows = r?.flows || [];
   S.job = r?.job || null;
   S.me = r?.me || null;
   S.meName = r?.meName || '';
   const want = new URLSearchParams(location.search).get('tpl');
+  S.help = !S.flows.length;   // la première fois : l'aide est ouverte
+  applyView();
   openFlow(want && TEMPLATES[want] ? Object.assign(fromTemplate(want), { name: tt(TEMPLATES[want].name) })
     : S.flows[0] || starterFlow(tt('Mon mass send')));
   bind();
   onStoredChange(['massJob'], 250, (v) => { S.job = v.massJob ?? null; renderRun(); renderButtons(); });
+  onStoredChange(['settings'], 250, (v) => { S.neuronal = !!v.settings?.neuronalLookup; if (block()?.type === 'discovery') renderInspector(); });
   // Le compte à rebours seul : redessiner tout le panneau chaque seconde ferait sauter le défilement du journal.
   setInterval(() => {
     const el = $('#run-wait'), j = S.job;

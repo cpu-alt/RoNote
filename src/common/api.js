@@ -1558,6 +1558,44 @@ export async function getItemHistory(itemId) {
 }
 
 /**
+ * Le registre des copies d'un objet, tel que sa page Rolimon's l'embarque :
+ * `all_copies_data` (toutes les copies, vide sur les très gros objets) puis
+ * `bc_copies_data` (les comptes Premium, toujours là). Des listes parallèles :
+ * owner_ids, owner_names, uaids, updated (ms : dernier changement de
+ * propriétaire) et last_online (s : dernière connexion vue de l'owner).
+ * Un owner caché ou supprimé a un id nul : la copie reste, sans joueur.
+ * Sert au mass send (bloc « Derniers owners actifs »).
+ *
+ * @returns {Array<{ uaid: string, id: number, name: string, at: number, online: number }>}
+ */
+export function parseItemCopies(html) {
+  const out = [];
+  const seen = new Set();
+  for (const [name, pre] of [['all_copies_data', ''], ['bc_copies_data', 'bc_']]) {
+    const m = new RegExp(`var\\s+${name}\\s*=\\s*(\\{[^\\n]*?\\});`).exec(html);
+    if (!m) continue;
+    let d;
+    try { d = JSON.parse(m[1]); } catch { continue; }
+    const uaids = d[pre + 'uaids'] || [];
+    for (let i = 0; i < uaids.length; i++) {
+      const uaid = String(uaids[i] ?? '');
+      if (!uaid || seen.has(uaid)) continue;
+      seen.add(uaid);
+      out.push({
+        uaid, id: Number(d.owner_ids?.[i]) || 0, name: String(d.owner_names?.[i] || ''),
+        at: Number(d[pre + 'updated']?.[i]) || 0, online: (Number(d[pre + 'last_online']?.[i]) || 0) * 1000
+      });
+    }
+  }
+  return out;
+}
+
+/** Le registre des copies d'un objet (voir parseItemCopies), lu sur sa page publique Rolimon's. */
+export async function getItemCopies(itemId) {
+  return parseItemCopies(await rolimonsItemHtml(itemId));
+}
+
+/**
  * Le Lucky Cat de Rolimon's : UN exemplaire (un UAID) d'un objet, tiré au sort
  * toutes les 4 à 24 h ; qui le détient gagne un RoliBadge. Pas d'endpoint
  * JSON : la page embarque `lucky_cat_uaid_history`, du plus récent au plus

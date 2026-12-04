@@ -248,6 +248,10 @@ confirmation ; un trade toutes les 30 s au plus (±20 %) ; un plafond par lancem
 arrêt sur la première limite de Roblox (429) ou vérification en deux étapes, que RoNote ne
 contourne jamais ; pause et arrêt à tout moment. Aucune permission nouvelle (les lectures
 passent par `*.roblox.com`, déjà déclaré) et aucune donnée nouvelle transmise hors de Roblox.
+2.19.6 : deux sources de joueurs en plus, sans permission nouvelle ni donnée envoyée : la page
+publique d'un item sur `www.rolimons.com` (déjà déclaré, déjà lue pour le graphique d'une fiche)
+et les listes Profile discovery de Neuronal (la requête existante de l'onglet Profils, soumise au
+même consentement « Fiches Neuronal »).
 Côté Roblox, le risque des conditions d'utilisation ci-dessus est ici le plus fort :
 l'utilisateur en est prévenu dans l'interface.
 

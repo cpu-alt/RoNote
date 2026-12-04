@@ -19,7 +19,7 @@
  * ==========================================================================
  */
 import { B, safe } from '../common/shim.js';
-import { compileFlow, isRunnable, planOffer, validateFlow } from '../common/mass.js';
+import { compileFlow, ensureGraph, isRunnable, pickProfiles, pickRecentOwners, planOffer, validateFlow } from '../common/mass.js';
 
 export const ALARM = 'ronote:mass';
 export const FLOWS = 'massFlows';
@@ -38,12 +38,15 @@ const put = (k, v) => B.storage.local.set({ [k]: v });
 
 /* ----------------------------- scénarios ----------------------------- */
 
-export async function listFlows() { return get(FLOWS, []); }
+/** Les scénarios gardés ; ceux d'avant la toile (sans liaisons) sont reliés au passage. */
+export async function listFlows() { return (await get(FLOWS, [])).map(ensureGraph); }
 
 export async function saveFlow(flow) {
   if (!flow?.id || !Array.isArray(flow.blocks)) throw new Error('scénario invalide');
   const list = (await listFlows()).filter(f => f.id !== flow.id);
-  const clean = { id: String(flow.id), name: String(flow.name || 'Mass send').slice(0, 60), blocks: flow.blocks, updatedAt: Date.now() };
+  const g = ensureGraph(flow);
+  const links = g.links.filter(l => l && typeof l.from === 'string' && typeof l.to === 'string').map(l => ({ from: l.from, to: l.to }));
+  const clean = { id: String(flow.id), name: String(flow.name || 'Mass send').slice(0, 60), blocks: g.blocks, links, updatedAt: Date.now() };
   list.unshift(clean);
   await put(FLOWS, list.slice(0, FLOWS_MAX));
   return clean;
@@ -91,6 +94,16 @@ export async function nextTarget(job, deps) {
       for (const u of page.owners || []) add(u, ['a' + item.id], item.name || String(item.id));
       s.cursor = page.next || '';
       if (!s.cursor) { s.at++; if (s.at >= s.items.length) s.done = true; }
+    } else if (s.source === 'rolimons') {
+      const item = s.items[s.at];
+      if (!item) { s.done = true; continue; }
+      const copies = await deps.copies(item.id);
+      s.at++;
+      if (s.at >= s.items.length) s.done = true;
+      for (const u of pickRecentOwners(copies, s)) add(u, ['a' + item.id], item.name || String(item.id));
+    } else if (s.source === 'discovery') {
+      s.done = true;
+      for (const u of pickProfiles(await deps.profiles(s.kind), s)) add(u, null, 'Profile discovery');
     } else if (s.source === 'list') {
       for (const u of s.users) add(u, null, 'liste');
       s.done = true;
@@ -100,6 +113,13 @@ export async function nextTarget(job, deps) {
     }
   }
   return job.queue.shift() || null;
+}
+
+/** La source en cours a cassé : on passe son item (ou elle-même), pas tout l'envoi. */
+function skipBroken(job) {
+  const s = job.src.find(x => !x.done);
+  if (s && (s.source === 'owners' || s.source === 'rolimons')) { s.at++; s.cursor = ''; if (s.at >= s.items.length) s.done = true; }
+  else if (s) s.done = true;
 }
 
 const names = (list) => list.map(i => i.name || '?');
@@ -181,9 +201,8 @@ async function tickOnce(deps, clock, rnd) {
   while (!sent && examined < TICK_TARGETS && clock() - t0 < TICK_BUDGET && job.status === 'running') {
     let tgt;
     try { tgt = await nextTarget(job, deps); } catch (e) {
-      if (e?.status === 429) { job.pauseUntil = clock() + LIMIT_PAUSE; log(job, { kind: 'limited', msg: 'liste des propriétaires' }, clock()); break; }
-      const s = job.src.find(x => !x.done);
-      if (s) { s.at++; s.cursor = ''; if (s.source !== 'owners' || s.at >= (s.items || []).length) s.done = true; }
+      if (e?.status === 429) { job.pauseUntil = clock() + LIMIT_PAUSE; log(job, { kind: 'limited', msg: 'liste des cibles' }, clock()); break; }
+      skipBroken(job);
       log(job, { kind: 'error', msg: String(e?.message || e) }, clock());
       continue;
     }
@@ -249,7 +268,11 @@ export async function previewFlow(flow, deps, n = 5, clock = Date.now) {
   let offers = 0, looked = 0;
   while (offers < n && looked < n * 3 && clock() - t0 < 25_000) {
     let tgt;
-    try { tgt = await nextTarget(job, deps); } catch (e) { log(job, { kind: 'error', msg: String(e?.message || e) }, clock()); break; }
+    try { tgt = await nextTarget(job, deps); } catch (e) {
+      log(job, { kind: 'error', msg: String(e?.message || e) }, clock());
+      if (e?.status === 429) break;
+      skipBroken(job); continue;
+    }
     if (!tgt) break;
     looked++;
     const r = await processTarget(job, tgt, { deps, mine, me, sentMap, now: clock() });
