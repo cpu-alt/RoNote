@@ -23,6 +23,16 @@ export function isNewer(a, b) {
 
 export const RELEASES = [
   {
+    version: '2.19.10',
+    title: item('Photos des items et liaisons auto', 'Item photos and auto-linking'),
+    items: [
+      item("Mass send : les items choisis s'affichent en photos, et un bloc glissé se relie tout seul à la bonne place.",
+        "Mass send: chosen items show as photos, and a dropped block links itself in the right place."),
+      item("Trade ads : filtre par item proposé ou demandé. Chaque problème avant lancement a son bouton pour le régler.",
+        "Trade ads: filter by offered or wanted item. Each pre-launch problem has a button to fix it.")
+    ]
+  },
+  {
     version: '2.19.9',
     title: item('Items aléatoires et Trade ads', 'Random items and Trade ads'),
     items: [

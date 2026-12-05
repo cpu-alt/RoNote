@@ -76,7 +76,7 @@ export const BLOCKS = {
     defaults: { kind: 'both', tiers: [], min: 0, noStorage: true, max: 100 } },
   deals:     { stage: 0, icon: 'flame',   title: 'Trade ads (Deals)',   target: true,
     hint: "Les joueurs qui viennent de poster un trade ad sur Rolimon's, tels que l'onglet Deals les montre (Neuronal).",
-    defaults: { since: 0, grades: [], min: 0, robux: false, max: 100 } },
+    defaults: { since: 0, grades: [], min: 0, robux: false, offers: [], wants: [], max: 100 } },
   owners:    { stage: 0, icon: 'box',     title: "Propriétaires d'un item", target: true,
     hint: "Chaque joueur qui possède cet item (inventaire public, liste de Roblox).", defaults: { items: [] } },
   partners:  { stage: 0, icon: 'swap',    title: 'Partenaires récents', target: true,
@@ -389,6 +389,7 @@ function compileSource(b) {
     case 'deals': return {
       source: 'deals', since: DEAL_SINCE.includes(num(b.since)) ? num(b.since) : 0,
       grades: (b.grades || []).filter(g => DEAL_GRADES.includes(g)), min: Math.max(0, num(b.min)), robux: !!b.robux,
+      offers: itemsOf({ items: b.offers }).map(i => i.id), wants: itemsOf({ items: b.wants }).map(i => i.id),
       max: clampInt(b.max, 1, SOURCE_CAP, 100)
     };
     case 'list': return { source: 'list', users: (b.users || []).map(u => ({ id: Number(u.id), name: String(u.name || '') })).filter(u => u.id > 0) };
@@ -462,13 +463,17 @@ export function pickProfiles(list, src) {
  * Vu du joueur RoNote : `get` est ce que l'auteur offre (`get_value`), donc ce qu'on peut lui demander :
  * ces items deviennent `wanted`, pour « L'item qu'il possède ». Les ventes contre des Robux (`robux`)
  * entrent si on les coche ; leur valeur est `value`. Du plus récent au plus ancien, un joueur une fois.
+ * `offers` : seulement les annonces qui proposent un de ces items (et on ne lui demande qu'eux) ;
+ * `wants` : seulement celles qui demandent un de ces items (`give`, ce que le joueur RoNote donnerait).
  */
 export function pickDeals(data, src) {
-  const offers = (list, val, robux) => (Array.isArray(list) ? list : []).map(x => ({ x, val: num(val(x)), robux }));
+  const offers = new Set(src.offers || []), wants = new Set(src.wants || []);
+  const has = (list, set) => (list || []).some(i => set.has(num(i.id)));
+  const ads = (list, val, robux) => (Array.isArray(list) ? list : []).map(x => ({ x, val: num(val(x)), robux }));
   const all = [
-    ...offers(data?.deals, x => x.get_value, false).filter(o => !src.grades.length || src.grades.includes(o.x.grade)),
-    ...(src.robux ? offers(data?.robux, x => x.value, true) : [])
-  ];
+    ...ads(data?.deals, x => x.get_value, false).filter(o => !src.grades.length || src.grades.includes(o.x.grade)),
+    ...(src.robux ? ads(data?.robux, x => x.value, true) : [])
+  ].filter(o => (!offers.size || has(o.x.get, offers)) && (!wants.size || has(o.x.give, wants)));
   const seen = new Set();
   return all
     .filter(o => Number(o.x?.user?.id) > 0 && (!src.min || o.val >= src.min))
@@ -477,7 +482,7 @@ export function pickDeals(data, src) {
     .slice(0, src.max)
     .map(o => ({
       id: Number(o.x.user.id), name: String(o.x.user.name || ''),
-      wanted: (o.x.get || []).map(i => 'a' + num(i.id)).filter(k => k !== 'a0')
+      wanted: (o.x.get || []).filter(i => !offers.size || offers.has(num(i.id))).map(i => 'a' + num(i.id)).filter(k => k !== 'a0')
     }));
 }
 

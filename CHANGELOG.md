@@ -3,6 +3,15 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.10 : photos des items, blocs qui se relient seuls, corrections en un clic
+
+- **Des photos au lieu des noms.** Partout où tu choisis des items (Items donnés, exceptions d'Items aléatoires, Propriétaires d'un item, Trade ads), la sélection s'affiche en vignettes avec la photo et le RAP. Les branches sous les blocs montrent aussi les photos.
+- **Un bloc glissé se relie tout seul** à la bonne place de la chaîne (une source avant Compte, Profit après Je demande…), avec un petit message « Relié à … ».
+- **Trade ads : choisis les items.** « Il propose » : seulement les annonces qui offrent un item que tu veux recevoir. « Il demande » : seulement celles qui cherchent un item que tu peux donner.
+- **« À régler avant de lancer » plus clair** : chaque problème a l'icône de son bloc et un bouton qui le règle (Ajouter, Relier, Ouvrir).
+- **Panneau de droite retravaillé** : titre avec l'étape du bloc, bouton fermer propre (plus de bout de barre latérale qui dépassait), « Retirer ce bloc » en bas. Le bloc Compte montre tes items échangeables, ceux en hold, ton RAP échangeable et tes plus gros items.
+- « Joueurs pris, au plus » devient « Joueurs contactés, au plus », avec une explication. Le bouton **Aide** est maintenant en haut, à côté d'Aperçu.
+
 ## v2.19.9 : items aléatoires, source Trade ads, branches en arbre
 
 - **Nouveau choix des items donnés.** Fini la grille de grandes vignettes : ce que tu donnes s'affiche en lignes fines (vignette, nom, RAP, ×) et un champ « Ajouter un de tes items » cherche dans ton inventaire (Entrée prend le premier résultat, les items en hold sont grisés).

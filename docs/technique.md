@@ -1483,3 +1483,20 @@ ni vérifiée) avec ses branchements en patch : voir `archive/suggestions-de-tra
 - **Le choix dans l'inventaire (2.19.9)** : la grille de grandes vignettes est remplacée par la sélection en lignes
   (vignette 24 px, nom, RAP, ×) et un champ « Ajouter… » qui cherche dans l'inventaire (8 résultats, Entrée prend le
   premier, les items en hold grisés). Le même sélecteur sert aux exceptions d'*Items aléatoires*.
+
+## Mass send : liaison logique, emplacements, corrections en un clic (2.19.10)
+
+- **Liaison logique** (`linkLogical` dans `src/mass/mass.js`) : une source se relie au premier bloc de la
+  chaîne (Compte) ; tout autre bloc se place après le dernier bloc de la chaîne dont l'étape est ≤ la sienne
+  (Rythme mis à part) et reprend son ancien suivant. Si un bloc du même emplacement est déjà dans la chaîne
+  (Items donnés ↔ Items aléatoires), `swapInChain` le remplace à sa place. Le glisser-déposer et le bouton
+  « Relier » de la liste des problèmes passent par le même chemin.
+- **Corrections en un clic** : `fixOf(problème)` déduit l'action (ajouter le bloc manquant via `insertSmart`,
+  relier un bloc isolé, ou ouvrir le bloc fautif). Pas de correction devinée au-delà : un bloc sans place
+  logique renvoie à la liaison à la main.
+- **Trade ads, items** : `offers` filtre sur ce que l'auteur propose (`get` vu de chez nous), `wants` sur ce
+  qu'il demande (`give`). Quand `offers` est rempli, `wanted` (les items à lui demander) est réduit aux items
+  filtrés : on ne lui demande que ce qu'on cherchait.
+- La croix du panneau utilisait l'icône `side`, dont la classe entrait en collision avec la barre latérale
+  `.side` (padding, fond, bordure) : d'où le « bout de panneau » en haut à droite. Les icônes dans du HTML
+  injecté ne doivent pas porter un nom de classe de mise en page.

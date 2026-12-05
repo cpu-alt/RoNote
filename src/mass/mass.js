@@ -160,15 +160,18 @@ function paramsOf(b) {
   const D = BLOCKS[b.type]?.defaults || {};
   const out = [];
   const list = (key, label, g = key) => (b[key] || []).forEach((x, i) => out.push({ g, label: label(x), rm: () => { b[key] = b[key].filter((_, j) => j !== i); } }));
+  // Des items : leur photo plutôt que leur nom (le nom reste au survol). `lead` : le petit mot devant la branche.
+  const pics = (key, lead = '') => (b[key] || []).forEach((x, i) => out.push({ g: key, lead, img: x.thumb || '', label: x.name || String(x.id || ''),
+    rm: () => { b[key] = b[key].filter((_, j) => j !== i); } }));
   const set = (key, label, g = key) => {
     if (b[key] !== undefined && b[key] !== D[key]) out.push({ g, label: label(b[key]), rm: () => { b[key] = structuredClone(D[key]); } });
   };
   const days = (v) => tt('{n} j', { n: v });
   switch (b.type) {
     case 'list': list('users', u => u.name || String(u.id)); break;
-    case 'owners': list('items', i => i.name); break;
+    case 'owners': pics('items'); break;
     case 'rolimons':
-      list('items', i => i.name);
+      pics('items');
       set('days', v => tt('en ligne < {d}', { d: days(v) }));
       set('held', v => tt('copie < {d}', { d: days(v) }));
       set('max', v => tt('{n} joueurs max', { n: v }));
@@ -183,18 +186,20 @@ function paramsOf(b) {
     case 'deals':
       set('since', v => tt('annonces < {d}', { d: sinceShort(v) }));
       list('grades', x => tt('note {g}', { g: x }));
+      pics('offers', tt('il propose'));
+      pics('wants', tt('il demande'));
       set('min', v => tt('offre ≥ {v}', { v: fmtNum(v) }));
       set('robux', () => tt('ventes Robux incluses'));
       set('max', v => tt('{n} joueurs max', { n: v }));
       break;
     case 'random':
       set('max', v => tt('≤ {n} par trade', { n: v }));
-      list('except', i => tt('sauf {x}', { x: i.name }));
+      pics('except', tt('sauf'));
       break;
     case 'partners': set('days', v => tt('{n} derniers jours', { n: v })); break;
     case 'give':
       set('mode', () => tt('Lot fixe'));
-      list('items', i => i.name);
+      pics('items');
       if (b.mode !== 'fixed') set('max', v => tt('≤ {n} par trade', { n: v }));
       break;
     case 'strategy': set('kind', v => tt(STRATEGIES[v]?.[0] || v)); break;
@@ -232,9 +237,14 @@ function branchHtml(b) {
   if (!ps.length) return '';
   const rows = new Map();
   ps.forEach((p, i) => { if (!rows.has(p.g)) rows.set(p.g, []); rows.get(p.g).push({ ...p, i }); });
-  const pill = (p) => `<span class="br" title="${esc(p.label)}"><span>${esc(p.label)}</span><button data-prm="${esc(b.id)}:${p.i}" title="${esc(tt('Retirer'))}">${ic('x')}</button></span>`;
+  const pill = (p) => (p.img !== undefined
+    ? `<span class="br pic" title="${esc(p.label)}">${p.img ? `<img src="${esc(p.img)}" alt="">` : `<span class="ph"></span>`}<button data-prm="${esc(b.id)}:${p.i}" title="${esc(tt('Retirer'))}">${ic('x')}</button></span>`
+    : `<span class="br" title="${esc(p.label)}"><span>${esc(p.label)}</span><button data-prm="${esc(b.id)}:${p.i}" title="${esc(tt('Retirer'))}">${ic('x')}</button></span>`);
   const list = [...rows.values()];
-  const row = (r) => `<div class="bl">${r.slice(0, BRANCH_PILLS).map(pill).join('')}${r.length > BRANCH_PILLS ? `<span class="br more">+${r.length - BRANCH_PILLS}</span>` : ''}</div>`;
+  const row = (r) => {
+    const cap = r[0].img !== undefined ? 6 : BRANCH_PILLS;   // des photos : on en montre plus
+    return `<div class="bl">${r[0].lead ? `<span class="bl-l">${esc(r[0].lead)}</span>` : ''}${r.slice(0, cap).map(pill).join('')}${r.length > cap ? `<span class="br more">+${r.length - cap}</span>` : ''}</div>`;
+  };
   const hidden = list.slice(BRANCH_ROWS).reduce((n, r) => n + r.length, 0);
   return `<div class="branch">${list.slice(0, BRANCH_ROWS).map(row).join('')}${hidden ? `<div class="bl"><span class="br more">+${hidden}</span></div>` : ''}</div>`;
 }
@@ -400,8 +410,38 @@ function renderProblems(probs) {
   }
   el.className = 'cv-probs';
   const errs = shown.filter(p => p.level === 'error').length;
-  el.innerHTML = `<b>${esc(errs ? tt('À régler avant de lancer') : tt('À vérifier'))}</b><ul>${shown.slice(0, 6).map(p =>
-    `<li class="${p.level === 'error' ? 'e' : 'w'}"${p.block ? ` data-goto="${esc(p.block)}"` : ''}>${esc(p.text)}</li>`).join('')}</ul>`;
+  el.innerHTML = `<div class="pr-h">${ic('alert')}<b>${esc(errs ? tt('À régler avant de lancer') : tt('À vérifier'))}</b><span class="pr-n">${shown.length}</span></div>
+    ${shown.slice(0, 6).map(p => {
+      const fix = fixOf(p);
+      const b = p.block && blockById(p.block);
+      const type = b?.type || (fix?.[0] === 'add' ? fix[1] : null);
+      const def = BLOCKS[type];
+      return `<div class="pr ${p.level === 'error' ? 'e' : 'w'}${def ? ' s' + def.stage : ''}"${p.block ? ` data-goto="${esc(p.block)}"` : ''}>
+        <span class="pi">${ic(def ? def.icon : 'alert')}</span><span class="pt">${esc(p.text)}</span>
+        ${fix ? `<button class="pf" data-fix="${esc(fix[0] + ':' + fix[1])}">${ic(fix[0] === 'add' ? 'plus' : fix[0] === 'link' ? 'swap' : 'eye')}<span>${esc(fix[2])}</span></button>` : ''}</div>`;
+    }).join('')}`;
+}
+
+/** La correction en un clic d'un problème : ajouter le bloc qui manque, relier un bloc isolé, ou l'ouvrir. */
+function fixOf(p) {
+  if (p.msg === 'Il manque le bloc « {name} »') {
+    const type = Object.keys(BLOCKS).find(k => BLOCKS[k].title === p.vars?.name);
+    return type ? ['add', type, tt('Ajouter')] : null;
+  }
+  if (p.msg === 'Relie au moins une source de cibles à la chaîne') return ['add', 'list', tt('Ajouter une source')];
+  if (p.block && /^(Source non reliée|Bloc non relié|« \{name\} » n’est pas relié)/.test(p.msg)) return ['link', p.block, tt('Relier')];
+  if (p.block) return ['goto', p.block, tt('Ouvrir')];
+  return null;
+}
+function applyFix(kind, arg) {
+  if (kind === 'add') { insertSmart(arg); return; }
+  if (kind === 'goto') { focusBlock(arg); return; }
+  const b = blockById(arg);
+  if (!b) return;
+  const g = linkLogical(S.flow, b);
+  if (g === S.flow) { toast(tt('Pas de place logique pour ce bloc : relie-le à la main.')); focusBlock(arg); return; }
+  S.flow = g; S.sel = b.id; S.selLink = null;
+  touch(); renderInspector();
 }
 
 let toastTimer = null;
@@ -436,6 +476,40 @@ function freeSpot(x, y) {
  * Une source va au Compte ; un bloc de chaîne se glisse après le bloc
  * choisi s'il peut le suivre, sinon après le dernier bloc de son étape.
  */
+/**
+ * Relie un bloc à sa place logique : une source vers le Compte ; un autre bloc après le dernier bloc de la
+ * chaîne d'une étape inférieure ou égale, et avant celui qui le suivait. Rend le scénario (inchangé si rien ne va).
+ */
+function linkLogical(f, b) {
+  const def = BLOCKS[b.type];
+  const chain = chainOf(f).filter(c => c.id !== b.id);
+  if (!chain.length || def.soon) return f;
+  if (def.target) return connect(f, b.id, chain[0].id);
+  const after = chain.filter(c => BLOCKS[c.type].stage <= def.stage && c.type !== 'pace').at(-1);
+  if (!after) return f;
+  const next = f.links.find(l => l.from === after.id)?.to;
+  let g = connect(f, after.id, b.id);
+  if (g === f) return f;
+  if (next && next !== b.id && !linkProblem(g, b.id, next)) g = connect(g, b.id, next);
+  return g;
+}
+
+/** Un bloc lâché sur la toile depuis la palette : posé là où on l'a lâché, et relié tout seul à sa place. */
+function dropBlock(type, at) {
+  const pos = { x: snap(at.x), y: snap(at.y) };
+  if (swapInChain(type)) { const nb = block(); if (nb) { nb.x = pos.x; nb.y = pos.y; touch({ merge: true }); } return; }
+  const nb = newBlock(type, pos);
+  const f = { ...S.flow, blocks: [...S.flow.blocks, nb] };
+  const g = linkLogical(f, nb);
+  S.flow = g; S.sel = nb.id; S.selLink = null;
+  if (g !== f) {
+    const to = g.links.find(l => l.from === nb.id)?.to, from = g.links.find(l => l.to === nb.id)?.from;
+    const other = blockById(BLOCKS[type].target ? to : from);
+    if (other) toast(tt('Relié à « {name} »', { name: tt(BLOCKS[other.type].title) }));
+  }
+  touch(); renderInspector();
+}
+
 /**
  * Items donnés et Items aléatoires remplissent la même place (« Je donne ») : choisir l'un dans la palette
  * quand l'autre est dans la chaîne le remplace, au même endroit, avec ses liaisons. Ctrl+Z revient.
@@ -639,11 +713,12 @@ const numField = (key, label, val, { min, max, step = 1, unit = '', help = '' } 
     ${help ? `<small>${esc(help)}</small>` : ''}</div>`;
 const seg = (key, val, opts) => `<div class="seg">${opts.map(([v, l]) =>
   `<button data-seg="${key}" data-v="${esc(v)}" class="${String(val) === String(v) ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`;
-const itemPicker = (b, help) => `<div class="field"><label for="cat-q">${esc(tt('Chercher un item'))}</label>
-    <input class="inp" id="cat-q" placeholder="${esc(tt('Nom, acronyme ou ID'))}" autocomplete="off">
-    <div class="hits" id="cat-hits"></div>
-    <div class="chips">${(b.items || []).map((i, n) => `<span class="chip">${i.thumb ? `<img src="${esc(i.thumb)}" alt="">` : ''}${esc(i.name)}<button data-rmi="${n}" title="${esc(tt('Retirer'))}">${ic('x')}</button></span>`).join('')}</div>
-    <small>${esc(help)}</small></div>`;
+// Un item du catalogue (sources par item, Trade ads) : une recherche, puis la sélection en vignettes.
+const itemPicker = (b, help, key = 'items', label = tt('Chercher un item')) => `<div class="field"><label for="cat-q-${key}">${esc(label)}</label>
+    ${(b[key] || []).length ? `<div class="tiles">${b[key].map((i, n) => tileHtml(i, `data-rmi="${key}:${n}"`)).join('')}</div>` : ''}
+    <div class="add-box">${ic('search')}<input class="inp" id="cat-q-${key}" data-catq="${key}" placeholder="${esc(tt('Nom, acronyme ou ID'))}" autocomplete="off" spellcheck="false"></div>
+    <div class="hits" id="cat-hits-${key}"></div>
+    ${help ? `<small>${esc(help)}</small>` : ''}</div>`;
 
 /**
  * 5 déc. : choisir dans son inventaire. La sélection en lignes fines (vignette, nom, RAP, ×), puis un champ
@@ -651,14 +726,18 @@ const itemPicker = (b, help) => `<div class="field"><label for="cat-q">${esc(tt(
  * donnés (`items`) et les exceptions des items aléatoires (`except`).
  */
 const sumRap = (list) => (list || []).reduce((n, i) => n + (Number(i.rap) || Number(i.value) || 0), 0);
+// Une vignette d'item : la photo, le RAP dessous, le nom au survol ; `rm` : l'attribut du × qui la retire.
+const tileHtml = (i, rm = '') => {
+  const worth = Number(i.rap) || Number(i.value) || 0;
+  return `<div class="tile" title="${esc(i.name)}${i.serial ? ' #' + esc(String(i.serial)) : ''}${worth ? ' · ' + esc(tt('RAP')) + ' ' + fmtNum(worth) : ''}">
+    ${thumb(i.thumb)}${worth ? `<span class="tv num">${fmtNum(worth)}</span>` : ''}${rm ? `<button class="tx" ${rm} title="${esc(tt('Retirer'))}">${ic('x')}</button>` : ''}</div>`;
+};
 function invPicker(b, key, { label, add, empty }) {
   const list = b[key] || [];
-  const rows = list.map(i => `<div class="sel-row">${thumb(i.thumb)}<span class="n" title="${esc(i.name)}">${esc(i.name)}</span>
-      <span class="v num" title="${esc(tt('Value {v}', { v: fmtNum(i.value) }))}">${esc(tt('RAP'))} ${fmtNum(i.rap || i.value)}</span>
-      <button class="mini" data-unpick="${esc(String(i.uaid))}" title="${esc(tt('Retirer'))}">${ic('x')}</button></div>`).join('');
+  const rows = list.map(i => tileHtml(i, `data-unpick="${esc(String(i.uaid))}"`)).join('');
   return `<div class="field inv" data-inv="${key}">
       <div class="lab-row"><span class="lab">${esc(label)}</span>${list.length ? `<span class="lab-r num">${esc(tt('{n} · RAP {v}', { n: list.length, v: fmtNum(sumRap(list)) }))}</span>` : ''}</div>
-      ${list.length ? `<div class="sel-list">${rows}</div>` : `<p class="muted sel-empty">${esc(empty)}</p>`}
+      ${list.length ? `<div class="tiles">${rows}</div>` : `<p class="muted sel-empty">${esc(empty)}</p>`}
       ${S.mine ? `<div class="add-box">${ic('plus')}<input class="inp" id="inv-q" placeholder="${esc(add)}" autocomplete="off" spellcheck="false"></div>
         <div class="hits inv-hits" id="inv-hits" hidden></div>` : `<p class="muted">${esc(S.mineErr || tt('Chargement de ton inventaire…'))}</p>`}
       ${list.length > 1 ? `<button class="link-btn" data-unpick-all>${esc(tt('Tout retirer'))}</button>` : ''}</div>`;
@@ -711,10 +790,21 @@ function renderInspector() {
   let body = '';
   switch (b.type) {
     case 'account':
-      body = S.me
-        ? `<p>${esc(tt('Connecté en tant que'))} <b>${esc(S.meName || String(S.me))}</b>.</p>
-           <p class="muted">${esc(tt("Les trades partent de ce compte, depuis ta session Roblox. Pour en changer, connecte-toi à un autre compte sur roblox.com."))}</p>`
-        : `<p class="err-t">${esc(tt('Connecte-toi sur roblox.com, puis recharge cette page.'))}</p>`;
+      if (!S.me) { body = `<p class="err-t">${esc(tt('Connecte-toi sur roblox.com, puis recharge cette page.'))}</p>`; break; }
+      {
+        // Le stock d'où partent les offres : ce qui est échangeable, ce qui est bloqué (hold), et le RAP en jeu.
+        const free = (S.mine || []).filter(i => !i.onHold && !i.unknown && Number(i.value) > 0);
+        const hold = (S.mine || []).filter(i => i.onHold).length;
+        const top = [...free].sort((a, c) => (Number(c.rap) || 0) - (Number(a.rap) || 0)).slice(0, 8);
+        body = `<p>${esc(tt('Connecté en tant que'))} <b>${esc(S.meName || String(S.me))}</b>.</p>
+          ${S.mine ? `<div class="acc-stats">
+              <div><b class="num">${free.length}</b><small>${esc(tt('échangeables'))}</small></div>
+              <div><b class="num">${hold}</b><small>${esc(tt('en hold'))}</small></div>
+              <div><b class="num">${fmtNum(sumRap(free))}</b><small>${esc(tt('RAP échangeable'))}</small></div></div>
+            ${top.length ? `<div class="field"><span class="lab">${esc(tt('Tes plus gros items'))}</span><div class="tiles">${top.map(i => tileHtml(i)).join('')}</div></div>` : ''}`
+          : `<p class="muted">${esc(S.mineErr || tt('Chargement de ton inventaire…'))}</p>`}
+          <p class="muted">${esc(tt("Les trades partent de ce compte, depuis ta session Roblox. Pour en changer, connecte-toi à un autre compte sur roblox.com."))}</p>`;
+      }
       break;
     case 'give':
       body = `<div class="field"><span class="lab">${esc(tt('Mode'))}</span>${seg('mode', b.mode, [['pool', tt('Réserve')], ['fixed', tt('Lot fixe')]])}
@@ -743,8 +833,10 @@ function renderInspector() {
           <small>${esc(tt('La note que Neuronal donne à l’annonce, comme dans l’onglet Deals.'))}</small></div>
         <div class="field"><span class="lab">${esc(tt('Valeur offerte, au moins'))}</span><div class="tiers">${MIN_VALUES.map(v =>
           `<button class="tier${Number(b.min) === v ? ' on' : ''}" data-minv="${v}">${esc(v ? fmtNum(v) + '+' : tt('Tout'))}</button>`).join('')}</div></div>
+        ${itemPicker(b, tt('Seulement les annonces qui proposent un de ces items. Vide : toutes.'), 'offers', tt('Il propose : ce que tu veux recevoir'))}
+        ${itemPicker(b, tt('Seulement les annonces qui demandent un de ces items. Vide : toutes.'), 'wants', tt('Il demande : ce que tu peux donner'))}
         <label class="check"><input type="checkbox" data-chk="robux" ${b.robux ? 'checked' : ''}> ${esc(tt('Inclure ceux qui vendent contre des Robux'))}</label>
-        ${numField('max', tt('Joueurs pris, au plus'), b.max, { min: 1, max: SOURCE_CAP })}
+        ${numField('max', tt('Joueurs contactés, au plus'), b.max, { min: 1, max: SOURCE_CAP, help: tt('Cette source s’arrête après ce nombre de joueurs, les plus récents d’abord.') })}
         <p class="muted">${esc(tt('Avec « L’item qu’il possède », RoNote demande à chaque auteur ce qu’il propose dans son annonce.'))}</p>`;
       break;
     case 'owners':
@@ -754,7 +846,7 @@ function renderInspector() {
       body = itemPicker(b, tt("Sur les très gros items, Rolimon's ne publie que les copies des comptes Premium."))
         + numField('days', tt('Vus en ligne depuis moins de'), b.days, { min: 1, max: 365, unit: tt('j') })
         + numField('held', tt('Ont reçu leur copie depuis moins de'), b.held, { min: 0, max: 3650, unit: tt('j'), help: tt('0 = peu importe') })
-        + numField('max', tt('Joueurs pris par item, au plus'), b.max, { min: 1, max: SOURCE_CAP });
+        + numField('max', tt('Joueurs contactés par item, au plus'), b.max, { min: 1, max: SOURCE_CAP, help: tt('Les owners vus en ligne le plus récemment d’abord.') });
       break;
     case 'discovery':
       body = `${S.neuronal ? '' : `<p class="warn-t">${esc(tt('Active « Fiches Neuronal » dans Réglages › Valeurs : Profile discovery passe par Neuronal (Premium).'))}</p>`}
@@ -766,7 +858,7 @@ function renderInspector() {
         <div class="field"><span class="lab">${esc(tt('Inventaire minimum'))}</span><div class="tiers">${MIN_VALUES.map(v =>
           `<button class="tier${Number(b.min) === v ? ' on' : ''}" data-minv="${v}">${esc(v ? fmtNum(v) + '+' : tt('Tout'))}</button>`).join('')}</div></div>
         <label class="check"><input type="checkbox" data-chk="noStorage" ${b.noStorage !== false ? 'checked' : ''}> ${esc(tt('Exclure les comptes de stockage'))}</label>
-        ${numField('max', tt('Joueurs pris, au plus'), b.max, { min: 1, max: SOURCE_CAP })}`;
+        ${numField('max', tt('Joueurs contactés, au plus'), b.max, { min: 1, max: SOURCE_CAP, help: tt('Cette source s’arrête après ce nombre de joueurs, les plus récents d’abord.') })}`;
       break;
     case 'list':
       body = `<div class="field"><label for="user-q">${esc(tt('Ajouter des joueurs'))}</label>
@@ -815,12 +907,15 @@ function renderInspector() {
         + numField('skipDays', tt('Ne pas relancer un joueur avant'), b.skipDays, { min: 0, max: 90, unit: tt('j'), help: tt('0 = relancer sans attendre') });
       break;
   }
-  el.innerHTML = head(b, def) + body;
+  el.innerHTML = head(b, def) + body + footBtn(b);
 }
-const closeBtn = () => `<button class="mini" data-close-insp title="${esc(tt('Fermer'))}">${ic('chevron', 'side')}</button>`;
-const head = (b, def) => `<div class="insp-h s${def.stage}"><span class="ico">${ic(def.icon)}</span><b>${esc(tt(def.title))}</b>
-    <span class="grow"></span>${b.type === 'account' ? '' : `<button class="mini" data-rm="${esc(b.id)}" title="${esc(tt('Retirer ce bloc'))}">${ic('x')}</button>`}${closeBtn()}</div>
+const closeBtn = () => `<button class="mini insp-x" data-close-insp title="${esc(tt('Fermer'))}">${ic('x')}</button>`;
+const head = (b, def) => `<div class="insp-h s${def.stage}"><span class="ico">${ic(def.icon)}</span>
+    <span class="insp-t"><small>${esc(tt(STAGES[def.stage]))}</small><b>${esc(tt(def.title))}</b></span>
+    <span class="grow"></span>${closeBtn()}</div>
   <p class="insp-hint">${esc(tt(def.hint))}</p>`;
+// En bas du panneau : retirer le bloc (le Compte ne se retire pas).
+const footBtn = (b) => (b.type === 'account' ? '' : `<div class="insp-foot"><button class="btn ghost danger" data-rm="${esc(b.id)}">${ic('x')}<span>${esc(tt('Retirer ce bloc'))}</span></button></div>`);
 
 function helpHtml() {
   const steps = [
@@ -972,7 +1067,7 @@ function bind() {
     if (!BLOCKS[type]) return;
     ev.preventDefault();
     const w = toWorld(ev);
-    addAt(type, { x: w.x - NODE_W / 2, y: w.y - PORT_Y });
+    dropBlock(type, { x: w.x - NODE_W / 2, y: w.y - PORT_Y });
   });
 
   cv.addEventListener('pointerdown', onDown);
@@ -992,6 +1087,8 @@ function bind() {
     const rm = ev.target.closest('#nodes [data-rm]');
     if (rm) { S.sel = rm.dataset.rm; S.selLink = null; removeSelected(); return; }
     if (ev.target.closest('#wire-x')) { removeSelected(); renderInspector(); return; }
+    const fx = ev.target.closest('[data-fix]');
+    if (fx) { const [k, ...a] = fx.dataset.fix.split(':'); applyFix(k, a.join(':')); return; }
     const go = ev.target.closest('[data-goto]');
     if (go) { focusBlock(go.dataset.goto); return; }
     const qa = ev.target.closest('[data-qa]');
@@ -1028,7 +1125,7 @@ function bind() {
     const k = ev.target.dataset.k;
     if (k) { b[k] = ev.target.type === 'number' || ev.target.tagName === 'SELECT' ? Number(ev.target.value) : ev.target.value; touch({ merge: ev.target.tagName !== 'SELECT' }); }
     if (ev.target.id === 'inv-q') fillInv();
-    if (ev.target.id === 'cat-q') searchCatalog(ev.target.value);
+    if (ev.target.dataset.catq) searchCatalog(ev.target.dataset.catq, ev.target.value);
   });
   insp.addEventListener('change', (ev) => {
     const b = block(); const k = ev.target.dataset.chk;
@@ -1078,12 +1175,12 @@ function bind() {
     }
     const hit = ev.target.closest('[data-cat]');
     if (hit) {
-      const i = JSON.parse(hit.dataset.cat);
-      if (!(b.items || []).some(x => x.id === i.id)) b.items = [...(b.items || []), i];
-      touch(); renderInspector(); return;
+      const i = JSON.parse(hit.dataset.cat), k = hit.dataset.ck || 'items';
+      if (!(b[k] || []).some(x => x.id === i.id)) b[k] = [...(b[k] || []), i];
+      touch(); renderInspector(); $('#cat-q-' + k)?.focus(); return;
     }
     const rmi = ev.target.closest('[data-rmi]');
-    if (rmi) { b.items.splice(Number(rmi.dataset.rmi), 1); touch(); renderInspector(); return; }
+    if (rmi) { const [k, n] = rmi.dataset.rmi.split(':'); b[k].splice(Number(n), 1); touch(); renderInspector(); return; }
     const rmu = ev.target.closest('[data-rmu]');
     if (rmu) { b.users.splice(Number(rmu.dataset.rmu), 1); touch(); renderInspector(); return; }
     if (ev.target.closest('#user-add')) addUser();
@@ -1091,15 +1188,15 @@ function bind() {
 }
 
 let catTimer = null;
-function searchCatalog(q) {
+function searchCatalog(key, q) {
   clearTimeout(catTimer);
   catTimer = setTimeout(async () => {
-    const box = $('#cat-hits');
+    const box = $('#cat-hits-' + key);
     if (!box) return;
     if (q.trim().length < 2) { box.innerHTML = ''; return; }
     const r = await send('catalog', { q });
     box.innerHTML = (r?.items || []).map(i => `
-      <button class="hit" data-cat="${esc(JSON.stringify({ id: i.id, name: i.name, thumb: i.thumb || null }))}">${thumb(i.thumb)}
+      <button class="hit" data-ck="${esc(key)}" data-cat="${esc(JSON.stringify({ id: i.id, name: i.name, thumb: i.thumb || null, value: i.value || 0, rap: i.rap || 0 }))}">${thumb(i.thumb)}
         <span class="n">${esc(i.name)}${i.acronym ? ` <span class="muted">${esc(i.acronym)}</span>` : ''}</span>
         <span class="v num">${fmtNum(i.value)}${i.projected ? ' · P' : ''}</span></button>`).join('') || `<p class="muted">${esc(tt('Aucun item coté ne correspond'))}</p>`;
   }, 200);

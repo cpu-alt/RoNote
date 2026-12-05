@@ -251,6 +251,15 @@ console.log('\nItems aléatoires, Smart, source Trade ads');
   check('palier et valeur minimale filtrent, les ventes Robux entrent si cochées',
     M.pickDeals(data, src({ grades: ['S'] })).map(u => u.id).join() === '31'
     && M.pickDeals(data, src({ min: 10e3, robux: true })).map(u => u.id).join() === '34,31');
+  const data2 = { deals: [
+    { id: 5, at: now - 5, user: { id: 41, name: 'x' }, grade: 'A', get: [it(3, 71000), it(6, 9000)], give: [it(20, 50000)], get_value: 80000 },
+    { id: 6, at: now - 4, user: { id: 42, name: 'y' }, grade: 'A', get: [it(7, 9000)], give: [it(21, 8000)], get_value: 9000 }
+  ], robux: [{ id: 7, at: now, user: { id: 43, name: 'z' }, get: [it(3, 71000)], value: 71000 }] };
+  const byOffer = M.pickDeals(data2, src({ offers: [{ id: 3, name: 'I3' }], robux: true }));
+  check('« Il propose » : seulement les annonces qui offrent cet item, et on ne lui demande que lui',
+    byOffer.map(u => u.id).join() === '43,41' && byOffer.find(u => u.id === 41).wanted.join() === 'a3');
+  check('« Il demande » : seulement les annonces qui veulent cet item (les ventes Robux n’en demandent aucun)',
+    M.pickDeals(data2, src({ wants: [{ id: 21, name: 'I21' }], robux: true })).map(u => u.id).join() === '42');
   const owned = build([['deals'], ['account'], ['random'], ['request', { mode: 'owned' }], ['margin'], ['pace']]);
   check('« L\'item qu\'il possède » accepte la source Trade ads', !M.validateFlow(owned).some(p => /source par item/.test(p.msg)));
   const dd = deps({ deals: async () => data });
