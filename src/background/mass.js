@@ -19,7 +19,7 @@
  * ==========================================================================
  */
 import { B, safe } from '../common/shim.js';
-import { compileFlow, ensureGraph, isRunnable, pickProfiles, pickRecentOwners, planOffer, validateFlow } from '../common/mass.js';
+import { compileFlow, ensureGraph, isRunnable, pickDeals, pickProfiles, pickRecentOwners, planOffer, validateFlow } from '../common/mass.js';
 
 export const ALARM = 'ronote:mass';
 export const FLOWS = 'massFlows';
@@ -104,6 +104,9 @@ export async function nextTarget(job, deps) {
     } else if (s.source === 'discovery') {
       s.done = true;
       for (const u of pickProfiles(await deps.profiles(s.kind), s)) add(u, null, 'Profile discovery');
+    } else if (s.source === 'deals') {
+      s.done = true;
+      for (const u of pickDeals(await deps.deals(s.since), s)) add(u, u.wanted.length ? u.wanted : null, 'Trade ads');
     } else if (s.source === 'list') {
       for (const u of s.users) add(u, null, 'liste');
       s.done = true;

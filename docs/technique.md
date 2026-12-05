@@ -1465,3 +1465,21 @@ ni vérifiée) avec ses branchements en patch : voir `archive/suggestions-de-tra
   puis « +N ». Le résumé d'une ligne ne s'affiche que si le bloc n'a aucune branche (sauf le Compte). Comme les blocs
   n'ont plus tous la même hauteur, *Ranger* mesure chaque bloc (`tidy(flow, heights)`) pour empiler les sources
   sans chevauchement. Les ports restent calés sur la carte, la branche ne bouge pas les liaisons.
+- **Branches en arbre (2.19.9)** : chaque pastille porte sa branche (`g`, la clé du réglage par défaut) : les
+  paliers ensemble, l'inventaire minimum à part, le min et le max du profit ensemble. Un tronc descend de la carte,
+  un coude par branche (5 branches et 4 pastilles par branche au plus, puis « +N »).
+- **« Je donne » a deux blocs (2.19.9)** : *Items donnés* et *Items aléatoires* portent `slot: 'give'`. Le bloc
+  requis est satisfait par l'un OU l'autre ; les deux reliés ensemble sont refusés. Choisir l'un dans la palette quand
+  l'autre est dans la chaîne le remplace sur place (liaisons gardées, Ctrl+Z revient). *Aléatoire* compile en
+  `give: { mode: 'random', except: [uaid…], max }` : `givePool` prend tout l'inventaire utilisable sauf les
+  exceptions, le mélange (Fisher-Yates) à chaque joueur et en garde 12 ; `planOffer` cherche ensuite la combinaison
+  dans la fourchette, comme pour une réserve. *Smart* (`soon: true`) est dans la palette, grisé « Bientôt » ; posé
+  quand même (vieux scénario), il est signalé et ne compte pas comme « Je donne ».
+- **Source Trade ads (2.19.9)** : la liste de l'onglet Deals (`/ext/v1/deals`, même cache d'une minute, mêmes
+  conditions : « Fiches Neuronal » et la permission). `pickDeals` garde les auteurs des annonces (note S/A/B, période
+  `?minutes=`, valeur offerte `get_value`, ventes contre des Robux en option), du plus récent au plus ancien. Ce
+  que l'auteur offre (`get`) devient `wanted` : avec « L'item qu'il possède », on lui demande ce qu'il propose. Aucune
+  donnée nouvelle ne part : c'est une lecture déjà faite par l'onglet Deals.
+- **Le choix dans l'inventaire (2.19.9)** : la grille de grandes vignettes est remplacée par la sélection en lignes
+  (vignette 24 px, nom, RAP, ×) et un champ « Ajouter… » qui cherche dans l'inventaire (8 résultats, Entrée prend le
+  premier, les items en hold grisés). Le même sélecteur sert aux exceptions d'*Items aléatoires*.

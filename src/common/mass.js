@@ -56,6 +56,9 @@ export const STAGES = ['Source', 'Compte', 'Je donne', 'Méthode', 'Je demande',
 export const TIERS = ['ghost', 'rookie', 'novice', 'beginner', 'casual', 'regular', 'active', 'experienced', 'veteran', 'expert'];
 export const DISCOVERY_KINDS = { both: 'Les deux', classic: 'Classique', neuronal: 'Neuronal' };
 export const MIN_VALUES = [0, 10e3, 50e3, 100e3, 500e3, 1e6];
+export const DEAL_GRADES = ['S', 'A', 'B'];
+// La période lue par l'onglet Deals (?minutes=) ; 0 = celle d'office de Neuronal (15 min).
+export const DEAL_SINCE = [0, 15, 30, 60, 180];
 
 /**
  * Le catalogue des blocs. `single` : un seul par scénario ; `required` : le
@@ -71,14 +74,21 @@ export const BLOCKS = {
   discovery: { stage: 0, icon: 'radar',   title: 'Profile discovery',   target: true,
     hint: 'Les profils que Neuronal a repérés, filtrés par palier (rookie, ghost…), valeur minimale et comptes de stockage.',
     defaults: { kind: 'both', tiers: [], min: 0, noStorage: true, max: 100 } },
+  deals:     { stage: 0, icon: 'flame',   title: 'Trade ads (Deals)',   target: true,
+    hint: "Les joueurs qui viennent de poster un trade ad sur Rolimon's, tels que l'onglet Deals les montre (Neuronal).",
+    defaults: { since: 0, grades: [], min: 0, robux: false, max: 100 } },
   owners:    { stage: 0, icon: 'box',     title: "Propriétaires d'un item", target: true,
     hint: "Chaque joueur qui possède cet item (inventaire public, liste de Roblox).", defaults: { items: [] } },
   partners:  { stage: 0, icon: 'swap',    title: 'Partenaires récents', target: true,
     hint: "Les joueurs avec qui tu as tradé ces derniers jours (ton journal, aucune requête).", defaults: { days: 30 } },
   account:   { stage: 1, icon: 'user',    title: 'Compte',              required: true,  single: true,
     hint: 'Le compte Roblox connecté : ses items échangeables servent de réserve.', defaults: {} },
-  give:      { stage: 2, icon: 'send',    title: 'Items donnés',        required: true,  single: true,
+  give:      { stage: 2, icon: 'send',    title: 'Items donnés',        required: true,  single: true, slot: 'give',
     hint: 'Ce que tu offres : un lot fixe, ou une réserve où RoNote choisit au mieux.', defaults: { mode: 'pool', items: [], max: 2 } },
+  random:    { stage: 2, icon: 'dice',    title: 'Items aléatoires',    required: true,  single: true, slot: 'give',
+    hint: 'RoNote pioche au hasard dans tout ton inventaire échangeable, sauf tes exceptions.', defaults: { except: [], max: 2 } },
+  smart:     { stage: 2, icon: 'sparkle', title: 'Smart',               soon: true, slot: 'give',
+    hint: 'RoNote choisira lui-même quoi donner, joueur par joueur.', defaults: {} },
   strategy:  { stage: 3, icon: 'sparkle', title: 'Stratégie',           single: true,
     hint: 'Comment monter chaque offre.', defaults: { kind: 'standard' } },
   basis:     { stage: 3, icon: 'scale',   title: 'Base de calcul',      single: true,
@@ -302,11 +312,24 @@ export function validateFlow(flow) {
   }
   const active = activeBlocks(flow);
   const live = new Set(active.map(b => b.id));
+  // Un emplacement (« Je donne ») se remplit avec l'un de ses blocs : Items donnés OU Items aléatoires.
+  const slotOf = (type) => BLOCKS[type]?.slot || type;
+  const filled = new Set();
   for (const [type, def] of Object.entries(BLOCKS)) {
-    if (!def.required || active.some(b => b.type === type)) continue;
-    const loose = all.find(b => b.type === type);
-    if (loose) err(loose.id, '« {name} » n’est pas relié à la chaîne du Compte', { name: def.title });
+    if (!def.required || filled.has(slotOf(type))) continue;
+    filled.add(slotOf(type));
+    if (active.some(b => slotOf(b.type) === slotOf(type) && BLOCKS[b.type].required)) continue;
+    const loose = all.find(b => slotOf(b.type) === slotOf(type) && BLOCKS[b.type].required);
+    if (loose) err(loose.id, '« {name} » n’est pas relié à la chaîne du Compte', { name: BLOCKS[loose.type].title });
     else err(null, 'Il manque le bloc « {name} »', { name: def.title });
+  }
+  const bySlot = {};
+  for (const b of active) {
+    const def = BLOCKS[b.type];
+    if (def.soon) { err(b.id, '« {name} » arrive bientôt : il ne fait encore rien', { name: def.title }); continue; }
+    if (!def.slot) continue;
+    if (bySlot[def.slot]) err(b.id, '« {name} » et « {prev} » se remplacent : garde-en un seul', { name: def.title, prev: BLOCKS[bySlot[def.slot].type].title });
+    else bySlot[def.slot] = b;
   }
   for (const b of all) {
     if (!BLOCKS[b?.type] || live.has(b.id) || BLOCKS[b.type].required) continue;
@@ -318,6 +341,8 @@ export function validateFlow(flow) {
   const get = (type) => active.find(b => b?.type === type);
   const give = get('give'), request = get('request'), strategy = get('strategy'), margin = get('margin');
   const kind = strategy?.kind || 'standard';
+  const random = get('random');
+  if (random && kind === 'upgrade' && num(random.max, 1) < 2) err(random.id, 'Un upgrade donne au moins 2 items');
   if (give) {
     const n = (give.items || []).length;
     if (!n) err(give.id, 'Choisis au moins un item à donner');
@@ -331,8 +356,8 @@ export function validateFlow(flow) {
     if (kind === 'downgrade' && give.mode === 'fixed' && n !== 1) err(give.id, 'Un downgrade donne un seul item');
   }
   if (request) {
-    if (request.mode === 'owned' && !targets.some(b => b.type === 'owners' || b.type === 'rolimons')) {
-      err(request.id, "« L'item qu'il possède » a besoin d'une source par item (Rolimons ou Roblox)");
+    if (request.mode === 'owned' && !targets.some(b => b.type === 'owners' || b.type === 'rolimons' || b.type === 'deals')) {
+      err(request.id, "« L'item qu'il possède » a besoin d'une source par item (Rolimons, Roblox ou Trade ads)");
     }
     if (kind === 'downgrade' && num(request.max, 1) < 2) err(request.id, 'Un downgrade demande au moins 2 items');
   }
@@ -361,6 +386,11 @@ function compileSource(b) {
     case 'rolimons': return {
       source: 'rolimons', items: itemsOf(b), days: clampInt(b.days, 1, 365, 3), held: clampInt(b.held, 0, 3650, 0), max: clampInt(b.max, 1, SOURCE_CAP, 100)
     };
+    case 'deals': return {
+      source: 'deals', since: DEAL_SINCE.includes(num(b.since)) ? num(b.since) : 0,
+      grades: (b.grades || []).filter(g => DEAL_GRADES.includes(g)), min: Math.max(0, num(b.min)), robux: !!b.robux,
+      max: clampInt(b.max, 1, SOURCE_CAP, 100)
+    };
     case 'list': return { source: 'list', users: (b.users || []).map(u => ({ id: Number(u.id), name: String(u.name || '') })).filter(u => u.id > 0) };
     case 'discovery': return {
       source: 'discovery', kind: DISCOVERY_KINDS[b.kind] ? b.kind : 'both',
@@ -375,6 +405,7 @@ function compileSource(b) {
 export function compileFlow(flow) {
   const blocks = activeBlocks(flow);
   const get = (type) => blocks.find(b => b.type === type);
+  const random = get('random');
   const give = get('give') || BLOCKS.give.defaults;
   const request = get('request') || BLOCKS.request.defaults;
   const margin = get('margin') || BLOCKS.margin.defaults;
@@ -383,7 +414,11 @@ export function compileFlow(flow) {
   const range = get('range');
   const exclude = get('exclude');
   return {
-    give: {
+    give: random ? {
+      mode: 'random', items: [],
+      except: (random.except || []).map(i => String(i.uaid)).filter(Boolean),
+      max: clampInt(random.max, 1, MAX_SIDE, 2)
+    } : {
       mode: give.mode === 'fixed' ? 'fixed' : 'pool',
       items: (give.items || []).map(i => String(i.uaid)).filter(Boolean),
       max: clampInt(give.max, 1, MAX_SIDE, 2)
@@ -420,6 +455,30 @@ export function pickProfiles(list, src) {
     .sort((a, b) => num(b.at) - num(a.at))
     .slice(0, src.max)
     .map(x => ({ id: Number(x.id), name: String(x.name || '') }));
+}
+
+/**
+ * Une source Trade ads : les auteurs des annonces que Neuronal a notées (onglet Deals, `/ext/v1/deals`).
+ * Vu du joueur RoNote : `get` est ce que l'auteur offre (`get_value`), donc ce qu'on peut lui demander :
+ * ces items deviennent `wanted`, pour « L'item qu'il possède ». Les ventes contre des Robux (`robux`)
+ * entrent si on les coche ; leur valeur est `value`. Du plus récent au plus ancien, un joueur une fois.
+ */
+export function pickDeals(data, src) {
+  const offers = (list, val, robux) => (Array.isArray(list) ? list : []).map(x => ({ x, val: num(val(x)), robux }));
+  const all = [
+    ...offers(data?.deals, x => x.get_value, false).filter(o => !src.grades.length || src.grades.includes(o.x.grade)),
+    ...(src.robux ? offers(data?.robux, x => x.value, true) : [])
+  ];
+  const seen = new Set();
+  return all
+    .filter(o => Number(o.x?.user?.id) > 0 && (!src.min || o.val >= src.min))
+    .sort((a, b) => num(b.x.at) - num(a.x.at))
+    .filter(o => !seen.has(Number(o.x.user.id)) && seen.add(Number(o.x.user.id)))
+    .slice(0, src.max)
+    .map(o => ({
+      id: Number(o.x.user.id), name: String(o.x.user.name || ''),
+      wanted: (o.x.get || []).map(i => 'a' + num(i.id)).filter(k => k !== 'a0')
+    }));
 }
 
 /**
@@ -481,7 +540,15 @@ export function sideSizes(cfg) {
 }
 
 /** Mes items candidats, du plus gros au plus petit. */
-export function givePool(mine, cfg) {
+export function givePool(mine, cfg, rand = Math.random) {
+  if (cfg.give.mode === 'random') {
+    // Aléatoire : tout l'inventaire utilisable sauf les exceptions, mélangé à chaque joueur ; 12 tirés.
+    const except = new Set(cfg.give.except || []);
+    let pool = (mine || []).filter(i => usable(i) && !except.has(String(i.uaid)));
+    if (cfg.strategy === 'projected') pool = pool.filter(i => i.projected);
+    for (let n = pool.length - 1; n > 0; n--) { const k = Math.floor(rand() * (n + 1)); [pool[n], pool[k]] = [pool[k], pool[n]]; }
+    return pool.slice(0, POOL_CAP).sort((a, b) => worthOf(b, cfg.basis) - worthOf(a, cfg.basis));
+  }
   const chosen = new Set(cfg.give.items);
   let pool = (mine || []).filter(i => usable(i) && chosen.has(String(i.uaid)));
   if (cfg.strategy === 'projected' && cfg.give.mode !== 'fixed') pool = pool.filter(i => i.projected);

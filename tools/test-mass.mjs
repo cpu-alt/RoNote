@@ -208,5 +208,55 @@ const ready = () => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['ac
   check('une source qui casse est passée, les autres continuent', pv6.log.some(e => e.kind === 'error') && pv6.log.some(e => e.uid === 31));
 }
 
+console.log('\nItems aléatoires, Smart, source Trade ads');
+{
+  const base = (give) => build([['list', { users: [{ id: 5 }] }], ['account'], give, ['request'], ['margin'], ['pace']]);
+  const rnd = base(['random', { except: [{ uaid: 'g1' }], max: 2 }]);
+  check('Items aléatoires remplace Items donnés : le scénario se lance sans liste d\'items', M.isRunnable(rnd));
+  const rid = idOf(rnd, 'random'), qid = idOf(rnd, 'request');
+  const two = M.ensureGraph({ ...rnd,
+    blocks: [...rnd.blocks, { ...M.newBlock('give', null, 'gx'), items: [{ uaid: 'g2' }] }],
+    links: [...rnd.links.filter(l => l.from !== rid), { from: rid, to: 'gx' }, { from: 'gx', to: qid }] });
+  check('Items donnés et Items aléatoires reliés ensemble : refusé (un seul « Je donne »)', !M.isRunnable(two)
+    && M.validateFlow(two).some(p => /se remplacent/.test(p.msg)));
+  const none = build([['list', { users: [{ id: 5 }] }], ['account'], ['request']]);
+  check('sans aucun des deux : il manque Items donnés', M.validateFlow(none).some(p => p.msg === 'Il manque le bloc « {name} »' && p.vars.name === 'Items donnés'));
+
+  const cfg = M.compileFlow(rnd);
+  check('compilé : mode aléatoire, exceptions par uaid', cfg.give.mode === 'random' && cfg.give.except.join() === 'g1' && cfg.give.max === 2);
+  const mine = Array.from({ length: 30 }, (_, n) => item('g' + n, n + 1, 1000 + n * 10));
+  let seeded = 7; const rand = () => ((seeded = (seeded * 16807) % 2147483647) / 2147483647);
+  const pools = [M.givePool(mine, cfg, rand), M.givePool(mine, cfg, rand)];
+  check('le tirage ne prend jamais une exception, 12 items au plus', pools.every(p => p.length === M.POOL_CAP && !p.some(i => i.uaid === 'g1')));
+  check('deux joueurs, deux tirages différents', pools[0].map(i => i.uaid).join() !== pools[1].map(i => i.uaid).join());
+  const plan = M.planOffer([item('g1', 1, 1000), item('g2', 2, 1000)], [item('t', 100, 1150)], cfg);
+  check('une offre aléatoire se monte avec le reste de l\'inventaire', !plan.skip && plan.give.every(i => i.uaid !== 'g1'));
+
+  const smart = base(['smart']);
+  check('Smart (bientôt) ne se lance pas et ne compte pas comme « Je donne »', !M.isRunnable(smart)
+    && M.validateFlow(smart).some(p => /bientôt/.test(p.msg)) && M.validateFlow(smart).some(p => p.msg === 'Il manque le bloc « {name} »'));
+
+  // Forme de /ext/v1/deals telle que l'onglet Deals la lit (voir tools/preview/popup.js).
+  const now = 1_700_000_000;
+  const it = (id, value) => ({ id, name: 'I' + id, value, n: 1 });
+  const data = { deals: [
+    { id: 1, at: now - 60, user: { id: 31, name: 'a' }, grade: 'S', get: [it(3, 71000)], get_value: 71000 },
+    { id: 2, at: now - 30, user: { id: 32, name: 'b' }, grade: 'B', get: [it(8, 4900)], get_value: 4900 },
+    { id: 3, at: now - 10, user: { id: 31, name: 'a' }, grade: 'A', get: [it(5, 60000)], get_value: 60000 }
+  ], robux: [{ id: 4, at: now, user: { id: 34, name: 'c' }, get: [it(9, 20000)], value: 20000 }] };
+  const src = (o) => M.compileFlow(build([['deals', o], ['account'], ['random'], ['request'], ['margin'], ['pace']])).targets[0];
+  const top = M.pickDeals(data, src({}));
+  check('Trade ads : les auteurs du plus récent au plus ancien, un joueur une fois, sans les ventes Robux', top.map(u => u.id).join() === '31,32');
+  check('ce que l\'auteur offre devient l\'item à lui demander', top[0].wanted.join() === 'a5');
+  check('palier et valeur minimale filtrent, les ventes Robux entrent si cochées',
+    M.pickDeals(data, src({ grades: ['S'] })).map(u => u.id).join() === '31'
+    && M.pickDeals(data, src({ min: 10e3, robux: true })).map(u => u.id).join() === '34,31');
+  const owned = build([['deals'], ['account'], ['random'], ['request', { mode: 'owned' }], ['margin'], ['pace']]);
+  check('« L\'item qu\'il possède » accepte la source Trade ads', !M.validateFlow(owned).some(p => /source par item/.test(p.msg)));
+  const dd = deps({ deals: async () => data });
+  const pv = await R.previewFlow(owned, dd, 5, () => 1e12);
+  check('aperçu : les auteurs des annonces sont lus comme cibles', pv.log.some(e => e.uid === 31));
+}
+
 console.log(`\n${passed} réussis, ${failed} échoué(s)`);
 if (failed) process.exit(1);

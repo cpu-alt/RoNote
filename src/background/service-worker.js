@@ -1489,6 +1489,14 @@ function massDeps() {
       }
       return [...byId.values()];
     },
+    // Trade ads : la même liste (et le même cache d'une minute) que l'onglet Deals du popup.
+    deals: async (since) => {
+      const res = await neuronalDeals(await getSettings(), since);
+      if (res?.off) throw new Error('Trade ads : active « Fiches Neuronal » dans les réglages');
+      if (res?.locked) throw new Error('Trade ads : réservé au Premium');
+      if (!res?.data) throw new Error('Trade ads : Neuronal ne répond pas');
+      return res.data;
+    },
     partners: async (days) => {
       const since = Date.now() - days * 86400e3;
       const seen = new Map();

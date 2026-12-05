@@ -24,7 +24,7 @@ import { ic, fillIcons } from '../common/icons.js';
 import { $, ask, applyLang, onStoredChange } from '../common/ui.js';
 import { fmtNum, escapeHtml as esc } from '../common/utils.js';
 import {
-  BLOCKS, STAGES, STRATEGIES, BASES, DEMANDS, TEMPLATES, TIERS, DISCOVERY_KINDS, MIN_VALUES,
+  BLOCKS, STAGES, STRATEGIES, BASES, DEMANDS, TEMPLATES, TIERS, DISCOVERY_KINDS, MIN_VALUES, DEAL_GRADES, DEAL_SINCE,
   MAX_SIDE, MIN_DELAY, MAX_TRADES, SOURCE_CAP, SKIP_LABEL, NODE_W, PORT_Y,
   newBlock, starterFlow, fromTemplate, validateFlow, isRunnable, ensureGraph, tidy,
   chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock
@@ -98,6 +98,9 @@ function renderHist() {
 }
 
 /* --------------------------------- résumés --------------------------------- */
+const sinceShort = (v) => (!Number(v) ? '15 min' : Number(v) < 60 ? `${Number(v)} min` : `${Number(v) / 60} h`);
+const sinceLabel = (v) => (!Number(v) ? tt('15 dernières minutes') : Number(v) < 60 ? tt('{n} dernières minutes', { n: v })
+  : Number(v) === 60 ? tt('dernière heure') : tt('{n} dernières heures', { n: v / 60 }));
 const itemNames = (b) => (b.items || []).length ? b.items.map(i => i.name).join(', ') : tt('Aucun item choisi');
 function summary(b) {
   switch (b.type) {
@@ -108,6 +111,17 @@ function summary(b) {
       const v = fmtNum((b.items || []).reduce((s, i) => s + (Number(i.value) || 0), 0));
       return b.mode === 'fixed' ? tt('Lot fixe : {names}', { names: b.items.map(i => i.name).join(', ') })
         : tt(n > 1 ? 'Réserve de {n} items ({v}) · jusqu’à {max} par trade' : 'Réserve d’un item ({v}) · jusqu’à {max} par trade', { n, v, max: b.max });
+    }
+    case 'random': {
+      const n = (b.except || []).length;
+      return tt('Au hasard dans ton inventaire · jusqu’à {max} par trade', { max: b.max }) + (n ? ' · ' + tt(n > 1 ? '{n} exceptions' : '1 exception', { n }) : '');
+    }
+    case 'smart': return tt('Bientôt disponible');
+    case 'deals': {
+      const parts = [(b.grades || []).length ? b.grades.join(', ') : tt('toutes les notes'), sinceLabel(b.since)];
+      if (b.min) parts.push(fmtNum(b.min) + '+');
+      if (b.robux) parts.push(tt('ventes Robux'));
+      return parts.join(' · ');
     }
     case 'owners': return itemNames(b);
     case 'rolimons': return (b.items || []).length ? tt('{names} · en ligne depuis {d} j', { names: itemNames(b), d: b.days }) : tt('Aucun item choisi');
@@ -135,18 +149,19 @@ function summary(b) {
 
 /* ------------------------------ les branches ------------------------------ */
 /**
- * Ce que le joueur a choisi dans un bloc, une pastille par choix, accrochée
- * sous le bloc comme une branche : chaque élément d'une liste (item, palier,
- * joueur) et chaque réglage qui n'est plus celui d'un bloc neuf. Le × d'une
- * pastille retire l'élément ou remet le réglage par défaut.
+ * Ce que le joueur a choisi dans un bloc, accroché sous lui en arbre : une
+ * branche par réglage (les paliers ensemble, l'inventaire minimum à part…),
+ * une pastille par choix. Chaque élément d'une liste (item, palier, joueur)
+ * et chaque réglage qui n'est plus celui d'un bloc neuf. Le × d'une pastille
+ * retire l'élément ou remet le réglage par défaut. `g` : la branche.
  */
-const BRANCH_MAX = 6;
+const BRANCH_ROWS = 5, BRANCH_PILLS = 4;
 function paramsOf(b) {
   const D = BLOCKS[b.type]?.defaults || {};
   const out = [];
-  const list = (key, label) => (b[key] || []).forEach((x, i) => out.push({ label: label(x), rm: () => { b[key] = b[key].filter((_, j) => j !== i); } }));
-  const set = (key, label, keep = (v) => v !== D[key]) => {
-    if (b[key] !== undefined && keep(b[key])) out.push({ label: label(b[key]), rm: () => { b[key] = structuredClone(D[key]); } });
+  const list = (key, label, g = key) => (b[key] || []).forEach((x, i) => out.push({ g, label: label(x), rm: () => { b[key] = b[key].filter((_, j) => j !== i); } }));
+  const set = (key, label, g = key) => {
+    if (b[key] !== undefined && b[key] !== D[key]) out.push({ g, label: label(b[key]), rm: () => { b[key] = structuredClone(D[key]); } });
   };
   const days = (v) => tt('{n} j', { n: v });
   switch (b.type) {
@@ -165,6 +180,17 @@ function paramsOf(b) {
       set('noStorage', () => tt('stockage inclus'));
       set('max', v => tt('{n} joueurs max', { n: v }));
       break;
+    case 'deals':
+      set('since', v => tt('annonces < {d}', { d: sinceShort(v) }));
+      list('grades', x => tt('note {g}', { g: x }));
+      set('min', v => tt('offre ≥ {v}', { v: fmtNum(v) }));
+      set('robux', () => tt('ventes Robux incluses'));
+      set('max', v => tt('{n} joueurs max', { n: v }));
+      break;
+    case 'random':
+      set('max', v => tt('≤ {n} par trade', { n: v }));
+      list('except', i => tt('sauf {x}', { x: i.name }));
+      break;
     case 'partners': set('days', v => tt('{n} derniers jours', { n: v })); break;
     case 'give':
       set('mode', () => tt('Lot fixe'));
@@ -178,14 +204,14 @@ function paramsOf(b) {
       set('max', v => tt('≤ {n} par trade', { n: v }));
       break;
     case 'margin':
-      set('min', v => tt('min {v} %', { v }));
-      set('max', v => tt('max {v} %', { v }));
+      set('min', v => tt('min {v} %', { v }), 'pct');
+      set('max', v => tt('max {v} %', { v }), 'pct');
       set('theirMin', v => tt('lui au RAP ≥ {v} %', { v }));
       break;
     case 'demand': set('min', v => '≥ ' + tt(DEMANDS[v] || '')); break;
     case 'range':
-      set('min', v => '≥ ' + fmtNum(v));
-      set('max', v => '≤ ' + fmtNum(v));
+      set('min', v => '≥ ' + fmtNum(v), 'r');
+      set('max', v => '≤ ' + fmtNum(v), 'r');
       break;
     case 'exclude':
       for (const [k, l] of [['projected', 'projecteds'], ['rare', 'rares'], ['falling', 'en baisse']]) {
@@ -204,10 +230,13 @@ function paramsOf(b) {
 function branchHtml(b) {
   const ps = paramsOf(b);
   if (!ps.length) return '';
-  const more = ps.length - BRANCH_MAX;
-  return `<div class="branch">${ps.slice(0, BRANCH_MAX).map((p, i) =>
-    `<span class="br" title="${esc(p.label)}"><span>${esc(p.label)}</span><button data-prm="${esc(b.id)}:${i}" title="${esc(tt('Retirer'))}">${ic('x')}</button></span>`).join('')}${
-    more > 0 ? `<span class="br more">+${more}</span>` : ''}</div>`;
+  const rows = new Map();
+  ps.forEach((p, i) => { if (!rows.has(p.g)) rows.set(p.g, []); rows.get(p.g).push({ ...p, i }); });
+  const pill = (p) => `<span class="br" title="${esc(p.label)}"><span>${esc(p.label)}</span><button data-prm="${esc(b.id)}:${p.i}" title="${esc(tt('Retirer'))}">${ic('x')}</button></span>`;
+  const list = [...rows.values()];
+  const row = (r) => `<div class="bl">${r.slice(0, BRANCH_PILLS).map(pill).join('')}${r.length > BRANCH_PILLS ? `<span class="br more">+${r.length - BRANCH_PILLS}</span>` : ''}</div>`;
+  const hidden = list.slice(BRANCH_ROWS).reduce((n, r) => n + r.length, 0);
+  return `<div class="branch">${list.slice(0, BRANCH_ROWS).map(row).join('')}${hidden ? `<div class="bl"><span class="br more">+${hidden}</span></div>` : ''}</div>`;
 }
 
 /* ---------------------------------- côté ---------------------------------- */
@@ -227,14 +256,17 @@ function renderStatic() {
     const list = Object.entries(BLOCKS).filter(([type, d]) => d.stage === stage && type !== 'account');
     if (!list.length) return '';
     return `<div class="pal-g s${stage}"><h5>${esc(tt(name))}</h5>${list.map(([type, d]) => `
-      <button class="pal-b s${stage}" data-type="${type}" draggable="true" title="${esc(tt(d.hint))}">
-        <span class="ico">${ic(d.icon)}</span><b>${esc(tt(d.title))}</b></button>`).join('')}</div>`;
+      <button class="pal-b s${stage}${d.soon ? ' soon' : ''}" data-type="${type}" draggable="${d.soon ? 'false' : 'true'}" title="${esc(tt(d.hint))}"${d.soon ? ' disabled' : ''}>
+        <span class="ico">${ic(d.icon)}</span><b>${esc(tt(d.title))}</b>${d.soon ? `<em class="soon-t">${esc(tt('Bientôt'))}</em>` : ''}</button>`).join('')}</div>`;
   }).join('');
 }
 
 function renderPalette() {
   const has = new Set(S.flow.blocks.map(b => b.type));
-  for (const el of document.querySelectorAll('.pal-b')) el.disabled = !!(BLOCKS[el.dataset.type].single && has.has(el.dataset.type));
+  for (const el of document.querySelectorAll('.pal-b')) {
+    const d = BLOCKS[el.dataset.type];
+    el.disabled = !!(d.soon || (d.single && has.has(el.dataset.type)));
+  }
 }
 
 function openFlow(flow, { fit = true } = {}) {
@@ -404,7 +436,25 @@ function freeSpot(x, y) {
  * Une source va au Compte ; un bloc de chaîne se glisse après le bloc
  * choisi s'il peut le suivre, sinon après le dernier bloc de son étape.
  */
+/**
+ * Items donnés et Items aléatoires remplissent la même place (« Je donne ») : choisir l'un dans la palette
+ * quand l'autre est dans la chaîne le remplace, au même endroit, avec ses liaisons. Ctrl+Z revient.
+ */
+function swapInChain(type) {
+  const slot = BLOCKS[type].slot;
+  const old = slot && chainOf(S.flow).find(b => BLOCKS[b.type].slot === slot && b.type !== type);
+  if (!old) return false;
+  const nb = newBlock(type, { x: old.x, y: old.y });
+  const links = S.flow.links.map(l => ({ from: l.from === old.id ? nb.id : l.from, to: l.to === old.id ? nb.id : l.to }));
+  S.flow = { ...S.flow, blocks: [...S.flow.blocks.filter(b => b.id !== old.id), nb], links };
+  S.sel = nb.id; S.selLink = null;
+  toast(tt('« {a} » remplace « {b} » (Ctrl+Z pour revenir)', { a: tt(BLOCKS[type].title), b: tt(BLOCKS[old.type].title) }));
+  touch(); renderInspector();
+  return true;
+}
+
 function insertSmart(type) {
+  if (swapInChain(type)) return;
   const def = BLOCKS[type];
   const chain = chainOf(S.flow);
   let f = S.flow, nb;
@@ -454,7 +504,7 @@ function openQuickAdd(ev, from, to) {
   const has = new Set(S.flow.blocks.map(b => b.type));
   const ref = blockById(from || to);
   const fits = Object.entries(BLOCKS).filter(([type, d]) => {
-    if (type === 'account' || (d.single && has.has(type))) return false;
+    if (type === 'account' || d.soon || (d.single && has.has(type))) return false;
     const p = portsOf(type);
     return from ? p.in && d.stage >= BLOCKS[ref.type].stage : p.out && d.stage <= BLOCKS[ref.type].stage;
   });
@@ -595,6 +645,53 @@ const itemPicker = (b, help) => `<div class="field"><label for="cat-q">${esc(tt(
     <div class="chips">${(b.items || []).map((i, n) => `<span class="chip">${i.thumb ? `<img src="${esc(i.thumb)}" alt="">` : ''}${esc(i.name)}<button data-rmi="${n}" title="${esc(tt('Retirer'))}">${ic('x')}</button></span>`).join('')}</div>
     <small>${esc(help)}</small></div>`;
 
+/**
+ * 5 déc. : choisir dans son inventaire. La sélection en lignes fines (vignette, nom, RAP, ×), puis un champ
+ * « Ajouter… » qui cherche dans l'inventaire : 8 résultats au plus, les items en hold grisés. Pour les items
+ * donnés (`items`) et les exceptions des items aléatoires (`except`).
+ */
+const sumRap = (list) => (list || []).reduce((n, i) => n + (Number(i.rap) || Number(i.value) || 0), 0);
+function invPicker(b, key, { label, add, empty }) {
+  const list = b[key] || [];
+  const rows = list.map(i => `<div class="sel-row">${thumb(i.thumb)}<span class="n" title="${esc(i.name)}">${esc(i.name)}</span>
+      <span class="v num" title="${esc(tt('Value {v}', { v: fmtNum(i.value) }))}">${esc(tt('RAP'))} ${fmtNum(i.rap || i.value)}</span>
+      <button class="mini" data-unpick="${esc(String(i.uaid))}" title="${esc(tt('Retirer'))}">${ic('x')}</button></div>`).join('');
+  return `<div class="field inv" data-inv="${key}">
+      <div class="lab-row"><span class="lab">${esc(label)}</span>${list.length ? `<span class="lab-r num">${esc(tt('{n} · RAP {v}', { n: list.length, v: fmtNum(sumRap(list)) }))}</span>` : ''}</div>
+      ${list.length ? `<div class="sel-list">${rows}</div>` : `<p class="muted sel-empty">${esc(empty)}</p>`}
+      ${S.mine ? `<div class="add-box">${ic('plus')}<input class="inp" id="inv-q" placeholder="${esc(add)}" autocomplete="off" spellcheck="false"></div>
+        <div class="hits inv-hits" id="inv-hits" hidden></div>` : `<p class="muted">${esc(S.mineErr || tt('Chargement de ton inventaire…'))}</p>`}
+      ${list.length > 1 ? `<button class="link-btn" data-unpick-all>${esc(tt('Tout retirer'))}</button>` : ''}</div>`;
+}
+const INV_KEY = () => document.querySelector('[data-inv]')?.dataset.inv;
+function fillInv() {
+  const box = $('#inv-hits'), b = block(), key = INV_KEY();
+  if (!box || !b || !key || !S.mine) return;
+  const q = ($('#inv-q')?.value || '').trim().toLowerCase();
+  const taken = new Set((b[key] || []).map(i => String(i.uaid)));
+  const hits = S.mine.filter(i => !taken.has(String(i.uaid)) && (!q || i.name.toLowerCase().includes(q) || String(i.acronym || '').toLowerCase() === q))
+    .sort((x, y) => (!!x.onHold - !!y.onHold) || ((Number(y.rap) || Number(y.value) || 0) - (Number(x.rap) || Number(x.value) || 0)))
+    .slice(0, 8);
+  box.innerHTML = hits.length ? hits.map((i, n) => {
+    const off = key === 'items' && (i.onHold || i.unknown);
+    return `<button class="hit${n === 0 && !off ? ' first' : ''}" data-pick="${esc(String(i.uaid))}"${off ? ' disabled' : ''}>${thumb(i.thumb)}
+      <span class="n">${esc(i.name)}${i.serial ? ` <small>#${esc(String(i.serial))}</small>` : ''}</span>
+      ${i.onHold ? `<span class="tag hold">${esc(tt('hold'))}</span>` : `<span class="v num">${esc(tt('RAP'))} ${fmtNum(i.rap || i.value)}</span>`}</button>`;
+  }).join('') : `<p class="muted">${esc(tt('Aucun item'))}</p>`;
+  box.hidden = false;
+}
+function pickInv(uaid) {
+  const b = block(), key = INV_KEY();
+  if (!b || !key) return;
+  if (key === 'items' && b.mode === 'fixed' && (b.items || []).length >= MAX_SIDE) { toast(tt('Un lot fixe compte {n} items au plus', { n: MAX_SIDE })); return; }
+  const i = S.mine.find(x => String(x.uaid) === String(uaid));
+  if (!i || (b[key] || []).some(x => String(x.uaid) === String(uaid))) return;
+  b[key] = [...(b[key] || []), { uaid: i.uaid, name: i.name, assetId: i.assetId, bundleId: i.bundleId, value: i.value, rap: i.rap, projected: i.projected, thumb: i.thumb }];
+  touch(); renderInspector();
+  const inp = $('#inv-q');
+  if (inp) { inp.focus(); fillInv(); }
+}
+
 /** L'inspecteur glisse par-dessus la toile quand un bloc, une liaison ou l'aide est choisi. */
 function renderInspector() {
   const el = $('#inspector');
@@ -619,19 +716,37 @@ function renderInspector() {
            <p class="muted">${esc(tt("Les trades partent de ce compte, depuis ta session Roblox. Pour en changer, connecte-toi à un autre compte sur roblox.com."))}</p>`
         : `<p class="err-t">${esc(tt('Connecte-toi sur roblox.com, puis recharge cette page.'))}</p>`;
       break;
-    case 'give': {
-      const chosen = new Set((b.items || []).map(i => String(i.uaid)));
+    case 'give':
       body = `<div class="field"><span class="lab">${esc(tt('Mode'))}</span>${seg('mode', b.mode, [['pool', tt('Réserve')], ['fixed', tt('Lot fixe')]])}
           <small>${esc(b.mode === 'fixed' ? tt('Ces items partent ensemble dans chaque trade (4 au plus).') : tt('RoNote choisit dans la réserve la combinaison qui tombe dans ta fourchette de profit.'))}</small></div>
         ${b.mode === 'fixed' ? '' : numField('max', tt('Items donnés par trade, au plus'), b.max, { min: 1, max: MAX_SIDE })}
-        <div class="field"><span class="lab">${esc(tt('Tes items'))}</span>
-          <input class="inp" id="give-q" placeholder="${esc(tt('Filtrer par nom'))}" autocomplete="off">
-          <div class="items" id="give-items" style="margin-top:8px">${S.mine ? '' : `<p class="muted">${esc(S.mineErr || tt('Chargement de ton inventaire…'))}</p>`}</div>
-          <div class="sel-sum"><span id="give-sum"></span><button class="mini" id="give-clear" title="${esc(tt('Tout désélectionner'))}">${ic('x')}</button></div></div>`;
-      el.innerHTML = head(b, def) + body;
-      fillGive(chosen);
-      return;
+        ${invPicker(b, 'items', { label: tt(b.mode === 'fixed' ? 'Le lot' : 'La réserve'), add: tt('Ajouter un de tes items'), empty: tt('Aucun item : ajoute ceux que tu veux donner.') })}`;
+      break;
+    case 'random': {
+      const out = new Set((b.except || []).map(i => String(i.uaid)));
+      const left = S.mine ? S.mine.filter(i => !i.onHold && !i.unknown && Number(i.value) > 0 && !out.has(String(i.uaid))).length : null;
+      body = numField('max', tt('Items donnés par trade, au plus'), b.max, { min: 1, max: MAX_SIDE })
+        + invPicker(b, 'except', { label: tt('Exceptions : jamais données'), add: tt('Ajouter une exception'), empty: tt('Aucune exception : tout ton inventaire échangeable peut partir.') })
+        + (left != null ? `<p class="muted">${esc(tt('{n} items dans le tirage. Chaque joueur reçoit une offre tirée au hasard, dans ta fourchette de profit.', { n: left }))}</p>` : '');
+      break;
     }
+    case 'smart':
+      body = `<p class="muted">${esc(tt('Bientôt : RoNote regardera l’inventaire de chaque joueur et choisira lui-même quoi lui donner. En attendant, utilise Items donnés ou Items aléatoires.'))}</p>`;
+      break;
+    case 'deals':
+      body = `${S.neuronal ? '' : `<p class="warn-t">${esc(tt('Active « Fiches Neuronal » dans Réglages › Valeurs : les Trade ads passent par Neuronal, comme l’onglet Deals.'))}</p>`}
+        <div class="field"><span class="lab">${esc(tt('Annonces des'))}</span><div class="tiers">${DEAL_SINCE.map(v =>
+          `<button class="tier${Number(b.since) === v ? ' on' : ''}" data-since="${v}">${esc(sinceShort(v))}</button>`).join('')}</div></div>
+        <div class="field"><span class="lab">${esc(tt('Note du deal'))}</span><div class="tiers">
+          <button class="tier${(b.grades || []).length ? '' : ' on'}" data-grade="">${esc(tt('Toutes'))}</button>${DEAL_GRADES.map(g =>
+            `<button class="tier g-${g}${(b.grades || []).includes(g) ? ' on' : ''}" data-grade="${g}">${g}</button>`).join('')}</div>
+          <small>${esc(tt('La note que Neuronal donne à l’annonce, comme dans l’onglet Deals.'))}</small></div>
+        <div class="field"><span class="lab">${esc(tt('Valeur offerte, au moins'))}</span><div class="tiers">${MIN_VALUES.map(v =>
+          `<button class="tier${Number(b.min) === v ? ' on' : ''}" data-minv="${v}">${esc(v ? fmtNum(v) + '+' : tt('Tout'))}</button>`).join('')}</div></div>
+        <label class="check"><input type="checkbox" data-chk="robux" ${b.robux ? 'checked' : ''}> ${esc(tt('Inclure ceux qui vendent contre des Robux'))}</label>
+        ${numField('max', tt('Joueurs pris, au plus'), b.max, { min: 1, max: SOURCE_CAP })}
+        <p class="muted">${esc(tt('Avec « L’item qu’il possède », RoNote demande à chaque auteur ce qu’il propose dans son annonce.'))}</p>`;
+      break;
     case 'owners':
       body = itemPicker(b, tt('Seuls les inventaires publics donnent leur propriétaire. Les visages (bundles) ne se listent pas.'));
       break;
@@ -729,22 +844,6 @@ function toggleHelp(force) {
   $('#z-help').classList.toggle('on', S.help);
 }
 
-function fillGive(chosen) {
-  const box = $('#give-items');
-  if (!box || !S.mine) return;
-  const q = ($('#give-q')?.value || '').trim().toLowerCase();
-  const list = S.mine.filter(i => !q || i.name.toLowerCase().includes(q) || String(i.acronym || '').toLowerCase() === q);
-  box.innerHTML = list.length ? list.map(i => `
-    <button class="it${chosen.has(i.uaid) ? ' on' : ''}${i.onHold || i.unknown ? ' off' : ''}" data-uaid="${esc(i.uaid)}" ${i.onHold || i.unknown ? 'disabled' : ''}
-      title="${esc(i.name)}${i.serial ? ' #' + i.serial : ''}">
-      ${thumb(i.thumb)}${i.onHold ? `<span class="tag hold">${esc(tt('hold'))}</span>` : i.projected ? '<span class="tag">P</span>' : ''}
-      <span class="tick">${ic('check')}</span>
-      <div class="n">${esc(i.name)}</div><div class="v num">${fmtNum(i.value)}${i.rap && i.rap !== i.value ? ` · ${esc(tt('RAP'))} ${fmtNum(i.rap)}` : ''}</div>
-    </button>`).join('') : `<p class="muted">${esc(tt('Aucun item'))}</p>`;
-  const b = block();
-  const tot = (b.items || []).reduce((s, i) => s + (Number(i.value) || 0), 0);
-  $('#give-sum').textContent = tt('{n} choisis · {v}', { n: (b.items || []).length, v: fmtNum(tot) });
-}
 
 /* ---------------------------------- envoi ---------------------------------- */
 const STATUS = { running: 'Envoi en cours', paused: 'En pause', done: 'Terminé', stopped: 'Arrêté' };
@@ -928,14 +1027,21 @@ function bind() {
     if (!b) return;
     const k = ev.target.dataset.k;
     if (k) { b[k] = ev.target.type === 'number' || ev.target.tagName === 'SELECT' ? Number(ev.target.value) : ev.target.value; touch({ merge: ev.target.tagName !== 'SELECT' }); }
-    if (ev.target.id === 'give-q') fillGive(new Set((b.items || []).map(i => String(i.uaid))));
+    if (ev.target.id === 'inv-q') fillInv();
     if (ev.target.id === 'cat-q') searchCatalog(ev.target.value);
   });
   insp.addEventListener('change', (ev) => {
     const b = block(); const k = ev.target.dataset.chk;
     if (b && k) { b[k] = ev.target.checked; touch(); }
   });
-  insp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.id === 'user-q') addUser(); });
+  insp.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' && ev.target.id === 'user-q') addUser();
+    if (ev.key === 'Enter' && ev.target.id === 'inv-q') { ev.preventDefault(); const f = $('#inv-hits .hit.first'); if (f) pickInv(f.dataset.pick); }
+    if (ev.key === 'Escape' && ev.target.id === 'inv-q') { ev.target.value = ''; ev.target.blur(); }
+  });
+  insp.addEventListener('focusin', (ev) => { if (ev.target.id === 'inv-q') fillInv(); });
+  insp.addEventListener('focusout', (ev) => { if (ev.target.id === 'inv-q') setTimeout(() => { if (document.activeElement?.id !== 'inv-q' && $('#inv-hits')) $('#inv-hits').hidden = true; }, 150); });
+  insp.addEventListener('pointerdown', (ev) => { if (ev.target.closest('#inv-hits')) ev.preventDefault(); });
   insp.addEventListener('click', (ev) => {
     if (ev.target.closest('[data-close-insp]')) { S.sel = null; S.selLink = null; renderCanvas(); renderInspector(); return; }
     if (ev.target.closest('[data-cut]')) { removeSelected(); renderInspector(); return; }
@@ -956,19 +1062,20 @@ function bind() {
     }
     const mv = ev.target.closest('[data-minv]');
     if (mv) { b.min = Number(mv.dataset.minv); touch(); renderInspector(); return; }
-    const it = ev.target.closest('[data-uaid]');
-    if (it && !it.disabled) {
-      const u = it.dataset.uaid;
-      const has = (b.items || []).some(i => String(i.uaid) === u);
-      if (has) b.items = b.items.filter(i => String(i.uaid) !== u);
-      else if (b.mode === 'fixed' && (b.items || []).length >= MAX_SIDE) return;
-      else {
-        const i = S.mine.find(x => x.uaid === u);
-        b.items = [...(b.items || []), { uaid: i.uaid, name: i.name, assetId: i.assetId, bundleId: i.bundleId, value: i.value, rap: i.rap, projected: i.projected, thumb: i.thumb }];
-      }
-      touch(); fillGive(new Set(b.items.map(x => String(x.uaid)))); return;
+    const pick = ev.target.closest('[data-pick]');
+    if (pick && !pick.disabled) { pickInv(pick.dataset.pick); return; }
+    const un = ev.target.closest('[data-unpick]'), key = INV_KEY();
+    if (un && key) { b[key] = (b[key] || []).filter(i => String(i.uaid) !== un.dataset.unpick); touch(); renderInspector(); return; }
+    if (ev.target.closest('[data-unpick-all]') && key) { b[key] = []; touch(); renderInspector(); return; }
+    const since = ev.target.closest('[data-since]');
+    if (since) { b.since = Number(since.dataset.since); touch(); renderInspector(); return; }
+    const grade = ev.target.closest('[data-grade]');
+    if (grade) {
+      const g = grade.dataset.grade;
+      b.grades = !g ? [] : (b.grades || []).includes(g) ? b.grades.filter(x => x !== g) : [...(b.grades || []), g];
+      if (b.grades.length === DEAL_GRADES.length) b.grades = [];
+      touch(); renderInspector(); return;
     }
-    if (ev.target.closest('#give-clear')) { b.items = []; touch(); fillGive(new Set()); return; }
     const hit = ev.target.closest('[data-cat]');
     if (hit) {
       const i = JSON.parse(hit.dataset.cat);
@@ -1045,7 +1152,7 @@ async function boot() {
     if (m?.items) S.mine = m.items.sort((a, b) => (b.value || 0) - (a.value || 0));
     else S.mineErr = tt("Ton inventaire n'a pas pu être lu : {e}", { e: m?.error || tt('pas de réponse') });
     renderCanvas();
-    if (block()?.type === 'give' || block()?.type === 'account') renderInspector();
+    if (['give', 'random', 'account'].includes(block()?.type)) renderInspector();
   }
 }
 

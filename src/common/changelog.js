@@ -23,6 +23,16 @@ export function isNewer(a, b) {
 
 export const RELEASES = [
   {
+    version: '2.19.9',
+    title: item('Items aléatoires et Trade ads', 'Random items and Trade ads'),
+    items: [
+      item("Mass send : un choix d'items plus compact (lignes fines + « Ajouter »), et un bloc Items aléatoires avec ses exceptions.",
+        "Mass send: a more compact item picker (slim rows + “Add”), and a Random items block with exceptions."),
+      item("Nouvelle source Trade ads (Deals), et des branches en arbre : une par réglage.",
+        "New Trade ads (Deals) source, and tree branches: one per setting.")
+    ]
+  },
+  {
     version: '2.19.8',
     title: item('Annuler / rétablir', 'Undo / redo'),
     items: [

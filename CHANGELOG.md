@@ -3,6 +3,14 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.9 : items aléatoires, source Trade ads, branches en arbre
+
+- **Nouveau choix des items donnés.** Fini la grille de grandes vignettes : ce que tu donnes s'affiche en lignes fines (vignette, nom, RAP, ×) et un champ « Ajouter un de tes items » cherche dans ton inventaire (Entrée prend le premier résultat, les items en hold sont grisés).
+- **Bloc Items aléatoires** (dans « Je donne ») : RoNote tire au hasard dans tout ton inventaire échangeable, une offre différente à chaque joueur, toujours dans ta fourchette de profit. Tu ajoutes des **exceptions**, les items qui ne partent jamais. Le choisir quand Items donnés est déjà là le remplace à sa place (Ctrl+Z pour revenir).
+- **Bloc Smart** dans la palette, marqué *Bientôt* : RoNote choisira lui-même quoi donner, joueur par joueur.
+- **Source Trade ads (Deals)** : les joueurs qui viennent de poster un trade ad, tels que l'onglet Deals les montre. Réglages : période (15 min à 3 h), note du deal (S, A, B), valeur offerte minimale, vendeurs contre des Robux, nombre de joueurs. Avec « L'item qu'il possède », RoNote demande à chaque auteur ce que propose son annonce.
+- **Branches en arbre** : sous un bloc, chaque réglage a sa branche (les paliers « rookie · novice » sur une, « inventaire ≥ 10k » sur une autre), au lieu d'une seule rangée de pastilles.
+
 ## v2.19.8 : annuler / rétablir, Mass send dans les outils
 
 - **Mass send : annuler et rétablir.** Ctrl+Z annule le dernier changement (bloc ajouté, liaison, réglage, déplacement…), Ctrl+Y ou Ctrl+Maj+Z le rétablit, et deux flèches en bas de la toile font pareil. 100 pas par scénario ; taper dans un champ ne compte que pour un pas.
