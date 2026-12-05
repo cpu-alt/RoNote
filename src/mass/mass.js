@@ -47,7 +47,8 @@ const snap = (v) => Math.round(v / SNAP) * SNAP;
 
 /* ------------------------------ enregistrement ------------------------------ */
 let saveTimer = null;
-function touch({ canvas = true } = {}) {
+function touch({ canvas = true, merge = false, record = true } = {}) {
+  if (record) histRecord(merge);
   $('#saved').textContent = tt('Modifications…');
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
@@ -57,6 +58,43 @@ function touch({ canvas = true } = {}) {
   }, 600);
   if (canvas) renderCanvas();
   renderSide(); renderButtons();
+}
+
+/* ----------------------------- annuler / rétablir -----------------------------
+   Chaque changement passe par touch() : on y garde l'état d'avant (100 pas, par scénario). Taper dans un
+   champ ne fait qu'un pas tant qu'on tape (merge). Ctrl+Z / Ctrl+Y (ou Ctrl+Maj+Z), et les flèches en bas. */
+const H = { past: [], future: [], cur: null, at: 0, id: null };
+function histReset() {
+  Object.assign(H, { past: [], future: [], cur: S.flow ? JSON.stringify(S.flow) : null, at: 0, id: S.flow?.id ?? null });
+  renderHist();
+}
+function histRecord(merge) {
+  if (!S.flow) return;
+  if (H.id !== S.flow.id) { histReset(); return; }
+  const now = JSON.stringify(S.flow);
+  if (now === H.cur) return;
+  if (!(merge && Date.now() - H.at < 1000 && H.past.length)) {
+    H.past.push(H.cur);
+    if (H.past.length > 100) H.past.shift();
+  }
+  H.future = []; H.cur = now; H.at = merge ? Date.now() : 0;
+  renderHist();
+}
+function histGo(dir) {
+  const from = dir < 0 ? H.past : H.future, to = dir < 0 ? H.future : H.past;
+  if (!from.length || S.drag) return;
+  to.push(H.cur); H.cur = from.pop(); H.at = 0;
+  S.flow = JSON.parse(H.cur);
+  if (!blockById(S.sel)) S.sel = null;
+  S.selLink = null;
+  $('#flow-name').value = S.flow.name;
+  closeQuick();
+  touch({ record: false }); renderInspector(); renderHist();
+}
+function renderHist() {
+  const u = $('#undo'), r = $('#redo');
+  if (u) u.disabled = !H.past.length;
+  if (r) r.disabled = !H.future.length;
 }
 
 /* --------------------------------- résumés --------------------------------- */
@@ -203,6 +241,7 @@ function openFlow(flow, { fit = true } = {}) {
   S.flow = ensureGraph(structuredClone(flow));
   S.sel = null; S.selLink = null;
   $('#flow-name').value = S.flow.name;
+  histReset();
   renderAll();
   if (fit) requestAnimationFrame(fitView);
 }
@@ -800,7 +839,7 @@ function bind() {
     f.name = tt(f.name);
     openFlow(f); touch();
   });
-  $('#flow-name').addEventListener('input', (ev) => { S.flow.name = ev.target.value.trim() || tt('Mon mass send'); touch({ canvas: false }); });
+  $('#flow-name').addEventListener('input', (ev) => { S.flow.name = ev.target.value.trim() || tt('Mon mass send'); touch({ canvas: false, merge: true }); });
   $('#preview').addEventListener('click', preview);
   $('#start').addEventListener('click', async () => {
     const n = activeBlocks(S.flow).find(b => b.type === 'pace')?.maxTrades ?? 25;
@@ -869,7 +908,14 @@ function bind() {
   for (const id of ['#preview-sheet']) {
     $(id).addEventListener('click', (ev) => { if (ev.target === ev.currentTarget || ev.target.closest('[data-close]')) $(id).hidden = true; });
   }
+  $('#undo').addEventListener('click', () => histGo(-1));
+  $('#redo').addEventListener('click', () => histGo(1));
   document.addEventListener('keydown', (ev) => {
+    const typing = ev.target.closest?.('input, textarea, select, [contenteditable]');
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !typing) {
+      const k = ev.key.toLowerCase();
+      if (k === 'z' || k === 'y') { ev.preventDefault(); histGo(k === 'y' || ev.shiftKey ? 1 : -1); return; }
+    }
     if (ev.key === 'Escape') { $('#preview-sheet').hidden = true; closeQuick(); toggleHelp(false); if (S.drag) { S.drag = null; renderCanvas(); } return; }
     if ((ev.key === 'Delete' || ev.key === 'Backspace') && !ev.target.closest('input, textarea, select, [contenteditable]')) {
       ev.preventDefault(); removeSelected(); renderInspector();
@@ -881,7 +927,7 @@ function bind() {
     const b = block();
     if (!b) return;
     const k = ev.target.dataset.k;
-    if (k) { b[k] = ev.target.type === 'number' || ev.target.tagName === 'SELECT' ? Number(ev.target.value) : ev.target.value; touch(); }
+    if (k) { b[k] = ev.target.type === 'number' || ev.target.tagName === 'SELECT' ? Number(ev.target.value) : ev.target.value; touch({ merge: ev.target.tagName !== 'SELECT' }); }
     if (ev.target.id === 'give-q') fillGive(new Set((b.items || []).map(i => String(i.uaid))));
     if (ev.target.id === 'cat-q') searchCatalog(ev.target.value);
   });

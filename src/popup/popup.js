@@ -263,6 +263,10 @@ const menuRow = (act, icon, label, extra = '') =>
 const menuTile = (act, icon, label) =>
   `<button class="mm-row mm-tile" role="menuitem" data-mm="${act}">${ic(icon)}<span>${label}</span></button>`;
 
+// 5 déc. : une ligne mise en avant, titre et sous-titre (Mass send en tête des outils, Premium dessous).
+const menuWide = (act, icon, title, sub, cls = '') =>
+  `<button class="mm-row mm-wide ${cls}" role="menuitem" data-mm="${act}">${ic(icon)}<span><b>${title}</b><small>${escapeHtml(sub)}</small></span>${ic('chevron', 'mm-go')}</button>`;
+
 function fillMeMenu() {
   const menu = $('#me-menu');
   if (!menu) return;
@@ -299,6 +303,7 @@ function fillMeMenu() {
     ${menuRow('add', others.length ? 'swap' : 'plus', t(others.length ? 'Changer ou ajouter un compte' : 'Ajouter un compte'))}
     <div class="mm-hint"${hint ? '' : ' hidden'}>${escapeHtml(hint)}</div>
     <div class="mm-sec">${t('Outils')}</div>
+    ${menuWide('mass', 'workflow', 'Mass send', t('Un trade, plusieurs joueurs'))}
     <div class="mm-grid">
       ${menuTile('history', 'journal', t('Journal'))}
       ${menuTile('profiles', 'radar', t('Profils'))}
@@ -307,10 +312,10 @@ function fillMeMenu() {
       ${menuTile('tradeads', 'send', t('Trade ads'))}
       ${menuTile('coin', 'coin', t('Pile ou face'))}
     </div>
+    ${menuWide('premium', 'star', 'RoNote Premium', t('Best price, vrai prix, trades des joueurs'), 'mm-prem')}
     <div class="mm-sep"></div>
     ${menuRow('anon', anon ? 'eye-off' : 'eye', t(anon ? 'Quitter le mode anonyme' : 'Mode anonyme'), '<kbd>H</kbd>')}
     ${menuRow('pause', data.settings?.enabled ? 'pause' : 'play', t(data.settings?.enabled ? 'Mettre en pause' : 'Reprendre la surveillance'))}
-    ${menuRow('premium', 'star', t('Premium'))}
     ${me ? menuRow('profile', 'external', t('Mon profil Roblox')) : ''}`;
 }
 
@@ -384,6 +389,7 @@ async function onMeMenu(e) {
   else if (act === 'deals') selectTab('deals');
   else if (act === 'vchanges') selectTab('vchanges');
   else if (act === 'tradeads') selectTab('tradeads');
+  else if (act === 'mass') { B.tabs.create({ url: B.runtime.getURL('mass/mass.html') }); if (!IN_PANEL) window.close(); }
   else if (act === 'premium') B.tabs.create({ url: B.runtime.getURL('options/options.html#s-premium') });
   else if (act === 'history') selectTab('history');
   else if (act === 'profile') B.tabs.create({ url: `https://www.roblox.com/users/${Number(data.state?.userId)}/profile` });
@@ -3587,7 +3593,6 @@ $('#btn-trade').addEventListener('click', () => {
     }
   });
 });
-$('#btn-mass').addEventListener('click', () => { B.tabs.create({ url: B.runtime.getURL('mass/mass.html') }); if (!IN_PANEL) window.close(); });
 
 /* 4 déc. : une nouvelle version de RoNote. Du store : téléchargée, elle attend que l'extension soit au
    repos ; « Installer maintenant » la lance tout de suite. Du zip GitHub : un lien vers la release. */

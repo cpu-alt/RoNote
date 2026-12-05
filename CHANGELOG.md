@@ -3,6 +3,12 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.8 : annuler / rétablir, Mass send dans les outils
+
+- **Mass send : annuler et rétablir.** Ctrl+Z annule le dernier changement (bloc ajouté, liaison, réglage, déplacement…), Ctrl+Y ou Ctrl+Maj+Z le rétablit, et deux flèches en bas de la toile font pareil. 100 pas par scénario ; taper dans un champ ne compte que pour un pas.
+- **Le Mass send passe dans les Outils du menu du compte**, en tête, avec une ligne qui dit à quoi il sert ; il quitte l'en-tête du popup, où « Envoyer un trade » prend l'icône d'envoi.
+- **RoNote Premium est mis en avant** dans ce même menu : une ligne dorée sous les outils, avec ce qu'il apporte.
+
 ## v2.19.7 : réglages en branches, « Envoyer un trade »
 
 - **Mass send : chaque réglage choisi sort en branche sous son bloc.** Paliers, liste, inventaire minimum, marge, délai… : une pastille par réglage, attachée au bloc par un petit coude ; son × l'enlève sans ouvrir l'inspecteur. Seuls les réglages changés apparaissent, et *Ranger* tient compte de la hauteur des branches.

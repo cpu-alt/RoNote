@@ -23,6 +23,16 @@ export function isNewer(a, b) {
 
 export const RELEASES = [
   {
+    version: '2.19.8',
+    title: item('Annuler / rétablir', 'Undo / redo'),
+    items: [
+      item("Mass send : Ctrl+Z annule, Ctrl+Y rétablit, avec deux flèches en bas de la toile.",
+        "Mass send: Ctrl+Z undoes, Ctrl+Y redoes, with two arrows at the bottom of the canvas."),
+      item("Le Mass send est dans les Outils du menu du compte, et Premium y est mis en avant.",
+        "Mass send now sits in the account menu's Tools, with Premium highlighted there.")
+    ]
+  },
+  {
     version: '2.19.7',
     title: item('Réglages en branches, Envoyer un trade', 'Settings as branches, Send a trade'),
     items: [
