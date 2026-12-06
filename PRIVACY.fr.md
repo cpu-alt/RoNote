@@ -199,7 +199,10 @@ d'écart au moins), jusqu'au nombre maximal fixé, et s'arrête au premier frein
 échangeable de chaque joueur, la page publique de l'item choisi sur `www.rolimons.com` (son
 registre des copies : qui en possède une et quand il a été vu en ligne), les listes de Profile
 discovery de Neuronal (la même requête que l'onglet Profils du popup, seulement si tu as activé
-les fiches Neuronal), ou reprend les partenaires de ton propre journal. Les scénarios, le
+les fiches Neuronal), ou reprend les partenaires de ton propre journal. Avec le bloc « Ne pas
+contacter », il télécharge aussi, une fois par heure au plus, la liste des bots de trade de
+Neuronal (`neuronal.live/ext/v1/bots`, la même pour tous, **rien n'est envoyé** avec ; seulement
+si tu as activé les fiches Neuronal). Les scénarios, le
 journal de l'envoi et la liste des joueurs déjà contactés restent sur ton PC (`storage.local`) ;
 **rien n'est envoyé à RoNote ni à Neuronal**. Tu peux mettre en pause ou arrêter à tout moment.
 

@@ -287,5 +287,250 @@ console.log('\nItems donnés « Tout mon inventaire », anciens blocs convertis,
   check('aperçu : les auteurs des annonces sont lus comme cibles', pv.log.some(e => e.uid === 31));
 }
 
+console.log('\nGarde-fous : contrôle avant envoi, values, trades envoyés surveillés');
+{
+  const cfgOf2 = (over = {}) => M.compileFlow(build([['list', { users: [{ id: 5 }] }], ['account'], ['give', { items: [{ uaid: 'g1' }, { uaid: 'g2' }] }],
+    ...(over.strategy ? [['strategy', over.strategy]] : []), ['request'], ['margin', over.margin || {}], ['pace']]));
+  const cfg = cfgOf2();
+  const mine = [item('g1', 1, 1000), item('g2', 2, 500)];
+  const theirs = [item('t1', 100, 1150)];
+  const plan = M.planOffer(mine, theirs, cfg);
+  check('une offre normale passe le contrôle', !plan.skip && M.guardPlan(plan, mine, theirs, cfg) === null);
+  check('mon item parti depuis le cache : refusé', M.guardPlan(plan, [item('g2', 2, 500)], theirs, cfg) === 'my-gone');
+  check('mon item passé en hold : refusé', M.guardPlan(plan, [item('g1', 1, 1000, { onHold: true }), item('g2', 2, 500)], theirs, cfg) === 'my-hold');
+  check('son item parti ou en hold : refusé', M.guardPlan(plan, mine, [item('t1', 100, 1150, { onHold: true })], cfg) === 'their-gone');
+  check('value tombée entre le calcul et l\'envoi : refusé', M.guardPlan(plan, mine, [item('t1', 100, 800)], cfg) === 'value-loss');
+
+  const unv = M.planOffer(mine, [item('t2', 101, 1150, { noValue: true })], cfg);
+  check('un item sans value Rolimon\'s (chiffre = RAP) ne se demande pas', unv.skip === 'no-candidates');
+  check('… sauf en base RAP', !M.planOffer(mine, [item('t2', 101, 1150, { noValue: true })], cfgOf2({ strategy: { basis: 'rap' } })).skip);
+
+  // Égal au RAP, mais −10 000 en value : la base RAP ne protégeait pas la value.
+  const rapCfg = cfgOf2({ strategy: { basis: 'rap' }, margin: { min: 0, max: 30 } });
+  const big = [item('g1', 1, 30000, { rap: 20000 })];
+  check('base RAP : un trade égal au RAP qui perd 10 000 en value ne part pas',
+    M.planOffer(big, [item('t3', 102, 20000, { rap: 21000 })], rapCfg).skip === 'no-match');
+  check('base RAP : sans perte de value, il part', !M.planOffer(big, [item('t3', 102, 31000, { rap: 21000 })], rapCfg).skip);
+}
+{
+  let now = 2e12;
+  const clock = () => now;
+  const one = () => build([['list', { users: [{ id: 11 }, { id: 12 }] }], ['account'], ['give', { items: [{ uaid: 'g1' }, { uaid: 'g2' }] }],
+    ['request'], ['margin'], ['pace', { maxTrades: 5 }]]);
+  const reset = async (d) => { await R.controlJob('stop', d, clock); await R.controlJob('clear', d, clock); store.delete('massSent'); store.delete('massOpen'); };
+
+  // Le cache dit g1 libre ; relu juste avant l'envoi, g1 est en hold : l'offre se remonte sans lui.
+  const asked = [];
+  const d1 = deps({
+    myItems: async (fresh) => { asked.push(!!fresh); return fresh ? [item('g1', 1, 1000, { onHold: true }), item('g2', 2, 1000)] : [item('g1', 1, 1000), item('g2', 2, 1000)]; },
+    theirItems: async (uid) => ({ items: [item('t' + uid, 100, 1150)] }),
+    send: async (o) => { d1.plans.push(o.plan); d1.sent.push(o.partnerId); return { ok: true, tradeId: 900 + o.partnerId }; }
+  });
+  d1.plans = [];
+  await reset(d1);
+  await R.startJob(one(), d1, clock);
+  await new Promise(res => setTimeout(res, 10));
+  check('inventaire relu juste avant l\'envoi', asked.includes(true));
+  check('un item passé en hold depuis le cache ne part jamais', d1.plans.length === 1 && d1.plans[0].give.every(i => i.uaid !== 'g1'));
+  check('le trade envoyé est surveillé', (store.get('massOpen') || []).some(o => o.id === '911'));
+
+  // Les values montent de mon côté : le trade envoyé devient perdant, il est annulé.
+  const declined = [];
+  let mul = 1;
+  const dw = { values: async () => ({ ready: true, stale: false, ts: now }), worth: async (refs) => refs.reduce((n, r) => n + (r.a === 100 ? 1150 : 1000 * mul), 0),
+    decline: async (id) => { declined.push(id); return { ok: true }; } };
+  check('rien ne bouge : rien n\'est annulé', (await R.massWatch(dw, clock)).length === 0 && !declined.length);
+  check('values pas prêtes : on ne juge pas', (await R.massWatch({ ...dw, values: async () => ({ ready: false }) }, clock)).length === 0);
+  mul = 1.3;
+  const done = await R.massWatch(dw, clock);
+  const jw = await R.getJob();
+  check('devenu perdant : annulé, journalisé, plus surveillé', declined.join() === '911' && done[0].now < 0
+    && jw.log.some(e => e.kind === 'cancel' && e.tradeId === '911') && jw.stats.cancelled === 1 && !(store.get('massOpen') || []).length);
+
+  // Rolimon's muet : rien ne part, l'envoi se met en pause.
+  const d2 = deps({ values: async () => ({ ready: false, stale: true, ts: 0 }) });
+  await reset(d2);
+  await R.startJob(one(), d2, clock);
+  await new Promise(res => setTimeout(res, 10));
+  const j2 = await R.getJob();
+  check('sans values Rolimon\'s : pause, aucun envoi', j2.status === 'paused' && j2.reason === 'values' && !d2.sent.length);
+  check('… et l\'aperçu le dit', (await R.previewFlow(one(), d2, 5, clock)).error === 'values');
+  check('en base RAP, les values ne sont pas exigées',
+    (await R.previewFlow(build([['list', { users: [{ id: 11 }] }], ['account'], ['give', { items: [{ uaid: 'g1' }] }], ['strategy', { basis: 'rap' }], ['request'], ['margin'], ['pace']]), d2, 5, clock)).ok);
+
+  // Roblox refuse : son item est parti entre-temps → sauté, pas une panne.
+  let gone = false;
+  const d3 = deps({
+    theirItems: async (uid, fresh) => ({ items: fresh && gone ? [] : [item('t' + uid, 100, 1150)] }),
+    send: async () => { gone = true; return { error: 'One or more userAssets are invalid', status: 400 }; }
+  });
+  await reset(d3);
+  await R.startJob(one(), d3, clock);
+  await new Promise(res => setTimeout(res, 10));
+  const j3 = await R.getJob();
+  check('refus de Roblox car son item est parti : sauté, pas compté comme erreur', j3.stats.errors === 0 && j3.log.some(e => e.reason === 'their-gone'));
+
+  // Refus inexpliqués : au deuxième, les items de l'offre sont mis de côté.
+  const tried = [];
+  const d4 = deps({
+    myItems: async () => [item('g1', 1, 1000), item('g2', 2, 1000)],
+    theirItems: async (uid) => ({ items: [item('t' + uid, 100, 1150)] }),
+    send: async (o) => { tried.push(o.plan.give.map(i => i.uaid).join()); return { error: 'item hold', status: 400 }; }
+  });
+  await reset(d4);
+  await R.startJob(build([['list', { users: [{ id: 11 }, { id: 12 }, { id: 13 }, { id: 14 }] }], ['account'], ['give', { items: [{ uaid: 'g1' }, { uaid: 'g2' }] }],
+    ['request', { max: 1 }], ['margin'], ['pace', { maxTrades: 5 }]]), d4, clock);
+  await new Promise(res => setTimeout(res, 10));
+  const j4 = await R.getJob();
+  check('un item qui fait échouer deux envois est mis de côté', !!j4.bad.g1 && tried.length >= 3 && !tried.slice(2).some(x => x.includes('g1')));
+  await reset(d4);
+}
+
+console.log('\nFlip : écouler un item avec une perte fixée en R$');
+{
+  const tpl = M.fromTemplate('flip');
+  check('modèle Flip : un lot fixe à choisir, perte comptée en R$', tpl.blocks.find(b => b.type === 'give').mode === 'fixed'
+    && tpl.blocks.find(b => b.type === 'margin').unit === 'abs'
+    && M.validateFlow(tpl).some(p => p.level === 'error' && p.msg.startsWith('Choisis au moins un item à donner')));
+
+  // L'exemple : un projected à 60 000 (sans value, donc compté à son RAP), contre 45 000 à 50 000.
+  const flip = (margin, give = [{ uaid: 'p' }]) => M.compileFlow(build([['list', { users: [{ id: 5 }] }], ['account'], ['give', { mode: 'fixed', items: give }],
+    ['strategy', { kind: 'flip', basis: 'value' }], ['request', { max: 4, demand: 3 }], ['margin', margin], ['pace']]));
+  const cfg = flip({ unit: 'abs', min: -15000, max: -10000 });
+  const mine = [item('p', 1, 60000, { noValue: true, projected: true })];
+  const theirs = [item('a', 10, 30000), item('b', 11, 17000), item('c', 12, 20000), item('d', 13, 70000),
+    item('e', 14, 47000, { projected: true }), item('f', 15, 48000, { demand: 1 }), item('h', 16, 46000, { noValue: true })];
+  const plan = M.planOffer(mine, theirs, cfg);
+  check('mon projected sans value peut partir (compté à son RAP)', !plan.skip && plan.give[0].uaid === 'p');
+  check('il reçoit entre 45 000 et 50 000', plan.getValue >= 45000 && plan.getValue <= 50000);
+  check('rien de projected, peu demandé ou sans value en échange', plan.get.every(i => ['a', 'b', 'c'].includes(i.uaid)));
+  check('le journal garde la marge en %, l\'écart en R$ à part', plan.margin === Math.round(M.pct(60000, plan.getValue) * 10) / 10 && plan.gap === plan.getValue - 60000);
+  check('le contrôle avant envoi accepte mon item sans value', M.guardPlan(plan, mine, theirs, cfg) === null);
+  check('… mais pas un item sans value chez lui', M.guardPlan({ ...plan, get: [theirs[6]] }, mine, theirs, cfg) === 'no-value');
+  check('une perte au-delà de −15 000 ne part pas', M.planOffer(mine, [item('a', 10, 44000)], cfg).skip === 'no-match');
+  check('un gain au-delà du maximum non plus', M.planOffer(mine, [item('a', 10, 52000)], cfg).skip === 'no-match');
+  check('jamais plus de 90 % de perte, même avec un minimum énorme',
+    M.planOffer(mine, [item('a', 10, 5000)], flip({ unit: 'abs', min: -1e6, max: 0 })).skip === 'no-match');
+  check('le même réglage en % donne la même fourchette', !M.planOffer(mine, theirs, flip({ min: -25, max: -16.7 })).skip);
+  check('en R$, la validation ne parle pas de 90 %', !M.validateFlow(build([['list', { users: [{ id: 5 }] }], ['account'], ['give', { mode: 'fixed', items: [{ uaid: 'p' }] }],
+    ['request'], ['margin', { unit: 'abs', min: -50000, max: -100 }], ['pace']])).some(p => p.level === 'error'));
+}
+{
+  // Surveillance d'un flip envoyé : le plancher est en R$, mon côté compte à son RAP.
+  let now = 3e12;
+  const clock = () => now;
+  store.set('massOpen', [{ id: '77', at: now, job: 'x', floor: -15000, unit: 'abs', margin: -20, give: [{ a: 1, b: 0 }], get: [{ a: 10, b: 0 }] }]);
+  let theirWorth = 48000;
+  const mineFlags = [];
+  const declined = [];
+  const dw = { values: async () => ({ ready: true, stale: false, ts: now }),
+    worth: async (refs, mine) => { if (refs[0].a === 1) { mineFlags.push(!!mine); return 60000; } return theirWorth; },
+    decline: async (id) => { declined.push(id); return { ok: true }; } };
+  check('flip à −12 000 pour un plancher à −15 000 : gardé', (await R.massWatch(dw, clock)).length === 0 && mineFlags.every(Boolean));
+  theirWorth = 44000;
+  const done = await R.massWatch(dw, clock);
+  check('ses items tombent, perte de 16 000 : annulé', declined.join() === '77' && done[0].now === Math.round(M.pct(60000, 44000) * 10) / 10);
+}
+
+console.log('\nGroupes d’items : « Tout mon inventaire » limité à un genre');
+{
+  const all = (group) => M.compileFlow(build([['list', { users: [{ id: 5 }] }], ['account'], ['give', { mode: 'all', max: 1, group }], ['request'], ['margin', { min: -50, max: 500 }], ['pace']]));
+  const mine = [item('v', 1, 1000), item('p', 2, 1200, { projected: true }), item('r', 3, 900, { noValue: true }), item('d', 4, 800, { demand: 1 })];
+  const pool = (g) => M.givePool(mine, all(g), () => 0.5).map(i => i.uaid).sort().join();
+  check('groupe compilé, inconnu = tous', all('projected').give.group === 'projected' && all('nimporte').give.group === 'all' && all(undefined).give.group === 'all');
+  check('Projecteds : seulement mes projecteds', pool('projected') === 'p');
+  check('RAP seulement : seulement mes items sans value', pool('rap') === 'r');
+  check('Avec value : pas les items sans value', pool('value') === 'd,p,v');
+  check('Bonne demande : demande 3 et plus', pool('demand') === 'p,r,v');
+  check('Tous : tout l’inventaire utilisable', pool('all') === 'd,p,r,v');
+  check('une offre se monte depuis le groupe', M.planOffer(mine, [item('t', 9, 1250)], all('projected')).give?.[0]?.uaid === 'p');
+}
+
+console.log('\nPartenaires récents : qui compte, période, fréquence, ordre');
+{
+  const now = 5e12, D = 86400e3;
+  const t = (d, dir, done = false) => ({ at: now - d * D, dir, done });
+  const journal = [
+    { id: 1, name: 'conclu', trades: [t(2, 'in', true)] },
+    { id: 2, name: 'recu', trades: [t(1, 'in')] },
+    { id: 3, name: 'envoye', trades: [t(0.5, 'out')] },
+    { id: 4, name: 'habitue', trades: [t(3, 'in', true), t(10, 'out', true), t(20, 'in')] },
+    { id: 5, name: 'vieux', trades: [t(100, 'in', true)] }
+  ];
+  const src = (over = {}) => M.compileSource({ ...M.newBlock('partners'), ...over });
+  const ids = (over) => M.pickPartners(journal, src(over), now).map(p => p.id).join();
+  check('par défaut : conclus + reçus, 30 j, plus récents d\'abord (pas les offres envoyées)', ids() === '2,1,4');
+  check('« Offres envoyées » ajoute les joueurs contactés', ids({ kinds: ['done', 'in', 'out'] }) === '3,2,1,4');
+  check('seulement les trades conclus', ids({ kinds: ['done'] }) === '1,4');
+  check('la période compte', ids({ days: 365 }) === '2,1,4,5' && ids({ days: 1 }) === '2');
+  check('au moins 2 trades sur la période : les habitués', ids({ minTrades: 2 }) === '4');
+  check('les plus fréquents d\'abord', ids({ sort: 'often' }).startsWith('4'));
+  check('la limite coupe la liste', ids({ max: 2 }) === '2,1');
+  check('un ancien bloc (sans genres) garde tout le journal', M.compileSource({ type: 'partners', days: 30 }).kinds.join() === 'done,in,out');
+  check('aucun genre coché : erreur à la validation', M.validateFlow(build([['partners', { kinds: [] }], ['account'], ['give', { mode: 'all' }], ['request'], ['margin'], ['pace']]))
+    .some(p => p.level === 'error' && p.msg === 'Choisis au moins un genre de trade'));
+}
+
+console.log('\nNe pas contacter : ta liste et les bots de Neuronal');
+{
+  const spec = (ex) => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['deny', ex], ['account'], ['give', { items: [{ uaid: 'g1' }, { uaid: 'g2' }] }],
+    ['request'], ['margin'], ['pace', { maxTrades: 5 }]]);
+  const f = spec({ users: [{ id: 12, name: 'nope' }] });
+  const cfg = M.compileFlow(f);
+  check('le bloc est relié comme une source mais ne donne pas de cibles', cfg.targets.length === 1 && cfg.targets[0].source === 'owners');
+  check('il se compile en exclusions (bots gardés par défaut)', JSON.stringify(cfg.exclude) === JSON.stringify({ ids: [12], bots: true }));
+  check('seul, il ne compte pas comme une source de cibles', M.validateFlow(build([['deny'], ['account'], ['give', { mode: 'all' }], ['request'], ['margin'], ['pace']]))
+    .some(p => p.msg === 'Relie au moins une source de cibles à la chaîne'));
+  check('vide et sans les bots : prévenu', M.validateFlow(spec({ users: [], bots: false })).some(p => p.level === 'warn' && p.msg.startsWith('Personne à écarter')));
+  check('sans le bloc : pas d’exclusion', M.compileFlow(ready()).exclude === null);
+
+  const job = { cfg, seen: {}, queue: [], log: [], src: cfg.targets.map(t => ({ ...t, at: 0, cursor: '', done: false })) };
+  const d = deps({ bots: async () => [13] });
+  const got = [];
+  for (let t; (t = await R.nextTarget(job, d));) got.push(t.id);
+  check('ni ta liste (12) ni un bot (13) ne sont mis en file', got.join() === '1,11,14');
+  const job2 = { cfg, seen: {}, queue: [], log: [], src: cfg.targets.map(t => ({ ...t, at: 0, cursor: '', done: false })) };
+  const got2 = [];
+  for (let t; (t = await R.nextTarget(job2, deps({ bots: async () => { throw new Error('404'); } })));) got2.push(t.id);
+  check('liste Neuronal indisponible : ta liste reste écartée, le journal le dit', got2.join() === '1,11,13,14' && job2.log.some(e => e.kind === 'info'));
+}
+
+console.log('\nListe définie : coller, importer, exporter, nettoyer');
+{
+  const p = M.parseUserList(`username,userId
+1. Builderman
+- @Roblox
+https://www.roblox.com/users/156/profile
+https://www.roblox.com/fr/users/261/profile
+  builderman  ,  stickmasterluke ; 1234
+bob,999
+hé ho !`);
+  check('pseudos, @, puces et numéros lus, en-tête CSV sauté', JSON.stringify(p.names) === JSON.stringify(['Builderman', 'Roblox', 'stickmasterluke']));
+  check('liens de profil (avec langue), IDs et lignes « pseudo,ID » lus', JSON.stringify(p.ids) === JSON.stringify([{ id: 156, name: '' }, { id: 261, name: '' }, { id: 1234, name: '' }, { id: 999, name: 'bob' }]));
+  check('un numéro de liste (« 1. ») n’est pas pris pour l’ID 1', !p.ids.some(u => u.id === 1));
+  check('doublons retirés (casse ignorée), le reste signalé illisible, la ponctuation seule ignorée', p.names.length === 3 && JSON.stringify(p.bad) === JSON.stringify(['hé', 'ho']));
+  const users = [{ id: 156, name: 'builderman' }, { id: 1, name: 'Roblox' }, { id: 77, name: '' }];
+  check('l’export se relit tel quel', JSON.stringify(M.parseUserList(M.formatUserList(users)).ids) === JSON.stringify(users));
+  const j = M.parseUserList('[156, "Roblox", {"id": 1234, "name": "x"}, {"name": "bob"}]');
+  check('JSON lu (nombres, pseudos, objets)', j.ids.length === 2 && j.ids[1].name === 'x' && JSON.stringify(j.names) === JSON.stringify(['Roblox', 'bob']));
+  check('JSON { users: [...] } lu', M.parseUserList('{"users":[{"id":5,"name":"a"}]}').ids[0]?.id === 5);
+
+  const sent = [];
+  globalThis.fetch = async (url, init = {}) => {
+    const body = JSON.parse(init.body || '{}');
+    sent.push({ url: String(url), body });
+    const data = String(url).endsWith('/v1/users')
+      ? body.userIds.filter(id => id !== 13).map(id => ({ id, name: 'u' + id }))
+      : body.usernames.filter(n => n !== 'ghost').map(n => ({ requestedUsername: n, id: n.length * 1000, name: n.toUpperCase() }));
+    return new Response(JSON.stringify({ data }), { status: 200 });
+  };
+  const api = await import('../src/common/api.js');
+  const r = await api.findUsers({ ids: Array.from({ length: 150 }, (_, i) => i + 1), names: ['abc', 'ghost'] });
+  check('150 IDs vérifiés en 2 requêtes, les pseudos en 1', sent.length === 3 && sent[0].body.userIds.length === 100 && sent[1].body.userIds.length === 50);
+  check('les comptes bannis sont exclus côté Roblox', sent.every(s => s.body.excludeBannedUsers === true));
+  check('pseudo actuel rendu, absents listés', r.users.length === 150 && r.users[0].name === 'u1' && r.users.at(-1).name === 'ABC'
+    && JSON.stringify(r.missing) === JSON.stringify(['13', 'ghost']));
+}
+
 console.log(`\n${passed} réussis, ${failed} échoué(s)`);
 if (failed) process.exit(1);

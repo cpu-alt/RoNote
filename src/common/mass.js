@@ -80,12 +80,17 @@ export const BLOCKS = {
   owners:    { stage: 0, icon: 'box',     title: "Propriétaires d'un item", target: true,
     hint: "Chaque joueur qui possède cet item (inventaire public, liste de Roblox).", defaults: { items: [] } },
   partners:  { stage: 0, icon: 'swap',    title: 'Partenaires récents', target: true,
-    hint: "Les joueurs avec qui tu as tradé ces derniers jours (ton journal, aucune requête).", defaults: { days: 30 } },
+    hint: "Les joueurs avec qui tu as déjà eu affaire : trades conclus, offres reçues ou envoyées, d'après le journal de RoNote. Aucune requête Roblox.",
+    defaults: { days: 30, kinds: ['done', 'in'], minTrades: 1, sort: 'recent', max: 100 } },
+  // `deny` : placé et relié comme une source, mais il retire des joueurs au lieu d'en ajouter.
+  deny:      { stage: 0, icon: 'ban',     title: 'Ne pas contacter',    target: true, deny: true, single: true, label: 'Exclusion',
+    hint: "Les joueurs à qui RoNote n'envoie jamais rien, quelle que soit la source : ta liste, et les bots de trade connus de Neuronal.",
+    defaults: { users: [], bots: true } },
   account:   { stage: 1, icon: 'user',    title: 'Compte',              required: true,  single: true,
     hint: 'Le compte Roblox connecté : ses items échangeables servent de réserve.', defaults: {} },
   give:      { stage: 2, icon: 'send',    title: 'Items donnés',        required: true,  single: true, slot: 'give',
     hint: 'Ce que tu offres : un lot fixe, une réserve où RoNote choisit, ou tout ton inventaire sauf tes exclusions.',
-    defaults: { mode: 'pool', items: [], except: [], max: 2 } },
+    defaults: { mode: 'pool', items: [], except: [], max: 2, group: 'all' } },
   strategy:  { stage: 3, icon: 'sparkle', title: 'Stratégie',           single: true,
     hint: 'Comment monter chaque offre, et sur quel chiffre comparer les deux côtés (value, RAP ou les deux).',
     defaults: { kind: 'standard', basis: 'value' } },
@@ -93,7 +98,8 @@ export const BLOCKS = {
     hint: "Ce que tu demandes à chaque joueur, et les items que tu refuses de recevoir.",
     defaults: { mode: 'best', max: 2, demand: -1, vmin: 0, vmax: 0, noProjected: true, noRare: false, noFalling: false } },
   margin:    { stage: 5, icon: 'percent', title: 'Profit',              single: true,
-    hint: 'La fourchette de profit acceptée. Un minimum négatif = une perte maximale.', defaults: { min: 5, max: 30, theirMin: 0 } },
+    hint: 'Ce que tu acceptes de gagner ou de perdre sur chaque trade, en % de ton lot ou en R$ de value. Un minimum négatif = une perte maximale.',
+    defaults: { unit: 'pct', min: 5, max: 30, theirMin: 0, cancel: true } },
   pace:      { stage: 6, icon: 'clock',   title: 'Rythme',              single: true,
     hint: 'Le temps entre deux envois, le nombre de trades, et qui ne pas relancer.', defaults: { delay: 60, maxTrades: 25, skipDays: 7 } }
 };
@@ -101,7 +107,7 @@ export const BLOCKS = {
 export const STRATEGIES = {
   standard:  ['Standard', 'La marge se calcule sur la base choisie, rien de plus.'],
   projected: ['Projected mass', 'Tu donnes tes projecteds : le joueur gagne au RAP, toi à la value.'],
-  flip:      ['Flip', 'Seulement des items qui se revendent : bonne demande, tendance pas en baisse, pas projected.'],
+  flip:      ['Flip', 'Tu écoules tes items (projecteds compris) contre des items qui se revendent : bonne demande, tendance pas en baisse, pas projected.'],
   upgrade:   ['Upgrade', 'Plusieurs de tes items contre un seul plus gros.'],
   downgrade: ['Downgrade', 'Un de tes items contre plusieurs plus petits.']
 };
@@ -113,12 +119,35 @@ export const GIVE_MODES = {
   smart: ['Smart', 'RoNote choisira lui-même quoi donner, joueur par joueur.']
 };
 export const BASES = { value: 'Value', rap: 'RAP', both: 'Value et RAP' };
+/** Partenaires récents : ce qui fait de quelqu'un un partenaire, et dans quel ordre on les contacte. */
+export const PARTNER_KINDS = {
+  done: ['Trades conclus', 'Un trade accepté des deux côtés.'],
+  in:   ['Offres reçues', 'Il t’a envoyé une offre, acceptée ou non.'],
+  out:  ['Offres envoyées', 'Tu lui as envoyé une offre (mass send compris).']
+};
+export const PARTNER_SORTS = { recent: 'Les plus récents', often: 'Les plus fréquents' };
+/**
+ * Les groupes d'items de mon inventaire : des listes toutes faites, pour choisir vite
+ * (sélecteur d'items) ou pour limiter « Tout mon inventaire » à un genre d'items.
+ * `noValue` : pas de value Rolimon's, l'item ne se chiffre qu'à son RAP.
+ */
+export const ITEM_GROUPS = {
+  all:       ['Tous', () => true],
+  value:     ['Avec value', (i) => !i.noValue],
+  rap:       ['RAP seulement', (i) => !!i.noValue],
+  projected: ['Projecteds', (i) => !!i.projected],
+  demand:    ['Bonne demande', (i) => num(i.demand, -1) >= 3],
+  rare:      ['Rares', (i) => !!i.rare]
+};
+export const inGroup = (i, group) => (ITEM_GROUPS[group] || ITEM_GROUPS.all)[1](i);
 export const DEMANDS = ['Terrible', 'Faible', 'Normale', 'Bonne', 'Élevée', 'Très élevée'];
 
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 const clampInt = (v, lo, hi, d) => Math.min(hi, Math.max(lo, Math.round(num(v, d))));
 const stageOf = (b) => BLOCKS[b?.type]?.stage ?? 99;
 export const isSource = (b) => !!BLOCKS[b?.type]?.target;
+/** Une source qui donne des joueurs (pas le bloc Ne pas contacter). */
+export const isTarget = (b) => isSource(b) && !BLOCKS[b.type].deny;
 
 /** Les ports d'un type de bloc : une source n'a pas d'entrée, le Rythme pas de sortie. */
 export const portsOf = (type) => ({ in: !!BLOCKS[type] && !BLOCKS[type].target, out: !!BLOCKS[type] && type !== 'pace' });
@@ -324,9 +353,9 @@ export const TEMPLATES = {
       ['request', { mode: 'best', max: 2, noProjected: true, noRare: true }], ['margin', { min: 5, max: 40, theirMin: 0 }], ['pace']]
   },
   flip: {
-    name: 'Flip', hint: 'Des items qui se revendent bien, pris avec un petit profit.',
-    blocks: [['discovery', { min: 100e3 }], ['partners'], ['account'], ['give', { mode: 'pool', max: 2 }], ['strategy', { kind: 'flip', basis: 'both' }],
-      ['request', { mode: 'best', max: 2, demand: 3 }], ['margin', { min: 3, max: 15 }], ['pace']]
+    name: 'Flip', hint: "Tu choisis l'item à écouler et combien tu acceptes de perdre dessus : RoNote demande en échange des items qui se revendent.",
+    blocks: [['discovery', { min: 100e3 }], ['partners'], ['account'], ['give', { mode: 'fixed', items: [] }], ['strategy', { kind: 'flip', basis: 'value' }],
+      ['request', { mode: 'best', max: 4, demand: 3 }], ['margin', { unit: 'abs', min: -10000, max: -2000 }], ['pace']]
   }
 };
 
@@ -382,9 +411,11 @@ export function validateFlow(flow) {
   }
   for (const b of all) {
     if (!BLOCKS[b?.type] || live.has(b.id) || BLOCKS[b.type].required) continue;
-    warn(b.id, isSource(b) ? 'Source non reliée : relie sa sortie à la chaîne' : 'Bloc non relié : il sera ignoré');
+    warn(b.id, isTarget(b) ? 'Source non reliée : relie sa sortie à la chaîne' : 'Bloc non relié : il sera ignoré');
   }
-  const targets = active.filter(isSource);
+  const targets = active.filter(isTarget);
+  const ex = active.find(b => b.type === 'deny');
+  if (ex && !(ex.users || []).length && !ex.bots) warn(ex.id, 'Personne à écarter : ajoute des joueurs ou garde les bots');
   if (!targets.length) err(null, 'Relie au moins une source de cibles à la chaîne');
 
   const get = (type) => active.find(b => b?.type === type);
@@ -413,12 +444,13 @@ export function validateFlow(flow) {
   for (const b of targets) {
     if ((b.type === 'owners' || b.type === 'rolimons') && !(b.items || []).length) err(b.id, 'Choisis au moins un item');
     if (b.type === 'list' && !(b.users || []).length) err(b.id, 'Ajoute au moins un joueur');
+    if (b.type === 'partners' && Array.isArray(b.kinds) && !b.kinds.some(k => PARTNER_KINDS[k])) err(b.id, 'Choisis au moins un genre de trade');
     if (b.type === 'discovery' && b.kind === 'classic' && (b.tiers || []).length && (b.tiers || []).every(x => x === 'ghost')) {
       err(b.id, 'Le palier ghost n’existe que dans la liste Neuronal');
     }
   }
   if (margin && num(margin.min) > num(margin.max)) err(margin.id, 'Le profit minimum dépasse le maximum');
-  if (margin && num(margin.min) <= -90) err(margin.id, 'Une perte de 90 % ou plus ne se règle pas ici');
+  if (margin && margin.unit !== 'abs' && num(margin.min) <= -90) err(margin.id, 'Une perte de 90 % ou plus ne se règle pas ici');
   if (request && num(request.vmax) > 0 && num(request.vmin) > num(request.vmax)) err(request.id, 'Le minimum dépasse le maximum');
   return out;
 }
@@ -428,7 +460,7 @@ export const isRunnable = (flow) => !validateFlow(flow).some(p => p.level === 'e
 const itemsOf = (b) => (b.items || []).map(i => ({ id: Number(i.id), name: String(i.name || '') })).filter(i => i.id > 0);
 
 /** Une source, telle que l'envoi la lit. */
-function compileSource(b) {
+export function compileSource(b) {
   switch (b.type) {
     case 'owners': return { source: 'owners', items: itemsOf(b) };
     case 'rolimons': return {
@@ -446,7 +478,14 @@ function compileSource(b) {
       tiers: (b.tiers || []).filter(x => TIERS.includes(x)), min: Math.max(0, num(b.min)), noStorage: b.noStorage !== false,
       max: clampInt(b.max, 1, SOURCE_CAP, 100)
     };
-    default: return { source: 'partners', days: clampInt(b.days, 1, 365, 30) };
+    default: {
+      // Un bloc d'avant ces réglages (sans `kinds`) gardait tout le journal : il le garde.
+      const kinds = Array.isArray(b.kinds) ? b.kinds.filter(k => PARTNER_KINDS[k]) : Object.keys(PARTNER_KINDS);
+      return {
+        source: 'partners', days: clampInt(b.days, 1, 365, 30), kinds, minTrades: clampInt(b.minTrades, 1, 50, 1),
+        sort: PARTNER_SORTS[b.sort] ? b.sort : 'recent', max: clampInt(b.max, 1, SOURCE_CAP, SOURCE_CAP)
+      };
+    }
   }
 }
 
@@ -461,7 +500,7 @@ export function compileFlow(flow) {
   const strategy = get('strategy');
   return {
     give: give.mode === 'all' ? {
-      mode: 'random', items: [],
+      mode: 'random', items: [], group: ITEM_GROUPS[give.group] ? give.group : 'all',
       except: (give.except || []).map(i => String(i.uaid)).filter(Boolean),
       max: clampInt(give.max, 1, MAX_SIDE, 2)
     } : {
@@ -469,11 +508,18 @@ export function compileFlow(flow) {
       items: (give.items || []).map(i => String(i.uaid)).filter(Boolean),
       max: clampInt(give.max, 1, MAX_SIDE, 2)
     },
-    targets: blocks.filter(isSource).map(compileSource),
+    targets: blocks.filter(isTarget).map(compileSource),
+    exclude: (() => {
+      const ex = blocks.find(b => b.type === 'deny');
+      return ex ? { ids: (ex.users || []).map(u => Number(u.id)).filter(id => id > 0), bots: ex.bots !== false } : null;
+    })(),
     strategy: STRATEGIES[strategy?.kind] ? strategy.kind : 'standard',
     basis: BASES[strategy?.basis] ? strategy.basis : 'value',
     request: { mode: request.mode === 'owned' ? 'owned' : 'best', max: clampInt(request.max, 1, MAX_SIDE, 2) },
-    margin: { min: num(margin.min, 5), max: num(margin.max, 30), theirMin: num(margin.theirMin, 0) },
+    margin: {
+      unit: margin.unit === 'abs' ? 'abs' : 'pct', min: num(margin.min, 5), max: num(margin.max, 30),
+      theirMin: num(margin.theirMin, 0), cancel: margin.cancel !== false
+    },
     filters: {
       minDemand: request.demand == null ? -1 : clampInt(request.demand, -1, 5, -1),
       minValue: Math.max(0, num(request.vmin)),
@@ -486,6 +532,68 @@ export function compileFlow(flow) {
       skipDays: clampInt(pace.skipDays, 0, 90, 7)
     }
   };
+}
+
+/**
+ * Une liste de joueurs collée ou importée, quelle que soit sa forme : pseudos, IDs,
+ * liens de profil, @pseudo, listes à puces ou numérotées, CSV, une ligne
+ * « pseudo,ID » (le format exporté) ou du JSON ([12, "bob", {id, name}]).
+ * Rend `{ ids: [{id, name}], names: [...], bad: [...] }`, sans doublon. Les IDs
+ * restent à vérifier auprès de Roblox (pseudo actuel, compte banni).
+ */
+export function parseUserList(text) {
+  const ids = new Map(), names = new Map(), bad = new Set();
+  const addId = (id, name = '') => { id = Number(id); if (id > 0 && (!ids.has(id) || (name && !ids.get(id)))) ids.set(id, String(name)); };
+  const token = (raw) => {
+    const s = String(raw).trim().replace(/^["'`]+|["'`.:]+$/g, '');
+    if (!/[\p{L}\p{N}]/u.test(s)) return; // une puce ou un « ! » isolé n'est pas un joueur raté
+    const url = s.match(/roblox\.com\/(?:[a-z-]+\/)?users\/(\d{1,15})/i);
+    if (url) return addId(url[1]);
+    const q = s.replace(/^@/, '');
+    if (/^\d{1,15}$/.test(q)) return addId(q);
+    if (/^[A-Za-z0-9_]{3,20}$/.test(q)) { if (!names.has(q.toLowerCase())) names.set(q.toLowerCase(), q); return; }
+    bad.add(s.slice(0, 40));
+  };
+  const src = String(text || '').trim().slice(0, 200000);
+  let json = null;
+  if (/^[[{]/.test(src)) { try { json = JSON.parse(src); } catch { json = null; } }
+  if (json) {
+    const arr = Array.isArray(json) ? json : json.users || json.players || [];
+    for (const x of Array.isArray(arr) ? arr : []) {
+      if (x && typeof x === 'object') { if (Number(x.id) > 0) addId(x.id, x.name || ''); else if (x.name) token(x.name); }
+      else token(x);
+    }
+  } else {
+    const header = /^(name|names|username|usernames|user|users|id|ids|userid|user_id|pseudo|pseudos|player|players|joueur|joueurs)$/i;
+    for (const raw of src.split(/\r?\n/)) {
+      const line = raw.replace(/^\s*(?:\d{1,3}[.)]|[-*•–])\s+/, '').trim();
+      const pair = line.match(/^@?([A-Za-z0-9_]{3,20})\s*[,;\t]\s*(\d{1,15})$/);
+      if (pair && !/^\d+$/.test(pair[1])) { addId(pair[2], pair[1]); continue; }
+      const toks = line.split(/[\s,;|]+/).filter(Boolean);
+      if (toks.length && toks.every(x => header.test(x))) continue;
+      toks.forEach(token);
+    }
+  }
+  return { ids: [...ids].map(([id, name]) => ({ id, name })), names: [...names.values()], bad: [...bad] };
+}
+
+/** Le format d'export d'une liste : une ligne « pseudo,ID » par joueur, relisible par parseUserList. */
+export const formatUserList = (users) => (users || []).map(u => `${u.name || ''},${Number(u.id)}`).join('\n');
+
+/**
+ * Partenaires récents, depuis le journal : `list` = [{ id, name, trades: [{ at, dir, done }] }]
+ * (un élément par trade, `dir` 'in'/'out'). Un trade compte s'il tombe dans la période et
+ * correspond à un des genres choisis ; il en faut `minTrades`. Rend [{ id, name, n, last }].
+ */
+export function pickPartners(list, src, now = Date.now()) {
+  const since = now - src.days * 86400e3;
+  const kinds = new Set(src.kinds);
+  const hit = (t) => t.at >= since && ((kinds.has('done') && t.done) || kinds.has(t.dir));
+  return (list || [])
+    .map(p => { const ts = (p.trades || []).filter(hit); return { id: Number(p.id), name: String(p.name || ''), n: ts.length, last: Math.max(0, ...ts.map(t => t.at)) }; })
+    .filter(p => p.id > 0 && p.n >= src.minTrades)
+    .sort((a, b) => (src.sort === 'often' ? b.n - a.n || b.last - a.last : b.last - a.last))
+    .slice(0, src.max);
 }
 
 /**
@@ -556,7 +664,10 @@ export function pickRecentOwners(copies, src, now = Date.now()) {
 
 /* ------------------------------ le calcul ------------------------------ */
 
-const usable = (i) => i && !i.onHold && !i.unknown && num(i.value) > 0;
+// Hors base RAP, un item sans value Rolimon's (son chiffre n'est qu'un RAP, gonflable) ne se compare pas.
+// Un item sans value Rolimon's (sa « value » est alors son RAP) : refusé chez le joueur, où un RAP gonflé
+// me ferait accepter trop peu ; accepté chez moi (`mine`), où il me fait demander plus, jamais moins.
+const usable = (i, basis, mine = false) => i && !i.onHold && !i.unknown && num(i.value) > 0 && (basis === 'rap' || mine || !i.noValue);
 const rapOf = (i) => num(i.rap) || num(i.value);
 /** Le chiffre principal d'un item, selon la base. */
 export const worthOf = (i, basis) => (basis === 'rap' ? rapOf(i) : num(i.value));
@@ -579,6 +690,10 @@ export function combos(list, sizes) {
 
 const range = (a, b) => Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => a + i);
 export const pct = (give, get) => (give > 0 ? ((get - give) / give) * 100 : Infinity);
+/** L'écart d'un trade dans l'unité du bloc Profit : % de ce que je donne, ou montant (reçu − donné). */
+export const gapOf = (cfg, give, get) => (cfg.margin?.unit === 'abs' ? get - give : pct(give, get));
+/** Jamais plus de 90 % de perte sur un trade, quelle que soit l'unité choisie. */
+const LOSS_CAP = -90;
 
 /** Les tailles de lot de chaque côté, selon la stratégie. */
 export function sideSizes(cfg) {
@@ -594,13 +709,13 @@ export function givePool(mine, cfg, rand = Math.random) {
   if (cfg.give.mode === 'random') {
     // Aléatoire : tout l'inventaire utilisable sauf les exceptions, mélangé à chaque joueur ; 12 tirés.
     const except = new Set(cfg.give.except || []);
-    let pool = (mine || []).filter(i => usable(i) && !except.has(String(i.uaid)));
+    let pool = (mine || []).filter(i => usable(i, cfg.basis, true) && !except.has(String(i.uaid)) && inGroup(i, cfg.give.group));
     if (cfg.strategy === 'projected') pool = pool.filter(i => i.projected);
     for (let n = pool.length - 1; n > 0; n--) { const k = Math.floor(rand() * (n + 1)); [pool[n], pool[k]] = [pool[k], pool[n]]; }
     return pool.slice(0, POOL_CAP).sort((a, b) => worthOf(b, cfg.basis) - worthOf(a, cfg.basis));
   }
   const chosen = new Set(cfg.give.items);
-  let pool = (mine || []).filter(i => usable(i) && chosen.has(String(i.uaid)));
+  let pool = (mine || []).filter(i => usable(i, cfg.basis, true) && chosen.has(String(i.uaid)));
   if (cfg.strategy === 'projected' && cfg.give.mode !== 'fixed') pool = pool.filter(i => i.projected);
   return pool.sort((a, b) => worthOf(b, cfg.basis) - worthOf(a, cfg.basis)).slice(0, cfg.give.mode === 'fixed' ? MAX_SIDE : POOL_CAP);
 }
@@ -610,7 +725,7 @@ export function getPool(theirs, cfg, wanted = null) {
   const f = cfg.filters;
   const want = wanted ? new Set(wanted) : null;
   const pool = (theirs || []).filter(i => {
-    if (!usable(i)) return false;
+    if (!usable(i, cfg.basis)) return false;
     if (cfg.request.mode === 'owned' && !(want && keysOf(i).some(k => want.has(k)))) return false;
     const w = worthOf(i, cfg.basis);
     if (f.minValue && w < f.minValue) return false;
@@ -651,21 +766,25 @@ export function planOffer(mine, theirs, cfg, wanted = null) {
   const { min, max, theirMin } = cfg.margin;
   const aim = min + (max - min) * AIM;
   const ok = (g, r) => {
-    const m = pct(g[primary], r[primary]);
-    if (!(m >= min && m <= max)) return null;
+    const m = gapOf(cfg, g[primary], r[primary]);
+    if (!(m >= min - 1e-9 && m <= max + 1e-9)) return null;
+    if (pct(g[primary], r[primary]) <= LOSS_CAP) return null;
     if (cfg.basis === 'both') {
-      const mr = pct(g.rap, r.rap);
-      if (!(mr >= min && mr <= max)) return null;
+      const mr = gapOf(cfg, g.rap, r.rap);
+      if (!(mr >= min - 1e-9 && mr <= max + 1e-9)) return null;
     }
+    // Comparé au RAP, un trade « égal » peut perdre 10 000 en value : le plancher de value tient quand même.
+    if (gapOf(cfg, g.value, r.value) < valueFloor(cfg) - 1e-9) return null;
     // Projected mass : le joueur, lui, lit le RAP ; il doit y gagner (ou au moins ne pas perdre plus que theirMin).
     if (cfg.strategy === 'projected' && !(pct(r.rap, g.rap) >= theirMin)) return null;
     return m;
   };
   let best = null;
   for (const r of gets) {
-    // marge ∈ [min, max]  ⇔  donné ∈ [reçu / (1 + max), reçu / (1 + min)]
-    const lo = r[primary] / (1 + max / 100);
-    const hi = r[primary] / (1 + min / 100);
+    // marge ∈ [min, max]  ⇔  donné ∈ [reçu / (1 + max), reçu / (1 + min)]  (en montant : [reçu − max, reçu − min])
+    const abs = cfg.margin.unit === 'abs';
+    const lo = abs ? r[primary] - max : r[primary] / (1 + max / 100);
+    const hi = abs ? r[primary] - min : (min <= -100 ? Infinity : r[primary] / (1 + min / 100));
     let a = 0, b = gives.length;
     while (a < b) { const m = (a + b) >> 1; if (gives[m][primary] < lo) a = m + 1; else b = m; }
     for (let k = a, n = 0; k < gives.length && gives[k][primary] <= hi + 1e-9 && n < SCAN; k++, n++) {
@@ -684,10 +803,34 @@ export function planOffer(mine, theirs, cfg, wanted = null) {
   return {
     give: g.items, get: r.items,
     giveValue: g.value, getValue: r.value, giveRap: g.rap, getRap: r.rap,
-    margin: Math.round(best.m * 10) / 10,
+    margin: Math.round(pct(g[primary], r[primary]) * 10) / 10,
+    gap: Math.round(best.m * 10) / 10,
     marginRap: Math.round(pct(g.rap, r.rap) * 10) / 10,
     theirRap: Math.round(pct(r.rap, g.rap) * 10) / 10
   };
+}
+
+/**
+ * Le plancher de value d'un trade : jamais sous le profit minimum, et jamais en perte
+ * au-delà de ce que le bloc Profit autorise, même quand on compare au RAP.
+ */
+export const valueFloor = (cfg) => (cfg.basis === 'rap' ? Math.min(cfg.margin.min, 0) : cfg.margin.min);
+
+/**
+ * Le contrôle juste avant l'envoi, sur des inventaires relus à l'instant : chaque item
+ * est encore là, hors hold, coté, et le trade ne perd pas de value. null : rien à redire.
+ */
+export function guardPlan(plan, mine, theirs, cfg) {
+  if (!plan?.give?.length || !plan?.get?.length || plan.give.length > MAX_SIDE || plan.get.length > MAX_SIDE) return 'bad-size';
+  const find = (list, i) => (list || []).find(x => String(x.uaid) === String(i.uaid));
+  const now = (list, side) => side.map(i => find(list, i));
+  const mineNow = now(mine, plan.give), theirsNow = now(theirs, plan.get);
+  if (mineNow.some(i => !i)) return 'my-gone';
+  if (mineNow.some(i => i.onHold)) return 'my-hold';
+  if (theirsNow.some(i => !i || i.onHold)) return 'their-gone';
+  if (!mineNow.every(i => usable(i, cfg.basis, true)) || !theirsNow.every(i => usable(i, cfg.basis))) return 'no-value';
+  const g = sum(mineNow, i => num(i.value)), t = sum(theirsNow, i => num(i.value));
+  return gapOf(cfg, g, t) < valueFloor(cfg) - 1e-9 || pct(g, t) <= LOSS_CAP ? 'value-loss' : null;
 }
 
 export const SKIP_LABEL = {
@@ -698,5 +841,12 @@ export const SKIP_LABEL = {
   self: "c'est toi",
   recent: 'déjà contacté récemment',
   'cannot-trade': "n'accepte pas les trades",
-  error: 'erreur de lecture'
+  error: 'erreur de lecture',
+  'my-gone': "un de tes items n'est plus dans ton inventaire",
+  'my-hold': 'un de tes items est en hold',
+  'their-gone': "un de ses items n'est plus disponible (parti ou en hold)",
+  'no-value': "un de ses items n'a pas de value Rolimon's",
+  'value-loss': 'le trade perdrait de la value',
+  'bad-size': 'offre mal formée',
+  verify: "ton inventaire n'a pas pu être relu : rien n'est parti"
 };

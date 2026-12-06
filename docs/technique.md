@@ -1517,3 +1517,63 @@ ni vérifiée) avec ses branchements en patch : voir `archive/suggestions-de-tra
   enregistré avant, sans ce champ, garde son ancien comportement (il les acceptait sans bloc Exclusions).
 - La palette (`PALETTE` dans `src/mass/mass.js`) est rangée par question. Une étape unique déjà posée est
   cochée ; cliquer dessus l'ouvre (`focusBlock`) au lieu d'en ajouter une seconde, et on ne peut pas la glisser.
+
+## Mass send : les garde-fous contre les mistrades
+
+- **Avant chaque envoi**, `processTarget` relit mon inventaire sans cache (`deps.myItems(true)`, une requête par
+  trade envoyé, pas par joueur regardé), remonte l'offre dessus, puis `guardPlan` (common/mass.js) contrôle
+  chaque item : encore là, hors hold, coté, et la value du trade au-dessus de `valueFloor`. Le cache de mon
+  inventaire durait 3 min : un item parti ou passé en hold faisait échouer l'envoi et comptait comme une panne.
+- **Items sans value** : `usable` écarte, hors base RAP, les items `noValue` **du joueur** (leur « value » n'est
+  que leur RAP, qui se gonfle : je recevrais trop peu). Les miens passent (`usable(i, basis, true)`) : comptés à
+  leur RAP, ils me font demander plus, jamais moins, et c'est ce qui permet d'écouler un projected (Flip,
+  Projected mass). `massWatch` fait pareil (`deps.worth(refs, true)` pour mon côté). **Plancher de value** : `valueFloor` = le profit minimum, ou `min(minimum, 0)` en base RAP. Il
+  s'applique aussi dans `planOffer` : un trade égal au RAP ne peut plus perdre 10 000 en value.
+- **Values Rolimon's absentes** (catalogue pas prêt, ou muet depuis plus de 2 h) : le job se met en pause
+  (`reason: 'values'`) et l'aperçu refuse. Sans cette pause, tout retombait sur le RAP. Ne s'applique pas en
+  base RAP.
+- **Refus de Roblox** : son inventaire est relu sans cache ; si un de ses items est parti, la cible est sautée
+  (`their-gone`), sans compter comme erreur. Sinon, les items donnés prennent un échec et sont mis de côté au
+  deuxième (`job.bad`) : un hold que l'API ne signale pas ne bloque plus tout l'envoi.
+- **Après l'envoi** (`massWatch`, case « Annuler tout seul… » du bloc Profit, cochée par défaut ; `cancel`
+  absent vaut oui) : chaque trade envoyé est gardé 7 jours dans `massOpen` avec ses items par identifiant et son
+  plancher. À chaque sondage (alarme principale) et à chaque tour d'envoi, sa value est recalculée avec le
+  catalogue déjà en mémoire (aucune requête). S'il passe sous le plancher, `declineTrade` l'annule et le journal
+  du job le note (`kind: 'cancel'`). Rien n'est jugé sans values prêtes et fraîches, ni si un item n'est plus
+  coté : sinon une panne de Rolimon's annulerait tous les trades.
+
+### Le bloc Profit en R$ (`unit: 'abs'`)
+
+Un flip se pense en montant (« mon item à 60,000, je prends 45,000 à 50,000 »), pas en %. Avec `unit: 'abs'`,
+`min`/`max` sont des écarts `reçu − donné` en value, et `gapOf(cfg, give, get)` remplace `pct` partout où l'on
+compare à la fourchette ou au plancher : `planOffer` (la recherche dichotomique cherche le donné dans
+`[reçu − max, reçu − min]`), `guardPlan`, et `massWatch` (l'unité est gardée dans chaque entrée de `massOpen`).
+`plan.margin` reste en % pour le journal ; l'écart en montant est dans `plan.gap`. Quelle que soit l'unité, un
+trade ne perd jamais 90 % ou plus (`LOSS_CAP`) : un minimum de −1 000 000 sur un item à 5,000 ne donne pas
+l'item pour rien. Un bloc sans `unit` reste en %. Côté page, `marginExample` dit la fourchette en clair sur le
+lot fixe (value à jour de l'inventaire) ; sans lot fixe, en R$, elle ne donne que l'écart, un exemple chiffré
+y serait trompeur. Changer d'unité convertit les bornes sur ce lot.
+
+### Groupes d'items et sélecteur
+
+`ITEM_GROUPS` (common/mass.js) : des prédicats sur mes items (`noValue`, `projected`, `demand`, `rare`). Ils servent
+deux fois : au sélecteur de la page (filtre + « Tout ajouter », qui copie les items choisis dans le bloc comme
+avant) et au mode « Tout mon inventaire », où `give.group` filtre `givePool` à chaque offre : le groupe suit donc
+l'inventaire, sans liste à tenir à jour. Pour les reconnaître côté page, `my-items` renvoie maintenant
+`noValue` et `trend` (aucune requête en plus, le catalogue est déjà là). Le sélecteur (`S.pick`) se ferme dès que
+l'inspecteur change de bloc ou de mode ; Suppr y est neutralisé, sinon une vignette cliquée puis Suppr retirait
+tout le bloc Items donnés.
+
+### Partenaires récents et Ne pas contacter
+
+Partenaires récents : le service worker (`journalPartners`) rend chaque joueur du journal avec ses trades
+(`partnerTimeline` : date, sens, conclu), et `pickPartners` (common/mass.js) filtre selon le bloc : un trade
+compte s'il est conclu (genre « done ») ou si son sens est coché (`in` / `out`, accepté ou non). La page fait
+le même calcul pour son aperçu, sur le journal lu une fois. Un bloc d'avant (sans `kinds`) garde tout le journal.
+
+Ne pas contacter (`deny`, pas `exclude` : ce nom est celui d'un ancien bloc que `migrateFlow` replie dans
+Items demandés) : déclaré `target` pour que la toile le traite comme une source (colonne de gauche, relié au
+Compte), mais `isTarget` l'écarte des cibles. `compileFlow` en fait `cfg.exclude = { ids, bots }` ; au premier
+appel de `nextTarget`, ces IDs (et les bots de `/ext/v1/bots`, gardés 1 h par `sharedList`) sont marqués dans
+`job.seen` : ils ne sont jamais mis en file. Liste Neuronal absente (route pas encore déployée, fiches
+coupées) : une ligne « à savoir » dans le journal, et seule la liste de l'utilisateur est écartée.

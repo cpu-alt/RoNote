@@ -1340,6 +1340,42 @@ export async function findUser(query) {
 }
 
 /**
+ * Des joueurs par lots de 100 (une requête par lot, au lieu d'une par joueur) :
+ * les IDs donnent le pseudo actuel, les pseudos donnent l'ID. Les comptes bannis
+ * ou supprimés ne reviennent pas : on ne peut pas leur envoyer de trade.
+ * Rend `{ users: [{id, name}], missing: [ce qui n'a rien donné] }`.
+ */
+export async function findUsers({ ids = [], names = [] } = {}) {
+  const post = async (url, body) => {
+    const r = await through(url, () => fetchWithTimeout(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ ...body, excludeBannedUsers: true })
+    }));
+    if (!r.ok) throw new ApiError('HTTP ' + r.status, r.status, Number(r.headers?.get('retry-after')) || 0, gateFor(url).label);
+    return (await r.json())?.data || [];
+  };
+  const users = [], missing = [];
+  const idList = [...new Set(ids.map(Number).filter(n => n > 0))];
+  for (let i = 0; i < idList.length; i += 100) {
+    const part = idList.slice(i, i + 100);
+    const got = new Map((await post(`${USERS}/users`, { userIds: part })).map(u => [Number(u.id), String(u.name || '')]));
+    for (const id of part) got.has(id) ? users.push({ id, name: got.get(id) }) : missing.push(String(id));
+  }
+  const nameList = [...new Set(names.map(n => String(n).trim().replace(/^@/, '')).filter(Boolean))];
+  for (let i = 0; i < nameList.length; i += 100) {
+    const part = nameList.slice(i, i + 100);
+    const got = await post(`${USERS}/usernames/users`, { usernames: part });
+    const by = new Map(got.map(u => [String(u.requestedUsername || u.name).toLowerCase(), u]));
+    for (const n of part) {
+      const u = by.get(n.toLowerCase());
+      u?.id ? users.push({ id: Number(u.id), name: String(u.name || n) }) : missing.push(n);
+    }
+  }
+  return { users, missing };
+}
+
+/**
  * En ligne ou pas : 0 hors ligne, 1 sur le site, 2 en jeu, 3 dans Studio.
  * Pour les joueurs gardés (favoris, « plus tard ») : un seul appel pour tous.
  */

@@ -19,7 +19,7 @@
  * ==========================================================================
  */
 import { B, safe } from '../common/shim.js';
-import { compileFlow, ensureGraph, isRunnable, pickDeals, pickProfiles, pickRecentOwners, planOffer, validateFlow } from '../common/mass.js';
+import { compileFlow, ensureGraph, gapOf, guardPlan, isRunnable, pct, pickDeals, pickPartners, pickProfiles, pickRecentOwners, planOffer, validateFlow, valueFloor } from '../common/mass.js';
 
 export const ALARM = 'ronote:mass';
 export const FLOWS = 'massFlows';
@@ -32,6 +32,11 @@ const LIMIT_PAUSE = 10 * 60_000;
 const ERRORS_MAX = 5;
 const SENT_KEEP = 90 * 86400e3;
 const FLOWS_MAX = 20;
+const OPEN = 'massOpen';                 // les trades envoyés encore surveillés
+const OPEN_KEEP = 7 * 86400e3;
+const OPEN_MAX = 300;
+const VALUES_MAX_AGE = 2 * 3600e3;       // Rolimon's muet depuis plus longtemps : on n'envoie plus
+const FAILS_MAX = 2;                     // un item qui fait échouer deux envois est mis de côté
 
 const get = async (k, d) => (await B.storage.local.get(k))?.[k] ?? d;
 const put = (k, v) => B.storage.local.set({ [k]: v });
@@ -71,12 +76,19 @@ function newJob(flow, cfg, now, preview = false) {
     id: `j${now.toString(36)}`, flowId: flow.id, name: flow.name, cfg, preview,
     status: 'running', reason: null, startedAt: now, endedAt: null, nextAt: now, pauseUntil: 0,
     queue: [], seen: {}, src: cfg.targets.map(t => ({ ...t, at: 0, cursor: '', done: false })),
-    stats: { sent: 0, skipped: 0, examined: 0, errors: 0 }, streak: 0, log: []
+    stats: { sent: 0, skipped: 0, examined: 0, errors: 0, cancelled: 0 }, streak: 0, log: [], fails: {}, bad: {}
   };
 }
 
 /** La cible suivante ; remplit la file depuis les sources quand elle est vide. null : plus personne. */
 export async function nextTarget(job, deps) {
+  // Ne pas contacter : marqués « déjà vus » avant la première cible, ils ne sont jamais mis en file.
+  if (job.cfg.exclude && !job.denied) {
+    job.denied = true;
+    const bots = job.cfg.exclude.bots ? await deps.bots().catch(() => null) : [];
+    for (const id of [...job.cfg.exclude.ids, ...(bots || [])]) job.seen[id] = 1;
+    if (bots === null) log(job, { kind: 'info', msg: 'Bots de trade : liste Neuronal indisponible, seule ta liste est écartée' }, Date.now());
+  }
   let guard = 0;
   while (!job.queue.length && guard++ < 5) {
     const s = job.src.find(x => !x.done);
@@ -111,7 +123,7 @@ export async function nextTarget(job, deps) {
       for (const u of s.users) add(u, null, 'liste');
       s.done = true;
     } else {
-      for (const u of await deps.partners(s.days)) add(u, null, 'partenaires');
+      for (const u of pickPartners(await deps.partners(), s)) add(u, null, 'partenaires');
       s.done = true;
     }
   }
@@ -132,7 +144,9 @@ const names = (list) => list.map(i => i.name || '?');
  * Renvoie ce qui s'est passé : { kind: 'skip'|'offer'|'sent'|'challenge'|'limited'|'error', … }
  */
 async function processTarget(job, tgt, ctx) {
-  const { deps, mine, me, sentMap, now } = ctx;
+  const { deps, me, sentMap, now } = ctx;
+  const bad = job.bad || {};
+  const mine = ctx.mine.filter(i => !bad[i.uaid]);
   if (tgt.id === me) return { kind: 'skip', reason: 'self' };
   const last = sentMap[tgt.id];
   if (last && job.cfg.pace.skipDays && now - last < job.cfg.pace.skipDays * 86400e3) return { kind: 'skip', reason: 'recent' };
@@ -146,11 +160,81 @@ async function processTarget(job, tgt, ctx) {
   if (job.preview) return { kind: 'offer', plan };
   const can = await safe(() => deps.canTrade(tgt.id), null);
   if (can === false) return { kind: 'skip', reason: 'cannot-trade' };
-  const res = await deps.send({ partnerId: tgt.id, partner: tgt.name, plan });
-  if (res?.ok) return { kind: 'sent', plan, tradeId: res.tradeId || null };
-  if (res?.challenge || res?.twoStep) return { kind: 'challenge', plan };
+  // Garde-fou : mon inventaire relu à l'instant (un item parti ou passé en hold depuis le cache),
+  // l'offre remontée dessus, puis contrôlée item par item avant de partir.
+  let fresh;
+  try { fresh = await deps.myItems(true); } catch (e) {
+    return e?.status === 429 ? { kind: 'limited', msg: String(e?.message || e) } : { kind: 'skip', reason: 'verify' };
+  }
+  ctx.mine = fresh;
+  const final = planOffer(fresh.filter(i => !bad[i.uaid]), inv?.items || [], job.cfg, tgt.wanted);
+  if (final.skip) return { kind: 'skip', reason: final.skip };
+  const no = guardPlan(final, fresh, inv?.items || [], job.cfg);
+  if (no) return { kind: 'skip', reason: no, plan: final };
+  const res = await deps.send({ partnerId: tgt.id, partner: tgt.name, plan: final });
+  if (res?.ok) return { kind: 'sent', plan: final, tradeId: res.tradeId || null };
+  if (res?.challenge || res?.twoStep) return { kind: 'challenge', plan: final };
   if (res?.status === 429 || /too many|429|trop de/i.test(String(res?.error || ''))) return { kind: 'limited', msg: String(res?.error || '429') };
-  return { kind: 'error', plan, msg: String(res?.error || 'échec') };
+  // Refusé par Roblox : un de ses items parti entre-temps n'est pas une panne. Sinon, les items de
+  // l'offre prennent un échec ; au deuxième, ils sont mis de côté pour la suite (hold mal signalé…).
+  const theirs = await safe(() => deps.theirItems(tgt.id, true), null);
+  if (theirs && guardPlan(final, fresh, theirs.items || [], job.cfg) === 'their-gone') return { kind: 'skip', reason: 'their-gone', plan: final };
+  job.fails ||= {}; job.bad ||= {};
+  for (const i of final.give) {
+    job.fails[i.uaid] = (job.fails[i.uaid] || 0) + 1;
+    if (job.fails[i.uaid] >= FAILS_MAX) job.bad[i.uaid] = 1;
+  }
+  return { kind: 'error', plan: final, msg: String(res?.error || 'échec') };
+}
+
+/** Ce qu'il faut pour réévaluer un trade envoyé plus tard : les items par identifiant, pas par nom. */
+const refOf = (i) => ({ a: Number(i.assetId) || 0, b: Number(i.bundleId) || 0 });
+
+/** Un trade du mass send qui part : surveillé tant qu'il peut être accepté (7 jours au plus). */
+async function watchTrade(job, plan, tradeId, now) {
+  if (!tradeId || !job.cfg.margin?.cancel) return;
+  const list = await get(OPEN, []);
+  list.unshift({ id: String(tradeId), at: now, job: job.id, floor: valueFloor(job.cfg), unit: job.cfg.margin.unit || 'pct', margin: plan.margin,
+    give: plan.give.map(refOf), get: plan.get.map(refOf) });
+  await put(OPEN, list.slice(0, OPEN_MAX));
+}
+
+/**
+ * Les trades envoyés, réévalués avec les values du moment : celui qui passe sous le plancher
+ * (les values ont bougé depuis l'envoi) est annulé avant que le joueur ne l'accepte. Aucune
+ * requête tant que rien ne bouge : les values viennent du catalogue déjà en mémoire.
+ */
+export async function massWatch(deps, clock = Date.now) {
+  const list = (await get(OPEN, [])).filter(o => clock() - o.at < OPEN_KEEP);
+  if (!list.length) { await B.storage.local.remove(OPEN); return []; }
+  const v = deps.values ? await safe(() => deps.values(), null) : null;
+  if (!v?.ready || (v.stale && clock() - v.ts > VALUES_MAX_AGE)) { await put(OPEN, list); return []; }
+  const keep = [], done = [];
+  for (const o of list) {
+    const g = await deps.worth(o.give, true), t = await deps.worth(o.get);
+    const m = g > 0 && t > 0 ? gapOf({ margin: { unit: o.unit } }, g, t) : null;
+    if (m == null || m >= o.floor - 1e-9) { keep.push(o); continue; }
+    const r = await safe(() => deps.decline(o.id), null);
+    done.push({ ...o, now: Math.round(pct(g, t) * 10) / 10, ok: !!r });
+  }
+  await put(OPEN, keep);
+  if (done.length) {
+    const job = await getJob();
+    for (const o of done) {
+      if (!job || job.id !== o.job) continue;
+      if (o.ok) job.stats.cancelled = (job.stats.cancelled || 0) + 1;
+      log(job, { kind: 'cancel', tradeId: o.id, margin: o.now, msg: o.ok ? null : 'déjà accepté ou refusé' }, clock());
+    }
+    if (job) await saveJob(job);
+  }
+  return done;
+}
+
+/** Les values Rolimon's sont-elles là, et fraîches ? Sans elles, rien ne part (sauf base RAP). */
+async function valuesOk(job, deps, now) {
+  if (job.cfg.basis === 'rap' || !deps.values) return true;
+  const v = await safe(() => deps.values(), null);
+  return !!v?.ready && !(v.stale && now - v.ts > VALUES_MAX_AGE);
 }
 
 function entryOf(tgt, r) {
@@ -193,12 +277,14 @@ async function tickOnce(deps, clock, rnd) {
   job.pauseUntil = 0;
   const me = Number(await deps.me()) || 0;
   if (!me) { finish(job, 'paused', 'not-logged', clock()); await saveJob(job); return job; }
+  if (!(await valuesOk(job, deps, clock()))) { finish(job, 'paused', 'values', clock()); await saveJob(job); return job; }
   let mine;
   try { mine = await deps.myItems(); } catch (e) {
     log(job, { kind: 'error', msg: String(e?.message || e) }, clock());
     await schedule(job, clock() + 60_000); await saveJob(job); return job;
   }
   const sentMap = await get(SENT, {});
+  const ctx = { deps, mine, me, sentMap, now: 0 };
   const t0 = clock();
   let sent = false, examined = 0;
   while (!sent && examined < TICK_TARGETS && clock() - t0 < TICK_BUDGET && job.status === 'running') {
@@ -211,11 +297,13 @@ async function tickOnce(deps, clock, rnd) {
     }
     if (!tgt) { finish(job, 'done', 'no-targets', clock()); break; }
     examined++; job.stats.examined++;
-    const r = await processTarget(job, tgt, { deps, mine, me, sentMap, now: clock() });
+    ctx.now = clock();
+    const r = await processTarget(job, tgt, ctx);
     log(job, entryOf(tgt, r), clock());
     if (r.kind === 'skip') { job.stats.skipped++; continue; }
     if (r.kind === 'sent') {
       sent = true; job.stats.sent++; job.streak = 0; sentMap[tgt.id] = clock();
+      await watchTrade(job, r.plan, r.tradeId, clock());
       if (job.stats.sent >= job.cfg.pace.maxTrades) finish(job, 'done', 'max', clock());
       continue;
     }
@@ -229,7 +317,8 @@ async function tickOnce(deps, clock, rnd) {
   const delay = job.cfg.pace.delay * 1000 * (0.8 + 0.4 * rnd());
   await schedule(job, job.pauseUntil || clock() + (sent ? delay : 30_000));
   await saveJob(job);
-  return job;
+  await safe(() => massWatch(deps, clock));
+  return (await getJob()) || job;
 }
 
 /** Lance un scénario. Refusé s'il est mal assemblé ou si un autre tourne. */
@@ -265,6 +354,7 @@ export async function previewFlow(flow, deps, n = 5, clock = Date.now) {
   const job = newJob(flow, compileFlow(flow), clock(), true);
   const me = Number(await deps.me()) || 0;
   if (!me) return { error: 'not-logged' };
+  if (!(await valuesOk(job, deps, clock()))) return { error: 'values' };
   const mine = await deps.myItems();
   const sentMap = await get(SENT, {});
   const t0 = clock();

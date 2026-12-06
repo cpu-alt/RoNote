@@ -25,8 +25,8 @@ const settings = { lang: q.get('lang') || 'fr', neuronalLookup: q.get('neuronal'
 const it = (n, uaid, name, value, rap, extra = {}) => ({ uaid, assetId: 1000 + n, name, value, rap, demand: 3, trend: 2, thumb: null, ...extra });
 const mine = [
   it(1, 'u1', 'Sparkle Time Fedora', 52000, 50500), it(2, 'u2', 'Dominus Messor', 41000, 43800), it(3, 'u3', 'Bluesteel Bathelm', 9200, 14800, { projected: true }),
-  it(4, 'u4', 'Red Sparkle Time Fedora', 7400, 7100), it(5, 'u5', 'Clockwork’s Shades', 3900, 4100, { onHold: true }), it(6, 'u6', 'Shaggy', 2900, 2650),
-  it(7, 'u7', 'Rainbow Shaggy', 1700, 1900), it(8, 'u8', 'Purple Banded Top Hat', 1200, 2600, { projected: true })
+  it(4, 'u4', 'Red Sparkle Time Fedora', 7400, 7100), it(5, 'u5', 'Clockwork’s Shades', 3900, 4100, { onHold: true }), it(6, 'u6', 'Shaggy', 2650, 2650, { noValue: true }),
+  it(7, 'u7', 'Rainbow Shaggy', 1700, 1900, { rare: true, serial: 42 }), it(8, 'u8', 'Purple Banded Top Hat', 1200, 2600, { projected: true })
 ];
 const theirs = (uid) => [it(20, 't' + uid + 'a', 'Valkyrie Helm', 47000, 46000), it(21, 't' + uid + 'b', 'Gold Clockwork Headphones', 8300, 8800),
   it(22, 't' + uid + 'c', 'Dark Ice Crown', 4400, 4200, { demand: 4 }), it(23, 't' + uid + 'd', 'Telamon’s Chicken Suit', 2100, 1900, { demand: 1 })];
@@ -55,9 +55,19 @@ const mock = {
         case 'save': flows = [msg.flow, ...flows.filter(f => f.id !== msg.flow.id)]; return { flow: msg.flow, flows };
         case 'delete': flows = flows.filter(f => f.id !== msg.id); return { flows };
         case 'my-items': return { items: mine };
+        // Faux journal : quelques partenaires, trades conclus, reçus ou envoyés, sur 6 mois.
+        case 'partners': return { list: [['TradeKing', [[1, 'in', 1], [3, 'in', 0], [20, 'out', 0]]], ['lunaRoblox', [[2, 'out', 0]]], ['Zyphr', [[5, 'in', 1], [40, 'in', 1], [41, 'in', 0], [60, 'out', 1]]],
+          ['oldFriend', [[120, 'in', 1]]], ['quickflip_99', [[0, 'in', 0], [8, 'in', 0]]]].map(([name, ts], n) => ({ id: 900 + n, name, trades: ts.map(([d, dir, done]) => ({ at: now - d * 86400e3, dir, done: !!done })) })) };
+        case 'bots': return { n: 214 };
         case 'catalog': return { items: [{ id: 1029025, name: 'The Classic ROBLOX Fedora', acronym: 'CF', value: 12000, rap: 11800 }, { id: 1031429, name: 'Domino Crown', acronym: 'DC', value: 5200000, rap: 4900000 }]
           .filter(i => i.name.toLowerCase().includes(String(msg.q).toLowerCase())) };
-        case 'user': return /^[A-Za-z0-9_]{3,20}$/.test(msg.q) ? { user: { id: 400 + msg.q.length, name: msg.q } } : { error: 'introuvable' };
+        case 'users': {
+          // Faux Roblox : un pseudo contenant « ban » ou l'ID 13 n'existent pas.
+          const users = [], missing = [];
+          for (const id of msg.ids || []) id === 13 ? missing.push(String(id)) : users.push({ id, name: 'Player' + id });
+          for (const n of msg.names || []) /ban/i.test(n) ? missing.push(n) : users.push({ id: [...n].reduce((h, c) => h * 31 + c.charCodeAt(0), 7) % 1e8, name: n });
+          return { users, missing };
+        }
         case 'preview': {
           const cfg = M.compileFlow(msg.flow);
           const log = [55, 56, 57, 58].map((uid, n) => {

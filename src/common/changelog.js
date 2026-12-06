@@ -27,7 +27,23 @@ export const RELEASES = [
     title: item('Éditeur d’avatar réparé', 'Avatar editor fixed'),
     items: [
       item("Éditeur d'avatar : plus de 3 accessoires par type, à nouveau (jusqu'à 10). Roblox avait refait la page et la limite était revenue.",
-        "Avatar editor: more than 3 accessories per type again (up to 10). Roblox had rebuilt the page and the limit was back.")
+        "Avatar editor: more than 3 accessories per type again (up to 10). Roblox had rebuilt the page and the limit was back."),
+      item('Mass send : la colonne de gauche en onglets (Blocs, Scénarios, Modèles), sans barre de défilement envahissante.',
+        'Mass send: the left column now uses tabs (Blocks, Scenarios, Presets), without an intrusive scrollbar.'),
+      item("Mass send : des garde-fous contre les mistrades. Inventaire relu avant chaque envoi (plus d'item en hold), jamais de perte de value au-delà de ton minimum, pause sans values Rolimon's, et un trade envoyé qui devient perdant est annulé tout seul.",
+        "Mass send: safeguards against mistrades. Inventory re-read before each send (no more items on hold), never a value loss beyond your minimum, a pause without Rolimon's values, and a sent trade that becomes a loss is cancelled automatically."),
+      item("Mass send : la liste de joueurs se colle telle quelle (pseudos, IDs, liens, CSV, JSON), s'importe depuis un fichier, se copie, s'exporte et se nettoie des comptes bannis.",
+        "Mass send: the player list can be pasted as is (usernames, IDs, links, CSV, JSON), imported from a file, copied, exported and cleaned of banned accounts."),
+      item("Mass send : le modèle Flip refait. Tu choisis l'item à écouler et la perte acceptée en R$ (au pire / au mieux), une phrase dit ce que tu demandes en échange. Le bloc Profit compte en % ou en R$.",
+        "Mass send: the Flip preset reworked. You pick the item to offload and the loss you accept in R$ (at worst / at best), and a sentence says what you ask for in return. The Profit block counts in % or in R$."),
+      item('Mass send : le panneau de réglages d’un bloc refait, en cartes, avec un résumé en direct et des boutons − / +.',
+        'Mass send: the block settings panel redesigned, in cards, with a live summary and − / + buttons.'),
+      item("Mass send : un sélecteur d'items plein écran, avec recherche, tri et groupes tout faits (projecteds, avec value, RAP seulement…). « Tout mon inventaire » peut se limiter à un groupe.",
+        'Mass send: a full-screen item picker, with search, sorting and ready-made groups (projecteds, with value, RAP only…). “All my inventory” can be limited to a group.'),
+      item("Mass send : Partenaires récents se règle (genres de trade, période, minimum de trades, ordre, plafond) et montre qui correspond.",
+        'Mass send: Recent partners is now configurable (kinds of trade, period, minimum trades, order, cap) and shows who matches.'),
+      item("Mass send : nouveau bloc « Ne pas contacter » : ta liste de joueurs à éviter, et les bots de trade de Neuronal d'office.",
+        'Mass send: new “Do not contact” block: your list of players to avoid, plus Neuronal’s trading bots by default.')
     ]
   },
   {

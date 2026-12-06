@@ -194,7 +194,9 @@ public owner list of the chosen item and each player's tradable inventory on
 (its copy registry: who owns a copy and when they were last seen online), the
 profile lists of Neuronal's Profile discovery (the same request as the popup's
 Profiles tab, only if you turned on Neuronal cards), or reuses the partners from your
-own log. Scenarios, the send
+own log. With the “Do not contact” block, it also downloads, at most once an hour, Neuronal's
+list of trading bots (`neuronal.live/ext/v1/bots`, the same for everyone, **nothing is sent**
+with it; only if you turned on Neuronal cards). Scenarios, the send
 log and the list of players already contacted stay on your PC (`storage.local`);
 **nothing is sent to RoNote or Neuronal**. You can pause or stop at any time.
 

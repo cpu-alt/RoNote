@@ -13,17 +13,25 @@
       <div><div class="name">RoNote</div><div class="sub">Mass send</div></div>
     </div>
 
-    <div class="side-h"><span>Mes scénarios</span><button class="mini" id="new-flow" title="Nouveau scénario"><i data-ic="plus"></i></button></div>
-    <div class="flows" id="flows"></div>
+    <!-- Un seul panneau à la fois : la colonne ne s'empile plus et défile rarement. -->
+    <div class="tabs" id="side-tabs" role="tablist">
+      <button role="tab" data-tab="pal" aria-selected="true">Blocs</button>
+      <button role="tab" data-tab="flows" aria-selected="false">Scénarios</button>
+      <button role="tab" data-tab="tpls" aria-selected="false">Modèles</button>
+    </div>
 
-    <div class="side-h"><span>Modèles</span></div>
-    <div class="tpls" id="tpls"></div>
+    <div class="pane" data-pane="pal" role="tabpanel">
+      <p class="side-tip">Clique un bloc pour l'ajouter à sa place, ou glisse-le sur la toile. Une coche : il est déjà dans ton scénario.</p>
+      <div class="pal" id="pal"></div>
+    </div>
+    <div class="pane" data-pane="flows" role="tabpanel" hidden>
+      <button class="btn new-flow" id="new-flow"><i data-ic="plus"></i><span>Nouveau scénario</span></button>
+      <div class="flows" id="flows"></div>
+    </div>
+    <div class="pane" data-pane="tpls" role="tabpanel" hidden>
+      <div class="tpls" id="tpls"></div>
+    </div>
 
-    <div class="side-h"><span>Blocs</span></div>
-    <p class="side-tip">Clique un bloc pour l'ajouter à sa place, ou glisse-le sur la toile. Une coche : il est déjà dans ton scénario.</p>
-    <div class="pal" id="pal"></div>
-
-    <p class="side-note">Les trades partent depuis ta session Roblox, un par un, au rythme choisi. Rien ne part sans le bouton « Lancer ».</p>
     <p class="side-note warn-note">Envoyer beaucoup de trades est une automatisation que Roblox peut freiner ou sanctionner : garde un rythme raisonnable et un nombre de trades modeste.</p>
   </aside>
 
@@ -63,6 +71,7 @@
         <div class="qadd" id="qadd" hidden></div>
       </div>
       <aside class="inspector" id="inspector"></aside>
+      <aside class="picker" id="picker"></aside>
     </div>
   </main>
 </div>

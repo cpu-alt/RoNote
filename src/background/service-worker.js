@@ -20,7 +20,7 @@ import { passesFilters } from '../common/filters.js';
 import { historyFor, thinSeries, playerFaces, partnerTimeline, partnerStats } from '../common/player.js';
 import { eachLimit, inQuietHours, newestEntries, serialQueue } from '../common/utils.js';
 import { pollStream, markSeen, directionOf } from './streams.js';
-import { neuronalPlayerTrades, neuronalLookup, neuronalProfiles, neuronalDeals, neuronalBestPrices, neuronalProjected, neuronalDemand, shareWithNeuronal, neuronalExternal, syncHelloScript, neuronalForget, neuronalWatch, neuronalRoop } from './neuronal.js';
+import { neuronalPlayerTrades, neuronalLookup, neuronalProfiles, neuronalDeals, neuronalBots, neuronalBestPrices, neuronalProjected, neuronalDemand, shareWithNeuronal, neuronalExternal, syncHelloScript, neuronalForget, neuronalWatch, neuronalRoop } from './neuronal.js';
 import { premiumStatus, premiumConnect, premiumKey, premiumLink, premiumVerify, premiumRobloxOAuth, premiumCancel, premiumLogout, premiumShowcase, premiumGet, premiumHeaders, premiumHas, premiumTrial } from './premium.js';
 import { proofPrepare, proofShare, proofSave } from './proof.js';
 import { recordSent, sentHistory, clearSent, markHeld } from './sent.js';
@@ -42,7 +42,7 @@ import {
   rememberCapturedTrade, rememberScrapedTrade, getCapturedTrade, getScrapedTrade
 } from './cards.js';
 import { ALARM as MASS_ALARM, massTick, startJob as massStart, controlJob as massControl, previewFlow as massPreview,
-  getJob as massJob, listFlows as massFlows, saveFlow as massSaveFlow, deleteFlow as massDeleteFlow } from './mass.js';
+  getJob as massJob, listFlows as massFlows, saveFlow as massSaveFlow, deleteFlow as massDeleteFlow, massWatch } from './mass.js';
 import { updateInfo, checkForUpdate, installNow, onUpdateAvailable } from './update.js';
 
 const ALARM = 'ronote:poll';
@@ -241,7 +241,7 @@ async function applySidePanel(settings) {
 B.action.onClicked.addListener(() => { B.sidebarAction?.toggle(); });
 
 B.alarms.onAlarm.addListener(a => {
-  if (a.name === ALARM) tick('alarm');
+  if (a.name === ALARM) { tick('alarm'); massWatch(massDeps()).catch(() => {}); }
   if (a.name === TRADEADS_ALARM) postTradeAds();
   if (a.name === MASS_ALARM) massTick(massDeps()).catch(() => {});
 });
@@ -1460,18 +1460,50 @@ async function sendNewTrade(msg) {
 /* ------------------------------ mass send ------------------------------ */
 
 /** Mes items ou ceux d'un joueur, évalués avec le catalogue : ce que le moteur du mass send compare. */
-async function massItems(uid, mine) {
-  const [inv, settings] = await Promise.all([collectiblesOf(uid, false, mine), getSettings()]);
+async function massItems(uid, mine, fresh = false) {
+  const [inv, settings] = await Promise.all([collectiblesOf(uid, fresh, mine), getSettings()]);
   const cat = await getCatalog(settings);
   return { private: !!inv?.private, items: (inv?.items || []).map(raw => resolveItem(raw, cat)) };
+}
+
+/**
+ * Partenaires récents : chaque joueur du journal avec ses trades (date, sens, conclu ou non),
+ * filtrés ensuite par pickPartners selon les réglages du bloc. Le journal seul, aucune requête.
+ */
+async function journalPartners() {
+  const by = new Map();
+  for (const h of await getHistory()) {
+    const pid = Number(h?.partnerId);
+    if (!pid || !h.tradeId || h.kind === 'revalued') continue;
+    if (!by.has(pid)) by.set(pid, { name: '', ev: [] });
+    const p = by.get(pid);
+    p.ev.push(h);
+    if (h.partner) p.name = h.partner;
+  }
+  return [...by].map(([id, p]) => ({ id, name: p.name, trades: partnerTimeline(p.ev).map(r => ({ at: r.at, dir: r.dir, done: r.done })) }));
 }
 
 /** Ce que le mass send (mass.js) demande au réseau : rien d'autre ne part. */
 function massDeps() {
   return {
     me: async () => (await getState()).userId,
-    myItems: async () => (await massItems((await getState()).userId, true)).items,
-    theirItems: (uid) => massItems(uid, false),
+    // `fresh` : relu à l'instant, pour le contrôle juste avant l'envoi (garde-fous).
+    myItems: async (fresh = false) => (await massItems((await getState()).userId, true, fresh)).items,
+    theirItems: (uid, fresh = false) => massItems(uid, false, fresh),
+    values: async () => { const c = await getCatalog(await getSettings()); return { ready: !!c.ready, stale: !!c.stale, ts: c.ts || 0 }; },
+    // La value d'un côté d'un trade envoyé, avec le catalogue du moment ; null si un item n'est plus coté.
+    // `mine` : mon côté, où un item sans value compte à son RAP (comme à l'envoi).
+    worth: async (refs, mine = false) => {
+      const cat = await getCatalog(await getSettings());
+      let total = 0;
+      for (const r of refs || []) {
+        const i = resolveItem({ assetId: r.a, bundleId: r.b }, cat);
+        if ((i.noValue && !mine) || !(i.value > 0)) return null;
+        total += i.value;
+      }
+      return total;
+    },
+    decline: (tradeId) => api.declineTrade(tradeId),
     canTrade: async (uid) => { const c = await api.canTradeWith(uid); return c ? c.canTrade : null; },
     owners: (itemId, cursor) => api.getItemOwners(itemId, cursor),
     // Le registre des copies Rolimon's : la même page (gardée 2 min) que le graphique d'une fiche.
@@ -1497,13 +1529,12 @@ function massDeps() {
       if (!res?.data) throw new Error('Trade ads : Neuronal ne répond pas');
       return res.data;
     },
-    partners: async (days) => {
-      const since = Date.now() - days * 86400e3;
-      const seen = new Map();
-      for (const h of await getHistory()) {
-        if (h?.at >= since && Number(h.partnerId) > 0 && !seen.has(Number(h.partnerId))) seen.set(Number(h.partnerId), { id: Number(h.partnerId), name: h.partner || '' });
-      }
-      return [...seen.values()];
+    partners: journalPartners,
+    // Ne pas contacter : les bots de trade de Neuronal (IDs). Erreur = liste indisponible, le runner le note.
+    bots: async () => {
+      const res = await neuronalBots(await getSettings());
+      if (!Array.isArray(res?.data?.bots)) throw new Error('bots indisponibles');
+      return res.data.bots.map(b => Number(b?.id)).filter(id => id > 0);
     },
     send: ({ partnerId, partner, plan }) => sendNewTrade({
       mass: true, partnerId, partner,
@@ -1536,10 +1567,17 @@ async function massMessage(msg) {
         items: items.map((i, n) => ({
           uaid: String(i.uaid), assetId: i.assetId, bundleId: i.bundleId, legacyAssetId: i.legacyAssetId, name: i.name, acronym: i.acronym,
           value: i.value, rap: i.rap, projected: i.projected, rare: i.rare, onHold: i.onHold, unknown: i.unknown, serial: i.serial,
-          demand: i.demand, thumb: thumbs?.[n] || null
+          demand: i.demand, trend: i.trend, noValue: !!i.noValue, thumb: thumbs?.[n] || null
         }))
       };
     }
+    // L'aperçu du bloc Ne pas contacter : combien de bots Neuronal connaît, ou pourquoi on ne le sait pas.
+    case 'bots': {
+      const res = await neuronalBots(await getSettings());
+      return Array.isArray(res?.data?.bots) ? { n: res.data.bots.length } : { off: !!res?.off, unavailable: !!res?.unavailable, locked: !!res?.locked };
+    }
+    // L'aperçu du bloc Partenaires récents : le journal, déjà sur le disque.
+    case 'partners': return { list: await journalPartners() };
     case 'catalog': {
       // Les items cotés du catalogue Rolimon's déjà en cache (aucune requête) : le choix d'un item à cibler.
       const cat = await getCatalog(await getSettings());
@@ -1556,8 +1594,8 @@ async function massMessage(msg) {
       await flushThumbs();
       return { items: top.map((i, n) => ({ ...i, thumb: thumbs?.[n] || null })) };
     }
-    case 'user': {
-      try { const u = await api.findUser(msg.q); return u ? { user: u } : { error: 'introuvable' }; } catch (e) { return { error: String(e?.message || e) }; }
+    case 'users': {
+      try { return await api.findUsers({ ids: msg.ids || [], names: msg.names || [] }); } catch (e) { return { error: String(e?.message || e), status: e?.status || 0 }; }
     }
     default: return { error: 'op inconnue' };
   }

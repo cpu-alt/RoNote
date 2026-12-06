@@ -302,6 +302,8 @@ export const neuronalDeals = (settings, minutes = 0) =>
  * « Mes items » : le popup le croise avec l'inventaire et le RAP qu'il a déjà. Gardé 60 s.
  */
 export const neuronalBestPrices = (settings) => sharedList(settings, 'bestprices', 'bestprices', 60e3);
+/** Les bots de trade que Neuronal connaît (`/ext/v1/bots`, la même liste pour tous) : gardés 1 h. */
+export const neuronalBots = (settings) => sharedList(settings, 'bots', 'bots', 3600e3);
 
 /**
  * 27 nov. : le Lowball / Fair / Max de `/projected check` (`/ext/v1/projected?ids=`, Elite), pour que
