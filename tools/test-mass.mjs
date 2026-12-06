@@ -48,13 +48,13 @@ console.log('Assemblage des blocs');
   const loop = { ...f, links: [...f.links.filter(l => l.from !== idOf(f, 'margin')), { from: idOf(f, 'margin'), to: idOf(f, 'pace') }] };
   check('une boucle est refusée', !!M.linkProblem(loop, idOf(f, 'pace'), idOf(f, 'give')) );
 
-  const extra = { ...f, blocks: [...f.blocks, M.newBlock('demand')] };
+  const extra = { ...f, blocks: [...f.blocks, { ...M.newBlock('strategy'), kind: 'flip' }] };
   check('un bloc posé mais pas relié : prévenu et ignoré', M.isRunnable(extra)
-    && M.validateFlow(extra).some(p => p.level === 'warn' && p.msg.includes('non relié')) && M.compileFlow(extra).filters.minDemand === -1);
+    && M.validateFlow(extra).some(p => p.level === 'warn' && p.msg.includes('non relié')) && M.compileFlow(extra).strategy === 'standard');
   const dem = extra.blocks.at(-1).id;
-  const linked = M.connect(M.connect(extra, idOf(f, 'request'), dem), dem, idOf(f, 'margin'));
-  check('relié entre deux blocs, il compte (une sortie mène à un seul bloc)', M.isRunnable(linked) && M.compileFlow(linked).filters.minDemand === 2
-    && M.chainOf(linked).map(b => b.type).join() === 'account,give,request,demand,margin,pace');
+  const linked = M.connect(M.connect(extra, idOf(f, 'give'), dem), dem, idOf(f, 'request'));
+  check('relié entre deux blocs, il compte (une sortie mène à un seul bloc)', M.isRunnable(linked) && M.compileFlow(linked).strategy === 'flip'
+    && M.chainOf(linked).map(b => b.type).join() === 'account,give,strategy,request,margin,pace');
   const gone = M.removeBlock(linked, dem);
   check('retirer un bloc recoud la chaîne', M.isRunnable(gone) && M.chainOf(gone).length === 5);
 
@@ -119,7 +119,7 @@ const cfgOf = (over = {}) => M.compileFlow(build([
   check('mode « l\'item qu\'il possède » : seulement cet item', owned.get.length === 1 && owned.get[0].assetId === 100);
   const loss = M.planOffer(mine, [item('t4', 103, 900)], cfgOf({ margin: { min: -15, max: 0 } }));
   check('un profit minimum négatif accepte une perte bornée', !loss.skip && loss.margin >= -15 && loss.margin <= 0);
-  const noProj = M.planOffer(mine, [item('t5', 104, 1100, { projected: true })], cfgOf({ extra: [['exclude', { projected: true }]] }));
+  const noProj = M.planOffer(mine, [item('t5', 104, 1100, { projected: true })], cfgOf({ request: { noProjected: true } }));
   check('exclusion des projecteds respectée', noProj.skip === 'no-candidates');
 }
 {
@@ -208,33 +208,53 @@ const ready = () => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['ac
   check('une source qui casse est passée, les autres continuent', pv6.log.some(e => e.kind === 'error') && pv6.log.some(e => e.uid === 31));
 }
 
-console.log('\nItems aléatoires, Smart, source Trade ads');
+console.log('\nItems donnés « Tout mon inventaire », anciens blocs convertis, source Trade ads');
 {
   const base = (give) => build([['list', { users: [{ id: 5 }] }], ['account'], give, ['request'], ['margin'], ['pace']]);
-  const rnd = base(['random', { except: [{ uaid: 'g1' }], max: 2 }]);
-  check('Items aléatoires remplace Items donnés : le scénario se lance sans liste d\'items', M.isRunnable(rnd));
-  const rid = idOf(rnd, 'random'), qid = idOf(rnd, 'request');
-  const two = M.ensureGraph({ ...rnd,
-    blocks: [...rnd.blocks, { ...M.newBlock('give', null, 'gx'), items: [{ uaid: 'g2' }] }],
-    links: [...rnd.links.filter(l => l.from !== rid), { from: rid, to: 'gx' }, { from: 'gx', to: qid }] });
-  check('Items donnés et Items aléatoires reliés ensemble : refusé (un seul « Je donne »)', !M.isRunnable(two)
-    && M.validateFlow(two).some(p => /se remplacent/.test(p.msg)));
+  const rnd = base(['give', { mode: 'all', except: [{ uaid: 'g1' }], max: 2 }]);
+  check('« Tout mon inventaire » se lance sans liste d\'items', M.isRunnable(rnd));
   const none = build([['list', { users: [{ id: 5 }] }], ['account'], ['request']]);
-  check('sans aucun des deux : il manque Items donnés', M.validateFlow(none).some(p => p.msg === 'Il manque le bloc « {name} »' && p.vars.name === 'Items donnés'));
+  check('sans Items donnés : il manque le bloc', M.validateFlow(none).some(p => p.msg === 'Il manque le bloc « {name} »' && p.vars.name === 'Items donnés'));
 
   const cfg = M.compileFlow(rnd);
-  check('compilé : mode aléatoire, exceptions par uaid', cfg.give.mode === 'random' && cfg.give.except.join() === 'g1' && cfg.give.max === 2);
+  check('compilé : tirage dans l\'inventaire, exclusions par uaid', cfg.give.mode === 'random' && cfg.give.except.join() === 'g1' && cfg.give.max === 2);
   const mine = Array.from({ length: 30 }, (_, n) => item('g' + n, n + 1, 1000 + n * 10));
   let seeded = 7; const rand = () => ((seeded = (seeded * 16807) % 2147483647) / 2147483647);
   const pools = [M.givePool(mine, cfg, rand), M.givePool(mine, cfg, rand)];
-  check('le tirage ne prend jamais une exception, 12 items au plus', pools.every(p => p.length === M.POOL_CAP && !p.some(i => i.uaid === 'g1')));
+  check('le tirage ne prend jamais une exclusion, 12 items au plus', pools.every(p => p.length === M.POOL_CAP && !p.some(i => i.uaid === 'g1')));
   check('deux joueurs, deux tirages différents', pools[0].map(i => i.uaid).join() !== pools[1].map(i => i.uaid).join());
   const plan = M.planOffer([item('g1', 1, 1000), item('g2', 2, 1000)], [item('t', 100, 1150)], cfg);
-  check('une offre aléatoire se monte avec le reste de l\'inventaire', !plan.skip && plan.give.every(i => i.uaid !== 'g1'));
+  check('une offre se monte avec le reste de l\'inventaire', !plan.skip && plan.give.every(i => i.uaid !== 'g1'));
 
-  const smart = base(['smart']);
-  check('Smart (bientôt) ne se lance pas et ne compte pas comme « Je donne »', !M.isRunnable(smart)
-    && M.validateFlow(smart).some(p => /bientôt/.test(p.msg)) && M.validateFlow(smart).some(p => p.msg === 'Il manque le bloc « {name} »'));
+  const smart = base(['give', { mode: 'smart' }]);
+  check('le mode Smart (bientôt) ne se lance pas', !M.isRunnable(smart) && M.validateFlow(smart).some(p => /bientôt/.test(p.msg)));
+
+  // Un scénario enregistré avant 2.19.11, avec ses liaisons : les petits blocs deviennent des réglages.
+  const ids = ['s', 'a', 'r', 'b', 'q', 'm', 'd', 'v', 'x', 'p'];
+  const types = ['list', 'account', 'random', 'basis', 'request', 'margin', 'demand', 'range', 'exclude', 'pace'];
+  const old = { id: 'o', name: 'o', blocks: types.map((type, i) => ({ id: ids[i], type, x: 0, y: 0 })), links: [] };
+  Object.assign(old.blocks[0], { users: [{ id: 5 }] });
+  Object.assign(old.blocks[2], { except: [{ uaid: 'g1' }], max: 3 });
+  Object.assign(old.blocks[3], { kind: 'rap' });
+  Object.assign(old.blocks[4], { mode: 'best', max: 2 });
+  Object.assign(old.blocks[5], { min: 5, max: 30 });
+  Object.assign(old.blocks[6], { min: 4 });
+  Object.assign(old.blocks[7], { min: 1000, max: 9000 });
+  Object.assign(old.blocks[8], { projected: false, rare: true, falling: true });
+  Object.assign(old.blocks[9], { delay: 60, maxTrades: 25, skipDays: 7 });
+  old.links = [['s', 'a'], ['a', 'r'], ['r', 'b'], ['b', 'q'], ['q', 'm'], ['m', 'd'], ['d', 'v'], ['v', 'x'], ['x', 'p']].map(([from, to]) => ({ from, to }));
+  const mig = M.ensureGraph(old);
+  check('ancien scénario : la chaîne est recousue sans les blocs fusionnés',
+    M.chainOf(mig).map(b => b.type).join() === 'account,give,strategy,request,margin,pace' && M.isRunnable(mig));
+  const mc = M.compileFlow(mig);
+  check('… et ses réglages sont gardés (aléatoire, base RAP, demande, fourchette, exclusions)',
+    mc.give.mode === 'random' && mc.give.except.join() === 'g1' && mc.give.max === 3 && mc.basis === 'rap'
+    && mc.filters.minDemand === 4 && mc.filters.minValue === 1000 && mc.filters.maxValue === 9000
+    && !mc.filters.noProjected && mc.filters.noRare && mc.filters.noFalling);
+  const legacy = M.ensureGraph({ id: 'l', name: 'l', blocks: [{ id: 'a', type: 'account' }, { id: 'g', type: 'give', mode: 'pool', items: [{ uaid: 'u' }], max: 2 }, { id: 'q', type: 'request', mode: 'best', max: 2 }] });
+  check('un scénario sans ancien bloc ne change pas : il reçoit encore ce qu\'il recevait (projecteds compris)',
+    !M.compileFlow(legacy).filters.noProjected && M.compileFlow(legacy).filters.minDemand === -1);
+  check('un bloc Items demandés neuf refuse les projecteds par défaut', M.compileFlow(M.starterFlow()).filters.noProjected);
 
   // Forme de /ext/v1/deals telle que l'onglet Deals la lit (voir tools/preview/popup.js).
   const now = 1_700_000_000;
@@ -244,7 +264,7 @@ console.log('\nItems aléatoires, Smart, source Trade ads');
     { id: 2, at: now - 30, user: { id: 32, name: 'b' }, grade: 'B', get: [it(8, 4900)], get_value: 4900 },
     { id: 3, at: now - 10, user: { id: 31, name: 'a' }, grade: 'A', get: [it(5, 60000)], get_value: 60000 }
   ], robux: [{ id: 4, at: now, user: { id: 34, name: 'c' }, get: [it(9, 20000)], value: 20000 }] };
-  const src = (o) => M.compileFlow(build([['deals', o], ['account'], ['random'], ['request'], ['margin'], ['pace']])).targets[0];
+  const src = (o) => M.compileFlow(build([['deals', o], ['account'], ['give', { mode: 'all' }], ['request'], ['margin'], ['pace']])).targets[0];
   const top = M.pickDeals(data, src({}));
   check('Trade ads : les auteurs du plus récent au plus ancien, un joueur une fois, sans les ventes Robux', top.map(u => u.id).join() === '31,32');
   check('ce que l\'auteur offre devient l\'item à lui demander', top[0].wanted.join() === 'a5');
@@ -260,7 +280,7 @@ console.log('\nItems aléatoires, Smart, source Trade ads');
     byOffer.map(u => u.id).join() === '43,41' && byOffer.find(u => u.id === 41).wanted.join() === 'a3');
   check('« Il demande » : seulement les annonces qui veulent cet item (les ventes Robux n’en demandent aucun)',
     M.pickDeals(data2, src({ wants: [{ id: 21, name: 'I21' }], robux: true })).map(u => u.id).join() === '42');
-  const owned = build([['deals'], ['account'], ['random'], ['request', { mode: 'owned' }], ['margin'], ['pace']]);
+  const owned = build([['deals'], ['account'], ['give', { mode: 'all' }], ['request', { mode: 'owned' }], ['margin'], ['pace']]);
   check('« L\'item qu\'il possède » accepte la source Trade ads', !M.validateFlow(owned).some(p => /source par item/.test(p.msg)));
   const dd = deps({ deals: async () => data });
   const pv = await R.previewFlow(owned, dd, 5, () => 1e12);

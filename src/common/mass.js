@@ -84,25 +84,16 @@ export const BLOCKS = {
   account:   { stage: 1, icon: 'user',    title: 'Compte',              required: true,  single: true,
     hint: 'Le compte Roblox connecté : ses items échangeables servent de réserve.', defaults: {} },
   give:      { stage: 2, icon: 'send',    title: 'Items donnés',        required: true,  single: true, slot: 'give',
-    hint: 'Ce que tu offres : un lot fixe, ou une réserve où RoNote choisit au mieux.', defaults: { mode: 'pool', items: [], max: 2 } },
-  random:    { stage: 2, icon: 'dice',    title: 'Items aléatoires',    required: true,  single: true, slot: 'give',
-    hint: 'RoNote pioche au hasard dans tout ton inventaire échangeable, sauf tes exceptions.', defaults: { except: [], max: 2 } },
-  smart:     { stage: 2, icon: 'sparkle', title: 'Smart',               soon: true, slot: 'give',
-    hint: 'RoNote choisira lui-même quoi donner, joueur par joueur.', defaults: {} },
+    hint: 'Ce que tu offres : un lot fixe, une réserve où RoNote choisit, ou tout ton inventaire sauf tes exclusions.',
+    defaults: { mode: 'pool', items: [], except: [], max: 2 } },
   strategy:  { stage: 3, icon: 'sparkle', title: 'Stratégie',           single: true,
-    hint: 'Comment monter chaque offre.', defaults: { kind: 'standard' } },
-  basis:     { stage: 3, icon: 'scale',   title: 'Base de calcul',      single: true,
-    hint: 'Le chiffre qui compare les deux côtés : value, RAP, ou les deux à la fois.', defaults: { kind: 'value' } },
+    hint: 'Comment monter chaque offre, et sur quel chiffre comparer les deux côtés (value, RAP ou les deux).',
+    defaults: { kind: 'standard', basis: 'value' } },
   request:   { stage: 4, icon: 'inbox',   title: 'Items demandés',      required: true,  single: true,
-    hint: "Ce que tu demandes à chaque joueur.", defaults: { mode: 'best', max: 2 } },
+    hint: "Ce que tu demandes à chaque joueur, et les items que tu refuses de recevoir.",
+    defaults: { mode: 'best', max: 2, demand: -1, vmin: 0, vmax: 0, noProjected: true, noRare: false, noFalling: false } },
   margin:    { stage: 5, icon: 'percent', title: 'Profit',              single: true,
     hint: 'La fourchette de profit acceptée. Un minimum négatif = une perte maximale.', defaults: { min: 5, max: 30, theirMin: 0 } },
-  demand:    { stage: 5, icon: 'flame',   title: 'Demande minimale',    single: true,
-    hint: "N'accepte que les items demandés au moins à ce niveau (Rolimon's).", defaults: { min: 2 } },
-  range:     { stage: 5, icon: 'filter',  title: 'Valeur par item',     single: true,
-    hint: 'Ignore les items demandés hors de cette fourchette.', defaults: { min: 0, max: 0 } },
-  exclude:   { stage: 5, icon: 'ban',     title: 'Exclusions',          single: true,
-    hint: 'Ce que tu ne veux jamais recevoir.', defaults: { projected: true, rare: false, falling: false } },
   pace:      { stage: 6, icon: 'clock',   title: 'Rythme',              single: true,
     hint: 'Le temps entre deux envois, le nombre de trades, et qui ne pas relancer.', defaults: { delay: 60, maxTrades: 25, skipDays: 7 } }
 };
@@ -113,6 +104,13 @@ export const STRATEGIES = {
   flip:      ['Flip', 'Seulement des items qui se revendent : bonne demande, tendance pas en baisse, pas projected.'],
   upgrade:   ['Upgrade', 'Plusieurs de tes items contre un seul plus gros.'],
   downgrade: ['Downgrade', 'Un de tes items contre plusieurs plus petits.']
+};
+/** Les modes du bloc Items donnés. `smart` : affiché, pas encore choisissable. */
+export const GIVE_MODES = {
+  all:   ['Tout mon inventaire', 'RoNote pioche dans tout ton inventaire échangeable, sauf tes exclusions : une offre différente à chaque joueur.'],
+  pool:  ['Parmi ces items', 'Tu choisis une réserve, RoNote monte la meilleure offre avec.'],
+  fixed: ['Ces items exactement', 'Le même lot part à chaque joueur.'],
+  smart: ['Smart', 'RoNote choisira lui-même quoi donner, joueur par joueur.']
 };
 export const BASES = { value: 'Value', rap: 'RAP', both: 'Value et RAP' };
 export const DEMANDS = ['Terrible', 'Faible', 'Normale', 'Bonne', 'Élevée', 'Très élevée'];
@@ -235,11 +233,62 @@ export function tidy(flow, heights = null) {
 }
 
 /**
+ * Les blocs d'avant 2.19.11 devenus des réglages : Items aléatoires → Items
+ * donnés en mode « Tout mon inventaire », Base de calcul → Stratégie,
+ * Demande minimale / Valeur par item / Exclusions → filtres d'Items demandés.
+ * Smart (qui ne faisait rien) disparaît. Le bloc retiré est sauté : son
+ * précédent est relié à son suivant. Seul un bloc qui comptait (sur la chaîne,
+ * ou tout bloc d'un scénario sans liaisons) passe ses réglages.
+ */
+const FOLDED = ['random', 'smart', 'basis', 'demand', 'range', 'exclude'];
+function splice(f, id) {
+  if (!Array.isArray(f.links)) return { ...f, blocks: f.blocks.filter(b => b.id !== id) };
+  const map = byId(f);
+  const before = f.links.find(l => l.to === id && !isSource(map.get(l.from)));
+  const after = f.links.find(l => l.from === id);
+  const links = f.links.filter(l => l.from !== id && l.to !== id);
+  if (before && after) links.push({ from: before.from, to: after.to });
+  if (after) for (const l of f.links) if (l.to === id && isSource(map.get(l.from))) links.push({ from: l.from, to: after.to });
+  return { ...f, blocks: f.blocks.filter(b => b.id !== id), links };
+}
+export function migrateFlow(flow) {
+  const blocks = Array.isArray(flow?.blocks) ? flow.blocks : [];
+  if (!blocks.some(b => FOLDED.includes(b?.type))) return flow;
+  let f = { ...flow, blocks: blocks.map(b => ({ ...b })) };
+  const on = Array.isArray(f.links) ? new Set(chainOf(f).map(b => b.id)) : null;
+  const live = (b) => !on || on.has(b.id);
+  const get = (type) => f.blocks.find(b => b.type === type && live(b)) || f.blocks.find(b => b.type === type);
+  for (const type of FOLDED) {
+    for (const old of f.blocks.filter(b => b.type === type)) {
+      if (live(old)) {
+        if (type === 'random') {
+          for (const g of f.blocks.filter(b => b.type === 'give')) f = splice(f, g.id);
+          Object.assign(f.blocks.find(b => b.id === old.id), { type: 'give', mode: 'all', items: [], except: old.except || [], max: old.max ?? 2 });
+          continue;
+        }
+        if (type === 'basis' && !get('strategy')) {
+          Object.assign(f.blocks.find(b => b.id === old.id), { type: 'strategy', kind: 'standard', basis: old.kind || 'value' });
+          continue;
+        }
+        const st = get('strategy'), rq = get('request');
+        if (type === 'basis') st.basis = old.kind || 'value';
+        if (rq && type === 'demand') rq.demand = num(old.min, 2);
+        if (rq && type === 'range') Object.assign(rq, { vmin: num(old.min), vmax: num(old.max) });
+        if (rq && type === 'exclude') Object.assign(rq, { noProjected: !!old.projected, noRare: !!old.rare, noFalling: !!old.falling });
+      }
+      f = splice(f, old.id);
+    }
+  }
+  return f;
+}
+
+/**
  * Un scénario d'avant la toile (une liste ordonnée, sans liaisons) devient un
  * graphe : les blocs de chaîne reliés dans l'ordre des étapes, chaque source
  * reliée au Compte, puis rangé. Un scénario qui a déjà ses liaisons ne bouge pas.
  */
 export function ensureGraph(flow) {
+  flow = migrateFlow(flow);
   if (Array.isArray(flow?.links)) return flow;
   const blocks = (flow?.blocks || []).filter(b => BLOCKS[b?.type]);
   const chain = blocks.filter(b => !isSource(b)).map((b, i) => [b, i])
@@ -267,17 +316,17 @@ export function starterFlow(name = 'Mon mass send') {
 export const TEMPLATES = {
   owners: {
     name: 'Derniers owners d’un item', hint: "Tu choisis l'item que tu veux : RoNote l'envoie à ceux qui l'ont reçu récemment.",
-    blocks: [['rolimons'], ['account'], ['give'], ['basis', { kind: 'value' }], ['request', { mode: 'owned', max: 1 }], ['margin', { min: 0, max: 20 }], ['pace']]
+    blocks: [['rolimons'], ['account'], ['give'], ['request', { mode: 'owned', max: 1 }], ['margin', { min: 0, max: 20 }], ['pace']]
   },
   projected: {
     name: 'Projected mass', hint: 'Tes projecteds partent contre de vrais items : le joueur voit un gain au RAP.',
     blocks: [['discovery', { tiers: ['regular', 'active', 'experienced'], min: 50e3 }], ['account'], ['give', { mode: 'pool', max: 2 }], ['strategy', { kind: 'projected' }],
-      ['request', { mode: 'best', max: 2 }], ['margin', { min: 5, max: 40, theirMin: 0 }], ['exclude', { projected: true, rare: true, falling: false }], ['pace']]
+      ['request', { mode: 'best', max: 2, noProjected: true, noRare: true }], ['margin', { min: 5, max: 40, theirMin: 0 }], ['pace']]
   },
   flip: {
     name: 'Flip', hint: 'Des items qui se revendent bien, pris avec un petit profit.',
-    blocks: [['discovery', { min: 100e3 }], ['partners'], ['account'], ['give', { mode: 'pool', max: 2 }], ['strategy', { kind: 'flip' }], ['basis', { kind: 'both' }],
-      ['request', { mode: 'best', max: 2 }], ['margin', { min: 3, max: 15 }], ['demand', { min: 3 }], ['pace']]
+    blocks: [['discovery', { min: 100e3 }], ['partners'], ['account'], ['give', { mode: 'pool', max: 2 }], ['strategy', { kind: 'flip', basis: 'both' }],
+      ['request', { mode: 'best', max: 2, demand: 3 }], ['margin', { min: 3, max: 15 }], ['pace']]
   }
 };
 
@@ -341,11 +390,11 @@ export function validateFlow(flow) {
   const get = (type) => active.find(b => b?.type === type);
   const give = get('give'), request = get('request'), strategy = get('strategy'), margin = get('margin');
   const kind = strategy?.kind || 'standard';
-  const random = get('random');
-  if (random && kind === 'upgrade' && num(random.max, 1) < 2) err(random.id, 'Un upgrade donne au moins 2 items');
-  if (give) {
+  if (give?.mode === 'smart') err(give.id, '« {name} » arrive bientôt : il ne fait encore rien', { name: 'Smart' });
+  if (give?.mode === 'all' && kind === 'upgrade' && num(give.max, 1) < 2) err(give.id, 'Un upgrade donne au moins 2 items');
+  if (give && give.mode !== 'all' && give.mode !== 'smart') {
     const n = (give.items || []).length;
-    if (!n) err(give.id, 'Choisis au moins un item à donner');
+    if (!n) err(give.id, 'Choisis au moins un item à donner, ou prends « Tout mon inventaire »');
     if (give.mode === 'fixed' && n > MAX_SIDE) err(give.id, 'Un lot fixe compte {n} items au plus', { n: MAX_SIDE });
     if (kind === 'projected' && n && !(give.items || []).some(i => i.projected)) {
       warn(give.id, "Aucun de ces items n'est projected : la stratégie Projected mass n'aura rien à donner");
@@ -370,8 +419,7 @@ export function validateFlow(flow) {
   }
   if (margin && num(margin.min) > num(margin.max)) err(margin.id, 'Le profit minimum dépasse le maximum');
   if (margin && num(margin.min) <= -90) err(margin.id, 'Une perte de 90 % ou plus ne se règle pas ici');
-  const range = get('range');
-  if (range && num(range.max) > 0 && num(range.min) > num(range.max)) err(range.id, 'Le minimum dépasse le maximum');
+  if (request && num(request.vmax) > 0 && num(request.vmin) > num(request.vmax)) err(request.id, 'Le minimum dépasse le maximum');
   return out;
 }
 
@@ -406,34 +454,31 @@ function compileSource(b) {
 export function compileFlow(flow) {
   const blocks = activeBlocks(flow);
   const get = (type) => blocks.find(b => b.type === type);
-  const random = get('random');
   const give = get('give') || BLOCKS.give.defaults;
   const request = get('request') || BLOCKS.request.defaults;
   const margin = get('margin') || BLOCKS.margin.defaults;
   const pace = get('pace') || BLOCKS.pace.defaults;
-  const demand = get('demand');
-  const range = get('range');
-  const exclude = get('exclude');
+  const strategy = get('strategy');
   return {
-    give: random ? {
+    give: give.mode === 'all' ? {
       mode: 'random', items: [],
-      except: (random.except || []).map(i => String(i.uaid)).filter(Boolean),
-      max: clampInt(random.max, 1, MAX_SIDE, 2)
+      except: (give.except || []).map(i => String(i.uaid)).filter(Boolean),
+      max: clampInt(give.max, 1, MAX_SIDE, 2)
     } : {
       mode: give.mode === 'fixed' ? 'fixed' : 'pool',
       items: (give.items || []).map(i => String(i.uaid)).filter(Boolean),
       max: clampInt(give.max, 1, MAX_SIDE, 2)
     },
     targets: blocks.filter(isSource).map(compileSource),
-    strategy: STRATEGIES[get('strategy')?.kind] ? get('strategy').kind : 'standard',
-    basis: BASES[get('basis')?.kind] ? get('basis').kind : 'value',
+    strategy: STRATEGIES[strategy?.kind] ? strategy.kind : 'standard',
+    basis: BASES[strategy?.basis] ? strategy.basis : 'value',
     request: { mode: request.mode === 'owned' ? 'owned' : 'best', max: clampInt(request.max, 1, MAX_SIDE, 2) },
     margin: { min: num(margin.min, 5), max: num(margin.max, 30), theirMin: num(margin.theirMin, 0) },
     filters: {
-      minDemand: demand ? clampInt(demand.min, 0, 5, 2) : -1,
-      minValue: range ? Math.max(0, num(range.min)) : 0,
-      maxValue: range ? Math.max(0, num(range.max)) : 0,
-      noProjected: !!exclude?.projected, noRare: !!exclude?.rare, noFalling: !!exclude?.falling
+      minDemand: request.demand == null ? -1 : clampInt(request.demand, -1, 5, -1),
+      minValue: Math.max(0, num(request.vmin)),
+      maxValue: Math.max(0, num(request.vmax)),
+      noProjected: !!request.noProjected, noRare: !!request.noRare, noFalling: !!request.noFalling
     },
     pace: {
       delay: clampInt(pace.delay, MIN_DELAY, 3600, 60),

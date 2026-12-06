@@ -23,6 +23,16 @@ export function isNewer(a, b) {
 
 export const RELEASES = [
   {
+    version: '2.19.11',
+    title: item('Palette par question', 'Palette by question'),
+    items: [
+      item("Mass send : les blocs rangés par question (à qui, quoi, à quelles conditions), et 11 blocs au lieu de 19.",
+        "Mass send: blocks sorted by question (who, what, on what terms), and 11 blocks instead of 19."),
+      item("Items donnés : « Tout mon inventaire » avec des exclusions. Les filtres de ce que tu reçois sont dans Items demandés.",
+        "Items given: “My whole inventory” with exclusions. Filters on what you receive now live in Items requested.")
+    ]
+  },
+  {
     version: '2.19.10',
     title: item('Photos des items et liaisons auto', 'Item photos and auto-linking'),
     items: [

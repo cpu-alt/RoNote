@@ -24,7 +24,7 @@ import { ic, fillIcons } from '../common/icons.js';
 import { $, ask, applyLang, onStoredChange } from '../common/ui.js';
 import { fmtNum, escapeHtml as esc } from '../common/utils.js';
 import {
-  BLOCKS, STAGES, STRATEGIES, BASES, DEMANDS, TEMPLATES, TIERS, DISCOVERY_KINDS, MIN_VALUES, DEAL_GRADES, DEAL_SINCE,
+  BLOCKS, STAGES, STRATEGIES, BASES, DEMANDS, GIVE_MODES, TEMPLATES, TIERS, DISCOVERY_KINDS, MIN_VALUES, DEAL_GRADES, DEAL_SINCE,
   MAX_SIDE, MIN_DELAY, MAX_TRADES, SOURCE_CAP, SKIP_LABEL, NODE_W, PORT_Y,
   newBlock, starterFlow, fromTemplate, validateFlow, isRunnable, ensureGraph, tidy,
   chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock
@@ -106,17 +106,17 @@ function summary(b) {
   switch (b.type) {
     case 'account': return S.me ? tt('{name} · {n} items échangeables', { name: S.meName || S.me, n: S.mine ? S.mine.filter(i => !i.onHold).length : '…' }) : tt('Pas connecté à Roblox');
     case 'give': {
+      if (b.mode === 'smart') return tt('Bientôt disponible');
+      if (b.mode === 'all') {
+        const x = (b.except || []).length;
+        return tt('Tout ton inventaire · jusqu’à {max} par trade', { max: b.max }) + (x ? ' · ' + tt(x > 1 ? '{n} exclusions' : '1 exclusion', { n: x }) : '');
+      }
       const n = (b.items || []).length;
       if (!n) return tt('Aucun item choisi');
       const v = fmtNum((b.items || []).reduce((s, i) => s + (Number(i.value) || 0), 0));
       return b.mode === 'fixed' ? tt('Lot fixe : {names}', { names: b.items.map(i => i.name).join(', ') })
         : tt(n > 1 ? 'Réserve de {n} items ({v}) · jusqu’à {max} par trade' : 'Réserve d’un item ({v}) · jusqu’à {max} par trade', { n, v, max: b.max });
     }
-    case 'random': {
-      const n = (b.except || []).length;
-      return tt('Au hasard dans ton inventaire · jusqu’à {max} par trade', { max: b.max }) + (n ? ' · ' + tt(n > 1 ? '{n} exceptions' : '1 exception', { n }) : '');
-    }
-    case 'smart': return tt('Bientôt disponible');
     case 'deals': {
       const parts = [(b.grades || []).length ? b.grades.join(', ') : tt('toutes les notes'), sinceLabel(b.since)];
       if (b.min) parts.push(fmtNum(b.min) + '+');
@@ -132,16 +132,9 @@ function summary(b) {
     }
     case 'list': return (b.users || []).length ? tt('{n} joueurs', { n: b.users.length }) : tt('Aucun joueur');
     case 'partners': return tt('Ces {n} derniers jours', { n: b.days });
-    case 'strategy': return tt(STRATEGIES[b.kind]?.[0] || 'Standard');
-    case 'basis': return tt(BASES[b.kind] || 'Value');
+    case 'strategy': return tt(STRATEGIES[b.kind]?.[0] || 'Standard') + ' · ' + tt(BASES[b.basis] || 'Value');
     case 'request': return b.mode === 'owned' ? tt("L'item qu'il possède") : tt('Le meilleur de son inventaire · jusqu’à {max}', { max: b.max });
     case 'margin': return tt('Profit de {min} % à {max} %', { min: b.min, max: b.max });
-    case 'demand': return tt('Au moins « {d} »', { d: tt(DEMANDS[b.min] || '') });
-    case 'range': return b.max ? tt('De {a} à {b}', { a: fmtNum(b.min), b: fmtNum(b.max) }) : tt('À partir de {a}', { a: fmtNum(b.min) });
-    case 'exclude': {
-      const l = [b.projected && tt('projecteds'), b.rare && tt('rares'), b.falling && tt('en baisse')].filter(Boolean);
-      return l.length ? tt('Jamais : {l}', { l: l.join(', ') }) : tt('Rien d’exclu');
-    }
     case 'pace': return tt('Un trade toutes les {d} s · {m} au plus', { d: b.delay, m: b.maxTrades });
     default: return '';
   }
@@ -192,36 +185,30 @@ function paramsOf(b) {
       set('robux', () => tt('ventes Robux incluses'));
       set('max', v => tt('{n} joueurs max', { n: v }));
       break;
-    case 'random':
-      set('max', v => tt('≤ {n} par trade', { n: v }));
-      pics('except', tt('sauf'));
-      break;
     case 'partners': set('days', v => tt('{n} derniers jours', { n: v })); break;
     case 'give':
-      set('mode', () => tt('Lot fixe'));
-      pics('items');
+      set('mode', v => tt(GIVE_MODES[v]?.[0] || v));
+      if (b.mode === 'all') pics('except', tt('sauf')); else pics('items');
       if (b.mode !== 'fixed') set('max', v => tt('≤ {n} par trade', { n: v }));
       break;
-    case 'strategy': set('kind', v => tt(STRATEGIES[v]?.[0] || v)); break;
-    case 'basis': set('kind', v => tt(BASES[v] || v)); break;
+    case 'strategy':
+      set('kind', v => tt(STRATEGIES[v]?.[0] || v));
+      set('basis', v => tt('sur {b}', { b: tt(BASES[v] || v) }));
+      break;
     case 'request':
       set('mode', () => tt("L'item qu'il possède"));
       set('max', v => tt('≤ {n} par trade', { n: v }));
+      set('demand', v => tt('demande ≥ {d}', { d: tt(DEMANDS[v] || '') }));
+      set('vmin', v => '≥ ' + fmtNum(v), 'r');
+      set('vmax', v => '≤ ' + fmtNum(v), 'r');
+      for (const [k, l] of [['noProjected', 'projecteds'], ['noRare', 'rares'], ['noFalling', 'en baisse']]) {
+        set(k, v => (v ? tt('sans {x}', { x: tt(l) }) : tt('avec {x}', { x: tt(l) })), 'no');
+      }
       break;
     case 'margin':
       set('min', v => tt('min {v} %', { v }), 'pct');
       set('max', v => tt('max {v} %', { v }), 'pct');
       set('theirMin', v => tt('lui au RAP ≥ {v} %', { v }));
-      break;
-    case 'demand': set('min', v => '≥ ' + tt(DEMANDS[v] || '')); break;
-    case 'range':
-      set('min', v => '≥ ' + fmtNum(v), 'r');
-      set('max', v => '≤ ' + fmtNum(v), 'r');
-      break;
-    case 'exclude':
-      for (const [k, l] of [['projected', 'projecteds'], ['rare', 'rares'], ['falling', 'en baisse']]) {
-        set(k, v => (v ? tt('sans {x}', { x: tt(l) }) : tt('avec {x}', { x: tt(l) })));
-      }
       break;
     case 'pace':
       set('delay', v => tt('{n} s', { n: v }));
@@ -262,20 +249,54 @@ function renderSide() {
 function renderStatic() {
   $('#tpls').innerHTML = Object.entries(TEMPLATES).map(([k, v]) =>
     `<button class="tpl" data-tpl="${k}"><b>${esc(tt(v.name))}</b><small>${esc(tt(v.hint))}</small></button>`).join('');
-  $('#pal').innerHTML = STAGES.map((name, stage) => {
-    const list = Object.entries(BLOCKS).filter(([type, d]) => d.stage === stage && type !== 'account');
-    if (!list.length) return '';
-    return `<div class="pal-g s${stage}"><h5>${esc(tt(name))}</h5>${list.map(([type, d]) => `
-      <button class="pal-b s${stage}${d.soon ? ' soon' : ''}" data-type="${type}" draggable="${d.soon ? 'false' : 'true'}" title="${esc(tt(d.hint))}"${d.soon ? ' disabled' : ''}>
-        <span class="ico">${ic(d.icon)}</span><b>${esc(tt(d.title))}</b>${d.soon ? `<em class="soon-t">${esc(tt('Bientôt'))}</em>` : ''}</button>`).join('')}</div>`;
-  }).join('');
+  $('#pal').innerHTML = `<div class="add-box pal-q">${ic('search')}<input class="inp" id="pal-q" type="search" autocomplete="off"
+      placeholder="${esc(tt('Chercher un bloc'))}" aria-label="${esc(tt('Chercher un bloc'))}"></div>`
+    + PALETTE.map(([q, rows], n) => `<div class="pal-g"><h5><span class="pal-n">${n + 1}</span>${esc(tt(q))}</h5>${rows.map(([type, label, sub]) => {
+      const d = BLOCKS[type];
+      return `<button class="pal-b s${d.stage}" data-type="${type}" draggable="true" title="${esc(tt(d.hint))}">
+        <span class="ico">${ic(d.icon)}</span><span class="pal-t"><b>${esc(tt(label))}</b><small>${esc(tt(sub))}</small></span>
+        <span class="pal-ok" title="${esc(tt('Déjà dans ton scénario : clique pour l’ouvrir'))}">${ic('check')}</span></button>`;
+    }).join('')}</div>`).join('');
 }
 
+/**
+ * La palette, par question : à qui envoyer, quoi échanger, à quelles conditions. Une étape déjà
+ * dans le scénario porte une coche, et la cliquer l'ouvre au lieu d'en ajouter une seconde.
+ */
+const PALETTE = [
+  ['À qui envoyer ?', [
+    ['list', 'Des joueurs précis', 'Pseudos ou IDs collés'],
+    ['rolimons', 'Qui a reçu un item', 'Owners récents (Rolimons)'],
+    ['discovery', 'Des profils filtrés', 'Profile discovery (Neuronal)'],
+    ['deals', 'Qui vient de poster', 'Trade ads (Deals)'],
+    ['owners', 'Qui possède un item', 'Inventaires publics (Roblox)'],
+    ['partners', 'Mes partenaires', 'Tes trades récents']
+  ]],
+  ['Quoi échanger ?', [
+    ['give', 'Ce que je donne', 'Des items, ou tout ton inventaire'],
+    ['request', 'Ce que je demande', 'Ses items, et ce que tu refuses']
+  ]],
+  ['À quelles conditions ?', [
+    ['margin', 'Profit', 'Ta fourchette de gain'],
+    ['strategy', 'Stratégie', 'Type d’offre, value ou RAP'],
+    ['pace', 'Rythme', 'Délai et nombre de trades']
+  ]]
+];
+
+/** Une étape (un bloc unique) déjà posée : la palette la coche. */
+const placed = (type) => BLOCKS[type]?.single && S.flow.blocks.find(b => b.type === type);
 function renderPalette() {
-  const has = new Set(S.flow.blocks.map(b => b.type));
-  for (const el of document.querySelectorAll('.pal-b')) {
-    const d = BLOCKS[el.dataset.type];
-    el.disabled = !!(d.soon || (d.single && has.has(el.dataset.type)));
+  for (const el of document.querySelectorAll('.pal-b')) el.classList.toggle('on', !!placed(el.dataset.type));
+}
+function filterPalette(q) {
+  const n = q.trim().toLowerCase();
+  for (const g of document.querySelectorAll('.pal-g')) {
+    let any = false;
+    for (const b of g.querySelectorAll('.pal-b')) {
+      const hit = !n || (b.textContent + ' ' + b.title).toLowerCase().includes(n);
+      b.hidden = !hit; any ||= hit;
+    }
+    g.hidden = !any;
   }
 }
 
@@ -806,23 +827,25 @@ function renderInspector() {
           <p class="muted">${esc(tt("Les trades partent de ce compte, depuis ta session Roblox. Pour en changer, connecte-toi à un autre compte sur roblox.com."))}</p>`;
       }
       break;
-    case 'give':
-      body = `<div class="field"><span class="lab">${esc(tt('Mode'))}</span>${seg('mode', b.mode, [['pool', tt('Réserve')], ['fixed', tt('Lot fixe')]])}
-          <small>${esc(b.mode === 'fixed' ? tt('Ces items partent ensemble dans chaque trade (4 au plus).') : tt('RoNote choisit dans la réserve la combinaison qui tombe dans ta fourchette de profit.'))}</small></div>
-        ${b.mode === 'fixed' ? '' : numField('max', tt('Items donnés par trade, au plus'), b.max, { min: 1, max: MAX_SIDE })}
-        ${invPicker(b, 'items', { label: tt(b.mode === 'fixed' ? 'Le lot' : 'La réserve'), add: tt('Ajouter un de tes items'), empty: tt('Aucun item : ajoute ceux que tu veux donner.') })}`;
-      break;
-    case 'random': {
-      const out = new Set((b.except || []).map(i => String(i.uaid)));
-      const left = S.mine ? S.mine.filter(i => !i.onHold && !i.unknown && Number(i.value) > 0 && !out.has(String(i.uaid))).length : null;
-      body = numField('max', tt('Items donnés par trade, au plus'), b.max, { min: 1, max: MAX_SIDE })
-        + invPicker(b, 'except', { label: tt('Exceptions : jamais données'), add: tt('Ajouter une exception'), empty: tt('Aucune exception : tout ton inventaire échangeable peut partir.') })
-        + (left != null ? `<p class="muted">${esc(tt('{n} items dans le tirage. Chaque joueur reçoit une offre tirée au hasard, dans ta fourchette de profit.', { n: left }))}</p>` : '');
+    case 'give': {
+      // « Tout mon inventaire » d'abord : c'est le plus simple (rien à choisir, des exclusions au besoin).
+      body = `<div class="opts">${['all', 'pool', 'fixed', 'smart'].map(k => {
+        const [n, h] = GIVE_MODES[k], soon = k === 'smart';
+        return `<button class="opt${b.mode === k ? ' on' : ''}${soon ? ' soon' : ''}" data-seg="mode" data-v="${k}"${soon ? ' disabled' : ''}>
+          <span><b>${esc(tt(n))}${soon ? ` <em class="soon-t">${esc(tt('Bientôt'))}</em>` : ''}</b><small>${esc(tt(h))}</small></span></button>`;
+      }).join('')}</div><div style="margin-top:14px"></div>`;
+      if (b.mode === 'all') {
+        const out = new Set((b.except || []).map(i => String(i.uaid)));
+        const left = S.mine ? S.mine.filter(i => !i.onHold && !i.unknown && Number(i.value) > 0 && !out.has(String(i.uaid))).length : null;
+        body += numField('max', tt('Items donnés par trade, au plus'), b.max, { min: 1, max: MAX_SIDE })
+          + invPicker(b, 'except', { label: tt('Exclusions : jamais données'), add: tt('Ajouter une exclusion'), empty: tt('Aucune exclusion : tout ton inventaire échangeable peut partir.') })
+          + (left != null ? `<p class="muted">${esc(tt('{n} items peuvent partir. Chaque joueur reçoit une offre différente, dans ta fourchette de profit.', { n: left }))}</p>` : '');
+      } else if (b.mode !== 'smart') {
+        body += (b.mode === 'fixed' ? '' : numField('max', tt('Items donnés par trade, au plus'), b.max, { min: 1, max: MAX_SIDE }))
+          + invPicker(b, 'items', { label: tt(b.mode === 'fixed' ? 'Le lot' : 'La réserve'), add: tt('Ajouter un de tes items'), empty: tt('Aucun item : ajoute ceux que tu veux donner.') });
+      }
       break;
     }
-    case 'smart':
-      body = `<p class="muted">${esc(tt('Bientôt : RoNote regardera l’inventaire de chaque joueur et choisira lui-même quoi lui donner. En attendant, utilise Items donnés ou Items aléatoires.'))}</p>`;
-      break;
     case 'deals':
       body = `${S.neuronal ? '' : `<p class="warn-t">${esc(tt('Active « Fiches Neuronal » dans Réglages › Valeurs : les Trade ads passent par Neuronal, comme l’onglet Deals.'))}</p>`}
         <div class="field"><span class="lab">${esc(tt('Annonces des'))}</span><div class="tiers">${DEAL_SINCE.map(v =>
@@ -871,17 +894,22 @@ function renderInspector() {
       break;
     case 'strategy':
       body = `<div class="opts">${Object.entries(STRATEGIES).map(([k, [n, h]]) =>
-        `<button class="opt${b.kind === k ? ' on' : ''}" data-seg="kind" data-v="${k}"><span><b>${esc(tt(n))}</b><small>${esc(tt(h))}</small></span></button>`).join('')}</div>`;
-      break;
-    case 'basis':
-      body = `<div class="field">${seg('kind', b.kind, Object.entries(BASES).map(([k, v]) => [k, tt(v)]))}
-        <small>${esc(tt('« Value et RAP » : la marge doit tenir sur les deux chiffres à la fois.'))}</small></div>`;
+        `<button class="opt${b.kind === k ? ' on' : ''}" data-seg="kind" data-v="${k}"><span><b>${esc(tt(n))}</b><small>${esc(tt(h))}</small></span></button>`).join('')}</div>
+        <div class="field" style="margin-top:14px"><span class="lab">${esc(tt('Comparer sur'))}</span>${seg('basis', b.basis || 'value', Object.entries(BASES).map(([k, v]) => [k, tt(v)]))}
+          <small>${esc(tt('« Value et RAP » : la marge doit tenir sur les deux chiffres à la fois.'))}</small></div>`;
       break;
     case 'request':
       body = `<div class="opts">
           <button class="opt${b.mode === 'best' ? ' on' : ''}" data-seg="mode" data-v="best"><span><b>${esc(tt('Le meilleur de son inventaire'))}</b><small>${esc(tt('RoNote choisit chez lui ce qui passe tes règles.'))}</small></span></button>
           <button class="opt${b.mode === 'owned' ? ' on' : ''}" data-seg="mode" data-v="owned"><span><b>${esc(tt("L'item qu'il possède"))}</b><small>${esc(tt('Seulement l’item de la source (Rolimons ou Roblox).'))}</small></span></button></div>
-        <div style="margin-top:14px">${numField('max', tt('Items demandés par trade, au plus'), b.max, { min: 1, max: MAX_SIDE })}</div>`;
+        <div style="margin-top:14px">${numField('max', tt('Items demandés par trade, au plus'), b.max, { min: 1, max: MAX_SIDE })}</div>
+        <div class="insp-sec">${ic('ban')}<span>${esc(tt('Ce que tu refuses de recevoir'))}</span></div>
+        <div class="field"><label for="f-demand">${esc(tt('Demande minimale'))}</label><select class="inp" id="f-demand" data-k="demand">
+          <option value="-1" ${b.demand == null || Number(b.demand) < 0 ? 'selected' : ''}>${esc(tt('Toutes'))}</option>${DEMANDS.map((d, n) =>
+          `<option value="${n}" ${n === Number(b.demand) ? 'selected' : ''}>${esc(tt(d))}</option>`).join('')}</select></div>
+        <div class="duo">${numField('vmin', tt('Valeur minimale'), b.vmin || 0, { min: 0, step: 100 })}${numField('vmax', tt('Valeur maximale'), b.vmax || 0, { min: 0, step: 100, help: tt('0 = sans limite') })}</div>
+        ${[['noProjected', tt('Les projecteds')], ['noRare', tt('Les rares')], ['noFalling', tt('Les items en baisse')]].map(([k, l]) =>
+          `<label class="check"><input type="checkbox" data-chk="${k}" ${b[k] ? 'checked' : ''}> ${esc(tt('Refuser : {x}', { x: l }))}</label>`).join('')}`;
       break;
     case 'margin': {
       const proj = activeBlocks(S.flow).some(x => x.type === 'strategy' && x.kind === 'projected');
@@ -890,17 +918,6 @@ function renderInspector() {
         ${proj ? numField('theirMin', tt('Gain du joueur au RAP, au moins'), b.theirMin, { min: -50, max: 200, unit: '%', help: tt('Projected mass : ce que le joueur voit en lisant le RAP.') }) : ''}`;
       break;
     }
-    case 'demand':
-      body = `<div class="field"><label for="f-min">${esc(tt('Demande minimale'))}</label><select class="inp" id="f-min" data-k="min">${DEMANDS.map((d, n) =>
-        `<option value="${n}" ${n === Number(b.min) ? 'selected' : ''}>${esc(tt(d))}</option>`).join('')}</select></div>`;
-      break;
-    case 'range':
-      body = `<div class="duo">${numField('min', tt('Valeur minimale'), b.min, { min: 0, step: 100 })}${numField('max', tt('Valeur maximale'), b.max, { min: 0, step: 100, help: tt('0 = sans limite') })}</div>`;
-      break;
-    case 'exclude':
-      body = [['projected', tt('Les projecteds')], ['rare', tt('Les rares')], ['falling', tt('Les items en baisse')]].map(([k, l]) =>
-        `<label class="check"><input type="checkbox" data-chk="${k}" ${b[k] ? 'checked' : ''}> ${esc(l)}</label>`).join('');
-      break;
     case 'pace':
       body = numField('delay', tt('Délai entre deux trades'), b.delay, { min: MIN_DELAY, max: 3600, unit: 's', help: tt('30 s au moins. Le délai varie de ±20 % pour ne pas tomber pile.') })
         + numField('maxTrades', tt('Trades par lancement, au plus'), b.maxTrades, { min: 1, max: MAX_TRADES })
@@ -1053,10 +1070,16 @@ function bind() {
   });
 
   // La colonne des blocs : clic = insertion reliée ; glisser = posé là où on lâche.
-  $('#pal').addEventListener('click', (ev) => { const b = ev.target.closest('[data-type]'); if (b && !b.disabled) insertSmart(b.dataset.type); });
+  $('#pal').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-type]');
+    if (!b) return;
+    const there = placed(b.dataset.type);
+    if (there) focusBlock(there.id); else insertSmart(b.dataset.type);
+  });
+  $('#pal').addEventListener('input', (ev) => { if (ev.target.id === 'pal-q') filterPalette(ev.target.value); });
   $('#pal').addEventListener('dragstart', (ev) => {
     const b = ev.target.closest('[data-type]');
-    if (!b || b.disabled) { ev.preventDefault(); return; }
+    if (!b || placed(b.dataset.type)) { ev.preventDefault(); return; }
     ev.dataTransfer.setData('application/x-ronote-block', b.dataset.type);
     ev.dataTransfer.effectAllowed = 'copy';
   });
@@ -1147,6 +1170,7 @@ function bind() {
     if (ev.target.closest('[data-rm]')) { removeSelected(); return; }
     const s = ev.target.closest('[data-seg]');
     if (s) {
+      if (s.disabled) return;
       b[s.dataset.seg] = s.dataset.v;
       if (b.type === 'discovery' && b.kind === 'classic') b.tiers = (b.tiers || []).filter(x => x !== 'ghost');
       touch(); renderInspector(); return;
@@ -1249,7 +1273,7 @@ async function boot() {
     if (m?.items) S.mine = m.items.sort((a, b) => (b.value || 0) - (a.value || 0));
     else S.mineErr = tt("Ton inventaire n'a pas pu être lu : {e}", { e: m?.error || tt('pas de réponse') });
     renderCanvas();
-    if (['give', 'random', 'account'].includes(block()?.type)) renderInspector();
+    if (['give', 'account'].includes(block()?.type)) renderInspector();
   }
 }
 

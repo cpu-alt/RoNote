@@ -1500,3 +1500,20 @@ ni vérifiée) avec ses branchements en patch : voir `archive/suggestions-de-tra
 - La croix du panneau utilisait l'icône `side`, dont la classe entrait en collision avec la barre latérale
   `.side` (padding, fond, bordure) : d'où le « bout de panneau » en haut à droite. Les icônes dans du HTML
   injecté ne doivent pas porter un nom de classe de mise en page.
+
+## Mass send : des blocs devenus des réglages (2.19.11)
+
+- Six petits blocs ne faisaient qu'un réglage chacun. Ils vivent maintenant dans le bloc qu'ils réglaient :
+  Items aléatoires → `give.mode = 'all'` (+ `except`), Base de calcul → `strategy.basis`, Demande minimale /
+  Valeur par item / Exclusions → `request.demand`, `vmin`, `vmax`, `noProjected`, `noRare`, `noFalling`.
+  Smart devient un mode de `give`, affiché mais pas choisissable.
+- **Ce que le moteur lit ne change pas** : `compileFlow` produit la même forme (`give.mode: 'random'`,
+  `basis`, `filters`), donc l'envoi (`background/mass.js`) n'a pas bougé.
+- **Conversion** : `migrateFlow`, appelée par `ensureGraph` (point d'entrée de la page et du service worker),
+  replie les anciens blocs dans leur hôte puis les retire en recousant la chaîne (`splice` : précédent →
+  suivant, sans `connect`, qui refuserait une liaison vers un type disparu). Seul un bloc qui comptait (sur la
+  chaîne) passe ses réglages.
+- **Défaut des projecteds** : un bloc Items demandés neuf refuse les projecteds (`noProjected: true`). Un bloc
+  enregistré avant, sans ce champ, garde son ancien comportement (il les acceptait sans bloc Exclusions).
+- La palette (`PALETTE` dans `src/mass/mass.js`) est rangée par question. Une étape unique déjà posée est
+  cochée ; cliquer dessus l'ouvre (`focusBlock`) au lieu d'en ajouter une seconde, et on ne peut pas la glisser.

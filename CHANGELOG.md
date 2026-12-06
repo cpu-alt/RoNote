@@ -3,6 +3,13 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.11 : palette par question, moins de blocs
+
+- **La colonne des blocs est rangée par question** : « À qui envoyer ? » (les 6 sources, avec leur provenance), « Quoi échanger ? », « À quelles conditions ? ». Un champ cherche un bloc. Une étape déjà dans le scénario porte une coche : la cliquer l'ouvre au lieu d'en ajouter une seconde.
+- **Items donnés : « Tout mon inventaire »**, avec des **exclusions** (les items qui ne partent jamais) : rien à choisir, une offre différente à chaque joueur. Les autres modes : « Parmi ces items » et « Ces items exactement ». Smart y apparaît, marqué *Bientôt*. Le bloc Items aléatoires disparaît, remplacé par ce mode.
+- **Moins de blocs, plus de réglages** : Demande minimale, Valeur par item et Exclusions deviennent la section « Ce que tu refuses de recevoir » d'Items demandés ; Base de calcul devient « Comparer sur » dans Stratégie. On passe de 19 blocs à 11.
+- Tes scénarios enregistrés sont convertis tout seuls, réglages compris. Un bloc Items demandés neuf refuse les projecteds par défaut.
+
 ## v2.19.10 : photos des items, blocs qui se relient seuls, corrections en un clic
 
 - **Des photos au lieu des noms.** Partout où tu choisis des items (Items donnés, exceptions d'Items aléatoires, Propriétaires d'un item, Trade ads), la sélection s'affiche en vignettes avec la photo et le RAP. Les branches sous les blocs montrent aussi les photos.
