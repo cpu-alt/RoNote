@@ -3,6 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## En préparation
+
+- **Éditeur d'avatar : plus de 3 accessoires par type, à nouveau.** Roblox a refait la page avatar (décembre 2026) et RoNote ne levait plus la limite de 3 chapeaux et 1 par type. Tu peux de nouveau en empiler jusqu'à 10, la limite du serveur.
+
 ## v2.19.11 : palette par question, moins de blocs
 
 - **La colonne des blocs est rangée par question** : « À qui envoyer ? » (les 6 sources, avec leur provenance), « Quoi échanger ? », « À quelles conditions ? ». Un champ cherche un bloc. Une étape déjà dans le scénario porte une coche : la cliquer l'ouvre au lieu d'en ajouter une seconde.

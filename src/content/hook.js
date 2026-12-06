@@ -7,7 +7,7 @@
  * ses propres reponses et on les transmet a l'extension.
  *
  * On n'intercepte QUE les reponses de detail de trade, et on ne les modifie pas.
- * Seule exception : le script de l'editeur d'avatar, execute avec la limite
+ * Seule exception : le module de l'editeur d'avatar, execute avec la limite
  * d'accessoires du serveur (10 au total) pour pouvoir les empiler.
  */
 (() => {
@@ -91,29 +91,44 @@
   };
 
   // L'éditeur d'avatar limite chaque type d'accessoire (3 chapeaux, 1 du reste) dans son propre
-  // script ; le serveur accepte 10 accessoires au total. On exécute son script avec la règle du
-  // serveur (les deux « !x&& » retirés). Script changé chez Roblox : motif absent, on n'y touche pas.
-  const AVATAR_JS = /-Avatar\.js(?:$|\?)/;
+  // code ; le serveur accepte 10 accessoires au total. On exécute son module avec la règle du
+  // serveur (les deux « !x&& » retirés). Code changé chez Roblox : motif absent, on n'y touche pas.
+  // Depuis décembre 2026 la page est en Next.js : le module arrive dans un morceau Turbopack au nom
+  // haché, enregistré par TURBOPACK.push([script, id, fabrique, …]). Le runtime remplace ensuite le
+  // tableau par { push } : l'accesseur enveloppe l'un puis l'autre, et seule la fabrique qui porte
+  // les deux motifs est refaite (par un <script> en ligne : la CSP refuse eval, pas l'inline).
   const ACC_RULE = /!\w+&&(\w+\(\w+\.name\)\?(?:10|"Accessory"):)/g;
-  if (/^(?:\/[a-z]{2}(?:[-_][a-z]{2})?)?\/my\/avatar/i.test(location.pathname)) {   // préfixe de langue possible (/fr/my/avatar)
-    new MutationObserver((muts, obs) => {
-      for (const m of muts) for (const s of m.addedNodes) {
-        if (s.tagName !== 'SCRIPT' || !AVATAR_JS.test(s.src || '')) continue;
-        obs.disconnect();
-        try {
-          const x = new XMLHttpRequest();
-          x.open('GET', s.src, false);   // synchrone : le script corrigé garde sa place dans l'ordre de la page
-          x.send();
-          const code = x.status === 200 ? x.responseText : '';
-          if ((code.match(ACC_RULE) || []).length !== 2) return;
-          s.type = 'javascript/blocked';
-          const fixed = document.createElement('script');
-          fixed.textContent = code.replace(ACC_RULE, '$1');
-          s.after(fixed);
-        } catch { /* le script d'origine s'exécute */ }
-        return;
-      }
-    }).observe(document.documentElement, { childList: true, subtree: true });
+  const fixFactory = (f) => {
+    if (typeof f !== 'function') return f;
+    const code = Function.prototype.toString.call(f);
+    if (!code.includes('"Accessory"') || (code.match(ACC_RULE) || []).length !== 2) return f;
+    const s = document.createElement('script');
+    s.textContent = `window.__ronoteAcc=(${code.replace(ACC_RULE, '$1')});`;
+    (document.head || document.documentElement).appendChild(s);
+    s.remove();
+    const fixed = window.__ronoteAcc;
+    delete window.__ronoteAcc;
+    return typeof fixed === 'function' ? fixed : f;
+  };
+  const wrapPush = (tp) => {
+    if (!tp || typeof tp.push !== 'function' || tp.__ronote) return tp;
+    const push = tp.push;
+    tp.push = function (...chunks) {
+      try { chunks = chunks.map(c => (Array.isArray(c) ? c.map(fixFactory) : c)); } catch { /* morceau d'origine */ }
+      return push.apply(this, chunks);
+    };
+    Object.defineProperty(tp, '__ronote', { value: true });
+    return tp;
+  };
+  if (/^(?:\/[a-z]{2}(?:[-_][a-z]{2})?)?\/my\/avatar/i.test(location.pathname || '')) {   // préfixe de langue possible (/fr/my/avatar)
+    try {
+      let tp = wrapPush(globalThis.TURBOPACK);
+      Object.defineProperty(globalThis, 'TURBOPACK', {
+        configurable: true, enumerable: true,
+        get: () => tp,
+        set: (v) => { tp = wrapPush(v); }
+      });
+    } catch { /* propriété verrouillée : l'éditeur garde sa limite */ }
   }
 
   XMLHttpRequest.prototype.send = (function (origSend) {

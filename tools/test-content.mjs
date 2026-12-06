@@ -210,6 +210,31 @@ console.log('\nhook.js : ce que la page laisse passer (monde MAIN)');
     [...new Set(w.posted.map(p => p.targetOrigin))], [ORIGIN]);
 }
 
+console.log('\nhook.js : l\'éditeur d\'avatar (Next.js, morceaux Turbopack) empile jusqu\'à 10 accessoires');
+{
+  // La forme du module de Roblox (décembre 2026) : `l` = l'item cliqué est un accessoire.
+  const factory = 'e=>{let l=e.l,N=n=>n==="Hat";function o(n){return !l&&N(n.name)?10:3}'
+    + 'function d(t){return !l&&N(t.name)?"Accessory":t.name}e.r=[o({name:"Hat"}),d({name:"Hat"})]}';
+  const w = mainWorld();
+  w.ctx.location = { origin: ORIGIN, href: ORIGIN + '/fr/my/avatar', pathname: '/fr/my/avatar' };
+  w.ctx.document.createElement = () => ({ remove() {} });
+  w.ctx.document.documentElement = { appendChild: (s) => vm.runInContext(s.textContent, w.ctx) };
+  vm.runInContext(src('hook.js'), w.ctx, { filename: 'hook.js' });
+  const run = (code) => vm.runInContext(code, w.ctx);
+  const other = run('globalThis.autre = e => { e.r = "intact" }');
+  run(`(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push([null, 1, ${factory}, 2, autre])`);
+  // le runtime : let H=globalThis.TURBOPACK; globalThis.TURBOPACK={push:F}; H.forEach(F)
+  run('globalThis.recus=[];let H=globalThis.TURBOPACK;globalThis.TURBOPACK={push:c=>recus.push(c)};H.forEach(c=>recus.push(c))');
+  run(`globalThis.TURBOPACK.push([null, 3, ${factory}])`);
+  const out = run('recus.map(c => { const e = { l: true }; c[2](e); return e.r; })');
+  check('avant le runtime : 10 accessoires au lieu de 3 chapeaux', out[0], [10, 'Accessory']);
+  check('après le runtime : pareil', out[1], [10, 'Accessory']);
+  check('un autre module passe tel quel', run('recus[0][4]') === other, true);
+  check('Array.isArray reste vrai pour le runtime', run('Array.isArray(H)'), true);
+  const page = mainWorld();
+  check('hors de /my/avatar : TURBOPACK n\'est pas touché', Object.getOwnPropertyDescriptor(page.ctx, 'TURBOPACK'), undefined);
+}
+
 console.log('\nrelay.js : le relais n\'écoute que la page elle-même (monde isolé)');
 {
   const sent = [];

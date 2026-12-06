@@ -23,6 +23,14 @@ export function isNewer(a, b) {
 
 export const RELEASES = [
   {
+    version: null,
+    title: item('Éditeur d’avatar réparé', 'Avatar editor fixed'),
+    items: [
+      item("Éditeur d'avatar : plus de 3 accessoires par type, à nouveau (jusqu'à 10). Roblox avait refait la page et la limite était revenue.",
+        "Avatar editor: more than 3 accessories per type again (up to 10). Roblox had rebuilt the page and the limit was back.")
+    ]
+  },
+  {
     version: '2.19.11',
     title: item('Palette par question', 'Palette by question'),
     items: [
