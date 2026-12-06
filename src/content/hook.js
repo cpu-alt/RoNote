@@ -90,31 +90,54 @@
     return origSetHeader.call(this, name, value);
   };
 
-  // L'éditeur d'avatar limite chaque type d'accessoire (3 chapeaux, 1 du reste) dans son propre
-  // code ; le serveur accepte 10 accessoires au total. On exécute son module avec la règle du
-  // serveur (les deux « !x&& » retirés). Code changé chez Roblox : motif absent, on n'y touche pas.
-  // Depuis décembre 2026 la page est en Next.js : le module arrive dans un morceau Turbopack au nom
-  // haché, enregistré par TURBOPACK.push([script, id, fabrique, …]). Le runtime remplace ensuite le
-  // tableau par { push } : l'accesseur enveloppe l'un puis l'autre, et seule la fabrique qui porte
-  // les deux motifs est refaite (par un <script> en ligne : la CSP refuse eval, pas l'inline).
-  const ACC_RULE = /!\w+&&(\w+\(\w+\.name\)\?(?:10|"Accessory"):)/g;
-  const fixFactory = (f) => {
-    if (typeof f !== 'function') return f;
-    const code = Function.prototype.toString.call(f);
-    if (!code.includes('"Accessory"') || (code.match(ACC_RULE) || []).length !== 2) return f;
-    const s = document.createElement('script');
-    s.textContent = `window.__ronoteAcc=(${code.replace(ACC_RULE, '$1')});`;
-    (document.head || document.documentElement).appendChild(s);
-    s.remove();
-    const fixed = window.__ronoteAcc;
-    delete window.__ronoteAcc;
-    return typeof fixed === 'function' ? fixed : f;
+  // L'éditeur d'avatar limite chaque type d'accessoire (3 chapeaux, 1 du reste) ; le serveur, lui,
+  // accepte 10 accessoires au total (vérifié le 6/12 : 4 chapeaux, success:true).
+  // Depuis décembre 2026 la page est en Next.js : la règle vit dans `addAssetToAvatar`, exportée
+  // par e.s(["addAssetToAvatar", 0, fn, "getAssetTypeById", 0, fn, "isAccessoryType", 0, fn, …], id)
+  // depuis un morceau Turbopack au nom haché, enregistré par TURBOPACK.push([script, id, fabrique, …]).
+  // On enveloppe cette fabrique et on remplace l'export par le nôtre : AUCUN code généré (la CSP de
+  // la page refuse eval ET les scripts en ligne, c'est ce qui a cassé la première version).
+  // Export absent ou changé chez Roblox : on n'y touche pas, l'éditeur garde sa limite.
+  const ACC_MAX = 10;
+  const accExports = (exp) => {
+    const at = (name) => { const i = exp.indexOf(name); return i >= 0 && exp[i + 1] === 0 && typeof exp[i + 2] === 'function' ? i + 2 : -1; };
+    const iAdd = at('addAssetToAvatar'), iType = at('getAssetTypeById'), iAcc = at('isAccessoryType');
+    if (iAdd < 0 || iType < 0 || iAcc < 0) return;
+    const add = exp[iAdd], typeById = exp[iType], isAcc = exp[iAcc];
+    const accOf = (a) => { const t = a?.assetType; return !!t && isAcc(t.name || typeById(t.id)?.name); };
+    // Les types d'accessoires de la table de Roblox (Hat, Hair, Face…) : leur maxNumber est lu à chaque appel.
+    const accTypes = [];
+    for (let id = 1; id < 200; id++) { const t = typeById(id); if (t && isAcc(t.name)) accTypes.push(t); }
+    exp[iAdd] = function (asset, list, clear, ignoreLimits) {
+      if (ignoreLimits || !accOf(asset)) return add.apply(this, arguments);
+      const saved = accTypes.map(t => [t, t.maxNumber]);
+      let out;
+      try {
+        accTypes.forEach(t => { t.maxNumber = ACC_MAX; });
+        out = add.apply(this, arguments);
+      } finally { saved.forEach(([t, m]) => { t.maxNumber = m; }); }
+      let n = 0;   // le nouvel accessoire vient en tête : au-delà de 10, ce sont les plus anciens qui tombent
+      return Array.isArray(out) ? out.filter(a => !accOf(a) || ++n <= ACC_MAX) : out;
+    };
+  };
+  const wrapFactory = (f) => {
+    if (typeof f !== 'function' || !Function.prototype.toString.call(f).includes('"addAssetToAvatar"')) return f;
+    return function (ctx, ...rest) {
+      if (ctx && typeof ctx.s === 'function') {
+        const s = ctx.s;
+        ctx.s = function (exp, ...more) {
+          try { if (Array.isArray(exp)) accExports(exp); } catch { /* export d'origine */ }
+          return s.call(this, exp, ...more);
+        };
+      }
+      return f.call(this, ctx, ...rest);
+    };
   };
   const wrapPush = (tp) => {
     if (!tp || typeof tp.push !== 'function' || tp.__ronote) return tp;
     const push = tp.push;
     tp.push = function (...chunks) {
-      try { chunks = chunks.map(c => (Array.isArray(c) ? c.map(fixFactory) : c)); } catch { /* morceau d'origine */ }
+      try { chunks = chunks.map(c => (Array.isArray(c) ? c.map(wrapFactory) : c)); } catch { /* morceau d'origine */ }
       return push.apply(this, chunks);
     };
     Object.defineProperty(tp, '__ronote', { value: true });

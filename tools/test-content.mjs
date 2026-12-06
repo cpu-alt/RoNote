@@ -212,13 +212,16 @@ console.log('\nhook.js : ce que la page laisse passer (monde MAIN)');
 
 console.log('\nhook.js : l\'éditeur d\'avatar (Next.js, morceaux Turbopack) empile jusqu\'à 10 accessoires');
 {
-  // La forme du module de Roblox (décembre 2026) : `l` = l'item cliqué est un accessoire.
-  const factory = 'e=>{let l=e.l,N=n=>n==="Hat";function o(n){return !l&&N(n.name)?10:3}'
-    + 'function d(t){return !l&&N(t.name)?"Accessory":t.name}e.r=[o({name:"Hat"}),d({name:"Hat"})]}';
+  // La forme du module de Roblox (décembre 2026), en plus court : une table de types avec maxNumber,
+  // addAssetToAvatar qui garde au plus maxNumber items par type, exportés par e.s([...], id).
+  const factory = `e=>{"use strict";
+    const b=[{id:8,name:"Hat",maxNumber:3},{id:41,name:"Hair Accessory",maxNumber:1},{id:11,name:"Shirt",maxNumber:1}];
+    const I=id=>b.find(t=>t.id===id), N=n=>n==="Hat"||n==="Hair Accessory";
+    e.s(["addAssetToAvatar",0,function(e,t){const r={},i=[];for(const a of [e,...t]){const k=a.assetType.id;
+      r[k]=(r[k]||0);if(r[k]<I(k).maxNumber){r[k]++;i.push(a)}}return i},
+      "getAssetTypeById",0,I,"isAccessoryType",0,N],271333)}`;
   const w = mainWorld();
   w.ctx.location = { origin: ORIGIN, href: ORIGIN + '/fr/my/avatar', pathname: '/fr/my/avatar' };
-  w.ctx.document.createElement = () => ({ remove() {} });
-  w.ctx.document.documentElement = { appendChild: (s) => vm.runInContext(s.textContent, w.ctx) };
   vm.runInContext(src('hook.js'), w.ctx, { filename: 'hook.js' });
   const run = (code) => vm.runInContext(code, w.ctx);
   const other = run('globalThis.autre = e => { e.r = "intact" }');
@@ -226,15 +229,25 @@ console.log('\nhook.js : l\'éditeur d\'avatar (Next.js, morceaux Turbopack) emp
   // le runtime : let H=globalThis.TURBOPACK; globalThis.TURBOPACK={push:F}; H.forEach(F)
   run('globalThis.recus=[];let H=globalThis.TURBOPACK;globalThis.TURBOPACK={push:c=>recus.push(c)};H.forEach(c=>recus.push(c))');
   run(`globalThis.TURBOPACK.push([null, 3, ${factory}])`);
-  const out = run('recus.map(c => { const e = { l: true }; c[2](e); return e.r; })');
-  check('avant le runtime : 10 accessoires au lieu de 3 chapeaux', out[0], [10, 'Accessory']);
-  check('après le runtime : pareil', out[1], [10, 'Accessory']);
+  const load = (k) => run(`(() => { const x = {}; recus[${k}][2]({ s: (exp) => { x.add = exp[2]; x.type = exp[5]; } }); return x; })()`);
+  const hat = (id) => ({ id, assetType: { id: 8, name: 'Hat' } });
+  const hair = (id) => ({ id, assetType: { id: 41, name: 'Hair Accessory' } });
+  const shirt = (id) => ({ id, assetType: { id: 11, name: 'Shirt' } });
+  const ids = (l) => l.map(a => a.id);
+  const avant = load(0), apres = load(1);
+  const worn = [hat(1), hat(2), hat(3), shirt(9)];
+  check('avant le runtime : un 4e chapeau garde les trois autres', ids(avant.add(hat(4), worn)), [4, 1, 2, 3, 9]);
+  check('après le runtime : pareil', ids(apres.add(hat(4), worn)), [4, 1, 2, 3, 9]);
+  check('un nouveau shirt remplace toujours l\'ancien', ids(avant.add(shirt(10), worn)), [10, 1, 2, 3]);
+  const dix = [hat(11), hat(12), hat(13), hat(14), hat(15), hair(16), hat(17), hat(18), hat(19), hat(20)];
+  check('au 11e accessoire, le plus ancien tombe (10 au total, la limite du serveur)',
+    ids(avant.add(hat(21), dix)), [21, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
+  check('la limite de Roblox est remise après l\'appel', avant.type(8).maxNumber, 3);
   check('un autre module passe tel quel', run('recus[0][4]') === other, true);
   check('Array.isArray reste vrai pour le runtime', run('Array.isArray(H)'), true);
   const page = mainWorld();
   check('hors de /my/avatar : TURBOPACK n\'est pas touché', Object.getOwnPropertyDescriptor(page.ctx, 'TURBOPACK'), undefined);
 }
-
 console.log('\nrelay.js : le relais n\'écoute que la page elle-même (monde isolé)');
 {
   const sent = [];
