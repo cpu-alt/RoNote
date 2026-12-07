@@ -3,8 +3,9 @@
  *  MODE ANONYME SUR ROBLOX.COM
  * --------------------------------------------------------------------------
  *  Le mode anonyme du popup (l'œil de l'entête, ou H) masque aussi, sur toutes
- *  les pages de Roblox, le pseudo (barre du haut et menu de gauche, avec son portrait) et le solde de Robux
- *  (partage d'écran, stream). Le popup recopie son état dans `storage.local`
+ *  les pages de Roblox, le pseudo (barre du haut et menu de gauche, avec le
+ *  portrait et le @nom) et le solde de Robux (barre du haut et son menu
+ *  déroulant), pour le partage d'écran et le stream. Le popup recopie son état dans `storage.local`
  *  (clé `anon`) ; le vrai texte est remplacé à l'écran, pas flouté : rien de
  *  lisible ne reste, même sur une capture agrandie.
  * ==========================================================================
@@ -21,10 +22,14 @@
     .age-bracket-label-username::after{content:"${w}";font-size:12px;font-weight:600}
     nav li:first-child>a[href$="/users/profile"]>span:last-child>*{display:none!important}
     nav li:first-child>a[href$="/users/profile"]>span:last-child::after{content:"${w}"}
+    nav li:first-child>a[href$="/users/profile"]>div>*{display:none!important}
+    nav li:first-child>a[href$="/users/profile"]>div::after{content:"${w}";font-weight:600}
     nav li:first-child>a[href$="/users/profile"] img,.age-bracket-label img{visibility:hidden!important}`;
   const ROBUX_CSS = `
     #nav-robux-amount,#nav-robux-balance{font-size:0!important;letter-spacing:0!important}
-    #nav-robux-amount::after,#nav-robux-balance::after{content:"•••";font-size:14px}`;
+    #nav-robux-amount::after,#nav-robux-balance::after{content:"•••";font-size:14px}
+    [aria-label*="Robux"] .foundation-web-menu-label-title{font-size:0!important;letter-spacing:0!important}
+    [aria-label*="Robux"] .foundation-web-menu-label-title::after{content:"•••";font-size:14px}`;
   let style = null;
   let anon = false, showRobux = false;
   const apply = () => {

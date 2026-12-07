@@ -42,6 +42,8 @@ const ALL_RELEASES = [
         "Mass send: leaner sending. Closed trades are spotted before reading the inventory, a player who already has a pending trade from you is skipped, an offer refused because their item was gone is rebuilt once, and the pause grows if Roblox keeps slowing down. The progress view shows the pace, the end time and why players were skipped."),
       item("Éditeur d'avatar : plus de 3 accessoires par type, à nouveau (jusqu'à 10). Roblox avait refait la page et la limite était revenue.",
         "Avatar editor: more than 3 accessories per type again (up to 10). Roblox had rebuilt the page and the limit was back."),
+      item("Mode anonyme : ton pseudo et ton @nom ne restent plus visibles dans le nouveau menu de gauche de Roblox, et le solde du menu Robux est masqué aussi.",
+        "Anonymous mode: your username and @name no longer show in Roblox's new left menu, and the balance in the Robux menu is hidden too."),
       item('Mass send : la colonne de gauche en onglets (Blocs, Scénarios, Modèles), sans barre de défilement envahissante.',
         'Mass send: the left column now uses tabs (Blocks, Scenarios, Presets), without an intrusive scrollbar.'),
       item("Mass send : des garde-fous contre les mistrades. Inventaire relu avant chaque envoi (plus d'item en hold), jamais de perte de value au-delà de ton minimum, pause sans values Rolimon's, et un trade envoyé qui devient perdant est annulé tout seul.",
