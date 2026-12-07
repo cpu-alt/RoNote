@@ -57,9 +57,11 @@ est plus confortable pour les utilisateurs. À toi de choisir.
 ## 3. Questions du formulaire
 
 **Does your add-on use code generators, minifiers, template engines or bundlers?**
-→ **No.** `tools/build.py` copie les fichiers de `src/` tels quels, sans aucune
-transformation (vérifié : aucun minificateur ni bundler). Mozilla ne demande donc pas
-le code source à part.
+→ **Yes** (depuis la toile React Flow du Mass send, déc. 2026). `tools/build.py` copie
+toujours `src/` tel quel, mais `src/mass/flow/canvas.js` et `canvas.css` sont produits par
+Vite à partir de `mass-canvas/` (React, React Flow, Tailwind), **sans minification**. Joindre
+le zip des sources du dépôt (ou le lien GitHub) avec la commande :
+`npm ci && npm run build:canvas` (Node 22) puis `python tools/build.py`.
 
 **License** → **MIT**
 
@@ -100,7 +102,7 @@ Le reviewer de Mozilla lit le code. Ce bloc lui épargne de deviner pourquoi RoN
 touche au réseau de la page :
 
 ```
-RoNote is plain JavaScript: no bundler, no minifier, no remote code. tools/build.py only copies src/ into dist/firefox/ with manifest.firefox.json as manifest.json.
+RoNote is plain JavaScript, no minifier, no remote code. tools/build.py only copies src/ into dist/firefox/ with manifest.firefox.json as manifest.json. One exception: src/mass/flow/canvas.js and canvas.css (the Mass send canvas) are bundled by Vite from mass-canvas/ (React, React Flow, Tailwind CSS), unminified; to rebuild them: npm ci && npm run build:canvas (Node 22).
 
 Three things a reviewer may want explained:
 

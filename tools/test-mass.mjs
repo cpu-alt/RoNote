@@ -384,6 +384,58 @@ console.log('\nGarde-fous : contrôle avant envoi, values, trades envoyés surve
   const j4 = await R.getJob();
   check('un item qui fait échouer deux envois est mis de côté', !!j4.bad.g1 && tried.length >= 3 && !tried.slice(2).some(x => x.includes('g1')));
   await reset(d4);
+
+  console.log('\nEnvoi plus sobre (7 déc.)');
+  // Trades fermés : on le sait avant de lire son inventaire, qui n'est pas demandé.
+  const read = [];
+  const d5 = deps({ canTrade: async (uid) => uid !== 11, theirItems: async (uid) => { read.push(uid); return { items: [item('t' + uid, 100, 1150)] }; } });
+  await reset(d5);
+  const pv5 = await R.previewFlow(one(), d5, 5, clock);
+  check('trades fermés : sauté avant de lire son inventaire (aperçu compris)', !read.includes(11) && pv5.log.some(e => e.uid === 11 && e.reason === 'cannot-trade'));
+
+  // Un trade de moi attend déjà sa réponse : sauté, sans requête.
+  const read6 = [];
+  const d6 = deps({ pendingWith: async () => [11], theirItems: async (uid) => { read6.push(uid); return { items: [item('t' + uid, 100, 1150)] }; } });
+  await reset(d6);
+  await R.startJob(one(), d6, clock);
+  await new Promise(res => setTimeout(res, 10));
+  const j6 = await R.getJob();
+  check('trade déjà en attente avec lui : sauté sans lire son inventaire', !d6.sent.includes(11) && !read6.includes(11) && d6.sent.includes(12));
+  check('les raisons de saut sont comptées', j6.stats.why?.pending === 1);
+  check('le rythme se mesure sur les envois', (j6.sentAt || []).length === 1);
+
+  // Son item est parti : l'offre est remontée sur son inventaire relu et repart une fois.
+  const plans7 = [];
+  const d7 = deps({
+    theirItems: async (uid, fresh) => ({ items: fresh ? [item('u' + uid, 101, 1150)] : [item('t' + uid, 100, 1150)] }),
+    send: async (o) => { plans7.push(o.plan.get.map(i => i.uaid).join()); return plans7.length === 1 ? { error: 'One or more userAssets are invalid', status: 400 } : { ok: true, tradeId: 77 }; }
+  });
+  await reset(d7);
+  await R.startJob(one(), d7, clock);
+  await new Promise(res => setTimeout(res, 10));
+  const j7 = await R.getJob();
+  check('item parti : offre remontée et renvoyée une fois', plans7.join('|') === 't11|u11' && j7.stats.sent === 1 && j7.stats.errors === 0
+    && j7.log.some(e => e.kind === 'sent' && e.retried));
+
+  // Refus lié à ses réglages de trade : sauté, pas une panne, mes items ne prennent pas d'échec.
+  const d8 = deps({ send: async () => ({ error: "This user's privacy settings are too strict", status: 400 }) });
+  await reset(d8);
+  await R.startJob(one(), d8, clock);
+  await new Promise(res => setTimeout(res, 10));
+  const j8 = await R.getJob();
+  check('refus « privacy » : sauté (n\'accepte pas les trades), pas compté en erreur', j8.stats.errors === 0 && !Object.keys(j8.fails || {}).length
+    && j8.log.some(e => e.reason === 'cannot-trade'));
+
+  // Roblox freine encore : la pause double (10 puis 20 min), un envoi réussi remet à zéro.
+  const d9 = deps({ send: async () => ({ error: 'Too many requests', status: 429 }) });
+  await reset(d9);
+  await R.startJob(one(), d9, clock);
+  await new Promise(res => setTimeout(res, 10));
+  const p1 = (await R.getJob()).pauseUntil - now;
+  now += p1 + 1000; await R.massTick(d9, clock);
+  const j9 = await R.getJob();
+  check('429 de suite : pause de 10 min, puis de 20', p1 === 10 * 60e3 && j9.pauseUntil - now === 20 * 60e3 && j9.limits === 2);
+  await reset(d9);
 }
 
 console.log('\nFlip : écouler un item avec une perte fixée en R$');

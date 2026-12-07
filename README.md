@@ -151,6 +151,10 @@ This produces `dist/chrome/`, `dist/firefox/` and the matching `.zip` files. Loa
 **With Node**, the equivalents: `npm run check:node`, `npm run build:node`, `npm test`.
 Icons are regenerated with `npm run icons`, only if you change them.
 
+The Mass send canvas is the only part with a build step: its React Flow source lives in
+`mass-canvas/` and is built with `npm install && npm run build:canvas` into
+`src/mass/flow/` (committed, unminified). Only needed if you change `mass-canvas/`.
+
 ### Tests and previews
 
 ```bash

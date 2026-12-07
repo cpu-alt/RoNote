@@ -841,6 +841,7 @@ export const SKIP_LABEL = {
   self: "c'est toi",
   recent: 'déjà contacté récemment',
   'cannot-trade': "n'accepte pas les trades",
+  pending: 'un trade de toi attend déjà sa réponse',
   error: 'erreur de lecture',
   'my-gone': "un de tes items n'est plus dans ton inventaire",
   'my-hold': 'un de tes items est en hold',
