@@ -9,9 +9,16 @@
  *  et envoie au plus UN trade ; le suivant attend le délai choisi (30 s au
  *  moins, plancher des alarmes de Chrome), à ±20 % pour ne pas tomber pile.
  *
+ *  7 déc. : l'envoi est plus sobre. « Peut-on échanger avec lui ? » (petite
+ *  requête, gardée 5 min) passe avant son inventaire ; un joueur qui a déjà
+ *  un trade de moi en attente est sauté sans requête ; si Roblox refuse parce
+ *  qu'un de ses items est parti, l'offre est remontée une fois sur son
+ *  inventaire relu ; un refus lié à ses réglages de trade n'est pas une panne ;
+ *  et Roblox qui freine encore double la pause (10, 20, 40, 60 min).
+ *
  *  Rien ne part sans le bouton « Lancer » de la page Mass send. Le job
  *  s'arrête seul : nombre de trades atteint, plus de cibles, ou Roblox qui
- *  freine (429 : pause de 10 min ; vérification en deux étapes : pause,
+ *  freine (429 : pause de 10 min, puis plus longue ; vérification en deux étapes : pause,
  *  le joueur reprend à la main). Cinq erreurs de suite le mettent en pause.
  *
  *  Le réseau passe par `deps`, fourni par le service worker : ce module ne
@@ -37,6 +44,8 @@ const OPEN_KEEP = 7 * 86400e3;
 const OPEN_MAX = 300;
 const VALUES_MAX_AGE = 2 * 3600e3;       // Rolimon's muet depuis plus longtemps : on n'envoie plus
 const FAILS_MAX = 2;                     // un item qui fait échouer deux envois est mis de côté
+const LIMIT_PAUSE_MAX = 60 * 60_000;     // Roblox qui freine encore : 10, 20, 40 puis 60 min au plus
+const RATE_WINDOW = 3 * 3600e3;          // le rythme affiché : les envois des 3 dernières heures
 
 const get = async (k, d) => (await B.storage.local.get(k))?.[k] ?? d;
 const put = (k, v) => B.storage.local.set({ [k]: v });
@@ -76,9 +85,21 @@ function newJob(flow, cfg, now, preview = false) {
     id: `j${now.toString(36)}`, flowId: flow.id, name: flow.name, cfg, preview,
     status: 'running', reason: null, startedAt: now, endedAt: null, nextAt: now, pauseUntil: 0,
     queue: [], seen: {}, src: cfg.targets.map(t => ({ ...t, at: 0, cursor: '', done: false })),
-    stats: { sent: 0, skipped: 0, examined: 0, errors: 0, cancelled: 0 }, streak: 0, log: [], fails: {}, bad: {}
+    stats: { sent: 0, skipped: 0, examined: 0, errors: 0, cancelled: 0, why: {} }, streak: 0, limits: 0, sentAt: [], log: [], fails: {}, bad: {}
   };
 }
+
+/**
+ * Roblox freine (429) : la pause double à chaque fois de suite (10, 20, 40 min, 60 au plus), au lieu
+ * de retaper toutes les 10 min et de se faire freiner plus longtemps. Un envoi réussi remet à zéro.
+ */
+function limitPause(job, now) {
+  job.limits = (job.limits || 0) + 1;
+  job.pauseUntil = now + Math.min(LIMIT_PAUSE_MAX, LIMIT_PAUSE * 2 ** (job.limits - 1));
+}
+
+/** Un refus de Roblox qui vise le joueur (ses réglages de trade), pas l'offre ni mes items. */
+const CANNOT_TRADE = /privacy|cannot trade|can'?t trade|not (be )?able to trade|not allowed to trade|trade.*(disabled|restricted)/i;
 
 /** La cible suivante ; remplit la file depuis les sources quand elle est vide. null : plus personne. */
 export async function nextTarget(job, deps) {
@@ -150,6 +171,11 @@ async function processTarget(job, tgt, ctx) {
   if (tgt.id === me) return { kind: 'skip', reason: 'self' };
   const last = sentMap[tgt.id];
   if (last && job.cfg.pace.skipDays && now - last < job.cfg.pace.skipDays * 86400e3) return { kind: 'skip', reason: 'recent' };
+  // Un trade de moi attend déjà sa réponse (envoyé d'ici ou à la main) : un second ne ferait que l'agacer.
+  if (ctx.pending?.has(tgt.id)) return { kind: 'skip', reason: 'pending' };
+  // Avant l'inventaire (plusieurs pages) : une petite requête, gardée 5 min, écarte ceux qui ont fermé leurs trades.
+  const can = await safe(() => deps.canTrade(tgt.id), null);
+  if (can === false) return { kind: 'skip', reason: 'cannot-trade' };
   let inv;
   try { inv = await deps.theirItems(tgt.id); } catch (e) {
     return e?.status === 429 ? { kind: 'limited', msg: String(e?.message || e) } : { kind: 'skip', reason: 'error', msg: String(e?.message || e) };
@@ -158,8 +184,6 @@ async function processTarget(job, tgt, ctx) {
   const plan = planOffer(mine, inv?.items || [], job.cfg, tgt.wanted);
   if (plan.skip) return { kind: 'skip', reason: plan.skip };
   if (job.preview) return { kind: 'offer', plan };
-  const can = await safe(() => deps.canTrade(tgt.id), null);
-  if (can === false) return { kind: 'skip', reason: 'cannot-trade' };
   // Garde-fou : mon inventaire relu à l'instant (un item parti ou passé en hold depuis le cache),
   // l'offre remontée dessus, puis contrôlée item par item avant de partir.
   let fresh;
@@ -167,18 +191,33 @@ async function processTarget(job, tgt, ctx) {
     return e?.status === 429 ? { kind: 'limited', msg: String(e?.message || e) } : { kind: 'skip', reason: 'verify' };
   }
   ctx.mine = fresh;
-  const final = planOffer(fresh.filter(i => !bad[i.uaid]), inv?.items || [], job.cfg, tgt.wanted);
+  const usable = fresh.filter(i => !bad[i.uaid]);
+  let theirs = inv?.items || [];
+  let final = planOffer(usable, theirs, job.cfg, tgt.wanted);
   if (final.skip) return { kind: 'skip', reason: final.skip };
-  const no = guardPlan(final, fresh, inv?.items || [], job.cfg);
+  let no = guardPlan(final, fresh, theirs, job.cfg);
   if (no) return { kind: 'skip', reason: no, plan: final };
-  const res = await deps.send({ partnerId: tgt.id, partner: tgt.name, plan: final });
-  if (res?.ok) return { kind: 'sent', plan: final, tradeId: res.tradeId || null };
+  let res = await deps.send({ partnerId: tgt.id, partner: tgt.name, plan: final });
+  // Refusé parce qu'un de ses items est parti entre-temps : son inventaire relu, l'offre est remontée
+  // dessus et repart UNE fois (au lieu de perdre ce joueur). Pas d'autre essai : on reste sobre.
+  let retried = false;
+  if (!res?.ok && !res?.challenge && !res?.twoStep && !isLimited(res)) {
+    const again = await safe(() => deps.theirItems(tgt.id, true), null);
+    if (again && guardPlan(final, fresh, again.items || [], job.cfg) === 'their-gone') {
+      theirs = again.items || [];
+      const next = planOffer(usable, theirs, job.cfg, tgt.wanted);
+      no = next.skip ? 'their-gone' : guardPlan(next, fresh, theirs, job.cfg);
+      if (no) return { kind: 'skip', reason: 'their-gone', plan: final };
+      final = next; retried = true;
+      res = await deps.send({ partnerId: tgt.id, partner: tgt.name, plan: final });
+    }
+  }
+  if (res?.ok) return { kind: 'sent', plan: final, tradeId: res.tradeId || null, retried };
   if (res?.challenge || res?.twoStep) return { kind: 'challenge', plan: final };
-  if (res?.status === 429 || /too many|429|trop de/i.test(String(res?.error || ''))) return { kind: 'limited', msg: String(res?.error || '429') };
-  // Refusé par Roblox : un de ses items parti entre-temps n'est pas une panne. Sinon, les items de
-  // l'offre prennent un échec ; au deuxième, ils sont mis de côté pour la suite (hold mal signalé…).
-  const theirs = await safe(() => deps.theirItems(tgt.id, true), null);
-  if (theirs && guardPlan(final, fresh, theirs.items || [], job.cfg) === 'their-gone') return { kind: 'skip', reason: 'their-gone', plan: final };
+  if (isLimited(res)) return { kind: 'limited', msg: String(res?.error || '429') };
+  // Ses réglages de trade refusent l'échange (Roblox le dit à l'envoi) : sauté, pas une panne.
+  if (CANNOT_TRADE.test(String(res?.error || ''))) return { kind: 'skip', reason: 'cannot-trade', plan: final };
+  // Sinon, les items de l'offre prennent un échec ; au deuxième, ils sont mis de côté pour la suite (hold mal signalé…).
   job.fails ||= {}; job.bad ||= {};
   for (const i of final.give) {
     job.fails[i.uaid] = (job.fails[i.uaid] || 0) + 1;
@@ -186,6 +225,8 @@ async function processTarget(job, tgt, ctx) {
   }
   return { kind: 'error', plan: final, msg: String(res?.error || 'échec') };
 }
+
+const isLimited = (res) => res?.status === 429 || /too many|429|trop de/i.test(String(res?.error || ''));
 
 /** Ce qu'il faut pour réévaluer un trade envoyé plus tard : les items par identifiant, pas par nom. */
 const refOf = (i) => ({ a: Number(i.assetId) || 0, b: Number(i.bundleId) || 0 });
@@ -246,7 +287,7 @@ function entryOf(tgt, r) {
     });
   }
   if (r.kind === 'skip') return { ...base, kind: 'skip', reason: r.reason };
-  if (r.kind === 'sent') return { ...base, kind: 'sent', tradeId: r.tradeId };
+  if (r.kind === 'sent') return { ...base, kind: 'sent', tradeId: r.tradeId, retried: r.retried || undefined };
   if (r.kind === 'offer') return { ...base, kind: 'offer' };
   return { ...base, kind: r.kind, msg: r.msg || null };
 }
@@ -260,6 +301,12 @@ async function schedule(job, when) {
   if (job.status !== 'running') return;
   job.nextAt = when;
   await safe(() => B.alarms.create(ALARM, { when }));
+}
+
+/** Les joueurs qui ont déjà un trade de moi en attente (la liste des Envoyés déjà en mémoire : aucune requête). */
+async function pendingSet(deps) {
+  const ids = deps.pendingWith ? await safe(() => deps.pendingWith(), null) : null;
+  return new Set((ids || []).map(Number).filter(Boolean));
 }
 
 let busy = null;
@@ -284,13 +331,14 @@ async function tickOnce(deps, clock, rnd) {
     await schedule(job, clock() + 60_000); await saveJob(job); return job;
   }
   const sentMap = await get(SENT, {});
-  const ctx = { deps, mine, me, sentMap, now: 0 };
+  const pending = await pendingSet(deps);
+  const ctx = { deps, mine, me, sentMap, pending, now: 0 };
   const t0 = clock();
   let sent = false, examined = 0;
   while (!sent && examined < TICK_TARGETS && clock() - t0 < TICK_BUDGET && job.status === 'running') {
     let tgt;
     try { tgt = await nextTarget(job, deps); } catch (e) {
-      if (e?.status === 429) { job.pauseUntil = clock() + LIMIT_PAUSE; log(job, { kind: 'limited', msg: 'liste des cibles' }, clock()); break; }
+      if (e?.status === 429) { limitPause(job, clock()); log(job, { kind: 'limited', msg: 'liste des cibles' }, clock()); break; }
       skipBroken(job);
       log(job, { kind: 'error', msg: String(e?.message || e) }, clock());
       continue;
@@ -300,15 +348,17 @@ async function tickOnce(deps, clock, rnd) {
     ctx.now = clock();
     const r = await processTarget(job, tgt, ctx);
     log(job, entryOf(tgt, r), clock());
-    if (r.kind === 'skip') { job.stats.skipped++; continue; }
+    if (r.kind === 'skip') { job.stats.skipped++; job.stats.why ||= {}; job.stats.why[r.reason] = (job.stats.why[r.reason] || 0) + 1; continue; }
     if (r.kind === 'sent') {
-      sent = true; job.stats.sent++; job.streak = 0; sentMap[tgt.id] = clock();
+      sent = true; job.stats.sent++; job.streak = 0; job.limits = 0; sentMap[tgt.id] = clock();
+      pending.add(tgt.id);
+      job.sentAt = [...(job.sentAt || []), clock()].filter(t => clock() - t < RATE_WINDOW).slice(-200);
       await watchTrade(job, r.plan, r.tradeId, clock());
       if (job.stats.sent >= job.cfg.pace.maxTrades) finish(job, 'done', 'max', clock());
       continue;
     }
     if (r.kind === 'challenge') { job.queue.unshift(tgt); finish(job, 'paused', '2sv', clock()); break; }
-    if (r.kind === 'limited') { job.queue.unshift(tgt); job.pauseUntil = clock() + LIMIT_PAUSE; break; }
+    if (r.kind === 'limited') { job.queue.unshift(tgt); limitPause(job, clock()); break; }
     job.stats.errors++; job.streak++;
     if (job.streak >= ERRORS_MAX) { finish(job, 'paused', 'errors', clock()); break; }
   }
@@ -357,6 +407,7 @@ export async function previewFlow(flow, deps, n = 5, clock = Date.now) {
   if (!(await valuesOk(job, deps, clock()))) return { error: 'values' };
   const mine = await deps.myItems();
   const sentMap = await get(SENT, {});
+  const pending = await pendingSet(deps);
   const t0 = clock();
   let offers = 0, looked = 0;
   while (offers < n && looked < n * 3 && clock() - t0 < 25_000) {
@@ -368,7 +419,7 @@ export async function previewFlow(flow, deps, n = 5, clock = Date.now) {
     }
     if (!tgt) break;
     looked++;
-    const r = await processTarget(job, tgt, { deps, mine, me, sentMap, now: clock() });
+    const r = await processTarget(job, tgt, { deps, mine, me, sentMap, pending, now: clock() });
     log(job, entryOf(tgt, r), clock());
     if (r.kind === 'offer') offers++;
     if (r.kind === 'limited') break;

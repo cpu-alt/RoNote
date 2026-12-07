@@ -466,3 +466,6 @@ select.inp { height: 36px; cursor: pointer; }
 
 /* Ne pas contacter : rouge, liaison en pointillés (il retire des joueurs, il n'en ajoute pas). */
 .sx { --sc: var(--loss); }
+
+/* Pourquoi les joueurs sont sautés (les trois raisons les plus fréquentes). */
+.run-skip { font-size: 12px; padding: 0 12px 8px; }

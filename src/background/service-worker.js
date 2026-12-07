@@ -1504,6 +1504,8 @@ function massDeps() {
       return total;
     },
     decline: (tradeId) => api.declineTrade(tradeId),
+    // Les joueurs à qui j'ai déjà un trade en attente : la liste des Envoyés déjà en mémoire (aucune requête).
+    pendingWith: async () => ((await getState()).snapshot?.outbound || []).map(t => Number(t?.partner?.id)).filter(Boolean),
     canTrade: async (uid) => { const c = await api.canTradeWith(uid); return c ? c.canTrade : null; },
     owners: (itemId, cursor) => api.getItemOwners(itemId, cursor),
     // Le registre des copies Rolimon's : la même page (gardée 2 min) que le graphique d'une fiche.

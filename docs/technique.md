@@ -1577,3 +1577,45 @@ Compte), mais `isTarget` l'écarte des cibles. `compileFlow` en fait `cfg.exclud
 appel de `nextTarget`, ces IDs (et les bots de `/ext/v1/bots`, gardés 1 h par `sharedList`) sont marqués dans
 `job.seen` : ils ne sont jamais mis en file. Liste Neuronal absente (route pas encore déployée, fiches
 coupées) : une ligne « à savoir » dans le journal, et seule la liste de l'utilisateur est écartée.
+
+## Mass send : la toile sur React Flow, l'envoi plus sobre (7 déc.)
+
+**La toile.** Seul morceau de RoNote avec une étape de construction : `mass-canvas/` (React 19,
+`@xyflow/react` 13, composants React Flow UI recopiés en JSX : BaseNode, BaseHandle, ZoomSlider,
+ButtonEdge ; Button et Slider de shadcn ; Tailwind 4) est construit par Vite en
+`src/mass/flow/canvas.js` + `canvas.css`, **committés** pour que `python tools/build.py` reste sans
+Node, et **non minifiés** pour la relecture des stores (AMO : voir `docs/publication-firefox.md`).
+La CI reconstruit et refuse un `src/mass/flow/` qui ne suit pas les sources.
+
+- La toile est **contrôlée** par `mass.js` : `mountCanvas(el, handlers, labels, canConnect)` rend une
+  petite API (`update(model)`, `fit`, `focus`, `toWorld`, `heights`). Le modèle arrive tout prêt
+  (textes traduits, icônes et branches en HTML déjà échappé) ; chaque geste repart en rappel
+  (`select`, `move`, `connect`, `reconnect`, `removeLink`, `quickAdd`…). Les règles (linkProblem,
+  linkLogical, insertion…) restent dans `common/mass.js` : la toile ne les connaît pas.
+- Tailwind **sans preflight** (le reste de la page garde `mass.css`) et seulement les classes de
+  `mass-canvas/src` (`source(none)` + `@source`). Les jetons shadcn (`card`, `border`, `primary`…)
+  pointent sur les variables de `mass.css`. Les boutons shadcn ont besoin d'un mini-reset (fond
+  transparent) : sans preflight, un `<button>` garde le gris du navigateur.
+- React Flow 13 a changé deux choses qui ont coûté du temps : `onNodesChange` reçoit un
+  `NodeChangeset` (plus un tableau : `changes.getByType('position')`, `applyTo`), et `fitView`
+  prend un `padding` en `'px'`/`'%'` (un nombre est lu en pixels). Le store est découpé
+  (`useViewportStore`…) : les bornes de zoom passent en props au ZoomSlider.
+- Seul le bout d'**arrivée** d'une liaison se déplace (`reconnectable: 'target'`) : tirer d'une
+  sortie crée toujours une nouvelle liaison, et lâchée dans le vide elle propose d'intercaler un
+  bloc (`addAt`). Lâchée sur le corps d'un bloc, elle relie aussi (et le toast dit pourquoi si c'est
+  refusé). Le clic sur le fond qui suit un lâcher dans le vide ne referme pas ce menu (400 ms).
+- Le registre `ui.reactflow.dev` n'était pas joignable au moment d'écrire : les composants React
+  Flow UI sont recopiés d'après leur doc. Les remplacer par `npx shadcn add` plus tard ne change rien
+  au reste (mêmes noms, mêmes props).
+
+**L'envoi** (`background/mass.js`, `processTarget`) :
+- `canTrade` (petite requête, gardée 5 min) passe **avant** l'inventaire du joueur, aperçu compris.
+- `deps.pendingWith()` : les partenaires de la liste des Envoyés déjà en mémoire ; un joueur qui
+  a un trade de moi en attente est sauté (`pending`), sans requête.
+- Refus de Roblox et son inventaire relu montre un item parti : l'offre est remontée et repart
+  **une fois** (`retried` dans le journal). Un refus qui parle de ses réglages de trade
+  (`CANNOT_TRADE`) est un saut `cannot-trade`, pas une erreur, et mes items n'y prennent pas d'échec.
+- 429 : `limitPause` double la pause à chaque 429 de suite (10, 20, 40, 60 min max), remise à zéro
+  au premier envoi réussi.
+- Le job garde `stats.why` (raisons de saut) et `sentAt` (envois des 3 dernières heures) : la page
+  en tire le rythme réel, l'heure de fin estimée et les trois raisons de saut principales.

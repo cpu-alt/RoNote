@@ -1111,8 +1111,27 @@ function logRow(e) {
   const d = Number(e.getValue) - Number(e.giveValue);
   const m = Number.isFinite(e.margin) ? `<span class="${e.margin >= 0 ? 'up' : 'down'} num">${e.margin > 0 ? '+' : ''}${e.margin} %${Number.isFinite(d) ? ` · ${signed(d)}` : ''}</span>` : '';
   const kind = { sent: tt('envoyé'), skip: tt('sauté'), error: tt('erreur'), challenge: tt('2 étapes'), limited: tt('freiné'), offer: tt('offre'), cancel: tt('annulé (devenu perdant)'), info: tt('à savoir') }[e.kind] || e.kind;
-  const why = e.kind === 'skip' ? tt(SKIP_LABEL[e.reason] || e.reason || '') : e.msg ? tt(e.msg) : e.tradeId ? `#${Number(e.tradeId)}` : '';
+  const why = e.kind === 'skip' ? tt(SKIP_LABEL[e.reason] || e.reason || '') : e.msg ? tt(e.msg)
+    : e.tradeId ? `#${Number(e.tradeId)}${e.retried ? ' · ' + tt('offre remontée après un refus') : ''}` : '';
   return `<tr><td class="num">${when}</td><td>${who}</td><td>${what}</td><td>${m}</td><td class="k-${esc(e.kind)}">${esc(kind)} <span class="muted">${esc(why)}</span></td></tr>`;
+}
+
+/**
+ * Le rythme réel (trades par heure sur les envois récents) et l'heure de fin estimée : ce qui reste
+ * à envoyer, à ce rythme-là (au délai réglé tant qu'il n'y a pas deux envois pour le mesurer).
+ */
+function runPace(j) {
+  const at = (j.sentAt || []).slice().sort((a, b) => a - b);
+  const left = Math.max(0, (j.cfg?.pace?.maxTrades || 0) - j.stats.sent);
+  const gap = at.length >= 2 ? (at.at(-1) - at[0]) / (at.length - 1) : (j.cfg?.pace?.delay || 60) * 1000;
+  const perHour = at.length >= 2 && gap > 0 ? Math.round(3600e3 / gap) : null;
+  const end = j.status === 'running' && left ? Math.max(Date.now(), j.pauseUntil || j.nextAt || 0) + Math.max(0, left - 1) * gap : null;
+  return { perHour, end };
+}
+/** Pourquoi les joueurs ont été sautés : les trois raisons les plus fréquentes. */
+function skipWhy(j) {
+  const top = Object.entries(j.stats.why || {}).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  return top.map(([r, n]) => `${tt(SKIP_LABEL[r] || r)} ${n}`).join(' · ');
 }
 
 function renderRun() {
@@ -1122,6 +1141,7 @@ function renderRun() {
   el.hidden = false;
   const max = j.cfg?.pace?.maxTrades || 1;
   const wait = j.status === 'running' ? Math.max(0, Math.round(((j.pauseUntil || j.nextAt || 0) - Date.now()) / 1000)) : 0;
+  const pace = runPace(j), why = skipWhy(j);
   el.innerHTML = `
     <div class="run-top">
       <span class="run-st ${esc(j.status)}">${esc(tt(STATUS[j.status] || j.status))} · ${esc(j.name || '')}</span>
@@ -1130,6 +1150,8 @@ function renderRun() {
       <span class="kv">${esc(tt('Regardés'))} <b>${j.stats.examined}</b></span>
       <span class="kv">${esc(tt('Sautés'))} <b>${j.stats.skipped}</b></span>
       ${j.stats.cancelled ? `<span class="kv">${esc(tt('Annulés'))} <b>${j.stats.cancelled}</b></span>` : ''}
+      ${pace.perHour ? `<span class="kv">${esc(tt('Rythme'))} <b>${esc(tt('{n} / h', { n: pace.perHour }))}</b></span>` : ''}
+      ${pace.end ? `<span class="kv">${esc(tt('Fin estimée vers {t}', { t: new Date(pace.end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }))}</span>` : ''}
       ${j.status === 'running' ? `<span class="kv" id="run-wait">${esc(j.pauseUntil ? tt('Roblox freine : reprise dans {s} s', { s: wait }) : tt('Prochain dans {s} s', { s: wait }))}</span>` : ''}
       <span class="grow"></span>
       ${j.status === 'running' ? `<button class="btn" data-ctl="pause">${ic('pause')}<span>${esc(tt('Pause'))}</span></button>` : ''}
@@ -1138,6 +1160,7 @@ function renderRun() {
         : `<button class="btn ghost" data-ctl="clear">${esc(tt('Effacer'))}</button>`}
     </div>
     ${WHY[j.reason] ? `<div class="run-why">${esc(tt(WHY[j.reason]))}</div>` : ''}
+    ${why ? `<div class="run-skip muted">${esc(tt('Sautés :'))} ${esc(why)}</div>` : ''}
     <div class="log">${j.log.length ? `<table><tr><th>${esc(tt('Heure'))}</th><th>${esc(tt('Joueur'))}</th><th>${esc(tt('Tu donnes → tu reçois'))}</th><th>${esc(tt('Marge'))}</th><th>${esc(tt('Résultat'))}</th></tr>
       ${j.log.slice(0, 120).map(logRow).join('')}</table>` : `<p class="muted" style="padding:8px 10px">${esc(tt('Premier tour en cours…'))}</p>`}</div>`;
 }

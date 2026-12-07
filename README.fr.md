@@ -113,6 +113,10 @@ ensuite `dist/chrome` comme décrit plus haut ; après un rebuild, le bouton
 **Avec Node**, les équivalents : `npm run check:node`, `npm run build:node`, `npm test`.
 Les icônes se régénèrent avec `npm run icons`, uniquement si tu les modifies.
 
+La toile du Mass send est le seul morceau qui se construit : ses sources React Flow sont
+dans `mass-canvas/`, construites par `npm install && npm run build:canvas` dans
+`src/mass/flow/` (committé, non minifié). Seulement si tu modifies `mass-canvas/`.
+
 Procédure complète, dépannage inclus : **[Construire depuis les sources, en détail](docs/technique.md#construire-depuis-les-sources-en-détail)**.
 
 ### Tests
