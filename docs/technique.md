@@ -1106,18 +1106,24 @@ délai du site. Un échec compte comme un envoi pour le délai : pas de relance 
   qui fait exactement ces appels depuis son worker. Reste à faire : supprimer la plus ancienne
   (`DELETE /api/ads/{id}`, `GET /api/ads/mine`) avant de republier, sinon tout bloque à 5.
 - Rotility (`rotility.com`) retiré le 14 nov. : MYd ne garde que Rolimon's et RoUtility.
-- **Session introuvable, tous navigateurs** (7 déc., client Elite sous Helium bloqué sur « Connecte-toi d'abord »).
-  `sessionOf` : les cookies que le navigateur enverrait à l'API (`getAll({ url })`), sinon la session du site où
-  qu'elle soit rangée (`getAll({ domain })`, filtrée par nom pour Rolimon's : `_RoliVerification`) : cookies tiers
-  bloqués ou partitionnés (Helium, Brave, Opera, Firefox strict), host-only sur www. Chaque requête essaie
-  `partitionKey: {}` puis `firstPartyDomain: null` (First-Party Isolation de Firefox) ; magasin par défaut puis les
-  autres (`getAllCookieStores` : privé, conteneurs) ; à nom égal, le non partitionné. Le serveur s'en moque : il
-  n'envoie le cookie qu'au site. Mode « Ici » : un 422/401 avec la permission `cookies` déjà là → `retryWithSession`
-  pose `Cookie` par une règle DNR de session (id 3, `tabIds: [-1]`, API du site seulement) le temps d'un essai.
-  Après « Se connecter » (Rolimon's), si la permission est là et qu'aucune session n'est lisible : état `blocked`
-  (« cookies bloqués par le navigateur ») au lieu de « connecté ». Rolimon's a maintenant `origin: https://api.rolimons.com/*` : la permission est obligatoire, mais Chrome
-  (Accès aux sites « au clic ») et Firefox laissent l'utilisateur la retirer, et sans elle `cookies.getAll` rend `[]`.
-  Le popup la demande avec `cookies` au clic « Sur le serveur » ; erreurs `site_perm` / `no_session` avec les sites.
+- **Session introuvable** (7 déc., client Elite sous Helium, connecté, bloqué sur « Connecte-toi d'abord » au clic
+  « Sur le serveur »). **Cause reproduite dans un vrai Chromium** : `cookies.getAll` ne rend un cookie de domaine
+  (`.rolimons.com`) que si l'extension a accès à `rolimons.com` lui-même ; avec `www.` et `api.` seulement, la liste
+  revient vide, sans erreur. Chez MYd ça marchait grâce à `<all_urls>` (« Autoriser les captures » du proof).
+  Remède : `cookieOrigin: 'https://rolimons.com/*'` (facultative dans les deux manifestes : une permission
+  obligatoire en plus désactiverait l'extension à la mise à jour), demandée avec `cookies` au clic « Se connecter »
+  et « Sur le serveur » (une seule question, le geste ne survit pas à deux).
+  Autres cas couverts par `sessionOf` : cookies partitionnés (`partitionKey: {}`), First-Party Isolation de Firefox
+  (`firstPartyDomain: null` ; **Chrome lève, sans promesse, sur cette clé** : `try`, pas `.catch`), autres magasins
+  (`getAllCookieStores` : privé, conteneurs), session rangée hors de l'URL de l'API (`getAll({ domain })`, par nom
+  pour Rolimon's). Navigateur qui ne joint pas la session au worker (cookies tiers bloqués) : `retryWithSession`
+  pose `Cookie` par une règle DNR de session (id 3, `tabIds: [-1]`, API du site seulement) le temps d'un nouvel
+  essai, pour l'envoi « Ici » et l'état RoUtility ; une session déjà refusée n'est pas réessayée.
+  Après « Se connecter » (Rolimon's) sans session lisible : état `blocked`. Erreurs du relais : `site_perm`,
+  `no_session` + un code de support sans aucune valeur (`sessionDiag` : `RL-A1C1U0D1S1M1` = API, domaine des cookies,
+  cookies par URL, par domaine, session nommée, magasins). Site coché sans session : `missing`, dit dans le popup.
+  Test en vrai : charger `dist/chrome` dans Chromium (Playwright, `--load-extension`), poser les cookies avec
+  `chrome.cookies.set`, appeler `sessionOf` depuis la page du popup.
 
 ## Partager un proof (Elite, en préparation après 2.16.13)
 

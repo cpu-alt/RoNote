@@ -14,6 +14,7 @@ repertoire conserve.
 Equivalent de tools/build.mjs, pour une machine sans Node.
 """
 import json
+import os
 import shutil
 import sys
 import zipfile
@@ -30,6 +31,15 @@ TARGETS = [
     # Firefox n'a pas l'API offscreen : le repli audio passe par un onglet.
     {"name": "firefox", "manifest": "manifest.firefox.json", "skip": ("offscreen/",)},
 ]
+
+
+# Release sans Mass send (demande de MYd, 7 dec.) : `RONOTE_SANS_MASS=1 python tools/build.py` ou `--sans-mass`.
+# La page, le moteur et l'envoi ne sont pas copies ; le worker recoit une coquille vide et flags.js dit
+# MASS_SEND = false (menu, message `ronote:mass`, nouveautes). release.yml pose la variable : la retirer
+# de ce workflow suffit a remettre le Mass send dans les paquets publies.
+SANS_MASS = os.environ.get("RONOTE_SANS_MASS") == "1" or "--sans-mass" in sys.argv
+MASS_SKIP = ("mass/", "background/mass.js", "common/mass.js", "common/flags.js")
+MASS_STUBS = ROOT / "tools" / "release-sans-mass"
 
 
 def rel_files(root):
@@ -81,7 +91,17 @@ def main():
                 continue
             if any(rel.startswith(p) for p in t["skip"]):
                 continue
+            if SANS_MASS and any(rel == p or (p.endswith("/") and rel.startswith(p)) for p in MASS_SKIP):
+                continue
             files[rel] = SRC / rel
+        if SANS_MASS:
+            for rel in rel_files(MASS_STUBS):
+                files[rel] = MASS_STUBS / rel
+            # Garde-fou : rien du Mass send ne doit rester dans le paquet, sinon on ne construit pas.
+            left = [r for r in files if r.startswith("mass/") or r == "common/mass.js"
+                    or (r == "background/mass.js" and files[r].parent.parent != MASS_STUBS)]
+            if left or "common/flags.js" not in files:
+                raise SystemExit(f"Build sans Mass send : fichiers encore presents : {left}")
         files["manifest.json"] = SRC / t["manifest"]
 
         out = DIST / t["name"]
@@ -98,6 +118,9 @@ def main():
 
         print(f"OK  {t['name']:<8} {len(files)} fichiers "
               f"· {written} mis a jour · {removed} retires{zipped}")
+
+    if SANS_MASS:
+        print("\nPaquet SANS Mass send (RONOTE_SANS_MASS) : page, moteur et envoi absents des zips.")
 
     if not (SRC / "icons" / "icon128.png").exists():
         print("\n!  Icones manquantes : "

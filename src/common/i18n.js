@@ -1574,6 +1574,8 @@ const EN = {
   "Sans limite": "No limit",
   "Autorisation refusée : RoNote ne peut pas lire tes sessions.": "Permission denied: RoNote can't read your sessions.",
   "Aucune session trouvée pour {sites} : clique sur « Se connecter » à côté du site. Si ça revient, ton navigateur bloque les cookies du site : autorise-les dans ses réglages de cookies (par exemple [*.]rolimons.com dans les sites autorisés), puis reconnecte-toi.": "No session found for {sites}: click “Sign in” next to the site. If this comes back, your browser is blocking the site’s cookies: allow them in its cookie settings (for example [*.]rolimons.com in the allowed sites), then sign in again.",
+  "Sans {sites} : aucune session, clique sur « Se connecter » puis relance.": "Without {sites}: no session, click “Sign in” then start again.",
+  "code": "code",
   "Cookies bloqués par le navigateur : autorise rolimons.com dans ses réglages de cookies, puis reconnecte-toi": "Cookies blocked by the browser: allow rolimons.com in its cookie settings, then sign in again",
   "RoNote n’a pas accès à {sites} : autorise l’accès quand le navigateur le demande, ou dans les réglages de l’extension (Accès aux sites).": "RoNote has no access to {sites}: allow it when the browser asks, or in the extension’s settings (Site access).",
   "Réservé aux abonnés, comme l’auto-post.": "Subscribers only, like auto-post.",

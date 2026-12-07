@@ -7,6 +7,7 @@ Les notes d'une Release GitHub : la section de CHANGELOG.md de cette version.
 Utilise par .github/workflows/release.yml. Sans section pour cette version,
 le script echoue plutot que de publier une Release sans notes.
 """
+import os
 import re
 import sys
 from pathlib import Path
@@ -23,6 +24,9 @@ def notes_for(tag: str) -> str:
         raise SystemExit(f"CHANGELOG.md n'a pas de section pour v{version}")
     title = m.group(0).splitlines()[0].removeprefix("## ").strip()
     body = m.group(1).strip()
+    if os.environ.get("RONOTE_SANS_MASS") == "1":   # paquet sans Mass send : ses lignes ne sont pas annoncees
+        body = "\n".join(l for l in body.splitlines() if not re.match(r"^- \*\*.*mass send", l, re.I)).strip()
+        title = "v" + version + " : corrections" if re.search(r"mass send", title, re.I) else title
     install = ("\n\n---\n\n**Install:** download `ronote-chrome-v{v}.zip` (Chrome, Edge, Brave, Opera) "
                "or `ronote-firefox-v{v}.zip` (Firefox 128+) below, then follow the "
                "[installation steps](https://github.com/cpu-alt/RoNote#installation).").format(v=version)

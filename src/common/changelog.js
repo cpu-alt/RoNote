@@ -12,6 +12,8 @@
  * ==========================================================================
  */
 
+import { MASS_SEND } from './flags.js';
+
 const item = (fr, en) => ({ fr, en });
 
 /** « 2.18.10 » plus récente que « 2.18.9 » : comparaison chiffre à chiffre, pas en texte. */
@@ -21,13 +23,13 @@ export function isNewer(a, b) {
   return false;
 }
 
-export const RELEASES = [
+const ALL_RELEASES = [
   {
     version: null,
     title: item('Éditeur d’avatar réparé', 'Avatar editor fixed'),
     items: [
-      item("Trade ads : ta session Rolimon's trouvée sur tous les navigateurs (Helium, Brave, Opera, Firefox strict, navigation privée). RoNote dit dès la connexion si ton navigateur bloque les cookies du site, et quel site manque.",
-        "Trade ads: your Rolimon's session found on every browser (Helium, Brave, Opera, strict Firefox, private windows). RoNote tells you right after signing in if your browser blocks the site's cookies, and which site is missing."),
+      item("Trade ads : « Connecte-toi d'abord » alors que tu es connecté, c'est réparé. RoNote demande l'accès à rolimons.com au clic pour voir ta session, sur tous les navigateurs (Chrome, Edge, Helium, Brave, Opera, Firefox), et dit quel site manque.",
+        "Trade ads: “Sign in first” while you are signed in is fixed. RoNote asks for access to rolimons.com on click to see your session, on every browser (Chrome, Edge, Helium, Brave, Opera, Firefox), and says which site is missing."),
       item('Mass send : la toile refaite sur React Flow. Déplacement et zoom plus fluides, ronds verts ou rouges pendant qu’on relie, liaison déplaçable par son bout, barre de zoom avec curseur. Tes scénarios restent tels quels.',
         'Mass send: the canvas rebuilt on React Flow. Smoother moving and zooming, green or red ports while linking, links you can move by their end, a zoom bar with a slider. Your scenarios stay as they are.'),
       item("Mass send : un envoi plus sobre. Les trades fermés sont repérés avant de lire l'inventaire, un joueur qui a déjà un trade de toi en attente est sauté, une offre refusée parce que son item est parti est remontée une fois, et la pause s'allonge si Roblox freine encore. Le suivi montre le rythme, l'heure de fin et pourquoi des joueurs sont sautés.",
@@ -1166,3 +1168,14 @@ export const RELEASES = [
     ]
   }
 ];
+
+/**
+ * Un paquet construit sans Mass send (flags.js) n'en parle pas : ses lignes sont retirées, une version qui
+ * ne parlait que de lui disparaît, et un titre qui le nomme devient « Corrections et améliorations ».
+ */
+const aboutMass = (x) => /mass send/i.test(x.fr) || /mass send/i.test(x.en);
+export const withoutMass = (releases) => releases
+  .map(r => ({ ...r, items: r.items.filter(i => !aboutMass(i)),
+    title: aboutMass(r.title) ? item('Corrections et améliorations', 'Fixes and improvements') : r.title }))
+  .filter(r => r.items.length);
+export const RELEASES = MASS_SEND ? ALL_RELEASES : withoutMass(ALL_RELEASES);

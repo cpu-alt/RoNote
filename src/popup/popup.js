@@ -23,6 +23,7 @@ import { goalHtml, mountGoalEditor } from './goal.js';
 import { openOverlay, captureFocus, releaseFocus } from './overlay.js';
 import { askTwoStepCode } from './twostep.js';
 import { fluidHover } from '../common/fluid.js';
+import { MASS_SEND } from '../common/flags.js';
 import {
   setMoneyFormat, seriesText, orderedSeries, toggleSeries, downsample, chartModel, smoothPath,
   chartHtml, legendHtml, mountChart, seriesChips, renderRangedChart
@@ -303,7 +304,7 @@ function fillMeMenu() {
     ${menuRow('add', others.length ? 'swap' : 'plus', t(others.length ? 'Changer ou ajouter un compte' : 'Ajouter un compte'))}
     <div class="mm-hint"${hint ? '' : ' hidden'}>${escapeHtml(hint)}</div>
     <div class="mm-sec">${t('Outils')}</div>
-    ${menuWide('mass', 'workflow', 'Mass send', t('Un trade, plusieurs joueurs'))}
+    ${MASS_SEND ? menuWide('mass', 'workflow', 'Mass send', t('Un trade, plusieurs joueurs')) : ''}
     <div class="mm-grid">
       ${menuTile('history', 'journal', t('Journal'))}
       ${menuTile('profiles', 'radar', t('Profils'))}
@@ -389,7 +390,7 @@ async function onMeMenu(e) {
   else if (act === 'deals') selectTab('deals');
   else if (act === 'vchanges') selectTab('vchanges');
   else if (act === 'tradeads') selectTab('tradeads');
-  else if (act === 'mass') { B.tabs.create({ url: B.runtime.getURL('mass/mass.html') }); if (!IN_PANEL) window.close(); }
+  else if (act === 'mass' && MASS_SEND) { B.tabs.create({ url: B.runtime.getURL('mass/mass.html') }); if (!IN_PANEL) window.close(); }
   else if (act === 'premium') B.tabs.create({ url: B.runtime.getURL('options/options.html#s-premium') });
   else if (act === 'history') selectTab('history');
   else if (act === 'profile') B.tabs.create({ url: `https://www.roblox.com/users/${Number(data.state?.userId)}/profile` });

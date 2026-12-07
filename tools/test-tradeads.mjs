@@ -4,7 +4,7 @@
 // Usage : node tools/test-tradeads.mjs
 const store = new Map();
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
-let granted = new Set(['https://routility.io/*', 'https://api.rolimons.com/*']);
+let granted = new Set(['https://routility.io/*', 'https://api.rolimons.com/*', 'https://rolimons.com/*']);
 const alarms = new Map();
 globalThis.chrome = {
   storage: {
@@ -17,7 +17,7 @@ globalThis.chrome = {
   permissions: { contains: async ({ origins = [], permissions = [] }) => origins.every(o => granted.has(o)) && permissions.every(o => granted.has(o)) },
   cookies: {
     async getAllCookieStores() { return cookieStores; },
-    async getAll(q) { return cookieJar(q); }
+    getAll(q) { if (strictChrome && 'firstPartyDomain' in q) throw new TypeError("Unexpected property: 'firstPartyDomain'"); return Promise.resolve().then(() => cookieJar(q)); }
   },
   runtime: { getManifest: () => ({ version: '9.9.9' }) },
   alarms: { async clear(n) { alarms.delete(n); }, async create(n, o) { alarms.set(n, o); } },
@@ -28,6 +28,7 @@ globalThis.chrome = {
 const dnrRules = new Map();
 const windows = [], closed = [];
 let cookieStores = [{ id: '0' }];
+let strictChrome = true;   // Chrome lève, sans promesse, sur `firstPartyDomain` (vu en vrai dans Chromium, 7 déc.)
 const defaultJar = ({ url, domain }) => (String(url || domain).includes('rolimons') ? [{ name: '_RoliVerification', value: 'v', domain: '.rolimons.com' }] : []);
 let cookieJar = defaultJar;
 
@@ -49,7 +50,7 @@ const ROLI = 'https://api.rolimons.com/tradeads/v1/createad';
 const RU = 'https://routility.io/api/ads/';
 const ME = 'https://routility.io/api/auth/me';
 const PREMIUM = { token: 't', exp: 4e9, me: { features: { tradeads: true }, roblox: { id: 42 } } };
-const reset = () => { store.clear(); store.set('premium', clone(PREMIUM)); calls = []; routes = {}; alarms.clear(); granted = new Set(['https://routility.io/*', 'https://api.rolimons.com/*']); };
+const reset = () => { store.clear(); store.set('premium', clone(PREMIUM)); calls = []; routes = {}; alarms.clear(); granted = new Set(['https://routility.io/*', 'https://api.rolimons.com/*', 'https://rolimons.com/*']); };
 const MIN = 60e3;
 
 console.log('\nRéglages nettoyés');
@@ -355,10 +356,17 @@ console.log('\nModèles d\'annonce');
   const sansSite = await ta.relayPush(0, { me: 42, inventaire: [{ id: 1, value: 5000 }], offerable: new Set([1]) });
   check('accès au site retiré (« au clic ») : erreur à part, rien ne part', sansSite.error === 'site_perm'
     && JSON.stringify(sansSite.sites) === '["rolimons"]' && !calls.some(c => c.url === RELAY));
-  check('le popup demande l\'accès aux sites cochés avec les cookies', JSON.stringify(ta.sessionOrigins({ rolimons: true, routility: false })) === '["https://api.rolimons.com/*"]');
+  check('le popup demande l\'accès aux sites cochés avec les cookies, rolimons.com compris', JSON.stringify(ta.sessionOrigins({ rolimons: true, routility: false })) === '["https://api.rolimons.com/*","https://rolimons.com/*"]');
+  // Vu en vrai dans Chromium : sans accès à rolimons.com, un cookie de domaine `.rolimons.com` n'est pas rendu.
+  granted.add('https://api.rolimons.com/*'); granted.delete('https://rolimons.com/*');
+  const sansDomaine = await ta.relayPush(0, { me: 42, inventaire: [{ id: 1, value: 5000 }], offerable: new Set([1]) });
+  check('accès à rolimons.com manquant (cookie de domaine illisible) : dit comme un accès manquant, pas « connecte-toi »', sansDomaine.error === 'site_perm');
+  granted.add('https://rolimons.com/*');
   granted.add('https://api.rolimons.com/*');
+  strictChrome = false;
   cookieJar = (q) => { if (q.firstPartyDomain === undefined) throw new Error('First-Party Isolation is enabled'); return defaultJar(q); };
   check('Firefox avec la First-Party Isolation : la session est trouvée', (await ta.sessionOf('rolimons'))[0]?.name === '_RoliVerification');
+  strictChrome = true;
   cookieStores = [{ id: '0' }, { id: 'firefox-container-1' }];
   cookieJar = (q) => (q.storeId === 'firefox-container-1' ? defaultJar(q) : []);
   check('session ouverte dans un conteneur ou en privé : trouvée quand même', (await ta.sessionOf('rolimons'))[0]?.value === 'v');

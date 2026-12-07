@@ -417,7 +417,7 @@ async function save(root, patch) {
 function say(root, msg) {
   flash = msg;
   paint(root);
-  setTimeout(() => { if (flash !== msg) return; flash = ''; if (root.dataset.tab === 'tradeads') paint(root); }, 4000);
+  setTimeout(() => { if (flash !== msg) return; flash = ''; if (root.dataset.tab === 'tradeads') paint(root); }, Math.max(4000, msg.length * 70));   // un long message se lit
 }
 const exportText = (cfg) => JSON.stringify({ ronote: 'tradeads', v: 1, ad: pickAd(cfg) }, null, 2);
 
@@ -457,7 +457,9 @@ async function pushRelay(listEl) {
   relayBusy = '';
   await load(listEl);
   const names = (r?.sites || Object.keys(res?.cfg?.sites || {}).filter(k => res.cfg.sites[k])).map(k => res?.sites?.[k]?.name || k).join(', ');
-  say(listEl, r?.cfg ? t('Le serveur a pris le relais.') : t(RELAY_ERR[r?.error] || RELAY_ERR.network, { sites: names }));
+  const sansEux = (r?.missing || []).map(k => res?.sites?.[k]?.name || k).join(', ');
+  say(listEl, r?.cfg ? t('Le serveur a pris le relais.') + (sansEux ? ' ' + t('Sans {sites} : aucune session, clique sur « Se connecter » puis relance.', { sites: sansEux }) : '')
+    : t(RELAY_ERR[r?.error] || RELAY_ERR.network, { sites: names }) + (r?.diag ? ` (${t('code')} ${r.diag})` : ''));
 }
 
 /** « Tirer » : le worker refait les tirages (offre et demande aléatoires) sans rien publier. */
@@ -526,8 +528,14 @@ export function renderTradeAds(listEl, portfolioReport, hideAmounts = false) {
       else if (d.taPreset) { const ad = presetAd(d.taPreset, inventory(), tradeId, filtersOf(cfg)); if (ad) save(listEl, ad); }
       else if (d.taLogin) {
         // L'autorisation est demandée ici, au clic : Chrome n'accepte la question que sur un geste de l'utilisateur.
-        const origin = res.sites[d.taLogin]?.origin;
-        if (origin && !(await B.permissions.request({ origins: [origin] }).catch(() => false))) return;
+        // Une seule question (un second appel après la première réponse n'aurait plus le geste) : l'accès au site,
+        // `cookies`, et pour Rolimon's l'accès à rolimons.com (ses cookies de domaine ne se lisent pas sans). Au retour
+        // de la connexion, le worker vérifie que la session est bien là, et la joint lui-même si le navigateur l'isole.
+        // Tout refusé : on continue seulement si l'accès au site, lui, est déjà là.
+        const { origin, cookieOrigin } = res.sites[d.taLogin] || {};
+        const origins = [origin, cookieOrigin].filter(Boolean);
+        const ok = await B.permissions.request({ permissions: ['cookies'], origins }).catch(() => false);
+        if (!ok && origin && !(await B.permissions.contains({ origins: [origin] }).catch(() => false))) return;
         await send({ type: 'ronote:tradeads-login', site: d.taLogin }).catch(() => null);
         load(listEl);   // panneau latéral : il reste ouvert, on relit l'état
       } else if ('taNow' in d) {

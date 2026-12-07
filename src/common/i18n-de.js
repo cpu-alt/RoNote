@@ -1430,6 +1430,8 @@ export const DE = {
   "Sans limite": "Ohne Limit",
   "Autorisation refusée : RoNote ne peut pas lire tes sessions.": "Berechtigung verweigert: RoNote kann deine Sessions nicht lesen.",
   "Aucune session trouvée pour {sites} : clique sur « Se connecter » à côté du site. Si ça revient, ton navigateur bloque les cookies du site : autorise-les dans ses réglages de cookies (par exemple [*.]rolimons.com dans les sites autorisés), puis reconnecte-toi.": "Keine Session für {sites} gefunden: Klicke neben der Seite auf „Anmelden“. Wenn das wiederkommt, blockiert dein Browser die Cookies der Seite: Erlaube sie in den Cookie-Einstellungen (zum Beispiel [*.]rolimons.com bei den erlaubten Seiten) und melde dich erneut an.",
+  "Sans {sites} : aucune session, clique sur « Se connecter » puis relance.": "Ohne {sites}: keine Session, klicke auf „Anmelden“ und starte erneut.",
+  "code": "Code",
   "Cookies bloqués par le navigateur : autorise rolimons.com dans ses réglages de cookies, puis reconnecte-toi": "Cookies vom Browser blockiert: Erlaube rolimons.com in den Cookie-Einstellungen und melde dich erneut an",
   "RoNote n’a pas accès à {sites} : autorise l’accès quand le navigateur le demande, ou dans les réglages de l’extension (Accès aux sites).": "RoNote hat keinen Zugriff auf {sites}: Erlaube ihn, wenn der Browser fragt, oder in den Einstellungen der Erweiterung (Websitezugriff).",
   "Réservé aux abonnés, comme l’auto-post.": "Nur für Abonnenten, wie Auto-Post.",
