@@ -304,7 +304,9 @@ function fillMeMenu() {
     ${menuRow('add', others.length ? 'swap' : 'plus', t(others.length ? 'Changer ou ajouter un compte' : 'Ajouter un compte'))}
     <div class="mm-hint"${hint ? '' : ' hidden'}>${escapeHtml(hint)}</div>
     <div class="mm-sec">${t('Outils')}</div>
-    ${MASS_SEND ? menuWide('mass', 'workflow', 'Mass send', t('Un trade, plusieurs joueurs')) : ''}
+    ${MASS_SEND ? menuWide('mass', 'workflow', 'Mass send', t('Un trade, plusieurs joueurs'))
+      // Paquet publié sans Mass send (flags.js) : l'entrée reste visible, barrée, sans action possible (MYd, 7 déc.).
+      : `<div class="mm-row mm-wide mm-off" aria-disabled="true">${ic('workflow')}<span><b>Mass send</b><small>${escapeHtml(t('Bientôt'))}</small></span></div>`}
     <div class="mm-grid">
       ${menuTile('history', 'journal', t('Journal'))}
       ${menuTile('profiles', 'radar', t('Profils'))}

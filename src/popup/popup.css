@@ -172,6 +172,9 @@ body.paused .me > .me-av { box-shadow: 0 0 0 1.5px var(--warn); }
 .mm-row.mm-wide b { font-size: 12.5px; font-weight: 650; }
 .mm-row.mm-wide small { color: var(--faint); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mm-row.mm-wide .mm-go { flex: none; width: 14px; height: 14px; color: var(--faint); transform: rotate(-90deg); }
+.mm-row.mm-wide.mm-off { opacity: .5; cursor: not-allowed; pointer-events: none; user-select: none; }
+.mm-row.mm-wide.mm-off b { text-decoration: line-through; }
+.mm-row.mm-wide.mm-off > .ic:first-child { color: var(--faint); }
 .mm-row.mm-wide:hover, .mm-row.mm-wide:focus-visible { border-color: var(--line); background: var(--surface-3); }
 .mm-row.mm-prem { border-color: #f5b94a55; background: linear-gradient(100deg, #f5b94a1f, #f5b94a08 70%); }
 .mm-row.mm-prem > .ic:first-child { color: #f5b94a; fill: #f5b94a; }
