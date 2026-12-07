@@ -3,8 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
-## En préparation
+## v2.19.12 : Mass send sur React Flow, envoi plus sobre
 
+- **Mass send : déplacer un bloc n'ouvre plus ses réglages.** Le panneau s'ouvre seulement quand tu cliques vraiment sur le bloc. Un bloc se pose là où tu le lâches, sans aimant qui le fait sauter.
+- **Mass send : une toile plus fluide.** Seuls les blocs qui changent sont redessinés (taper dans un réglage ne redessine plus toute la toile, et les blocs ne sont plus remesurés à chaque fois), ombres allégées, pas de saut d'image entre deux états.
 - **Mass send : la toile refaite sur React Flow.** Mêmes blocs, mêmes réglages, mêmes scénarios (rien à refaire), sur un vrai moteur de toile : déplacement et zoom plus fluides, barre de zoom avec curseur, ronds qui virent au vert quand une liaison peut s'y poser (au rouge sinon), × sur la liaison choisie, et le bout d'arrivée d'une liaison se déplace vers un autre bloc (lâché dans le vide, il la détache). Annuler, rétablir et Ranger passent dans la barre du bas.
 - **Mass send : un envoi plus sobre et plus malin.** « Peut-on échanger avec lui ? » est vérifié avant de lire son inventaire, ce qui épargne une requête lourde par joueur aux trades fermés (l'Aperçu le montre aussi). Un joueur qui a déjà un trade de toi en attente est sauté, sans requête. Si Roblox refuse parce qu'un de ses items est parti, l'offre est remontée sur son inventaire relu et repart une fois. Un refus dû à ses réglages de trade n'est plus compté comme une erreur. Quand Roblox freine plusieurs fois de suite, la pause s'allonge (10, 20, 40 puis 60 min) au lieu de retaper toutes les 10 min.
 - **Mass send : le suivi d'un envoi plus parlant.** Le rythme réel (trades par heure), l'heure de fin estimée et les trois raisons de saut les plus fréquentes s'affichent pendant l'envoi.

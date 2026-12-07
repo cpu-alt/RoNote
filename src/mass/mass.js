@@ -391,10 +391,12 @@ const canvasHandlers = {
     closeQuick(); if (S.help) toggleHelp(false);
     if (S.sel || S.selLink != null) { S.sel = null; S.selLink = null; renderCanvas(); renderInspector(); }
   },
+  // Lâché où on l'a lâché, sans aimant (le bloc ne saute pas) ; Ranger aligne tout d'un coup.
   move(id, x, y) {
     const b = blockById(id);
-    if (!b || (b.x === snap(x) && b.y === snap(y))) return;
-    b.x = snap(x); b.y = snap(y);
+    x = Math.round(x); y = Math.round(y);
+    if (!b || (b.x === x && b.y === y)) return;
+    b.x = x; b.y = y;
     touch();
   },
   connect(a, b) {
