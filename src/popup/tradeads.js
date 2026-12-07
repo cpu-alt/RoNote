@@ -68,7 +68,8 @@ export function parseConfigFile(text) {
 const MAX = 4;
 const STATES = {
   ok: ['win', 'Connecté'], login: ['loss', 'À connecter'], perm: ['n', 'Autorisation à donner'],
-  unknown: ['n', 'Vérifié au premier envoi'], network: ['loss', 'Injoignable']
+  unknown: ['n', 'Vérifié au premier envoi'],
+  blocked: ['loss', 'Cookies bloqués par le navigateur : autorise rolimons.com dans ses réglages de cookies, puis reconnecte-toi'], network: ['loss', 'Injoignable']
 };
 const RESULTS = {
   ok: 'publiée', login: 'connexion à refaire', cooldown: 'délai du site pas écoulé', limit: 'limite du site atteinte',
@@ -428,7 +429,7 @@ let relayBusy = '';   // 'push' | 'pull' : l'appel au serveur est en route (bout
 let relayHours = 0;   // par défaut : jusqu'à la reprise
 const RELAY_ERR = {
   permission: "Autorisation refusée : RoNote ne peut pas lire tes sessions.",
-  no_session: 'Aucune session trouvée pour {sites} : clique sur « Se connecter » à côté du site, dans cette fenêtre (pas en navigation privée), puis réessaie.',
+  no_session: 'Aucune session trouvée pour {sites} : clique sur « Se connecter » à côté du site. Si ça revient, ton navigateur bloque les cookies du site : autorise-les dans ses réglages de cookies (par exemple [*.]rolimons.com dans les sites autorisés), puis reconnecte-toi.',
   site_perm: 'RoNote n’a pas accès à {sites} : autorise l’accès quand le navigateur le demande, ou dans les réglages de l’extension (Accès aux sites).',
   premium: 'Réservé aux abonnés, comme l’auto-post.', empty_ad: 'Ton annonce est vide.',
   network: 'Serveur Neuronal injoignable, réessaie.'

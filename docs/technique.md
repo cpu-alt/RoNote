@@ -1106,10 +1106,16 @@ délai du site. Un échec compte comme un envoi pour le délai : pas de relance 
   qui fait exactement ces appels depuis son worker. Reste à faire : supprimer la plus ancienne
   (`DELETE /api/ads/{id}`, `GET /api/ads/mine`) avant de republier, sinon tout bloque à 5.
 - Rotility (`rotility.com`) retiré le 14 nov. : MYd ne garde que Rolimon's et RoUtility.
-- **Relais : trouver la session** (7 déc., client Elite bloqué sur « Connecte-toi d'abord »). `sessionOf` lit le
-  magasin de cookies par défaut puis les autres (`getAllCookieStores` : privé, conteneurs Firefox), essaie
-  `partitionKey: {}` et, si Firefox refuse (First-Party Isolation), `firstPartyDomain: null` ; un cookie non partitionné
-  l'emporte. Rolimon's a maintenant `origin: https://api.rolimons.com/*` : la permission est obligatoire, mais Chrome
+- **Session introuvable, tous navigateurs** (7 déc., client Elite sous Helium bloqué sur « Connecte-toi d'abord »).
+  `sessionOf` : les cookies que le navigateur enverrait à l'API (`getAll({ url })`), sinon la session du site où
+  qu'elle soit rangée (`getAll({ domain })`, filtrée par nom pour Rolimon's : `_RoliVerification`) : cookies tiers
+  bloqués ou partitionnés (Helium, Brave, Opera, Firefox strict), host-only sur www. Chaque requête essaie
+  `partitionKey: {}` puis `firstPartyDomain: null` (First-Party Isolation de Firefox) ; magasin par défaut puis les
+  autres (`getAllCookieStores` : privé, conteneurs) ; à nom égal, le non partitionné. Le serveur s'en moque : il
+  n'envoie le cookie qu'au site. Mode « Ici » : un 422/401 avec la permission `cookies` déjà là → `retryWithSession`
+  pose `Cookie` par une règle DNR de session (id 3, `tabIds: [-1]`, API du site seulement) le temps d'un essai.
+  Après « Se connecter » (Rolimon's), si la permission est là et qu'aucune session n'est lisible : état `blocked`
+  (« cookies bloqués par le navigateur ») au lieu de « connecté ». Rolimon's a maintenant `origin: https://api.rolimons.com/*` : la permission est obligatoire, mais Chrome
   (Accès aux sites « au clic ») et Firefox laissent l'utilisateur la retirer, et sans elle `cookies.getAll` rend `[]`.
   Le popup la demande avec `cookies` au clic « Sur le serveur » ; erreurs `site_perm` / `no_session` avec les sites.
 
