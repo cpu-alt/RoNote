@@ -22,11 +22,12 @@ check('déjà en vente au best price (ou plus bas) : meilleur prix', saleState({
 check('seul vendeur (best price pas encore vu) : meilleur prix', saleState({ bp: 0 }, { price: 500 }) === 'best');
 check('quelqu\'un vend moins cher : dépassé', saleState({ bp: 800 }, { price: 1000 }) === 'beaten');
 check('rien mis en vente : on garde Vendre', saleState({ bp: 800 }, undefined) === null);
-const { quickPrice, gaugeOf } = await import('../src/popup/myitems.js');
+const { quickPrice, scaleOf } = await import('../src/popup/myitems.js');
 check('boutons rapides : −1 R$, −10 %, arrondi vers le bas', quickPrice(1000, 0) === 999 && quickPrice(1000, 10) === 900 && quickPrice(999, 5) === 949);
 check('boutons rapides : jamais sous le plancher, rien sans base', quickPrice(100, 20, 95) === 95 && quickPrice(0, 10) === 0);
-const g = gaugeOf([{ k: 'rap', n: 100 }, { k: 'bp', n: 200 }, { k: 'value', n: 0 }]);
-check('jauge : du moins cher au plus cher, sans les absents', g.length === 2 && g[0].at < g[1].at && g[0].at > 0 && g[1].at < 100);
+const sc = scaleOf([{ k: 'rap', n: 100 }, { k: 'bp', n: 200 }, { k: 'value', n: 0 }]);
+check('curseur : 30 % sous le plus bas, 20 % au-dessus du plus haut, sans les absents', sc.lo === 70 && sc.hi === 240 && sc.marks.length === 2 && sc.marks[0].at < sc.marks[1].at);
+check('curseur : un prix hors bornes reste au bord', sc.at(1) === 0 && sc.at(9999) === 100 && scaleOf([]) === null);
 const { resaleNet } = await import('../src/common/api.js');
 check('vente : 30 % de frais, 1 R$ minimum', resaleNet(200) === 140 && resaleNet(2) === 1 && resaleNet(1) === 0);
 console.log(`\n${passed} réussis, ${failed} échoués`);

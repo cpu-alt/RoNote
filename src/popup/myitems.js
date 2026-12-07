@@ -118,12 +118,16 @@ export function quickPrice(base, pct, floor = 0) {
   return Math.max(floor, 1, pct ? Math.floor(base * (1 - pct / 100)) : base - 1);
 }
 
-/** La jauge : où tombent RAP, value, meilleur prix et mon prix, en % de la largeur. Exposé pour les tests. */
-export function gaugeOf(marks) {
-  const v = marks.map(m => m.n).filter(n => n > 0);
-  if (!v.length) return [];
-  const lo = Math.min(...v) * 0.9, hi = Math.max(...v) * 1.05, span = hi - lo || 1;
-  return marks.filter(m => m.n > 0).map(m => ({ ...m, at: Math.round((m.n - lo) / span * 1000) / 10 }));
+/**
+ * Le curseur de prix : de 30 % sous le plus bas des repères (RAP, value, meilleur prix) à 20 % au-dessus
+ * du plus haut, et la position de chaque repère en % de la largeur. Exposé pour les tests.
+ */
+export function scaleOf(refs) {
+  const v = refs.map(m => m.n).filter(n => n > 0);
+  if (!v.length) return null;
+  const lo = Math.max(1, Math.floor(Math.min(...v) * 0.7)), hi = Math.ceil(Math.max(...v) * 1.2);
+  const at = (n) => Math.min(100, Math.max(0, Math.round((n - lo) / (hi - lo || 1) * 1000) / 10));
+  return { lo, hi, at, marks: refs.filter(m => m.n > 0).map(m => ({ ...m, at: at(m.n) })) };
 }
 
 function sellDialog(r, edit = false) {
@@ -135,7 +139,7 @@ function sellDialog(r, edit = false) {
       <div class="tsv-head mi-sd-head">${r.thumb ? `<img src="${escapeHtml(r.thumb)}" alt="" width="34" height="34">` : ic('percent')}<div><b></b><span>${t('Chargement…')}</span></div></div>
       <div class="mi-sd-body" hidden>
         <div class="mi-sd-refs"></div>
-        <div class="mi-sd-gauge" aria-hidden="true"><i class="mi-sd-track"></i></div>
+        <div class="mi-sd-scale" hidden></div>
         <label class="mi-sd-price"><span>${t('Ton prix')}</span><input type="text" inputmode="numeric" autocomplete="off"><i>R$</i></label>
         <div class="mi-sd-quick" role="group"></div>
         <div class="mi-sd-net"></div><div class="mi-sd-warn" role="alert"></div>
@@ -153,7 +157,7 @@ function sellDialog(r, edit = false) {
     document.body.appendChild(wrap);
     const $ = (q) => wrap.querySelector(q);
     const input = $('input'), ok = $('.tsv-ok'), err = $('.tsv-err'), sub = $('.tsv-head span');
-    let q = null, busy = false, armed = '', picked = 0;
+    let q = null, busy = false, armed = '', picked = 0, sc = null;
     // la base des boutons rapides : le meilleur prix, sinon (personne ne vend) la value, sinon le RAP
     const base = r.bp || r.value || r.rap || 0;
     const baseName = r.bp ? 'Sous le meilleur prix' : r.value ? 'Sous la value' : 'Sous le RAP';
@@ -173,8 +177,14 @@ function sellDialog(r, edit = false) {
       $('.mi-sd-warn').textContent = warn;
       $('.mi-sd-warn').className = 'mi-sd-warn' + (p && p < r.rap ? ' bad' : '');
       // la jauge et le bouton rapide actif suivent le prix tapé
-      const marks = gaugeOf([{ k: 'rap', n: r.rap }, { k: 'value', n: r.value !== r.rap ? r.value : 0 }, { k: 'bp', n: r.bp }, { k: 'me', n: p }]);
-      $('.mi-sd-gauge').innerHTML = '<i class="mi-sd-track"></i>' + marks.map(m => `<i class="mk ${m.k}" style="left:${m.at}%"></i>`).join('');
+      if (sc) {   // le curseur suit le prix tapé, la bulle dit le prix
+        const range = $('.mi-sd-range');
+        if (document.activeElement !== range) range.value = String(p);
+        const at = sc.at(p);
+        $('.mi-sd-bubble').style.left = `clamp(22px, ${at}%, calc(100% - 22px))`;
+        $('.mi-sd-bubble').textContent = p ? short(p) : '–';
+        range.style.setProperty('--at', at + '%');
+      }
       wrap.querySelectorAll('[data-q]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.n) === p)));
       armed = '';
       ok.disabled = busy || !p || p < q.floor;
@@ -226,6 +236,19 @@ function sellDialog(r, edit = false) {
       const ref = (k, label, n) => n > 0 ? `<button type="button" class="mi-sd-ref ${k}" data-ref data-n="${n}" title="${escapeHtml(t('Mettre ce prix'))}"><small>${t(label)}</small><b>${short(n)}</b></button>` : '';
       $('.mi-sd-refs').innerHTML = ref('bp', 'Meilleur prix', r.bp) + ref('rap', 'RAP', r.rap) + (r.value !== r.rap ? ref('value', 'Value', r.value) : '');
       $('.mi-sd-quick').setAttribute('aria-label', t(baseName));
+      // le curseur : rouge sous le RAP (à perte), vert jusqu'au meilleur prix (le moins cher), gris au-dessus
+      sc = scaleOf([{ k: 'rap', n: r.rap }, { k: 'value', n: r.value !== r.rap ? r.value : 0 }, { k: 'bp', n: r.bp }]);
+      if (sc) {
+        const rapAt = r.rap > 0 ? sc.at(r.rap) : 0, bpAt = r.bp ? sc.at(r.bp) : 100;
+        const box = $('.mi-sd-scale');
+        box.hidden = false;
+        box.innerHTML = `<span class="mi-sd-bubble"></span>
+          <input type="range" class="mi-sd-range" min="${sc.lo}" max="${sc.hi}" step="1" aria-label="${escapeHtml(t('Ton prix'))}"
+            style="--rap:${rapAt}%;--bp:${bpAt}%">
+          <div class="mi-sd-marks">${sc.marks.map(m => `<i class="mk ${m.k}" style="left:${m.at}%"></i>`).join('')}</div>
+          <div class="mi-sd-legend">${sc.marks.map(m => `<span class="${m.k}" style="left:clamp(30px, ${m.at}%, calc(100% - 30px))">${m.k === 'bp' ? t('Meilleur prix') : m.k === 'rap' ? 'RAP' : 'Value'}</span>`).join('')}</div>`;
+        $('.mi-sd-range').addEventListener('input', (e) => { input.value = e.target.value; picked = 0; refresh(); });
+      }
       $('.mi-sd-quick').innerHTML = base ? `<small>${t(baseName)}</small>` + QUICK.map(pct => {
         const n = quickPrice(base, pct, q.floor);
         return `<button type="button" data-q data-n="${n}" title="${exact(n)} R$"><b>${pct ? `−${pct} %` : '−1 R$'}</b><small>${short(n)}</small></button>`;
