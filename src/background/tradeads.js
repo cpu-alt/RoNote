@@ -40,7 +40,9 @@ export const SITES = {
     // qui pose `_RoliVerification` puis redirige vers www.rolimons.com.
     oauth: 'https://apis.roblox.com/oauth/v1/authorize?client_id=3367241575729602289&redirect_uri=https://api.rolimons.com/auth/v1/robloxoauth&scope=openid%20profile&response_type=code',
     done: (u) => u.hostname === 'www.rolimons.com',
-    origin: null,                       // api.rolimons.com est déjà dans host_permissions
+    // Dans host_permissions, mais Chrome (« Accès au site : au clic ») et Firefox laissent l'utilisateur la retirer :
+    // sans elle, ni cookie lu pour le relais ni session jointe à l'envoi (client Elite, 7 déc.). Vérifiée comme RoUtility.
+    origin: 'https://api.rolimons.com/*',
     cooldown: 15, daily: 55,
     // Pas de « qui suis-je » connu chez Rolimon's : l'état vient du dernier envoi (422 = vérification à refaire).
     async status(cfg) { return cfg.status?.rolimons || 'unknown'; },
@@ -402,11 +404,30 @@ async function relayCall(path, body) {
   }
 }
 
-/** Les cookies que le navigateur enverrait à l'API du site : rien d'autre. */
-async function sessionOf(site) {
-  const list = await safe(() => B.cookies.getAll({ url: SESSION_URL[site] }), []);
-  return (list || []).map(c => ({ name: c.name, value: c.value }));
+/**
+ * Les cookies que le navigateur enverrait à l'API du site : rien d'autre. Le magasin par défaut d'abord, puis les
+ * autres (navigation privée, conteneurs Firefox) : la session peut avoir été ouverte là. Firefox avec la
+ * First-Party Isolation refuse un getAll sans `firstPartyDomain` ; on réessaie avec `null` (tous). Les cookies
+ * partitionnés (`partitionKey`) sont demandés aussi, un non partitionné l'emporte sur un même nom.
+ */
+const COOKIE_QUERIES = [{ partitionKey: {} }, {}, { firstPartyDomain: null }, { firstPartyDomain: null, partitionKey: {} }];
+export async function sessionOf(site) {
+  const url = SESSION_URL[site];
+  const stores = (await safe(() => B.cookies.getAllCookieStores(), null)) || [];
+  for (const storeId of [undefined, ...new Set(stores.map(s => s.id))]) {
+    const found = new Map();
+    for (const q of COOKIE_QUERIES) {
+      const list = await B.cookies.getAll({ url, ...q, ...(storeId ? { storeId } : {}) }).catch(() => null);
+      for (const c of list || []) if (c?.name && c.value && (!found.has(c.name) || (found.get(c.name).partitionKey && !c.partitionKey))) found.set(c.name, c);
+      if ([...found.values()].some(c => !c.partitionKey)) break;
+    }
+    if (found.size) return [...found.values()].map(c => ({ name: c.name, value: c.value }));
+  }
+  return [];
 }
+
+/** Les origines à demander au clic « Sur le serveur » pour les sites cochés (lire leurs cookies). */
+export const sessionOrigins = (sites) => Object.keys(SITES).filter(k => sites?.[k]).map(k => SITES[k].origin).filter(Boolean);
 
 /** Le journal du serveur rejoint celui du navigateur ; les horloges des sites gardent le plus récent. */
 function merge(cfg, v) {
@@ -427,9 +448,13 @@ export async function relayPush(hours, inputs) {
   const cfg = await getConfig();
   if (await tradeAdsLocked(inputs.me)) return { error: 'premium' };
   if (!(await safe(() => B.permissions.contains({ permissions: ['cookies'] }), false))) return { error: 'permission' };
+  const ticked = Object.keys(SITES).filter(k => cfg.sites[k]);
+  const sansAcces = [];
+  for (const k of ticked) if (!(await permitted(SITES[k]))) sansAcces.push(k);
+  if (sansAcces.length === ticked.length && ticked.length) return { error: 'site_perm', sites: sansAcces };
   const sessions = {};
-  for (const k of Object.keys(SITES)) if (cfg.sites[k]) { const c = await sessionOf(k); if (c.length) sessions[k] = c; }
-  if (!Object.keys(sessions).length) return { error: 'no_session' };
+  for (const k of ticked) if (!sansAcces.includes(k)) { const c = await sessionOf(k); if (c.length) sessions[k] = c; }
+  if (!Object.keys(sessions).length) return { error: 'no_session', sites: ticked };
   const offer = ownedOnly(cfg.offer, inputs.offerable);
   const ad = { ...pickAd(cfg), offer, inventaire: (inputs.inventaire || []).slice(0, 2000),
     pool: cfg.reqAlea ? (inputs.demandables || []).slice(0, 8000) : [] };

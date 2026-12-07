@@ -17,7 +17,7 @@ import { send } from '../common/ui.js';
 import { ic } from '../common/icons.js';
 import { lockHtml } from './lock.js';
 import { morph } from '../common/fluid.js';
-import { smartGap, MIN_VALUES, OP_VALUES, RELAY_HOURS, pickAd, onlyAd, tirageAlea, isEgg as eggTest, sanitize } from '../background/tradeads.js';
+import { smartGap, MIN_VALUES, OP_VALUES, RELAY_HOURS, sessionOrigins, pickAd, onlyAd, tirageAlea, isEgg as eggTest, sanitize } from '../background/tradeads.js';
 
 const TAGS = ['any', 'demand', 'rares', 'robux', 'upgrade', 'downgrade', 'rap', 'wishlist', 'projecteds', 'adds'];
 const INTERVALS = [0, 15, 30, 60, 120];   // 0 = malin (background/tradeads.js `smartGap`)
@@ -428,7 +428,8 @@ let relayBusy = '';   // 'push' | 'pull' : l'appel au serveur est en route (bout
 let relayHours = 0;   // par défaut : jusqu'à la reprise
 const RELAY_ERR = {
   permission: "Autorisation refusée : RoNote ne peut pas lire tes sessions.",
-  no_session: 'Connecte-toi d’abord aux sites cochés (bouton « Se connecter avec Roblox »).',
+  no_session: 'Aucune session trouvée pour {sites} : clique sur « Se connecter » à côté du site, dans cette fenêtre (pas en navigation privée), puis réessaie.',
+  site_perm: 'RoNote n’a pas accès à {sites} : autorise l’accès quand le navigateur le demande, ou dans les réglages de l’extension (Accès aux sites).',
   premium: 'Réservé aux abonnés, comme l’auto-post.', empty_ad: 'Ton annonce est vide.',
   network: 'Serveur Neuronal injoignable, réessaie.'
 };
@@ -447,12 +448,15 @@ async function pullRelay(listEl, stop) {
 async function pushRelay(listEl) {
   if (relayBusy) return;
   relayBusy = 'push';   // avant la question d'autorisation : un second clic pendant qu'elle s'ouvre ne compte pas
-  if (!(await B.permissions.request({ permissions: ['cookies'] }).catch(() => false))) { relayBusy = ''; return say(listEl, t(RELAY_ERR.permission)); }
+  // Les cookies ET l'accès aux sites cochés : Chrome (« au clic ») et Firefox laissent retirer celui de Rolimon's.
+  const perms = { permissions: ['cookies'], origins: sessionOrigins(res?.cfg?.sites) };
+  if (!(await B.permissions.request(perms).catch(() => false))) { relayBusy = ''; return say(listEl, t(RELAY_ERR.permission)); }
   paint(listEl);
   const r = await send({ type: 'ronote:tradeads-relay', hours: relayHours }).catch(() => null);
   relayBusy = '';
   await load(listEl);
-  say(listEl, r?.cfg ? t('Le serveur a pris le relais.') : t(RELAY_ERR[r?.error] || RELAY_ERR.network));
+  const names = (r?.sites || Object.keys(res?.cfg?.sites || {}).filter(k => res.cfg.sites[k])).map(k => res?.sites?.[k]?.name || k).join(', ');
+  say(listEl, r?.cfg ? t('Le serveur a pris le relais.') : t(RELAY_ERR[r?.error] || RELAY_ERR.network, { sites: names }));
 }
 
 /** « Tirer » : le worker refait les tirages (offre et demande aléatoires) sans rien publier. */

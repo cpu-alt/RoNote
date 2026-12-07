@@ -26,6 +26,8 @@ export const RELEASES = [
     version: null,
     title: item('Éditeur d’avatar réparé', 'Avatar editor fixed'),
     items: [
+      item("Trade ads : « Sur le serveur » trouve ta session Rolimon's même ouverte en navigation privée ou dans un conteneur Firefox, redemande l'accès au site s'il a été retiré, et dit quel site manque.",
+        "Trade ads: “On the server” finds your Rolimon's session even in a private window or a Firefox container, asks again for site access if it was removed, and says which site is missing."),
       item('Mass send : la toile refaite sur React Flow. Déplacement et zoom plus fluides, ronds verts ou rouges pendant qu’on relie, liaison déplaçable par son bout, barre de zoom avec curseur. Tes scénarios restent tels quels.',
         'Mass send: the canvas rebuilt on React Flow. Smoother moving and zooming, green or red ports while linking, links you can move by their end, a zoom bar with a slider. Your scenarios stay as they are.'),
       item("Mass send : un envoi plus sobre. Les trades fermés sont repérés avant de lire l'inventaire, un joueur qui a déjà un trade de toi en attente est sauté, une offre refusée parce que son item est parti est remontée une fois, et la pause s'allonge si Roblox freine encore. Le suivi montre le rythme, l'heure de fin et pourquoi des joueurs sont sautés.",

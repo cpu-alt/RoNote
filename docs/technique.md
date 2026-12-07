@@ -1106,6 +1106,12 @@ délai du site. Un échec compte comme un envoi pour le délai : pas de relance 
   qui fait exactement ces appels depuis son worker. Reste à faire : supprimer la plus ancienne
   (`DELETE /api/ads/{id}`, `GET /api/ads/mine`) avant de republier, sinon tout bloque à 5.
 - Rotility (`rotility.com`) retiré le 14 nov. : MYd ne garde que Rolimon's et RoUtility.
+- **Relais : trouver la session** (7 déc., client Elite bloqué sur « Connecte-toi d'abord »). `sessionOf` lit le
+  magasin de cookies par défaut puis les autres (`getAllCookieStores` : privé, conteneurs Firefox), essaie
+  `partitionKey: {}` et, si Firefox refuse (First-Party Isolation), `firstPartyDomain: null` ; un cookie non partitionné
+  l'emporte. Rolimon's a maintenant `origin: https://api.rolimons.com/*` : la permission est obligatoire, mais Chrome
+  (Accès aux sites « au clic ») et Firefox laissent l'utilisateur la retirer, et sans elle `cookies.getAll` rend `[]`.
+  Le popup la demande avec `cookies` au clic « Sur le serveur » ; erreurs `site_perm` / `no_session` avec les sites.
 
 ## Partager un proof (Elite, en préparation après 2.16.13)
 
