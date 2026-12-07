@@ -309,10 +309,11 @@ const mockRuntime = {
       // Fiches Neuronal : Shedletsky est dans la base, Roblox n'y est pas ; tout objet
       // dont l'identifiant est pair y a des trades, les autres non.
       // Mes items : un best price pour la plupart des objets du portefeuille d'exemple (ratio de x0,8 à x2,4).
-      // La vente : un devis (2 copies, dont 1 en hold), puis une 2SV au premier envoi pour voir la fenêtre du code.
+      // La vente : un devis (3 copies, dont 1 en hold et 1 déjà en vente, pour « Modifier le prix »), puis une 2SV au premier envoi pour voir la fenêtre du code.
       case 'ronote:sell': {
         await new Promise(r => setTimeout(r, 400));
-        if (msg.dry) return { quote: { cid: 'x', fee: 30, minFee: 1, floor: 95, owned: 2, held: 1, onSale: 0, copy: { instance: 'i', product: 'p', serial: null } } };
+        if (msg.dry) return { quote: { cid: 'x', fee: 30, minFee: 1, floor: 95, owned: 3, held: 1, onSale: 1, copy: { instance: 'i', product: 'p', serial: null },
+          listed: { instance: 'j', product: 'p', serial: null, price: 0 } } };
         return { ok: true, price: msg.price, net: Math.floor(msg.price * 0.7) };
       }
       case 'ronote:roli-deals': {
