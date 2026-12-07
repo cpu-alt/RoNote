@@ -1,0 +1,92 @@
+/* ==========================================================================
+   La toile du Mass send : React Flow + composants React Flow UI (shadcn).
+   Tailwind sans son « preflight » (le reste de la page garde mass.css) et
+   seulement les classes écrites dans mass-canvas/src. Les couleurs shadcn
+   (card, border, primary…) pointent sur les variables de mass.css.
+   ========================================================================== */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "@xyflow/react/dist/style.css" layer(base);
+@source "./";
+
+/* Sans preflight, un <button> garde le fond gris du navigateur : le minimum pour les boutons shadcn. */
+@layer base {
+  .flow-host button[data-slot="button"] { background-color: transparent; border: 0 solid var(--line-2); padding: 0; margin: 0; }
+  .flow-host svg { display: block; }
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--fg);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--fg);
+  --color-popover: var(--panel);
+  --color-popover-foreground: var(--fg);
+  --color-primary: var(--accent-fill);
+  --color-primary-foreground: var(--panel);
+  --color-secondary: var(--surface-3);
+  --color-secondary-foreground: var(--fg);
+  --color-muted: var(--surface-3);
+  --color-muted-foreground: var(--dim);
+  --color-accent: var(--surface-3);
+  --color-accent-foreground: var(--fg);
+  --color-destructive: var(--loss);
+  --color-border: var(--line-2);
+  --color-input: var(--line-2);
+  --color-ring: var(--accent);
+}
+
+/* Les variables de React Flow, aux couleurs de RoNote. */
+.flow-host .react-flow {
+  --xy-background-color: var(--bg);
+  --xy-edge-stroke: var(--line-2);
+  --xy-edge-stroke-width: 2.4;
+  --xy-edge-stroke-selected: var(--accent);
+  --xy-connectionline-stroke: var(--accent);
+  --xy-handle-background-color: var(--panel);
+  --xy-handle-border-color: var(--sc);
+  --xy-selection-background-color: var(--accent-soft);
+  --xy-selection-border: 1px solid var(--accent);
+  font-family: inherit;
+}
+.flow-host .react-flow__pane { cursor: grab; }
+.flow-host .react-flow__pane.dragging { cursor: grabbing; }
+.flow-host .react-flow__node { cursor: default; }
+.flow-host .react-flow__node.dragging .mass-card { box-shadow: 0 0 0 3px var(--accent-soft), 0 14px 30px rgba(0,0,0,.45); }
+
+/* Un bloc : la carte (à gauche, le liseré de son étape), son icône, son ×, ses ronds. */
+.mass-node { position: relative; }
+.mass-card::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--sc); }
+.mass-ico { width: 32px; height: 32px; border-radius: 8px; flex: none; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--sc) 16%, transparent); color: var(--sc); }
+.mass-x { width: 22px; height: 22px; flex: none; display: grid; place-items: center; border: 0; border-radius: 6px; padding: 0;
+  background: none; color: var(--dim); cursor: pointer; opacity: 0; transition: opacity .15s, background .15s; }
+.mass-node:hover .mass-x, .react-flow__node.selected .mass-x { opacity: .85; }
+.mass-x:hover { background: var(--surface-3); color: var(--fg); }
+.flow-host .react-flow__handle.mass-port { transition: transform .12s, background .12s; }
+.flow-host .react-flow__handle.mass-port::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; }
+.flow-host .react-flow__handle.mass-port.connectingto.valid { background: var(--win) !important; border-color: var(--win) !important; }
+.drop-ok .mass-card { border-color: var(--win) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--win) 25%, transparent); }
+.drop-bad .mass-card { border-color: var(--loss) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--loss) 22%, transparent); }
+.mass-branch > .branch { margin-top: 0; }
+
+/* Les liaisons : la couleur dit d'où elles viennent et si elles comptent. */
+.flow-host .react-flow__edge-path.wire { stroke: var(--line-2); stroke-width: 2.4; transition: stroke .15s; }
+.flow-host .react-flow__edge:hover .react-flow__edge-path.wire:not(.on) { stroke: var(--dim); }
+.flow-host .react-flow__edge-path.wire.src { stroke: color-mix(in srgb, var(--s0) 70%, var(--line-2)); }
+.flow-host .react-flow__edge-path.wire.deny { stroke: color-mix(in srgb, var(--loss) 70%, var(--line-2)); stroke-dasharray: 5 4; }
+.flow-host .react-flow__edge-path.wire.off { stroke-dasharray: 5 6; opacity: .55; }
+.flow-host .react-flow__edge-path.wire.bad { stroke: var(--loss); stroke-dasharray: 6 5; }
+.flow-host .react-flow__edge-path.wire.on { stroke: var(--accent); stroke-width: 3; opacity: 1; }
+
+/* Le × d'une liaison passe au-dessus des poignées de ses bouts. */
+.flow-host .react-flow__edgelabel-renderer { z-index: 1001; }
+
+/* La barre du bas (Zoom Slider + annuler, rétablir, ranger). */
+.flow-host .mass-tools { background: var(--panel); border: 1px solid var(--line-2); border-radius: 9px; padding: 3px; align-items: center; color: var(--fg); }
+.flow-host .mass-tools button { color: var(--dim); height: 30px; }
+.flow-host .mass-tools button[data-slot="button"]:not([class*="w-["]) { width: 30px; }
+.flow-host .mass-tools button:hover:not(:disabled) { color: var(--fg); }

@@ -35,3 +35,11 @@ jobs:
 
       - name: Build
         run: python tools/build.py
+
+      # La toile du Mass send (mass-canvas/) est construite par Vite et committée dans
+      # src/mass/flow/ : on vérifie que le fichier committé correspond bien aux sources.
+      - name: Toile Mass send à jour
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build:canvas
+          git diff --exit-code -- src/mass/flow
