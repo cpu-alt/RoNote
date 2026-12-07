@@ -3,7 +3,7 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
-## v2.19.12 : Mass send sur React Flow, envoi plus sobre
+## v2.19.12 : trade ads réparés, mode anonyme complet, Mes items
 
 - **Trade ads : « Connecte-toi d'abord » alors que tu es connecté, c'est réparé.** RoNote ne voyait pas la session Rolimon's quand le site la pose pour tout son domaine : il demande maintenant l'accès à rolimons.com au clic sur « Se connecter » ou « Sur le serveur » (une question, une fois). Helium, Brave, Opera ou Firefox strict (cookies bloqués ou isolés), navigation privée et conteneurs Firefox sont couverts aussi. Si un site coché n'a pas de session, RoNote le dit, avec un code à donner au support. En mode « Ici », un envoi refusé faute de session alors que tu es connecté est refait une fois avec ta session. Juste après « Se connecter », RoNote dit si ton navigateur bloque les cookies du site. Si l'accès de RoNote au site a été retiré, il est redemandé au clic, et les messages disent quel site manque et quoi faire.
 - **Mass send : déplacer un bloc n'ouvre plus ses réglages.** Le panneau s'ouvre seulement quand tu cliques vraiment sur le bloc. Un bloc se pose là où tu le lâches, sans aimant qui le fait sauter.

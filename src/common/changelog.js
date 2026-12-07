@@ -26,7 +26,7 @@ export function isNewer(a, b) {
 const ALL_RELEASES = [
   {
     version: '2.19.12',
-    title: item('Mass send sur React Flow, envoi plus sobre', 'Mass send on React Flow, leaner sending'),
+    title: item('Trade ads réparés, mode anonyme complet', 'Trade ads fixed, full anonymous mode'),
     items: [
       item("Trade ads : « Connecte-toi d'abord » alors que tu es connecté, c'est réparé. RoNote demande l'accès à rolimons.com au clic pour voir ta session, sur tous les navigateurs (Chrome, Edge, Helium, Brave, Opera, Firefox), et dit quel site manque.",
         "Trade ads: “Sign in first” while you are signed in is fixed. RoNote asks for access to rolimons.com on click to see your session, on every browser (Chrome, Edge, Helium, Brave, Opera, Firefox), and says which site is missing."),
