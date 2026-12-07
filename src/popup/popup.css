@@ -2693,10 +2693,35 @@ span.ta-slot { cursor: default; }
 .mi-edit { padding: 2px 0 0; border: 0; background: none; color: var(--dim); font: inherit; font-size: 10.5px; text-decoration: underline; cursor: pointer; }
 .mi-edit:hover { color: var(--text); }
 .mi-listed.beaten .mi-edit { color: #f0a020; }
-.mi-sd-body { padding: 0 12px 4px; display: grid; gap: 6px; }
+.mi-sd-body { padding: 4px 12px 4px; display: grid; gap: 8px; }
+/* 7 déc. : la fenêtre de prix. Repères cliquables, jauge, boutons rapides sous le meilleur prix. */
+.mi-sd-head { padding: 12px 12px 4px; align-items: center; }
+.mi-sd-head img { flex: none; width: 34px; height: 34px; object-fit: contain; border-radius: var(--r-sm); background: var(--surface-2); }
+.mi-sd-refs { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; }
+.mi-sd-ref { display: grid; gap: 1px; padding: 6px 8px; border-radius: var(--r-md); border: 1px solid var(--line-soft); background: var(--surface-2);
+  color: var(--text); font: inherit; text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
+.mi-sd-ref:hover { border-color: var(--line); }
+.mi-sd-ref small { display: flex; align-items: center; gap: 5px; color: var(--dim); font-size: 10px; }
+.mi-sd-ref small::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--mk); }
+.mi-sd-ref b { font-size: 12.5px; }
+.mi-sd-ref.bp, .mi-sd-gauge .bp { --mk: var(--win); }
+.mi-sd-ref.rap, .mi-sd-gauge .rap { --mk: #8a93a6; }
+.mi-sd-ref.value, .mi-sd-gauge .value { --mk: #a78bfa; }
+.mi-sd-gauge { position: relative; height: 14px; margin: 0 4px; }
+.mi-sd-gauge .mi-sd-track { position: absolute; left: 0; right: 0; top: 6px; height: 2px; border-radius: 2px; background: var(--line); }
+.mi-sd-gauge .mk { position: absolute; top: 3px; width: 2px; height: 8px; margin-left: -1px; border-radius: 1px; background: var(--mk); transition: left var(--d-fast); }
+.mi-sd-gauge .mk.me { top: 1px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--surface); }
+.mi-sd-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.mi-sd-quick small { flex-basis: 100%; color: var(--dim); font-size: 10.5px; }
+.mi-sd-quick button { flex: 1; padding: 5px 0; border-radius: 7px; border: 1px solid var(--line-soft); background: var(--surface-2); color: var(--text);
+  font: inherit; font-size: 11px; font-weight: 750; cursor: pointer; font-variant-numeric: tabular-nums; }
+.mi-sd-quick button:hover { border-color: var(--line); }
+.mi-sd-quick button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--fg); }
+@media (prefers-reduced-motion: reduce) { .mi-sd-gauge .mk { transition: none; } }
 .mi-sd-body[hidden] { display: none; }
 .mi-sd-price { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-2); }
-.mi-sd-price span { color: var(--dim); font-size: 11px; }
+.mi-sd-price span { display: flex; align-items: center; gap: 5px; color: var(--dim); font-size: 11px; }
+.mi-sd-price span::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .mi-sd-price input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; font-weight: 800; text-align: right; outline: none; font-variant-numeric: tabular-nums; }
 .mi-sd-price i { font-style: normal; color: var(--dim); font-weight: 700; }
 .mi-sd-net { font-size: 11.5px; color: var(--dim); } .mi-sd-net b { color: var(--win); }

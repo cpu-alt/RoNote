@@ -110,15 +110,34 @@ function rowHtml(r, mine) {
  * bêtise ». Le devis d'abord (copies libres, plancher, frais), le prix modifiable avec ce que je touche,
  * un avertissement sous le RAP ou sous le best price (et alors un second clic), puis la 2SV si Roblox la demande.
  */
+/** 7 déc. : les boutons rapides sous le meilleur prix (0 = juste 1 R$ en dessous). */
+export const QUICK = [0, 5, 10, 15, 20];
+/** Le prix d'un bouton rapide : `pct` % sous `base`, arrondi vers le bas, jamais sous le plancher. Exposé pour les tests. */
+export function quickPrice(base, pct, floor = 0) {
+  if (!(base > 0)) return 0;
+  return Math.max(floor, 1, pct ? Math.floor(base * (1 - pct / 100)) : base - 1);
+}
+
+/** La jauge : où tombent RAP, value, meilleur prix et mon prix, en % de la largeur. Exposé pour les tests. */
+export function gaugeOf(marks) {
+  const v = marks.map(m => m.n).filter(n => n > 0);
+  if (!v.length) return [];
+  const lo = Math.min(...v) * 0.9, hi = Math.max(...v) * 1.05, span = hi - lo || 1;
+  return marks.filter(m => m.n > 0).map(m => ({ ...m, at: Math.round((m.n - lo) / span * 1000) / 10 }));
+}
+
 function sellDialog(r, edit = false) {
   return new Promise((resolve) => {
     const mine = listed()[r.key];
     const wrap = document.createElement('div');
     wrap.className = 'tsv-modal';
     wrap.innerHTML = `<div class="tsv-box mi-sd" role="dialog" aria-modal="true" aria-label="${escapeHtml(t('Mettre en vente'))}">
-      <div class="tsv-head">${ic('percent')}<div><b></b><span>${t('Chargement…')}</span></div></div>
+      <div class="tsv-head mi-sd-head">${r.thumb ? `<img src="${escapeHtml(r.thumb)}" alt="" width="34" height="34">` : ic('percent')}<div><b></b><span>${t('Chargement…')}</span></div></div>
       <div class="mi-sd-body" hidden>
-        <label class="mi-sd-price"><span>${t('Prix')}</span><input type="text" inputmode="numeric" autocomplete="off"><i>R$</i></label>
+        <div class="mi-sd-refs"></div>
+        <div class="mi-sd-gauge" aria-hidden="true"><i class="mi-sd-track"></i></div>
+        <label class="mi-sd-price"><span>${t('Ton prix')}</span><input type="text" inputmode="numeric" autocomplete="off"><i>R$</i></label>
+        <div class="mi-sd-quick" role="group"></div>
         <div class="mi-sd-net"></div><div class="mi-sd-warn" role="alert"></div>
       </div>
       <div class="tsv-foot"><span class="tsv-err" role="alert"></span>
@@ -134,7 +153,12 @@ function sellDialog(r, edit = false) {
     document.body.appendChild(wrap);
     const $ = (q) => wrap.querySelector(q);
     const input = $('input'), ok = $('.tsv-ok'), err = $('.tsv-err'), sub = $('.tsv-head span');
-    let q = null, busy = false, armed = '';
+    let q = null, busy = false, armed = '', picked = 0;
+    // la base des boutons rapides : le meilleur prix, sinon (personne ne vend) la value, sinon le RAP
+    const base = r.bp || r.value || r.rap || 0;
+    const baseName = r.bp ? 'Sous le meilleur prix' : r.value ? 'Sous la value' : 'Sous le RAP';
+    const set = (n) => { input.value = String(n); picked = n; refresh(); input.focus(); };
+    const short = (n) => fmtNum(n);
     const done = (res) => { wrap.remove(); releaseFocus(); resolve(res); };
     const exact = (n) => Number(n).toLocaleString('en-US');   // une confirmation d'argent : jamais « 63k »
     const price = () => Number(input.value.replace(/\D/g, '')) || 0;
@@ -145,15 +169,20 @@ function sellDialog(r, edit = false) {
       const warn = p && p < q.floor ? t('Minimum {n} R$ pour cet item.', { n: exact(q.floor) })
         : p && p < r.rap ? t('Sous le RAP ({n}) : tu vends à perte.', { n: exact(r.rap) })
         // déjà le moins cher : le best price, c'est ma propre copie, pas d'avertissement
-        : p && r.bp && p < r.bp && saleState(r, mine) !== 'best' ? t('Sous le best price ({n}) : tu seras le moins cher.', { n: exact(r.bp) }) : '';
+        : p && r.bp && p < r.bp && p !== picked && saleState(r, mine) !== 'best' ? t('Sous le best price ({n}) : tu seras le moins cher.', { n: exact(r.bp) }) : '';
       $('.mi-sd-warn').textContent = warn;
       $('.mi-sd-warn').className = 'mi-sd-warn' + (p && p < r.rap ? ' bad' : '');
+      // la jauge et le bouton rapide actif suivent le prix tapé
+      const marks = gaugeOf([{ k: 'rap', n: r.rap }, { k: 'value', n: r.value !== r.rap ? r.value : 0 }, { k: 'bp', n: r.bp }, { k: 'me', n: p }]);
+      $('.mi-sd-gauge').innerHTML = '<i class="mi-sd-track"></i>' + marks.map(m => `<i class="mk ${m.k}" style="left:${m.at}%"></i>`).join('');
+      wrap.querySelectorAll('[data-q]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.n) === p)));
       armed = '';
       ok.disabled = busy || !p || p < q.floor;
       ok.textContent = !p ? t(edit ? 'Modifier le prix' : 'Mettre en vente')
         : edit ? t('Changer pour {n} R$', { n: exact(p) }) : t('Vendre pour {n} R$', { n: exact(p) });
     };
-    const under = (p) => p < r.rap || (r.bp && p < r.bp && saleState(r, mine) !== 'best');
+    // un prix choisi d'un bouton rapide est voulu sous le meilleur prix : pas de second clic pour ça (seulement sous le RAP)
+    const under = (p) => p < r.rap || (r.bp && p < r.bp && p !== picked && saleState(r, mine) !== 'best');
     async function submit() {
       const p = price();
       if (busy || !q || ok.disabled) return;
@@ -167,6 +196,10 @@ function sellDialog(r, edit = false) {
       if (!res?.cancelled) err.textContent = res?.error || t('La mise en vente a échoué.');
       refresh();
     }
+    wrap.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-q], [data-ref]');
+      if (b && !busy) set(Number(b.dataset.n));
+    });
     input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, 10); err.textContent = ''; if (q) refresh(); });
     wrap.addEventListener('keydown', (e) => {
       // Échap ne remonte jamais : pendant la mise en vente, il aurait fermé ce qui est derrière.
@@ -190,9 +223,17 @@ function sellDialog(r, edit = false) {
       sub.textContent = edit ? (now ? t('En vente à {n} R$', { n: exact(now) }) : t('Une copie en vente'))
         : t('{n} copie(s) vendable(s) · une seule part en vente', { n: q.owned - q.held - q.onSale });
       $('.mi-sd-body').hidden = false;
+      const ref = (k, label, n) => n > 0 ? `<button type="button" class="mi-sd-ref ${k}" data-ref data-n="${n}" title="${escapeHtml(t('Mettre ce prix'))}"><small>${t(label)}</small><b>${short(n)}</b></button>` : '';
+      $('.mi-sd-refs').innerHTML = ref('bp', 'Meilleur prix', r.bp) + ref('rap', 'RAP', r.rap) + (r.value !== r.rap ? ref('value', 'Value', r.value) : '');
+      $('.mi-sd-quick').setAttribute('aria-label', t(baseName));
+      $('.mi-sd-quick').innerHTML = base ? `<small>${t(baseName)}</small>` + QUICK.map(pct => {
+        const n = quickPrice(base, pct, q.floor);
+        return `<button type="button" data-q data-n="${n}" title="${exact(n)} R$">${pct ? `−${pct} %` : '−1 R$'}</button>`;
+      }).join('') : '';
       // dépassé : juste sous le nouveau best price ; sinon le prix actuel, à retoucher
       const start = edit ? (r.bp && now > r.bp ? r.bp - 1 : now) : 0;
       input.value = String(Math.max(q.floor, start || (r.bp ? r.bp - 1 : r.value || r.rap || 0)));
+      if (!edit && r.bp) picked = Number(input.value);   // la suggestion = le bouton « −1 R$ »
       refresh();
       input.select(); input.focus();
     });
