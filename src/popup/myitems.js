@@ -32,6 +32,25 @@ const pick = () => {
 };
 const write = (p) => { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* privé */ } };
 
+/*
+ * 7 déc. (« afficher les items déjà listés au meilleur prix au lieu de pouvoir encore modifier le prix ») :
+ * le prix de ce que j'ai mis en vente d'ici, gardé dans le popup (aucune requête Roblox de plus pour
+ * la liste). Comparé au best price de Neuronal : égal ou plus bas, c'est moi le moins cher.
+ */
+const LISTED = 'ronote.myitems.listed';
+const listed = () => { try { return JSON.parse(localStorage.getItem(LISTED)) || {}; } catch { return {}; } };
+const keep = (key, price) => {
+  const all = listed();
+  if (price > 0) all[key] = { price, at: Date.now() }; else delete all[key];
+  try { localStorage.setItem(LISTED, JSON.stringify(all)); } catch { /* privé */ }
+};
+
+/** 'best' : ma copie est la moins chère ; 'beaten' : quelqu'un vend moins cher ; null : rien en vente d'ici. Exposé pour les tests. */
+export function saleState(r, mine) {
+  if (!(mine?.price > 0)) return null;
+  return !r.bp || mine.price <= r.bp ? 'best' : 'beaten';
+}
+
 let last = null;          // la dernière réponse du worker
 let report = null;        // l'inventaire du Portefeuille
 let hidden = false;       // mode anonyme (montants masqués), comme le Portefeuille
@@ -66,7 +85,8 @@ const matches = (r, q) => !q || String(r.name || '').toLowerCase().includes(q)
 
 const chip = (attr, v, label, on) => `<button role="radio" aria-checked="${on}" ${attr}="${v}">${label}</button>`;
 
-function rowHtml(r) {
+function rowHtml(r, mine) {
+  const st = saleState(r, mine);
   const img = r.thumb ? `<img src="${escapeHtml(r.thumb)}" alt="" width="34" height="34" loading="lazy" decoding="async">`
     : `<span class="nc-ph">${escapeHtml((r.acronym || r.name || '?').slice(0, 2))}</span>`;
   const url = r.kind === 'bundle' ? `https://www.roblox.com/bundles/${r.id}` : `https://www.roblox.com/catalog/${r.id}`;
@@ -79,7 +99,9 @@ function rowHtml(r) {
       ${r.bp ? `<span class="mi-num"><b class="mi-ratio ${tone}">x${r.ratio.toFixed(2)}</b><small class="${r.gain >= 0 ? 'win' : 'loss'}">${r.gain >= 0 ? '+' : '−'}${money(Math.abs(r.gain))}</small></span>`
         : `<span class="mi-num"><b class="mi-ratio solo">${t('Seul')}</b></span>`}
     </button>
-    <button class="mi-sell" data-mi-sell="${escapeHtml(r.key)}">${t('Vendre')}</button>
+    ${st ? `<span class="mi-listed ${st}"><small>${st === 'best' ? t('Meilleur prix ✓') : t('Dépassé')}</small><b>${money(mine.price)}</b>
+      <button class="mi-edit" data-mi-sell="${escapeHtml(r.key)}" data-mi-edit>${t('Modifier le prix')}</button></span>`
+      : `<button class="mi-sell" data-mi-sell="${escapeHtml(r.key)}">${t('Vendre')}</button>`}
   </div>`;
 }
 
@@ -88,8 +110,9 @@ function rowHtml(r) {
  * bêtise ». Le devis d'abord (copies libres, plancher, frais), le prix modifiable avec ce que je touche,
  * un avertissement sous le RAP ou sous le best price (et alors un second clic), puis la 2SV si Roblox la demande.
  */
-function sellDialog(r) {
+function sellDialog(r, edit = false) {
   return new Promise((resolve) => {
+    const mine = listed()[r.key];
     const wrap = document.createElement('div');
     wrap.className = 'tsv-modal';
     wrap.innerHTML = `<div class="tsv-box mi-sd" role="dialog" aria-modal="true" aria-label="${escapeHtml(t('Mettre en vente'))}">
@@ -102,6 +125,12 @@ function sellDialog(r) {
         <button class="tsv-link" type="button" data-cancel>${t('Annuler')}</button>
         <button class="tsv-ok" type="button" disabled>${t('Mettre en vente')}</button></div></div>`;
     wrap.querySelector('.tsv-head b').textContent = r.name;
+    const mode = (on) => {
+      edit = on;
+      wrap.querySelector('[role=dialog]').setAttribute('aria-label', t(on ? 'Modifier le prix' : 'Mettre en vente'));
+      wrap.querySelector('.tsv-ok').textContent = t(on ? 'Modifier le prix' : 'Mettre en vente');
+    };
+    mode(edit);
     document.body.appendChild(wrap);
     const $ = (q) => wrap.querySelector(q);
     const input = $('input'), ok = $('.tsv-ok'), err = $('.tsv-err'), sub = $('.tsv-head span');
@@ -115,23 +144,26 @@ function sellDialog(r) {
       $('.mi-sd-net').innerHTML = p ? t('Tu touches {n} R$ (frais Roblox {f} %)', { n: `<b>${exact(net)}</b>`, f: q.fee }) : '';
       const warn = p && p < q.floor ? t('Minimum {n} R$ pour cet item.', { n: exact(q.floor) })
         : p && p < r.rap ? t('Sous le RAP ({n}) : tu vends à perte.', { n: exact(r.rap) })
-        : p && r.bp && p < r.bp ? t('Sous le best price ({n}) : tu seras le moins cher.', { n: exact(r.bp) }) : '';
+        // déjà le moins cher : le best price, c'est ma propre copie, pas d'avertissement
+        : p && r.bp && p < r.bp && saleState(r, mine) !== 'best' ? t('Sous le best price ({n}) : tu seras le moins cher.', { n: exact(r.bp) }) : '';
       $('.mi-sd-warn').textContent = warn;
       $('.mi-sd-warn').className = 'mi-sd-warn' + (p && p < r.rap ? ' bad' : '');
       armed = '';
       ok.disabled = busy || !p || p < q.floor;
-      ok.textContent = p ? t('Vendre pour {n} R$', { n: exact(p) }) : t('Mettre en vente');
+      ok.textContent = !p ? t(edit ? 'Modifier le prix' : 'Mettre en vente')
+        : edit ? t('Changer pour {n} R$', { n: exact(p) }) : t('Vendre pour {n} R$', { n: exact(p) });
     };
+    const under = (p) => p < r.rap || (r.bp && p < r.bp && saleState(r, mine) !== 'best');
     async function submit() {
       const p = price();
       if (busy || !q || ok.disabled) return;
       // sous le RAP ou le best price : un second clic, on ne vend pas à perte par mégarde
-      if ((p < r.rap || (r.bp && p < r.bp)) && armed !== String(p)) { armed = String(p); ok.textContent = t('Sûr ? Clique encore'); return; }
+      if (under(p) && armed !== String(p)) { armed = String(p); ok.textContent = t('Sûr ? Clique encore'); return; }
       busy = true; ok.disabled = true; ok.textContent = t('Mise en vente…'); err.textContent = '';
-      let res = await send({ type: 'ronote:sell', kind: r.kind, id: r.id, price: p }).catch((e) => ({ error: String(e?.message || e) }));
+      let res = await send({ type: 'ronote:sell', kind: r.kind, id: r.id, price: p, edit }).catch((e) => ({ error: String(e?.message || e) }));
       if (res?.twoStep) res = await askTwoStepCode(res.twoStep);
       busy = false;
-      if (res?.ok) { done(res); return; }
+      if (res?.ok) { keep(r.key, res.price || p); done(res); return; }
       if (!res?.cancelled) err.textContent = res?.error || t('La mise en vente a échoué.');
       refresh();
     }
@@ -148,10 +180,19 @@ function sellDialog(r) {
       if (!wrap.isConnected) return;
       q = res?.quote;
       if (!q) { sub.textContent = res?.error || t('Impossible de lire tes copies.'); return; }
-      if (!q.copy) { sub.textContent = q.held ? t('Toutes tes copies sont en hold.') : q.onSale ? t('Toutes tes copies sont déjà en vente.') : t('Aucune copie à vendre.'); return; }
-      sub.textContent = t('{n} copie(s) vendable(s) · une seule part en vente', { n: q.owned - q.held - q.onSale });
+      // le prix que Roblox donne pour ma copie en vente l'emporte sur celui gardé ici
+      if (q.listed?.price > 0 && q.listed.price !== mine?.price) keep(r.key, q.listed.price);
+      if (!q.listed && mine) keep(r.key, 0);          // retirée de la vente (ou vendue) ailleurs : on oublie
+      if (!edit && !q.copy && q.listed) mode(true);   // tout est déjà en vente : on change le prix au lieu de bloquer
+      if (edit && !q.listed) { sub.textContent = t("Cet item n'est plus en vente."); return; }
+      if (!edit && !q.copy) { sub.textContent = q.held ? t('Toutes tes copies sont en hold.') : t('Aucune copie à vendre.'); return; }
+      const now = q.listed?.price || listed()[r.key]?.price || 0;
+      sub.textContent = edit ? (now ? t('En vente à {n} R$', { n: exact(now) }) : t('Une copie en vente'))
+        : t('{n} copie(s) vendable(s) · une seule part en vente', { n: q.owned - q.held - q.onSale });
       $('.mi-sd-body').hidden = false;
-      input.value = String(Math.max(q.floor, r.bp ? r.bp - 1 : r.value || r.rap || 0));
+      // dépassé : juste sous le nouveau best price ; sinon le prix actuel, à retoucher
+      const start = edit ? (r.bp && now > r.bp ? r.bp - 1 : now) : 0;
+      input.value = String(Math.max(q.floor, start || (r.bp ? r.bp - 1 : r.value || r.rap || 0)));
       refresh();
       input.select(); input.focus();
     });
@@ -180,6 +221,8 @@ function paint(root) {
   }
   if (!report?.items?.length) { root.innerHTML = head(null) + empty('Inventaire pas encore lu', 'Ouvre le Portefeuille une fois, puis reviens ici.'); return; }
   const { rows, unlisted, idle } = rowsOf(report.items, last.data.prices || {});
+  const mine = listed();
+  const row = (r) => rowHtml(r, mine[r.key]);
   const q = query.trim().toLowerCase();
   const key = { gain: r => r.gain, bp: r => r.bp, value: r => r.value || r.rap, ratio: r => r.ratio }[p.sort];
   const shown = rows.filter(r => r.ratio >= p.min && matches(r, q)).sort((a, b) => key(b) - key(a));
@@ -190,7 +233,7 @@ function paint(root) {
     <span><small>${t('Profit possible')}</small><b class="win">+${money(tot.profit)}</b></span>
     <span><small>${t('Au-dessus du RAP')}</small><b>${tot.above}/${rows.length}</b></span></div>`;
   root.innerHTML = head(shown.length + solo.length) + strip + (shown.length + solo.length
-    ? `<div class="mi-list">${shown.map(rowHtml).join('')}${solo.length ? `<p class="mi-sep">${t('Personne ne les vend : tu serais le seul')}</p>${solo.map(rowHtml).join('')}` : ''}</div>`
+    ? `<div class="mi-list">${shown.map(row).join('')}${solo.length ? `<p class="mi-sep">${t('Personne ne les vend : tu serais le seul')}</p>${solo.map(row).join('')}` : ''}</div>`
     : empty('Aucun item', q ? 'Aucun item de ton inventaire ne correspond.' : 'Rien de ton inventaire en vente à ce ratio.'))
     + (unlisted && !solo.length ? `<p class="mi-foot">${t('{n} autres items : personne ne les vend en ce moment.', { n: unlisted })}</p>` : '');
 }
@@ -206,11 +249,8 @@ export async function renderMyItems(root, inventory, hideAmounts = false) {
       if (sell) {
         const all = rowsOf(report?.items, last?.data?.prices || {});
         const r = [...all.rows, ...all.idle].find(x => x.key === sell.dataset.miSell);
-        if (r) sellDialog(r).then((res) => {
-          if (!res?.ok) return;
-          sell.textContent = t('En vente ✓'); sell.disabled = true; sell.classList.add('done');
-          sell.title = t('Tu touches {n} R$', { n: fmtNum(res.net) });
-        });
+        // la ligne se redessine : au meilleur prix, plus de Vendre, seulement « Modifier le prix »
+        if (r) sellDialog(r, sell.dataset.miEdit !== undefined).then(() => { if (root.dataset.tab === 'myitems') paint(root); });
         return;
       }
       const el = e.target.closest('[data-mi-min], [data-mi-sort], [data-mi-all]');

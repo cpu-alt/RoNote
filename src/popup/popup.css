@@ -2684,7 +2684,17 @@ span.ta-slot { cursor: default; }
   font: inherit; font-size: 11px; font-weight: 750; cursor: pointer; }
 .mi-sell:hover { background: #2fd07030; }
 .mi-sell.done { border-color: var(--line-soft); background: none; color: var(--dim); cursor: default; }
+.mi-edit:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* 7 déc. : déjà en vente d'ici. Au meilleur prix, un badge vert et seulement « Modifier le prix » ; dépassé, en orange. */
+.mi-listed { display: grid; justify-items: end; gap: 1px; font-variant-numeric: tabular-nums; }
+.mi-listed small { font-size: 10px; font-weight: 750; color: var(--win); }
+.mi-listed.beaten small { color: #f0a020; }
+.mi-listed b { font-size: 12px; }
+.mi-edit { padding: 2px 0 0; border: 0; background: none; color: var(--dim); font: inherit; font-size: 10.5px; text-decoration: underline; cursor: pointer; }
+.mi-edit:hover { color: var(--text); }
+.mi-listed.beaten .mi-edit { color: #f0a020; }
 .mi-sd-body { padding: 0 12px 4px; display: grid; gap: 6px; }
+.mi-sd-body[hidden] { display: none; }
 .mi-sd-price { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-2); }
 .mi-sd-price span { color: var(--dim); font-size: 11px; }
 .mi-sd-price input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; font-weight: 800; text-align: right; outline: none; font-variant-numeric: tabular-nums; }

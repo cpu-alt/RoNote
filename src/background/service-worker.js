@@ -2269,7 +2269,7 @@ async function handleMessage(msg, sender = null) {
       const kind = msg.kind === 'bundle' ? 'bundle' : 'asset';
       try {
         if (msg.dry) return { quote: await api.resaleQuote(fresh.userId, kind, msg.id) };
-        return await api.putOnSale(fresh.userId, kind, msg.id, msg.price, msg.challengeHeaders || {});
+        return await api.putOnSale(fresh.userId, kind, msg.id, msg.price, msg.challengeHeaders || {}, !!msg.edit);
       } catch (e) {
         if (e?.challenge && !msg.dry) return askTwoStep(e.challenge, msg);
         return { error: String(e?.message || e) };
