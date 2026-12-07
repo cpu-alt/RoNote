@@ -1203,13 +1203,13 @@
     opacity: .9;
   }
 
-  .shadow-\[0_0_0_3px_var\(--accent-soft\)\,0_8px_22px_rgba\(0\,0\,0\,\.35\)\] {
-    --tw-shadow: 0 0 0 3px var(--tw-shadow-color, var(--accent-soft)), 0 8px 22px var(--tw-shadow-color, #00000059);
+  .shadow-\[0_0_0_3px_var\(--accent-soft\)\] {
+    --tw-shadow: 0 0 0 3px var(--tw-shadow-color, var(--accent-soft));
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
-  .shadow-\[0_6px_18px_rgba\(0\,0\,0\,\.28\)\] {
-    --tw-shadow: 0 6px 18px var(--tw-shadow-color, #00000047);
+  .shadow-\[0_2px_6px_rgba\(0\,0\,0\,\.3\)\] {
+    --tw-shadow: 0 2px 6px var(--tw-shadow-color, #0000004d);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
@@ -1244,8 +1244,8 @@
     transition-duration: var(--tw-duration, var(--default-transition-duration));
   }
 
-  .transition-\[border-color\,box-shadow\] {
-    transition-property: border-color, box-shadow;
+  .transition-\[border-color\] {
+    transition-property: border-color;
     transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
     transition-duration: var(--tw-duration, var(--default-transition-duration));
   }
@@ -1464,8 +1464,22 @@
   cursor: default;
 }
 
+.flow-host .react-flow__node.dragging {
+  cursor: grabbing;
+}
+
 .flow-host .react-flow__node.dragging .mass-card {
-  box-shadow: 0 0 0 3px var(--accent-soft), 0 14px 30px #00000073;
+  border-color: var(--sc);
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .flow-host .react-flow__node.dragging .mass-card {
+    border-color: color-mix(in srgb, var(--sc) 60%, var(--line-2));
+  }
+}
+
+.flow-host .mass-branch .br {
+  animation: none;
 }
 
 .mass-node {

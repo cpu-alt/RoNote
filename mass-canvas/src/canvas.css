@@ -55,7 +55,9 @@
 .flow-host .react-flow__pane { cursor: grab; }
 .flow-host .react-flow__pane.dragging { cursor: grabbing; }
 .flow-host .react-flow__node { cursor: default; }
-.flow-host .react-flow__node.dragging .mass-card { box-shadow: 0 0 0 3px var(--accent-soft), 0 14px 30px rgba(0,0,0,.45); }
+.flow-host .react-flow__node.dragging { cursor: grabbing; }
+.flow-host .react-flow__node.dragging .mass-card { border-color: color-mix(in srgb, var(--sc) 60%, var(--line-2)); }
+.flow-host .mass-branch .br { animation: none; }
 
 /* Un bloc : la carte (à gauche, le liseré de son étape), son icône, son ×, ses ronds. */
 .mass-node { position: relative; }

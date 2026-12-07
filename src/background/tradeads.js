@@ -40,7 +40,14 @@ export const SITES = {
     // qui pose `_RoliVerification` puis redirige vers www.rolimons.com.
     oauth: 'https://apis.roblox.com/oauth/v1/authorize?client_id=3367241575729602289&redirect_uri=https://api.rolimons.com/auth/v1/robloxoauth&scope=openid%20profile&response_type=code',
     done: (u) => u.hostname === 'www.rolimons.com',
-    origin: null,                       // api.rolimons.com est déjà dans host_permissions
+    // Dans host_permissions, mais Chrome (« Accès au site : au clic ») et Firefox laissent l'utilisateur la retirer :
+    // sans elle, ni cookie lu pour le relais ni session jointe à l'envoi (client Elite, 7 déc.). Vérifiée comme RoUtility.
+    origin: 'https://api.rolimons.com/*',
+    // Vu en vrai dans Chromium (7 déc.) : un cookie posé sur `.rolimons.com` (tout le domaine) n'est rendu par
+    // `cookies.getAll` que si l'extension a accès à `rolimons.com` lui-même ; `www.` et `api.` ne suffisent pas, et
+    // la liste revient vide sans erreur. C'était « Connecte-toi d'abord » chez un client pourtant connecté.
+    // Facultative (pas d'extension désactivée à la mise à jour), demandée au clic avec `cookies`.
+    cookieOrigin: 'https://rolimons.com/*',
     cooldown: 15, daily: 55,
     // Pas de « qui suis-je » connu chez Rolimon's : l'état vient du dernier envoi (422 = vérification à refaire).
     async status(cfg) { return cfg.status?.rolimons || 'unknown'; },
@@ -274,9 +281,11 @@ export async function tradeAdsStatus() {
   if (locked) return { cfg, sites: {}, locked, subscribeUrl: (await premiumGet()).me?.subscribe_url || '' };
   const out = {};
   for (const [k, site] of Object.entries(SITES)) {
-    const base = { name: site.name, login: site.login, origin: site.origin, cooldown: site.cooldown || 0, daily: site.daily || 0, on: !!cfg.sites[k] };
+    const base = { name: site.name, login: site.login, origin: site.origin, cookieOrigin: site.cookieOrigin || null, cooldown: site.cooldown || 0, daily: site.daily || 0, on: !!cfg.sites[k] };
     if (!(await permitted(site))) { out[k] = { ...base, state: 'perm' }; continue; }
-    const st = await safe(() => site.status(cfg), 'network');
+    let st = await safe(() => site.status(cfg), 'network');
+    // RoUtility répond « pas connecté » quand le navigateur ne joint pas la session au worker : un essai avec elle.
+    if (st === 'login' && k !== 'rolimons') st = (await safe(() => retryWithSession(k, () => site.status(cfg)), null)) || st;
     out[k] = typeof st === 'object' ? { ...base, state: 'ok', account: st } : { ...base, state: st };
   }
   return { cfg, sites: out };
@@ -290,7 +299,8 @@ const LOGIN_KEY = 'tradeadsLogin';
 export async function tradeAdsLogin(k) {
   const site = SITES[k];
   if (!site?.oauth) return { ok: false };
-  const win = await B.windows.create({ url: site.oauth, type: 'popup', width: 520, height: 720, focused: true }).catch(() => null);
+  // Pas d'API windows (Firefox Android) ou fenêtre refusée : un onglet.
+  const win = B.windows?.create ? await B.windows.create({ url: site.oauth, type: 'popup', width: 520, height: 720, focused: true }).catch(() => null) : null;
   const tabId = win?.tabs?.[0]?.id;
   if (tabId == null) { await B.tabs.create({ url: site.oauth }); return { ok: true }; }
   await B.storage.local.set({ [LOGIN_KEY]: { site: k, tabId, windowId: win.id, at: Date.now() } });
@@ -307,8 +317,12 @@ export async function onTradeAdsTab(tabId, info) {
   if (!SITES[p.site]?.done(u)) return;
   await B.storage.local.remove(LOGIN_KEY);
   if (p.site === 'rolimons') {   // pas de « qui suis-je » : on le croit connecté, un 422 au prochain envoi dira le contraire
+    // Avec la permission `cookies`, on vérifie tout de suite : un navigateur qui bloque les cookies du site le dit ici,
+    // pas au premier envoi raté. (Le cookie peut arriver juste après la redirection : un court délai.)
+    await new Promise(r => setTimeout(r, 400));
+    const vu = await safe(() => sessionVisible('rolimons'), null);
     const cfg = await getConfig();
-    cfg.status = { ...cfg.status, rolimons: 'ok' };
+    cfg.status = { ...cfg.status, rolimons: vu === false ? 'blocked' : 'ok' };
     await saveConfig(cfg);
   }
   await safe(() => B.windows.remove(p.windowId));
@@ -365,7 +379,13 @@ export async function runTradeAds({ me, offerable = null, inventaire = null, dem
     if (site.daily && day.length >= site.daily) { results[k] = 'daily'; continue; }
     if (!(await permitted(site))) { results[k] = 'perm'; continue; }
     if (site.refresh && (await site.refresh().catch(() => null)) === 'daily') { results[k] = 'daily'; continue; }
-    const r = await site.post(ad, me).catch(() => 'network');
+    let r = await site.post(ad, me).catch(() => 'network');
+    if (r === 'login') {   // connecté mais le navigateur n'a pas joint la session : un essai avec elle (voir retryWithSession)
+      r = (await retryWithSession(k, async () => {
+        if (site.refresh && (await site.refresh().catch(() => null)) === 'daily') return 'daily';
+        return site.post(ad, me).catch(() => 'network');
+      }).catch(() => null)) || r;
+    }
     results[k] = r;
     cfg.last[k] = now;          // même en échec : pas de relance en boucle avant le prochain tour
     if (r === 'ok') cfg.sent[k] = [...day, now];
@@ -388,7 +408,6 @@ export async function runTradeAds({ me, offerable = null, inventaire = null, dem
  * lui-même à l'API du site (permission « cookies » facultative, demandée au clic) ; jamais un cookie Roblox.
  * ======================================================================== */
 export const RELAY_HOURS = [0, 8, 12, 24];   // 0 = jusqu'à la reprise (ou jusqu'à ce que le site refuse la session)
-const SESSION_URL = { rolimons: 'https://api.rolimons.com/tradeads/v1/createad', routility: 'https://routility.io/api/ads/' };
 
 async function relayCall(path, body) {
   for (let essai = 0; essai < 2; essai++) {
@@ -402,11 +421,110 @@ async function relayCall(path, body) {
   }
 }
 
-/** Les cookies que le navigateur enverrait à l'API du site : rien d'autre. */
-async function sessionOf(site) {
-  const list = await safe(() => B.cookies.getAll({ url: SESSION_URL[site] }), []);
-  return (list || []).map(c => ({ name: c.name, value: c.value }));
+/**
+ * La session de chaque site pour le relais. D'abord les cookies que le navigateur enverrait à l'API du site ; si
+ * le navigateur les a rangés ailleurs (Helium, Brave, Opera, Firefox strict : cookies tiers bloqués ou isolés,
+ * conteneur, navigation privée, First-Party Isolation), le cookie de session du site lui-même, où qu'il soit
+ * (client Elite sous Helium, 7 déc.). Le serveur ne s'en sert que pour ce site : peu importe où le navigateur
+ * l'a rangé. Jamais un autre domaine, jamais un cookie Roblox.
+ */
+const SESSION = {
+  rolimons: { url: 'https://api.rolimons.com/tradeads/v1/createad', domain: 'rolimons.com', names: ['_RoliVerification'], api: '||api.rolimons.com/tradeads/' },
+  routility: { url: 'https://routility.io/api/ads/', domain: 'routility.io', names: null, api: '||routility.io/api/' }   // tous les cookies du site : le nom de sa session n'est pas documenté
+};
+// Firefox avec la First-Party Isolation refuse un getAll sans `firstPartyDomain` ; `partitionKey: {}` ajoute les
+// cookies partitionnés (Chrome 119+, Firefox). Chaque requête est essayée, un navigateur qui en refuse une passe à la suivante.
+const COOKIE_QUERIES = [{ partitionKey: {} }, {}, { firstPartyDomain: null, partitionKey: {} }, { firstPartyDomain: null }];
+async function cookiesWhere(where) {
+  const stores = (await safe(() => B.cookies.getAllCookieStores(), null)) || [];
+  const found = new Map();
+  for (const storeId of [undefined, ...new Set(stores.map(s => s.id))]) {
+    for (const q of COOKIE_QUERIES) {
+      // Chrome LÈVE (pas une promesse rejetée) sur une clé qu'il ne connaît pas (`firstPartyDomain`) : d'où le try.
+      let list = null;
+      try { list = await B.cookies.getAll({ ...where, ...q, ...(storeId ? { storeId } : {}) }); } catch { /* requête suivante */ }
+      for (const c of list || []) {
+        if (!c?.name || !c.value) continue;
+        const prev = found.get(c.name);   // à nom égal : le non partitionné, puis celui qui expire le plus tard
+        if (!prev || (prev.partitionKey && !c.partitionKey) || (!prev.partitionKey === !c.partitionKey && (c.expirationDate || Infinity) > (prev.expirationDate || Infinity))) found.set(c.name, c);
+      }
+    }
+    if (found.size) break;   // le magasin par défaut d'abord ; les autres seulement s'il est vide
+  }
+  return [...found.values()];
 }
+export async function sessionOf(site) {
+  const s = SESSION[site];
+  let list = await cookiesWhere({ url: s.url });
+  if (!list.length || (s.names && !list.some(c => s.names.includes(c.name)))) {
+    const ailleurs = (await cookiesWhere({ domain: s.domain })).filter(c => !s.names || s.names.includes(c.name));
+    if (ailleurs.length) list = [...list.filter(c => !ailleurs.some(x => x.name === c.name)), ...ailleurs];
+  }
+  return list.map(c => ({ name: c.name, value: c.value }));
+}
+
+/** Après « Se connecter » : la session est-elle lisible ? null si on ne peut pas le savoir (permission `cookies` absente). */
+export async function sessionVisible(site) {
+  if (!(await safe(() => B.permissions.contains({ permissions: ['cookies'] }), false)) || !(await cookiePermitted(SITES[site]))) return null;
+  const list = await sessionOf(site);
+  const names = SESSION[site].names;
+  return names ? list.some(c => names.includes(c.name)) : list.length > 0;
+}
+
+/**
+ * Quand le navigateur n'envoie pas la session aux requêtes du worker (cookie isolé ou bloqué : Helium, Brave…),
+ * le site répond « connexion à refaire » alors que l'utilisateur est connecté. Si la permission `cookies` est
+ * accordée et que la session existe, une règle DNR de session pose l'en-tête Cookie sur NOS requêtes vers l'API
+ * du site (hors onglet), le temps de `again()`, puis elle est retirée. Rien ne quitte le navigateur.
+ * null = pas de nouvel essai possible. Un seul essai à la fois (la règle est partagée).
+ */
+const COOKIE_RULE_ID = 3;   // 1 et 2 : en-têtes Roblox et RoUtility (service-worker.js)
+let cookieRuleQueue = Promise.resolve();
+const refused = new Map();   // site → la session que le site vient de refuser (mémoire du worker)
+export function retryWithSession(site, again) {
+  const run = async () => {
+    const dnr = B.declarativeNetRequest;
+    if (!dnr?.updateSessionRules || !(await safe(() => B.permissions.contains({ permissions: ['cookies'] }), false))) return null;
+    const list = await safe(() => sessionOf(site), []);
+    if (!list.length) return null;
+    const value = list.map(c => `${c.name}=${c.value}`).join('; ');
+    if (refused.get(site) === value) return null;   // cette session a déjà été refusée : pas de requête en double à chaque tour
+    try {
+      await dnr.updateSessionRules({ removeRuleIds: [COOKIE_RULE_ID], addRules: [{ id: COOKIE_RULE_ID, priority: 2,
+        action: { type: 'modifyHeaders', requestHeaders: [{ header: 'cookie', operation: 'set', value }] },
+        condition: { urlFilter: SESSION[site].api, tabIds: [-1], resourceTypes: ['xmlhttprequest', 'other'] } }] });
+    } catch { return null; }
+    try {
+      const r = await again();
+      if (r === 'login') refused.set(site, value); else refused.delete(site);
+      return r;
+    } finally { await safe(() => dnr.updateSessionRules({ removeRuleIds: [COOKIE_RULE_ID] })); }
+  };
+  const p = cookieRuleQueue.then(run, run);
+  cookieRuleQueue = p.catch(() => null);
+  return p;
+}
+
+/**
+ * Un code court pour le support, affiché avec « aucune session » : ce que RoNote voit, sans aucune valeur.
+ * Par site coché : lettres du site, puis accès à l'API du site (A1/A0), au domaine des cookies (C1/C0), cookies par l'URL de l'API (U + nombre),
+ * par le domaine (D + nombre), session nommée trouvée (S1/S0), magasins de cookies (M + nombre).
+ */
+export async function sessionDiag(sites) {
+  const stores = (await safe(() => B.cookies.getAllCookieStores(), null)) || [];
+  const out = [];
+  for (const k of sites) {
+    const s = SESSION[k];
+    const url = await safe(() => cookiesWhere({ url: s.url }), []), dom = await safe(() => cookiesWhere({ domain: s.domain }), []);
+    const named = s.names ? [...url, ...dom].some(c => s.names.includes(c.name)) : url.length + dom.length > 0;
+    out.push(`${k[0].toUpperCase()}${k[2].toUpperCase()}-A${(await permitted(SITES[k])) ? 1 : 0}C${(await cookiePermitted(SITES[k])) ? 1 : 0}U${url.length}D${dom.length}S${named ? 1 : 0}M${stores.length}`);
+  }
+  return out.join(' ');
+}
+
+/** Les origines à demander au clic « Sur le serveur » pour les sites cochés (lire leurs cookies). */
+export const sessionOrigins = (sites) => Object.keys(SITES).filter(k => sites?.[k]).flatMap(k => [SITES[k].origin, SITES[k].cookieOrigin]).filter(Boolean);
+const cookiePermitted = (site) => !site.cookieOrigin || safe(() => B.permissions.contains({ origins: [site.cookieOrigin] }), false);
 
 /** Le journal du serveur rejoint celui du navigateur ; les horloges des sites gardent le plus récent. */
 function merge(cfg, v) {
@@ -427,19 +545,23 @@ export async function relayPush(hours, inputs) {
   const cfg = await getConfig();
   if (await tradeAdsLocked(inputs.me)) return { error: 'premium' };
   if (!(await safe(() => B.permissions.contains({ permissions: ['cookies'] }), false))) return { error: 'permission' };
+  const ticked = Object.keys(SITES).filter(k => cfg.sites[k]);
+  const sansAcces = [];
+  for (const k of ticked) if (!(await permitted(SITES[k])) || !(await cookiePermitted(SITES[k]))) sansAcces.push(k);
+  if (sansAcces.length === ticked.length && ticked.length) return { error: 'site_perm', sites: sansAcces };
   const sessions = {};
-  for (const k of Object.keys(SITES)) if (cfg.sites[k]) { const c = await sessionOf(k); if (c.length) sessions[k] = c; }
-  if (!Object.keys(sessions).length) return { error: 'no_session' };
+  for (const k of ticked) if (!sansAcces.includes(k)) { const c = await sessionOf(k); if (c.length) sessions[k] = c; }
+  if (!Object.keys(sessions).length) return { error: 'no_session', sites: ticked, diag: await safe(() => sessionDiag(ticked), '') };
   const offer = ownedOnly(cfg.offer, inputs.offerable);
   const ad = { ...pickAd(cfg), offer, inventaire: (inputs.inventaire || []).slice(0, 2000),
     pool: cfg.reqAlea ? (inputs.demandables || []).slice(0, 8000) : [] };
   const r = await relayCall('tradeads/relay', { ad, sessions, hours: RELAY_HOURS.includes(Number(hours)) ? Number(hours) : 0, last: cfg.last, sent: cfg.sent });
-  if (!r.data?.active) return { error: r.data?.error || 'network' };
+  if (!r.data?.active) return { error: r.data?.error || 'network', sites: ticked };
   merge(cfg, r.data);   // le premier envoi part au clic : il est déjà dans le journal
   cfg.relay = { since: r.data.since * 1000, until: r.data.until ? r.data.until * 1000 : null, sites: r.data.sites, next: r.data.next || {} };
   cfg.on = true;
   await saveConfig(cfg);
-  return { cfg };
+  return { cfg, missing: ticked.filter(k => !sessions[k]) };   // cochés mais sans session : le serveur publie sans eux
 }
 
 /** « Reprendre ici » : le serveur rend le journal et oublie tout ; le navigateur reprend la main. */

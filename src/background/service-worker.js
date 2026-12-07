@@ -11,6 +11,7 @@ import { pageDetail, analyzePage, capturedForPage, resolveNames, findByName, add
 import { setLang, t, t as tr } from '../common/i18n.js';   // `tr` : là où `t` désigne un trade
 import { pullSettings, isSettingsChange, notifiedElsewhere, shareNotifs, closedElsewhere, leaveSync } from '../common/sync.js';
 import { NEURONAL } from '../common/defaults.js';
+import { MASS_SEND } from '../common/flags.js';
 import { thumbKeysFor, resolveItem } from '../common/analysis.js';
 import { estimateProjected } from '../common/projected-estimate.js';
 import { resolveThumbs, flushThumbs, clearThumbs, assetKey, bundleKey } from '../common/thumbs.js';
@@ -2269,7 +2270,7 @@ async function handleMessage(msg, sender = null) {
       const kind = msg.kind === 'bundle' ? 'bundle' : 'asset';
       try {
         if (msg.dry) return { quote: await api.resaleQuote(fresh.userId, kind, msg.id) };
-        return await api.putOnSale(fresh.userId, kind, msg.id, msg.price, msg.challengeHeaders || {});
+        return await api.putOnSale(fresh.userId, kind, msg.id, msg.price, msg.challengeHeaders || {}, !!msg.edit);
       } catch (e) {
         if (e?.challenge && !msg.dry) return askTwoStep(e.challenge, msg);
         return { error: String(e?.message || e) };
@@ -2399,7 +2400,7 @@ async function handleMessage(msg, sender = null) {
 
     /** 25 nov. : un NOUVEAU trade composé dans le popup (Profils, Deals), envoyé par l'API v2. */
     case 'ronote:send-trade': return sendNewTrade(msg);
-    case 'ronote:mass': return massMessage(msg);
+    case 'ronote:mass': return MASS_SEND ? massMessage(msg) : { error: 'unavailable' };
     case 'ronote:update': {
       if (msg.op === 'install') return installNow();
       return { info: msg.op === 'check' ? await checkForUpdate({ force: !!msg.force }) : await updateInfo() };

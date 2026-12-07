@@ -28387,7 +28387,7 @@ function MassNode({ id, data, selected }) {
 		style: { width: data.w },
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(BaseNode, {
-				className: cn("mass-card bg-[var(--surface)] border-[var(--line-2)] rounded-[10px] shadow-[0_6px_18px_rgba(0,0,0,.28)]", "hover:ring-0 hover:border-[color-mix(in_srgb,var(--sc)_45%,var(--line-2))] transition-[border-color,box-shadow]", data.err && "border-[color-mix(in_srgb,var(--loss)_70%,transparent)]", !data.err && data.warn && "border-[color-mix(in_srgb,var(--warn)_55%,transparent)]", selected && "!border-[var(--accent)] shadow-[0_0_0_3px_var(--accent-soft),0_8px_22px_rgba(0,0,0,.35)]"),
+				className: cn("mass-card bg-[var(--surface)] border-[var(--line-2)] rounded-[10px] shadow-[0_2px_6px_rgba(0,0,0,.3)]", "hover:ring-0 hover:border-[color-mix(in_srgb,var(--sc)_45%,var(--line-2))] transition-[border-color]", data.err && "border-[color-mix(in_srgb,var(--loss)_70%,transparent)]", !data.err && data.warn && "border-[color-mix(in_srgb,var(--warn)_55%,transparent)]", selected && "!border-[var(--accent)] shadow-[0_0_0_3px_var(--accent-soft)]"),
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(BaseNodeHeader, {
 					className: "px-3 pt-2.5 pb-0 mb-0 gap-2.5",
 					children: [
@@ -28513,35 +28513,72 @@ var FIT = {
 	minZoom: .55,
 	maxZoom: 1
 };
-var toNodes = (model) => model.nodes.map((n) => ({
-	id: n.id,
-	type: "mass",
-	position: {
-		x: n.x,
-		y: n.y
-	},
-	selected: !!n.sel,
-	data: n,
-	width: n.w,
-	deletable: false
-}));
-var toEdges = (model) => model.edges.map((e) => ({
-	id: e.id,
-	source: e.from,
-	target: e.to,
-	type: "mass",
-	selected: !!e.sel,
-	data: e,
-	deletable: false,
-	reconnectable: "target"
-}));
+/**
+* Fluidité : un bloc qui n'a pas changé garde le MÊME objet d'un rendu à l'autre. React (memo) ne le
+* redessine pas, et React Flow garde sa mesure (`measured`) au lieu de tout remesurer à chaque frappe
+* dans l'inspecteur. Seul ce qui a bougé (contenu, position, sélection) est recréé.
+*/
+var sigOf = (d) => JSON.stringify(d);
+function mergeNodes(prev, model) {
+	const old = new Map(prev.map((n) => [n.id, n]));
+	return model.nodes.map((d) => {
+		const o = old.get(d.id), sig = sigOf(d);
+		if (o && o.sig === sig) return o;
+		const data = o && o.dataSig === sigOf({
+			...d,
+			x: 0,
+			y: 0,
+			sel: false
+		}) ? o.data : d;
+		return {
+			...o,
+			id: d.id,
+			type: "mass",
+			position: {
+				x: d.x,
+				y: d.y
+			},
+			selected: !!d.sel,
+			data,
+			sig,
+			dataSig: sigOf({
+				...d,
+				x: 0,
+				y: 0,
+				sel: false
+			}),
+			width: d.w,
+			deletable: false
+		};
+	});
+}
+function mergeEdges(prev, model) {
+	const old = new Map(prev.map((e) => [e.id, e]));
+	return model.edges.map((d) => {
+		const o = old.get(d.id), sig = sigOf(d);
+		if (o && o.sig === sig) return o;
+		return {
+			id: d.id,
+			source: d.from,
+			target: d.to,
+			type: "mass",
+			selected: !!d.sel,
+			data: d,
+			sig,
+			deletable: false,
+			reconnectable: "target"
+		};
+	});
+}
 function MassCanvas({ model, onReady }) {
 	const rf = Sn();
-	const [nodes, setNodes] = (0, import_react.useState)(() => toNodes(model));
-	(0, import_react.useEffect)(() => {
-		setNodes(toNodes(model));
+	const [nodes, setNodes] = (0, import_react.useState)(() => mergeNodes([], model));
+	(0, import_react.useLayoutEffect)(() => {
+		setNodes((prev) => mergeNodes(prev, model));
 	}, [model]);
-	const edges = (0, import_react.useMemo)(() => toEdges(model), [model]);
+	const dragging = (0, import_react.useRef)(false), dragEnd = (0, import_react.useRef)(0);
+	const edgesRef = (0, import_react.useRef)([]);
+	const edges = edgesRef.current = mergeEdges(edgesRef.current, model);
 	(0, import_react.useEffect)(() => {
 		onReady?.(rf);
 	}, [rf, onReady]);
@@ -28584,9 +28621,17 @@ function MassCanvas({ model, onReady }) {
 		nodeTypes,
 		edgeTypes,
 		onNodesChange,
-		onNodeClick: (_, n) => bridge.h.select(n.id),
-		onNodeDragStart: (_, n) => bridge.h.select(n.id),
-		onNodeDragStop: (_, n) => bridge.h.move(n.id, n.position.x, n.position.y),
+		onNodeClick: (_, n) => {
+			if (Date.now() - dragEnd.current > 120) bridge.h.select(n.id);
+		},
+		onNodeDrag: () => {
+			dragging.current = true;
+		},
+		onNodeDragStop: (_, n) => {
+			if (dragging.current) dragEnd.current = Date.now();
+			dragging.current = false;
+			bridge.h.move(n.id, n.position.x, n.position.y);
+		},
 		onEdgeClick: (_, e) => bridge.h.selectLink(e.data.i),
 		onPaneClick: () => bridge.h.clear(),
 		onConnect,
@@ -28602,8 +28647,7 @@ function MassCanvas({ model, onReady }) {
 			strokeWidth: 2.4,
 			strokeDasharray: "6 6"
 		},
-		snapToGrid: true,
-		snapGrid: [10, 10],
+		nodeDragThreshold: 4,
 		minZoom: .3,
 		maxZoom: 1.6,
 		deleteKeyCode: null,

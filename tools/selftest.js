@@ -117,6 +117,7 @@ try {
   await import('../src/background/proof.js');
   await import('../src/background/sent.js');
   await import('../src/background/update.js');      // « mise à jour disponible »
+  await import('../src/common/flags.js');          // ce que le paquet contient (release sans Mass send)
   await import('../src/common/mass.js');            // mass send : le moteur pur
   await import('../src/background/mass.js');        // mass send : l'envoi
   await import('../src/mass/mass.js');              // mass send : la page

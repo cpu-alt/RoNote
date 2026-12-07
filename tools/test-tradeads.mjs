@@ -4,7 +4,7 @@
 // Usage : node tools/test-tradeads.mjs
 const store = new Map();
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
-let granted = new Set(['https://routility.io/*']);
+let granted = new Set(['https://routility.io/*', 'https://api.rolimons.com/*', 'https://rolimons.com/*']);
 const alarms = new Map();
 globalThis.chrome = {
   storage: {
@@ -15,20 +15,30 @@ globalThis.chrome = {
     }
   },
   permissions: { contains: async ({ origins = [], permissions = [] }) => origins.every(o => granted.has(o)) && permissions.every(o => granted.has(o)) },
-  cookies: { async getAll({ url }) { return url.includes('rolimons') ? [{ name: '_RoliVerification', value: 'v', domain: '.rolimons.com' }] : []; } },
+  cookies: {
+    async getAllCookieStores() { return cookieStores; },
+    getAll(q) { if (strictChrome && 'firstPartyDomain' in q) throw new TypeError("Unexpected property: 'firstPartyDomain'"); return Promise.resolve().then(() => cookieJar(q)); }
+  },
   runtime: { getManifest: () => ({ version: '9.9.9' }) },
   alarms: { async clear(n) { alarms.delete(n); }, async create(n, o) { alarms.set(n, o); } },
   windows: { async create(o) { windows.push(o); return { id: 7, tabs: [{ id: 70 }] }; }, async remove(id) { closed.push(id); } },
-  tabs: { async create() {} }
+  tabs: { async create() {} },
+  declarativeNetRequest: { async updateSessionRules({ removeRuleIds = [], addRules = [] }) { for (const id of removeRuleIds) dnrRules.delete(id); for (const r of addRules) dnrRules.set(r.id, r); } }
 };
+const dnrRules = new Map();
 const windows = [], closed = [];
+let cookieStores = [{ id: '0' }];
+let strictChrome = true;   // Chrome lève, sans promesse, sur `firstPartyDomain` (vu en vrai dans Chromium, 7 déc.)
+const defaultJar = ({ url, domain }) => (String(url || domain).includes('rolimons') ? [{ name: '_RoliVerification', value: 'v', domain: '.rolimons.com' }] : []);
+let cookieJar = defaultJar;
 
 let calls = [];
 let routes = {};
 globalThis.fetch = async (url, init = {}) => {
   calls.push({ url: String(url), method: init.method || 'GET', credentials: init.credentials, body: JSON.parse(init.body || 'null') });
   calls[calls.length - 1].headers = init.headers || {};
-  const r = routes[String(url)] || [404, {}];
+  let r = routes[String(url)] || [404, {}];
+  if (typeof r === 'function') r = r(init);
   return new Response(JSON.stringify(r[1]), { status: r[0] });
 };
 
@@ -40,7 +50,7 @@ const ROLI = 'https://api.rolimons.com/tradeads/v1/createad';
 const RU = 'https://routility.io/api/ads/';
 const ME = 'https://routility.io/api/auth/me';
 const PREMIUM = { token: 't', exp: 4e9, me: { features: { tradeads: true }, roblox: { id: 42 } } };
-const reset = () => { store.clear(); store.set('premium', clone(PREMIUM)); calls = []; routes = {}; alarms.clear(); granted = new Set(['https://routility.io/*']); };
+const reset = () => { store.clear(); store.set('premium', clone(PREMIUM)); calls = []; routes = {}; alarms.clear(); granted = new Set(['https://routility.io/*', 'https://api.rolimons.com/*', 'https://rolimons.com/*']); };
 const MIN = 60e3;
 
 console.log('\nRéglages nettoyés');
@@ -206,8 +216,18 @@ console.log('Se connecter avec Roblox');
   check('un autre onglet ne compte pas', !closed.length);
   await ta.onTradeAdsTab(70, { url: 'https://www.rolimons.com/verify' });
   check("retour sur rolimons.com : fenêtre fermée, Rolimon's connecté", closed[0] === 7 && (await ta.tradeAdsStatus()).sites.rolimons.state === 'ok');
+  // Le navigateur bloque les cookies de rolimons.com (Helium, Brave…) : dit dès la connexion, pas au premier envoi.
+  granted.add('cookies'); cookieJar = () => []; closed.length = 0;
+  await ta.tradeAdsLogin('rolimons');
+  await ta.onTradeAdsTab(70, { url: 'https://www.rolimons.com/' });
+  check('connexion sans cookie visible : « cookies bloqués », pas « connecté »', (await ta.tradeAdsStatus()).sites.rolimons.state === 'blocked');
+  cookieJar = defaultJar;
+  await ta.tradeAdsLogin('rolimons');
+  await ta.onTradeAdsTab(70, { url: 'https://www.rolimons.com/' });
+  check('cookie visible après la connexion : connecté', (await ta.tradeAdsStatus()).sites.rolimons.state === 'ok');
+  granted.delete('cookies'); closed.length = 1;
   await ta.tradeAdsLogin('routility');
-  check('RoUtility : son « Sign in with Roblox »', windows[1]?.url.startsWith('https://routility.io/api/auth/roblox'));
+  check('RoUtility : son « Sign in with Roblox »', windows.at(-1)?.url.startsWith('https://routility.io/api/auth/roblox'));
   await ta.onTradeAdsTab(70, { url: 'https://routility.io/api/auth/callback?code=1' });
   check('RoUtility : le retour /api/ ne ferme pas encore', closed.length === 1);
   await ta.onTradeAdsTab(70, { url: 'https://routility.io/trade-ads/create' });
@@ -328,6 +348,52 @@ console.log('\nModèles d\'annonce');
   const repris = await ta.relayPull();
   check('reprendre : journal et horloges du serveur récupérés, relais coupé', repris.cfg.relay === null && repris.cfg.log[0].server && repris.cfg.last.rolimons === 1e12
     && repris.cfg.sent.rolimons.includes(1e12));
+
+  // Client Elite (7 déc.) : connecté sur Rolimon's, mais « Connecte-toi d'abord » au clic « Sur le serveur ».
+  calls = [];
+  granted.delete('https://api.rolimons.com/*');
+  await ta.saveTradeAds({ sites: { rolimons: true, routility: false } });
+  const sansSite = await ta.relayPush(0, { me: 42, inventaire: [{ id: 1, value: 5000 }], offerable: new Set([1]) });
+  check('accès au site retiré (« au clic ») : erreur à part, rien ne part', sansSite.error === 'site_perm'
+    && JSON.stringify(sansSite.sites) === '["rolimons"]' && !calls.some(c => c.url === RELAY));
+  check('le popup demande l\'accès aux sites cochés avec les cookies, rolimons.com compris', JSON.stringify(ta.sessionOrigins({ rolimons: true, routility: false })) === '["https://api.rolimons.com/*","https://rolimons.com/*"]');
+  // Vu en vrai dans Chromium : sans accès à rolimons.com, un cookie de domaine `.rolimons.com` n'est pas rendu.
+  granted.add('https://api.rolimons.com/*'); granted.delete('https://rolimons.com/*');
+  const sansDomaine = await ta.relayPush(0, { me: 42, inventaire: [{ id: 1, value: 5000 }], offerable: new Set([1]) });
+  check('accès à rolimons.com manquant (cookie de domaine illisible) : dit comme un accès manquant, pas « connecte-toi »', sansDomaine.error === 'site_perm');
+  granted.add('https://rolimons.com/*');
+  granted.add('https://api.rolimons.com/*');
+  strictChrome = false;
+  cookieJar = (q) => { if (q.firstPartyDomain === undefined) throw new Error('First-Party Isolation is enabled'); return defaultJar(q); };
+  check('Firefox avec la First-Party Isolation : la session est trouvée', (await ta.sessionOf('rolimons'))[0]?.name === '_RoliVerification');
+  strictChrome = true;
+  cookieStores = [{ id: '0' }, { id: 'firefox-container-1' }];
+  cookieJar = (q) => (q.storeId === 'firefox-container-1' ? defaultJar(q) : []);
+  check('session ouverte dans un conteneur ou en privé : trouvée quand même', (await ta.sessionOf('rolimons'))[0]?.value === 'v');
+  cookieJar = (q) => (q.partitionKey ? [{ name: '_RoliVerification', value: 'part', partitionKey: { topLevelSite: 'https://x.com' } }, ...defaultJar(q)] : defaultJar(q));
+  check('un cookie non partitionné l\'emporte sur le partitionné du même nom', (await ta.sessionOf('rolimons'))[0]?.value === 'v');
+  // Le cookie rangé ailleurs (Helium : cookies tiers bloqués, host-only sur www, partitionné sous un autre site) :
+  // getAll par l'URL de l'API ne le voit pas, la recherche par domaine le retrouve, sans les autres cookies du site.
+  // Mode « Ici » : Rolimon's dit « connexion à refaire » parce que le navigateur n'envoie pas la session isolée.
+  await ta.saveTradeAds({ relay: null });
+  store.set('tradeads', { ...clone(store.get('tradeads')), relay: null, last: {}, on: true });
+  cookieJar = (q) => (q.url ? [] : q.domain === 'rolimons.com' ? [{ name: '_RoliVerification', value: 'isole' }] : []);
+  let vuRegle = null;
+  routes[ROLI] = () => { const rule = dnrRules.get(3); vuRegle = rule?.action.requestHeaders[0].value || vuRegle; return rule ? [201, {}] : [422, {}]; };
+  const ici = await ta.runTradeAds({ me: 42, now: 2e12, force: true, offerable: new Set([1, 2]) });
+  check('« Ici » avec la session isolée : un nouvel essai avec le cookie posé par une règle, publié', ici.results?.rolimons === 'ok' && vuRegle === '_RoliVerification=isole');
+  check('la règle du cookie est retirée juste après', !dnrRules.has(3));
+  routes[ROLI] = [201, {}];
+  cookieJar = (q) => (q.url ? [] : q.domain === 'rolimons.com' ? [{ name: '_ga', value: 'x' }, { name: '_RoliVerification', value: 'isole', partitionKey: { topLevelSite: 'https://www.rolimons.com' } }] : []);
+  const ail = await ta.sessionOf('rolimons');
+  check('session isolée par le navigateur : retrouvée par son nom, seule', ail.length === 1 && ail[0].value === 'isole');
+  cookieJar = (q) => (q.url ? [{ name: '_ga', value: 'x' }] : q.domain === 'rolimons.com' ? [{ name: '_RoliVerification', value: 'w' }] : []);
+  const mix = await ta.sessionOf('rolimons');
+  check('cookies du site sans la session : la session est ajoutée', mix.some(c => c.value === 'w'));
+  cookieJar = () => [];
+  const vide = await ta.relayPush(0, { me: 42, inventaire: [{ id: 1, value: 5000 }], offerable: new Set([1]) });
+  check('aucune session : l\'erreur nomme les sites cochés', vide.error === 'no_session' && JSON.stringify(vide.sites) === '["rolimons"]');
+  cookieJar = defaultJar; cookieStores = [{ id: '0' }];
   granted.delete('cookies');
 
   console.log('\nImport / export');

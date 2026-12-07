@@ -1106,6 +1106,24 @@ délai du site. Un échec compte comme un envoi pour le délai : pas de relance 
   qui fait exactement ces appels depuis son worker. Reste à faire : supprimer la plus ancienne
   (`DELETE /api/ads/{id}`, `GET /api/ads/mine`) avant de republier, sinon tout bloque à 5.
 - Rotility (`rotility.com`) retiré le 14 nov. : MYd ne garde que Rolimon's et RoUtility.
+- **Session introuvable** (7 déc., client Elite sous Helium, connecté, bloqué sur « Connecte-toi d'abord » au clic
+  « Sur le serveur »). **Cause reproduite dans un vrai Chromium** : `cookies.getAll` ne rend un cookie de domaine
+  (`.rolimons.com`) que si l'extension a accès à `rolimons.com` lui-même ; avec `www.` et `api.` seulement, la liste
+  revient vide, sans erreur. Chez MYd ça marchait grâce à `<all_urls>` (« Autoriser les captures » du proof).
+  Remède : `cookieOrigin: 'https://rolimons.com/*'` (facultative dans les deux manifestes : une permission
+  obligatoire en plus désactiverait l'extension à la mise à jour), demandée avec `cookies` au clic « Se connecter »
+  et « Sur le serveur » (une seule question, le geste ne survit pas à deux).
+  Autres cas couverts par `sessionOf` : cookies partitionnés (`partitionKey: {}`), First-Party Isolation de Firefox
+  (`firstPartyDomain: null` ; **Chrome lève, sans promesse, sur cette clé** : `try`, pas `.catch`), autres magasins
+  (`getAllCookieStores` : privé, conteneurs), session rangée hors de l'URL de l'API (`getAll({ domain })`, par nom
+  pour Rolimon's). Navigateur qui ne joint pas la session au worker (cookies tiers bloqués) : `retryWithSession`
+  pose `Cookie` par une règle DNR de session (id 3, `tabIds: [-1]`, API du site seulement) le temps d'un nouvel
+  essai, pour l'envoi « Ici » et l'état RoUtility ; une session déjà refusée n'est pas réessayée.
+  Après « Se connecter » (Rolimon's) sans session lisible : état `blocked`. Erreurs du relais : `site_perm`,
+  `no_session` + un code de support sans aucune valeur (`sessionDiag` : `RL-A1C1U0D1S1M1` = API, domaine des cookies,
+  cookies par URL, par domaine, session nommée, magasins). Site coché sans session : `missing`, dit dans le popup.
+  Test en vrai : charger `dist/chrome` dans Chromium (Playwright, `--load-extension`), poser les cookies avec
+  `chrome.cookies.set`, appeler `sessionOf` depuis la page du popup.
 
 ## Partager un proof (Elite, en préparation après 2.16.13)
 

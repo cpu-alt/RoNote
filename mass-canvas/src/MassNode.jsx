@@ -23,11 +23,12 @@ function MassNode({ id, data, selected }) {
   const L = bridge.labels;
   return (
     <div className={cn('mass-node', data.tone, data.off && !selected && 'opacity-60', drop && `drop-${drop}`)} style={{ width: data.w }}>
-      <BaseNode className={cn('mass-card bg-[var(--surface)] border-[var(--line-2)] rounded-[10px] shadow-[0_6px_18px_rgba(0,0,0,.28)]',
-        'hover:ring-0 hover:border-[color-mix(in_srgb,var(--sc)_45%,var(--line-2))] transition-[border-color,box-shadow]',
+      {/* Ombre légère et seule la bordure animée : déplacer et zoomer restent fluides avec beaucoup de blocs. */}
+      <BaseNode className={cn('mass-card bg-[var(--surface)] border-[var(--line-2)] rounded-[10px] shadow-[0_2px_6px_rgba(0,0,0,.3)]',
+        'hover:ring-0 hover:border-[color-mix(in_srgb,var(--sc)_45%,var(--line-2))] transition-[border-color]',
         data.err && 'border-[color-mix(in_srgb,var(--loss)_70%,transparent)]',
         !data.err && data.warn && 'border-[color-mix(in_srgb,var(--warn)_55%,transparent)]',
-        selected && '!border-[var(--accent)] shadow-[0_0_0_3px_var(--accent-soft),0_8px_22px_rgba(0,0,0,.35)]')}>
+        selected && '!border-[var(--accent)] shadow-[0_0_0_3px_var(--accent-soft)]')}>
         <BaseNodeHeader className="px-3 pt-2.5 pb-0 mb-0 gap-2.5">
           <span className="mass-ico" dangerouslySetInnerHTML={{ __html: data.icon }} />
           <BaseNodeHeaderTitle className="grid min-w-0 leading-tight m-0">

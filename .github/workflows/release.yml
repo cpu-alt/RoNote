@@ -37,6 +37,9 @@ jobs:
       TAG: ${{ inputs.tag || github.ref_name }}
       CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
       AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+      # Les paquets publiés ne contiennent pas le Mass send (pas encore prêt, MYd 7 déc.) : tools/build.py
+      # ne copie ni sa page ni son moteur. Retirer cette ligne pour le publier.
+      RONOTE_SANS_MASS: '1'
     steps:
       - uses: actions/checkout@v5
         with:

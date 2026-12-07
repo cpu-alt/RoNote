@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_appName__",
-  "version": "2.19.11",
+  "version": "2.19.12",
   "default_locale": "en",
   "description": "__MSG_appDesc__",
   "browser_specific_settings": {
@@ -29,6 +29,7 @@
   "optional_host_permissions": [
     "https://neuronal.live/*",
     "https://routility.io/*",
+    "https://rolimons.com/*",
     "<all_urls>"
   ],
   "host_permissions": [

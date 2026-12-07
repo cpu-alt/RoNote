@@ -842,31 +842,39 @@ export async function resaleQuote(userId, kind, id) {
   ]);
   const copies = inst?.itemInstances || [];
   const free = copies.filter(c => !c.isHeld && c.saleState !== 'OnSale');
+  const sold = copies.filter(c => c.saleState === 'OnSale');
   return {
     cid, fee: Number(params?.resalePercentageFee) || 30, minFee: Number(params?.minimumFee) || 1,
     floor: Number(params?.priceFloor) || 0, owned: copies.length, held: copies.filter(c => c.isHeld).length,
     onSale: copies.filter(c => c.saleState === 'OnSale').length,
-    copy: free[0] ? { instance: free[0].collectibleInstanceId, product: free[0].collectibleProductId, serial: free[0].serialNumber ?? null } : null
+    copy: free[0] ? { instance: free[0].collectibleInstanceId, product: free[0].collectibleProductId, serial: free[0].serialNumber ?? null } : null,
+    // 7 déc. : la copie déjà en vente, pour « Modifier le prix » (son prix si Roblox le donne, sinon 0)
+    listed: sold[0] ? { instance: sold[0].collectibleInstanceId, product: sold[0].collectibleProductId, serial: sold[0].serialNumber ?? null,
+      price: Number(sold[0].price ?? sold[0].resalePrice) || 0 } : null
   };
 }
 
 /** Ce que le vendeur touche : le prix moins les frais Roblox. Exposé pour les tests. */
 export const resaleNet = (price, fee = 30, minFee = 1) => Math.max(0, price - Math.max(minFee, Math.floor(price * fee / 100)));
 
-/** Met UNE copie en vente à `price`. Re-vérifie tout juste avant (copie libre, plancher). */
-export async function putOnSale(userId, kind, id, price, headers = {}) {
+/**
+ * Met UNE copie en vente à `price`. Re-vérifie tout juste avant (copie libre, plancher).
+ * `edit` (7 déc.) : change le prix de la copie DÉJÀ en vente, même PATCH sur cette copie-là.
+ */
+export async function putOnSale(userId, kind, id, price, headers = {}, edit = false) {
   const p = Math.floor(Number(price));
   const q = await resaleQuote(userId, kind, id);
-  if (!q.copy) throw new ApiError(q.held ? 'toutes tes copies sont en hold' : 'aucune copie à mettre en vente', 0);
+  const copy = edit ? q.listed : q.copy;
+  if (!copy) throw new ApiError(edit ? 'aucune copie en vente' : q.held ? 'toutes tes copies sont en hold' : 'aucune copie à mettre en vente', 0);
   if (!(p >= Math.max(1, q.floor))) throw new ApiError(`prix minimum : ${q.floor} R$`, 0);
   try {
-    await apiPost(`${SALES}/${q.cid}/instance/${q.copy.instance}/resale`,
-      { price: p, isOnSale: true, sellerId: Number(userId), sellerType: 'User', collectibleProductId: q.copy.product }, headers, 'PATCH');
+    await apiPost(`${SALES}/${q.cid}/instance/${copy.instance}/resale`,
+      { price: p, isOnSale: true, sellerId: Number(userId), sellerType: 'User', collectibleProductId: copy.product }, headers, 'PATCH');
   } catch (e) {
     if (isChallenge(e)) e.challenge ||= true;
     throw e;
   }
-  return { ok: true, price: p, net: resaleNet(p, q.fee, q.minFee), serial: q.copy.serial };
+  return { ok: true, price: p, net: resaleNet(p, q.fee, q.minFee), serial: copy.serial, edit: !!edit };
 }
 
 /** Roblox exige une verification en deux etapes : l'extension ne la passe pas. */

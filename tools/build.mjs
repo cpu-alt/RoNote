@@ -71,6 +71,11 @@ function pruneEmptyDirs(dir) {
   }
 }
 
+// Release sans Mass send : même règle que tools/build.py (RONOTE_SANS_MASS=1 ou --sans-mass).
+const SANS_MASS = process.env.RONOTE_SANS_MASS === '1' || process.argv.includes('--sans-mass');
+const MASS_SKIP = ['mass/', 'background/mass.js', 'common/mass.js', 'common/flags.js'];
+const massStubs = join(root, 'tools', 'release-sans-mass');
+
 const targets = [
   { name: 'chrome', manifest: 'manifest.json', skip: [] },
   // Firefox n'a pas l'API offscreen : le repli audio passe par un onglet.
@@ -82,8 +87,10 @@ for (const t of targets) {
   for (const rel of listFiles(src)) {
     if (rel === 'manifest.json' || rel === 'manifest.firefox.json') continue;
     if (t.skip.some(p => rel.startsWith(p))) continue;
+    if (SANS_MASS && MASS_SKIP.some(p => rel === p || (p.endsWith('/') && rel.startsWith(p)))) continue;
     files.set(rel, join(src, rel));
   }
+  if (SANS_MASS) for (const rel of listFiles(massStubs)) files.set(rel, join(massStubs, rel));
   files.set('manifest.json', join(src, t.manifest));
 
   const out = join(dist, t.name);
