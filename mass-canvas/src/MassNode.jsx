@@ -1,0 +1,56 @@
+/**
+ * Un bloc du scénario sur la toile : une carte React Flow UI (BaseNode) à la couleur de son étape,
+ * ses deux ronds (entrée à gauche, sortie à droite) et, dessous, la branche de ses réglages.
+ * Les textes et les icônes arrivent déjà traduits et échappés de mass.js (`data`).
+ */
+import { memo } from 'react';
+import { Position, useConnection } from '@xyflow/react';
+import { X } from 'lucide-react';
+import { BaseNode, BaseNodeHeader, BaseNodeHeaderTitle, BaseNodeContent } from '@/components/base-node';
+import { BaseHandle } from '@/components/base-handle';
+import { cn } from '@/lib/utils';
+import { bridge } from './bridge';
+
+const handleCls = 'mass-port !size-3.5 !border-2 !border-[var(--sc)] !bg-[var(--panel)] hover:!bg-[var(--sc)] hover:scale-125';
+
+function MassNode({ id, data, selected }) {
+  // Une liaison en cours : ce bloc la prendrait-il ? (vert / rouge, comme avant)
+  const drop = useConnection((c) => {
+    if (!c.inProgress || !c.fromNode || c.fromNode.id === id) return null;
+    const out = c.fromHandle?.type === 'source';
+    return bridge.canConnect(out ? c.fromNode.id : id, out ? id : c.fromNode.id) ? 'ok' : 'bad';
+  });
+  const L = bridge.labels;
+  return (
+    <div className={cn('mass-node', data.tone, data.off && !selected && 'opacity-60', drop && `drop-${drop}`)} style={{ width: data.w }}>
+      <BaseNode className={cn('mass-card bg-[var(--surface)] border-[var(--line-2)] rounded-[10px] shadow-[0_6px_18px_rgba(0,0,0,.28)]',
+        'hover:ring-0 hover:border-[color-mix(in_srgb,var(--sc)_45%,var(--line-2))] transition-[border-color,box-shadow]',
+        data.err && 'border-[color-mix(in_srgb,var(--loss)_70%,transparent)]',
+        !data.err && data.warn && 'border-[color-mix(in_srgb,var(--warn)_55%,transparent)]',
+        selected && '!border-[var(--accent)] shadow-[0_0_0_3px_var(--accent-soft),0_8px_22px_rgba(0,0,0,.35)]')}>
+        <BaseNodeHeader className="px-3 pt-2.5 pb-0 mb-0 gap-2.5">
+          <span className="mass-ico" dangerouslySetInnerHTML={{ __html: data.icon }} />
+          <BaseNodeHeaderTitle className="grid min-w-0 leading-tight m-0">
+            <span className="text-[10px] font-semibold uppercase tracking-[.06em] text-[var(--sc)] opacity-90">{data.stage}</span>
+            <b className="truncate text-[13.5px] font-semibold">{data.title}</b>
+          </BaseNodeHeaderTitle>
+          {data.removable && (
+            <button type="button" className="mass-x nodrag" title={L.remove} aria-label={L.remove}
+              onClick={(ev) => { ev.stopPropagation(); bridge.h.remove(id); }}>
+              <X className="size-3.5" />
+            </button>
+          )}
+        </BaseNodeHeader>
+        <BaseNodeContent className="px-3 pt-1.5 pb-2.5 gap-y-1">
+          {data.summary && <div className="text-xs text-[var(--dim)] line-clamp-2">{data.summary}</div>}
+          {data.problem && <div className={cn('text-[11.5px] leading-snug', data.problem.level === 'error' ? 'text-[var(--loss)]' : 'text-[var(--warn)]')}>{data.problem.text}</div>}
+        </BaseNodeContent>
+      </BaseNode>
+      {data.branch && <div className="mass-branch" dangerouslySetInnerHTML={{ __html: data.branch }} />}
+      {data.hasIn && <BaseHandle type="target" position={Position.Left} title={L.input} className={handleCls} style={{ top: data.portY }} />}
+      {data.hasOut && <BaseHandle type="source" position={Position.Right} title={L.output} className={handleCls} style={{ top: data.portY }} />}
+    </div>
+  );
+}
+
+export default memo(MassNode);

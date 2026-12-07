@@ -11,6 +11,22 @@
     "check:node": "node tools/check.mjs",
     "test": "node tools/test-dedup.mjs && node tools/test-tracker.mjs && node tools/test-content.mjs && node tools/test-revalue.mjs && node tools/test-portfolio.mjs && node tools/test-page-trade.mjs && node tools/test-player.mjs && node tools/test-changelog.mjs && node tools/test-worker.mjs && node tools/test-neuronal.mjs && node tools/test-premium.mjs && node tools/test-counter.mjs && node tools/test-tradeads.mjs && node tools/test-deals-search.mjs && node tools/test-myitems.mjs && node tools/test-proof.mjs && node tools/test-sent.mjs && node tools/test-mass.mjs && node tools/test-update.mjs && node tools/test-projected.mjs && node tools/test-avatar3d.mjs",
     "serve": "python tools/serve.py",
-    "icons": "powershell -ExecutionPolicy Bypass -File tools/make-icons.ps1"
+    "icons": "powershell -ExecutionPolicy Bypass -File tools/make-icons.ps1",
+    "build:canvas": "vite build --config mass-canvas/vite.config.js"
+  },
+  "devDependencies": {
+    "@radix-ui/react-slider": "1.6.3",
+    "@radix-ui/react-slot": "1.5.2",
+    "@tailwindcss/vite": "4.3.5",
+    "@vitejs/plugin-react": "6.3.1",
+    "@xyflow/react": "13.0.3",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "lucide-react": "1.88.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwind-merge": "3.7.3",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.1"
   }
 }

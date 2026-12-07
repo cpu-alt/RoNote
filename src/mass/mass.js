@@ -23,6 +23,7 @@ import { t } from '../common/i18n.js';
 import { ic, fillIcons } from '../common/icons.js';
 import { $, ask, applyLang, onStoredChange } from '../common/ui.js';
 import { fmtNum, fmtFull, fmtSigned, escapeHtml as esc } from '../common/utils.js';
+import { mountCanvas } from './flow/canvas.js';
 import {
   BLOCKS, STAGES, STRATEGIES, BASES, DEMANDS, GIVE_MODES, TEMPLATES, TIERS, DISCOVERY_KINDS, MIN_VALUES, DEAL_GRADES, DEAL_SINCE,
   MAX_SIDE, MIN_DELAY, MAX_TRADES, SOURCE_CAP, SKIP_LABEL, NODE_W, PORT_Y, ITEM_GROUPS, POOL_CAP, inGroup,
@@ -33,7 +34,7 @@ import {
 
 const S = {
   flows: [], flow: null, sel: null, selLink: null, me: null, meName: '', job: null, mine: null, mineErr: null,
-  neuronal: false, help: false, view: { x: 40, y: 40, z: 1 }, drag: null
+  neuronal: false, help: false, cv: null
 };
 
 const send = (op, extra = {}) => ask({ type: 'ronote:mass', op, ...extra });
@@ -47,7 +48,7 @@ const problems = () => validateFlow(S.flow).map(p => ({ ...p, text: tt(p.msg, tr
 const thumb = (url) => url ? `<img src="${esc(url)}" alt="" loading="lazy">` : '<span class="ph"></span>';
 const blockById = (id) => S.flow.blocks.find(b => b.id === id);
 const block = () => blockById(S.sel);
-const Z_MIN = 0.3, Z_MAX = 1.6, FIT_MIN = 0.7, SNAP = 10;
+const SNAP = 10;
 const snap = (v) => Math.round(v / SNAP) * SNAP;
 
 /* ------------------------------ enregistrement ------------------------------ */
@@ -87,7 +88,7 @@ function histRecord(merge) {
 }
 function histGo(dir) {
   const from = dir < 0 ? H.past : H.future, to = dir < 0 ? H.future : H.past;
-  if (!from.length || S.drag) return;
+  if (!from.length) return;
   to.push(H.cur); H.cur = from.pop(); H.at = 0;
   S.flow = JSON.parse(H.cur);
   if (!blockById(S.sel)) S.sel = null;
@@ -96,11 +97,7 @@ function histGo(dir) {
   closeQuick();
   touch({ record: false }); renderInspector(); renderHist();
 }
-function renderHist() {
-  const u = $('#undo'), r = $('#redo');
-  if (u) u.disabled = !H.past.length;
-  if (r) r.disabled = !H.future.length;
-}
+function renderHist() { if (S.cv && S.flow) renderCanvas(); }
 
 /* --------------------------------- résumés --------------------------------- */
 const sinceShort = (v) => (!Number(v) ? '15 min' : Number(v) < 60 ? `${Number(v)} min` : `${Number(v) / 60} h`);
@@ -248,8 +245,8 @@ function branchHtml(b) {
   const rows = new Map();
   ps.forEach((p, i) => { if (!rows.has(p.g)) rows.set(p.g, []); rows.get(p.g).push({ ...p, i }); });
   const pill = (p) => (p.img !== undefined
-    ? `<span class="br pic" title="${esc(p.label)}">${p.img ? `<img src="${esc(p.img)}" alt="">` : `<span class="ph"></span>`}<button data-prm="${esc(b.id)}:${p.i}" title="${esc(tt('Retirer'))}">${ic('x')}</button></span>`
-    : `<span class="br" title="${esc(p.label)}"><span>${esc(p.label)}</span><button data-prm="${esc(b.id)}:${p.i}" title="${esc(tt('Retirer'))}">${ic('x')}</button></span>`);
+    ? `<span class="br pic" title="${esc(p.label)}">${p.img ? `<img src="${esc(p.img)}" alt="">` : `<span class="ph"></span>`}<button class="nodrag" data-prm="${esc(b.id)}:${p.i}" title="${esc(tt('Retirer'))}">${ic('x')}</button></span>`
+    : `<span class="br" title="${esc(p.label)}"><span>${esc(p.label)}</span><button class="nodrag" data-prm="${esc(b.id)}:${p.i}" title="${esc(tt('Retirer'))}">${ic('x')}</button></span>`);
   const list = [...rows.values()];
   const row = (r) => {
     const cap = r[0].img !== undefined ? 6 : BRANCH_PILLS;   // des photos : on en montre plus
@@ -338,119 +335,97 @@ function openFlow(flow, { fit = true } = {}) {
   $('#flow-name').value = S.flow.name;
   histReset();
   renderAll();
-  if (fit) requestAnimationFrame(fitView);
+  if (fit) setTimeout(fitView, 60);   // le temps que React Flow mesure les blocs
 }
 
-/* ---------------------------------- toile ---------------------------------- */
-function applyView() {
-  const { x, y, z } = S.view;
-  $('#world').style.transform = `translate(${x}px, ${y}px) scale(${z})`;
-  const cv = $('#canvas');
-  cv.style.backgroundPosition = `${x}px ${y}px`;
-  cv.style.backgroundSize = `${22 * z}px ${22 * z}px`;
-  $('#z-pct').textContent = `${Math.round(z * 100)} %`;
-}
-
-function zoomAt(px, py, z) {
-  z = Math.min(Z_MAX, Math.max(Z_MIN, z));
-  const v = S.view;
-  v.x = px - (px - v.x) * (z / v.z);
-  v.y = py - (py - v.y) * (z / v.z);
-  v.z = z;
-  applyView();
-}
-
-/** La hauteur affichée de chaque bloc (branche comprise), pour ranger sans chevauchement. */
-const nodeHeights = () => new Map([...document.querySelectorAll('#nodes .node')].map(el => [el.dataset.node, el.offsetHeight]));
-
-/** Cadrer : la toile montre tous les blocs, sans dépasser 100 %. */
-function fitView() {
-  const cv = $('#canvas');
-  const nodes = [...document.querySelectorAll('#nodes .node')];
-  if (!nodes.length || !cv.clientWidth) return;
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const el of nodes) {
-    const b = blockById(el.dataset.node);
-    if (!b) continue;
-    x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y);
-    x1 = Math.max(x1, b.x + el.offsetWidth); y1 = Math.max(y1, b.y + el.offsetHeight);
-  }
-  // Pas en dessous de 70 % : les blocs restent lisibles ; un scénario plus large se lit de gauche à droite.
-  const pad = 50;
-  const z = Math.min(1, Math.max(FIT_MIN, Math.min((cv.clientWidth - pad * 2) / (x1 - x0), (cv.clientHeight - pad * 2 - 60) / (y1 - y0))));
-  const w = (x1 - x0) * z;
-  S.view = { z, x: (w < cv.clientWidth - pad * 2 ? (cv.clientWidth - w) / 2 : pad) - x0 * z, y: Math.max(pad, (cv.clientHeight - 60 - (y1 - y0) * z) / 2) - y0 * z };
-  applyView();
-}
-
+/* ---------------------------------- toile ----------------------------------
+   React Flow (mass-canvas/, construit en flow/canvas.js) dessine les blocs et les liaisons. Ici, on
+   lui donne le scénario tout prêt (textes traduits, icônes, couleurs) et on reçoit ses gestes. */
+const fitView = () => S.cv?.fit();
 /** Coordonnées de la toile sous un point de l'écran. */
-function toWorld(ev) {
-  const r = $('#canvas').getBoundingClientRect();
-  return { x: (ev.clientX - r.left - S.view.x) / S.view.z, y: (ev.clientY - r.top - S.view.y) / S.view.z };
+const toWorld = (ev) => S.cv.toWorld(ev.clientX, ev.clientY);
+
+/** Ce que la toile affiche : un bloc = une carte, une liaison = une courbe, déjà mis en forme. */
+function canvasModel(probs) {
+  const byBlock = new Map();
+  for (const p of probs) if (p.block) (byBlock.get(p.block) || byBlock.set(p.block, []).get(p.block)).push(p);
+  const live = new Set(activeBlocks(S.flow).map(b => b.id));
+  const onChain = new Set(chainOf(S.flow).map(b => b.id));
+  const badTo = new Set(probs.filter(p => p.level === 'error' && p.vars?.prev).map(p => p.block));
+  const nodes = S.flow.blocks.filter(b => BLOCKS[b.type]).map(b => {
+    const def = BLOCKS[b.type], ports = portsOf(b.type);
+    const ps = byBlock.get(b.id) || [];
+    const e = ps.find(p => p.level === 'error'), w = ps.find(p => p.level === 'warn');
+    return {
+      id: b.id, x: b.x, y: b.y, w: NODE_W, portY: PORT_Y, tone: tone(def), sel: b.id === S.sel, err: !!e, warn: !!w, off: !live.has(b.id),
+      icon: ic(def.icon), stage: tt(def.label || STAGES[def.stage]), title: tt(def.title),
+      summary: b.type === 'account' || !paramsOf(b).length ? summary(b) : '',
+      problem: e ? { level: 'error', text: e.text } : w ? { level: 'warn', text: w.text } : null,
+      branch: branchHtml(b), removable: b.type !== 'account', hasIn: !!ports.in, hasOut: !!ports.out
+    };
+  });
+  const edges = [];
+  S.flow.links.forEach((l, i) => {
+    const a = blockById(l.from), b = blockById(l.to);
+    if (!a || !b) return;
+    const cls = [isSource(a) ? 'src' : '', BLOCKS[a.type]?.deny ? 'deny' : '', onChain.has(b.id) ? '' : 'off', badTo.has(b.id) && !isSource(a) ? 'bad' : ''].join(' ').trim();
+    edges.push({ id: `l${i}:${l.from}>${l.to}`, i, from: l.from, to: l.to, cls, sel: i === S.selLink });
+  });
+  return { nodes, edges, canUndo: H.past.length > 0, canRedo: H.future.length > 0 };
 }
 
 function renderCanvas() {
   const probs = problems();
-  const byBlock = new Map();
-  for (const p of probs) if (p.block) (byBlock.get(p.block) || byBlock.set(p.block, []).get(p.block)).push(p);
-  const live = new Set(activeBlocks(S.flow).map(b => b.id));
-  $('#nodes').innerHTML = S.flow.blocks.map(b => {
-    const def = BLOCKS[b.type];
-    if (!def) return '';
-    const ports = portsOf(b.type);
-    const ps = byBlock.get(b.id) || [];
-    const e = ps.find(p => p.level === 'error'), w = ps.find(p => p.level === 'warn');
-    return `
-      <div class="node ${tone(def)}${b.id === S.sel ? ' on' : ''}${e ? ' err' : w ? ' warn' : ''}${live.has(b.id) ? '' : ' off'}"
-        data-node="${esc(b.id)}" style="left:${b.x}px;top:${b.y}px;width:${NODE_W}px">
-        ${ports.in ? `<span class="port in" data-in="${esc(b.id)}" title="${esc(tt('Entrée'))}"></span>` : ''}
-        <div class="card"><div class="nh"><span class="ico">${ic(def.icon)}</span>
-          <span class="nt"><span class="stg">${esc(tt(def.label || STAGES[def.stage]))}</span><b>${esc(tt(def.title))}</b></span>
-          ${b.type === 'account' ? '' : `<button class="mini nx" data-rm="${esc(b.id)}" title="${esc(tt('Retirer'))}">${ic('x')}</button>`}</div>
-        ${b.type === 'account' || !paramsOf(b).length ? `<div class="sm">${esc(summary(b))}</div>` : ''}
-        ${e ? `<div class="pb">${esc(e.text)}</div>` : w ? `<div class="pb w">${esc(w.text)}</div>` : ''}</div>
-        ${branchHtml(b)}
-        ${ports.out ? `<span class="port out" data-out="${esc(b.id)}" title="${esc(tt('Sortie : tire une liaison'))}"></span>` : ''}
-      </div>`;
-  }).join('');
-  renderWires();
+  S.cv?.update(canvasModel(probs));
   renderProblems(probs);
   renderPalette();
 }
 
-const wirePath = (x1, y1, x2, y2) => {
-  const d = Math.max(50, Math.abs(x2 - x1) / 2);
-  return `M${x1},${y1} C${x1 + d},${y1} ${x2 - d},${y2} ${x2},${y2}`;
+/** Les gestes sur la toile React Flow : chacun modifie le scénario ici, puis la toile est redessinée. */
+const canvasHandlers = {
+  select(id) { closeQuick(); if (S.sel === id && S.selLink == null) return; S.sel = id; S.selLink = null; renderCanvas(); renderInspector(); },
+  selectLink(i) { closeQuick(); S.selLink = i; S.sel = null; renderCanvas(); renderInspector(); },
+  clear() {
+    // Une liaison lâchée dans le vide finit par un clic sur le fond : il ne doit pas refermer le menu qu'elle vient d'ouvrir.
+    if (S.quick && Date.now() - S.quick.t < 400) return;
+    closeQuick(); if (S.help) toggleHelp(false);
+    if (S.sel || S.selLink != null) { S.sel = null; S.selLink = null; renderCanvas(); renderInspector(); }
+  },
+  move(id, x, y) {
+    const b = blockById(id);
+    if (!b || (b.x === snap(x) && b.y === snap(y))) return;
+    b.x = snap(x); b.y = snap(y);
+    touch();
+  },
+  connect(a, b) {
+    const bad = linkProblem(S.flow, a, b);
+    if (bad) { toast(tt(bad.msg, translateVars(bad.vars))); renderCanvas(); return; }
+    S.flow = connect(S.flow, a, b);
+    touch();
+  },
+  reconnect(i, a, b) {
+    const l = S.flow.links[i];
+    if (!l) return;
+    const g = disconnect(S.flow, l.from, l.to);
+    const bad = linkProblem(g, a, b);
+    if (bad) { toast(tt(bad.msg, translateVars(bad.vars))); renderCanvas(); return; }
+    S.flow = connect(g, a, b); S.selLink = null;
+    touch();
+  },
+  removeLink(i) { S.selLink = i; removeSelected(); renderInspector(); },
+  remove(id) { S.sel = id; S.selLink = null; removeSelected(); },
+  quickAdd({ from, to, clientX, clientY }) { openQuickAdd({ clientX, clientY }, from, to); },
+  undo: () => histGo(-1),
+  redo: () => histGo(1),
+  tidy() { S.flow = tidy(S.flow, S.cv.heights()); touch(); requestAnimationFrame(() => S.cv.fit(300)); }
 };
-const outAt = (b) => ({ x: b.x + NODE_W, y: b.y + PORT_Y });
-const inAt = (b) => ({ x: b.x, y: b.y + PORT_Y });
 
-function renderWires() {
-  const chain = chainOf(S.flow);
-  const onChain = new Set(chain.map(b => b.id));
-  const badTo = new Set(validateFlow(S.flow).filter(p => p.level === 'error' && p.vars?.prev).map(p => p.block));
-  let html = '';
-  S.flow.links.forEach((l, i) => {
-    const a = blockById(l.from), b = blockById(l.to);
-    if (!a || !b) return;
-    const p = outAt(a), q = inAt(b);
-    const d = wirePath(p.x, p.y, q.x, q.y);
-    const cls = [isSource(a) ? 'src' : '', BLOCKS[a.type]?.deny ? 'deny' : '', onChain.has(b.id) ? '' : 'off', badTo.has(b.id) && !isSource(a) ? 'bad' : '', i === S.selLink ? 'on' : ''].join(' ');
-    html += `<path class="wire-hit" data-link="${i}" d="${d}"/><path class="wire ${cls}" d="${d}"/>`;
-  });
-  if (S.drag?.kind === 'wire' && S.drag.at) {
-    const fixed = S.drag.from ? outAt(blockById(S.drag.from)) : inAt(blockById(S.drag.to));
-    const [p, q] = S.drag.from ? [fixed, S.drag.at] : [S.drag.at, fixed];
-    html += `<path class="wire ghost" d="${wirePath(p.x, p.y, q.x, q.y)}"/>`;
-  }
-  $('#wires').innerHTML = html;
-  const x = $('#wire-x');
-  const l = S.flow.links[S.selLink];
-  if (l && blockById(l.from) && blockById(l.to)) {
-    const p = outAt(blockById(l.from)), q = inAt(blockById(l.to));
-    x.style.left = `${(p.x + q.x) / 2}px`; x.style.top = `${(p.y + q.y) / 2}px`;
-    x.hidden = false;
-  } else x.hidden = true;
+function mountFlow() {
+  S.cv = mountCanvas($('#flow'), canvasHandlers, {
+    remove: tt('Retirer'), input: tt('Entrée'), output: tt('Sortie : tire une liaison'), cut: tt('Couper la liaison'),
+    zoomIn: tt('Zoomer'), zoomOut: tt('Dézoomer'), zoom: tt('Zoom'), reset: tt('Zoom à 100 %'), fit: tt('Tout voir'),
+    undo: tt('Annuler (Ctrl+Z)'), redo: tt('Rétablir (Ctrl+Y)'), tidy: tt('Ranger les blocs')
+  }, (a, b) => a !== b && !linkProblem(S.flow, a, b));
 }
 
 function renderProblems(probs) {
@@ -507,12 +482,11 @@ function toast(text) {
 
 /** Centre la toile sur un bloc et le choisit. */
 function focusBlock(id) {
-  const b = blockById(id), cv = $('#canvas');
+  const b = blockById(id);
   if (!b) return;
   S.sel = id; S.selLink = null;
-  S.view.x = cv.clientWidth / 2 - (b.x + NODE_W / 2) * S.view.z;
-  S.view.y = cv.clientHeight / 2 - (b.y + 50) * S.view.z;
-  applyView(); renderCanvas(); renderInspector();
+  S.cv?.focus(b.x + NODE_W / 2, b.y + 50);
+  renderCanvas(); renderInspector();
 }
 
 /* ------------------------------ ajout de blocs ------------------------------ */
@@ -643,108 +617,9 @@ function openQuickAdd(ev, from, to) {
   el.innerHTML = `<div class="qadd-h">${esc(tt(from ? 'Ajouter après' : 'Ajouter avant'))}</div>${fits.map(([type, d]) =>
     `<button class="qa s${d.stage}" data-qa="${type}"><span class="ico">${ic(d.icon)}</span>${esc(tt(d.title))}</button>`).join('')}`;
   el.hidden = false;
-  S.quick = { at: from ? { x: at.x, y: at.y - PORT_Y } : { x: at.x - NODE_W, y: at.y - PORT_Y }, from, to };
+  S.quick = { at: from ? { x: at.x, y: at.y - PORT_Y } : { x: at.x - NODE_W, y: at.y - PORT_Y }, from, to, t: Date.now() };
 }
 const closeQuick = () => { $('#qadd').hidden = true; S.quick = null; };
-
-/* ------------------------------ souris : toile ------------------------------ */
-function onDown(ev) {
-  if (ev.button !== 0) return;
-  if (!ev.target.closest('.qadd')) closeQuick();
-  if (S.help && !ev.target.closest('.help-pop, #z-help')) toggleHelp(false);
-  const cv = $('#canvas');
-  const out = ev.target.closest('[data-out]');
-  const inn = ev.target.closest('[data-in]');
-  if (out || inn) {
-    ev.preventDefault();
-    let from = out?.dataset.out || null, to = inn?.dataset.in || null;
-    if (inn) {
-      // Tirer depuis une entrée reliée la détache (comme dans n8n) ; sinon on tire à l'envers.
-      const l = [...S.flow.links].reverse().find(x => x.to === to);
-      if (l) { S.flow = disconnect(S.flow, l.from, l.to); from = l.from; to = null; touch({ canvas: false }); }
-    }
-    S.drag = { kind: 'wire', from, to, at: toWorld(ev) };
-    cv.setPointerCapture(ev.pointerId);
-    renderCanvas();
-    return;
-  }
-  if (ev.target.closest('[data-rm], [data-prm], #wire-x, .cv-tools, .cv-probs, .qadd, .toast, .help-pop')) return;
-  const hit = ev.target.closest('[data-link]');
-  if (hit) { S.selLink = Number(hit.dataset.link); S.sel = null; renderCanvas(); renderInspector(); return; }
-  const node = ev.target.closest('[data-node]');
-  if (node) {
-    const b = blockById(node.dataset.node);
-    const w = toWorld(ev);
-    S.drag = { kind: 'node', id: b.id, dx: w.x - b.x, dy: w.y - b.y, sx: ev.clientX, sy: ev.clientY, moved: false };
-    cv.setPointerCapture(ev.pointerId);
-    if (S.sel !== b.id) { S.sel = b.id; S.selLink = null; node.classList.add('on'); renderInspector(); }
-    return;
-  }
-  S.drag = { kind: 'pan', sx: ev.clientX, sy: ev.clientY, vx: S.view.x, vy: S.view.y, moved: false };
-  cv.setPointerCapture(ev.pointerId);
-  cv.classList.add('panning');
-}
-
-function onMove(ev) {
-  const d = S.drag;
-  if (!d) return;
-  if (d.kind === 'pan') {
-    S.view.x = d.vx + ev.clientX - d.sx; S.view.y = d.vy + ev.clientY - d.sy;
-    d.moved ||= Math.abs(ev.clientX - d.sx) + Math.abs(ev.clientY - d.sy) > 3;
-    applyView();
-  } else if (d.kind === 'node') {
-    if (!d.moved && Math.abs(ev.clientX - d.sx) + Math.abs(ev.clientY - d.sy) < 4) return;
-    d.moved = true;
-    const w = toWorld(ev), b = blockById(d.id);
-    b.x = snap(w.x - d.dx); b.y = snap(w.y - d.dy);
-    const el = document.querySelector(`[data-node="${CSS.escape(d.id)}"]`);
-    if (el) { el.style.left = `${b.x}px`; el.style.top = `${b.y}px`; el.classList.add('moving'); }
-    renderWires();
-  } else if (d.kind === 'wire') {
-    d.at = toWorld(ev);
-    const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-node]');
-    for (const el of document.querySelectorAll('.node.drop-ok, .node.drop-bad')) el.classList.remove('drop-ok', 'drop-bad');
-    if (over) {
-      const id = over.dataset.node;
-      const bad = d.from ? linkProblem(S.flow, d.from, id) : linkProblem(S.flow, id, d.to);
-      if (id !== (d.from || d.to)) over.classList.add(bad ? 'drop-bad' : 'drop-ok');
-    }
-    renderWires();
-  }
-}
-
-function onUp(ev) {
-  const d = S.drag;
-  if (!d) return;
-  S.drag = null;
-  $('#canvas').classList.remove('panning');
-  if (d.kind === 'pan') {
-    if (!d.moved && (S.sel || S.selLink != null)) { S.sel = null; S.selLink = null; renderCanvas(); renderInspector(); }
-    return;
-  }
-  if (d.kind === 'node') {
-    if (d.moved) touch(); else renderCanvas();
-    return;
-  }
-  for (const el of document.querySelectorAll('.node.drop-ok, .node.drop-bad')) el.classList.remove('drop-ok', 'drop-bad');
-  const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-node]');
-  if (over && over.dataset.node !== (d.from || d.to)) {
-    const [a, b] = d.from ? [d.from, over.dataset.node] : [over.dataset.node, d.to];
-    const bad = linkProblem(S.flow, a, b);
-    if (bad) { toast(tt(bad.msg, translateVars(bad.vars))); renderCanvas(); return; }
-    S.flow = connect(S.flow, a, b);
-    touch();
-    return;
-  }
-  renderCanvas();
-  if (!over) openQuickAdd(ev, d.from, d.to);
-}
-
-function onWheel(ev) {
-  ev.preventDefault();
-  const r = $('#canvas').getBoundingClientRect();
-  zoomAt(ev.clientX - r.left, ev.clientY - r.top, S.view.z * Math.exp(-ev.deltaY * 0.0015));
-}
 
 function removeSelected() {
   if (S.selLink != null) {
@@ -1358,11 +1233,11 @@ function bind() {
     dropBlock(type, { x: w.x - NODE_W / 2, y: w.y - PORT_Y });
   });
 
-  cv.addEventListener('pointerdown', onDown);
-  cv.addEventListener('pointermove', onMove);
-  cv.addEventListener('pointerup', onUp);
-  cv.addEventListener('pointercancel', () => { S.drag = null; renderCanvas(); });
-  cv.addEventListener('wheel', onWheel, { passive: false });
+  // L'aide se ferme d'un clic ailleurs (la toile, elle, prévient par canvasHandlers.clear).
+  cv.addEventListener('pointerdown', (ev) => {
+    if (!ev.target.closest('.qadd')) closeQuick();
+    if (S.help && !ev.target.closest('.help-pop, #z-help')) toggleHelp(false);
+  }, true);
   cv.addEventListener('click', (ev) => {
     const prm = ev.target.closest('[data-prm]');
     if (prm) {
@@ -1372,9 +1247,6 @@ function bind() {
       if (b) { touch(); if (S.sel === id) renderInspector(); }
       return;
     }
-    const rm = ev.target.closest('#nodes [data-rm]');
-    if (rm) { S.sel = rm.dataset.rm; S.selLink = null; removeSelected(); return; }
-    if (ev.target.closest('#wire-x')) { removeSelected(); renderInspector(); return; }
     const fx = ev.target.closest('[data-fix]');
     if (fx) { const [k, ...a] = fx.dataset.fix.split(':'); applyFix(k, a.join(':')); return; }
     const go = ev.target.closest('[data-goto]');
@@ -1382,25 +1254,18 @@ function bind() {
     const qa = ev.target.closest('[data-qa]');
     if (qa && S.quick) { const q = S.quick; closeQuick(); addAt(qa.dataset.qa, q.at, q.from, q.to); }
   });
-  $('#z-in').addEventListener('click', () => zoomAt(cv.clientWidth / 2, cv.clientHeight / 2, S.view.z * 1.2));
-  $('#z-out').addEventListener('click', () => zoomAt(cv.clientWidth / 2, cv.clientHeight / 2, S.view.z / 1.2));
-  $('#z-fit').addEventListener('click', fitView);
   $('#z-help').addEventListener('click', () => toggleHelp());
-  $('#tidy').addEventListener('click', () => { S.flow = tidy(S.flow, nodeHeights()); touch(); requestAnimationFrame(fitView); });
-  window.addEventListener('resize', () => applyView());
 
   for (const id of ['#preview-sheet']) {
     $(id).addEventListener('click', (ev) => { if (ev.target === ev.currentTarget || ev.target.closest('[data-close]')) $(id).hidden = true; });
   }
-  $('#undo').addEventListener('click', () => histGo(-1));
-  $('#redo').addEventListener('click', () => histGo(1));
   document.addEventListener('keydown', (ev) => {
     const typing = ev.target.closest?.('input, textarea, select, [contenteditable]');
     if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !typing) {
       const k = ev.key.toLowerCase();
       if (k === 'z' || k === 'y') { ev.preventDefault(); histGo(k === 'y' || ev.shiftKey ? 1 : -1); return; }
     }
-    if (ev.key === 'Escape') { $('#preview-sheet').hidden = true; closeQuick(); toggleHelp(false); if (S.drag) { S.drag = null; renderCanvas(); } return; }
+    if (ev.key === 'Escape') { $('#preview-sheet').hidden = true; closeQuick(); toggleHelp(false); return; }
     // Dans le sélecteur ou l'inspecteur, Suppr après un clic sur une vignette ne doit pas retirer tout le bloc.
     if ((ev.key === 'Delete' || ev.key === 'Backspace') && !ev.target.closest('input, textarea, select, [contenteditable], #picker, #inspector')) {
       ev.preventDefault(); removeSelected(); renderInspector();
@@ -1604,7 +1469,7 @@ async function boot() {
   S.me = r?.me || null;
   S.meName = r?.meName || '';
   const want = new URLSearchParams(location.search).get('tpl');
-  applyView();
+  mountFlow();
   openFlow(want && TEMPLATES[want] ? Object.assign(fromTemplate(want), { name: tt(TEMPLATES[want].name) })
     : S.flows[0] || starterFlow(tt('Mon mass send')));
   bind();

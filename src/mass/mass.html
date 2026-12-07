@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <title>RoNote : Mass send</title>
+  <link rel="stylesheet" href="flow/canvas.css">
   <link rel="stylesheet" href="mass.css">
 </head>
 <body>
@@ -49,23 +50,9 @@
 
     <div class="work">
       <div class="canvas" id="canvas" tabindex="0" aria-label="Toile du scénario">
-        <div class="world" id="world">
-          <svg class="wires" id="wires" width="1" height="1" aria-hidden="true"></svg>
-          <div id="nodes"></div>
-          <button class="wire-x" id="wire-x" hidden title="Couper la liaison"><i data-ic="x"></i></button>
-        </div>
+        <!-- La toile elle-même : React Flow (mass-canvas/, construit en flow/canvas.js). -->
+        <div class="flow-host" id="flow"></div>
         <div class="cv-probs" id="probs"></div>
-        <div class="cv-tools">
-          <button class="mini zk" id="z-out" title="Dézoomer">−</button>
-          <span class="z-pct num" id="z-pct">100 %</span>
-          <button class="mini zk" id="z-in" title="Zoomer">+</button>
-          <span class="cv-sep"></span>
-          <button class="mini" id="undo" title="Annuler (Ctrl+Z)" disabled><i data-ic="undo"></i></button>
-          <button class="mini" id="redo" title="Rétablir (Ctrl+Y)" disabled><i data-ic="redo"></i></button>
-          <span class="cv-sep"></span>
-          <button class="mini" id="z-fit" title="Tout voir"><i data-ic="grid"></i></button>
-          <button class="mini" id="tidy" title="Ranger les blocs"><i data-ic="list"></i></button>
-        </div>
         <div class="help-pop" id="help-pop" hidden></div>
         <div class="toast" id="toast" hidden></div>
         <div class="qadd" id="qadd" hidden></div>
