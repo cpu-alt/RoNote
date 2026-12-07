@@ -228,7 +228,7 @@ function sellDialog(r, edit = false) {
       $('.mi-sd-quick').setAttribute('aria-label', t(baseName));
       $('.mi-sd-quick').innerHTML = base ? `<small>${t(baseName)}</small>` + QUICK.map(pct => {
         const n = quickPrice(base, pct, q.floor);
-        return `<button type="button" data-q data-n="${n}" title="${exact(n)} R$">${pct ? `−${pct} %` : '−1 R$'}</button>`;
+        return `<button type="button" data-q data-n="${n}" title="${exact(n)} R$"><b>${pct ? `−${pct} %` : '−1 R$'}</b><small>${short(n)}</small></button>`;
       }).join('') : '';
       // dépassé : juste sous le nouveau best price ; sinon le prix actuel, à retoucher
       const start = edit ? (r.bp && now > r.bp ? r.bp - 1 : now) : 0;
