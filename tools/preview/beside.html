@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>RoNote : aperçu de l'activation à côté de Roblox</title>
+<style>
+  /* Une fenêtre de navigateur schématique : l'onglet Roblox à gauche (une maquette neutre, pas la vraie page),
+     la barre latérale de RoNote à droite (la vraie page options/autocode.html, via l'aperçu des réglages). */
+  html, body { margin: 0; height: 100%; background: #0b0d12; font: 13px/1.45 "Segoe UI", system-ui, sans-serif; color: #d6dae3; }
+  .win { display: grid; grid-template-rows: 38px 34px 1fr; height: 100%; }
+  .tabs { display: flex; align-items: end; gap: 4px; padding: 0 10px; background: #15181f; }
+  .tab { padding: 8px 14px; border-radius: 8px 8px 0 0; background: #1d2129; color: #9aa3b2; font-size: 12px; }
+  .tab.on { background: #23272f; color: #e8ebf1; }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 0 12px; background: #23272f; border-bottom: 1px solid #2d323c; }
+  .url { flex: 1; padding: 5px 12px; border-radius: 14px; background: #15181f; color: #aeb6c4; font-size: 12px; }
+  .body { display: grid; grid-template-columns: 1fr 400px; min-height: 0; }
+  .site { overflow: auto; padding: 28px 36px; background: #191b1f; }
+  .site h1 { margin: 0 0 18px; font-size: 22px; color: #fff; }
+  .card { max-width: 560px; padding: 18px 20px; border-radius: 10px; background: #232527; margin-bottom: 14px; }
+  .card h2 { margin: 0 0 6px; font-size: 15px; color: #fff; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-top: 1px solid #34373b; }
+  .row:first-of-type { border-top: 0; }
+  .sw { width: 38px; height: 22px; border-radius: 11px; background: #3a3d42; position: relative; flex: none; }
+  .sw.on { background: #3a7bff; }
+  .sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+  .sw.on::after { left: 19px; }
+  .qr { display: flex; gap: 16px; align-items: center; margin-top: 10px; padding: 14px; border-radius: 8px; background: #2b2d30; }
+  .qr i { width: 92px; height: 92px; flex: none; border-radius: 6px;
+    background: repeating-conic-gradient(#fff 0 25%, #111 0 50%) 0 0 / 14px 14px; }
+  .key { font-family: ui-monospace, Consolas, monospace; letter-spacing: .06em; color: #fff; }
+  .code { display: flex; gap: 6px; margin-top: 8px; }
+  .code b { width: 30px; height: 38px; border-radius: 6px; background: #15171a; border: 1px solid #4a4e55; }
+  .tag { display: inline-block; margin-bottom: 14px; padding: 3px 9px; border-radius: 10px; background: #3a2f14; color: #ffcf6a; font-size: 11px; }
+  iframe { width: 400px; height: 100%; border: 0; border-left: 1px solid #2d323c; background: #05070b; }
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="tabs"><span class="tab on">Roblox · Paramètres</span><span class="tab">RoNote : Réglages</span></div>
+  <div class="bar"><span class="url">roblox.com/my/account#!/security</span><span>▣ RoNote</span></div>
+  <div class="body">
+    <div class="site">
+      <span class="tag">Maquette de la page Sécurité de Roblox (l'onglet ouvert à côté)</span>
+      <h1>Paramètres · Sécurité</h1>
+      <div class="card">
+        <h2>Vérification en 2 étapes</h2>
+        <div class="row"><span>Application d'authentification (recommandé)</span><span class="sw on"></span></div>
+        <div class="qr"><i></i><div><div>Scanne le QR code, ou saisis cette clé à la main :</div>
+          <div class="key">JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP</div>
+          <div style="margin-top:10px">Puis entre le code à 6 chiffres :</div>
+          <div class="code"><b></b><b></b><b></b><b></b><b></b><b></b></div></div></div>
+        <div class="row"><span>E-mail</span><span class="sw"></span></div>
+      </div>
+    </div>
+    <iframe src="options.html?page=autocode" title="barre latérale RoNote"></iframe>
+  </div>
+</div>
+</body>
+</html>
