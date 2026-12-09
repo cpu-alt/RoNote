@@ -1,2 +1,1 @@
 - [ ] Opération flip : en pause, MYd a une idée liée à ce que veut le client, à élaborer ensemble (08/12)
-- [ ] Mass send, mode test : envoyer les trades simulés sur Discord via le bot RoHop (passe par Neuronal : consentement, PRIVACY) (09/12)

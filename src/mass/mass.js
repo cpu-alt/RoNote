@@ -35,6 +35,7 @@ import { vaultOf, openSecret, massSecret, holdForMass, releaseMass, secretFromPa
 import { pwField } from '../common/pwfield.js';
 import { openSetupBeside } from '../common/autocode-beside.js';
 import { GUIDE_SECTIONS, INTRO, START, HOW, BLOCK_DOC, WORDS } from './guide.js';
+import { MASS_HOOK, isWebhook, postHook, hookHello, simsOf, simNums, simText, sgn, sgnPct } from '../common/mass-sims.js';
 
 const S = {
   flows: [], flow: null, sel: null, selLink: null, me: null, meName: '', job: null, mine: null, mineErr: null,
@@ -1403,12 +1404,12 @@ const closeGuide = () => { $('#guide-sheet').hidden = true; };
 
 function onKey(ev) {
   const typing = ev.target.closest?.('input, textarea, select, [contenteditable]');
-  const guide = !$('#guide-sheet').hidden, fiche = $('#inspector').classList.contains('open');
+  const guide = !$('#guide-sheet').hidden || !$('#hook-sheet').hidden, fiche = $('#inspector').classList.contains('open');
   const modal = !$('#preview-sheet').hidden || guide || fiche;
   const k = ev.key.toLowerCase();
   if (ev.key === 'Escape') {
     // Une chose à la fois : la fenêtre du dessus, puis la fiche (le bloc reste choisi), puis la sélection.
-    if (!$('#preview-sheet').hidden || guide || S.quick) { $('#preview-sheet').hidden = true; closeGuide(); closeQuick(); return; }
+    if (!$('#preview-sheet').hidden || guide || S.quick) { $('#preview-sheet').hidden = true; $('#hook-sheet').hidden = true; closeGuide(); closeQuick(); return; }
     if (fiche) { S.open = false; renderCanvas(); renderInspector(); return; }
     if (!typing) canvasHandlers.clear();
     return;
@@ -1527,7 +1528,8 @@ function renderRun() {
       ${!S.auth.held && S.auth.vault ? authLink('resume') : ''}</div>`
     : WHY[j.reason] ? `<div class="run-why">${esc(tt(WHY[j.reason]))}</div>` : ''}
     ${j.test ? `<div class="run-test">${ic('pulse')}<span>${esc(tt('Mode test : rien n’est envoyé à personne. Chaque trade qui serait parti est gardé ici, avec ses chiffres.'))}</span>
-      <span class="grow"></span><button class="btn primary" data-sims ${simsOf(j).length ? '' : 'disabled'}>${ic('eye')}<span>${esc(tt('Voir les trades simulés ({n})', { n: simsOf(j).length }))}</span></button></div>` : ''}
+      <span class="grow"></span>${S.hook ? `<span class="hook-on">${ic('discord')}${esc(tt('Sur ton Discord'))}</span>` : `<button class="btn" data-hook>${ic('discord')}<span>${esc(tt('Recevoir sur Discord'))}</span></button>`}
+      <button class="btn primary" data-sims ${simsOf(j).length ? '' : 'disabled'}>${ic('eye')}<span>${esc(tt('Voir les trades simulés ({n})', { n: simsOf(j).length }))}</span></button></div>` : ''}
     ${why ? `<div class="run-skip muted">${esc(tt('Sautés :'))} ${esc(why)}</div>` : ''}
     <div class="log">${j.log.length ? `<table><tr><th>${esc(tt('Heure'))}</th><th>${esc(tt('Joueur'))}</th><th>${esc(tt('Tu donnes → tu reçois'))}</th><th>${esc(tt('Marge'))}</th><th>${esc(tt('Résultat'))}</th></tr>
       ${j.log.slice(0, 120).map(logRow).join('')}</table>` : `<p class="muted" style="padding:8px 10px">${esc(tt('Premier tour en cours…'))}</p>`}</div>`;
@@ -1537,16 +1539,6 @@ function renderRun() {
    « Tester » lance un vrai envoi qui s'arrête juste avant d'envoyer (background/mass.js, job.test) : les
    trades simulés arrivent dans le journal, avec chaque item, sa value et son RAP. Ici : les voir en cartes,
    et les copier en texte pour les coller sur Discord. */
-const simsOf = (j) => (j?.log || []).filter(e => e.kind === 'sim' && e.items);
-const sumOf = (list, k) => list.reduce((n, i) => n + (Number(i[k]) || 0), 0);
-const pctOf = (a, b) => (a > 0 ? Math.round(((b - a) / a) * 1000) / 10 : 0);
-const sgn = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmtFull(Math.abs(n));
-const sgnPct = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' %';
-/** Le bilan d'un trade simulé : ce que je gagne en value et au RAP, ce que le joueur voit au RAP. */
-function simNums(e) {
-  const gv = sumOf(e.items.give, 'v'), tv = sumOf(e.items.get, 'v'), gr = sumOf(e.items.give, 'r'), tr = sumOf(e.items.get, 'r');
-  return { gv, tv, gr, tr, dv: tv - gv, pv: pctOf(gv, tv), dr: tr - gr, theirRap: pctOf(tr, gr) };
-}
 const simSide = (list, tag) => `<div class="sim-s"><small>${esc(tt(tag))}</small>${list.map(i =>
   `<div class="sim-i"><b>${esc(i.n)}</b>${i.p ? `<em class="pj-tag">${esc(tt('projected'))}</em>` : ''}<span class="num">${esc(tt('Value {v} · RAP {r}', { v: fmtFull(i.v), r: fmtFull(i.r) }))}</span></div>`).join('')}</div>`;
 function simCard(e) {
@@ -1561,16 +1553,35 @@ function simCard(e) {
       <span>${esc(tt('Total reçu : value {v} · RAP {r}', { v: fmtFull(n.tv), r: fmtFull(n.tr) }))}</span>
       <span class="${n.theirRap >= 0 ? 'up' : 'down'}">${esc(tt('Lui, au RAP : {p}', { p: sgnPct(n.theirRap) }))}</span></footer></article>`;
 }
-/** Le texte à coller sur Discord : une ligne par trade, en Markdown. */
-function simText(j) {
-  const list = simsOf(j).slice().reverse();
-  const tot = list.reduce((a, e) => a + simNums(e).dv, 0);
-  const lines = list.map((e, k) => {
-    const n = simNums(e), side = (l) => l.map(i => `${i.n} (V ${fmtFull(i.v)} · RAP ${fmtFull(i.r)})`).join(' + ');
-    return `${k + 1}. **${e.name || e.uid}** : ${side(e.items.give)} → ${side(e.items.get)} · ${tt('toi')} ${sgn(n.dv)} V (${sgnPct(n.pv)}) · ${tt('lui')} ${sgnPct(n.theirRap)} RAP`;
-  });
-  return [`**${tt('Test du Mass send')} : ${j.name || ''}** · ${tt('{n} trades simulés', { n: list.length })} · ${tt('total')} ${sgn(tot)} V`, ...lines].join('\n');
+/* ------------------------ les tests sur Discord ------------------------
+   Un webhook de salon Discord (l'utilisateur le crée et colle son URL) : le service worker y poste chaque
+   trade simulé. L'accès à discord.com est demandé à ce moment-là (permission facultative du manifeste). */
+const HOOK_ORIGINS = ['https://discord.com/*', 'https://discordapp.com/*', 'https://ptb.discord.com/*', 'https://canary.discord.com/*'];
+async function refreshHook() {
+  S.hook = (await B.storage.local.get(MASS_HOOK))[MASS_HOOK] || '';
+  $('#hook').classList.toggle('on', !!S.hook);
 }
+function openHook() {
+  $('#hook-q').value = S.hook || '';
+  $('#hook-state').innerHTML = S.hook ? `<span class="up">${ic('check')}${esc(tt('Branché : chaque trade simulé arrive dans ton salon.'))}</span>` : '';
+  $('#hook-off').hidden = !S.hook;
+  $('#hook-sheet').hidden = false;
+  setTimeout(() => $('#hook-q').focus(), 50);
+}
+async function saveHook() {
+  const url = $('#hook-q').value.trim();
+  if (!isWebhook(url)) { $('#hook-state').innerHTML = `<span class="down">${esc(tt('Ce n’est pas une URL de webhook Discord (elle commence par https://discord.com/api/webhooks/).'))}</span>`; return; }
+  const ok = await B.permissions.request({ origins: HOOK_ORIGINS }).catch(() => false);
+  if (!ok) { $('#hook-state').innerHTML = `<span class="down">${esc(tt('Sans l’accès à discord.com, RoNote ne peut rien y poster.'))}</span>`; return; }
+  $('#hook-state').textContent = tt('Envoi d’un message d’essai…');
+  const sent = await postHook(url, hookHello()).catch(() => false);
+  if (!sent) { $('#hook-state').innerHTML = `<span class="down">${esc(tt('Discord a refusé : vérifie l’URL (webhook supprimé ?).'))}</span>`; return; }
+  await B.storage.local.set({ [MASS_HOOK]: url });
+  await refreshHook();
+  $('#hook-sheet').hidden = true;
+  toast(tt('Branché : regarde ton salon Discord, un message d’essai vient d’arriver.'), 'ok');
+}
+
 function showSims() {
   const j = S.job, list = simsOf(j);
   S.simsN = list.length;
@@ -1635,15 +1646,21 @@ function bind() {
   });
   $('#flow-name').addEventListener('input', (ev) => { S.flow.name = ev.target.value.trim() || tt('Mon mass send'); touch({ canvas: false, merge: true }); });
   $('#preview').addEventListener('click', preview);
+  $('#hook').addEventListener('click', openHook);
+  $('#hook-save').addEventListener('click', saveHook);
+  $('#hook-q').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); saveHook(); } });
+  $('#hook-off').addEventListener('click', async () => { await B.storage.local.remove(MASS_HOOK); await refreshHook(); $('#hook-sheet').hidden = true; toast(tt('Débranché : plus rien ne part sur Discord.'), 'ok'); });
+  $('#hook-sheet').addEventListener('click', (ev) => { if (ev.target === ev.currentTarget || ev.target.closest('[data-close]')) $('#hook-sheet').hidden = true; });
   $('#test').addEventListener('click', async () => {
     clearTimeout(saveTimer); await send('save', { flow: S.flow });
     const r = await send('start', { flow: S.flow, test: true });
     if (r?.error === 'busy') alert(tt('Un envoi tourne déjà.'));
     else if (r?.error) alert(tt('Impossible de lancer : {e}', { e: r.error }));
-    if (r?.job) { S.job = r.job; renderRun(); renderButtons(); toast(tt('Test lancé : rien ne part, les trades simulés s’affichent au fil de l’eau.'), 'ok'); }
+    if (r?.job) { S.job = r.job; renderRun(); renderButtons(); toast(tt(S.hook ? 'Test lancé : rien ne part vers les joueurs, chaque trade simulé arrive sur ton Discord.' : 'Test lancé : rien ne part, les trades simulés s’affichent au fil de l’eau.'), 'ok'); }
   });
   document.addEventListener('click', async (ev) => {
     if (ev.target.closest('[data-sims]')) { showSims(); return; }
+    if (ev.target.closest('[data-hook]')) { openHook(); return; }
     if (ev.target.closest('[data-sims-copy]')) {
       await navigator.clipboard.writeText(simText(S.job)).then(() => toast(tt('Copié : colle-le sur Discord.'), 'ok'), () => toast(tt('Copie impossible')));
     }
@@ -1996,6 +2013,7 @@ async function boot() {
     if (S.simsOpen && !$('#preview-sheet').hidden && S.job?.test && simsOf(S.job).length !== S.simsN) showSims(); // les nouveaux trades simulés arrivent en direct
   });
   refreshAuth();
+  refreshHook();
   B.storage?.onChanged?.addListener((c, area) => { if (Object.keys(c).some(k => k.startsWith('autoCode'))) refreshAuth(); });
   onStoredChange(['settings'], 250, (v) => { S.neuronal = !!v.settings?.neuronalLookup; if (block()?.type === 'discovery') renderInspector(); });
   // Le compte à rebours seul : redessiner tout le panneau chaque seconde ferait sauter le défilement du journal.

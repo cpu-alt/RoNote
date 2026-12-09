@@ -358,11 +358,13 @@ async function tickOnce(deps, clock, rnd) {
     examined++; job.stats.examined++;
     ctx.now = clock();
     const r = await processTarget(job, tgt, ctx);
-    log(job, entryOf(tgt, r), clock());
+    const entry = entryOf(tgt, r);
+    log(job, entry, clock());
     if (r.kind === 'skip') { job.stats.skipped++; job.stats.why ||= {}; job.stats.why[r.reason] = (job.stats.why[r.reason] || 0) + 1; continue; }
     // Un trade simulé compte comme envoyé pour le nombre et le rythme, sans rien laisser derrière lui :
     // pas de « déjà contacté », pas de surveillance. Le tour continue, pour en voir plus vite.
     if (r.kind === 'sim') {
+      if (deps.simHook) await safe(() => deps.simHook(job.log[0], job)); // sur Discord, si un webhook est branché
       job.stats.sent++; job.streak = 0; job.limits = 0;
       job.sentAt = [...(job.sentAt || []), clock()].filter(t => clock() - t < RATE_WINDOW).slice(-200);
       if (job.stats.sent >= job.cfg.pace.maxTrades) finish(job, 'done', 'max', clock());
@@ -383,11 +385,19 @@ async function tickOnce(deps, clock, rnd) {
   }
   for (const [k, v] of Object.entries(sentMap)) if (clock() - v > SENT_KEEP) delete sentMap[k];
   if (sent) await put(SENT, sentMap);
+  await testEnded(job, deps);
   const delay = job.cfg.pace.delay * 1000 * (0.8 + 0.4 * rnd());
   await schedule(job, job.pauseUntil || clock() + (sent ? delay : 30_000));
   await saveJob(job);
   await safe(() => massWatch(deps, clock));
   return (await getJob()) || job;
+}
+
+/** Un test fini ou arrêté : son bilan, une fois, sur Discord si un webhook est branché. */
+async function testEnded(job, deps) {
+  if (!job.test || job.hooked || !['done', 'stopped'].includes(job.status) || !deps.simEnd) return;
+  job.hooked = true;
+  await safe(() => deps.simEnd(job));
 }
 
 /** Lance un scénario. Refusé s'il est mal assemblé ou si un autre tourne. */
@@ -408,6 +418,7 @@ export async function controlJob(action, deps, clock = Date.now) {
   if (action === 'pause' && job.status === 'running') finish(job, 'paused', 'user', clock());
   if (action === 'resume' && job.status === 'paused') { job.status = 'running'; job.reason = null; job.endedAt = null; job.streak = 0; job.pauseUntil = 0; }
   if (action === 'clear' && job.status !== 'running') { await B.storage.local.remove(JOB); await safe(() => B.alarms.clear(ALARM)); return null; }
+  await testEnded(job, deps);
   await saveJob(job);
   if (job.status === 'running') massTick(deps, clock).catch(() => {});
   else await safe(() => B.alarms.clear(ALARM));

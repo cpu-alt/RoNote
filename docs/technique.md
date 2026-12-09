@@ -2031,3 +2031,14 @@ sont entre 52 et 60). Un nouveau fond dessiné doit passer cette mesure : pas de
   grand gain au lieu de viser le quart de la fourchette) et `theirRap: 5` : comme Projected mass, l'offre ne passe
   que si le joueur gagne au moins 5 % au RAP. Le RAP gonflé du projected rend les deux compatibles.
 
+## Mass send : les tests sur un webhook Discord (9 déc.)
+
+- **Pourquoi un webhook** plutôt qu'un bot Neuronal : rien à déployer ni à relayer, le salon est celui de
+  l'utilisateur, et RoNote n'a pas besoin de compte. L'URL est gardée en local (`massWebhook`), jamais synchronisée.
+- **La permission** : `https://discord.com/*` (et discordapp, ptb, canary) est demandé au branchement ; le
+  manifeste l'autorisait déjà via l'`<all_urls>` facultatif, donc aucune permission nouvelle à l'installation.
+- **Qui poste** : le service worker, au fil du test (`deps.simHook` à chaque trade simulé, `deps.simEnd` une fois à la
+  fin, marquée par `job.hooked`). Le format vit dans common/mass-sims.js, partagé avec la page (cartes, texte copié).
+  `isWebhook` n'accepte qu'une URL de webhook Discord, `allowed_mentions: []` empêche toute mention, les champs sont
+  coupés aux limites de Discord. Un webhook supprimé fait échouer le post sans gêner le test (`safe`).
+

@@ -667,7 +667,9 @@ console.log('\nProjected flip : Smart, et le mode test');
   let now = 2e12;
   const clock = () => now;
   store.clear();
-  const d = deps({ myItems: async () => mine, theirItems: async (uid) => uid === 13 ? { private: true, items: [] } : { items: [item('t' + uid, 100 + uid, 12500, { rap: 14000 })] } });
+  const posted = [];
+  const d = deps({ myItems: async () => mine, theirItems: async (uid) => uid === 13 ? { private: true, items: [] } : { items: [item('t' + uid, 100 + uid, 12500, { rap: 14000 })] },
+    simHook: async (e) => { posted.push(e.kind); }, simEnd: async () => { posted.push('end'); } });
   const flow = build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'], ['give', { mode: 'proj', items: [{ uaid: 'p1', aim: 'smart' }] }],
     ['strategy', { kind: 'flip' }], ['request', { max: 1 }], ['pace', { maxTrades: 2 }]]);
   const r = await R.startJob(flow, d, clock, { test: true });
@@ -677,6 +679,14 @@ console.log('\nProjected flip : Smart, et le mode test');
   check('mode test : rien n’est envoyé', r.ok && job.test && d.sent.length === 0);
   check('… les trades simulés sont gardés, chaque item avec value et RAP', sims.length === 2 && sims[0].items.give[0].v === 10000 && sims[0].items.give[0].r === 15000 && sims[0].items.get[0].v === 12500);
   check('… et comptés jusqu’au nombre de trades, en un tour', job.stats.sent === 2 && job.status === 'done');
+  check('… chaque trade simulé part sur Discord, puis le bilan, une fois', posted.join() === 'sim,sim,end');
+  const S = await import('../src/common/mass-sims.js');
+  check('webhook : seulement une URL de webhook Discord', S.isWebhook('https://discord.com/api/webhooks/123456789012/abcDEF_ghi-jklmnopqrstuvwxyz')
+    && !S.isWebhook('https://evil.example/api/webhooks/1/x') && !S.isWebhook('https://discord.com/channels/1/2'));
+  const msg = S.simMessage(sims[0], 'Mon test');
+  check('le message Discord : aucune mention, les deux côtés, le bilan', msg.allowed_mentions.parse.length === 0 && msg.embeds[0].fields.length === 3
+    && /10[\s,.\u202f]?000/.test(msg.embeds[0].fields[0].value) && /\+/.test(msg.embeds[0].fields[2].value));
+  check('… sans URL valide, rien n’est posté', !(await S.postHook('https://evil.example/x', msg, async () => ({ ok: true }))));
   check('… sans laisser de « déjà contacté » ni de surveillance', !Object.keys((await chrome.storage.local.get('massSent')).massSent || {}).length
     && !((await chrome.storage.local.get('massOpen')).massOpen || []).length);
 }

@@ -43,6 +43,7 @@
       <span class="saved" id="saved"></span>
       <button class="btn ghost" id="z-help" title="Le guide : c’est quoi, comment ça marche, les blocs"><i data-ic="help"></i><span>Guide</span></button>
       <button class="btn ghost" id="preview"><i data-ic="eye"></i><span>Aperçu</span></button>
+      <button class="btn ghost icon-only" id="hook" title="Recevoir les trades simulés sur Discord"><i data-ic="discord"></i></button>
       <button class="btn ghost" id="test" title="Tout se passe comme un vrai envoi, sauf l’envoi : chaque trade qui serait parti est montré"><i data-ic="pulse"></i><span>Tester</span></button>
       <button class="btn primary" id="start"><i data-ic="play"></i><span>Lancer</span></button>
     </header>
@@ -67,6 +68,22 @@
   <div class="sheet-card wide" role="dialog" aria-modal="true" aria-labelledby="pv-title">
     <div class="sheet-h"><b id="pv-title">Aperçu : ce qui partirait</b><button class="mini" data-close title="Fermer"><i data-ic="x"></i></button></div>
     <div id="pv-body" class="pv"></div>
+  </div>
+</div>
+
+<!-- Les tests sur Discord : l'URL d'un webhook de salon, où le mode test poste chaque trade simulé. -->
+<div class="sheet" id="hook-sheet" hidden>
+  <div class="sheet-card hook-card" role="dialog" aria-modal="true" aria-labelledby="hook-title">
+    <div class="sheet-h"><b id="hook-title">Les tests sur Discord</b><button class="mini" data-close title="Fermer"><i data-ic="x"></i></button></div>
+    <p class="muted">Chaque trade simulé par « Tester » arrive dans un salon Discord à toi, en direct, avec ses chiffres. Rien ne part vers les joueurs.</p>
+    <ol class="g-steps hook-steps">
+      <li><b>Crée un webhook</b><span>Dans ton serveur : modifier le salon › Intégrations › Webhooks › Nouveau webhook.</span></li>
+      <li><b>Copie son URL</b><span>« Copier l’URL du webhook », puis colle-la ici.</span></li>
+    </ol>
+    <input class="inp" id="hook-q" type="url" placeholder="https://discord.com/api/webhooks/…" autocomplete="off" spellcheck="false">
+    <p class="hook-state" id="hook-state"></p>
+    <div class="hook-foot"><button class="btn ghost danger" id="hook-off" hidden>Débrancher</button><span class="grow"></span>
+      <button class="btn primary" id="hook-save"><i data-ic="discord"></i><span>Brancher et envoyer un essai</span></button></div>
   </div>
 </div>
 

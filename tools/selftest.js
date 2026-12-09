@@ -125,6 +125,7 @@ try {
   await import('../src/background/mass.js');        // mass send : l'envoi
   await import('../src/mass/mass.js');              // mass send : la page
   await import('../src/mass/guide.js');             // mass send : le guide (textes)
+  await import('../src/common/mass-sims.js');       // mass send : les trades simulés (texte, webhook Discord)
   await import('../src/mass/flow/canvas.js');       // mass send : la toile React Flow (construite par Vite)
   await import('../src/options/capture.js');
   await import('../src/welcome/welcome.js');

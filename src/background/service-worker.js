@@ -43,6 +43,7 @@ import {
   loadDetailCache, saveDetailCache, saveDetailCacheSoon, forgetCard, resetCards, knownDetails, cachedDetail,
   rememberCapturedTrade, rememberScrapedTrade, getCapturedTrade, getScrapedTrade
 } from './cards.js';
+import { MASS_HOOK, postHook, simMessage, endMessage } from '../common/mass-sims.js';
 import { ALARM as MASS_ALARM, massTick, startJob as massStart, controlJob as massControl, previewFlow as massPreview,
   getJob as massJob, listFlows as massFlows, saveFlow as massSaveFlow, deleteFlow as massDeleteFlow, massWatch } from './mass.js';
 import { updateInfo, checkForUpdate, installNow, onUpdateAvailable } from './update.js';
@@ -1539,7 +1540,14 @@ async function journalPartners() {
 
 /** Ce que le mass send (mass.js) demande au réseau : rien d'autre ne part. */
 function massDeps() {
+  // Mode test : chaque trade simulé posté sur le webhook Discord de l'utilisateur, s'il en a branché un.
+  const hook = async (body) => {
+    const url = (await B.storage.local.get(MASS_HOOK))[MASS_HOOK];
+    if (url) await postHook(url, body);
+  };
   return {
+    simHook: (e, job) => hook(simMessage(e, job.name)),
+    simEnd: (job) => hook(endMessage(job)),
     me: async () => (await getState()).userId,
     // `fresh` : relu à l'instant, pour le contrôle juste avant l'envoi (garde-fous).
     myItems: async (fresh = false) => (await massItems((await getState()).userId, true, fresh)).items,

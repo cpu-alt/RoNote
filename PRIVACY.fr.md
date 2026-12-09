@@ -172,6 +172,16 @@ cette requête : c'est le navigateur qui cherche les mises à jour.
 
 **Sans ces options, aucune requête ne part vers un autre domaine.**
 
+**Mass send, tests sur Discord (coupé par défaut).** Si tu branches un webhook
+Discord (page Mass send, bouton Discord), le navigateur te demande l'accès à
+`discord.com`. Ensuite, et seulement pendant un **test** (bouton « Tester », qui
+n'envoie aucun trade), RoNote poste dans **ton** salon, par l'URL de webhook que
+tu as collée : pour chaque trade simulé, le **pseudo et l'identifiant Roblox du
+joueur visé**, les **noms des items** des deux côtés avec leur value et leur RAP,
+et le bilan ; à la fin, le total du test. Rien d'autre, et rien de ton compte.
+L'URL du webhook reste dans le stockage local de ce navigateur ; « Débrancher »
+l'efface. Ces messages sont alors soumis aux règles de Discord.
+
 ## L'utilisation de ta session Roblox
 
 Pour lire *tes* trades, RoNote interroge l'API de Roblox en réutilisant la session

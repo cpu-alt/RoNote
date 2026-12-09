@@ -104,6 +104,7 @@ const mock = {
   windows: { getCurrent: async () => ({ id: 1 }), create: ({ url }) => console.log('fenêtre', url) },
   tabs: { create: ({ url }) => console.log('ouvrirait', url) },
   sidePanel: { open: async () => console.log('barre latérale') },
+  permissions: { request: async () => true },
   storage: { local: area(local), session: area(session), onChanged: { addListener: (fn) => listeners.push(fn) } }
 };
 // ?vault=1 : un coffre de code 2FA automatique (clé de démonstration, mot de passe « motdepasse-demo »).
