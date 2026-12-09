@@ -996,7 +996,7 @@ export async function getItemOwners(assetId, cursor = '') {
 /** Un identifiant d'exemplaire v2 (UUID), le seul que l'API v2 accepte. */
 export const isInstanceId = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || ''));
 
-const TRADABLE_PAGES = 30;  // 50 objets (avec tous leurs exemplaires) par page ; au-dela, `complete: false`
+const TRADABLE_PAGES = 15;  // 100 objets (avec tous leurs exemplaires) par page, le maximum accepté (200 : refusé) ; au-delà, `complete: false`
 
 /**
  * Les objets echangeables d'un joueur, exemplaire par exemplaire : la liste que
@@ -1011,7 +1011,7 @@ export async function getTradableItems(userId) {
   const items = [];
   let cursor = '';
   for (let page = 0; page < TRADABLE_PAGES; page++) {
-    const q = new URLSearchParams({ sortBy: 'CreationTime', sortOrder: 'Desc', limit: '50' });
+    const q = new URLSearchParams({ sortBy: 'CreationTime', sortOrder: 'Desc', limit: '100' });
     if (cursor) q.set('cursor', cursor);
     let j;
     try {
