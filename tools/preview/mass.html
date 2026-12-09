@@ -32,6 +32,13 @@ const theirs = (uid) => [it(20, 't' + uid + 'a', 'Valkyrie Helm', 47000, 46000),
   it(22, 't' + uid + 'c', 'Dark Ice Crown', 4400, 4200, { demand: 4 }), it(23, 't' + uid + 'd', 'Telamon’s Chicken Suit', 2100, 1900, { demand: 1 })];
 let flows = [];
 const now = Date.now();
+// Un stockage en mémoire qui prévient ses écouteurs, comme le vrai (local : réglages et coffre ; session : la clé ouverte).
+const local = { settings }, session = {}, listeners = [];
+const area = (mem) => ({
+  get: async (k) => (k === null ? { ...mem } : Object.fromEntries([k].flat().filter(x => x in mem).map(x => [x, mem[x]]))),
+  set: async (obj) => { const ch = {}; for (const [k, v] of Object.entries(obj)) { ch[k] = { newValue: v }; mem[k] = v; } listeners.forEach(fn => fn(ch, mem === session ? 'session' : 'local')); },
+  remove: async (k) => { const ch = {}; for (const x of [k].flat()) { ch[x] = { oldValue: mem[x] }; delete mem[x]; } listeners.forEach(fn => fn(ch, mem === session ? 'session' : 'local')); }
+});
 const flow = M.fromTemplate('projected');
 flow.blocks.find(b => b.type === 'give').items = mine.filter(i => i.projected);
 let job = q.get('run') ? {
@@ -78,13 +85,36 @@ const mock = {
           return { ok: true, log, queued: 12, more: true };
         }
         case 'start': job = { name: msg.flow.name, status: 'running', cfg: M.compileFlow(msg.flow), nextAt: now + 60000, stats: { sent: 0, skipped: 0, examined: 0 }, log: [] }; return { ok: true, job };
-        case 'control': if (job) job.status = msg.action === 'pause' ? 'paused' : msg.action === 'resume' ? 'running' : 'stopped'; return { job };
+        case 'control': if (job) { job.status = msg.action === 'pause' ? 'paused' : msg.action === 'resume' ? 'running' : 'stopped'; if (msg.action === 'resume') job.reason = null; } return { job };
         default: return {};
       }
     }
   },
-  storage: { local: { get: async () => ({ settings }), set: async () => {} }, onChanged: { addListener() {} } }
+  windows: { getCurrent: async () => ({ id: 1 }), create: ({ url }) => console.log('fenêtre', url) },
+  tabs: { create: ({ url }) => console.log('ouvrirait', url) },
+  sidePanel: { open: async () => console.log('barre latérale') },
+  storage: { local: area(local), session: area(session), onChanged: { addListener: (fn) => listeners.push(fn) } }
 };
+// ?vault=1 : un coffre de code 2FA automatique (clé de démonstration, mot de passe « motdepasse-demo »).
+// ?pause2sv=1 : un envoi avec Authentificateur, en pause parce que Roblox a demandé le code.
+if (q.has('vault')) {
+  const { seal } = await import('../../src/common/totp.js');
+  local['autoCode:2778878982'] = { box: await seal('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', 'motdepasse-demo'), name: 'wars_choing', at: now };
+}
+// ?auth=1 : un scénario prêt à lancer, avec le bloc Authentificateur (pas encore lié).
+if (q.has('auth')) {
+  flows = [M.ensureGraph({ id: 'fauth', name: 'Avec Authentificateur', blocks: [['list', { users: [{ id: 55, name: 'k1ngcoby' }] }], ['account'], ['auth'],
+    ['give', { mode: 'all' }], ['request'], ['margin'], ['pace']].map(([t, o]) => ({ ...M.newBlock(t), ...(o || {}) })) })];
+}
+if (q.has('pause2sv')) {
+  const f = M.fromTemplate('projected');
+  const acc = f.blocks.find(b => b.type === 'account');
+  const auth = M.newBlock('auth');
+  f.blocks.push(auth);
+  const next = f.links.find(l => l.from === acc.id);
+  f.links = [...f.links.filter(l => l !== next), { from: acc.id, to: auth.id }, { from: auth.id, to: next.to }];
+  job = { name: 'Avec Authentificateur', status: 'paused', reason: '2sv', cfg: M.compileFlow(f), nextAt: now, stats: { sent: 3, skipped: 4, examined: 7, errors: 0 }, log: [] };
+}
 window.__ronoteMock = mock;
 const base = new URL('../../src/mass/', location.href).href;
 let html = await fetch('../../src/mass/mass.html').then(r => r.text());

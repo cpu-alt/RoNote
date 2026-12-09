@@ -16,6 +16,7 @@
  * pour le popup (popup.html), c'est la vraie page : options.html, .css, .js.
  *   ?lang=en      interface en anglais
  *   ?scroll=900   défile jusqu'à cette hauteur
+ *   ?page=autocode  l'assistant du code 2FA seul, à la largeur de la barre latérale (options/autocode.html)
  */
 const { DEFAULTS } = await import('../../src/common/defaults.js');
 const q = new URLSearchParams(location.search);
@@ -95,7 +96,9 @@ function memArea() {
 window.__ronoteMock = mock;
 
 const base = new URL('../../src/options/', location.href).href;
-let html = await fetch('../../src/options/options.html').then(r => r.text());
+const page = q.get('page') === 'autocode' ? 'autocode.html' : 'options.html';
+let html = await fetch('../../src/options/' + page).then(r => r.text());
+if (page === 'autocode.html') document.getElementById('f').style.width = '400px';
 html = html.replace('<head>', `<head><base href="${base}"><script>globalThis.chrome = parent.__ronoteMock;<\/script>`);
 
 const frame = document.getElementById('f');

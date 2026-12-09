@@ -619,6 +619,12 @@ const mockRuntime = {
 // le popup y range (objectif, …) revient à l'écran.
 // Seme comme le vrai stockage : le popup s'affiche depuis lui, sans attendre le worker.
 const memory = { settings: SETTINGS, state: STATE, history: HISTORY, portfolio: series, portfolioReport: report }, storeListeners = [];
+// ?vault=1 : un coffre de code 2FA automatique pour ce compte (clé de démonstration, mot de passe « motdepasse-demo »).
+const session = {};
+if (new URLSearchParams(location.search).has('vault')) {
+  const { seal } = await import('../../src/common/totp.js');
+  memory['autoCode:' + STATE.userId] = { box: await seal('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', 'motdepasse-demo'), name: STATE.userLogin, at: Date.now() };
+}
 const mockChrome = {
   runtime: mockRuntime,
   storage: {
@@ -631,9 +637,25 @@ const mockChrome = {
       },
       remove: async (k) => { for (const x of [k].flat()) delete memory[x]; }
     },
+    // La mémoire du navigateur (code 2FA automatique : clé ouverte, drapeau « à côté de Roblox »).
+    session: {
+      get: async (k) => (k === null ? { ...session } : Object.fromEntries([k].flat().filter(x => x in session).map(x => [x, session[x]]))),
+      set: async (obj) => {
+        const changes = {};
+        for (const [k, v] of Object.entries(obj)) { changes[k] = { oldValue: session[k], newValue: v }; session[k] = v; }
+        storeListeners.forEach(fn => fn(changes, 'session'));
+      },
+      remove: async (k) => {
+        const changes = {};
+        for (const x of [k].flat()) { if (x in session) changes[x] = { oldValue: session[x] }; delete session[x]; }
+        storeListeners.forEach(fn => fn(changes, 'session'));
+      }
+    },
     onChanged: { addListener: (fn) => storeListeners.push(fn) }
   },
   tabs: { create: ({ url }) => { log.textContent = '→ ouvrirait ' + url; }, query: async () => [] },
+  windows: { getCurrent: async () => ({ id: 1 }), create: ({ url }) => { log.textContent = '→ fenêtre ' + url; } },
+  sidePanel: { open: async () => { log.textContent += ' + barre latérale'; } },
   // ?deny=1 : la boîte de permission refusée.
   permissions: {
     request: async () => !new URLSearchParams(location.search).has('deny'),

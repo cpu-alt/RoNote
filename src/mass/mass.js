@@ -1111,7 +1111,8 @@ function authCards() {
   return card(tt('Code 2FA automatique'), S.auth.held
     ? `<p class="card-p">${ic('check')} <b>${esc(tt('Lié à l’envoi.'))}</b> ${esc(tt('Quand Roblox demande le code, RoNote le remplit tout seul et l’envoi continue.'))}</p>
        <button class="btn ghost" type="button" data-auth-unlink>${esc(tt('Délier'))}</button>`
-    : `<p class="card-p">${esc(tt('Tape ton mot de passe RoNote une fois : RoNote remplira le code 2FA à chaque fois que Roblox le demande, jusqu’à la fin de l’envoi.'))}</p>${authLink()}`, 'lock')
+    : `<p class="card-p">${esc(S.auth.open ? tt('Un clic : RoNote remplira le code 2FA à chaque fois que Roblox le demande, jusqu’à la fin de l’envoi.')
+      : tt('Tape ton mot de passe RoNote une fois : RoNote remplira le code 2FA à chaque fois que Roblox le demande, jusqu’à la fin de l’envoi.'))}</p>${authLink()}`, 'lock')
     + note(tt('La clé reste dans la mémoire du navigateur pendant l’envoi, jamais sur le disque, et n’est rendue qu’au Mass send : elle s’efface à la fin de l’envoi, avec « Délier » ou à la fermeture du navigateur.'));
 }
 async function linkAuth(btn) {
@@ -1234,8 +1235,8 @@ function renderRun() {
       ${j.status === 'running' || j.status === 'paused' ? `<button class="btn danger" data-ctl="stop">${ic('x')}<span>${esc(tt('Arrêter'))}</span></button>`
         : `<button class="btn ghost" data-ctl="clear">${esc(tt('Effacer'))}</button>`}
     </div>
-    ${j.reason === '2sv' && j.cfg?.auth ? `<div class="run-why run-auth">${esc(tt(S.auth.held
-      ? 'Roblox a refusé le code automatique : vérifie que l’heure de ton PC est réglée sur automatique, puis reprends.'
+    ${j.status === 'paused' && j.reason === '2sv' && j.cfg?.auth ? `<div class="run-why run-auth">${esc(tt(S.auth.held
+      ? 'Roblox a refusé le code automatique, ou demande un code par e-mail ou SMS : vérifie que l’heure de ton PC est réglée sur automatique et que ta 2FA Roblox passe par l’application d’authentification, puis reprends.'
       : 'Roblox demande le code 2FA, et la clé n’est plus liée (navigateur relancé, ou verrouillée) : lie-la pour reprendre.'))}
       ${!S.auth.held && S.auth.vault ? authLink('resume') : ''}</div>`
     : WHY[j.reason] ? `<div class="run-why">${esc(tt(WHY[j.reason]))}</div>` : ''}
