@@ -250,10 +250,12 @@ async function watchTrade(job, plan, tradeId, now) {
  * requête tant que rien ne bouge : les values viennent du catalogue déjà en mémoire.
  */
 export async function massWatch(deps, clock = Date.now) {
-  const list = (await get(OPEN, [])).filter(o => clock() - o.at < OPEN_KEEP);
-  if (!list.length) { await B.storage.local.remove(OPEN); return []; }
+  const all = await get(OPEN, []);
+  const list = all.filter(o => clock() - o.at < OPEN_KEEP);
+  // Écrit seulement ce qui a changé : cette alarme tourne toutes les 30 s.
+  if (!list.length) { if (all.length) await B.storage.local.remove(OPEN); return []; }
   const v = deps.values ? await safe(() => deps.values(), null) : null;
-  if (!v?.ready || (v.stale && clock() - v.ts > VALUES_MAX_AGE)) { await put(OPEN, list); return []; }
+  if (!v?.ready || (v.stale && clock() - v.ts > VALUES_MAX_AGE)) { if (list.length !== all.length) await put(OPEN, list); return []; }
   const keep = [], done = [];
   for (const o of list) {
     const g = await deps.worth(o.give, true), t = await deps.worth(o.get);
@@ -262,7 +264,7 @@ export async function massWatch(deps, clock = Date.now) {
     const r = await safe(() => deps.decline(o.id), null);
     done.push({ ...o, now: Math.round(pct(g, t) * 10) / 10, ok: !!r });
   }
-  await put(OPEN, keep);
+  if (keep.length !== all.length) await put(OPEN, keep);
   if (done.length) {
     const job = await getJob();
     for (const o of done) {

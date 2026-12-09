@@ -40,14 +40,15 @@
       style.dataset.rn = 'anon';
       (document.head || document.documentElement).append(style);
     } else if (!css && style) { style.remove(); style = null; }
-    if (style) style.textContent = css;
+    if (style && style.textContent !== css) style.textContent = css;   // pas de recalcul de style pour rien
   };
   try {
     B.storage.local.get(['anon', 'settings']).then(r => {
       anon = !!r?.anon; showRobux = !!r?.settings?.anonShowRobux; apply();
     }).catch(() => {});
     B.storage.onChanged.addListener((changes, area) => {
-      if (area !== 'local') return;
+      // `state` s'écrit à chaque vérification : seules ces deux clés comptent ici.
+      if (area !== 'local' || !('anon' in changes || 'settings' in changes)) return;
       if ('anon' in changes) anon = !!changes.anon.newValue;
       if ('settings' in changes) showRobux = !!changes.settings.newValue?.anonShowRobux;
       apply();

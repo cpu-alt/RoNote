@@ -503,9 +503,10 @@ function withNamed(linked, root) {
   return [...linked, ...named];
 }
 
-function inventoryItems(exclude = []) {
-  const mine = visibleText(MY_INVENTORY);
-  const theirs = mine && visibleText(THEIR_INVENTORY);
+// `heads` : les titres « Your inventory » que readComposer vient de trouver ; sans eux, deux parcours de tout le texte de la page.
+function inventoryItems(exclude = [], heads = null) {
+  const mine = heads?.[0] || visibleText(MY_INVENTORY);
+  const theirs = heads?.[1] || (mine && visibleText(THEIR_INVENTORY));
   if (!theirs) return null;
   let col = mine.parentElement;
   while (col && !col.contains(theirs)) col = col.parentElement;

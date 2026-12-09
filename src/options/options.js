@@ -1188,7 +1188,7 @@ function placeNavInd() {
 let hashDone = false;
 
 async function load() {
-  const r = await ask({ type: 'ronote:get' });
+  const r = await ask({ type: 'ronote:get', bare: true });
   if (!r?.settings) { showUnreachable(); return; }
   settings = r.settings;
   state = r.state;

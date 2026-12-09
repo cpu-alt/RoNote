@@ -387,7 +387,8 @@
       // suivants : une ligne évaluée en retard ne recevait alors jamais rien.
       const rows = findRows();
       if (!rows.some(r => !r.row.dataset.rnBadge)) return;
-      const resp = await B.runtime.sendMessage({ type: 'ronote:get', lite: true }).catch(() => null);
+      // Seul le relevé des listes sert : lu dans le stockage, sans réveiller le service worker ni recevoir historique et portefeuille.
+      const resp = await B.storage.local.get('state').catch(() => null);
       if (!alive() || !resp || stale()) return;
       const list = resp.state?.snapshot?.[kind] || [];
       if (!list.length) return;

@@ -1226,7 +1226,9 @@
   async function updateInventories(page) {
     if (!alive()) return;
     let items = null;
-    try { items = dom.inventoryItems?.((page?.sides || []).map(s => s.root)); } catch { items = null; }
+    // Un trade reconnu qui n'est pas l'éditeur (liste, détail) n'a pas d'inventaires : rien à parcourir.
+    if (page?.ok && !page.composer) { if (invBadges.size) clearInventories(); return; }
+    try { items = dom.inventoryItems?.((page?.sides || []).map(s => s.root), page?.inventories); } catch { items = null; }
     if (!items) { if (invBadges.size) clearInventories(); return; }
     renderInventories(items);
     const missing = [];
@@ -2261,7 +2263,7 @@
    * « Copier le diagnostic de la page » : la structure réelle de la page, pour
    * corriger la lecture sans deviner. Local seulement, réécrit au plus toutes les 4 s.
    * -------------------------------------------------------------------- */
-  let diagSig = '';
+  let diagSig = '', diagTimer = 0;
   function skeleton(root, budget = 9000) {
     let out = '';
     const walk = (n, d) => {
@@ -2560,7 +2562,8 @@
       mountComposer(page);
     }
     // Le diagnostic force des dizaines de mises en page : une fois par trade affiché, pas toutes les 4 s.
-    if (sig !== diagSig) { diagSig = sig; writeDiag(page); }
+    // Et pas à chaque frappe dans le champ Robux (sig le contient) : écrit 3 s après le dernier changement.
+    if (sig !== diagSig) { diagSig = sig; clearTimeout(diagTimer); diagTimer = setTimeout(() => { if (alive() && shownPage) writeDiag(shownPage); }, 3000); }
     if (sig === signature && host?.isConnected && Date.now() < retryAt) {
       fitHost();
       tidyBannerBoundary();
@@ -2634,7 +2637,8 @@
     if (!enabled) return;
     if (records.some(r => [...r.addedNodes, ...r.removedNodes].some(n =>
       n === profileLink || n.contains?.(profileLink) || (n !== host && !n.dataset?.rn)) ||
-      r.type === 'characterData' || r.type === 'attributes')) schedule();
+      // Les comptes à rebours des lignes de /trades (marquées data-rn-badge par trade-list) changent en continu : sans effet sur l'analyse.
+      (r.type === 'characterData' && !r.target.parentElement?.closest('[data-rn-badge]')) || r.type === 'attributes')) schedule();
   });
   // Textes et attributs de TOUT roblox.com suivis : seulement sur une page de trade (RoNoteRoute).
   const watchOpts = { childList: true, characterData: true, attributes: true, attributeFilter: ['href', 'title'], subtree: true };

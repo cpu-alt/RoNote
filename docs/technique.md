@@ -2042,6 +2042,24 @@ sont entre 52 et 60). Un nouveau fond dessiné doit passer cette mesure : pas de
   `isWebhook` n'accepte qu'une URL de webhook Discord, `allowed_mentions: []` empêche toute mention, les champs sont
   coupés aux limites de Discord. Un webhook supprimé fait échouer le post sans gêner le test (`safe`).
 
+## Optimisation générale (9 déc.)
+
+Trois audits (scripts de roblox.com, service worker, pages). Retenu, parce que mesurable et sans risque :
+- trade-delta : `inventoryItems(exclude, heads)` reprend les titres trouvés par `readComposer` (deux parcours de
+  tout le texte de la page en moins par passe), rien sur un trade reconnu hors éditeur ; les `characterData` des
+  lignes `[data-rn-badge]` (comptes à rebours) ignorés ; `writeDiag` 3 s après le dernier changement.
+- scrape ignore les mutations faites de nœuds `data-rn` ; avatar-plus cherche « Redraw » toutes les 300 ms au
+  plus (en continu dans une langue non reconnue, avant) ; anon ne réagit qu'à `anon` / `settings` ; auto-2sv :
+  une question par retour sur l'onglet ; sent-history ne travaille pas dans un onglet caché.
+- trade-list lit `state.snapshot` dans le stockage au lieu de `ronote:get` (historique et portefeuille entiers,
+  et le réveil du service worker) ; les réglages demandent `ronote:get` avec `bare`.
+- cards.js : une fiche refaite identique (nouvelle table Rolimon's, mêmes cotes) ne marque plus le cache sale.
+  Neuronal : statut réécrit au plus toutes les 10 min sans rien de neuf ; massWatch n'écrit que les changements ;
+  `capSet` plafonne `canTradeCache`, `premiumCache` et `headshots` à 500.
+- Écarté pour l'instant : `i18n-de.js` chargé à la demande (quelques ms, mais `import()` est interdit dans le
+  service worker), les 4 listes de trades en parallèle et la fin de passage hors verrou (gain réel, mais touche
+  au sondage et au comportement face aux 429), et la mise en page groupée de trade-list / play-button.
+
 ## Mass send : l'offre habillée (9 déc.)
 
 - `give.dress` (mode proj) : `pricedCfg` passe le projected en réserve avec mes items d'accompagnement

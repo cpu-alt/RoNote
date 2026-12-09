@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Extension plus légère : moins de travail en continu sur roblox.com, moins de réécritures du stockage, recherches du popup plus fluides.",
+        "Lighter extension: less constant work on roblox.com, fewer storage rewrites, smoother popup searches."),
       item("Inventaires plus rapides : deux fois moins de requêtes à Roblox pour les lire.", "Faster inventories: half as many Roblox requests to read them."),
       item("Mass send : Projected flip habillé. Ton projected part avec quelques-uns de tes items choisis, contre plusieurs items de son côté ; son prix vaut pour tout le trade.",
         "Mass send: dressed Projected flip. Your projected goes out with a few items you picked, against several items on their side; its price applies to the whole trade."),

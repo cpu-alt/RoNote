@@ -69,8 +69,13 @@
       fill();
     } else if (!on && obs) { obs.disconnect(); obs = null; }
   }
-  const check = () => B.runtime.sendMessage({ type: 'ronote:auto-2sv-armed' })
-    .then(r => arm(!!r?.armed)).catch(() => arm(false));
+  // focus et visibilitychange arrivent souvent ensemble : une question au service worker par retour sur l'onglet.
+  let askedAt = 0;
+  const check = () => {
+    if (Date.now() - askedAt < 5000) return;
+    askedAt = Date.now();
+    B.runtime.sendMessage({ type: 'ronote:auto-2sv-armed' }).then(r => arm(!!r?.armed)).catch(() => arm(false));
+  };
   check();
   window.addEventListener('focus', check);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });

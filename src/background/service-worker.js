@@ -1334,11 +1334,12 @@ async function rolimonsOn() {
  * l'attend pour afficher quoi que ce soit. `lite` : sans les compteurs des
  * flux, que seuls les reglages montrent : inutile de relire des milliers d'ids.
  */
-async function uiData({ lite = false } = {}) {
+async function uiData({ lite = false, bare = false } = {}) {
+  // `bare` (réglages) : sans historique ni portefeuille, que la page n'affiche pas.
   const [settings, state, history, stored, portfolio, report] = await Promise.all([
-    getSettings(), getState(), getHistory(),
+    getSettings(), getState(), bare ? [] : getHistory(),
     lite ? null : B.storage.local.get('streams'),
-    getPortfolio(), getPortfolioReport()
+    bare ? null : getPortfolio(), bare ? null : getPortfolioReport()
   ]);
   const out = { settings, state, history: keepWithToday(history, 100), portfolio, report };
   if (stored) {

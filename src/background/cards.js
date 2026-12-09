@@ -250,8 +250,11 @@ export async function makeCard(detail, kind, myId, cat, settings, prev = null) {
     verdict: verdict(analysis),
     url: api.TRADE_URL(detail.id)
   };
+  // La table Rolimon's est relue toutes les 5 min (nouveau `ts`) : la fiche refaite est le plus souvent identique,
+  // et réécrire tout le cache (quelques centaines de Ko, diffusés à chaque onglet) pour rien coûtait cher.
+  const old = memDetails.get(card.tradeId)?.card;
   memDetails.set(card.tradeId, { at: Date.now(), sig: analysisSig(cat, settings), detail, card });
-  detailsDirty = true;
+  if (!old || JSON.stringify(old) !== JSON.stringify(card)) detailsDirty = true;
   return card;
 }
 

@@ -941,7 +941,7 @@ export async function canTradeWith(userId) {
   try {
     const j = await apiGet(`${TRADES}/users/${uid}/can-trade-with`, { allowRelay: false });
     const v = { canTrade: j?.canTrade !== false, status: String(j?.status || '') };
-    canTradeCache.set(uid, { at: Date.now(), v });
+    capSet(canTradeCache, uid, { at: Date.now(), v });
     return v;
   } catch { return null; }
 }
@@ -951,6 +951,8 @@ export async function canTradeWith(userId) {
  * (MYd : « impossible d'ajouter des Robux »). L'appel du badge Premium des profils ; true, false, ou null
  * si Roblox ne répond pas (on ne bloque alors rien). En cache 6 h : le Premium change rarement.
  */
+// Un Mass send interroge des centaines de joueurs : ces caches mémoire gardent les 500 derniers, pas tous.
+const capSet = (m, k, v, cap = 500) => { m.delete(k); if (m.size >= cap) m.delete(m.keys().next().value); m.set(k, v); };
 const premiumCache = new Map();
 export async function hasPremium(userId) {
   const uid = Number(userId);
@@ -960,7 +962,7 @@ export async function hasPremium(userId) {
   try {
     const j = await apiGet(`https://premiumfeatures.roblox.com/v1/users/${uid}/validate-membership`, { allowRelay: false });
     if (typeof j !== 'boolean') return null;
-    premiumCache.set(uid, { at: Date.now(), v: j });
+    capSet(premiumCache, uid, { at: Date.now(), v: j });
     return j;
   } catch { return null; }
 }
@@ -1331,7 +1333,7 @@ export async function getUserHeadshot(userId) {
     const out = {};
     readThumbs(j, out);
     const url = out[key] || null;
-    if (url) headshots.set(key, url);
+    if (url) capSet(headshots, key, url);
     return url;
   } catch { return null; }
 }

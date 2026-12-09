@@ -168,11 +168,12 @@
     if (e.source === window && e.data?.__ronote === 'avatar-changed') refresh();
   });
   addEventListener('resize', () => { if (pill?.isConnected && btn3d?.isConnected) placePill(btn3d); }, { passive: true });
-  // Une recherche par image au plus, et aucune tant que tout est en place.
+  // Une recherche toutes les 300 ms au plus, et aucune tant que tout est en place.
   let queued = 0;
   new MutationObserver(() => {
     if (queued || (host?.isConnected && pill?.isConnected)) return;
-    queued = requestAnimationFrame(() => { queued = 0; mount(); });
+    // 300 ms, pas une image : sans lien « Redraw » reconnu (autre langue), le scan de tout l'éditeur tournerait en continu.
+    queued = setTimeout(() => { queued = 0; mount(); }, 300);
   }).observe(document.documentElement, { childList: true, subtree: true });
   mount();
 })();

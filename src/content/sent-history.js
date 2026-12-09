@@ -467,7 +467,7 @@
   function tick() {
     if (!alive()) return;
     if (!prepping && !document.hidden && PATH.test(location.pathname)) prep(partnerOf());
-    if (!enabled) return;
+    if (!enabled || document.hidden) return;   // onglet caché : rien à poser ni à demander
     const pid = partnerOf();
     if (!pid || !composing()) { if (host?.isConnected) host.remove(); lastUrl = location.href; return; }
     if (location.href !== lastUrl) { lastUrl = location.href; misses = 0; if (dataFor !== pid) { data = null; dataFor = 0; } }

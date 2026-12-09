@@ -62,7 +62,9 @@
   };
 
   // Branché seulement sur /trades (tradedom.js : RoNoteRoute).
-  const mo = new MutationObserver(schedule);
+  // Les pastilles et bandeaux de RoNote (data-rn) ne changent rien au contenu des trades : ignorés.
+  const foreign = (n) => !n.dataset?.rn;
+  const mo = new MutationObserver((rs) => { if (rs.some(r => [...r.addedNodes].some(foreign) || [...r.removedNodes].some(foreign))) schedule(); });
   if (globalThis.RoNoteRoute) globalThis.RoNoteRoute.watch(mo, onTradesPage, { childList: true, subtree: true }, schedule);
   else mo.observe(document.documentElement, { childList: true, subtree: true });
   schedule();

@@ -480,7 +480,12 @@ export async function shareWithNeuronal({ settings, me, completed = [], detailOf
     const rep = tradeReport(detailOf(id), me.id, now);
     if (rep) reports.push(rep);
   }
-  if (!reports.length) { await save({ ok: true, n: 0, total: sent.size }); return { ok: true, n: 0 }; }
+  if (!reports.length) {
+    // Rien de neuf : pas de réécriture (jusqu'à 500 ids, diffusés à chaque onglet) à chaque passage, au plus toutes les 10 min.
+    const same = meta.last?.ok && meta.last.total === sent.size && meta.presence?.[uid] !== now && now - (meta.last.at || 0) < 10 * 60e3;
+    if (!same) await save({ ok: true, n: 0, total: sent.size });
+    return { ok: true, n: 0 };
+  }
 
   const r = await post('trades', { reporter: Number(me.id), trades: reports });
   if (!r.ok && !r.rejected) { await fail(r); return r; }
