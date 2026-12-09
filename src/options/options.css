@@ -823,3 +823,9 @@ html { scrollbar-width: thin; scrollbar-color: #ffffff1c transparent; }
 #autocode .ac-copy svg { width: 14px; height: 14px; }
 #autocode .ac-copy.done { color: var(--win); }
 @media (max-width: 720px) { #autocode .ac-keep-for { flex-direction: column; align-items: stretch; } }
+
+/* La page seule de l'assistant 2FA (autocode.html), dans la barre latérale à côté de Roblox. */
+.ac-page .ac-panel { max-width: 560px; margin: 0 auto; padding: 14px 12px 40px; }
+.ac-page .ac-back { margin-top: 12px; }
+.ac-page .ac-back .ic { transform: rotate(90deg); }
+#autocode .ac-open-row { display: flex; flex-wrap: wrap; gap: 8px; }

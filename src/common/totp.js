@@ -125,7 +125,7 @@ export async function saveVault(userId, name, box, onAllPcs = true) {
 /** Efface le coffre de ce PC et de la synchro (et le referme). */
 export async function dropVault(userId) {
   const k = keyOf(userId);
-  await session()?.remove(OPEN_PREFIX + Number(userId)).catch(() => {});
+  await session()?.remove([OPEN_PREFIX + Number(userId), MASS_PREFIX + Number(userId)]).catch(() => {});
   await B.storage.local.remove(k);
   if (sync()) await sync().remove(k).catch(() => {});
 }
@@ -214,10 +214,36 @@ export async function lockAll() {
   const s = session();
   if (!s) return;
   const all = await s.get(null).catch(() => ({}));
-  const keys = Object.keys(all).filter(k => k.startsWith(OPEN_PREFIX));
+  const keys = Object.keys(all).filter(k => k.startsWith(OPEN_PREFIX) || k.startsWith(MASS_PREFIX));
   if (keys.length) await s.remove(keys).catch(() => {});
 }
 export const canKeepOpen = () => !!session();
+
+/* ------------------------- lié à un Mass send -------------------------
+   Le bloc « Authentificateur » du Mass send : la clé reste ouverte pour l'envoi, quel que soit le choix
+   ci-dessus (il peut durer des heures, et c'est un choix explicite du joueur), mais seulement pour lui :
+   le remplissage sur roblox.com ne la voit pas. Même rangement (storage.session, jamais le disque) ;
+   rendue à la fin de l'envoi (background/mass.js), par « Verrouiller » ou à la fermeture du navigateur. */
+export const MASS_PREFIX = 'autoCodeMass:';
+export async function holdForMass(userId, secret) {
+  const s = session();
+  if (!s || !Number(userId) || !secret) return false;
+  await s.set({ [MASS_PREFIX + Number(userId)]: { secret, at: Date.now() } });
+  return true;
+}
+export async function massSecret(userId) {
+  const s = session(), k = MASS_PREFIX + Number(userId);
+  if (!s || !Number(userId)) return null;
+  const { [k]: o } = await s.get(k).catch(() => ({}));
+  return o?.secret || null;
+}
+export async function releaseMass() {
+  const s = session();
+  if (!s) return;
+  const all = await s.get(null).catch(() => ({}));
+  const keys = Object.keys(all).filter(k => k.startsWith(MASS_PREFIX));
+  if (keys.length) await s.remove(keys).catch(() => {});
+}
 
 /** Le lien que lisent les applications d'authentification (Google Authenticator, Authy, Microsoft…) :
  *  le même format que le QR code de Roblox, donc les mêmes codes sur le téléphone. */

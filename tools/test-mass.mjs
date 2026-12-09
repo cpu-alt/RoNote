@@ -10,6 +10,11 @@ globalThis.chrome = {
     async get(k) { return store.has(k) ? { [k]: clone(store.get(k)) } : {}; },
     async set(obj) { for (const [k, v] of Object.entries(obj)) store.set(k, clone(v)); },
     async remove(k) { store.delete(k); }
+  }, session: {
+    // la mémoire du navigateur : la clé liée par le bloc Authentificateur (totp.js holdForMass)
+    async get(k) { return k === null ? Object.fromEntries([...store].filter(([x]) => x.startsWith('autoCodeMass:'))) : store.has(k) ? { [k]: clone(store.get(k)) } : {}; },
+    async set(obj) { for (const [k, v] of Object.entries(obj)) store.set(k, clone(v)); },
+    async remove(k) { for (const x of [].concat(k)) store.delete(x); }
   } },
   alarms: { async clear(n) { alarms.delete(n); }, async create(n, o) { alarms.set(n, o); } },
   runtime: { getManifest: () => ({ version: '9.9.9' }) }
@@ -60,6 +65,9 @@ console.log('Assemblage des blocs');
 
   const two = { ...f, blocks: [...f.blocks, { ...M.newBlock('discovery'), tiers: ['rookie'] }] };
   const both = M.connect(two, two.blocks.at(-1).id, idOf(f, 'account'));
+  const auth = build([['list', { users: [{ id: 5 }] }], ['account'], ['auth'], ['give', { items: [{ uaid: 'u1' }] }], ['request'], ['pace']]);
+  check('Authentificateur : se relie juste après le Compte et passe dans les réglages compilés',
+    M.isRunnable(auth) && M.chainOf(auth)[1].type === 'auth' && M.compileFlow(auth).auth === true && M.compileFlow(M.starterFlow()).auth === false);
   check('plusieurs sources entrent dans le même bloc', M.compileFlow(both).targets.map(t => t.source).join() === 'list,discovery');
 
   const twice = { ...f, blocks: [...f.blocks, M.newBlock('pace')] };
@@ -182,7 +190,12 @@ const ready = () => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['ac
   const j3 = await R.getJob();
   check('429 : pause de plusieurs minutes, la cible reste en tête de file', j3.status === 'running' && j3.pauseUntil > now && j3.queue[0]?.id === 11);
 
+  const T = await import('../src/common/totp.js');
+  await T.holdForMass(7, 'JBSWY3DPEHPK3PXP');
+  check('la clé liée par le bloc Authentificateur est là pendant l\'envoi', await T.massSecret(7) === 'JBSWY3DPEHPK3PXP');
   await R.controlJob('stop', d3, clock); await R.controlJob('clear', d3, clock);
+  await new Promise(res => setTimeout(res, 5));
+  check('envoi arrêté : la clé liée est rendue', await T.massSecret(7) === null);
   const d4 = deps({ send: async () => ({ challenge: true }) });
   await R.startJob(ready(), d4, clock);
   await new Promise(res => setTimeout(res, 10));

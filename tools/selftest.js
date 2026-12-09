@@ -128,6 +128,9 @@ try {
   await import('../src/options/capture.js');
   await import('../src/welcome/welcome.js');
   await import('../src/popup/twostep.js');
+  await import('../src/popup/autocode-quick.js');     // le cadenas du popup : le code 2FA en un clic
+  await import('../src/common/autocode-beside.js');   // activer le code 2FA à côté de Roblox
+  await import('../src/options/autocode.js');         // l'assistant du code 2FA (réglages, barre latérale)
 
   group('Modules');
   line('ok', '✓ tous les modules se chargent (syntaxe + imports)');
@@ -444,7 +447,8 @@ try {
   const SOURCES = [
     '../src/popup/popup.js', '../src/options/options.js',
     '../src/background/notifier.js', '../src/background/service-worker.js',
-    '../src/common/utils.js', '../src/welcome/welcome.js', '../src/popup/twostep.js'
+    '../src/common/utils.js', '../src/welcome/welcome.js', '../src/popup/twostep.js',
+    '../src/options/autocode.js', '../src/popup/autocode-quick.js'
   ];
   const CALL = /\bt\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/g;
   const unwrap = (raw) => raw.replace(/\\(['"\\])/g, '$1').replace(/\\n/g, '\n');

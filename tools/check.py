@@ -244,7 +244,7 @@ if not wild:
 # Les scripts de contenu ne sont pas des modules ; les scripts de page
 # s'executent contre leur propre document et sont couverts par les apercus
 # (tools/preview/popup.html et tools/preview/options.html).
-PAGE_SCRIPTS = {"popup/popup.js", "options/options.js", "offscreen/offscreen.js", "flex/flex.js"}
+PAGE_SCRIPTS = {"popup/popup.js", "options/options.js", "options/autocode-page.js", "offscreen/offscreen.js", "flex/flex.js"}
 selftest = (ROOT / "tools" / "selftest.js").read_text(encoding="utf-8")
 covered = 0
 for f in js_files:
@@ -262,7 +262,7 @@ ok(f"auto-tests : {covered} modules charges pour de vrai")
 HTML_REF = re.compile(r'(?:src|href)="([^"#:]+)"')
 for h in walk(".html"):
     for rel in HTML_REF.findall(h.read_text(encoding="utf-8")):
-        if not (h.parent / rel).exists():
+        if not (h.parent / rel.split("?")[0]).exists():   # ?panel=1 : la page, pas sa requete
             fail(f"{h.relative_to(ROOT)} : ressource manquante -> {rel}")
 ok("references HTML verifiees")
 

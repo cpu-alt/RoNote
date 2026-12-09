@@ -28,6 +28,12 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Code 2FA automatique en un clic : le cadenas en haut du popup déverrouille la clé avec ton mot de passe RoNote, affiche le code du moment (Copier) et la reverrouille, sans passer par les réglages.",
+        "Automatic 2FA code in one click: the lock at the top of the popup unlocks the key with your RoNote password, shows the current code (Copy) and locks it again, without going to the settings."),
+      item("Activer le code 2FA à côté de Roblox : la page Sécurité de Roblox s'ouvre dans un onglet et l'assistant de RoNote dans la barre latérale, pour faire les deux en même temps.",
+        "Set up the 2FA code next to Roblox: Roblox's Security page opens in a tab and RoNote's assistant in the side panel, so you do both at the same time."),
+      item("Mass send : nouveau bloc Authentificateur. Lié une fois avec ton mot de passe RoNote, il remplit le code 2FA quand Roblox le demande, et l'envoi continue au lieu de se mettre en pause.",
+        "Mass send: new Authenticator block. Linked once with your RoNote password, it fills in the 2FA code when Roblox asks, and the run goes on instead of pausing."),
       item("Flex refait de zéro : un Studio dans un onglet, pour le Portefeuille, le Bilan du mois et Trade Flex. Aperçu en grand qui s'incline sous la souris, fond flouté en ambiance, blocs en verre dépoli.",
         "Flex rebuilt from scratch: a Studio in its own tab, for the Portfolio, the Monthly recap and Trade Flex. A big preview that tilts under the mouse, a blurred ambient background, frosted-glass panels."),
       item("Nouvelle galerie de fonds : photos, vidéos, des fonds animés propres à RoNote (Terminal, R$, Pluie de R$, Or, Carbone), et l'import d'une image, d'un GIF ou d'une vidéo. Les vignettes prennent de la profondeur au survol.",

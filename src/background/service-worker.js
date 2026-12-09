@@ -1,7 +1,7 @@
 import { B, safe } from '../common/shim.js';
 import * as api from '../common/api.js';
 import { ApiError } from '../common/api.js';
-import { openSecret, codeNow } from '../common/totp.js';
+import { openSecret, massSecret, codeNow } from '../common/totp.js';
 import {
   getSettings, saveSettings, replaceSettings, cleanSettings, getState, setState, getStreams, saveStreams,
   pushHistory, getHistory, keepWithToday, clearHistory, getPortfolio, savePortfolio,
@@ -1359,8 +1359,10 @@ async function askTwoStep(challenge, msg, sender = null) {
   const need = { challenge: true, error: 'vérification en deux étapes requise' };
   if (challenge === true || msg.challengeHeaders) return need;
   const me = (await getState()).userId;
-  // Mass send : personne pour taper un code ; il ne continue que si le code automatique est déverrouillé.
-  if (msg.mass && !(await openSecret(me))) return need;
+  // Mass send : personne pour taper un code ; il ne continue que si le code automatique est déverrouillé
+  // (ou lié à l'envoi par son bloc Authentificateur, totp.js holdForMass).
+  const mine = async (uid) => (await openSecret(uid)) || (msg.mass ? await massSecret(uid) : null);
+  if (msg.mass && !(await mine(me))) return need;
   let media = null;
   try { media = await api.twoStepStart(challenge, me); } catch { media = null; }
   if (!media) return need;
@@ -1368,7 +1370,7 @@ async function askTwoStep(challenge, msg, sender = null) {
   // Code automatique déverrouillé (totp.js, « Remplir le code tout seul ») : on répond nous-mêmes, sans rien demander.
   let autoFailed = false;
   if (media === 'authenticator') {
-    const secret = await openSecret(userId);
+    const secret = await mine(userId);
     if (secret) {
       try {
         const headers = await api.twoStepFinish(challenge, media, await codeNow(secret));

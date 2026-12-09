@@ -2872,3 +2872,16 @@ span.ta-slot { cursor: default; }
 .st-go:disabled { opacity: .6; cursor: progress; }
 .st-go .ic { width: 14px; height: 14px; }
 .st-form .h-uerr { flex-basis: 100%; margin: 0; }
+
+/* Le cadenas de l'en-tête (autocode-quick.js) : un point vert quand la clé est ouverte. */
+#btn-2fa { position: relative; }
+#btn-2fa[hidden] { display: none; }
+#btn-2fa.on::after { content: ''; position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--win); box-shadow: 0 0 0 2px var(--bg); }
+.qc .qc-wide { flex: 1; height: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.qc .qc-wide .ic, .qc .qc-live .ic { width: 15px; height: 15px; }
+.qc .qc-note { display: block; margin-top: 8px; font-size: 11px; color: var(--dim); line-height: 1.4; }
+.qc .qc-live { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.qc .qc-code { font: 700 26px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .08em; color: var(--fg); }
+.qc .qc-live small { flex: 1; font-size: 11px; color: var(--dim); }
+.qc .qc-live .tsv-ok { height: 34px; display: inline-flex; align-items: center; gap: 6px; }

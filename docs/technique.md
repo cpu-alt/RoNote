@@ -1947,3 +1947,19 @@ image ne fait que des `drawImage` et `fillRect`, l'intensité passant par `globa
 Mesure : le Studio en aperçu, un fond après l'autre, en comptant les `requestAnimationFrame` sur 2 s (les autres fonds
 sont entre 52 et 60). Un nouveau fond dessiné doit passer cette mesure : pas de `fillText` par case dans la boucle.
 
+
+## Le code 2FA : accès rapide, activation à côté de Roblox, bloc Authentificateur (9 déc.)
+
+- **Le cadenas du popup** (`popup/autocode-quick.js`) réutilise le coffre (`common/totp.js`) et les styles de la
+  fenêtre du code (`.tsv-*`). Déverrouiller passe par `keepOpen` : il suit le choix « Remplir le code tout seul »
+  des réglages ; coupé, le code s'affiche mais la clé n'est pas gardée.
+- **À côté de Roblox** (`common/autocode-beside.js`) : `sidePanel.open()` / `sidebarAction.open()` exigent le geste
+  de l'utilisateur, donc aucun await avant (la fenêtre est lue d'avance). On ne change PAS le chemin de la barre
+  latérale (`setOptions` est global, et le remettre à la fermeture n'est pas fiable) : un drapeau
+  `storage.session.autoCodeSetup` dit à `popup.html?panel=1` d'aller sur `options/autocode.html`, à l'ouverture
+  ou tout de suite par `onChanged` si la barre était déjà ouverte. Sans barre latérale : une petite fenêtre.
+  L'assistant vit dans `options/autocode.js`, monté par les réglages et par cette page.
+- **Bloc Authentificateur** (Mass send) : la clé est rangée sous `autoCodeMass:<userId>` (storage.session),
+  séparée de `autoCodeOpen:` : elle ne sert qu'au Mass send (`askTwoStep` avec `msg.mass`), pas au remplissage
+  sur roblox.com, et ne dépend pas de la durée choisie (un envoi dure des heures). Rendue par `finish()` quand
+  l'envoi est fini ou arrêté (gardée en pause, pour reprendre), par « Délier », « Verrouiller » ou « Retirer ».

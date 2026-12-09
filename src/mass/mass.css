@@ -469,3 +469,15 @@ select.inp { height: 36px; cursor: pointer; }
 
 /* Pourquoi les joueurs sont sautés (les trois raisons les plus fréquentes). */
 .run-skip { font-size: 12px; padding: 0 12px 8px; }
+
+/* Bloc Authentificateur : le mot de passe RoNote et son œil (common/pwfield.js). */
+.auth-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.auth-row .pw-field { position: relative; flex: 1; min-width: 0; display: flex; }
+.auth-row .pw-field > .inp { width: 100%; padding-right: 38px; }
+.auth-row .pw-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: grid; place-items: center;
+  width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--dim, #9aa); cursor: pointer; }
+.auth-row .pw-eye[aria-pressed=true] { color: var(--accent); }
+.auth-row .pw-eye .ic { width: 15px; height: 15px; }
+.auth-err { display: block; min-height: 16px; margin-top: 4px; color: var(--loss, #f66); font-size: 12px; }
+.auth-hint { display: block; margin-top: 6px; color: var(--dim, #9aa); font-size: 12px; }
+.run-auth .auth-row { max-width: 420px; }

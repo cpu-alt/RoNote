@@ -1,4 +1,6 @@
 import { B } from '../common/shim.js';
+import { mountQuickCode } from './autocode-quick.js';
+import { takeSetupFlag, SETUP_FLAG } from '../common/autocode-beside.js';
 import { NEURONAL } from '../common/defaults.js';
 import {
   fmtNum, fmtPct, fmtFull, fmtSigned, fmtDate, timeAgo, timeUntil, toneOf, escapeHtml
@@ -48,6 +50,14 @@ if (IN_PANEL) document.documentElement.classList.add('in-panel');
 // l'utilisateur, et l'attendre au moment du clic le ferait perdre.
 let windowId = null;
 B.windows?.getCurrent?.().then(w => { windowId = w.id; }, () => {});
+// Le cadenas de l'en-tête : le code 2FA automatique sans passer par les réglages (autocode-quick.js).
+const paintQuickCode = mountQuickCode($('#btn-2fa'), { getUserId: () => data?.state?.userId, getWindowId: () => windowId, inPanel: IN_PANEL });
+// Barre latérale : « Activer à côté de Roblox » vient d'être cliqué (ici ou dans le popup) → l'assistant.
+if (IN_PANEL) {
+  const toSetup = () => takeSetupFlag().then(on => { if (on) location.replace('../options/autocode.html?panel=1'); });
+  toSetup();
+  B.storage?.onChanged?.addListener((c, area) => { if (area === 'session' && c[SETUP_FLAG]?.newValue) toSetup(); });
+}
 
 const listEl = $('#list');
 fillIcons(document);   // les icônes écrites en dur dans popup.html
@@ -165,6 +175,7 @@ function renderHeader() {
   const { settings, state } = data;
   document.documentElement.dataset.ui = settings?.uiTheme || 'neuronal';
   renderMe();
+  paintQuickCode();
 
   const inb = state?.inboundCount || 0;
   $('#cnt-inbound').textContent = inb || '';

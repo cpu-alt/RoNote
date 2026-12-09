@@ -88,6 +88,10 @@ export const BLOCKS = {
     defaults: { users: [], bots: true } },
   account:   { stage: 1, icon: 'user',    title: 'Compte',              required: true,  single: true,
     hint: 'Le compte Roblox connecté : ses items échangeables servent de réserve.', defaults: {} },
+  // Juste après le Compte. Rien à régler : il lie le code 2FA automatique à l'envoi (mass/mass.js, totp.js holdForMass).
+  auth:      { stage: 1, icon: 'lock',    title: 'Authentificateur',    single: true, label: '2FA',
+    hint: "Roblox demande parfois le code 2FA pendant un envoi : RoNote le remplit avec ton code 2FA automatique, et l'envoi continue sans toi.",
+    defaults: {} },
   give:      { stage: 2, icon: 'send',    title: 'Items donnés',        required: true,  single: true, slot: 'give',
     hint: 'Ce que tu offres : un lot fixe, une réserve où RoNote choisit, ou tout ton inventaire sauf tes exclusions.',
     defaults: { mode: 'pool', items: [], except: [], max: 2, group: 'all' } },
@@ -513,6 +517,7 @@ export function compileFlow(flow) {
       const ex = blocks.find(b => b.type === 'deny');
       return ex ? { ids: (ex.users || []).map(u => Number(u.id)).filter(id => id > 0), bots: ex.bots !== false } : null;
     })(),
+    auth: !!get('auth'),
     strategy: STRATEGIES[strategy?.kind] ? strategy.kind : 'standard',
     basis: BASES[strategy?.basis] ? strategy.basis : 'value',
     request: { mode: request.mode === 'owned' ? 'owned' : 'best', max: clampInt(request.max, 1, MAX_SIDE, 2) },

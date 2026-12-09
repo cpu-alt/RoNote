@@ -26,6 +26,7 @@
  * ==========================================================================
  */
 import { B, safe } from '../common/shim.js';
+import { releaseMass } from '../common/totp.js';
 import { compileFlow, ensureGraph, gapOf, guardPlan, isRunnable, pct, pickDeals, pickPartners, pickProfiles, pickRecentOwners, planOffer, validateFlow, valueFloor } from '../common/mass.js';
 
 export const ALARM = 'ronote:mass';
@@ -294,6 +295,8 @@ function entryOf(tgt, r) {
 
 function finish(job, status, reason, now) {
   job.status = status; job.reason = reason || null; job.endedAt = now;
+  // Fini ou arrêté : la clé liée par le bloc Authentificateur est rendue (en pause, elle sert à la reprise).
+  if (status !== 'paused' && !job.preview) releaseMass().catch(() => {});
 }
 
 async function schedule(job, when) {
