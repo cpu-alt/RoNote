@@ -16,3 +16,6 @@ client_secret*.json
 
 # Graphify (graphe local)
 graphify-out/
+
+# Sons perso de MYd pour le Studio Flex : morceaux sous droits, jamais publiés (ni dépôt ni stores)
+src/assets/flex/sounds/perso/

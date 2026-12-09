@@ -187,7 +187,7 @@ export const DEFAULTS = {
 };
 
 const NOTE_MAX = 200, SAVED_MAX = 12, EXCLUDE_MAX = 1000;
-export const ROBUX_MAX = 10_000_000;
+export const ROBUX_MAX = 10_000_000;           // aussi le « Max » du popup : le plafond recalculé à chaque envoi
 
 /**
  * Les Robux qui partent vraiment : Rolimon's refuse plus de la moitié du RAP offert (« Offered Robux exceeds
@@ -198,8 +198,10 @@ export function robuxFor(robux, offer, inventaire) {
   const want = Math.max(0, Math.floor(Number(robux) || 0));
   if (!want || !offer?.length) return 0;
   const rap = new Map((inventaire || []).map(i => [i.id, Number(i.rap) || 0]));
-  if (!offer.every(id => rap.get(id) > 0)) return want;
-  return Math.min(want, Math.floor(offer.reduce((x, id) => x + rap.get(id), 0) / 2));
+  const half = Math.floor(offer.reduce((x, id) => x + (rap.get(id) || 0), 0) / 2);
+  // RAP d'un item inconnu : un montant choisi part tel quel, « Max » s'en tient à ce qu'on sait (jamais refusé).
+  if (!offer.every(id => rap.get(id) > 0)) return want >= ROBUX_MAX ? half : want;
+  return Math.min(want, half);
 }
 /** Ce qu'une configuration exportée ou enregistrée contient (jamais l'interrupteur ni le journal). */
 export const AD_KEYS = ['offer', 'alea', 'reqAlea', 'op', 'items', 'tags', 'interval', 'noEggs', 'minValue', 'noProjected', 'exclude', 'note', 'robux', 'sites'];

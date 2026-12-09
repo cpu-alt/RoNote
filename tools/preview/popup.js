@@ -171,6 +171,8 @@ const STATE = {
     { id: 4343, name: 'mulefarm', displayName: 'mulefarm', avatar: null, at: Date.now() - 9 * 864e5 }
   ],
   inboundCount: CARDS.inbound.length, lastOkAt: Date.now() - 12000, lastError: null,
+  // Compteur « Trades envoyés · 24 h » de l'accueil : 37 envois étalés sur la journée.
+  sentAt: { [ME]: Object.fromEntries(Array.from({ length: 37 }, (_, i) => [9000 + i, Date.now() - (i * 37 + 20) * 60e3])) },
   tracked: {
     [CARDS.outbound[0].tradeId]: { at: Date.now() },
     // Un suivi dont le trade n'est plus dans les 100 derniers envois : c'est
@@ -626,7 +628,8 @@ const mockChrome = {
         const changes = {};
         for (const [k, v] of Object.entries(obj)) { changes[k] = { oldValue: memory[k], newValue: v }; memory[k] = v; }
         storeListeners.forEach(fn => fn(changes, 'local'));
-      }
+      },
+      remove: async (k) => { for (const x of [k].flat()) delete memory[x]; }
     },
     onChanged: { addListener: (fn) => storeListeners.push(fn) }
   },

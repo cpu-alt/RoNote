@@ -1,6 +1,6 @@
 import { B } from './shim.js';
 import { DEFAULTS } from './defaults.js';
-import { schedulePush, touchLocal } from './sync.js';
+import { schedulePush, settingsLock, stampChanges, LEAVE_KEYS } from './sync.js';
 import { serialQueue } from './utils.js';
 
 const KEY_SETTINGS = 'settings';
@@ -83,13 +83,34 @@ export function sanitizeSettings(raw) {
   return out;
 }
 
+/** Les réglages tels que RoNote les garde : nettoyés et complétés des défauts. */
+export const cleanSettings = (raw) => withDefaults(sanitizeSettings(raw));
+
+/**
+ * Écrit les réglages et, dans la MÊME écriture, la date de chaque réglage changé (sync.js) :
+ * un service worker endormi entre les deux laisserait un changement sans date, que la
+ * synchro prendrait pour plus vieux que celui d'un autre PC et défairait.
+ */
+async function writeSettings(make) {
+  return settingsLock(async () => {
+    const got = await B.storage.local.get([KEY_SETTINGS, 'cfgStamps', 'cfgClock']);
+    const cur = withDefaults(got[KEY_SETTINGS]);
+    const next = make(cur);
+    if (next === cur) return cur;
+    const st = stampChanges(cur, next, got.cfgStamps || {}, got.cfgClock);
+    await B.storage.local.set({ [KEY_SETTINGS]: next, cfgStamps: st.stamps, cfgClock: st.clock,
+      ...(st.changed && next.syncDevices ? { cfgDirty: true } : {}) });
+    // La synchro coupée ici (l'option, une remise à zéro, un import) : à la réactivation, cet appareil
+    // rejoindra (la synchro gagne), au lieu d'imposer partout des réglages remis à zéro.
+    if (cur.syncDevices && !next.syncDevices) await B.storage.local.remove(LEAVE_KEYS);
+    if (st.changed) schedulePush(next, cleanSettings);
+    return next;
+  });
+}
+
 /** Remplace tous les reglages (import, remise a zero), completes des defauts. */
-export async function replaceSettings(raw) {
-  const next = withDefaults(sanitizeSettings(raw));
-  await B.storage.local.set({ [KEY_SETTINGS]: next });
-  await touchLocal();
-  schedulePush(next);
-  return next;
+export function replaceSettings(raw) {
+  return writeSettings(() => cleanSettings(raw));
 }
 
 export async function getSettings() {
@@ -97,23 +118,18 @@ export async function getSettings() {
   return withDefaults(s);
 }
 
-export async function saveSettings(patch) {
-  const cur = await getSettings();
-  const next = { ...cur, ...patch };
-  if (patch?.notifyOutbound) next.notifyOutbound = { ...cur.notifyOutbound, ...patch.notifyOutbound };
-  if (patch?.quietHours) next.quietHours = { ...cur.quietHours, ...patch.quietHours };
-  if (patch?.sounds) next.sounds = { ...cur.sounds, ...patch.sounds };
-  await B.storage.local.set({ [KEY_SETTINGS]: next });
-  await touchLocal();
-  schedulePush(next);
-  return next;
-}
-
-/** Reglages venus d'un autre appareil (sync.js) : ecrits sans etre renvoyes. */
-export async function adoptSyncedSettings(merged) {
-  const next = withDefaults(sanitizeSettings(merged));
-  await B.storage.local.set({ [KEY_SETTINGS]: next });
-  return next;
+/** `patch` : les réglages à changer, ou une fonction (réglages actuels → changements, ou null pour rien),
+ *  lue sous le verrou : un ajout reçu d'un autre PC entre la lecture et l'écriture n'est pas défait. */
+export function saveSettings(patch) {
+  return writeSettings((cur) => {
+    if (typeof patch === 'function') patch = patch(cur);
+    if (!patch) return cur;
+    const next = { ...cur, ...patch };
+    if (patch?.notifyOutbound) next.notifyOutbound = { ...cur.notifyOutbound, ...patch.notifyOutbound };
+    if (patch?.quietHours) next.quietHours = { ...cur.quietHours, ...patch.quietHours };
+    if (patch?.sounds) next.sounds = { ...cur.sounds, ...patch.sounds };
+    return next;
+  });
 }
 
 /* --------------------------------- etat -------------------------------- */
@@ -142,6 +158,38 @@ export function withStateDefaults(st) {
     ...(st || {})
   };
 }
+
+/* Trades envoyés sur 24 h glissantes : Roblox bloque l'envoi vers 100, sans afficher de compteur. */
+export const SEND_LIMIT = 100;
+const DAY_MS = 864e5;
+
+const recent = (map, now) => Object.fromEntries(Object.entries(map || {}).filter(([, t]) => now - t < DAY_MS));
+
+/** Retient l'envoi `id` (créé à `at`) dans `st.sentAt[uid]`, et oublie ce qui a plus de 24 h.
+ *  Une contre-offre (`noteCounterSent`) n'y entre pas : la limite de Roblox ne la compte pas (MYd, 8 déc.). */
+export function noteSent(st, uid, id, at = Date.now(), now = Date.now()) {
+  if (!uid || !id || !(now - at < DAY_MS)) return;
+  if (st.sentCounters?.[uid]?.[id]) return;
+  const all = st.sentAt ||= {};
+  const mine = recent(all[uid], now);
+  mine[id] ??= at;
+  all[uid] = mine;
+}
+
+/** `id` est une contre-offre que j'ai faite : retirée du compteur, et gardée de côté pour que la liste
+ *  Outbound, où elle apparaît comme un envoi, ne la remette pas dedans. */
+export function noteCounterSent(st, uid, id, at = Date.now(), now = Date.now()) {
+  if (!uid || !id) return;
+  const all = st.sentCounters ||= {};
+  const mine = recent(all[uid], now);
+  mine[id] ??= Math.min(at, now);
+  all[uid] = mine;
+  if (st.sentAt?.[uid]) delete st.sentAt[uid][id];
+}
+
+/** Les heures des envois du compte connecté encore dans la fenêtre, de la plus ancienne à la plus récente. */
+export const sentWindow = (st, now = Date.now()) =>
+  Object.values(st?.sentAt?.[st?.userId] || {}).filter(t => now - t < DAY_MS).sort((a, b) => a - b);
 
 export async function getState() {
   const { [KEY_STATE]: st } = await B.storage.local.get(KEY_STATE);

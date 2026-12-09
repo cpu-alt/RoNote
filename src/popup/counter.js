@@ -23,6 +23,7 @@ import { t } from '../common/i18n.js';
 import { ic } from '../common/icons.js';
 import { send } from '../common/ui.js';
 import { openOverlay, releaseFocus } from './overlay.js';
+import { autoCodeReady, tsvInput, tsvCode } from './twostep.js';
 import { adopt, adoptTradable } from '../common/counter-match.js';
 
 const INSTANCE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -82,6 +83,10 @@ function load(card, fresh = false) {
     ed.loading = false;
     if (res?.error && !res.me) { ed.loadError = res.error; paint(); return; }
     ed.me = res.me; ed.them = res.them; ed.blocked = res.blocked || null;
+    // Sans Roblox Premium, pas de Robux de ce côté : Roblox refuserait le trade.
+    ed.noRobux = res.noRobux || {};
+    if (ed.noRobux.give) ed.giveRobux = 0;
+    if (ed.noRobux.get) ed.getRobux = 0;
     // Ce qui est compose est garde (rechargement) ; la reference reste le
     // trade d'origine, retrouve dans les memes inventaires.
     const cur = { give: ed.give, get: ed.get };
@@ -240,8 +245,10 @@ function sideHtml(sideKey) {
       <b>${fmtFull(total)}${counted ? ` <small>${t('dont {n} R$', { n: fmtNum(counted) })}</small>` : ''}</b>
     </div>
     <div class="ctr-chips">${items.map(i => chipHtml(i, sideKey)).join('')}${empty}</div>
-    <label class="ctr-rbx"><span>R$</span><input type="number" min="0" step="1" inputmode="numeric" data-robux="${sideKey}" value="${robux || ''}" placeholder="0">
-      ${!give && robux ? `<small>${t('{n} nets', { n: fmtNum(Math.floor(robux * (1 - ROBUX_TAX))) })}</small>` : ''}</label>`;
+    ${ed.noRobux?.[sideKey]
+    ? `<p class="ctr-rbx-no">${ic('lock')}<span>${t(give ? 'Impossible d’ajouter des Robux : tu n’as pas Roblox Premium.' : 'Impossible d’ajouter des Robux : ce joueur n’a pas Roblox Premium.')}</span></p>`
+    : `<label class="ctr-rbx"><span>R$</span><input type="number" min="0" step="1" inputmode="numeric" data-robux="${sideKey}" value="${robux || ''}" placeholder="0">
+      ${!give && robux ? `<small>${t('{n} nets', { n: fmtNum(Math.floor(robux * (1 - ROBUX_TAX))) })}</small>` : ''}</label>`}`;
 }
 
 function shelfHtml() {
@@ -378,13 +385,15 @@ function bind(w) {
     if ('tsvOk' in el.dataset) submitCode();
     if ('tsvCancel' in el.dataset) { ed.tsv = null; renderTsv(); paint({ shelf: false }); }
     if ('tsvResend' in el.dataset) resendCode();
+    if ('tsvSwap' in el.dataset && ed.tsv && !ed.tsv.busy) { ed.tsv.auto = !ed.tsv.auto; ed.tsv.err = ''; renderTsv(); }
   });
 
   w.addEventListener('input', (e) => {
     if (!ed) return;
     if (e.target.matches('[data-tsv-code]')) {
-      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
       if (ed.tsv?.err) { ed.tsv.err = ''; e.target.closest('.tsv').querySelector('.tsv-err').textContent = ''; }
+      if (ed.tsv?.auto) return;                 // le mot de passe RoNote : validé par Entrée ou le bouton
+      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
       if (e.target.value.length === 6) submitCode();
       return;
     }
@@ -461,10 +470,15 @@ function settle(res) {
     return;
   }
   if (res?.twoStep?.key) {
-    ed.tsv = { key: res.twoStep.key, media: res.twoStep.media, busy: false, err: '', sent: false };
-    ed.msg = null;
-    renderTsv();
-    paint({ shelf: false });
+    // Le mode (code ou mot de passe RoNote) est connu avant d'ouvrir le panneau : il ne change pas sous les doigts.
+    autoCodeReady(res.twoStep).catch(() => false).then((on) => {
+      if (ed?.card !== card) return;
+      const failed = !!res.twoStep.autoFailed;
+      ed.tsv = { ...res.twoStep, busy: false, err: failed ? t('Le code automatique a été refusé par Roblox : vérifie que l’heure de ton PC est réglée sur automatique. Tape le code à la place.') : '', sent: false, canAuto: on, auto: on && !failed };
+      ed.msg = null;
+      renderTsv();
+      paint({ shelf: false });
+    });
     return;
   }
   ed.tsv = null; renderTsv();
@@ -482,6 +496,7 @@ function settle(res) {
 /* ------------------- vérification en deux étapes (2SV) ------------------- */
 
 const TSV_TEXT = {
+  auto: () => t('Code automatique : tape ton mot de passe RoNote, RoNote calcule le code.'),
   authenticator: () => t("Entre le code à 6 chiffres de ton application d'authentification."),
   email: () => t('Roblox vient de t’envoyer un code par e-mail.'),
   sms: () => t('Roblox vient de t’envoyer un code par SMS.')
@@ -497,14 +512,14 @@ function renderTsv() {
   const typed = box.querySelector('[data-tsv-code]')?.value || '';
   box.innerHTML = `
     <div class="tsv-head">${ic('lock')}<div><b>${t('Vérification en deux étapes')}</b>
-      <span>${escapeHtml((TSV_TEXT[v.media] || TSV_TEXT.authenticator)())}</span></div></div>
+      <span>${escapeHtml(((v.auto ? TSV_TEXT.auto : TSV_TEXT[v.media]) || TSV_TEXT.authenticator)())}</span></div></div>
     <div class="tsv-row">
-      <input class="tsv-code" data-tsv-code type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
-        placeholder="000000" aria-label="${escapeHtml(t('Code de vérification'))}" value="${escapeHtml(v.busy ? typed : '')}" ${v.busy ? 'disabled' : ''}>
+      ${tsvInput(v.auto, `data-tsv-code value="${escapeHtml(v.busy && !v.auto ? typed : '')}" ${v.busy ? 'disabled' : ''}`)}
       <button class="tsv-ok" data-tsv-ok ${v.busy ? 'disabled' : ''}>${v.busy ? t('Vérification…') : t('Valider')}</button>
     </div>
     <div class="tsv-foot">
       <span class="tsv-err" role="alert">${escapeHtml(v.err || '')}</span>
+      ${v.canAuto ? `<button class="tsv-link" data-tsv-swap ${v.busy ? 'disabled' : ''}>${v.auto ? t('Taper le code à la place') : t('Utiliser mon mot de passe RoNote')}</button>` : ''}
       ${v.media === 'email' || v.media === 'sms' ? `<button class="tsv-link" data-tsv-resend ${v.busy ? 'disabled' : ''}>${v.sent ? t('Code renvoyé') : t('Renvoyer le code')}</button>` : ''}
       <button class="tsv-link" data-tsv-cancel ${v.busy ? 'disabled' : ''}>${t('Annuler')}</button>
     </div>`;
@@ -515,15 +530,20 @@ async function submitCode() {
   const v = ed?.tsv;
   const input = ed?.wrap.querySelector('[data-tsv-code]');
   if (!v || v.busy || !input) return;
-  const code = input.value.replace(/\D/g, '');
-  if (code.length < 6) { v.err = t('Le code fait 6 chiffres.'); renderTsv(); return; }
+  const typed = input.value;
   v.busy = true; v.err = '';
-  renderTsv();
+  renderTsv();                                  // le mot de passe quitte la page : le panneau redessiné ne le garde pas
+  const got = await tsvCode(v.auto, v.userId, typed);
+  if (ed?.tsv !== v) return;
+  if (got.err) { v.busy = false; v.err = got.err; renderTsv(); return; }
   const card = ed.card;
-  const res = await send({ type: 'ronote:2sv', key: v.key, code }).catch((e) => ({ error: String(e?.message || e) }));
+  const res = await send({ type: 'ronote:2sv', key: v.key, code: got.code }).catch((e) => ({ error: String(e?.message || e) }));
   if (!ed || ed.card !== card || ed.tsv !== v) return;
   v.busy = false;
-  if (res?.badCode) { v.err = t('Code incorrect, réessaie.'); renderTsv(); return; }
+  if (res?.badCode) {
+    v.err = v.auto ? t("Roblox refuse le code : vérifie que l'heure de ton PC est juste, ou que la clé enregistrée est la bonne. Tape le code à la place.") : t('Code incorrect, réessaie.');
+    renderTsv(); return;
+  }
   if (res?.error === 'expired') {
     ed.tsv = null; renderTsv();
     ed.msg = { err: true, text: isNew() ? t('La vérification a expiré : renvoie le trade.') : t('La vérification a expiré : renvoie la contre-offre.') };

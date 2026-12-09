@@ -39,10 +39,14 @@ stockage synchronisé de ton navigateur (`storage.sync`), que l'éditeur du navi
 compte. Ce qui est copié : tes réglages (dont ta Watchlist : ids, noms et prix cibles des items), les joueurs suivis, ignorés ou mis
 de côté (id et pseudo Roblox, sans avatar), et pendant 3 heures les ids des
 notifications de trade montrées ou fermées (`ronote:<type>:<idDuTrade>`), pour qu'un
-trade ne sonne pas deux fois. Jamais copiés : le contenu de tes trades, le
+trade ne sonne pas deux fois. S'y ajoutent la date de chaque changement (pour garder le plus
+récent) et un identifiant tiré au hasard par appareil (rien qui te désigne). Jamais copiés : le contenu de tes trades, le
 portefeuille, le journal, la session Roblox, les images et sons importés, et ton choix
 Neuronal (chaque appareil le demande). Aucun serveur de RoNote ni de Neuronal n'est
 utilisé. Couper l'option arrête les copies.
+
+Le **code 2FA automatique** a sa propre case, « Sur tous mes PC » (voir plus bas) :
+cochée, sa clé, chiffrée, passe aussi par ce stockage synchronisé.
 
 Pour tout effacer : désinstalle l'extension, ou utilise **Réinitialiser** dans les
 réglages. Il n'y a aucune copie ailleurs à supprimer.
@@ -177,6 +181,28 @@ tu navigues dessus.
 RoNote **ne lit pas ton mot de passe, ne le stocke pas et ne le transmet pas**. Elle
 ne copie pas non plus ton cookie de session : celui-ci reste géré par le navigateur,
 qui l'attache lui-même aux requêtes vers Roblox.
+
+**Code 2FA automatique (désactivé tant que tu ne l'actives pas).** Si tu enregistres dans
+les réglages la clé secrète de ton application d'authentification, RoNote la chiffre
+(AES-GCM 256, clé tirée de ton mot de passe RoNote par PBKDF2-SHA256, 600 000 tours) et
+la garde pour ce compte Roblox : avec « Sur tous mes PC » (coché d'office), dans le
+stockage synchronisé du navigateur, que Google, Microsoft ou Mozilla portent à tes
+autres ordinateurs connectés au même compte, toujours chiffrée ; sinon dans le stockage
+local de ce PC seulement. Quand Roblox
+demande le code, RoNote la déchiffre avec le mot de passe que tu tapes, calcule le code
+à 6 chiffres et l'envoie à Roblox, comme si tu l'avais tapé. Hors de cette copie
+synchronisée et chiffrée, la clé n'est jamais envoyée, ni à Roblox ni à Neuronal ni ailleurs, ni incluse dans l'export des réglages ;
+ton mot de passe RoNote n'est gardé nulle part. *Sur mon téléphone* (et l'activation) l'affiche à l'écran
+en QR code et en texte, pour l'ajouter à ton application d'authentification : le QR est dessiné par RoNote,
+sur ton PC, rien n'est envoyé, et il disparaît au bout de 90 secondes ou dès que tu quittes la page. *Remplir le code tout seul* (sur ce PC, allumé d'office, « jusqu'à la fermeture du
+navigateur » ; aussi 8 h ou 1 h, ou éteint) : une fois ton mot de passe tapé, la clé déchiffrée reste dans la mémoire de session
+du navigateur (`storage.session` : jamais écrite sur le disque, effacée à la fermeture du navigateur ou par
+*Verrouiller*), lisible par l'extension seule, pas par les pages web. Pendant ce temps, RoNote remplit le code tout
+seul : dans RoNote, et dans la fenêtre de vérification de Roblox sur roblox.com, où la page ne reçoit que le code à
+6 chiffres du moment, jamais la clé, et seulement si la première méthode de ton compte est l'application
+d'authentification. *Retirer* l'efface, sur tous tes PC. À savoir : la clé
+et ta session Roblox sont alors sur le même ordinateur, protégées par ce seul mot de
+passe ; choisis-en un solide, qui ne sert nulle part ailleurs.
 
 ## La seule action qui modifie ton compte
 

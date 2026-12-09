@@ -88,6 +88,9 @@ try {
   await import('../src/common/state.js');
   await import('../src/common/filters.js');
   await import('../src/common/tones.js');
+  await import('../src/common/totp.js');
+  await import('../src/common/qr.js');
+  await import('../src/common/pwfield.js');
   await import('../src/background/notifier.js');
   await import('../src/background/cards.js');
   // Charges pour leur seule syntaxe : une apostrophe mal echappee dans l'un
@@ -323,7 +326,7 @@ try {
   const merged = sync.mergeIncoming({ ...base, syncDevices: true, neuronalShare: false }, { ...part, lang: 'en', neuronalShare: true });
   check("synchro : reglage recu adopte, consentement d'ici garde", [merged.lang, merged.neuronalShare], ['en', false]);
   check("synchro : vignette d'ici remise", merged.favUsers[0].thumb, 'https://t.rbxcdn.com/x');
-  check('synchro : morceaux sous 8 Ko', sync.toChunks('x'.repeat(15000)).map(c => c.length), [7000, 7000, 1000]);
+  check('synchro : même valeur, clés dans un autre ordre', sync.stable({ b: 1, a: [2, { d: 1, c: 0 }] }), sync.stable({ a: [2, { c: 0, d: 1 }], b: 1 }));
 
   group('Watchlist');
   const wl = await import('../src/background/watchlist.js');
@@ -339,6 +342,10 @@ try {
   check('messages : non lu, venu de l’autre', msg.unreadMessages(convs, {}, 1).map(h => [h.convId, h.name, h.unread]), [['c1', 'Bob (@bob)', 2]]);
   check('messages : déjà notifié, pas deux fois', msg.unreadMessages(convs, msg.lastIds(convs), 1).length, 0);
   check('messages : nouveau message, nouvelle alerte', msg.unreadMessages([conv('c1', 'm9', 7, 3)], msg.lastIds(convs), 1).length, 1);
+  check('messages : sortie de la liste puis revenue, pas de 2e alerte', msg.unreadMessages(convs, msg.lastIds([conv('c9', 'm8', 7, 1)], msg.lastIds(convs)), 1).length, 0);
+  const old = conv('c4', 'm4', 7, 1); old.preview_message.created_at = new Date(Date.now() - 90 * 864e5).toISOString();
+  check('messages : écrit avant que RoNote surveille, pas d’alerte', msg.unreadMessages([old], {}, 1, Date.now() - 864e5).length, 0);
+  check('messages : reçu PC éteint, alerte au rallumage', msg.unreadMessages([old], {}, 1, Date.now() - 100 * 864e5).length, 1);
   const wlPopup = await import('../src/popup/watchlist.js');
   check('watchlist : états sous / proche / loin', [{ bp: 90, target: 100 }, { bp: 105, target: 100 }, { bp: 200, target: 100 }].map(wlPopup.stateOf), ['hit', 'near', '']);
   check('watchlist : moins cher encore, nouvelle alerte', wl.hitsOf(wlist, { a5: 800 }, { a5: { hitAt: Date.now(), hitBp: 900 } }).length, 1);
@@ -878,7 +885,16 @@ try {
     await import('../src/popup/lock.js');
     await import('../src/options/premium.js');
     await import('../src/popup/overlay.js');
-    await import('../src/popup/share.js');
+    await import('../src/flex/cards.js');
+    const av = await import('../src/flex/avatar.js'), a3 = await import('../src/flex/avatar3d.js');
+    const sq = document.createElement('canvas'); Object.assign(sq, { width: 108, height: 108 });
+    check('studio avatar : miniature carrée, rien de prêt sans planter', [av.size(), typeof a3.cameraFor, av.draw(sq, 0).glass.length], [{ W: 1080, H: 1080 }, 'function', 0]);
+    const fw = await import('../src/flex/wallet.js');
+    const day = 864e5, t0 = Date.UTC(2026, 8, 24);
+    const pf = Array.from({ length: 60 }, (_, i) => ({ at: t0 - (59 - i) * day, v: 1000 + i * 10, r: 900, n: 5 }));
+    check('flex : 1m part du même jour du mois précédent', new Date(fw.rangeStart(pf, '1m')).toISOString().slice(0, 10), '2026-08-24');
+    const wc = fw.walletFlexData(pf, { portfolioRank: 42 }, { range: '1w', series: ['v'] }, false);
+    check('flex : la carte suit la période (gain sur 7 jours)', [wc.change.d, wc.tiles.map(x => x[1])], [70, [900, 42, 5]]);
     const counter = await import('../src/popup/counter.js');
     check('contre-offre : rien d\'ouvert au chargement', counter.counterOpen(), false);
     const proof = await import('../src/background/proof.js');
@@ -925,10 +941,12 @@ try {
 
   // --- GIF : ce que l'encodeur écrit, le navigateur le relit.
   {
-    const { GifEncoder } = await import('../src/popup/gif.js');
+    const { GifEncoder } = await import('../src/flex/gif.js');
     const c = Object.assign(document.createElement('canvas'), { width: 40, height: 30 });
     const g = c.getContext('2d', { willReadFrequently: true });
+    // La 4e image ne change que la moitié gauche : la droite doit rester celle de la 3e (pixels transparents).
     const frames = ['#ff0000', '#00c000', '#2050ff'].map(col => { g.fillStyle = col; g.fillRect(0, 0, 40, 30); return g.getImageData(0, 0, 40, 30); });
+    g.fillStyle = '#ffd000'; g.fillRect(0, 0, 20, 30); frames.push(g.getImageData(0, 0, 40, 30));
     const enc = new GifEncoder(40, 30);
     enc.palette(frames);
     for (const f of frames) await enc.add(f, 120);
@@ -947,18 +965,22 @@ try {
     if ('ImageDecoder' in globalThis) {
       const dec = new ImageDecoder({ data: bytes, type: 'image/gif' });
       await dec.tracks.ready;
-      check('gif : trois images', dec.tracks.selectedTrack.frameCount, 3);
+      check('gif : quatre images', dec.tracks.selectedTrack.frameCount, 4);
+      const { image } = await dec.decode({ frameIndex: 3 });
+      g.clearRect(0, 0, 40, 30); g.drawImage(image, 0, 0); image.close();
+      const at = (x) => [...g.getImageData(x, 15, 1, 1).data].slice(0, 3).map(v => Math.round(v / 32));
+      check('gif : seul ce qui change est réécrit', [at(5), at(35)], [[8, 7, 0], [1, 3, 8]]);
     }
   }
 
-  // --- Fonds animés : t = 1 redonne t = 0, sinon le GIF sauterait à chaque tour.
+  // --- Fonds animés : t = 1 redonne t = 0, sinon la vidéo ou le GIF sauterait à chaque tour.
   {
-    const fb = await import('../src/popup/flexbg.js');
+    const fb = await import('../src/flex/backgrounds.js');
     const fg = Object.assign(document.createElement('canvas'), { width: 60, height: 75 });
     const a = Object.assign(document.createElement('canvas'), { width: 60, height: 75 });
     const b = Object.assign(document.createElement('canvas'), { width: 60, height: 75 });
     const same = [];
-    for (const def of fb.BACKGROUNDS.filter(x => x.animated)) {
+    for (const def of fb.GALLERY.filter(x => x.paint && x.period)) {
       const bg = await fb.loadBackground({ id: def.id });
       fb.compose(a, fg, bg, 0); fb.compose(b, fg, bg, 1);
       const da = a.getContext('2d').getImageData(0, 0, 60, 75).data, db = b.getContext('2d').getImageData(0, 0, 60, 75).data;

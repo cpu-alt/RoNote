@@ -25,7 +25,7 @@ settings.lang = q.get('lang') || 'fr';
 settings.ignoredUsers = [{ id: 261, name: 'Shedletsky' }, { id: 1, name: 'Roblox' }];
 
 const state = {
-  userName: 'DemoTrader', lastOkAt: Date.now() - 12000, inboundCount: 3,
+  userName: 'DemoTrader', userLogin: 'DemoTrader', userId: 321000000, lastOkAt: Date.now() - 12000, inboundCount: 3,
   tracked: { 3210000000000004: {} }, valueCount: 2688, valueTs: Date.now() - 42 * 60000
 };
 
@@ -81,8 +81,17 @@ const mock = {
       }
     }
   },
-  storage: { local: { get: async () => ({}), set: async () => {} } }
+  // Deux stockages en mémoire (local, sync) : le code 2FA automatique y garde son coffre le temps de l'aperçu.
+  storage: { local: memArea(), sync: memArea(), session: memArea(), onChanged: { addListener() {} } }
 };
+function memArea() {
+  return {
+    mem: {},
+    async get(k) { if (k === null) return structuredClone(this.mem); return typeof k === 'string' ? (k in this.mem ? { [k]: structuredClone(this.mem[k]) } : {}) : {}; },
+    async set(o) { Object.assign(this.mem, structuredClone(o)); },
+    async remove(k) { for (const x of [k].flat()) delete this.mem[x]; }
+  };
+}
 window.__ronoteMock = mock;
 
 const base = new URL('../../src/options/', location.href).href;

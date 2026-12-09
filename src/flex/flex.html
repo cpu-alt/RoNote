@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Studio Flex · RoNote</title>
+  <link rel="icon" href="../icons/icon32.png">
+  <link rel="stylesheet" href="flex.css">
+</head>
+<body class="loading">
+  <!-- L'ambiance : le fond choisi, en très grand et très flou, derrière toute la page. -->
+  <canvas class="ambient" id="ambient" width="64" height="40" aria-hidden="true"></canvas>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="bar">
+    <div class="brand"><img src="../icons/icon48.png" alt="" width="30" height="30"><b>Studio Flex</b></div>
+    <div class="keys" aria-hidden="true"><span><kbd>Ctrl</kbd><kbd>S</kbd> Télécharger</span><span><kbd>Ctrl</kbd><kbd>C</kbd> Copier</span><span><kbd>Échap</kbd> Fermer</span></div>
+    <button class="icon-btn" id="close" type="button" title="Fermer" aria-label="Fermer"><i data-ic="x"></i></button>
+  </header>
+
+  <main class="studio">
+    <section class="stage" id="stage" aria-label="Aperçu">
+      <div class="tilt" id="tilt">
+        <canvas class="card" id="card" role="img" aria-label="Aperçu de la carte"></canvas>
+        <div class="shine" aria-hidden="true"></div>
+      </div>
+      <nav class="month view" id="av-view" hidden>
+        <div class="seg" data-for="roblox" role="group" aria-label="Aperçu"><button type="button" data-v="3d">Aperçu 3D</button><button type="button" data-v="roblox">Rendu Roblox</button></div>
+        <div class="seg" data-for="scene" role="group" aria-label="Outil"><button type="button" data-v="move"><i data-ic="scale"></i><span>Déplacer</span></button><button type="button" data-v="orbit"><i data-ic="refresh"></i><span>Tourner en 3D</span></button></div>
+      </nav>
+      <nav class="month" id="month" hidden>
+        <button class="icon-btn" type="button" data-step="1" title="Mois précédent" aria-label="Mois précédent"><i data-ic="chevron"></i></button>
+        <b id="month-label"></b>
+        <button class="icon-btn next" type="button" data-step="-1" title="Mois suivant" aria-label="Mois suivant"><i data-ic="chevron"></i></button>
+      </nav>
+      <p class="note" id="note"></p>
+      <div class="empty" id="empty" hidden>
+        <i data-ic="sparkle"></i>
+        <b>Ce Flex n'est plus disponible.</b>
+        <span>Rouvre-le depuis RoNote : le popup (Portefeuille ou Journal) ou un trade terminé sur roblox.com.</span>
+      </div>
+    </section>
+
+    <aside class="panel" id="panel">
+      <!-- Studio Avatar : deux onglets, ce que Roblox affiche / la mise en scène à exporter. -->
+      <nav class="tabs seg" id="av-tabs" role="tablist" hidden>
+        <button type="button" data-v="scene"><i data-ic="palette"></i><span>Studio photo</span></button>
+        <button type="button" data-v="roblox"><i data-ic="user"></i><span>Miniature Roblox</span></button>
+      </nav>
+      <div id="av-roblox" data-tab="roblox" hidden></div>
+      <div id="av-top" data-tab="scene" hidden></div>
+      <section class="grp" data-tab="scene" style="--i:0">
+        <h3><i data-ic="palette"></i><span>Fond</span></h3>
+        <div class="gallery" id="gallery" role="listbox" aria-label="Fond"></div>
+        <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" hidden>
+      </section>
+
+      <section class="grp" data-tab="scene" style="--i:1">
+        <h3><i data-ic="moon"></i><span>Ambiance</span></h3>
+        <div class="seg" id="frame" role="group" aria-label="Format" hidden>
+          <button type="button" data-v="card">Carte</button><button type="button" data-v="tiktok">TikTok · 9:16</button>
+        </div>
+        <label class="sw" id="sw-name" hidden><span>Afficher mon pseudo</span><input type="checkbox" id="show-name"></label>
+        <label class="range"><span>Assombrir</span><input type="range" id="dim" min="0" max="85"><output id="dim-out"></output></label>
+        <label class="range"><span>Flou</span><input type="range" id="blur" min="0" max="20"><output id="blur-out"></output></label>
+      </section>
+
+      <section class="grp" id="opts-trade" style="--i:2" hidden>
+        <h3><i data-ic="swap"></i><span>Carte</span></h3>
+        <div class="seg" id="format" role="group" aria-label="Format">
+          <button type="button" data-v="card">Complète</button><button type="button" data-v="compact">Compacte</button>
+        </div>
+        <div class="seg" id="metric" role="group" aria-label="Résultat mis en avant">
+          <button type="button" data-v="value">Value</button><button type="button" data-v="rap">RAP</button>
+        </div>
+        <label class="sw"><span>Montant de chaque objet</span><input type="checkbox" data-show="itemValues"></label>
+        <label class="sw"><span>Serials</span><input type="checkbox" data-show="serials"></label>
+        <label class="sw" id="sw-compare"><span>Comparateur RAP / Value</span><input type="checkbox" data-show="compare"></label>
+        <label class="sw"><span>Robux</span><input type="checkbox" data-show="robux"></label>
+        <label class="sw"><span>Date</span><input type="checkbox" data-show="date"></label>
+        <input class="txt" id="caption" type="text" maxlength="60" placeholder="Mon trade, en un regard" aria-label="Légende">
+      </section>
+
+      <section class="grp" id="opts-wallet" style="--i:2" hidden>
+        <h3><i data-ic="eye-off"></i><span>Carte</span></h3>
+        <div class="seg" id="range" role="group" aria-label="Période"></div>
+        <label class="sw big"><span><b>Carte anonyme</b><small>Aucun montant : tes variations en % et ta courbe.</small></span><input type="checkbox" id="anon"></label>
+      </section>
+
+      <div id="av-scene" data-tab="scene" hidden></div>
+
+      <footer class="export" data-tab="roblox" id="av-foot" style="--i:3" hidden>
+        <button class="primary" id="av-save" type="button"><i data-ic="upload"></i><span>Enregistrer sur Roblox</span></button>
+        <button class="ghost" id="av-reset" type="button"><i data-ic="undo"></i><span>Réinitialiser</span></button>
+        <p class="hint" id="av-status" role="status">Ce que Roblox affiche partout : profil, amis, jeux.</p>
+      </footer>
+
+      <footer class="export" data-tab="scene" style="--i:3">
+        <div class="seg" id="out" role="group" aria-label="Exporter en">
+          <button type="button" data-v="image"><i data-ic="download"></i><span>Image</span></button>
+          <button type="button" data-v="video"><i data-ic="play"></i><span>Vidéo</span></button>
+          <button type="button" data-v="gif"><i data-ic="sparkle"></i><span>GIF</span></button>
+        </div>
+        <div class="sound shut" id="sound" inert><div class="sound-in">
+          <span class="sound-h"><i data-ic="volume"></i><span>Son</span></span>
+          <div class="chips" id="sounds" role="group" aria-label="Son"></div>
+          <!-- La timeline : la forme d'onde du morceau, la fenêtre de 20 s se glisse dessus. Le volume en barre verticale à côté. -->
+          <div class="sound-opts" id="sound-opts" hidden>
+            <div class="tl" id="tl" role="slider" tabindex="0" aria-label="Début de la musique" aria-valuemin="0">
+              <canvas id="tl-wave"></canvas>
+              <div class="tl-win" id="tl-win"><i class="tl-head" id="tl-head"></i></div>
+            </div>
+            <div class="vol" id="vol" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100"><i class="vol-fill" id="vol-fill"></i></div>
+            <div class="tl-times"><b id="tl-at"></b><span id="tl-len"></span></div>
+            <span class="vol-val" id="vol-val"></span>
+          </div>
+          <input type="file" id="sound-file" accept="audio/*,video/mp4,video/webm" hidden>
+        </div></div>
+        <button class="primary" id="save" type="button"><span class="fill" aria-hidden="true"></span><i data-ic="download"></i><span id="save-label">Télécharger</span></button>
+        <button class="ghost" id="copy" type="button"><i data-ic="copy"></i><span>Copier l'image</span></button>
+        <p class="hint" id="hint"></p>
+      </footer>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="flex.js"></script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+- [ ] Opération flip : en pause, MYd a une idée liée à ce que veut le client, à élaborer ensemble (08/12)

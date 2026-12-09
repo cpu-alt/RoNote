@@ -993,7 +993,7 @@ tools/
   serve.py                 serveur statique pour les deux pages ci-dessous
   selftest.html/.js        98 tests, dans un vrai navigateur
   preview/                 les vraies pages, branchées sur un faux service worker :
-                           popup, options, item-page, trade-delta, trade-flex,
+                           popup, options, item-page, trade-delta, flex (Studio),
                            et les pages de capture pour le store (_shot*, _promo)
   fixtures/                vraies réponses d'API (catalogues, inventaire réel)
   *.mjs                    équivalents Node historiques
@@ -1315,20 +1315,57 @@ Non vérifié pour de vrai : un envoi réel (aucun trade envoyé pendant le rele
 et si Roblox refuse déjà une écriture sans `x-bound-auth-token`.
 
 
-## Synchro entre appareils (`common/sync.js`)
+## Synchro entre appareils (`common/sync.js`, refaite le 8 déc.)
 
 - Option `syncDevices`, **locale** à chaque appareil (comme le consentement Neuronal, voir `LOCAL_ONLY`) et
   désactivée d'office. Passe par `storage.sync` du navigateur : aucun serveur à nous.
-- Réglages : JSON en morceaux `cfg0..cfgN` de 7 000 caractères (8 Ko par clé), méta `cfgMeta {n, at, dev}`. Le
-  dernier qui écrit gagne (`settingsSyncAt` local). Les écritures sont groupées (1,5 s) pour le quota de 120/min,
-  et rien n'est envoyé si le contenu est déjà celui du nuage. Les vignettes des listes de joueurs ne voyagent pas.
-- **Un appareil qui n'a jamais lu le nuage n'y écrit pas** (`syncJoined`) : sinon un PC tout juste installé (qui
-  touche `neuronalAsked` au premier lancement) écraserait la config des autres avec les défauts. Couper l'option
-  efface `syncJoined` : à la réactivation, le nuage gagne à nouveau.
-- Notifications : `notifSync { id: {at, dev, done?, by?} }`, 80 ids sur 3 h. `emit()` saute les trades déjà
-  notifiés par un autre appareil ; un clic ou une fermeture à la main pose `done`, et les autres appareils
-  effacent la notification (`storage.onChanged`). Deux PC qui vérifient à la même seconde peuvent encore sonner
-  tous les deux : accepté, l'écart est de quelques secondes au plus.
+- **Pourquoi refaite.** L'ancienne mettait tous les réglages en un bloc (`cfg0..cfgN` + `cfgMeta`), « le dernier
+  qui écrit gagne ». Trois défauts réels : (1) un PC resté éteint qui changeait un seul réglage renvoyait son vieux
+  bloc entier et défaisait tout ce qui avait changé ailleurs ; (2) le navigateur synchronise clé par clé, donc
+  `cfgMeta` pouvait arriver avant les morceaux : l'autre PC adoptait l'ancien bloc, notait la nouvelle date, et
+  ignorait ensuite les bons morceaux ; (3) l'envoi attendait 1,5 s dans un `setTimeout` : un service worker
+  endormi avant perdait le changement pour de bon.
+- **Une clé par réglage** : `cfg:<nom>` = `{ v, at }`, ou `{ z, at }` (compressée en deflate-raw au-delà de
+  8 000 octets, comptés en UTF-8 comme le navigateur), ou `{ zp, h, at }` + `cfg:<nom>#0..11` (compressée et
+  découpée ; `h` est l'empreinte FNV du tout : tant que les morceaux arrivés ne sont pas ceux du même envoi, le
+  réglage est laissé en attente, ni adopté ni renvoyé). Si le lot est refusé (quota), chaque réglage est renvoyé
+  seul : un réglage trop gros ne bloque jamais les autres. Une clé arrive entière ou pas du tout ; deux PC qui
+  changent deux réglages différents gardent les deux. Pour un même réglage, `at` le plus grand gagne ; à égalité
+  (rarissime), la plus grande valeur, pour que les deux PC décident pareil.
+- **Horloge hybride** : un changement fait ici est daté `max(maintenant, plus grande date vue + 1)` (`cfgClock`).
+  Un PC dont l'horloge retarde passe quand même devant un changement qu'il a déjà reçu.
+- **Les dates** (`cfgStamps`) sont écrites dans la même `storage.local.set` que les réglages (`writeSettings`,
+  `state.js`) : sinon un réglage changé sans date passerait pour plus vieux que celui d'un autre PC et serait
+  défait. Seule la part qui voyage compte : une vignette rafraîchie ne date pas la liste de joueurs.
+- **Les listes** (favoris, ignorés, plus tard, Watchlist : `LISTS`) se fusionnent élément par élément, à trois :
+  ici, la synchro, et `cfgBase`, la dernière version lue identique des deux côtés. Un ajout d'un côté et un ajout
+  de l'autre restent, un retrait se propage. `cfgBase` n'avance PAS à l'envoi : la synchro du navigateur garde la
+  dernière écriture, et si un autre PC écrit au même instant, notre ajout doit encore passer pour « à nous » au
+  tour suivant. Le prix : un retrait peut revenir une fois dans ce cas, jamais un ajout ne se perd.
+- **Un verrou** (`settingsLock`) : `saveSettings`, `replaceSettings` et `syncNow` passent un par un ; un réglage
+  changé pendant une synchro n'est jamais écrasé par elle. `saveSettings(cur => patch)` lit sous le verrou : les
+  ajouts et retraits du service worker (ignorer, favori, Watchlist, « plus tard ») partent de la liste à jour.
+- **Rien ne se perd** : `cfgDirty` dit qu'il reste à envoyer. Écrit avant l'envoi, effacé après ; le réveil
+  suivant (alarme du sondage, démarrage) renvoie. Un refus de la synchro (quota) laisse `cfgDirty` vrai.
+- **Rejoindre** (`syncJoined` absent : première fois, ou option recoupée puis remise) : ce que la synchro a gagne,
+  sans regarder les dates d'ici, sauf les listes, qui s'additionnent ; les réglages qu'elle n'a pas partent d'ici.
+  Toute écriture qui coupe `syncDevices` (l'option, une remise à zéro, un import) efface `syncJoined` : sinon des
+  réglages remis à zéro, datés de maintenant, écraseraient ceux des autres PC à la réactivation.
+- **Réception** : `storage.onChanged` (zone `sync`, clés `cfg:`) attend 300 ms de calme, les clés d'un même envoi
+  arrivant l'une après l'autre, puis `syncNow` adopte et applique (langue, alarme, panneau, badge).
+- **Ancien format** : lu une fois s'il n'y a encore aucune clé `cfg:`, converti en entier, puis effacé (avec
+  `notifSync`). Un PC encore en 2.19.12 ou avant ne voit plus les changements des autres tant qu'il n'est pas à
+  jour (le store met à jour en un jour au plus).
+- **Notifications** : chaque appareil écrit sa clé `notif:<appareil>` `{ id: { at, done? } }`, 60 ids sur 3 h ;
+  plus de table commune que deux PC réécrivaient en même temps. `emit()` saute les trades déjà notifiés par un autre
+  appareil ; un clic ou une fermeture à la main pose `done`, et les autres effacent la notification. La clé d'un PC
+  muet depuis 3 h est retirée par le suivant qui écrit. Les écritures de sa clé passent une par une (deux fermetures
+  au même instant ne s'effacent pas). Deux PC qui vérifient à la même seconde peuvent encore sonner
+  tous les deux : accepté, rien ne peut l'éviter sans serveur.
+- **Limite acceptée** : un même réglage simple (la langue, un délai) changé sur deux PC avant que l'un ait reçu
+  l'autre : le dernier changement gagne, c'est voulu.
+- `tools/test-sync.mjs` rejoue tout avec deux PC simulés (38 cas, dont deux envois au même instant, une liste
+  non latine de 500 joueurs, des morceaux arrivés dans le désordre, l'ancien format).
 
 ## L'aiguilleur des scripts de contenu (`RoNoteRoute`, `content/tradedom.js`)
 
@@ -1362,7 +1399,7 @@ d'au moins 3 %, sur 7 jours (`roliChanges` ; `routilityChanges` via `diffRu` pou
 la liste commence le jour où RoNote tourne, et RoUtility n'est suivi que si sa table est lue, c'est-à-dire
 si `valueSource` l'utilise ou si l'onglet est ouvert avec la permission routility.io accordée.
 
-## L'aperçu 3D des miniatures d'avatar (`content/avatar-3d.js`, 1er déc.)
+## L'aperçu 3D des miniatures d'avatar (`flex/avatar3d.js`, 1er déc.)
 
 `thumbnails.roblox.com/v1/users/avatar-3d` (avec la session) rend un JSON sur le CDN : `camera` (position,
 fov), `aabb`, et les empreintes d'un `.obj`, d'un `.mtl` et des textures. Une empreinte devient une adresse
@@ -1374,6 +1411,60 @@ est celui enregistré). `cameraFor` en déduit la caméra neutre (angle, éléva
 applique les curseurs : avec les valeurs enregistrées, on retombe exactement sur la caméra de Roblox
 (`tools/test-avatar3d.mjs`). La tête est une approximation (centre à ~4,5 studs des pieds). La pose de
 l'emote n'est pas dans le modèle : seul le « Rendu Roblox » la montre.
+
+**Studio Avatar (7 déc.).** La fenêtre de réglage injectée dans roblox.com/my/avatar (shadow DOM, ~250 lignes)
+est partie : le bouton ouvre le Studio Flex en mode `avatar` (`flex/avatar.js`). Les appels Roblox passent par le
+service worker (`ronote:avatar` : `load`, `thumb`, `meta3d`, `save`, `reset`), qui **borne** les réglages avant de
+les écrire (FOV 15–45, rotation ±60, distance 1–2 corps / 0,5–2 tête). Le JSON 3D est lu avec la session par le
+service worker ; ses fichiers (`.obj`, textures) et le rendu PNG se lisent directement sur le CDN, qui répond
+`Access-Control-Allow-Origin: *`. `cameraFor` reçoit toujours la caméra enregistrée **au moment où le JSON a été
+lu** (`metaSaved`) : après un enregistrement, le modèle n'est pas relu et l'aperçu reste juste.
+
+La carte avatar n'est pas une image figée : `S.motion.frame(canvas, t)` la redessine à la taille demandée
+(`fgAt` dans `flex.js`, quelques toiles gardées par largeur). L'aperçu la dessine à sa taille d'écran, l'export en
+pleine définition. Un fond fixe avec un avatar qui tourne (360°, modèle 3D) ou flotte suffit à rendre la vidéo et
+le GIF possibles (`anim()`, `periodOf()` : la période du fond animé, sinon 6 s). Les réglages de mise en scène
+sont dans `storage.local.avatarStudio` et ne partent nulle part.
+
+**Studio photo.** C'est l'onglet principal : un studio à soi, rien n'y part chez Roblox. Sa caméra 3D est
+libre (`photoCam` : rotation, élévation, objectif) ; `cameraFor` accepte pour cela une élévation `pitch` en
+degrés (sans, il garde celle de la miniature Roblox). L'éclairage est posé en 2D sur la silhouette (`lit` : la
+couleur de la lumière côté source, une ombre douce à l'opposé, en `source-atop`) : il marche pareil sur le
+modèle 3D et sur le rendu Roblox. Les images importées sont réduites à 1024 px, gardées en WebP dans
+`storage.local.avatarLayers` (`unlimitedStorage`), et dessinées devant ou derrière l'avatar ; un geste sur la
+carte attrape celle sous le curseur, sinon l'avatar (`grab`, `pickAt`). Filtre, vignettage et grain portent sur
+l'image entière, fond compris : `flex.js` assemble toutes les images (aperçu, PNG, vidéo, GIF) par `render()`,
+qui appelle `S.motion.post` après `compose`. Le format Profil arrondit l'aperçu en CSS ; l'export reste carré
+(Discord et Roblox coupent eux-mêmes en rond).
+
+**La pose d'une emote, « prêtée ».** Le modèle 3D de Roblox est figé (pas de squelette ni d'animation) et
+aucune API ne dessine une pose sans l'enregistrer : `borrowPose` (service worker) enregistre l'emote sur la
+miniature, attend le nouveau rendu (30 s au plus), puis remet **exactement** les réglages d'avant (ou ceux de
+Roblox par défaut), avec une seconde tentative. Tout se passe dans le service worker : fermer le Studio en
+cours de route n'empêche pas la remise ; si elle échoue quand même, le Studio le dit. La pose est gardée en
+WebP dans `storage.local.avatarPoses` (16 au plus) : la reprendre ne réécrit rien chez Roblox. Une pose est une
+image, elle ne tourne pas en 3D.
+
+**Le cadrage Tête : un buste posé sur le bas.** Une image de tête coupe la silhouette sous les épaules (le bas
+de la silhouette mesurée touche le bas de l'image). Placée au centre, cette coupe tombait en plein cadre : `place()`
+la cale sur le bas de la carte (elle sort du rond de la photo de profil), et Hauteur n'a plus de course. Les rendus
+de Roblox sont rognés serrés (un chapeau coupé en haut ou sur un côté) : `softenCuts` efface ces bords-là en
+dégradé avant le contour lumineux, qui sinon soulignerait la coupe.
+
+**Le rendu de l'avatar est gardé (`avatarSprite`).** Éclairé, avec son contour lumineux (un `shadowBlur`, coûteux)
+et son reflet, il n'est refait que si sa clé change (caméra, taille, lumière, couleur…). Un fond animé, des
+étincelles ou un flottement le redessinent tel quel : seule la rotation à 360° refait la 3D à chaque image.
+
+Le placement part de la **silhouette mesurée** (`bounds` : les pixels opaques d'une réduction 96 × 96, une
+mesure par cadrage ou par rendu), pas de l'image carrée : les rendus Roblox et 3D ont des marges qui changent
+avec la caméra. `x` et `lift` (−100…100) parcourent la course qui laisse la silhouette dans le cadre, l'ombre se
+pose sur ses pieds. Un changement glisse en 320 ms (`glide`, `settling()` fait repeindre le Studio pendant ce
+temps) ; un glisser sur la carte est direct. Le format seul refait la carte ; le reste se repeint sur place, une
+fois par image au plus, sans le flash de changement de fond.
+
+`content/avatar-plus.js` ne garde que la carte « Porté ». L'ancre (le lien « Redessiner ») est cherchée au plus une
+fois par image (rAF), et plus du tout une fois l'encart en place : avant, chaque mutation du DOM relançait un
+`querySelectorAll` sur toute la page, et l'éditeur de Roblox en fait des centaines par seconde.
 
 ## Trade ads : redessiner sans tout recréer (`morph`, 2 déc.)
 
@@ -1398,6 +1489,83 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
 `roop.js` est un script de contenu classique (pas de module) : il expose `RoNoteRoop.create()`, que
 `chat.js` pose sur le panneau Chat. Les shadow roots sont fermés : pour le tester, utiliser
 `tools/preview/chat.html` (faux worker, vraies vignettes en `data:`).
+
+## Le compteur des trades envoyés (`noteSent`, 7 déc.)
+
+Roblox bloque l'envoi de trades vers 100 par 24 h glissantes (chiffre des joueurs : aucune source officielle,
+ni compteur sur le site ni en-tête dans l'API). RoNote compte donc lui-même, dans `state.sentAt[uid][tradeId] = ms`,
+sans aucune requête de plus : `afterSend` note chaque envoi qu'il voit (popup, page roblox.com, contre-offre, Mass
+send), et `stepOutbound` note les trades de la liste Outbound qu'il lit déjà (envois faits depuis un autre appareil,
+avec leur date `created`). Un id déjà noté garde sa première heure ; plus de 24 h, il est oublié à l'écriture
+suivante. Limite connue : un trade envoyé ailleurs et refusé avant le passage suivant n'est pas compté.
+**Les contre-offres ne comptent pas (8 déc., constaté par MYd : le compteur dépassait ce que Roblox bloquait).**
+Une contre-offre crée pourtant un trade qui apparaît dans Outbound : elle est mise à part dans `state.sentCounters`
+(`noteCounterSent`), que `noteSent` respecte. Elle est reconnue à trois endroits : l'éditeur du popup (`counterTrade`),
+la page Roblox (`hook.js` voit l'adresse `…/trades/{id}/counter`) et, pour une contre-offre faite sur le téléphone,
+le lien que `stepOutbound` fait déjà avec le trade reçu passé en « Countered » (`myCounters` → `links[id].counterTo`).
+Roblox ne publie rien sur sa limite : si un jour elle comptait les contre-offres, c'est `noteCounterSent` à retirer.
+La plus vieille heure + 24 h dit quand une place se libère. `SEND_LIMIT` est dans `common/state.js`.
+Deux affichages : une tuile en haut de l'accueil du popup (sous les autres tuiles, personne ne la voyait), et
+`content/send-quota.js`, une pastille au bout du titre « Trade with … » qui lit `state` dans `storage.local` et
+suit ses changements (aucun message au worker). Elle est dans un shadow DOM fermé : le `textContent` du titre,
+que `tradedom.js` relit pour trouver le partenaire, ne change pas. Sa limite (100) est recopiée de `SEND_LIMIT`.
+Sur la liste /trades, la même pastille, courte (« 58 / 100 »), se pose dans `div.trades-header > h1` (relevé le
+7 déc. sur la vraie page). Une bande de trois tuiles (envois, reçus en attente, portefeuille) a été essayée puis
+retirée le même jour : trop chargée, MYd préfère le seul compteur, dans le style des puces de Roblox.
+
+Optimisation mesurée le 7 déc. et laissée de côté : charger les modules d'onglets du popup ou le dictionnaire
+allemand à la demande ferait gagner ~8 ms et ~2 ms (Node, à froid). Le popup s'affiche déjà depuis
+`storage.local` sans attendre le service worker (`paintStored`) : rien de perceptible à gagner là.
+
+## Le Studio Flex (`src/flex/`, 7 déc.)
+
+Les trois Flex (Portefeuille et Bilan du mois depuis le popup, Trade Flex depuis un trade terminé sur roblox.com)
+passent par un seul **onglet de l'extension**, `flex/flex.html`, au lieu de deux fenêtres dessinées sur place.
+Raison : sur roblox.com, un script de contenu ne peut rien charger de l'extension (politique de sécurité de Roblox),
+donc ni fonds vidéo, ni police, ni export animé ; et le popup est trop petit pour un aperçu. Un onglet n'a aucune
+de ces limites.
+
+- **La commande** : `content/trade-flex.js` fige le trade (sans pseudo ni serial, vignettes recopiées en PNG) ;
+  le popup n'envoie que le type (portefeuille, bilan) et le mode anonyme. Le Studio calcule lui-même la carte du
+  portefeuille (`flex/wallet.js`, partagé avec le graphique du popup) depuis `portfolio` et `state`, et lit la
+  période dans localStorage `ronote:wallet`, commun aux pages de l'extension : l'événement `storage` fait suivre
+  le Studio quand on change la période dans le popup, et inversement ; `storage.onChanged` suit les nouveaux relevés.
+- **Fermer** : `tabs.getCurrent()` puis `tabs.remove` de cet onglet (et retour à l'onglet d'origine, `openerTabId`).
+  `window.close()` seul ne vise pas toujours le bon onglet.
+- **Ouverture** : réglages, commande, données et police lus en parallèle ; la galerie n'affiche que des vignettes
+  de 240 px (`assets/flex/thumbs/`, 24 Ko en tout), une vidéo ne se charge qu'au premier survol. L'ambiance de la
+  page est une toile de 64 × 40 déjà floutée, redessinée 8 fois par seconde, sans `filter: blur` CSS.
+  Le service worker (`ronote:flex-open`) la range dans `storage.session.flexJobs[id]` (trois au plus) et ouvre
+  `flex.html#id` à côté de l'onglet d'origine : un rechargement retrouve la carte. Pas de `storage.local`, que
+  les onglets Roblox écoutent.
+- **Les cartes** (`cards.js`) se dessinent sur fond transparent et rendent leurs blocs (`glass`). Le Studio
+  (`backgrounds.js`, `compose`) pose le fond, un voile, puis du **verre dépoli** sous chaque bloc : le fond est
+  dessiné en 1/14 puis agrandi, un flou très large qui ne coûte presque rien à 30 images/s. Voile léger (22 % par
+  défaut) pour que l'image se voie ; la lisibilité vient du verre, d'une ombre serrée sous chaque texte et d'encres claires.
+- **Les fonds** : trois photos et trois vidéos choisies par MYd (`assets/flex/`, les GIF d'origine pesaient
+  44 Mo : ré-encodés en WebM VP9, 640 px, 24 i/s, 2,2 Mo en tout), deux fonds dessinés propres à RoNote
+  (Terminal, R$), Aurore, Synthwave, Nuit, et l'import (image, GIF, MP4/WebM, 8 Mo, `flexBgCustom`). Un fond
+  dessiné boucle exactement (selftest). Une vidéo se cale image par image avec `seek(t)` pour le GIF.
+- **Les exports** : PNG pleine définition ; vidéo d'une boucle par `MediaRecorder` sur `captureStream` (MP4 si
+  Chrome sait, sinon WebM ; les deux se lisent dans Discord), en temps réel, donc l'onglet doit rester devant ;
+  GIF par `gif.js`, 6 s au plus.
+- **Le GIF** (`gif.js`, `makeGif`) : palette commune de 255 couleurs (coupe médiane sur 64 niveaux par canal,
+  chaque couleur = moyenne des vrais pixels, boîtes choisies par pixels × étendue pour garder les petites
+  couleurs vives) ; tramage ordonné Bayer 8 × 8 de ± 7 niveaux, fixe d'une image à l'autre ; un pixel
+  presque inchangé devient transparent (disposition 1), donc seul le fond qui bouge pèse. Taille choisie
+  sous un budget de 9,5 Mo (Discord : 10 Mo sans Nitro) : palette sur 30 images en petit, puis trois paires
+  d'images voisines encodées par cran (760 px à 20 i/s … 440 px à 10 i/s), le premier cran qui tient est
+  pris. Les images sont encodées au fil de l'eau (pas 120 images en mémoire). La carte 2× est réduite avec
+  `imageSmoothingQuality = 'high'`, sinon les textes crénellent. Les vidéos du fond sont chargées en blob :
+  servie sans requêtes partielles, une vidéo n'est pas « seekable » et le GIF répétait la même image. Les
+  pauses passent par `MessageChannel` : setTimeout est freiné à 1/s dans un onglet en arrière-plan.
+- **Rien ne tourne pour rien** : pas d'animation CSS infinie (l'anneau du fond choisi fait un tour puis s'arrête,
+  les pastilles ne clignotent plus), pas de `backdrop-filter` sur la barre et le panneau (l'ambiance dessous est
+  déjà floue ; un flou d'arrière-plan s'y recalculerait 8 fois par seconde), vignettes animées à 30 i/s et
+  seulement au survol. La profondeur des vignettes : une seule écoute `pointermove` sur la galerie, au plus une
+  écriture par image (rAF), des variables CSS (`--rx`, `--ry`, `--px`, `--py`) ; le CSS fait le reste.
+- Réglages retenus dans `flexStudio` ; les anciens `flexPrefs` / `flexBg` / `flexBackground` sont repris une fois.
+- Aperçu sans extension : `tools/preview/flex.html?kind=trade|wallet|month`.
 
 ## Le quota de Neuronal (`rateBudget`, 2 déc.)
 
@@ -1637,3 +1805,145 @@ La CI reconstruit et refuse un `src/mass/flow/` qui ne suit pas les sources.
   au premier envoi réussi.
 - Le job garde `stats.why` (raisons de saut) et `sentAt` (envois des 3 dernières heures) : la page
   en tire le rythme réel, l'heure de fin estimée et les trois raisons de saut principales.
+
+## Studio Flex : le son des vidéos (8 déc.)
+
+En export Vidéo, la musique est mixée par Web Audio (`AudioBufferSourceNode` en boucle → gain → `MediaStreamDestination`)
+et sa piste est ajoutée au flux de la toile (`captureStream`) avant `MediaRecorder` : MP4 H.264 + AAC si le navigateur
+sait, sinon WebM VP9/VP8 + Opus. Avec un son, la vidéo dure le son, 20 s au plus (le fond boucle dessous), fondu de
+0,8 s à la fin. La **timeline** (`soundAt[id]`, en s, de 0 à durée − 20 s pour qu'il reste toujours 20 s de musique) dessine 160 pics du
+morceau décodé une fois par `OfflineAudioContext` : la durée vient du décodage, pas de `<audio>.duration` (un m4a fragmenté
+y annonce parfois 10 s). **Volume** (`soundVol`, 60 par défaut, barre verticale) règle le gain et l'écoute.
+
+**Vidéo sur fond fixe** : 5 s (`STILL_MS`), 20 s avec un son ; le GIF reste réservé aux fonds qui bougent.
+**Format TikTok** (`frame: 'tiktok'`, pas pour le Studio Avatar qui a Story) : `renderTiktok()`. Le fond est composé en
+270 × 480 puis agrandi (le flou cache la définition, et c'est 16 fois moins de pixels à flouter à chaque image), zoom lent ;
+poussières, halo de `S.tone` (la couleur que renvoie la carte), carte qui flotte, reflet sur `tt` ∈ [0 ; 0,3]. Tout suit
+`tt` : la boucle est sans couture, l'image fixe est prise à `tt` = 0. Pseudo (s'il est montré), carte et signature forment
+un bloc centré entre 150 et 1560 px (au-dessus, les onglets de TikTok ; en dessous, sa légende). Pas de titre : la carte dit
+déjà ce qu'elle est (MYd n'en voulait pas). La carte reste la carte large (une version en hauteur a été essayée le 8 déc. : MYd préférait la large). Dans la carte, le
+fond est calmé (assombri à 40, flou 3 au moins).
+
+**Lisibilité** : le pied de carte (`p.foot`) est sur une bande de verre ; verre à 0,58, voile plus sombre en haut et en bas.
+
+**Pseudo** (`showName`, faux par défaut) : `state.userLogin` passé aux cartes en `name` ; jamais sur une carte anonyme.
+`outSize()` donne la taille de sortie à l'aperçu, au PNG, à la vidéo et au GIF. Un son importé est validé en le décodant (`decodeAudioData`) : c'est le seul contrôle qui dise si
+l'export marchera. Il est gardé en data: URL dans `flexSoundCustom`, comme le fond importé.
+
+**Pas de liens YouTube ni Spotify** : Spotify est protégé (DRM, rien à capter) et extraire le son de YouTube est
+interdit par ses conditions et par le règlement du Chrome Web Store (refus de l'extension). L'import de fichier couvre le besoin.
+
+Les quatre sons fournis (`src/assets/flex/sounds/`, coupés à 20 s, normalisés à -14 LUFS, MP3 128 kb/s) sont en
+**CC0** sur OpenGameArt (aucune attribution exigée, crédités ici quand même) :
+
+| Fichier | Titre | Auteur | Page |
+|---|---|---|---|
+| `trap.mp3` | Try me! | iamoneabe | opengameart.org/content/try-me |
+| `lofi.mp3` | Lofi Hip Hop Loop | omfgdude | opengameart.org/content/lofi-hip-hop-loop |
+| `beat.mp3` | Looping Beats (01) | bretbernhoft | opengameart.org/content/looping-beats |
+| `chill.mp3` | Simple BGM Loop | Theforeshadower | opengameart.org/content/simple-bgm-loop |
+
+**Sons perso (local seulement).** `src/assets/flex/sounds/perso/` (ignoré par git) : des morceaux de MYd, sous droits,
+listés dans `list.json` (`[{ id, name, file }]`). S'il existe, le Studio les met en tête des sons ; sinon rien ne change.
+La CI ne les voit jamais (dépôt) et `tools/build.py` ne les met pas dans les zips : ils ne vivent que dans le `dist/` local.
+
+## Le code 2FA automatique (8 déc.)
+
+Demandé après un message Discord : « tu mets ta clé et un mot de passe fort, et au lieu d'aller sur
+ton téléphone tu tapes juste ton mot de passe ». Tout est dans `src/common/totp.js`.
+
+- **Le code** : TOTP de la RFC 6238 (HMAC-SHA1, 6 chiffres, pas de 30 s), comme Google Authenticator
+  et ce que Roblox attend. WebCrypto seul, aucune dépendance. `tools/test-totp.mjs` le vérifie sur les
+  vecteurs officiels de la RFC.
+- **Le coffre** : la clé chiffrée en AES-GCM 256 ; la clé AES vient du mot de passe par PBKDF2-SHA256,
+  600 000 tours (le minimum OWASP 2023 pour SHA-256), sel de 16 octets, IV de 12. Un mauvais mot de
+  passe fait échouer le déchiffrement (l'étiquette GCM) : pas besoin de garder un « vérificateur » du
+  mot de passe à part. Le nombre de tours est rangé avec le coffre, pour pouvoir l'augmenter plus tard
+  sans casser les anciens.
+- **Où** : un coffre par compte, sous sa propre clé `autoCode:<userId>` (`{ box, name, at }`), dans **un
+  seul** des deux stockages : `storage.sync` si « Sur tous mes PC » est coché (le navigateur porte le coffre
+  chiffré aux autres PC du même compte, sans serveur à nous ; indépendant de « Synchroniser mes
+  appareils », pour ne pas obliger à synchroniser tous les réglages), sinon `storage.local`. Une clé par
+  compte et pas une table commune : `storage.sync` garde la dernière écriture d'une clé entière, deux PC
+  qui enregistrent deux comptes en même temps s'effaceraient l'un l'autre, et une lecture ratée suivie
+  d'une réécriture viderait les autres comptes. Enregistrer dans l'un retire de l'autre. Si les deux ont
+  une copie (deux PC, deux mots de passe), `vaultOf` montre la plus récente et `codeFromPassword` essaie
+  chaque copie : le mot de passe de chaque PC marche. Si `storage.sync` refuse (quota, Firefox sans
+  compte), on garde sur ce PC et la page le dit. La synchro accepte aussi l'écriture quand elle est
+  coupée (Chrome sans compte) : la page dit « confiée à la synchro », pas « arrivée sur tes PC ».
+  Décocher la case retire la clé de la synchro, donc des PC qui n'avaient qu'elle : la page le dit.
+  Hors de `settings`, donc hors de l'export des réglages et de « Tout remettre par défaut ».
+- **Le mot de passe** : 12 caractères au moins, dont 6 différents. Le coffre voyageant par la synchro du navigateur, il doit
+  tenir face à une attaque hors ligne par quelqu'un qui aurait le compte Google : c'est PBKDF2 × la
+  longueur du mot de passe qui protège. Le service worker ne déchiffre jamais : il
+  joint seulement `userId` à `{ twoStep }`, et c'est la page (popup) qui déchiffre puis envoie le code par
+  le même `ronote:2sv` qu'un code tapé.
+- **Remplir le code tout seul** (interrupteur ; MYd : « que ça mette le code automatiquement quand ça le demande, sur l'extension ou sur
+  Roblox ») : le mot de passe tapé (popup ou réglages) laisse la clé déchiffrée dans `storage.session`
+  (`autoCodeOpen:<userId>` = `{ secret, at, until }`) : en mémoire, effacée à la fermeture du navigateur, et
+  inaccessible aux scripts de contenu par défaut (on ne change pas ce niveau d'accès). Le choix est par PC
+  (`storage.local.autoCodeKeep` : `session` par défaut, `8h`, `1h`, `off` = interrupteur éteint) ; une durée plus courte raccourcit
+  aussi la clé déjà ouverte. Tant qu'elle est ouverte :
+  - **dans RoNote**, `askTwoStep` (service worker) répond lui-même au défi (`codeNow` attend le code suivant à
+    moins de 2 s de la fin) et rejoue l'action : la fenêtre du code ne s'ouvre pas. Code refusé (heure du PC
+    décalée, clé périmée) → la fenêtre s'ouvre avec `autoFailed` et le dit. Le Mass send, qui n'avait personne
+    pour taper, passe aussi la 2SV quand la clé est ouverte ;
+  - **sur roblox.com**, `content/auto-2sv.js` guette (seulement quand `ronote:auto-2sv-armed` dit oui, revu au
+    focus) un champ de 6 caractères ou `one-time-code` dans une fenêtre qui parle de vérification, demande le code
+    (`ronote:auto-2sv`), le pose comme une frappe (setter natif + `input`, pour React) et clique Vérifier. Le
+    script ne voit que le code du moment. Le service worker ne le rend que pour une page `www.roblox.com`, si le
+    mode principal du compte est l'application (`twoStepPrimary`, en cache 10 min : un code d'appli dans une
+    fenêtre qui attend un code e-mail serait refusé), 4 fois par minute au plus. Un champ n'est rempli qu'une
+    fois : un refus laisse la main à l'utilisateur. Les sélecteurs viennent de la forme générale de la fenêtre,
+    pas d'un nom de classe Roblox : à revoir si Roblox la refait.
+- **L'activation en étapes** (MYd : « pas forcément clair, étape par étape ») : 1 ouvrir la sécurité de Roblox,
+  2 coller la clé (reconnue en direct), 3 le mot de passe (trois règles cochées en direct ; l'étape reste grisée
+  tant que la clé manque). Puis « Dernière étape » : 4 le QR pour le téléphone, 5 le code du moment à taper chez
+  Roblox pour finir SON activation (RoNote le calcule : pas besoin du téléphone pour confirmer), 6 garder les
+  codes de secours. Pendant cet écran, la clé reste en mémoire de la page (15 min au plus, `finishing`) : on part
+  sur l'onglet Roblox taper le code, le QR s'y replie et se réaffiche d'un clic, sans redemander le mot de passe.
+- **Les champs de mot de passe** ont un œil (`common/pwfield.js`, le même dans les réglages et la fenêtre du code
+  du popup) : un seul écouteur délégué par page, donc rien à rebrancher quand la section ou le panneau se
+  redessine ; le clic ne prend pas le focus (le curseur reste dans le champ). Un champ redessiné repart masqué.
+- **Les mises à jour** : le coffre porte sa version (`v: 1`) et son nombre de tours. `tools/test-totp.mjs` garde
+  un coffre de la 2.19.12 figé et vérifie qu'il s'ouvre toujours : un changement de format devra le convertir,
+  jamais rendre les anciens illisibles (l'utilisateur perdrait son code automatique à la mise à jour).
+- **Vers le téléphone** (MYd : « que je puisse le récupérer sur mon téléphone ») : à l'activation, puis avec
+  « Sur mon téléphone » et le mot de passe RoNote (`secretFromPassword`), la page montre la clé en QR code et en
+  texte. Le lien est le même `otpauth://totp/Roblox:<pseudo>?secret=…&issuer=Roblox` que celui de Roblox : le
+  téléphone donne les mêmes codes, et reste une sauvegarde si le PC est perdu. Le QR est dessiné par
+  `common/qr.js` (mode octets, niveau M, versions 1 à 10, ~180 lignes, construction de Nayuki) : aucun service
+  extérieur ne voit la clé, et l'extension reste sans dépendance. `tools/test-qr.mjs` le relit avec un décodeur
+  écrit à part (format, version, syndromes Reed-Solomon de chaque bloc, texte) et le compare aux tables de la
+  norme. Le QR est retiré de la page au bout de 90 s, au premier redessin de la section, ou quand l'onglet passe
+  en arrière-plan (`visibilitychange`).
+- **Code refusé** : seul un 400/403 de `verify` compte comme mauvais code (`api.js`) ; un 429 dit « trop
+  d'essais », le réseau ou une panne de Roblox remontent comme une erreur. L'horloge du PC compte (le code
+  dépend de l'heure) : le message le dit, et le lien « Taper le code à la place » reste là. À moins de 2 s
+  de la fin d'une fenêtre de 30 s, on attend le code suivant, pour qu'il soit encore bon à l'arrivée.
+- **Contre-offre** : le mode (code ou mot de passe) est lu avant d'ouvrir le panneau, pour ne pas basculer
+  sous les doigts de quelqu'un qui tape déjà.
+- **Quand** : seulement si Roblox demande l'application d'authentification (`media === 'authenticator'`).
+  Si le mode principal du compte est l'e-mail ou le SMS, RoNote garde ce mode.
+- **Les deux fenêtres** : `askTwoStepCode` (popup.js, myitems.js) et le panneau de la contre-offre
+  (counter.js) partagent `autoCodeReady`, `tsvInput` et `tsvCode` de `twostep.js`.
+- **Non fait** : le défi 2FA affiché par roblox.com lui-même (sa propre fenêtre, dans la page). Le
+  remplir voudrait un script de page qui suit le DOM de Roblox, fragile ; pour l'instant le code
+  automatique ne sert que dans RoNote.
+
+## Robux et Roblox Premium dans la contre-offre (8 déc.)
+
+Sans Roblox Premium, un joueur ne peut pas mettre de Robux dans un trade : Roblox refuse l'envoi. `ronote:counter-load`
+lit donc le Premium des deux comptes (`api.hasPremium`, l'appel `premiumfeatures.roblox.com/v1/users/<id>/validate-membership`
+qui sert au badge Premium des profils), en parallèle des inventaires et en cache 6 h. `false` remplace la case R$ de ce côté
+par une phrase et remet ses Robux à 0 ; une réponse illisible (`null`) ne bloque rien.
+
+## Studio Flex : le coût des fonds dessinés (8 déc.)
+
+Le fond « R$ » (`PAINTS.ascii`) faisait ~7 000 `fillText` par image, chacun avec sa chaîne `fillStyle` : 11 images/s,
+et toute la page (aperçu, panneau) ramait (MYd : « ça fait bugger vraiment tout »). Maintenant `asciiAtlas` dessine une
+fois par taille la matrice de points et les six caractères en vignettes (blanches, et bleues pour la pluie) ; chaque
+image ne fait que des `drawImage` et `fillRect`, l'intensité passant par `globalAlpha`, une couleur par passe : ~55 images/s.
+Mesure : le Studio en aperçu, un fond après l'autre, en comptant les `requestAnimationFrame` sur 2 s (les autres fonds
+sont entre 52 et 60). Un nouveau fond dessiné doit passer cette mesure : pas de `fillText` par case dans la boucle.
+

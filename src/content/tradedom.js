@@ -72,13 +72,19 @@ function idOf(a) {
  * ecarte : sinon le nom lu grossirait a chaque rendu et ne designerait plus
  * l'objet mais notre propre affichage.
  */
-function nameOf(a) {
+function linkText(a) {
   let t = '';
   for (const n of a.childNodes) {
     if (n.nodeType === 1 && n.dataset?.rn) continue;
     t += n.textContent || '';
   }
-  t = t.trim();
+  return t.trim();
+}
+// Roblox met le serial (« #75733 », parfois deux fois : vignette et survol) dans le lien, avant le nom.
+const SERIAL_HEAD = /^(?:#\d+\s*)+/;
+const serialIn = (text) => Number(String(text || '').match(/^#(\d{1,9})/)?.[1]) || 0;
+function nameOf(a) {
+  const t = linkText(a).replace(SERIAL_HEAD, '').trim();
   if (t) return t.slice(0, 120);
   const img = a.querySelector('img[alt]');
   return (img?.getAttribute('alt') || '').trim().slice(0, 120);
@@ -194,7 +200,7 @@ function itemOnPage(a, root) {
     // Une carte reconnue est la limite : rien au-dessus ne décrit cet objet.
     if (card !== a && card === node) break;
   }
-  return { ...id, name: nameOf(a), link: a, card, rap, priceEl };
+  return { ...id, name: nameOf(a), serial: serialIn(linkText(a)), link: a, card, rap, priceEl };
 }
 
 function sideOnPage(g) {
@@ -460,7 +466,7 @@ function namedItems(root) {
     if (!names.length) continue;
     rows.add(card);
     out.push({ assetId: 0, bundleId: 0, name: names[0].slice(0, 120), names: names.slice(0, 4).map(n => n.slice(0, 120)),
-      link: null, card, rap: count(priceEl.textContent), priceEl });
+      serial: serialIn(texts.find(t => /^#\d+$/.test(t))), link: null, card, rap: count(priceEl.textContent), priceEl });
   }
   // Une carte seule dans sa liste n'a pas de sœur : lecture par sa vignette.
   for (const img of root.querySelectorAll('img')) {

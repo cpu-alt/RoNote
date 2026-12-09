@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>RoNote : aperçu du Studio Flex</title>
+<!-- Le vrai Studio (src/flex/), sans extension : un faux `browser` et une commande d'exemple.
+     ?kind=trade (défaut) | wallet | month | avatar ; &loss pour un trade perdant. -->
+<base href="../../src/flex/">
+<link rel="stylesheet" href="flex.css">
+</head>
+<body class="loading">
+<script>
+  const q = new URLSearchParams(location.search), kind = q.get('kind') || 'trade';
+  const mem = {};
+  const day = 864e5, now = Date.now();
+  globalThis.browser = {
+    runtime: { id: 'preview', getURL: (p) => new URL('../' + p, document.baseURI).href, sendMessage: async (m) => m.type === 'ronote:history' ? { history } : m.type === 'ronote:avatar' ? avatarOp(m) : {} },
+    storage: { onChanged: { addListener() {} }, local: { get: async (k) => Object.fromEntries([].concat(k).filter(x => x in mem).map(x => [x, mem[x]])), set: async (o) => Object.assign(mem, o) } }
+  };
+
+  // Un trade : celui de l'ancien aperçu de Trade Flex.
+  const loss = q.has('loss');
+  const names = [['Elton John - Elton Earring', 'Masked Hood of the Truest Seeker', 'Camoface', 'Masked Hood of the Truest Seeker'], ['Kuddle E. Koala', 'Beautiful Hair for Beautiful People', 'Lord of the Buxeration', 'Super Super Happy Face']];
+  const raps = [[968, 18723, 7593, 18723], [699, 5398, 4334, 51507]], vals = [[968, 18723, 7593, 18723], [699, 6000, 4500, loss ? 39000 : 55000]];
+  const sides = ['give', 'get'].map((role, s) => ({ role, robux: s ? 0 : 1200, rap: raps[s].reduce((a, b) => a + b), value: vals[s].reduce((a, b) => a + b),
+    items: names[s].map((name, i) => ({ name, serial: i % 2 ? 0 : 4003 + i * 71730, rap: raps[s][i], value: vals[s][i], projected: s === 1 && i === 2 })) }));
+
+  // Un portefeuille : 200 jours qui montent, comme la courbe Rolimon's rangée dans `portfolio`.
+  mem.portfolio = Array.from({ length: 200 }, (_, i) => ({ at: now - (199 - i) * day, v: Math.round(1.2e6 + i * 4000 + Math.sin(i / 5) * 40000), r: Math.round(1.1e6 + i * 3000), n: 80 + (i >> 5) }));
+  mem.state = { portfolioRank: 5134, collectibles: 86, userLogin: 'RoNoteDemo' };
+
+  // Le Studio Avatar (?kind=avatar) : le compte de test, son vrai rendu public. ?m3d=<adresse rbxcdn du JSON 3D>
+  // pour l'aperçu 3D (le JSON demande une session : le copier depuis thumbnails.roblox.com/v1/users/avatar-3d).
+  const custom = [{ thumbnailType: 2, emoteAssetId: 0, camera: { fieldOfViewDeg: 30, yRotDeg: 0, distanceScale: 1 } }];
+  const TH = { avatar: 'https://tr.rbxcdn.com/30DAY-Avatar-131CB9651F81D53857315F49BBE8ABA7-Png/720/720/Avatar/Png/noFilter',
+    'avatar-headshot': 'https://tr.rbxcdn.com/30DAY-AvatarHeadshot-131CB9651F81D53857315F49BBE8ABA7-Png/420/420/AvatarHeadshot/Png/noFilter' };
+  async function avatarOp(m) {
+    if (m.op === 'load') return { me: { id: 2778878982, name: 'wars_choing', displayName: 'wars_choing' }, custom, names: {},
+      emotes: [{ assetId: 87740997180359, assetName: '[Limited] Body Explosion' }, { assetId: 10147921916, assetName: 'LOLA ATTITUDE - REFLEX' }] };
+    if (m.op === 'thumb') return { thumb: { state: 'Completed', imageUrl: TH[m.kind] } };
+    if (m.op === 'meta3d') return { meta: q.get('m3d') ? { state: 'Completed', imageUrl: q.get('m3d') } : { state: 'Blocked' } };
+    // La pose « prêtée » : l'aperçu ne touche à aucun compte, il rend le rendu public du compte de test.
+    if (m.op === 'pose') { await new Promise(r => setTimeout(r, 900)); return { imageUrl: TH[m.thumbType === 1 ? 'avatar-headshot' : 'avatar'], name: 'Pose #' + m.emote, restored: true }; }
+    console.log('[aperçu] Roblox', m.op, JSON.stringify(m.settings || {}));
+    return m.op === 'save' ? { ok: true, saved: { thumbnailType: m.thumbType, emoteAssetId: m.settings.emote, camera: { fieldOfViewDeg: m.settings.fov, yRotDeg: m.settings.rot, distanceScale: m.settings.dist } } } : { ok: true };
+  }
+
+  // Un mois de journal.
+  const history = Array.from({ length: 14 }, (_, i) => ({ at: now - i * 1.7 * day, kind: i % 3 ? 'completed' : 'inbound', tradeId: i, give: 10000, get: 10000 + (i % 4 - 1) * 1500 }));
+
+  globalThis.__RONOTE_FLEX_JOB = kind === 'wallet'
+    ? { kind, at: now, wallet: { anon: false } }
+    : kind === 'month' ? { kind, at: now, month: { historyLimit: 300 } }
+    : kind === 'avatar' ? { kind, at: now }
+    : { kind: 'trade', at: now, trade: { sides, images: [] } };
+
+  // Le corps de la vraie page, puis son script.
+  fetch('flex.html').then(r => r.text()).then((html) => {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    doc.querySelectorAll('script').forEach(s => s.remove());
+    document.body.insertAdjacentHTML('beforeend', doc.body.innerHTML);
+    import(new URL('flex.js', document.baseURI).href).catch(e => console.error(e));
+  });
+</script>
+</body>
+</html>

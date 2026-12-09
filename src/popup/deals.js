@@ -149,9 +149,17 @@ const who = (x) => escapeHtml(x.user?.name || '#' + (x.user?.id || '?'));
  * cochée dans les filtres de Profils ou de Deals (un seul réglage pour les deux, dans ce navigateur) ;
  * sinon il ouvre simplement la page d'échange vide.
  */
-const AUTOFILL = 'ronote.autofill';
-export const autoFill = () => { try { return localStorage.getItem(AUTOFILL) === '1'; } catch { return false; } };
-export const toggleAutoFill = () => { try { localStorage.setItem(AUTOFILL, autoFill() ? '0' : '1'); } catch { /* navigation privée */ } };
+// Un réglage (`tradeAutoFill`) depuis le 8 déc. : synchronisé entre tes PC et exporté avec les autres.
+// popup.js branche `prefs.settings` sur ses réglages et reprend l'ancienne case du localStorage.
+export const prefs = { settings: () => null };
+export const AUTOFILL_LEGACY = 'ronote.autofill';
+export const autoFill = () => !!prefs.settings()?.tradeAutoFill;
+export const toggleAutoFill = () => {
+  const s = prefs.settings();
+  if (!s) return;
+  s.tradeAutoFill = !s.tradeAutoFill;           // la case suit tout de suite ; le service worker l'enregistre
+  send({ type: 'ronote:settings', patch: { tradeAutoFill: s.tradeAutoFill } }).catch(() => {});
+};
 export const autoFillRow = () => `<label class="pf-af" data-autofill><input type="checkbox"${autoFill() ? ' checked' : ''}><span>
   <b>${t('Remplissage auto')}</b><small>${t("L'envoi remplit le trade avec les items de l'annonce")}</small></span></label>`;
 

@@ -123,6 +123,13 @@ check('en cours : « will give », « give », « receive »',
 check('tombé à l\'eau : « would have »', [phase('Items you would have given'), phase("Items you would've received")], ['inactive', 'inactive']);
 check('autre titre : rien', [phase('Your Offer'), phase('')], ['', '']);
 
+console.log('\nLe nom d\'un objet, sans le serial que Roblox met dans le lien');
+const link = (...parts) => ({ querySelector: () => null,
+  childNodes: parts.map(t => typeof t === 'string' ? { nodeType: 3, textContent: t } : { nodeType: 1, dataset: t.rn ? { rn: '1' } : {}, textContent: t.text }) });
+check('« #75733 » en double avant le nom', ctx.RoNoteDom.nameOf(link({ text: '#75733' }, { text: '#75733' }, 'Blade of Frozen Fury')), 'Blade of Frozen Fury');
+check('un nom qui contient « # » plus loin reste entier', ctx.RoNoteDom.nameOf(link('Hat #1 Fan')), 'Hat #1 Fan');
+check('notre propre pastille est ignorée', ctx.RoNoteDom.nameOf(link('Crimson Horns', { text: '2 145', rn: true })), 'Crimson Horns');
+
 console.log('\nCharger deux fois de suite ne casse rien');
 // Une navigation dans l'application monopage peut faire rejouer un script.
 let again = null;

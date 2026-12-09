@@ -1159,6 +1159,20 @@ em.up { color: var(--win); }
   letter-spacing: .45em; text-align: center; outline: none; transition: border-color .15s, box-shadow .15s;
 }
 .tsv-code::placeholder { color: var(--faint); opacity: .45; }
+/* Le mot de passe RoNote (code 2FA automatique) : un champ de texte normal, pas les 6 chiffres espacés. */
+.tsv-pw { font-family: inherit; font-size: 13px; font-weight: 600; letter-spacing: normal; text-align: left; }
+.tsv-pw::placeholder { opacity: .7; }
+/* Le champ du mot de passe et son œil (common/pwfield.js). */
+.tsv-row .pw-field { position: relative; flex: 1; min-width: 0; display: flex; }
+.tsv-row .pw-field > .tsv-code { width: 100%; padding-right: 40px; }
+.tsv-row .pw-field > .tsv-pw[type=password] { letter-spacing: .14em; }
+.tsv-row .pw-field > .tsv-pw[type=password]::placeholder { letter-spacing: normal; }
+.pw-eye { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: grid; place-items: center;
+  width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--dim); cursor: pointer; }
+.pw-eye:hover { color: var(--fg); background: var(--surface-2); }
+.pw-eye[aria-pressed=true] { color: var(--accent); }
+.pw-eye .ic { width: 16px; height: 16px; }
+.pw-field > input:disabled + .pw-eye { opacity: .4; pointer-events: none; }
 .tsv-code:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 .tsv-code:disabled { opacity: .6; }
 .tsv-ok {
@@ -1365,6 +1379,15 @@ button.h-warn b { text-decoration: underline; }
 .h-tiles { margin-top: 0; }
 .h-tiles .w-fact { padding: 9px 11px; border: 1px solid var(--line); background: var(--surface); border-radius: 14px; }
 .h-tiles .w-fact b { font-size: 19px; font-weight: 800; }
+.h-quota { grid-column: 1 / -1; }
+.h-quota b small { font-size: 12px; font-weight: 650; color: var(--faint); }
+.h-quota > small { display: block; margin-top: 5px; font-size: 10.5px; color: var(--dim); }
+.h-quota > small span { all: unset; }   /* le « dans 1 h » reste dans la phrase, pas en titre de tuile */
+.h-qbar { height: 5px; margin-top: 7px; border-radius: 3px; background: var(--line-soft); overflow: hidden; }
+.h-qbar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width .6s var(--ease); }
+.h-quota[data-tone="warn"] .h-qbar i { background: var(--warn); }
+.h-quota[data-tone="loss"] .h-qbar i { background: var(--loss); }
+.h-quota[data-tone="loss"] > small { color: var(--loss); }
 .h-tiles .w-fact em { font-style: normal; font-weight: 650; }
 
 .h-panel { padding: 8px; border-radius: 16px; }
@@ -1587,19 +1610,6 @@ button.icon .ic { width: 16px; height: 16px; }
 .rc-open small { flex: 1; color: var(--dim); font-size: 11.5px; }
 .rc-open .ic:last-child { width: 14px; height: 14px; color: var(--faint); transform: rotate(-90deg); }
 
-.rc-nav { display: flex; align-items: center; gap: 6px; }
-.rc-month { flex: 1; text-align: center; font-size: 14px; font-weight: 800; }
-.rc-step {
-  width: 30px; height: 30px; border-radius: 10px; cursor: pointer; display: grid; place-items: center;
-  background: #ffffff08; border: 1px solid #ffffff12; color: var(--dim);
-}
-.rc-step .ic { width: 14px; height: 14px; transform: rotate(90deg); }
-.rc-step.next .ic { transform: rotate(-90deg); }
-.rc-step:hover:not(:disabled) { color: var(--fg); border-color: #ffffff30; }
-.rc-step:disabled { opacity: .3; cursor: default; }
-.rc-body { display: flex; flex-direction: column; gap: 10px; }
-.rc-card { width: 100%; height: auto; border-radius: 14px; box-shadow: 0 10px 30px #0008; }
-.rc-actions { display: flex; gap: 8px; }
 .rc-btn {
   flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 10px;
   border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg);
@@ -1609,9 +1619,9 @@ button.icon .ic { width: 16px; height: 16px; }
 .rc-btn.main { border-color: #5aa8ff; color: #fff; background: linear-gradient(180deg, #5aa8ff, #3b82f6); box-shadow: 0 6px 18px #4d9fff40; }
 .rc-btn:hover { filter: brightness(1.08); }
 .rc-btn:active { transform: scale(.98); }
-.rc-note { color: var(--faint); font-size: 11px; text-align: center; line-height: 1.4; }
+.rc-month { flex: 1; text-align: center; font-size: 14px; font-weight: 800; }
 
-/* Feuille de partage : inventaire ou bilan du mois. */
+/* Les onglets de l'éditeur d'objectif (goal.js). */
 .rc-modes { display: flex; gap: 3px; padding: 3px; border-radius: 12px; background: #0b0f19cc; border: 1px solid #ffffff10; }
 .rc-modes button {
   flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 8px;
@@ -1621,7 +1631,8 @@ button.icon .ic { width: 16px; height: 16px; }
 .rc-modes button .ic { width: 14px; height: 14px; }
 .rc-modes button:hover { color: var(--dim); }
 .rc-modes button.on { color: var(--fg); border-color: #33466e; background: linear-gradient(160deg, #22304f, #182137); box-shadow: 0 4px 14px #0006; }
-.rc-nav[hidden] { display: none; }
+.rc-note { color: var(--faint); font-size: 11px; text-align: center; line-height: 1.4; }
+
 
 /* ================================ objectif ============================== */
 .g-new { margin: 0 0 10px; }
@@ -1668,29 +1679,7 @@ button.icon .ic { width: 16px; height: 16px; }
 .g-picked:empty { display: none; }
 .g-none { padding: 6px; font-size: 12px; color: var(--faint); }
 
-/* Fond des cartes Flex */
-.fx-label { font-size: 10.5px; font-weight: 750; letter-spacing: .5px; text-transform: uppercase; color: var(--dim); margin-bottom: -4px; }
-.fx-bgs { display: flex; gap: 7px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; }
-.fx-bg {
-  position: relative; flex: none; width: 58px; padding: 0; border: 0; background: none; cursor: pointer;
-  display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--faint); font-size: 10px; font-weight: 650;
-}
-.fx-bg img, .fx-add > .ic {
-  width: 58px; height: 72px; border-radius: 10px; object-fit: cover; display: block;
-  border: 1px solid var(--line); background: #0b0f19; transition: border-color var(--d-fast), transform var(--d-mod) var(--spring-pop);
-}
-.fx-bg:hover img { transform: translateY(-2px); border-color: #ffffff30; }
-.fx-bg[aria-selected="true"] { color: var(--fg); }
-.fx-bg[aria-selected="true"] img { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 4px 14px #4d9fff40; }
-.fx-bg span { max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fx-bg em {
-  position: absolute; top: 4px; right: 4px; padding: 1px 4px; border-radius: 5px; font-style: normal;
-  font-size: 8.5px; font-weight: 800; letter-spacing: .4px; color: #fff; background: #05080fcc;
-}
-.fx-add > .ic { box-sizing: border-box; padding: 22px 16px; border-style: dashed; color: var(--dim); }
-.fx-add:hover > .ic { color: var(--fg); border-color: #4d9fff88; }
 .rc-btn:disabled { opacity: .7; cursor: progress; }
-.rc-body > * { flex-shrink: 0; }
 
 /* ============================== mode anonyme ============================ */
 /* Un faux nombre fixe, flouté : l'allure d'un montant, rien du vrai. */
@@ -1711,21 +1700,6 @@ body.anon #acct .ic { width: 12px; height: 12px; }
 .w-flex:active { transform: scale(.96); }
 body.anon .w-eye { color: var(--accent); border-color: #4d9fff66; }
 
-/* Feuille de partage : l'interrupteur « Carte anonyme ». */
-.fx-anon {
-  display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 11px; border-radius: 12px; cursor: pointer; text-align: left;
-  border: 1px solid var(--line); background: var(--surface); color: var(--fg); transition: border-color var(--d-fast), background var(--d-fast);
-}
-.fx-anon > .ic { width: 18px; height: 18px; flex: none; color: var(--faint); }
-.fx-anon span { flex: 1; display: flex; flex-direction: column; gap: 1px; }
-.fx-anon b { font-size: 12.5px; }
-.fx-anon small { font-size: 11px; color: var(--faint); }
-.fx-switch { flex: none; position: relative; width: 34px; height: 20px; border-radius: 10px; background: #2a3450; transition: background var(--d-fast); }
-.fx-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #c9d3e6; transition: transform var(--d-mod) var(--spring-pop); }
-.fx-anon[aria-pressed="true"] { border-color: #4d9fff66; background: #4d9fff12; }
-.fx-anon[aria-pressed="true"] > .ic { color: var(--accent); }
-.fx-anon[aria-pressed="true"] .fx-switch { background: var(--accent); }
-.fx-anon[aria-pressed="true"] .fx-switch::after { transform: translateX(14px); background: #fff; }
 /* Les gros chiffres en dégradé (texte découpé) ignorent le flou de leur enfant : on floute le bloc. */
 .w-amount:has(.amt), .p-amount:has(.amt), .h-amount:has(.amt), .w-sh-amount:has(.amt) { filter: blur(7px); user-select: none; }
 
@@ -1970,6 +1944,8 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 }
 .ctr-rbx input:focus { outline: none; border-color: var(--accent); }
 .ctr-rbx small { color: var(--faint); }
+.ctr-rbx-no { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 11.5px; line-height: 1.35; color: var(--dim); }
+.ctr-rbx-no svg { flex: none; width: 12px; height: 12px; color: var(--faint); }
 
 .ctr-shelf { border-top: 1px solid var(--line-soft); padding-top: 10px; }
 .ctr-shelf-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -2305,6 +2281,13 @@ span.ta-slot { cursor: default; }
 .ta-card > h3, .ta-card-h > h3 { margin: 0; font-size: 9.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--faint); }
 .ta-card > h3 > i { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--surface-3); color: var(--dim); font-size: 10.5px; font-style: normal; }
 .ta-why { margin: 0; color: var(--faint); font-size: 10.5px; line-height: 1.4; }
+.ta-robux { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.ta-robux label { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ta-robux label span { display: inline-flex; align-items: center; gap: 5px; flex: none; color: var(--dim); font-size: 11.5px; font-weight: 600; }
+.ta-robux label .ic { width: 14px; height: 14px; }
+.ta-robux .ta-q { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; }
+.ta-robux + .ta-why { margin-top: 4px; }
+.ta-btn.on { border-color: var(--accent); background: #4d9fff22; color: var(--fg); }
 .ta-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--even); flex: none; }
 .ta-dot.win { background: var(--win); } .ta-dot.loss { background: var(--loss); } .ta-dot.n { background: var(--faint); }
 

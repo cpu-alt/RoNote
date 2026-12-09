@@ -17,7 +17,7 @@ import { send } from '../common/ui.js';
 import { ic } from '../common/icons.js';
 import { lockHtml } from './lock.js';
 import { morph } from '../common/fluid.js';
-import { smartGap, MIN_VALUES, OP_VALUES, RELAY_HOURS, sessionOrigins, pickAd, onlyAd, tirageAlea, isEgg as eggTest, sanitize } from '../background/tradeads.js';
+import { smartGap, MIN_VALUES, OP_VALUES, RELAY_HOURS, ROBUX_MAX, sessionOrigins, pickAd, onlyAd, tirageAlea, isEgg as eggTest, sanitize } from '../background/tradeads.js';
 
 const TAGS = ['any', 'demand', 'rares', 'robux', 'upgrade', 'downgrade', 'rap', 'wishlist', 'projecteds', 'adds'];
 const INTERVALS = [0, 15, 30, 60, 120];   // 0 = malin (background/tradeads.js `smartGap`)
@@ -146,10 +146,33 @@ function adPreview(cfg, inv, ro = false) {
     <small class="ta-why">${want > total ? t('Tu demandes {p} % de plus que ce que tu offres', { p: Math.round(100 * (want - total) / total) })
       : t('Tu offres {p} % de plus que ce que tu demandes', { p: Math.round(100 * (total - want) / want) })}</small>` : '';
   return `<div class="ta-trade">
-      <div class="ta-side"><div class="ta-side-h"><span>${t('Tu offres')}</span><small>${cfg.alea ? '4/4' : total ? money(total) : `${cfg.offer.length}/${MAX}`}${cfg.robux > 0 ? ` + ${money(cfg.robux)} R$` : ''}</small></div><div class="ta-slots">${give}</div></div>
+      <div class="ta-side"><div class="ta-side-h"><span>${t('Tu offres')}</span><small>${cfg.alea ? '4/4' : total ? money(total) : `${cfg.offer.length}/${MAX}`}${!ro && cfg.robux > 0 ? ` + ${cfg.robux >= ROBUX_MAX ? (robuxCap(cfg, inv) != null ? money(robuxCap(cfg, inv)) : 'Max') : money(cfg.robux)} R$` : ''}</small></div><div class="ta-slots">${give}</div></div>
       <span class="ta-swap">${ic('swap')}</span>
       <div class="ta-side"><div class="ta-side-h"><span>${t('Tu demandes')}</span><small>${want ? fmtNum(want) : `${asks.length}/${MAX}`}</small></div><div class="ta-slots">${get}</div></div>
     </div>${bal}`;
+}
+
+/** Le plafond de Rolimon's pour l'offre affichée (la moitié de son RAP) ; null en Aléatoire (il dépend du tirage). */
+function robuxCap(cfg, all) {
+  if (cfg.alea || !cfg.offer.length) return null;
+  const rap = new Map(all.map(i => [tradeId(i), Number(i.rap) || 0]));
+  return Math.floor(cfg.offer.reduce((sum, id) => sum + (rap.get(id) || 0), 0) / 2);
+}
+
+/** Les Robux offerts en plus (Rolimon's) : un montant, ou « Max » (ROBUX_MAX), que le worker ramène à chaque envoi à 50 % du RAP offert. */
+function robuxRow(cfg, all) {
+  const isMax = cfg.robux >= ROBUX_MAX, cap = robuxCap(cfg, all);
+  const why = !cfg.sites.rolimons ? t("Rolimon's seulement : RoUtility n'a pas de champ Robux.")
+    : isMax ? (cap == null ? t('Max : 50 % du RAP des items tirés, recalculé à chaque envoi.') : t('Max : 50 % du RAP offert, recalculé à chaque envoi.'))
+    : cap != null && cfg.robux > cap ? t('Au-delà de 50 % du RAP offert : {n} R$ partiront.', { n: money(cap) })
+    : cap ? t("Rolimon's accepte jusqu'à {n} R$ avec ces items (50 % du RAP offert).", { n: money(cap) })
+    : t("Rolimon's accepte jusqu'à 50 % du RAP offert.");
+  return `<div class="ta-robux">
+      <label><span>${ic('coin')}${t('Robux en plus')}</span>
+        <input class="ta-q" type="number" min="0" step="1" inputmode="numeric" data-ta-robux
+          value="${isMax ? (cap ?? '') : (Number(cfg.robux) || '')}" placeholder="${isMax ? 'Max' : '0'}"></label>
+      <button class="ta-btn${isMax ? ' on' : ''}" data-ta-robuxmax aria-pressed="${isMax}" title="${escapeHtml(t('Le maximum accepté, recalculé à chaque envoi'))}">Max</button>
+    </div><small class="ta-why">${why}</small>`;
 }
 
 function pickerHtml(cfg, all) {
@@ -354,11 +377,9 @@ function paint(root) {
           `<button data-ta-preset="${k}" title="${escapeHtml(t(p.hint))}"${k === 'random' && cfg.alea ? ' class="on"' : ''}>${escapeHtml(t(p.label))}</button>`).join('')}</div>` : ''}
         ${cfg.alea ? `<small class="ta-why">${t('Aléatoire : 4 nouveaux items (value 1 000 et plus) à chaque envoi. Choisis un autre modèle ou un item pour arrêter.')}</small>` : ''}
         ${adPreview(cfg, all)}
+        ${robuxRow(cfg, all)}
         <button class="ta-link ta-edit" data-ta-edit aria-expanded="${editing}">${ic('chevron')}${t(editing ? 'Fermer l’éditeur' : 'Choisir les items, le message…')}</button>
         ${editing ? `<div class="ta-editor">${pickerHtml(cfg, all)}
-          <label class="ta-note"><span>${t('Robux offerts en plus')} <small>(Rolimon's)</small></span>
-            <input class="ta-q" type="number" min="0" step="1" inputmode="numeric" data-ta-robux value="${Number(cfg.robux) || ''}" placeholder="0">
-            <small>${t('50 % du RAP offert au plus : au-delà, RoNote envoie le maximum.')}</small></label>
           <label class="ta-note"><span>${t("Message de l'annonce")} <small>(RoUtility)</small></span>
             <input class="ta-q" type="text" maxlength="200" data-ta-note value="${escapeHtml(cfg.note || '')}" placeholder="${escapeHtml(t('Ex. : ouvert aux overpays, pas de lowball'))}"></label></div>` : ''}
       </section>
@@ -477,7 +498,7 @@ export function renderTradeAds(listEl, portfolioReport, hideAmounts = false) {
     listEl.addEventListener('click', async (e) => {
       if (listEl.dataset.tab !== 'tradeads' || !res?.cfg) return;
       if (res.cfg.relay && !e.target.closest('[data-ta-mode]')) return;   // lecture seule pendant le relais : seul le choix d'envoi répond
-      const el = e.target.closest('[data-ta-offer], [data-ta-unoffer], [data-ta-tag], [data-ta-item], [data-ta-int], [data-ta-login], [data-ta-now], [data-ta-preset], [data-ta-pick], [data-ta-excl], [data-ta-showx], [data-ta-load], [data-ta-del], [data-ta-savecfg], [data-ta-export], [data-ta-copy], [data-ta-import], [data-ta-more], [data-ta-draw], [data-ta-hours], [data-ta-mode], [data-ta-edit], [data-ta-gear], [data-ta-sitebtn]');
+      const el = e.target.closest('[data-ta-offer], [data-ta-unoffer], [data-ta-tag], [data-ta-item], [data-ta-int], [data-ta-login], [data-ta-now], [data-ta-preset], [data-ta-pick], [data-ta-excl], [data-ta-showx], [data-ta-load], [data-ta-del], [data-ta-savecfg], [data-ta-export], [data-ta-copy], [data-ta-import], [data-ta-more], [data-ta-draw], [data-ta-hours], [data-ta-mode], [data-ta-edit], [data-ta-gear], [data-ta-sitebtn], [data-ta-robuxmax]');
       if (!el) return;
       const { cfg } = res;
       const d = el.dataset;
@@ -538,7 +559,8 @@ export function renderTradeAds(listEl, portfolioReport, hideAmounts = false) {
         if (!ok && origin && !(await B.permissions.contains({ origins: [origin] }).catch(() => false))) return;
         await send({ type: 'ronote:tradeads-login', site: d.taLogin }).catch(() => null);
         load(listEl);   // panneau latéral : il reste ouvert, on relit l'état
-      } else if ('taNow' in d) {
+      } else if ('taRobuxmax' in d) save(listEl, { robux: cfg.robux >= ROBUX_MAX ? 0 : ROBUX_MAX });   // Max ↔ aucun
+      else if ('taNow' in d) {
         el.disabled = true;
         await send({ type: 'ronote:tradeads-post' }).catch(() => null);
         load(listEl);

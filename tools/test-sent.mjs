@@ -86,5 +86,30 @@ const marked = markHeld({ items: [{ assetId: 1 }, { assetId: 2 }, { bundleId: 3 
 check('hold : tout en hold grisé, un exemplaire libre suffit, absent non marqué', JSON.stringify(marked) === '[true,false,true,false]');
 check('hold : sans inventaire, rien n’est marqué', markHeld({ items: [{ assetId: 1 }] }, null).items[0].hold === undefined);
 
+// Compteur des trades envoyés sur 24 h glissantes (accueil) : par compte, dédupliqué, 24 h oubliées.
+const { noteSent, sentWindow } = await import('../src/common/state.js');
+const now = Date.now(), q = { userId: 42 };
+noteSent(q, 42, 1, now - 25 * 3600e3, now);           // trop vieux : ignoré
+noteSent(q, 42, 2, now - 23 * 3600e3, now);
+noteSent(q, 42, 3, now - 3600e3, now);
+noteSent(q, 42, 3, now, now);                         // le même trade revu : compté une fois, heure d'origine
+noteSent(q, 7, 4, now, now);                          // un autre compte
+check('compteur 24 h : dédupliqué, par compte, trié', JSON.stringify(sentWindow(q, now)) === JSON.stringify([now - 23 * 3600e3, now - 3600e3]));
+check('compteur 24 h : une place revient après 24 h', sentWindow(q, now + 2 * 3600e3).length === 1);
+noteSent(q, 42, 5, now + 2 * 3600e3, now + 2 * 3600e3);
+check('compteur 24 h : les vieux envois sont oubliés au passage', Object.keys(q.sentAt[42]).join() === '3,5');
+
+// Les contre-offres ne comptent pas dans la limite de Roblox (MYd, 8 déc.).
+const { noteCounterSent } = await import('../src/common/state.js');
+const c = { userId: 9 };
+noteSent(c, 9, 100, now - 3600e3, now);                // un envoi
+noteCounterSent(c, 9, 101, now, now);                 // contre-offre faite dans RoNote ou sur la page
+noteSent(c, 9, 101, now, now);                        // … revue ensuite dans la liste Outbound : pas recomptée
+noteSent(c, 9, 102, now, now);                        // contre-offre faite sur le téléphone : d'abord vue comme un envoi…
+noteCounterSent(c, 9, 102, now, now);                 // … puis reconnue (lien avec le trade reçu) : retirée
+check('compteur 24 h : les contre-offres ne comptent pas', sentWindow(c, now).length === 1);
+noteCounterSent(c, 9, 103, now + 25 * 3600e3, now + 25 * 3600e3);
+check('compteur 24 h : une contre-offre de plus de 24 h est oubliée', Object.keys(c.sentCounters[9]).join() === '103');
+
 console.log(`\n${passed} réussis, ${failed} échoués`);
 if (failed) process.exit(1);

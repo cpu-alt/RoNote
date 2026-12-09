@@ -111,7 +111,8 @@ def main():
         try:
             with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
                 for rel in rel_files(out):
-                    z.write(out / rel, rel)
+                    if not rel.startswith("assets/flex/sounds/perso/"):   # sons perso de MYd : sous droits, jamais publiés
+                        z.write(out / rel, rel)
             zipped = f"  +  {zip_path.relative_to(ROOT)}"
         except OSError as exc:
             zipped = f"  (zip non cree : {exc})"

@@ -97,6 +97,7 @@ export const DEFAULTS = {
   bannerShow: 'both',         // both | value | rap
   bannerFormat: 'full',       // full (+2 345) | short (+2,3k)
   bannerPct: true,            // le pourcentage entre parentheses
+  tradeAutoFill: false,       // « Remplissage auto » (Deals, Profils) : le bouton Trade met déjà les items de l'annonce (popup/deals.js) ; avant le 8 déc. dans le localStorage du popup, donc ni synchronisé ni exporté
   composeInPopup: true,       // le bouton Trade (Profils, Deals) ouvre l'éditeur de RoNote (popup/counter.js)
   gamePlayButton: true,       // bouton ▶ sur les vignettes de jeux de roblox.com (content/play-button.js)
   listBadges: true,           // ecarts RAP / Value sur chaque ligne des listes de trades Roblox

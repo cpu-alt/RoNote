@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoNote : carte d'un profil</title>
+<!-- La carte de profil (src/content/profile-card.js) hors de Roblox. ?light : thème clair ; ?locked : trades réservés ;
+     ?empty : pas de trade ; ?tier=insider|tracker|none. Le vrai script tourne : seule l'extension est simulée. -->
+<style>
+body{margin:0;background:rgb(48,3,99);color:rgb(246,246,248);font:16px "Builder Sans","Helvetica Neue",Arial,sans-serif}
+body.light{background:#f2f4f5;color:#393b3d}
+main{max-width:816px;margin:24px auto;padding:0 16px}
+.user-profile-header > .flex-nowrap{display:flex;gap:8px}
+.user-profile-header > .flex-nowrap span{padding:9px 12px;border-radius:999px;background:rgba(238,231,255,.12);font:600 14px/14px "Builder Sans",Arial}
+.stylistic-alts-username{opacity:.8}
+h1{margin:0 0 4px;font-size:30px}
+.profile-currently-wearing,.profile-store,.profile-experiences,.profile-collections{display:none}
+.after{margin-top:24px;font-size:22px;font-weight:700}
+</style>
+<main>
+  <div class="user-profile-header">
+    <div class="user-profile-header-info"><h1 class="text-heading-large">wars_choing</h1><div class="stylistic-alts-username">@wars_choing</div></div>
+    <div class="flex-nowrap"><span>95 Friends</span><span>407 Followers</span><span>110 Following</span></div>
+  </div>
+  <p>Leave a follow ;)</p>
+  <div class="profile-content">
+    <div class="profile-currently-wearing"></div><div class="profile-store"></div><div class="profile-experiences"></div><div class="profile-collections"></div>
+    <div class="after">Favorites ›</div>
+  </div>
+</main>
+<script>
+const q = new URLSearchParams(location.search);
+if (q.has('light')) document.body.classList.add('light');
+const T = ["https://tr.rbxcdn.com/180DAY-00be124944a66a1de46ced3a8ca76064/150/150/Hat/Png/noFilter", "https://tr.rbxcdn.com/180DAY-010fbbb679d91610384d74ead9378b1a/150/150/Face/Png/noFilter", "https://tr.rbxcdn.com/180DAY-05a4d34f4903e8fb0a73af5382e797a5/150/150/NeckAccessory/Png/noFilter", "https://tr.rbxcdn.com/180DAY-060694a2cb218fd8fcdcef251990d719/150/150/Hat/Png/noFilter", "https://tr.rbxcdn.com/180DAY-06e910dfb0787bde9f9dddd9d1695e3d/150/150/Hat/Png/noFilter", "https://tr.rbxcdn.com/180DAY-0868020c39309a9dd1d213671a6ff696/150/150/NeckAccessory/Png/noFilter", "https://tr.rbxcdn.com/180DAY-0c869424f17fbb78c52d975ed87104b3/150/150/Hat/Png/noFilter", "https://tr.rbxcdn.com/180DAY-0d70bac7fd534bff6672e82721454106/150/150/Hat/Png/noFilter", "https://tr.rbxcdn.com/180DAY-114cacd41fa6114e4634bbc34377cd64/150/150/FaceAccessory/Png/noFilter", "https://tr.rbxcdn.com/180DAY-1209bff3247121360a7488a20f28443a/150/150/Hat/Png/noFilter", "https://tr.rbxcdn.com/180DAY-12f2682d044b6003126560f9886462e5/150/150/FaceAccessory/Png/noFilter", "https://tr.rbxcdn.com/180DAY-1383c6ff72dee4f91275149ecbde6b7e/150/150/Hat/Png/noFilter", "https://tr.rbxcdn.com/180DAY-15bb362bdafb58650656ff6894549fd2/150/150/Hat/Png/noFilter", "https://tr.rbxcdn.com/180DAY-1ad4617dd95c1d1ff32841fafe7bebc4/150/150/Hat/Png/noFilter", "https://tr.rbxcdn.com/180DAY-1b5762ae415bbed634242e05585255c3/150/150/Hat/Png/noFilter", "https://tr.rbxcdn.com/180DAY-1c3c407b8e995326bc341681f6117f5a/150/150/Hat/Png/noFilter", "https://tr.rbxcdn.com/180DAY-1c7219b0a13f475e0badce8156ab13f6/150/150/Hat/Png/noFilter", "https://tr.rbxcdn.com/180DAY-1e49574e8b8af6f8d17e2a7f4949a846/150/150/Hat/Png/noFilter", "https://tr.rbxcdn.com/180DAY-1eadd4ab9d4b99ec4a624a00e5c68660/150/150/Hat/Png/noFilter", "https://tr.rbxcdn.com/180DAY-20593459f2a5eb1232ba6d32cbc3a423/150/150/Hat/Png/noFilter", "https://tr.rbxcdn.com/180DAY-2669601d33708c084147d78d86514c3f/150/150/Hat/Png/noFilter", "https://tr.rbxcdn.com/180DAY-26ccae2a60e71ad06d9d137332d7c19d/150/150/Hat/Png/noFilter", "https://tr.rbxcdn.com/180DAY-2864eaf9570cabd73f561ec9086a3876/150/150/Hat/Png/noFilter", "https://tr.rbxcdn.com/180DAY-2949f97a6f87d78fa305dd6425213912/150/150/Hat/Png/noFilter"];
+const NAMES = ['PQOTN', 'GQOTN', 'Ice Skull', 'Eagle Warrior', 'Anc', 'Blizzard Striker', 'Crimson Katana', 'Energy Crown', 'Dark Star', 'Duckie',
+  'Frosty', 'Frozen Fury', 'Black Iron Warrior', 'Folded Robux', 'Verdant Crown', 'Black Paintball', 'Atomic Blue', 'Warwood Egg',
+  'Spooky Pumpkin', 'Black Iron Branch', 'OBC', 'Wings of Shadow', 'Ultimate Comp', 'Riddling Skull'];
+const VALUES = [240000, 120000, 95000, 90600, 80000, 73000, 60700, 60100, 45000, 23300, 13400, 10000, 9000, 7000, 6000, 5600, 4300, 4000, 3800, 3400, 3000, 1400, 966, 686];
+const items = NAMES.map((name, i) => ({ name, acro: name, value: VALUES[i], rap: Math.round(VALUES[i] * 0.93), thumb: T[i], url: '#', n: i === 10 ? 2 : 1, projected: i === 8, rare: i < 2 }));
+const now = Date.now(), DAY = 864e5;
+const points = Array.from({ length: 400 }, (_, i) => {
+  const v = 2.4e6 + i * 2900 + Math.sin(i / 9) * 60000 + (i > 380 ? 90000 : 0);
+  return { at: now - (399 - i) * DAY, v, r: v * 0.98 + Math.cos(i / 7) * 40000 };
+});
+const it = (i, n = 1) => ({ id: i + 1, name: NAMES[i], thumb: T[i], value: VALUES[i], n });
+const recent = q.has('empty') ? [] : [
+  { at: now - 2 * 36e5, partner: { id: 1, name: 'iloveu4eva1' }, gave: 41000, got: 45500, gave_items: [it(12)], got_items: [it(14), it(15)] },
+  { at: now - 5 * 36e5, partner: { id: 2, name: 'FrankieFeelsBloo' }, gave: 20000, got: 23500, gave_items: [it(16)], got_items: [it(17), it(18), it(19)], got_more: 1 },
+  { at: now - 9 * 36e5, partner: { id: 3, name: 'DoverDuh' }, gave: 30000, got: 32900, gave_items: [it(3), it(13, 2)], got_items: [it(20), it(21), it(22)], got_more: 1 },
+  { at: now - DAY - 1, partner: { id: 4, name: 'Bazooka_Q' }, gave: 8000, got: 7958, gave_items: [it(19), it(20), it(21)], got_items: [it(9)] },
+  { at: now - 2 * DAY, partner: { id: 5, name: 'lotsofblox' }, gave: 5000, got: 5873, gave_items: [it(22), it(23)], got_items: [it(5), it(7)] }
+];
+const tier = q.get('tier') || 'elite';
+const card = { count: 540, kinds: 252, value: 3575282, rap: 3597717, rank: 2063, items, tier: tier === 'none' ? '' : tier,
+  mine: { received: 3, sent: 2, done: 1, net: 4200 }, lastOnline: now - 36e5, created: now - 5 * 365 * DAY };
+history.replaceState(null, '', '/users/2778878982/profile' + location.search);
+globalThis.chrome = {
+  runtime: { id: 'preview', getURL: p => '/src/' + p, sendMessage: async (m) => {
+    if (m.type === 'ronote:profile-card') return { card };
+    if (m.type === 'ronote:player-history') return { points };
+    if (m.type === 'ronote:profile-trades') return q.has('locked') ? { locked: true } : { data: { recent } };
+    return null;
+  } },
+  storage: { local: { get: async () => ({ settings: { favUsers: [{ id: 2778878982 }] } }) }, onChanged: { addListener() {} } }
+};
+</script>
+<script src="/src/content/lang-de.js"></script>
+<script src="/src/content/profile-card.js"></script>

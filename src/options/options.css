@@ -221,7 +221,7 @@ input[type=checkbox] { accent-color: var(--accent); cursor: pointer; }
 
 /* ------------------------------- champs --------------------------------- */
 
-input[type=number], input[type=time], input[type=text], select {
+input[type=number], input[type=time], input[type=text], input[type=password], select {
   height: 36px; padding: 0 11px; border-radius: 11px;
   border: 1px solid var(--line); background: var(--surface-2); color: var(--fg);
   font: inherit; font-size: 13px;
@@ -231,7 +231,9 @@ select { min-width: 150px; cursor: pointer; }
 select option { background: var(--surface); }
 input[type=number] { width: 110px; }
 input[type=time] { min-width: 120px; color-scheme: dark; }
-input[type=text] { min-width: 230px; }
+input[type=text], input[type=password] { min-width: 230px; }
+#autocode .btnrow input { min-width: 0; width: 170px; }
+#autocode .code { font: 700 15px ui-monospace, Consolas, monospace; letter-spacing: .12em; color: var(--fg); }
 input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px #4d9fff26; }
 input[type=range] { width: 180px; accent-color: var(--accent); cursor: pointer; }
 select:disabled, input:disabled { cursor: not-allowed; }
@@ -710,3 +712,114 @@ html { scrollbar-width: thin; scrollbar-color: #ffffff1c transparent; }
 .nav-group[hidden] { display: none; }
 .card > .lead { margin: -4px 0 12px; color: var(--dim, #9aa4b2); font-size: 12.5px; line-height: 1.45; }
 .card h3:first-of-type { margin-top: 6px; }
+
+/* Code 2FA automatique (options.js, renderAutoCode) : l'assistant en étapes, la dernière étape, l'état activé. */
+#autocode .ac-steps { list-style: none; margin: 4px 0 0; padding: 0; }
+#autocode .ac-step { position: relative; display: flex; gap: 14px; padding: 14px 4px 16px; transition: opacity var(--d-mod) var(--ease); }
+#autocode .ac-step:not(:last-child)::before {   /* le fil qui relie les numéros */
+  content: ''; position: absolute; left: 17px; top: 46px; bottom: -2px; width: 2px; border-radius: 2px; background: var(--line); }
+#autocode .ac-step .n { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  font-size: 13px; font-weight: 750; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+  transition: background var(--d-mod), color var(--d-mod), transform var(--d-mod) var(--spring-pop); }
+#autocode .ac-step .n svg { width: 15px; height: 15px; }
+#autocode .ac-step.done .n { color: #06210f; background: var(--win); box-shadow: none; transform: scale(1.04); }
+#autocode .ac-step.done:not(:last-child)::before { background: color-mix(in srgb, var(--win) 55%, var(--line)); }
+#autocode .ac-step.lock { opacity: .45; }
+#autocode .ac-step.lock .n { color: var(--faint); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+#autocode .ac-step .bd { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-top: 4px; }
+#autocode .ac-step .bd > b { font-size: 14px; font-weight: 700; }
+#autocode .ac-step .bd > small { color: var(--dim); font-size: 12.5px; line-height: 1.55; max-width: 62ch; margin-top: -4px; }
+#autocode .ac-step .bd > input { width: 100%; max-width: 420px; font-family: ui-monospace, Consolas, monospace; letter-spacing: .06em; }
+#autocode .ac-step .bd a.btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; line-height: 34px; }
+#autocode .ac-step .bd a.btn svg { width: 13px; height: 13px; opacity: .8; }
+#autocode .ac-step .btnrow input { width: 200px; }
+#autocode .ac-step .ac-sync { align-self: stretch; margin: 0; padding: 10px 0 0; border-top: 0; }
+#autocode .ac-step .ac-sync:hover { background: none; }
+#autocode .ac-state { font-size: 12px; min-height: 1em; }
+#autocode .ac-step .ac-state[data-tone=ok] { color: var(--win); }
+#autocode .ac-step .ac-state[data-tone=err] { color: var(--loss); }
+#autocode .ac-warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 9px 12px; border-radius: 10px; max-width: 62ch;
+  font-size: 12.5px; line-height: 1.5; color: var(--fg); background: color-mix(in srgb, var(--warn) 11%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 35%, transparent); }
+#autocode .ac-warn svg { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--warn); }
+#autocode .ac-rules { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+#autocode .ac-rules li { font-size: 12px; padding: 3px 10px 3px 8px; border-radius: 99px; color: var(--dim);
+  background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); transition: color var(--d-fast), background var(--d-fast); }
+#autocode .ac-rules li::before { content: '○'; margin-right: 6px; }
+#autocode .ac-rules li.ok { color: var(--win); background: color-mix(in srgb, var(--win) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--win) 35%, transparent); }
+#autocode .ac-rules li.ok::before { content: '✓'; }
+#autocode .ac-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px 4px 4px; border-top: 1px solid var(--line-soft); }
+#autocode .ac-foot > small { flex: 1; margin: 0; }
+#autocode .ac-on { display: flex; align-items: center; gap: 14px; margin: 6px 0 4px; padding: 14px 16px; border-radius: 14px;
+  background: color-mix(in srgb, var(--win) 9%, var(--surface-2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--win) 28%, transparent); }
+#autocode .ac-on b { display: block; font-size: 14px; }
+#autocode .ac-on small { display: block; margin-top: 2px; color: var(--dim); font-size: 12.5px; line-height: 1.5; }
+#autocode .ac-badge { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: #06210f; background: var(--win); }
+#autocode .ac-badge svg { width: 18px; height: 18px; }
+#autocode .ac-live { display: flex; align-items: baseline; gap: 12px; padding: 10px 16px; border-radius: 12px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+#autocode .ac-live .code { font-size: 26px; letter-spacing: .16em; }
+#autocode .ac-live small { color: var(--dim); font-size: 12px; }
+/* Le QR : blanc franc, les applis lisent mal un QR inversé. */
+#autocode .ac-phone { display: flex; gap: 16px; align-items: center; padding: 12px; border-radius: 14px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+#autocode .ac-phone .qr { flex: none; line-height: 0; border-radius: 10px; overflow: hidden; }
+#autocode .ac-phone .txt { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+#autocode .ac-phone .txt small { color: var(--dim); font-size: 12px; line-height: 1.5; }
+#autocode .ac-phone .key { font: 700 14px ui-monospace, Consolas, monospace; letter-spacing: .08em; user-select: all; word-break: break-all; color: var(--fg); }
+#autocode #ac-phone:not(:empty) { margin: 4px 0 8px; }
+#autocode .ac-on ~ #ac-msg:not(:empty) { display: block; margin: 0 4px 10px; }
+#autocode #ac-phone .ac-foot { border-top: 0; padding-top: 8px; }
+
+/* Champ de mot de passe avec son œil (common/pwfield.js). */
+.pw-field { position: relative; display: inline-flex; align-items: center; min-width: 0; }
+.pw-field > input { width: 100%; min-width: 0; padding-right: 40px; }
+.pw-field > input[type=password] { letter-spacing: .14em; }
+.pw-field > input[type=password]::placeholder { letter-spacing: normal; }
+.pw-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: grid; place-items: center;
+  width: 30px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--dim); cursor: pointer;
+  transition: color var(--d-fast), background var(--d-fast); }
+.pw-eye:hover { color: var(--fg); background: var(--surface-3); }
+.pw-eye[aria-pressed=true] { color: var(--accent); }
+.pw-eye svg { width: 16px; height: 16px; }
+.pw-field > input:disabled + .pw-eye { opacity: .4; pointer-events: none; }
+
+/* Code 2FA, l'assistant : les deux champs côte à côte (l'un sous l'autre si c'est étroit). */
+#autocode .ac-pw-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 210px)); gap: 8px; }
+#autocode .ac-pw-pair .pw-field { width: 100%; }
+/* Code 2FA, activé : une carte (état, mot de passe, résultat), puis les réglages, puis Retirer. */
+#autocode .ac-card { margin: 6px 0 10px; border-radius: 16px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+#autocode .ac-card .ac-on { margin: 0; border-radius: 0; box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--win) 22%, transparent); }
+#autocode .ac-on > div { flex: 1; min-width: 0; }
+#autocode .ac-where { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px;
+  font-size: 11.5px; font-weight: 650; color: var(--dim); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+#autocode .ac-where svg { width: 12px; height: 12px; }
+#autocode .ac-unlock { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 16px; }
+#autocode .ac-unlock > label { font-size: 13px; font-weight: 650; }
+#autocode .ac-unlock-row { display: flex; flex-wrap: wrap; gap: 8px; }
+#autocode .ac-unlock-row .pw-field { flex: 1 1 220px; max-width: 320px; }
+#autocode .ac-unlock .ac-hint { color: var(--dim); font-size: 12px; line-height: 1.5; }
+#autocode .ac-unlock #ac-msg:empty { display: none; }
+#autocode .ac-unlock #ac-msg { margin: 2px 0 0; }
+#autocode .ac-unlock #ac-phone:not(:empty) { margin: 4px 0 0; }
+#autocode #ac-msg .ac-live { display: inline-flex; }
+#autocode .ac-danger { border-top: 1px solid var(--line-soft); }
+@media (max-width: 720px) { #autocode .ac-pw-pair { grid-template-columns: minmax(0, 1fr); } #autocode .ac-where { display: none; } }
+#autocode .ac-card .btn:not(.pm-main) { background: var(--surface); }
+#autocode .ac-card .btn:not(.pm-main):hover { background: var(--surface-3); }
+/* Code 2FA : garder déverrouillé, et copier le code. */
+#autocode .ac-keep { margin: 0; padding: 14px 16px; border-top: 1px solid var(--line); border-radius: 0; }
+#autocode .ac-keep-for { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: -4px 16px 12px;
+  font-size: 12.5px; color: var(--dim); }
+#autocode .ac-keep-for select { flex: none; min-width: 230px; }
+#autocode .ac-open { display: flex; align-items: center; gap: 10px; margin: 0 16px 14px; padding: 9px 12px; border-radius: 10px;
+  font-size: 12.5px; line-height: 1.45; color: var(--dim); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+#autocode .ac-open > svg { flex: none; width: 15px; height: 15px; }
+#autocode .ac-open > span { flex: 1; }
+#autocode .ac-open[data-open="1"] { color: var(--fg); background: color-mix(in srgb, var(--win) 10%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--win) 30%, transparent); }
+#autocode .ac-open[data-open="1"] > svg { color: var(--win); }
+#autocode .ac-open .btn { height: 30px; padding: 0 12px; font-size: 12px; }
+#autocode .ac-live { align-items: center; }
+#autocode .ac-copy { height: 30px; padding: 0 12px; margin-left: auto; font-size: 12px; gap: 6px; }
+#autocode .ac-copy svg { width: 14px; height: 14px; }
+#autocode .ac-copy.done { color: var(--win); }
+@media (max-width: 720px) { #autocode .ac-keep-for { flex-direction: column; align-items: stretch; } }

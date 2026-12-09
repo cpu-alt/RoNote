@@ -66,7 +66,9 @@
   const listeners = [];
   globalThis.chrome = {
     runtime: { id: 'preview', sendMessage: async (m) => m.type === 'ronote:sent-history' ? VIEWS[view] : { ok: true } },
-    storage: { local: { get: async () => ({ settings: { sentHistory: true } }), set: async () => {} },
+    storage: { local: { get: async () => ({ settings: { sentHistory: true },
+        // le compteur 24 h (send-quota.js) : 37 envois étalés sur la journée
+        state: { userId: 42, sentAt: { 42: Object.fromEntries(Array.from({ length: 37 }, (_, i) => [i, now - (i * 37 + 20) * 60e3])) } } }), set: async () => {} },
       onChanged: { addListener: (f) => listeners.push(f) } }
   };
   globalThis.RoNoteDom = {
@@ -82,5 +84,6 @@
   });
 </script>
 <script src="/src/content/sent-history.js"></script>
+<script src="/src/content/send-quota.js"></script>
 </body>
 </html>

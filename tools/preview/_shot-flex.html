@@ -28,7 +28,7 @@
     letter-spacing:-.02em; font-weight:700;
   }
   p { font-size:18px; line-height:1.6; margin:0; color:#93a2ba; }
-  dialog { display:none !important; }
+  @font-face { font-family:"Onest"; src:url("../../src/assets/onest.woff2") format("woff2"); font-weight:100 900; }
 </style>
 </head>
 <body>
@@ -41,8 +41,8 @@
 <script>
   // Capture 1280 × 800 de Trade Flex, par Chrome headless :
   //   ?lang=en
-  // Le vrai module trade-flex.js dessine la carte ; on lui donne un trade
-  // fictif avec de vraies vignettes du CDN Roblox (fixtures/thumbs.json).
+  // Les vraies cartes du Studio Flex (src/flex/cards.js) sur son fond par
+  // défaut, avec de vraies vignettes du CDN Roblox (fixtures/thumbs.json).
   const qs = new URLSearchParams(location.search);
   const en = qs.get('lang') === 'en';
   document.documentElement.lang = en ? 'en' : 'fr';
@@ -56,11 +56,7 @@
   document.getElementById('title').textContent = COPY.title;
   document.getElementById('sub').textContent = COPY.sub;
 
-  // Le module ferme son shadow root ; ici on l'ouvre pour lire l'image produite.
-  const attach = Element.prototype.attachShadow;
-  Element.prototype.attachShadow = function (o) { return attach.call(this, { ...o, mode: 'open' }); };
 </script>
-<script src="../../src/content/trade-flex.js"></script>
 <script type="module">
   const thumbs = await fetch('../fixtures/thumbs.json').then(r => r.json());
   // [assetId, nom, RAP, value]
@@ -76,29 +72,23 @@
     [33872761, 'Sebastian, the Fancy Crab', 3821, 3821],
     [44113968, 'Kuddle E. Koala', 642, 642]
   ];
-  const card = (id) => {
-    const el = document.createElement('div');
-    const img = document.createElement('img');
-    img.src = thumbs[id] || '';
-    el.append(img);
-    return el;
-  };
+  const load = (src) => new Promise(r => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => r(i); i.onerror = () => r(null); i.src = src || ''; });
   const side = (role, rows) => ({
-    role, robux: 0, rapTotal: rows.reduce((s, r) => s + r[2], 0),
-    items: rows.map(([id, name, rap]) => ({ name, rap, card: card(id) }))
+    role, robux: 0, rap: rows.reduce((s, r) => s + r[2], 0), value: rows.reduce((s, r) => s + r[3], 0),
+    items: rows.map(([, name, rap, value]) => ({ name, rap, value, projected: false }))
   });
-  const sum = (rows, k) => rows.reduce((s, r) => s + r[k], 0);
-  const page = { sides: [side('give', GIVE), side('get', GET)] };
-  const analysis = {
-    valueAvailable: true,
-    give: { rap: sum(GIVE, 2), value: sum(GIVE, 3) },
-    get: { rap: sum(GET, 2), value: sum(GET, 3) },
-    pageItems: [GIVE.map(r => ({ value: r[3] })), GET.map(r => ({ value: r[3] }))]
-  };
-
-  await RoNoteFlex.open(page, analysis);
-  const root = document.querySelector('dialog[data-rn="flex"] > div').shadowRoot;
-  document.getElementById('card').src = root.querySelector('img').src;
+  const { setLang } = await import('../../src/common/i18n.js');
+  setLang(en ? 'en' : 'fr');
+  const { drawTrade } = await import('../../src/flex/cards.js');
+  const { loadBackground, compose, DEFAULT_BG } = await import('../../src/flex/backgrounds.js');
+  await document.fonts.load('800 20px "Onest"').catch(() => {});
+  const images = await Promise.all([...GIVE, ...GET].map(r => load(thumbs[r[0]])));
+  const fg = document.createElement('canvas');
+  const { glass } = await drawTrade(fg, { sides: [side('give', GIVE), side('get', GET)], images },
+    { format: 'card', metric: 'value', caption: '', show: { itemValues: true, compare: true, robux: true, date: true } }, '../../src/icons/icon128.png');
+  const out = Object.assign(document.createElement('canvas'), { width: fg.width, height: fg.height });
+  compose(out, fg, await loadBackground({ id: DEFAULT_BG }), 0, { dim: 45, blur: 0 }, glass);
+  document.getElementById('card').src = out.toDataURL('image/png');
   await new Promise(r => setTimeout(r, 300));
   document.title = 'PRET';
 </script>

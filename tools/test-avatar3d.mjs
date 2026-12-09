@@ -1,9 +1,6 @@
-// Aperçu 3D des miniatures (content/avatar-3d.js) : la caméra et la lecture du modèle.
+// Aperçu 3D du Studio Avatar (flex/avatar3d.js) : la caméra et la lecture du modèle.
 // Usage : node tools/test-avatar3d.mjs
-import { readFileSync } from 'node:fs';
-const code = readFileSync(new URL('../src/content/avatar-3d.js', import.meta.url), 'utf8');
-new Function(code)();
-const { cameraFor, parseObj, parseMtl, cdn } = globalThis.RoNote3D;
+import { cameraFor, parseObj, parseMtl, cdn } from '../src/flex/avatar3d.js';
 let passed = 0, failed = 0;
 const check = (l, ok) => { if (ok) { passed++; console.log('  ✓ ' + l); } else { failed++; console.error('  ✗ ' + l); } };
 const near = (a, b, e = 1e-3) => a.every((x, i) => Math.abs(x - b[i]) < e);

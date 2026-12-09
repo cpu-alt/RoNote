@@ -413,6 +413,8 @@ console.log('\nRobux offerts en plus des items (Rolimon\'s, 4 déc.)');
   check('le plafond de Rolimon\'s : la moitié du RAP offert', ta.robuxFor(9000, [1, 2], [{ id: 1, rap: 6000 }, { id: 2, rap: 4000 }]) === 5000);
   check('sous le plafond, le montant choisi', ta.robuxFor(3000, [1, 2], [{ id: 1, rap: 6000 }, { id: 2, rap: 4000 }]) === 3000);
   check('RAP inconnu : le montant part tel quel', ta.robuxFor(3000, [1, 9], [{ id: 1, rap: 6000 }]) === 3000);
+  check('« Max » : la moitié du RAP offert, recalculée sur les items du jour', ta.robuxFor(ta.ROBUX_MAX, [1, 2], [{ id: 1, rap: 6000 }, { id: 2, rap: 4000 }]) === 5000);
+  check('« Max » et un RAP inconnu : la moitié du RAP connu, jamais 10 M', ta.robuxFor(ta.ROBUX_MAX, [1, 9], [{ id: 1, rap: 6000 }]) === 3000);
   await ta.saveTradeAds({ on: true, interval: 15, offer: [111, 222], items: [333], tags: [], robux: 2500, sites: { rolimons: true, routility: true } });
   routes[ROLI] = [201, {}];
   routes[RU] = [201, { id: 'a1' }];

@@ -23,10 +23,12 @@
   // numero part vers l'extension (historique d'envoi, content/sent-history.js).
   // Le counter (« …/trades/{id}/counter ») crée lui aussi un trade envoyé : même traitement.
   const SEND_RE = /\/\/[^/]*roblox\.com\/(?:[^?#]*\/)?trades\/(?:send|\d+\/counter)(?:$|[?#])/i;
-  const sent = (j) => {
+  const sent = (j, url = '') => {
     const id = j && typeof j === 'object' ? (j.id ?? j.tradeId) : null;
     if (!/^\d+$/.test(String(id ?? ''))) return;
-    try { window.postMessage({ __ronote: 'trade-sent', tradeId: String(id) }, location.origin); } catch { /* ignore */ }
+    // Une contre-offre ne compte pas dans la limite d'envois de Roblox : le service worker la met à part.
+    const counter = /\/counter(?:$|[?#])/i.test(url);
+    try { window.postMessage({ __ronote: 'trade-sent', tradeId: String(id), counter }, location.origin); } catch { /* ignore */ }
   };
 
   const looksLikeTrade = (j) => !!j && typeof j === 'object'
@@ -63,7 +65,7 @@
             r.clone().json().then(j => send(m[1], j)).catch(() => {});
           }).catch(() => {});
         } else if (SEND_RE.test(url)) {
-          res.then(r => { if (r?.ok) r.clone().json().then(sent).catch(() => {}); }).catch(() => {});
+          res.then(r => { if (r?.ok) r.clone().json().then(j => sent(j, url)).catch(() => {}); }).catch(() => {});
         }
         // La page ajoute le jeton CSRF a ses requetes : on le recupere au vol.
         const h = args[1]?.headers;
@@ -167,7 +169,7 @@
           this.addEventListener('load', () => {
             try {
               if (this.status < 200 || this.status >= 300) return;
-              sent(this.responseType === '' || this.responseType === 'text' ? JSON.parse(this.responseText) : this.response);
+              sent(this.responseType === '' || this.responseType === 'text' ? JSON.parse(this.responseText) : this.response, this.__ronoteUrl || '');
             } catch { /* reponse non JSON */ }
           });
         }
@@ -191,15 +193,43 @@
     const meta = document.querySelector('meta[name="csrf-token"]');
     if (meta?.content) sendToken(meta.content);
   } catch { /* ignore */ }
-  // Le bouton ▶ des vignettes (content/play-button.js) : le même lancement que le bouton Play de Roblox.
-  window.addEventListener?.('message', (e) => {
-    const d = e.data;
-    if (e.source !== window || e.origin !== location.origin || d?.__ronote !== 'play' || !/^\d{1,20}$/.test(String(d.placeId || ''))) return;
-    const id = String(d.placeId);
+  // Lancer un jeu comme le bouton Play de Roblox. Jamais par /games/start : cette page relance le jeu à chaque
+  // rechargement (onglet restauré, réveillé de veille…). Le lanceur arrive avec les scripts de Roblox : attendu 10 s,
+  // sinon la page du jeu, où son bouton Play attend un clic.
+  const launch = (id, tries = 40) => {
     try {
       const L = window.Roblox?.GameLauncher;
       if (typeof L?.joinMultiplayerGame === 'function') { L.joinMultiplayerGame(Number(id)); return; }
-    } catch { /* lanceur indisponible : la page de lancement de Roblox */ }
-    location.assign(`/games/start?placeId=${id}`);
+    } catch { /* pas encore chargé */ }
+    if (tries > 0) setTimeout(() => launch(id, tries - 1), 250);
+    else if (!/^(?:\/[a-z]{2}(?:[-_][a-z]{2})?)?\/games\/\d/i.test(location.pathname)) location.assign(`/games/${id}`);
+  };
+  // La page de lancement de Roblox (/games/start?placeId=…, d'un lien Discord, d'un site…) lance le jeu à chaque
+  // chargement. Rechargée (F5, onglet restauré au démarrage, réveillé de veille, libéré par l'économiseur de
+  // mémoire de Chrome), elle relançait le jeu toute seule : elle devient alors la page du jeu, qui ne lance rien.
+  // Un vrai clic sur un lien (navigation neuve) lance toujours le jeu.
+  try {
+    const m = /^(?:\/[a-z]{2}(?:[-_][a-z]{2})?)?\/games\/start\/?$/i.test(location.pathname)
+      && new URLSearchParams(location.search).get('placeId');
+    const nav = performance.getEntriesByType?.('navigation')?.[0]?.type;
+    if (m && /^\d{1,20}$/.test(m) && (nav === 'reload' || nav === 'back_forward' || document.wasDiscarded)) {
+      location.replace(`/games/${m}`);
+    }
+  } catch { /* adresse illisible */ }
+  // Un jeu rapide du popup ouvre /games/{id}?rnplay={id} : lancé UNE fois, le paramètre retiré de l'adresse avant tout
+  // (un rechargement ou un onglet restauré ne relance donc rien).
+  try {
+    const u = new URL(location.href), id = u.searchParams.get('rnplay');
+    if (id !== null) {
+      u.searchParams.delete('rnplay');
+      history.replaceState(history.state, '', u);
+      if (/^\d{1,20}$/.test(id)) launch(id);
+    }
+  } catch { /* adresse illisible */ }
+  // Le bouton ▶ des vignettes (content/play-button.js).
+  window.addEventListener?.('message', (e) => {
+    const d = e.data;
+    if (e.source !== window || e.origin !== location.origin || d?.__ronote !== 'play' || !/^\d{1,20}$/.test(String(d.placeId || ''))) return;
+    launch(String(d.placeId));
   });
 })();

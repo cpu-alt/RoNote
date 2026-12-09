@@ -2,8 +2,8 @@
  * ==========================================================================
  *  JEUX RAPIDES, DANS LE PIED DU POPUP (1er déc.)
  * --------------------------------------------------------------------------
- *  Trois emplacements : un clic lance le jeu (roblox.com/games/start, qui
- *  ouvre le client Roblox). « + » ajoute le jeu de l'onglet ouvert s'il est
+ *  Trois emplacements : un clic ouvre la page du jeu et le lance une fois
+ *  (content/hook.js, `?rnplay=`), comme son bouton Play. « + » ajoute le jeu de l'onglet ouvert s'il est
  *  sur une page de jeu Roblox, sinon demande un lien ou un ID. Le nom et
  *  l'icône sont lus une seule fois, à l'ajout, puis gardés dans les réglages
  *  (`quickJoins`) : rien n'est redemandé à l'ouverture du popup.
@@ -86,7 +86,7 @@ function ask(slot) {
 async function onClick(e) {
   const el = e.target.closest('button');
   if (!el) return;
-  // Par le service worker : il referme la page de lancement ensuite (un rechargement relancerait le jeu).
+  // Par le service worker : la page du jeu, lancée une seule fois (jamais /games/start, qu'un rechargement relancerait).
   if (el.dataset.qjPlay) { send({ type: 'ronote:play-game', placeId: Number(el.dataset.qjPlay) }).catch(() => {}); return; }
   if (el.dataset.qjDel) {
     const list = [...(getSettings()?.quickJoins || [])];

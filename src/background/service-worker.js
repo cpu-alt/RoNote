@@ -1,15 +1,16 @@
 import { B, safe } from '../common/shim.js';
 import * as api from '../common/api.js';
 import { ApiError } from '../common/api.js';
+import { openSecret, codeNow } from '../common/totp.js';
 import {
-  getSettings, saveSettings, replaceSettings, adoptSyncedSettings, getState, setState, getStreams, saveStreams,
+  getSettings, saveSettings, replaceSettings, cleanSettings, getState, setState, getStreams, saveStreams,
   pushHistory, getHistory, keepWithToday, clearHistory, getPortfolio, savePortfolio,
-  getPortfolioReport, savePortfolioReport
+  getPortfolioReport, savePortfolioReport, noteSent, noteCounterSent
 } from '../common/state.js';
 import { getCatalog, readEntry, valueChanges } from '../common/roli.js';
 import { pageDetail, analyzePage, capturedForPage, resolveNames, findByName, addKnownInstances } from '../common/page-trade.js';
 import { setLang, t, t as tr } from '../common/i18n.js';   // `tr` : là où `t` désigne un trade
-import { pullSettings, isSettingsChange, notifiedElsewhere, shareNotifs, closedElsewhere, leaveSync } from '../common/sync.js';
+import { syncNow, isSettingsChange, notifiedElsewhere, shareNotifs, closedElsewhere, leaveSync } from '../common/sync.js';
 import { NEURONAL } from '../common/defaults.js';
 import { MASS_SEND } from '../common/flags.js';
 import { thumbKeysFor, resolveItem } from '../common/analysis.js';
@@ -189,12 +190,15 @@ B.runtime.onStartup?.addListener(async () => {
  * Après une mise à jour, les onglets roblox.com et rolimons.com gardent l'ancien script, coupé de l'extension : plus de
  * values ni de boutons jusqu'au F5. Les onglets en arrière-plan sont rechargés tout de suite ; l'onglet
  * qu'on regarde (un trade peut être en cours) reçoit seulement un bandeau « Recharger ».
+ * Jamais une page de jeu ni un lien de partage (7 déc.) : recharger /games/start ou /share relance le jeu, et le
+ * jeu se rouvrait à chaque mise à jour de RoNote. Elles ont le bandeau, comme l'onglet qu'on regarde.
  */
+const LAUNCH_PAGE = /^https:\/\/www\.roblox\.com(?:\/[a-z]{2}(?:[-_][a-z]{2})?)?\/(?:games|share|share-links)(?:[/?#]|$)/i;
 async function refreshRobloxTabs() {
   const tabs = await B.tabs.query({ url: ['https://www.roblox.com/*', 'https://www.rolimons.com/*'] });
   const msg = t('RoNote vient de se mettre à jour.'), btn = t('Recharger la page');
   for (const tab of tabs) {
-    if (!tab.active && !tab.audible) { await safe(() => B.tabs.reload(tab.id)); continue; }
+    if (!tab.active && !tab.audible && !LAUNCH_PAGE.test(tab.url || '')) { await safe(() => B.tabs.reload(tab.id)); continue; }
     await safe(() => B.scripting.executeScript({
       target: { tabId: tab.id },
       args: [msg, btn],
@@ -242,7 +246,11 @@ async function applySidePanel(settings) {
 B.action.onClicked.addListener(() => { B.sidebarAction?.toggle(); });
 
 B.alarms.onAlarm.addListener(a => {
-  if (a.name === ALARM) { tick('alarm'); massWatch(massDeps()).catch(() => {}); }
+  if (a.name === ALARM) {
+    tick('alarm'); massWatch(massDeps()).catch(() => {});
+    // Un changement que le service worker n'a pas eu le temps d'envoyer avant de s'endormir part maintenant.
+    B.storage.local.get('cfgDirty').then(({ cfgDirty }) => { if (cfgDirty) safe(syncFromCloud); }).catch(() => {});
+  }
   if (a.name === TRADEADS_ALARM) postTradeAds();
   if (a.name === MASS_ALARM) massTick(massDeps()).catch(() => {});
 });
@@ -406,15 +414,25 @@ async function stepOutbound(ctx) {
   const justSent = (ctx.snapshot.outbound || []).filter(t => t.pending && !listedIds.has(Number(t.tradeId))
     && Date.now() - Date.parse(t.created || 0) < 60e3);
   ctx.snapshot.outbound = [...justSent, ...r.all.slice(0, SNAPSHOT_LIMIT).map(liteTrade)];
+  // Le compteur 24 h : un envoi fait ailleurs (téléphone, autre PC) se voit ici ; une contre-offre faite ailleurs
+  // y entre d'abord, puis en sort quelques lignes plus bas (liens `myCounters`). shortcut: un trade envoyé ailleurs
+  // et refusé avant le passage suivant n'est pas compté ; lire aussi Inactive/Completed si ça manque.
+  for (const t of r.all) noteSent(ctx.state, ctx.state.userId, t.id, Date.parse(t.created) || 0);
+  // Les contre-offres déjà reliées à leur trade reçu (`links`) n'y restent pas, même comptées avant le 8 déc.
+  for (const id of Object.keys(ctx.state.sentAt?.[ctx.state.userId] || {})) {
+    if (ctx.state.links[id]?.counterTo) noteCounterSent(ctx.state, ctx.state.userId, id, ctx.state.sentAt[ctx.state.userId][id]);
+  }
   const openIds = new Set(r.all.map(t => Number(t.id)));
 
   // --- nouveaux trades envoyes ---
   if (!r.seeded && r.fresh.length) {
     // Un joueur « à envoyer plus tard » à qui on vient d'envoyer un trade sort de la liste.
     const sentTo = new Set(r.fresh.map(t => Number(t.user?.id)).filter(Boolean));
-    const settings = await getSettings();
-    const keep = settings.laterUsers.filter(u => !sentTo.has(Number(u.id)));
-    if (keep.length !== settings.laterUsers.length) await saveSettings({ laterUsers: keep });
+    // Lu et réécrit sous le verrou des réglages (state.js) : un joueur ajouté entre-temps sur un autre PC reste.
+    await saveSettings((cur) => {
+      const keep = cur.laterUsers.filter(u => !sentTo.has(Number(u.id)));
+      return keep.length !== cur.laterUsers.length ? { laterUsers: keep } : null;
+    });
   }
   if (!r.seeded) {
     for (const t of r.fresh) {
@@ -422,6 +440,8 @@ async function stepOutbound(ctx) {
       const mine = pid ? takeHint(ctx.state.myCounters, pid, ctx.windowMs) : null;
       if (mine) {
         ctx.state.links[t.id] = { counterTo: mine.fromInbound, round: (mine.round || 1) + 1, at: Date.now() };
+        // Une contre-offre faite ailleurs (téléphone, autre PC) : reconnue ici, elle sort du compteur 24 h.
+        noteCounterSent(ctx.state, ctx.state.userId, t.id, Date.parse(t.created) || Date.now());
       }
       const shouldTrack = ctx.settings.autoTrackOutbound || (mine && ctx.settings.autoTrackCounters);
       if (shouldTrack) {
@@ -1001,12 +1021,13 @@ async function sentCard(tradeId, myId, msg) {
   return card;
 }
 
-async function afterSend(tradeId, partner = null) {
+async function afterSend(tradeId, partner = null, counter = false) {
   const id = Number(tradeId);
   if (!id) return null;
   // Pas marqué « vu » : le passage suivant doit le voir NOUVEAU pour le lier à la contre-offre (myCounters)
   // et le suivre (autoTrackCounters / autoTrackOutbound). Un nouvel envoi ne déclenche aucune alerte.
   const state = await editStore((st) => {
+    if (counter) noteCounterSent(st, st.userId, id); else noteSent(st, st.userId, id);
     st.snapshot ||= { inbound: [], completed: [], outbound: [], at: 0 };
     const list = Array.isArray(st.snapshot.outbound) ? st.snapshot.outbound : [];
     if (!list.some(t => Number(t.tradeId) === id)) {
@@ -1027,11 +1048,10 @@ async function afterSend(tradeId, partner = null) {
 
 /* ======================= synchro entre appareils ======================= */
 
-/** Reglages modifies sur un autre appareil : adoptes ici, puis appliques comme apres un import. */
+/** Synchro des réglages (sync.js) ; ceux venus d'un autre appareil sont appliqués comme après un import. */
 async function syncFromCloud() {
-  const merged = await pullSettings(await getSettings());
-  if (!merged) return;
-  const settings = await adoptSyncedSettings(merged);
+  const settings = await syncNow(cleanSettings);
+  if (!settings) return;
   setLang(settings.lang);
   await configureAlarm(settings);
   await applySidePanel(settings);
@@ -1039,8 +1059,13 @@ async function syncFromCloud() {
   await setBadge((await getState()).inboundCount, settings, false);
 }
 
+// Les réglages d'un autre appareil arrivent clé par clé : on attend qu'ils soient tous là (300 ms de calme).
+let syncInTimer = null;
 B.storage.onChanged?.addListener(async (changes, areaName) => {
-  if (isSettingsChange(changes, areaName)) await safe(syncFromCloud);
+  if (isSettingsChange(changes, areaName)) {
+    clearTimeout(syncInTimer);
+    syncInTimer = setTimeout(() => { safe(syncFromCloud); }, 300);
+  }
   for (const id of await safe(() => closedElsewhere(changes, areaName), [])) {
     await safe(() => B.notifications.clear(id));
   }
@@ -1151,7 +1176,8 @@ B.notifications.onButtonClicked?.addListener(async (id, idx) => {
     const settings = await getSettings();
     setLang(settings.lang);          // réveil à froid par ce clic : la langue n'est pas encore posée
     if (!settings.ignoredUsers.some(u => Number(u.id) === Number(rec.userId))) {
-      await saveSettings({ ignoredUsers: [...settings.ignoredUsers, { id: rec.userId, name: rec.userName }] });
+      await saveSettings((cur) => cur.ignoredUsers.some(u => Number(u.id) === Number(rec.userId)) ? null
+        : { ignoredUsers: [...cur.ignoredUsers, { id: rec.userId, name: rec.userName }] });
       await notifySystem(t('Utilisateur ignoré'), t("{who} ne déclenchera plus d'alerte.", { who: rec.userName }));
     }
   }
@@ -1162,22 +1188,6 @@ B.notifications.onClosed?.addListener(async (id, byUser) => {
   await forgetNotif(id);
   // Fermee a la main ici : elle disparait aussi de mes autres appareils.
   if (byUser && id.startsWith('ronote:')) await safe(async () => shareNotifs([id], await getSettings(), true));
-});
-
-/* La page de lancement de Roblox (/games/start) ne redirige pas : laissée ouverte, chaque rechargement
-   (onglet en veille réactivé, onglets restaurés au démarrage) relance le jeu. Elle est donc fermée dès
-   qu'on passe à un autre onglet : le client est lancé, ou la demande « Ouvrir Roblox ? » a eu sa réponse. */
-const LAUNCH_RE = /^https:\/\/www\.roblox\.com\/games\/start(?:[?#/]|$)/;
-B.tabs.onActivated?.addListener(async ({ tabId }) => {
-  const { playTabs = [] } = await B.storage.session.get('playTabs');
-  if (!playTabs.length) return;
-  const stay = playTabs.filter(id => id === tabId);
-  for (const id of playTabs) {
-    if (id === tabId) continue;
-    const tab = await B.tabs.get(id).catch(() => null);
-    if (tab && LAUNCH_RE.test(tab.url || '')) await safe(() => B.tabs.remove(id));
-  }
-  await B.storage.session.set({ playTabs: stay });
 });
 
 /* ============================ messages ================================= */
@@ -1345,15 +1355,56 @@ const searchCache = new Map();
 // (le code expire vite côté Roblox) ; un service worker endormi oblige juste à renvoyer.
 const twoStepPending = new Map();
 const TWO_STEP_TTL = 5 * 60e3;
-async function askTwoStep(challenge, msg) {
-  if (challenge === true || msg.challengeHeaders) return { challenge: true, error: 'vérification en deux étapes requise' };
+async function askTwoStep(challenge, msg, sender = null) {
+  const need = { challenge: true, error: 'vérification en deux étapes requise' };
+  if (challenge === true || msg.challengeHeaders) return need;
+  const me = (await getState()).userId;
+  // Mass send : personne pour taper un code ; il ne continue que si le code automatique est déverrouillé.
+  if (msg.mass && !(await openSecret(me))) return need;
   let media = null;
-  try { media = await api.twoStepStart(challenge, (await getState()).userId); } catch { media = null; }
-  if (!media) return { challenge: true, error: 'vérification en deux étapes requise' };
+  try { media = await api.twoStepStart(challenge, me); } catch { media = null; }
+  if (!media) return need;
+  const userId = Number(challenge?.meta?.userId) || Number(me) || 0;
+  // Code automatique déverrouillé (totp.js, « Remplir le code tout seul ») : on répond nous-mêmes, sans rien demander.
+  let autoFailed = false;
+  if (media === 'authenticator') {
+    const secret = await openSecret(userId);
+    if (secret) {
+      try {
+        const headers = await api.twoStepFinish(challenge, media, await codeNow(secret));
+        return handleMessage({ ...msg, challengeHeaders: headers }, sender);
+      } catch (e) {
+        if (!e?.badCode) return { error: String(e?.message || e) };
+        autoFailed = true;                       // l'heure du PC, ou une clé périmée : on demande à la main
+      }
+    }
+  }
+  if (msg.mass) return need;
   for (const [k, v] of twoStepPending) if (Date.now() - v.at > TWO_STEP_TTL) twoStepPending.delete(k);
   const key = crypto.randomUUID();
   twoStepPending.set(key, { challenge, media, msg, at: Date.now() });
-  return { twoStep: { key, media } };
+  // Le compte : le popup y cherche un coffre de code automatique (src/common/totp.js).
+  return { twoStep: { key, media, userId, ...(autoFailed ? { autoFailed: true } : {}) } };
+}
+
+/* Le code automatique sur roblox.com (content/auto-2sv.js) : la page montre la fenêtre de code de Roblox,
+   le script demande le code. Rendu seulement si la clé est déverrouillée, si le compte demande d'abord
+   l'application d'authentification (pas un code par e-mail ou SMS), et pas plus de 4 fois par minute. */
+let siteCodes = [], primaryCache = { uid: 0, at: 0, media: null };
+async function siteTwoStepCode(sender) {
+  if (!/^https:\/\/www\.roblox\.com\//.test(String(sender?.url || sender?.tab?.url || ''))) return {};
+  const uid = Number((await getState()).userId) || 0;
+  const secret = uid ? await openSecret(uid) : null;
+  if (!secret) return {};
+  siteCodes = siteCodes.filter(t => Date.now() - t < 60e3);
+  if (siteCodes.length >= 4) return {};
+  if (primaryCache.uid !== uid || Date.now() - primaryCache.at > 10 * 60e3) {
+    const media = await api.twoStepPrimary(uid).catch(() => null);
+    primaryCache = { uid, at: Date.now(), media };
+  }
+  if (primaryCache.media !== 'authenticator') return {};
+  siteCodes.push(Date.now());
+  return { code: await codeNow(secret) };
 }
 
 /**
@@ -1453,7 +1504,7 @@ async function sendNewTrade(msg) {
     }]);
     return { ok: true, via: res.via, tradeId, state: sentState, card };
   } catch (e) {
-    if (e?.challenge) return msg.mass ? { challenge: true, error: 'vérification en deux étapes requise' } : askTwoStep(e.challenge, msg);
+    if (e?.challenge) return askTwoStep(e.challenge, msg);      // Mass send : seulement si le code automatique est déverrouillé
     return { error: String(e?.message || e), status: Number(e?.status) || 0 };
   }
 }
@@ -2043,14 +2094,17 @@ async function handleMessage(msg, sender = null) {
     case 'ronote:wl-set': {
       const settings = await getSettings();
       let list = settings.watchList.filter(w => watchKey(w) !== watchKey(msg.item || {}));
-      if (msg.remove) { await saveSettings({ watchList: list }); return { ok: true }; }
+      if (msg.remove) { await saveSettings((cur) => ({ watchList: cur.watchList.filter(w => watchKey(w) !== watchKey(msg.item || {})) })); return { ok: true }; }
       const old = settings.watchList.find(w => watchKey(w) === watchKey(msg.item));
       const item = { id: Number(msg.item.id), kind: msg.item.kind === 'bundle' ? 'bundle' : 'asset',
         name: String(msg.item.name || old?.name || '').slice(0, 60), target: Math.max(0, Math.floor(Number(msg.item.target ?? old?.target) || 0)) };
       if (!old && list.length >= WATCH_FREE && !await premiumHas('watchlist')) return { error: 'locked', max: WATCH_FREE };
       list = old ? settings.watchList.map(w => watchKey(w) === watchKey(item) ? item : w) : [item, ...list];
       if (list.length > WATCH_MAX) return { error: t('{n} items au plus', { n: WATCH_MAX }) };
-      await saveSettings({ watchList: list });
+      await saveSettings((cur) => {
+        const has = cur.watchList.some(w => watchKey(w) === watchKey(item));
+        return { watchList: has ? cur.watchList.map(w => watchKey(w) === watchKey(item) ? item : w) : [item, ...cur.watchList].slice(0, WATCH_MAX) };
+      });
       return { ok: true };
     }
     // « Deja trade avec lui » (Profils, Deals, 18 nov.) : pour chaque partenaire connu du journal local
@@ -2059,9 +2113,9 @@ async function handleMessage(msg, sender = null) {
     case 'ronote:play-game': {
       const id = Number(msg.placeId);
       if (!(id > 0)) return { error: 'jeu inconnu' };
-      const tab = await B.tabs.create({ url: `https://www.roblox.com/games/start?placeId=${id}` });
-      const { playTabs = [] } = await B.storage.session.get('playTabs');
-      await B.storage.session.set({ playTabs: [...playTabs, tab.id].slice(-5) });
+      // 7 déc. (« ça me fait rejoindre Roblox toutes les X minutes ») : /games/start relançait le jeu à chaque
+      // rechargement de l'onglet. La page du jeu, elle, ne lance rien seule : content/hook.js lance une fois (`rnplay`).
+      await B.tabs.create({ url: `https://www.roblox.com/games/${id}?rnplay=${id}` });
       return { ok: true };
     }
     case 'ronote:place-info': {
@@ -2126,7 +2180,7 @@ async function handleMessage(msg, sender = null) {
     }
     // Un trade envoyé depuis la page de Roblox (content/hook.js → relay.js) : même traitement.
     case 'ronote:page-sent':
-      await afterSend(msg.tradeId);
+      await afterSend(msg.tradeId, null, !!msg.counter);
       return { ok: true };
     case 'ronote:sent-record': {
       const settings = await getSettings();
@@ -2187,12 +2241,11 @@ async function handleMessage(msg, sender = null) {
       const key = msg.key === 'favUsers' ? 'favUsers' : 'laterUsers';
       const id = Number(msg.userId);
       if (!id) return { error: 'identifiant invalide' };
-      const settings = await getSettings();
-      const rest = settings[key].filter(u => Number(u.id) !== id);
-      if (!msg.on) return { settings: await saveSettings({ [key]: rest }) };
+      const without = (cur) => cur[key].filter(u => Number(u.id) !== id);
+      if (!msg.on) return { settings: await saveSettings((cur) => ({ [key]: without(cur) })) };
       const [prof, thumb] = await Promise.all([safe(() => api.getUserProfile(id), null), safe(() => api.getUserHeadshot(id), null)]);
       const entry = { id, name: prof?.displayName || prof?.name || '', at: Date.now(), ...(thumb ? { thumb, thumbAt: Date.now() } : {}) };
-      return { settings: await saveSettings({ [key]: [entry, ...rest] }) };
+      return { settings: await saveSettings((cur) => ({ [key]: [entry, ...without(cur)] })) };
     }
     case 'ronote:headshot':
       return { url: await api.getUserHeadshot(Number(msg.userId)) };
@@ -2207,9 +2260,8 @@ async function handleMessage(msg, sender = null) {
         ({ id, name } = hit);
       }
       if (!id) return { error: 'identifiant invalide' };
-      const settings = await getSettings();
-      if (settings.ignoredUsers.some(u => Number(u.id) === id)) return { settings };
-      return { settings: await saveSettings({ ignoredUsers: [...settings.ignoredUsers, { id, name }] }) };
+      return { settings: await saveSettings((cur) => cur.ignoredUsers.some(u => Number(u.id) === id) ? null
+        : { ignoredUsers: [...cur.ignoredUsers, { id, name }] }) };
     }
 
     case 'ronote:portfolio': {
@@ -2330,10 +2382,11 @@ async function handleMessage(msg, sender = null) {
       if (!state.userId) return { error: 'non connecté' };
       if (!partnerId) return { error: 'partenaire inconnu' };
       // 1er déc. : un NOUVEAU trade demande d'abord à Roblox si ce joueur accepte les trades (réglages, compte limité).
-      const [settings, inv, can] = await Promise.all([
+      const [settings, inv, can, myPremium, partnerPremium] = await Promise.all([
         getSettings(),
         Promise.allSettled([collectiblesOf(state.userId, msg.fresh, true), collectiblesOf(partnerId, msg.fresh)]),
-        msg.tradeId ? null : api.canTradeWith(partnerId)
+        msg.tradeId ? null : api.canTradeWith(partnerId),
+        api.hasPremium(state.userId), api.hasPremium(partnerId)
       ]);
       const cat = await getCatalog(settings);
       // Les objets echangeables de Roblox (v2) : visages, UGC et doublons compris. Un objet du trade
@@ -2354,7 +2407,8 @@ async function handleMessage(msg, sender = null) {
       me.items = me.items.map((i, n) => lite(i, n));
       them.items = them.items.map((i, n) => lite(i, n + me.items.length));
       await flushThumbs();
-      return { me, them, myId: state.userId, blocked: can?.canTrade === false ? can.status || 'unknown' : null };
+      return { me, them, myId: state.userId, blocked: can?.canTrade === false ? can.status || 'unknown' : null,
+        noRobux: { give: myPremium === false, get: partnerPremium === false } };
     }
 
     /** Envoie la contre-offre composee dans le popup (deux clics cote interface). */
@@ -2381,7 +2435,7 @@ async function handleMessage(msg, sender = null) {
         // La contre-offre est un nouveau trade envoyé : dans les « Envoyés » tout de suite aussi.
         let newId = null;
         newId = api.createdTradeId(res.body);
-        const after = newId ? await afterSend(newId, { id: Number(msg.partnerId), name: msg.partner || '', displayName: msg.partner || '' }) : null;
+        const after = newId ? await afterSend(newId, { id: Number(msg.partnerId), name: msg.partner || '', displayName: msg.partner || '' }, true) : null;
         const card = newId ? await sentCard(newId, state0.userId, msg) : null;
         await pushHistory([{
           at: Date.now(), kind: 'countered_by_me', tradeId: id, uid: state.userId,
@@ -2408,6 +2462,12 @@ async function handleMessage(msg, sender = null) {
 
     // Le code de vérification en deux étapes, tapé dans le popup : on valide le défi
     // puis on rejoue l'action en attente (la contre-offre) avec les en-têtes du défi résolu.
+    case 'ronote:auto-2sv':
+      return siteTwoStepCode(sender);
+    case 'ronote:auto-2sv-armed': {
+      const uid = Number((await getState()).userId) || 0;
+      return { armed: !!(uid && await openSecret(uid)) };
+    }
     case 'ronote:2sv': {
       const p = twoStepPending.get(String(msg.key || ''));
       if (!p || Date.now() - p.at > TWO_STEP_TTL) { twoStepPending.delete(String(msg.key || '')); return { error: 'expired' }; }
@@ -2488,8 +2548,7 @@ async function handleMessage(msg, sender = null) {
       return { ok: true };
     }
     case 'ronote:unmute': {
-      const settings = await getSettings();
-      return { settings: await saveSettings({ ignoredUsers: settings.ignoredUsers.filter(u => Number(u.id) !== Number(msg.userId)) }) };
+      return { settings: await saveSettings((cur) => ({ ignoredUsers: cur.ignoredUsers.filter(u => Number(u.id) !== Number(msg.userId)) })) };
     }
     case 'ronote:scraped-trade': {
       const st = await getState();
@@ -2550,6 +2609,21 @@ async function handleMessage(msg, sender = null) {
     case 'ronote:lucky-cat':
       return { luckyCat: await refreshLuckyCat(await getSettings()) };
     // L'export CSV veut tout le journal, pas les 100 lignes du popup.
+    case 'ronote:flex-open': {
+      // Le Studio Flex (src/flex/) lit sa carte dans storage.session : un rechargement de l'onglet la retrouve.
+      // Les trois dernières commandes seulement ; rien n'est écrit dans storage.local (les onglets Roblox l'écoutent).
+      if (!msg.job || !['trade', 'wallet', 'month', 'avatar'].includes(msg.job.kind)) return { error: 'carte inconnue' };
+      const area = B.storage.session ?? B.storage.local;
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const { flexJobs = {} } = await area.get('flexJobs');
+      const keep = Object.entries(flexJobs).sort((a, b) => (a[1].at || 0) - (b[1].at || 0)).slice(-2);
+      await area.set({ flexJobs: { ...Object.fromEntries(keep), [id]: { ...msg.job, at: Date.now() } } });
+      const near = sender?.tab ? { index: sender.tab.index + 1, openerTabId: sender.tab.id } : {};
+      await B.tabs.create({ url: B.runtime.getURL(`flex/flex.html#${id}`), ...near });
+      return { ok: true };
+    }
+    case 'ronote:avatar':
+      return studioAvatar(msg);
     case 'ronote:history':
       return { history: await getHistory() };
     case 'ronote:history-clear':
@@ -2561,6 +2635,108 @@ async function handleMessage(msg, sender = null) {
   }
 }
 
+/**
+ * Le Studio Avatar (flex/avatar.js) : lire et enregistrer les réglages des miniatures de l'avatar.
+ * Les appels partent d'ici (session, jeton CSRF, relais par un onglet roblox.com au besoin) ; tout ce
+ * qui vient de la page est borné avant de partir chez Roblox.
+ */
+const AVATAR_RANGE = { fov: [15, 45], rot: [-60, 60], dist: { 2: [1, 2], 1: [0.5, 2] } };
+const bound = (v, [lo, hi], dflt) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt; };
+/**
+ * La pose d'une emote, pour le studio photo. Aucune API de Roblox ne dessine un avatar dans une pose sans
+ * l'enregistrer : la pose est « prêtée » par la miniature. On l'y enregistre, on attend le nouveau rendu
+ * (30 s au plus), puis on remet exactement les réglages d'avant (ou ceux de Roblox par défaut). Tout se fait
+ * ici, pas dans l'onglet : fermer le Studio en cours de route n'empêche pas la remise.
+ */
+let poseBusy = false;
+async function borrowPose(type, emoteId) {
+  const emote = Math.trunc(Number(emoteId));
+  if (!Number.isSafeInteger(emote) || emote <= 0) return { error: 'ID' };
+  if (poseBusy) return { error: 'busy' };
+  poseBusy = true;
+  const kind = type === 2 ? 'avatar' : 'avatar-headshot';
+  let url = '', restored = true;
+  try {
+    const uid = Number((await api.getAuthenticatedUser())?.id);
+    if (!uid) return { error: 'login' };
+    const before = (await api.thumbnailCustomizations())?.avatarThumbnailCustomizations?.find(c => Number(c.thumbnailType) === type) || null;
+    const start = await api.avatarThumbnail(uid, kind).catch(() => null);
+    if (Number(before?.emoteAssetId) === emote && start?.state === 'Completed') url = start.imageUrl;       // déjà la pose enregistrée
+    else {
+      const camera = before?.camera || { fieldOfViewDeg: 30, yRotDeg: 0, distanceScale: 1 };
+      try {
+        await api.saveThumbnailCustomization({ thumbnailType: type, emoteAssetId: emote, camera });
+        await api.redrawThumbnail().catch(() => {});
+        for (let n = 0; n < 20 && !url; n++) {
+          await new Promise(r => setTimeout(r, 1500));
+          const th = await api.avatarThumbnail(uid, kind).catch(() => null);
+          if (th?.state === 'Completed' && th.imageUrl && th.imageUrl !== start?.imageUrl) url = th.imageUrl;
+        }
+      } finally {
+        const restore = () => (before
+          ? api.saveThumbnailCustomization({ thumbnailType: type, emoteAssetId: Number(before.emoteAssetId) || 0, camera: before.camera })
+          : api.resetThumbnailCustomization(type));
+        restored = await restore().then(() => true, () => restore().then(() => true, () => false));   // une 2e chance
+        await api.redrawThumbnail().catch(() => {});
+      }
+    }
+    const name = (await api.assetDetails(emote).catch(() => null))?.Name || '';
+    return url ? { imageUrl: url, name, restored } : { error: 'timeout', restored };
+  } catch (e) {
+    return { error: e?.message || String(e), restored };
+  } finally {
+    poseBusy = false;
+  }
+}
+
+async function studioAvatar(msg) {
+  const type = Number(msg.thumbType) === 1 ? 1 : 2;
+  try {
+    switch (msg.op) {
+      case 'load': {
+        const me = await api.getAuthenticatedUser();
+        const [custom, emotes] = await Promise.all([
+          api.thumbnailCustomizations().catch(() => null),
+          api.equippedEmotes().catch(() => [])
+        ]);
+        const list = (custom?.avatarThumbnailCustomizations || []);
+        // L'emote enregistrée n'est pas forcément équipée : son nom vient du catalogue.
+        const names = {};
+        for (const c of list) {
+          const id = Number(c.emoteAssetId);
+          if (id && !(emotes || []).some(e => Number(e.assetId) === id)) names[id] = (await api.assetDetails(id).catch(() => null))?.Name || '#' + id;
+        }
+        return { me: { id: Number(me?.id) || 0, name: String(me?.name || ''), displayName: String(me?.displayName || '') }, custom: list, emotes: emotes || [], names };
+      }
+      case 'thumb':
+        return { thumb: await api.avatarThumbnail(Number(msg.userId), msg.kind === 'avatar' ? 'avatar' : 'avatar-headshot') };
+      case 'meta3d':
+        return { meta: await api.avatar3dMeta(Number(msg.userId)) };
+      case 'save': {
+        const s = msg.settings || {};
+        const emote = Math.trunc(Number(s.emote));
+        const body = {
+          thumbnailType: type,
+          emoteAssetId: Number.isSafeInteger(emote) && emote > 0 ? emote : 0,
+          camera: { fieldOfViewDeg: bound(s.fov, AVATAR_RANGE.fov, 30), yRotDeg: bound(s.rot, AVATAR_RANGE.rot, 0), distanceScale: bound(s.dist, AVATAR_RANGE.dist[type], 1) }
+        };
+        await api.saveThumbnailCustomization(body);
+        await api.redrawThumbnail().catch(() => {});      // limité par Roblox : l'enregistrement redessine de toute façon
+        return { ok: true, saved: body };
+      }
+      case 'reset':
+        await api.resetThumbnailCustomization(type);
+        await api.redrawThumbnail().catch(() => {});
+        return { ok: true };
+      case 'pose':
+        return borrowPose(type, msg.emote);
+      default:
+        return { error: 'opération inconnue' };
+    }
+  } catch (e) {
+    return { error: e?.message || String(e) };
+  }
+}
 
 // Les regles de session ne survivent pas au redemarrage du navigateur : on les
 // repose a chaque reveil du worker, avant la premiere requete.

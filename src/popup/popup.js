@@ -7,10 +7,10 @@ import { DEMAND_LABEL, TREND_LABEL } from '../common/roli.js';
 import { t, p as plural, locale } from '../common/i18n.js';
 import { ic, fillIcons } from '../common/icons.js';
 import { partnerTimeline, partnerStats, accountAge, YOUNG_ACCOUNT_DAYS } from '../common/player.js';
-import { withDefaults, withStateDefaults, keepWithToday } from '../common/state.js';
+import { withDefaults, withStateDefaults, keepWithToday, SEND_LIMIT, sentWindow } from '../common/state.js';
 import { $, send, ask, applyLang as applyPageLang, onStoredChange, factHtml, REDUCED_MOTION } from '../common/ui.js';
 import { renderProfiles } from './profiles.js';
-import { renderDeals, compose } from './deals.js';
+import { renderDeals, compose, prefs as dealPrefs, AUTOFILL_LEGACY } from './deals.js';
 import { renderQuickJoins } from './quickjoin.js';
 import { renderMyItems } from './myitems.js';
 import { renderWatchlist } from './watchlist.js';
@@ -18,7 +18,7 @@ import { renderRoliDeals } from './roli-deals.js';
 import { renderValueChanges } from './vchanges.js';
 import { nwTradeCard } from './nwcard.js';
 import { lockHtml } from './lock.js';
-import { FLEX_PLOT } from './recap.js';
+import { RANGES, WALLET_SERIES, HERO_LABEL, WALLET_KEY, rangeStart } from '../flex/wallet.js';
 import { goalHtml, mountGoalEditor } from './goal.js';
 import { openOverlay, captureFocus, releaseFocus } from './overlay.js';
 import { askTwoStepCode } from './twostep.js';
@@ -42,7 +42,6 @@ const IN_PANEL = new URLSearchParams(location.search).has('panel');
 const lazy = (load) => { let p = null; const get = () => (p ||= load().then(m => (get.mod = m))); return get; };
 const coinMod = lazy(() => import('./coinflip.js'));
 const tradeAdsMod = lazy(() => import('./tradeads.js'));
-const shareMod = lazy(() => import('./share.js'));
 const counterMod = lazy(() => import('./counter.js'));
 if (IN_PANEL) document.documentElement.classList.add('in-panel');
 // Fenetre courante, lue d'avance : `sidePanel.open()` exige le geste de
@@ -1061,6 +1060,18 @@ document.addEventListener('pointerover', (e) => {
 });
 
 /** 25 nov. : le bouton Trade (Profils, Deals) compose le trade ici, dans le même éditeur que la contre-offre. */
+// « Remplissage auto » lit les réglages du popup ; l'ancienne case du localStorage devient le réglage, une fois.
+dealPrefs.settings = () => data.settings;
+(() => {
+  let old = null;
+  try { old = localStorage.getItem(AUTOFILL_LEGACY); } catch { return; }
+  if (old === null) return;
+  const done = () => { try { localStorage.removeItem(AUTOFILL_LEGACY); } catch { /* privé */ } };
+  if (old !== '1') { done(); return; }
+  send({ type: 'ronote:settings', patch: { tradeAutoFill: true } })
+    .then((r) => { if (r?.settings) { data.settings = r.settings; done(); } }).catch(() => {});   // échec : on réessaiera à la prochaine ouverture
+})();
+
 compose.open = (partner, mine, theirs) => {
   if (data.settings?.composeInPopup === false || !partner?.id) return false;
   closeZoom();
@@ -1773,6 +1784,19 @@ function dayChange(series) {
   return { delta: last.v - ref.v, pct: ((last.v - ref.v) / ref.v) * 100 };
 }
 
+/** Trades envoyés sur 24 h glissantes, face à la limite de Roblox : la plus vieille place revient 24 h après. */
+function quotaHtml(sent) {
+  const n = sent.length, left = Math.max(0, SEND_LIMIT - n);
+  const free = sent.length ? t('une place se libère {when}', { when: untilHtml(sent[0] + 864e5) }) : '';
+  const tone = left === 0 ? 'loss' : left <= 10 ? 'warn' : '';
+  return `<div class="w-fact h-quota" data-tone="${tone}" title="${escapeHtml(t('Les contre-offres ne comptent pas dans la limite de Roblox.'))}">
+    <span>${t('Trades envoyés · 24 h')}</span>
+    <b>${n}<small> / ${SEND_LIMIT}</small></b>
+    <div class="h-qbar"><i style="width:${Math.min(100, n / SEND_LIMIT * 100).toFixed(1)}%"></i></div>
+    <small>${[left ? plural(left, '{n} restant', '{n} restants') : t('Limite atteinte'), free].filter(Boolean).join(' · ')}</small>
+  </div>`;
+}
+
 function renderHome(entering) {
   const st = data.state || {};
   const hist = data.history || [];
@@ -1852,6 +1876,8 @@ function renderHome(entering) {
     ${factHtml(t('Réévaluations'), revals.length,
       revals.length ? `<em class="${toneOf(revalEffect)}">${t('effet {v}', { v: amountSigned(revalEffect) })}</em>` : '')}
   </section>`;
+  // Juste sous le portefeuille : visible sans faire défiler (sous les tuiles, on ne le voyait pas).
+  const quota = `<section class="w-facts h-tiles">${quotaHtml(sentWindow(st))}</section>`;
 
   // Ce qui attend une action : un clic y mène.
   const inbound = (st.snapshot?.inbound || []).map(x => ({ x, c: cards.inbound.get(x.tradeId) })).filter(e => e.c);
@@ -1925,7 +1951,7 @@ function renderHome(entering) {
     : '';
 
   const typed = document.getElementById('h-uq')?.value || '';   // un redessin ne vide pas la saisie
-  listEl.innerHTML = hero + join + news + tiles + todoHtml + usersHtml + recentHtml;
+  listEl.innerHTML = hero + join + news + quota + tiles + todoHtml + usersHtml + recentHtml;
   if (typed) document.getElementById('h-uq').value = typed;
   fillUserThumbs();
   fillUserPresence();
@@ -2131,19 +2157,7 @@ function openGoal() {
  * à rebours depuis SON dernier point, en mois du calendrier (UTC). « 1m » du
  * 24 septembre part donc du 24 août, pas de « 30 jours avant maintenant » :  * sinon la variation ne tombait pas sur celle du site.
  */
-function rolimonsRangeStart(key) {
-  const pts = data.portfolio || [];
-  const max = pts.length ? pts[pts.length - 1].at : Date.now();
-  const d = new Date(max);
-  switch (key) {
-    case '1w': return max - 7 * 864e5;
-    case '1m': d.setUTCMonth(d.getUTCMonth() - 1); return d.getTime();
-    case '3m': d.setUTCMonth(d.getUTCMonth() - 3); return d.getTime();
-    case '6m': d.setUTCMonth(d.getUTCMonth() - 6); return d.getTime();
-    case '1y': d.setUTCFullYear(d.getUTCFullYear() - 1); return d.getTime();
-    default: return 0;
-  }
-}
+const rolimonsRangeStart = (key) => rangeStart(data.portfolio, key);
 
 /**
  * Ce que montre le graphique du Portefeuille : période choisie (1s … Tout),
@@ -2171,115 +2185,17 @@ function walletView(all = walletSeries()) {
   return { range, inRange, keys, primary, pdef, cur, nowOf, now, start, delta, pct };
 }
 
-/** La période du graphique, en toutes lettres, pour la carte. */
-const RANGE_LONG = { '1w': '7 jours', '1m': '1 mois', '3m': '3 mois', '6m': '6 mois', '1y': '1 an', all: 'depuis le début' };
-
 /**
- * La carte « Mon inventaire » : le graphique Rolimon's du Portefeuille, et
- * rien d'autre. Chiffres et courbes viennent tous de la courbe que publie
- * Rolimon's (une mesure par jour) : pas du relevé en direct de RoNote, sur
- * la période et avec les courbes choisies dans le Portefeuille. Le tracé est
- * celui du graphique (même modèle, même lissage), agrandi pour la carte.
+ * Le Studio Flex (src/flex/), dans un onglet. La carte du portefeuille, il la calcule lui-même
+ * (flex/wallet.js) et suit la période choisie ici ; le bilan du mois lit le journal complet.
  */
-function walletFlexData(anon = false) {
-  const st = data.state || {};
-  const roli = (data.portfolio || []).filter(p => p.v > 0).sort((a, b) => a.at - b.at);
-  const range = RANGES.find(r => r.key === wallet.range) || RANGES[1];
-  const since = rolimonsRangeStart(range.key);
-  const inRange = roli.filter(p => p.at >= since);
-  const pts = downsample(inRange.length >= 2 ? inRange : roli.slice(-2));
-  const keys = wallet.series;
-  const primary = keys[0];
-  const last = roli[roli.length - 1] || {};
-  const head = pts[0] || last;
-  const now = last[primary] || 0;
-  const delta = now - (head[primary] || now);
-  const pct = head[primary] ? delta / head[primary] * 100 : 0;
-  const rank = st.portfolioRank || 0;
-  const tile = { v: [t('Value'), last.v], r: [t('RAP'), last.r], rank: [t('Rang'), rank, '#'], n: [t('Objets'), last.n] };
-  // Carte anonyme : chaque chiffre devient sa variation sur la période, et le rang disparaît.
-  const change = (k) => {
-    const a = head[k], b = last[k];
-    return a ? fmtPct((b - a) / a * 100) : 'N/A';
-  };
-  const tiles = anon
-    ? [[t('Value'), change('v')], [t('RAP'), change('r')], [t('Objets'), last.n]]
-    : (primary === 'v' ? ['r', 'rank', 'n'] : primary === 'r' ? ['v', 'rank', 'n'] : ['v', 'r', 'rank']).map(k => tile[k]);
-
-  // Le graphique, avec le modèle du Portefeuille, ramené à la zone de la carte.
-  let chart = null;
-  if (pts.length >= 2) {
-    const m = chartModel(pts, keys, WALLET_SERIES);
-    const { x, y, w, h } = FLEX_PLOT;
-    const xy = (i, v) => [x + m.xs[i] * w, y + (1 - (v - m.min) / m.span) * h];
-    const max = m.min + m.span;
-    // Anonyme : les repères du graphique parlent en % depuis le début de la période.
-    const base = m.lines[0].base;
-    const label = (v) => m.percent ? fmtPct(v) : anon && WALLET_SERIES[primary].money ? fmtPct(base ? (v - base) / base * 100 : 0) : WALLET_SERIES[primary].money ? fmtNum(v) : fmtFull(v);
-    // Plus haut et plus bas de la première courbe, sauf aux deux bouts (le départ et « maintenant » ont leur repère).
-    const vals = m.lines[0].vals, n = vals.length;
-    let hi = 0, lo = 0;
-    vals.forEach((v, i) => { if (v > vals[hi]) hi = i; if (v < vals[lo]) lo = i; });
-    // Les repères posés sur la courbe disent le montant exact : « 1.8M » au départ comme à l'arrivée ne disait rien.
-    const exact = (v) => (!m.percent && !anon && WALLET_SERIES[primary].money ? new Intl.NumberFormat(locale()).format(Math.round(v)) : label(v));
-    const mark = (i) => (i > 0 && i < n - 1 && vals[hi] !== vals[lo])
-      ? { x: xy(i, vals[i])[0], y: xy(i, vals[i])[1], text: exact(vals[i]), at: pts[i].at } : null;
-    chart = {
-      lines: m.lines.map(l => {
-        const pts2 = l.vals.map((v, i) => xy(i, v));
-        const last = pts[n - 1][l.key] || 0;
-        return { color: WALLET_SERIES[l.key].color, label: t(WALLET_SERIES[l.key].label), path: smoothPath(pts2), end: pts2[n - 1], start: pts2[0],
-          pct: l.base ? (last - l.base) / l.base * 100 : 0 };
-      }),
-      top: label(max), bottom: label(m.min),
-      base: { y: xy(0, vals[0])[1], text: exact(vals[0]) },
-      now: { y: xy(n - 1, vals[n - 1])[1], text: exact(vals[n - 1]) },
-      hi: mark(hi), lo: mark(lo),
-      t0: pts[0].at, t1: pts[n - 1].at,
-      from: fmtDate(pts[0].at), to: fmtDate(pts[n - 1].at),
-      box: FLEX_PLOT
-    };
-  }
-  return {
-    label: t(HERO_LABEL[primary]),
-    value: now,
-    anon,
-    asOf: last.at || null,
-    change: pts.length >= 2 ? { d: delta, pct, label: t(RANGE_LONG[range.key] || '30 jours'), all: range.key === 'all' } : null,
-    chart, tiles
-  };
-}
-
-/** La feuille de partage (share.js), avec ce que le popup sait du compte. */
 function openSharing(mode = 'wallet') {
-  return shareMod().then(({ openShare }) => openShare(mode, {
-    walletCard: walletFlexData,
-    series: walletSeries(),   // la courbe du compte (pas `wallet`, les préférences du Portefeuille)
-    history: data.history,
-    historyLimit: data.settings?.historyLimit,
-    anon: hideAmounts(),
-    close: closeZoom
-  }));
+  const job = mode === 'wallet' ? { kind: 'wallet', wallet: { anon: hideAmounts() } } : { kind: 'month', month: { historyLimit: data.settings?.historyLimit } };
+  return send({ type: 'ronote:flex-open', job }).catch(() => {});
 }
 
 /* ============================= portefeuille ============================= */
 
-const RANGES = [
-  { key: '1w', label: '1s', days: 7 },
-  { key: '1m', label: '1m', days: 30 },
-  { key: '3m', label: '3m', days: 90 },
-  { key: '6m', label: '6m', days: 182 },
-  { key: '1y', label: '1a', days: 365 },
-  { key: 'all', label: 'Tout', days: 0 }
-];
-
-/** Les courbes du compte, dans l'ordre où elles s'empilent. */
-const WALLET_SERIES = {
-  v: { label: 'Value', color: '#4d9fff', money: true },
-  r: { label: 'RAP', color: '#2fd070', money: true },
-  n: { label: 'Collectibles', color: '#c792ea', money: false }
-};
-const HERO_LABEL = { v: 'Value du compte', r: 'RAP du compte', n: 'Nombre de collectibles' };
 
 /** Les courbes d'un objet, toutes en Robux. */
 const ITEM_SERIES = {
@@ -2312,7 +2228,6 @@ const SLICE_COLORS = ['#4d9fff', '#2fd070', '#c792ea', '#ffb02e', '#ff7a85', '#3
  * localStorage suffit. Stockage bloqué ou vidé, on repart des valeurs par
  * défaut sans rien casser. La recherche, elle, ne survit pas à la fermeture.
  */
-const WALLET_KEY = 'ronote:wallet';
 const WALLET_PREFS = ['range', 'series', 'hidden', 'view', 'sort', 'filter'];
 const wallet = { range: '1m', series: ['v'], hidden: false, view: 'list', sort: 'value', filter: 'all', query: '' };
 try {
@@ -3043,12 +2958,11 @@ function renderList() {
  *
  * Un seul écouteur pour tout le popup, en phase de capture (l'erreur d'une
  * image ne remonte pas) : il couvre aussi les images arrivées après coup,
- * sans recâbler chaque rendu. Les vignettes des fonds de carte (share.js)
- * ont leur propre repli.
+ * sans recâbler chaque rendu.
  */
 document.addEventListener('error', (e) => {
   const img = e.target;
-  if (img?.tagName !== 'IMG' || !img.getAttribute('src') || img.closest('.fx-bgs')) return;
+  if (img?.tagName !== 'IMG' || !img.getAttribute('src')) return;
   const ph = document.createElement('div');
   ph.className = (img.className ? img.className + ' ' : '') + 'ph';
   ph.innerHTML = ic(img.dataset.icon ?? (img.closest('.rec-row') ? 'face' : 'box'));

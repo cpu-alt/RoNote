@@ -755,6 +755,12 @@ export async function twoStepStart(ch, userId = 0) {
   return media;
 }
 
+/** Le mode principal de la 2SV du compte (`authenticator`, `email`, `sms`), ou null : celui que la fenêtre de Roblox demande d'abord. */
+export async function twoStepPrimary(userId) {
+  const j = await apiGet(`${TSV}/users/${Number(userId)}/configuration`);
+  return MEDIA[String(j?.primaryMediaType || '').toLowerCase()] || null;
+}
+
 /** Vérifie le code et valide le défi ; rend les en-têtes à joindre quand on rejoue l'action. */
 export async function twoStepFinish(ch, media, code) {
   const uid = Number(ch.meta?.userId), cid = ch.meta?.challengeId, actionType = ch.meta?.actionType || 'Generic';
@@ -765,7 +771,11 @@ export async function twoStepFinish(ch, media, code) {
     const v = await apiPost(`${TSV}/users/${uid}/challenges/${media}/verify`, { challengeId: cid, actionType, code: clean });
     token = JSON.parse(v.body || '{}')?.verificationToken || '';
   } catch (e) {
-    throw Object.assign(new ApiError('code refusé', e?.status || 400), { badCode: true });
+    // Seul un refus du code est un « mauvais code » : trop d'essais, réseau ou panne de Roblox ne doivent pas
+    // faire croire à l'utilisateur que son code (ou sa clé du code automatique) est faux.
+    if (e?.status === 429) throw new ApiError('trop d’essais : attends une minute avant de recommencer', 429);
+    if (e?.status !== 400 && e?.status !== 403) throw e;
+    throw Object.assign(new ApiError('code refusé', e.status), { badCode: true });
   }
   if (!token) throw Object.assign(new ApiError('code refusé', 400), { badCode: true });
   if (ch.type === 'tradefriction') {
@@ -933,6 +943,25 @@ export async function canTradeWith(userId) {
     const v = { canTrade: j?.canTrade !== false, status: String(j?.status || '') };
     canTradeCache.set(uid, { at: Date.now(), v });
     return v;
+  } catch { return null; }
+}
+
+/**
+ * 8 déc. : ce joueur a-t-il Roblox Premium ? Sans Premium, Roblox refuse les Robux de son côté d'un trade
+ * (MYd : « impossible d'ajouter des Robux »). L'appel du badge Premium des profils ; true, false, ou null
+ * si Roblox ne répond pas (on ne bloque alors rien). En cache 6 h : le Premium change rarement.
+ */
+const premiumCache = new Map();
+export async function hasPremium(userId) {
+  const uid = Number(userId);
+  if (!uid) return null;
+  const hit = premiumCache.get(uid);
+  if (hit && Date.now() - hit.at < 6 * 3600e3) return hit.v;
+  try {
+    const j = await apiGet(`https://premiumfeatures.roblox.com/v1/users/${uid}/validate-membership`, { allowRelay: false });
+    if (typeof j !== 'boolean') return null;
+    premiumCache.set(uid, { at: Date.now(), v: j });
+    return j;
   } catch { return null; }
 }
 
@@ -1306,6 +1335,25 @@ export async function getUserHeadshot(userId) {
     return url;
   } catch { return null; }
 }
+
+/* ===================== Studio Avatar (flex/avatar.js, 7 déc.) =====================
+ * Les réglages que Roblox garde pour la miniature « corps entier » (type 2) et la tête (type 1) :
+ * une emote (la pose), le champ de vision, la rotation et la distance de la caméra. */
+const AVATAR = 'https://avatar.roblox.com/v1/avatar';
+export const thumbnailCustomizations = () => apiGet(`${AVATAR}/thumbnail-customizations`);
+export const equippedEmotes = () => apiGet('https://avatar.roblox.com/v1/emotes');
+export const saveThumbnailCustomization = (body) => apiPost(`${AVATAR}/thumbnail-customization`, body);
+export const resetThumbnailCustomization = (type) => apiPost(`${AVATAR}/thumbnail-customization/${Number(type)}`, {}, {}, 'DELETE');
+export const redrawThumbnail = () => apiPost(`${AVATAR}/redraw-thumbnail`, {});
+/** La miniature que Roblox affiche aujourd'hui : `kind` = avatar (corps entier) ou avatar-headshot. */
+export async function avatarThumbnail(userId, kind) {
+  const size = kind === 'avatar' ? '720x720' : '420x420';
+  const q = new URLSearchParams({ userIds: String(Number(userId)), size, format: 'Png', isCircular: 'false' });
+  return (await apiGet(`${THUMBS}/users/${kind === 'avatar' ? 'avatar' : 'avatar-headshot'}?${q}`))?.data?.[0] || null;
+}
+/** L'adresse du JSON 3D de l'avatar (caméra, boîte, empreintes des fichiers), ou son état. */
+export const avatar3dMeta = (userId) => apiGet(`${THUMBS}/users/avatar-3d?userId=${Number(userId)}`);
+export const assetDetails = (id) => apiGet(`https://economy.roblox.com/v2/assets/${Number(id)}/details`);
 
 /**
  * Profil public d'un joueur, pour sa fiche : la date de creation du compte
