@@ -100,7 +100,17 @@ function exportsOf(code) {
       if (t) names.add(t);
     }
   }
-  return names;
+  // `export const A = 1, B = 2;` : tous les noms, pas seulement le premier (comme exports_of de check.py).
+  for (const m of code.matchAll(/^\s*export\s+(?:const|let|var)\s+([\s\S]+?);/gm)) {
+    let depth = 0, cur = '';
+    for (const ch of m[1]) {
+      if ('([{'.includes(ch)) depth++;
+      else if (')]}'.includes(ch)) depth--;
+      if (ch === ',' && depth === 0) { names.add(cur.split('=')[0].trim()); cur = ''; } else cur += ch;
+    }
+    if (cur) names.add(cur.split('=')[0].trim());
+  }
+  return new Set([...names].filter(n => /^[A-Za-z0-9_$]+$/.test(n)));
 }
 
 let namedImports = 0;
@@ -152,7 +162,7 @@ ok(`scripts de contenu : ${globalNames.size} identifiant(s) hors enveloppe (0 at
 for (const h of walk(src).filter(f => f.endsWith('.html'))) {
   const code = readFileSync(h, 'utf8');
   for (const m of code.matchAll(/(?:src|href)="([^"#:]+)"/g)) {
-    if (!existsSync(resolve(dirname(h), m[1]))) fail(`${h.replace(src, 'src')} : ressource manquante -> ${m[1]}`);
+    if (!existsSync(resolve(dirname(h), m[1].split('?')[0]))) fail(`${h.replace(src, 'src')} : ressource manquante -> ${m[1]}`);
   }
 }
 ok('références HTML vérifiées');
