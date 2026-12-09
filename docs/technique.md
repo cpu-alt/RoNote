@@ -2017,3 +2017,17 @@ sont entre 52 et 60). Un nouveau fond dessiné doit passer cette mesure : pas de
 - Le bloc Profit n'a plus de fourchette à régler dans ce mode (la fiche renvoie vers Items donnés) ; le modèle n'en
   met pas.
 
+## Mass send : le mode test et le prix Smart (9 déc.)
+
+- **Mode test** : `startJob(flow, deps, clock, { test: true })` pose `job.test`. `processTarget` suit tout le chemin
+  d'un envoi (inventaire relu, offre remontée, `guardPlan`) et rend `{ kind: 'sim' }` à la place de `deps.send`.
+  `tickOnce` le compte dans `stats.sent` et `sentAt` (nombre de trades, rythme affiché) mais n'écrit ni `massSent`
+  (le test ne bloque pas un vrai envoi derrière) ni `massOpen` (rien à surveiller), et continue le tour au lieu de
+  s'arrêter au premier trade : on voit les résultats plus vite, au prix des mêmes lectures d'inventaire.
+- Le journal d'un trade simulé garde chaque item `{ n, v, r, p }` (nom, value, RAP, projected) : la page en fait
+  des cartes et un texte Markdown (« Copier pour Discord »). Pas d'envoi automatique vers Discord : il faudrait
+  passer par Neuronal (consentement, PRIVACY), noté dans TODO.md.
+- **Smart** (`priceRange`, aim `smart`) : base value, fourchette [−3 %, +40 %], `greedy` (le score prend le plus
+  grand gain au lieu de viser le quart de la fourchette) et `theirRap: 5` : comme Projected mass, l'offre ne passe
+  que si le joueur gagne au moins 5 % au RAP. Le RAP gonflé du projected rend les deux compatibles.
+

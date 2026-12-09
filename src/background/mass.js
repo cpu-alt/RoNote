@@ -81,9 +81,9 @@ function log(job, entry, now) {
   if (job.log.length > LOG_CAP) job.log.length = LOG_CAP;
 }
 
-function newJob(flow, cfg, now, preview = false) {
+function newJob(flow, cfg, now, preview = false, test = false) {
   return {
-    id: `j${now.toString(36)}`, flowId: flow.id, name: flow.name, cfg, preview,
+    id: `j${now.toString(36)}`, flowId: flow.id, name: flow.name, cfg, preview, test,
     status: 'running', reason: null, startedAt: now, endedAt: null, nextAt: now, pauseUntil: 0,
     queue: [], seen: {}, src: cfg.targets.map(t => ({ ...t, at: 0, cursor: '', done: false })),
     stats: { sent: 0, skipped: 0, examined: 0, errors: 0, cancelled: 0, why: {} }, streak: 0, limits: 0, sentAt: [], log: [], fails: {}, bad: {}
@@ -198,6 +198,8 @@ async function processTarget(job, tgt, ctx) {
   if (final.skip) return { kind: 'skip', reason: final.skip };
   let no = guardPlan(final, fresh, theirs, job.cfg);
   if (no) return { kind: 'skip', reason: no, plan: final };
+  // Mode test : tout le chemin d'un vrai envoi (inventaires relus, contrôles), sauf l'envoi.
+  if (job.test) return { kind: 'sim', plan: final };
   let res = await deps.send({ partnerId: tgt.id, partner: tgt.name, plan: final });
   // Refusé parce qu'un de ses items est parti entre-temps : son inventaire relu, l'offre est remontée
   // dessus et repart UNE fois (au lieu de perdre ce joueur). Pas d'autre essai : on reste sobre.
@@ -285,8 +287,13 @@ function entryOf(tgt, r) {
   if (r.plan && !r.plan.skip) {
     Object.assign(base, {
       give: names(r.plan.give), get: names(r.plan.get), giveValue: r.plan.giveValue, getValue: r.plan.getValue,
-      margin: r.plan.margin, theirRap: r.plan.theirRap
+      margin: r.plan.margin, theirRap: r.plan.theirRap, giveRap: r.plan.giveRap, getRap: r.plan.getRap
     });
+  }
+  // Un trade simulé : chaque item avec sa value et son RAP, pour le juger dans la page.
+  if (r.kind === 'sim') {
+    const side = (list) => list.map(i => ({ n: i.name || '?', v: Number(i.value) || 0, r: Number(i.rap) || Number(i.value) || 0, p: i.projected ? 1 : undefined }));
+    return { ...base, kind: 'sim', items: { give: side(r.plan.give), get: side(r.plan.get) }, gap: r.plan.gap };
   }
   if (r.kind === 'skip') return { ...base, kind: 'skip', reason: r.reason };
   if (r.kind === 'sent') return { ...base, kind: 'sent', tradeId: r.tradeId, retried: r.retried || undefined };
@@ -353,6 +360,14 @@ async function tickOnce(deps, clock, rnd) {
     const r = await processTarget(job, tgt, ctx);
     log(job, entryOf(tgt, r), clock());
     if (r.kind === 'skip') { job.stats.skipped++; job.stats.why ||= {}; job.stats.why[r.reason] = (job.stats.why[r.reason] || 0) + 1; continue; }
+    // Un trade simulé compte comme envoyé pour le nombre et le rythme, sans rien laisser derrière lui :
+    // pas de « déjà contacté », pas de surveillance. Le tour continue, pour en voir plus vite.
+    if (r.kind === 'sim') {
+      job.stats.sent++; job.streak = 0; job.limits = 0;
+      job.sentAt = [...(job.sentAt || []), clock()].filter(t => clock() - t < RATE_WINDOW).slice(-200);
+      if (job.stats.sent >= job.cfg.pace.maxTrades) finish(job, 'done', 'max', clock());
+      continue;
+    }
     if (r.kind === 'sent') {
       sent = true; job.stats.sent++; job.streak = 0; job.limits = 0; sentMap[tgt.id] = clock();
       pending.add(tgt.id);
@@ -376,11 +391,11 @@ async function tickOnce(deps, clock, rnd) {
 }
 
 /** Lance un scénario. Refusé s'il est mal assemblé ou si un autre tourne. */
-export async function startJob(flow, deps, clock = Date.now) {
+export async function startJob(flow, deps, clock = Date.now, { test = false } = {}) {
   if (!isRunnable(flow)) return { error: 'invalid', problems: validateFlow(flow) };
   const cur = await getJob();
   if (cur && cur.status === 'running') return { error: 'busy' };
-  const job = newJob(flow, compileFlow(flow), clock());
+  const job = newJob(flow, compileFlow(flow), clock(), false, !!test);
   await saveJob(job);
   massTick(deps, clock).catch(() => {});
   return { ok: true, job };

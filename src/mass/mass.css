@@ -603,3 +603,30 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 7px; border-radius: 6
 .pj-rule > .pj-on { grid-column: 3; }
 .pj-say { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--dim); }
 .pj-top .ph { display: block; background: var(--surface-3); }
+.pj-aim .a-smart.on { background: var(--accent-soft); color: var(--accent); }
+.pj-rule .pj-aim { grid-column: 1; }
+
+/* ---------- Mode test : les trades simulés ---------- */
+.test-t { font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent);
+  background: var(--accent-soft); padding: 2px 7px; border-radius: 6px; }
+.run-test { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 9px 12px; border-radius: 10px; font-size: 12.5px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 50%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.run-test > .ic { width: 16px; height: 16px; color: var(--accent); flex: none; }
+.sim-top { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.sim-top .pv-sum { margin: 0; }
+.sims { display: flex; flex-direction: column; gap: 10px; max-height: 66vh; overflow-y: auto; padding-right: 4px; }
+.sim { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 12px 14px; }
+.sim header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.sim header a { font-weight: 650; color: var(--fg); }
+.sim-b { font-size: 12.5px; font-weight: 700; padding: 3px 9px; border-radius: 99px; }
+.sim-b.up { color: var(--win); background: color-mix(in srgb, var(--win) 14%, transparent); }
+.sim-b.down { color: var(--loss); background: color-mix(in srgb, var(--loss) 14%, transparent); }
+.sim-sides { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: start; }
+.sim-arrow { align-self: center; color: var(--faint); } .sim-arrow .ic { width: 16px; height: 16px; }
+.sim-s { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sim-s > small { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.sim-i { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 7px 10px; border-radius: 8px; background: var(--bg); }
+.sim-i b { font-size: 12.5px; } .sim-i span { flex-basis: 100%; font-size: 11.5px; color: var(--dim); }
+.sim footer { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 11.5px; color: var(--dim); }
+.sim footer .up { color: var(--win); } .sim footer .down { color: var(--loss); }
+

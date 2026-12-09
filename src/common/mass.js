@@ -131,16 +131,23 @@ export const BASES = { value: 'Value', rap: 'RAP', both: 'Value et RAP' };
 export const PRICE_AIMS = {
   loss:  ['Perte', 'Tu acceptes de perdre jusqu’à ce montant pour t’en défaire.'],
   equal: ['Égal', 'Un trade égal, à 3 % près.'],
-  gain:  ['Overpay', 'Tu veux recevoir au moins ce montant en plus.']
+  gain:  ['Overpay', 'Tu veux recevoir au moins ce montant en plus.'],
+  smart: ['Smart', 'RoNote vise le plus de value possible pour toi, tant que le joueur voit un gain au RAP.']
 };
 export const EQUAL_PCT = 3;
+/** Smart : le gain au RAP que le joueur doit voir, au moins (%) ; et mon gain en value, au plus (%), au-delà personne n'accepte. */
+export const SMART_RAP = 5, SMART_MAX = 40;
 /** La fourchette d'un projected à son prix, comme la donnerait un bloc Profit : base, unité, bornes. */
 export function priceRange(p) {
   const basis = p?.on === 'rap' ? 'rap' : 'value', amt = Math.max(0, num(p?.amt));
-  if (p?.aim === 'loss') return { basis, unit: 'abs', min: -amt, max: 0 };
+  const aim = PRICE_AIMS[p?.aim] ? p.aim : 'equal';
+  if (aim === 'loss') return { aim, amt, basis, unit: 'abs', min: -amt, max: 0 };
   // Overpay : au moins `amt`, et pas au point que personne n'accepte.
-  if (p?.aim === 'gain') return { basis, unit: 'abs', min: amt, max: Math.max(amt * 2, amt + 1000) };
-  return { basis, unit: 'pct', min: -EQUAL_PCT, max: EQUAL_PCT };
+  if (aim === 'gain') return { aim, amt, basis, unit: 'abs', min: amt, max: Math.max(amt * 2, amt + 1000) };
+  // Smart : le plus de value pour moi (au pire à peine sous l'égalité), le joueur gagnant au RAP. Le RAP gonflé
+  // du projected fait le reste : pour lui, l'offre a l'air d'une win.
+  if (aim === 'smart') return { aim, amt: 0, basis: 'value', unit: 'pct', min: -EQUAL_PCT, max: SMART_MAX, theirRap: SMART_RAP, greedy: true };
+  return { aim, amt: 0, basis, unit: 'pct', min: -EQUAL_PCT, max: EQUAL_PCT };
 }
 /** Partenaires récents : ce qui fait de quelqu'un un partenaire, et dans quel ordre on les contacte. */
 export const PARTNER_KINDS = {
@@ -485,7 +492,7 @@ export function validateFlow(flow) {
   if (give?.mode === 'all' && kind === 'upgrade' && num(give.max, 1) < 2) err(give.id, 'Un upgrade donne au moins 2 items');
   if (give?.mode === 'proj') {
     if (kind === 'upgrade') err(give.id, 'Un upgrade donne au moins 2 items');
-    for (const i of give.items || []) if (i.aim && i.aim !== 'equal' && !(num(i.amt) > 0)) err(give.id, 'Indique le montant pour « {name} »', { name: i.name || '?' });
+    for (const i of give.items || []) if ((i.aim === 'loss' || i.aim === 'gain') && !(num(i.amt) > 0)) err(give.id, 'Indique le montant pour « {name} »', { name: i.name || '?' });
   }
   if (give && give.mode !== 'all' && give.mode !== 'smart') {
     const n = (give.items || []).length;
@@ -847,6 +854,8 @@ export function planOffer(mine, theirs, cfg, wanted = null) {
     if (gapOf(cfg, g.value, r.value) < valueFloor(cfg) - 1e-9) return null;
     // Projected mass : le joueur, lui, lit le RAP ; il doit y gagner (ou au moins ne pas perdre plus que theirMin).
     if (cfg.strategy === 'projected' && !(pct(r.rap, g.rap) >= theirMin)) return null;
+    // Smart (Projected flip) : pareil, avec son propre minimum.
+    if (cfg.margin.theirRap != null && !(pct(r.rap, g.rap) >= cfg.margin.theirRap)) return null;
     return m;
   };
   let best = null;
@@ -862,7 +871,7 @@ export function planOffer(mine, theirs, cfg, wanted = null) {
       if (g.items.some(x => r.items.some(y => itemKey(x) === itemKey(y) && x.uaid === y.uaid))) continue;
       const m = ok(g, r);
       if (m == null) continue;
-      const score = Math.abs(m - aim);
+      const score = cfg.margin.greedy ? -m : Math.abs(m - aim); // Smart : le plus de value possible
       if (!best || score < best.score - 1e-9 || (Math.abs(score - best.score) < 1e-9 && r[primary] > best.r[primary])) {
         best = { g, r, m, score };
       }
@@ -885,7 +894,7 @@ export function pricedCfg(cfg, uaid) {
   const p = cfg.give.prices?.[String(uaid)];
   if (!p) return cfg;
   return { ...cfg, basis: p.basis, give: { mode: 'fixed', items: [String(uaid)], max: 1 },
-    margin: { ...cfg.margin, unit: p.unit, min: p.min, max: p.max } };
+    margin: { ...cfg.margin, unit: p.unit, min: p.min, max: p.max, theirRap: p.theirRap ?? null, greedy: !!p.greedy } };
 }
 
 const SKIP_RANK = { 'no-give': 0, 'no-candidates': 1, 'no-match': 2 };
@@ -898,7 +907,7 @@ function planPriced(mine, theirs, cfg, wanted) {
     const plan = planOffer(mine, theirs, c, wanted);
     if (plan.skip) { if (SKIP_RANK[plan.skip] > SKIP_RANK[skip]) skip = plan.skip; continue; }
     const w = Math.max(1e-9, c.margin.max - c.margin.min);
-    const score = Math.abs(plan.gap - (c.margin.min + w * AIM)) / w;
+    const score = Math.abs(plan.gap - (c.margin.greedy ? c.margin.max : c.margin.min + w * AIM)) / w;
     if (!best || score < best.score) best = { plan, score };
   }
   return best ? best.plan : { skip };

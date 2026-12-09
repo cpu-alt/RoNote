@@ -27,7 +27,7 @@ import { mountCanvas } from './flow/canvas.js';
 import {
   BLOCKS, STAGES, STRATEGIES, BASES, DEMANDS, GIVE_MODES, TEMPLATES, TIERS, DISCOVERY_KINDS, MIN_VALUES, DEAL_GRADES, DEAL_SINCE,
   MAX_SIDE, MIN_DELAY, MAX_TRADES, SOURCE_CAP, SKIP_LABEL, NODE_W, PORT_Y, ITEM_GROUPS, POOL_CAP, inGroup,
-  PARTNER_KINDS, PARTNER_SORTS, PRICE_AIMS, priceRange, pickPartners, compileSource,
+  PARTNER_KINDS, PARTNER_SORTS, PRICE_AIMS, SMART_RAP, SMART_MAX, priceRange, pickPartners, compileSource,
   newBlock, starterFlow, fromTemplate, parseUserList, formatUserList, validateFlow, isRunnable, ensureGraph, tidy,
   chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock, removeBlocks, copyBlocks, pasteBlocks
 } from '../common/mass.js';
@@ -802,6 +802,8 @@ const worthIn = (i, on) => (on === 'rap' ? Number(i.rap) || Number(i.value) || 0
 /** Ce que le joueur doit te donner, en clair : de … à …, dans la base choisie. */
 function priceSay(i, p) {
   const r = priceRange(p), w = worthIn(i, r.basis);
+  if (r.aim === 'smart') return esc(tt('Le plus de value possible pour toi (jusqu’à +{m} %), et lui voit au moins +{p} % au RAP : tu demandes au plus {r} de RAP.',
+    { m: SMART_MAX, p: SMART_RAP, r: fmtFull(Math.floor(worthIn(i, 'rap') / (1 + SMART_RAP / 100))) }));
   const at = (m) => Math.round(r.unit === 'abs' ? w + m : w * (1 + m / 100));
   return esc(tt('Tu reçois de {lo} à {hi} en {b}', { lo: fmtFull(at(r.min)), hi: fmtFull(at(r.max)), b: tt(BASES[r.basis]) }));
 }
@@ -814,9 +816,9 @@ function projRow(i, p) {
     rule = `<div class="pj-rule">
       <div class="seg pj-aim">${Object.entries(PRICE_AIMS).map(([k, [n, h]]) =>
         `<button class="a-${k}${aim === k ? ' on' : ''}" data-pjaim="${k}" data-pj="${id}" title="${esc(tt(h))}">${esc(tt(n))}</button>`).join('')}</div>
-      ${aim === 'equal' ? '' : `<label class="unit pj-amt"><input class="inp" type="number" min="0" step="100" value="${Number(p.amt) || 0}" data-pjamt="${id}"
+      ${aim === 'equal' || aim === 'smart' ? '' : `<label class="unit pj-amt"><input class="inp" type="number" min="0" step="100" value="${Number(p.amt) || 0}" data-pjamt="${id}"
         aria-label="${esc(tt(aim === 'loss' ? 'Perte acceptée, au plus' : 'Overpay voulu, au moins'))}"><span>R$</span></label>`}
-      <div class="seg pj-on">${['value', 'rap'].map(k => `<button class="${on === k ? 'on' : ''}" data-pjon="${k}" data-pj="${id}">${esc(tt(BASES[k]))}</button>`).join('')}</div>
+      ${aim === 'smart' ? '' : `<div class="seg pj-on">${['value', 'rap'].map(k => `<button class="${on === k ? 'on' : ''}" data-pjon="${k}" data-pj="${id}">${esc(tt(BASES[k]))}</button>`).join('')}</div>`}
       <p class="pj-say" data-pjsay="${id}">${priceSay(i, p)}</p></div>`;
   }
   return `<div class="pj${p ? ' on' : ''}${i.gone ? ' gone' : ''}">
@@ -1470,7 +1472,7 @@ function logRow(e) {
   const what = e.give ? `<span class="items-l">${esc(e.give.join(', '))}</span> → ${esc(e.get.join(', '))}` : '';
   const d = Number(e.getValue) - Number(e.giveValue);
   const m = Number.isFinite(e.margin) ? `<span class="${e.margin >= 0 ? 'up' : 'down'} num">${e.margin > 0 ? '+' : ''}${e.margin} %${Number.isFinite(d) ? ` · ${signed(d)}` : ''}</span>` : '';
-  const kind = { sent: tt('envoyé'), skip: tt('sauté'), error: tt('erreur'), challenge: tt('2 étapes'), limited: tt('freiné'), offer: tt('offre'), cancel: tt('annulé (devenu perdant)'), info: tt('à savoir') }[e.kind] || e.kind;
+  const kind = { sim: tt('simulé'), sent: tt('envoyé'), skip: tt('sauté'), error: tt('erreur'), challenge: tt('2 étapes'), limited: tt('freiné'), offer: tt('offre'), cancel: tt('annulé (devenu perdant)'), info: tt('à savoir') }[e.kind] || e.kind;
   const why = e.kind === 'skip' ? tt(SKIP_LABEL[e.reason] || e.reason || '') : e.msg ? tt(e.msg)
     : e.tradeId ? `#${Number(e.tradeId)}${e.retried ? ' · ' + tt('offre remontée après un refus') : ''}` : '';
   return `<tr><td class="num">${when}</td><td>${who}</td><td>${what}</td><td>${m}</td><td class="k-${esc(e.kind)}">${esc(kind)} <span class="muted">${esc(why)}</span></td></tr>`;
@@ -1504,8 +1506,8 @@ function renderRun() {
   const pace = runPace(j), why = skipWhy(j);
   el.innerHTML = `
     <div class="run-top">
-      <span class="run-st ${esc(j.status)}">${esc(tt(STATUS[j.status] || j.status))} · ${esc(j.name || '')}</span>
-      <span class="kv">${esc(tt('Trades envoyés'))} <b>${j.stats.sent}/${max}</b></span>
+      <span class="run-st ${esc(j.status)}">${j.test ? `<em class="test-t">${esc(tt('Test'))}</em>` : ''}${esc(tt(STATUS[j.status] || j.status))} · ${esc(j.name || '')}</span>
+      <span class="kv">${esc(tt(j.test ? 'Trades simulés' : 'Trades envoyés'))} <b>${j.stats.sent}/${max}</b></span>
       <span class="bar-p"><i style="width:${Math.min(100, (j.stats.sent / max) * 100)}%"></i></span>
       <span class="kv">${esc(tt('Regardés'))} <b>${j.stats.examined}</b></span>
       <span class="kv">${esc(tt('Sautés'))} <b>${j.stats.skipped}</b></span>
@@ -1524,13 +1526,66 @@ function renderRun() {
       : 'Roblox demande le code 2FA, et la clé n’est plus liée (navigateur relancé, ou verrouillée) : lie-la pour reprendre.'))}
       ${!S.auth.held && S.auth.vault ? authLink('resume') : ''}</div>`
     : WHY[j.reason] ? `<div class="run-why">${esc(tt(WHY[j.reason]))}</div>` : ''}
+    ${j.test ? `<div class="run-test">${ic('pulse')}<span>${esc(tt('Mode test : rien n’est envoyé à personne. Chaque trade qui serait parti est gardé ici, avec ses chiffres.'))}</span>
+      <span class="grow"></span><button class="btn primary" data-sims ${simsOf(j).length ? '' : 'disabled'}>${ic('eye')}<span>${esc(tt('Voir les trades simulés ({n})', { n: simsOf(j).length }))}</span></button></div>` : ''}
     ${why ? `<div class="run-skip muted">${esc(tt('Sautés :'))} ${esc(why)}</div>` : ''}
     <div class="log">${j.log.length ? `<table><tr><th>${esc(tt('Heure'))}</th><th>${esc(tt('Joueur'))}</th><th>${esc(tt('Tu donnes → tu reçois'))}</th><th>${esc(tt('Marge'))}</th><th>${esc(tt('Résultat'))}</th></tr>
       ${j.log.slice(0, 120).map(logRow).join('')}</table>` : `<p class="muted" style="padding:8px 10px">${esc(tt('Premier tour en cours…'))}</p>`}</div>`;
 }
 
+/* ------------------------------- mode test -------------------------------
+   « Tester » lance un vrai envoi qui s'arrête juste avant d'envoyer (background/mass.js, job.test) : les
+   trades simulés arrivent dans le journal, avec chaque item, sa value et son RAP. Ici : les voir en cartes,
+   et les copier en texte pour les coller sur Discord. */
+const simsOf = (j) => (j?.log || []).filter(e => e.kind === 'sim' && e.items);
+const sumOf = (list, k) => list.reduce((n, i) => n + (Number(i[k]) || 0), 0);
+const pctOf = (a, b) => (a > 0 ? Math.round(((b - a) / a) * 1000) / 10 : 0);
+const sgn = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmtFull(Math.abs(n));
+const sgnPct = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' %';
+/** Le bilan d'un trade simulé : ce que je gagne en value et au RAP, ce que le joueur voit au RAP. */
+function simNums(e) {
+  const gv = sumOf(e.items.give, 'v'), tv = sumOf(e.items.get, 'v'), gr = sumOf(e.items.give, 'r'), tr = sumOf(e.items.get, 'r');
+  return { gv, tv, gr, tr, dv: tv - gv, pv: pctOf(gv, tv), dr: tr - gr, theirRap: pctOf(tr, gr) };
+}
+const simSide = (list, tag) => `<div class="sim-s"><small>${esc(tt(tag))}</small>${list.map(i =>
+  `<div class="sim-i"><b>${esc(i.n)}</b>${i.p ? `<em class="pj-tag">${esc(tt('projected'))}</em>` : ''}<span class="num">${esc(tt('Value {v} · RAP {r}', { v: fmtFull(i.v), r: fmtFull(i.r) }))}</span></div>`).join('')}</div>`;
+function simCard(e) {
+  const n = simNums(e);
+  const when = new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return `<article class="sim">
+    <header><a href="https://www.roblox.com/users/${Number(e.uid)}/profile" target="_blank" rel="noopener">${esc(e.name || String(e.uid))}</a>
+      <span class="muted">${esc(when)}</span><span class="grow"></span>
+      <span class="sim-b ${n.dv >= 0 ? 'up' : 'down'} num">${esc(tt('Toi : {d} value ({p})', { d: sgn(n.dv), p: sgnPct(n.pv) }))}</span></header>
+    <div class="sim-sides">${simSide(e.items.give, 'Tu donnes')}<span class="sim-arrow">${ic('swap')}</span>${simSide(e.items.get, 'Tu reçois')}</div>
+    <footer class="num"><span>${esc(tt('Total donné : value {v} · RAP {r}', { v: fmtFull(n.gv), r: fmtFull(n.gr) }))}</span>
+      <span>${esc(tt('Total reçu : value {v} · RAP {r}', { v: fmtFull(n.tv), r: fmtFull(n.tr) }))}</span>
+      <span class="${n.theirRap >= 0 ? 'up' : 'down'}">${esc(tt('Lui, au RAP : {p}', { p: sgnPct(n.theirRap) }))}</span></footer></article>`;
+}
+/** Le texte à coller sur Discord : une ligne par trade, en Markdown. */
+function simText(j) {
+  const list = simsOf(j).slice().reverse();
+  const tot = list.reduce((a, e) => a + simNums(e).dv, 0);
+  const lines = list.map((e, k) => {
+    const n = simNums(e), side = (l) => l.map(i => `${i.n} (V ${fmtFull(i.v)} · RAP ${fmtFull(i.r)})`).join(' + ');
+    return `${k + 1}. **${e.name || e.uid}** : ${side(e.items.give)} → ${side(e.items.get)} · ${tt('toi')} ${sgn(n.dv)} V (${sgnPct(n.pv)}) · ${tt('lui')} ${sgnPct(n.theirRap)} RAP`;
+  });
+  return [`**${tt('Test du Mass send')} : ${j.name || ''}** · ${tt('{n} trades simulés', { n: list.length })} · ${tt('total')} ${sgn(tot)} V`, ...lines].join('\n');
+}
+function showSims() {
+  const j = S.job, list = simsOf(j);
+  S.simsN = list.length;
+  $('#pv-title').textContent = tt('Trades simulés : rien n’est parti');
+  const tot = list.reduce((a, e) => a + simNums(e).dv, 0);
+  $('#pv-body').innerHTML = list.length ? `<div class="sim-top"><p class="pv-sum">${esc(tt('{n} trades simulés · au total, toi : {d} de value', { n: list.length, d: sgn(tot) }))}</p>
+      <span class="grow"></span><button class="btn" data-sims-copy>${ic('discord')}<span>${esc(tt('Copier pour Discord'))}</span></button></div>
+    <div class="sims">${list.map(simCard).join('')}</div>` : `<p class="muted">${esc(tt('Pas encore de trade simulé : le premier tour regarde les cibles…'))}</p>`;
+  $('#preview-sheet').hidden = false;
+  S.simsOpen = true;
+}
+
 function renderButtons() {
   const running = S.job?.status === 'running' || S.job?.status === 'paused';
+  $('#test').disabled = !isRunnable(S.flow) || running || !S.me;
   $('#start').disabled = !isRunnable(S.flow) || running || !S.me;
   $('#preview').disabled = !isRunnable(S.flow) || !S.me;
   $('#start').title = running ? tt('Un envoi tourne déjà') : !S.me ? tt('Pas connecté à Roblox') : isRunnable(S.flow) ? '' : tt('Règle d’abord ce qui est signalé');
@@ -1541,6 +1596,7 @@ function renderAll() { renderSide(); renderCanvas(); renderInspector(); renderRu
 /* --------------------------------- aperçu --------------------------------- */
 async function preview() {
   const box = $('#pv-body');
+  S.simsOpen = false; $('#pv-title').textContent = tt('Aperçu : ce qui partirait');
   box.innerHTML = `<p class="muted">${esc(tt('RoNote lit les premières cibles et monte les offres, sans rien envoyer…'))}</p>`;
   $('#preview-sheet').hidden = false;
   const r = await send('preview', { flow: S.flow });
@@ -1579,6 +1635,19 @@ function bind() {
   });
   $('#flow-name').addEventListener('input', (ev) => { S.flow.name = ev.target.value.trim() || tt('Mon mass send'); touch({ canvas: false, merge: true }); });
   $('#preview').addEventListener('click', preview);
+  $('#test').addEventListener('click', async () => {
+    clearTimeout(saveTimer); await send('save', { flow: S.flow });
+    const r = await send('start', { flow: S.flow, test: true });
+    if (r?.error === 'busy') alert(tt('Un envoi tourne déjà.'));
+    else if (r?.error) alert(tt('Impossible de lancer : {e}', { e: r.error }));
+    if (r?.job) { S.job = r.job; renderRun(); renderButtons(); toast(tt('Test lancé : rien ne part, les trades simulés s’affichent au fil de l’eau.'), 'ok'); }
+  });
+  document.addEventListener('click', async (ev) => {
+    if (ev.target.closest('[data-sims]')) { showSims(); return; }
+    if (ev.target.closest('[data-sims-copy]')) {
+      await navigator.clipboard.writeText(simText(S.job)).then(() => toast(tt('Copié : colle-le sur Discord.'), 'ok'), () => toast(tt('Copie impossible')));
+    }
+  });
   $('#start').addEventListener('click', async () => {
     const n = activeBlocks(S.flow).find(b => b.type === 'pace')?.maxTrades ?? 25;
     if (!(await authReady(S.flow))) return;
@@ -1749,7 +1818,7 @@ function bind() {
       if (pj.dataset.pjaim) {
         entry.aim = pj.dataset.pjaim;
         // Une perte ou un overpay sans montant : 10 % de l'item, arrondi, pour partir de quelque chose.
-        if (entry.aim !== 'equal' && !(Number(entry.amt) > 0)) entry.amt = Math.max(100, Math.round(worthIn(entry, entry.on) / 1000) * 100);
+        if ((entry.aim === 'loss' || entry.aim === 'gain') && !(Number(entry.amt) > 0)) entry.amt = Math.max(100, Math.round(worthIn(entry, entry.on) / 1000) * 100);
       } else if (pj.dataset.pjon) entry.on = pj.dataset.pjon;
       touch(); renderInspector(); return;
     }
@@ -1922,7 +1991,10 @@ async function boot() {
   openFlow(want && TEMPLATES[want] ? Object.assign(fromTemplate(want), { name: tt(TEMPLATES[want].name) })
     : S.flows[0] || starterFlow(tt('Mon mass send')));
   bind();
-  onStoredChange(['massJob'], 250, (v) => { S.job = v.massJob ?? null; renderRun(); renderButtons(); });
+  onStoredChange(['massJob'], 250, (v) => {
+    S.job = v.massJob ?? null; renderRun(); renderButtons();
+    if (S.simsOpen && !$('#preview-sheet').hidden && S.job?.test && simsOf(S.job).length !== S.simsN) showSims(); // les nouveaux trades simulés arrivent en direct
+  });
   refreshAuth();
   B.storage?.onChanged?.addListener((c, area) => { if (Object.keys(c).some(k => k.startsWith('autoCode'))) refreshAuth(); });
   onStoredChange(['settings'], 250, (v) => { S.neuronal = !!v.settings?.neuronalLookup; if (block()?.type === 'discovery') renderInspector(); });

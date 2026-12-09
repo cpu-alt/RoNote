@@ -84,7 +84,18 @@ const mock = {
           });
           return { ok: true, log, queued: 12, more: true };
         }
-        case 'start': job = { name: msg.flow.name, status: 'running', cfg: M.compileFlow(msg.flow), nextAt: now + 60000, stats: { sent: 0, skipped: 0, examined: 0 }, log: [] }; return { ok: true, job };
+        case 'start': {
+          // Mode test : des trades simulés, comme background/mass.js les journalise (chaque item avec value et RAP).
+          const cfg = M.compileFlow(msg.flow);
+          const side = (l) => l.map(i => ({ n: i.name, v: i.value, r: i.rap, p: i.projected ? 1 : undefined }));
+          const varied = (uid) => theirs(uid).map(i => ({ ...i, value: Math.round(i.value * (0.92 + (uid % 7) / 25)), rap: Math.round(i.rap * (0.85 + (uid % 5) / 18)) }));
+          const sims = msg.test ? [55, 57, 58, 61, 63, 64].map(uid => [uid, M.planOffer(mine, varied(uid), cfg, null)]).filter(([, p]) => !p.skip)
+            .map(([uid, p], n) => ({ at: now - n * 31000, kind: 'sim', uid, name: 'player' + uid, give: p.give.map(i => i.name), get: p.get.map(i => i.name), margin: p.margin,
+              items: { give: side(p.give), get: side(p.get) } })) : [];
+          job = { name: msg.flow.name, status: 'running', test: !!msg.test, cfg, nextAt: now + 60000, sentAt: [],
+            stats: { sent: sims.length, skipped: 0, examined: sims.length }, log: sims };
+          return { ok: true, job };
+        }
         case 'control': if (job) { job.status = msg.action === 'pause' ? 'paused' : msg.action === 'resume' ? 'running' : 'stopped'; if (msg.action === 'resume') job.reason = null; } return { job };
         default: return {};
       }

@@ -650,5 +650,36 @@ console.log('\nProjected flip : chaque projected à son prix');
     && tpl.blocks.find(x => x.type === 'strategy').kind === 'flip' && !tpl.blocks.some(x => x.type === 'margin'));
 }
 
+console.log('\nProjected flip : Smart, et le mode test');
+{
+  const pf = (items) => M.compileFlow(build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'],
+    ['give', { mode: 'proj', items }], ['strategy', { kind: 'flip' }], ['request', { max: 1 }], ['pace']]));
+  // Mon projected : value 10 000, RAP 15 000. Smart : le plus de value pour moi, lui au moins +5 % au RAP (son RAP ≤ 14 285).
+  const mine = [item('p1', 1, 10000, { rap: 15000, projected: true })];
+  const smart = pf([{ uaid: 'p1', aim: 'smart' }]);
+  const theirs = [item('a', 100, 10500, { rap: 11000 }), item('b', 101, 12500, { rap: 14000 }), item('c', 102, 13500, { rap: 16000 })];
+  const s1 = M.planOffer(mine, theirs, smart);
+  check('Smart : prend le plus de value pour moi tant qu’il gagne au RAP', !s1.skip && s1.get[0].uaid === 'b');
+  check('… et laisse ce qui lui ferait perdre au RAP', M.planOffer(mine, [theirs[2]], smart).skip === 'no-match');
+  check('… pas de montant à régler', !M.validateFlow(build([['list', { users: [{ id: 1 }] }], ['account'], ['give', { mode: 'proj', items: [{ uaid: 'p1', name: 'X', aim: 'smart' }] }], ['request'], ['pace']]))
+    .some(x => x.level === 'error'));
+
+  let now = 2e12;
+  const clock = () => now;
+  store.clear();
+  const d = deps({ myItems: async () => mine, theirItems: async (uid) => uid === 13 ? { private: true, items: [] } : { items: [item('t' + uid, 100 + uid, 12500, { rap: 14000 })] } });
+  const flow = build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'], ['give', { mode: 'proj', items: [{ uaid: 'p1', aim: 'smart' }] }],
+    ['strategy', { kind: 'flip' }], ['request', { max: 1 }], ['pace', { maxTrades: 2 }]]);
+  const r = await R.startJob(flow, d, clock, { test: true });
+  await new Promise(res => setTimeout(res, 10));
+  const job = await R.getJob();
+  const sims = job.log.filter(e => e.kind === 'sim');
+  check('mode test : rien n’est envoyé', r.ok && job.test && d.sent.length === 0);
+  check('… les trades simulés sont gardés, chaque item avec value et RAP', sims.length === 2 && sims[0].items.give[0].v === 10000 && sims[0].items.give[0].r === 15000 && sims[0].items.get[0].v === 12500);
+  check('… et comptés jusqu’au nombre de trades, en un tour', job.stats.sent === 2 && job.status === 'done');
+  check('… sans laisser de « déjà contacté » ni de surveillance', !Object.keys((await chrome.storage.local.get('massSent')).massSent || {}).length
+    && !((await chrome.storage.local.get('massOpen')).massOpen || []).length);
+}
+
 console.log(`\n${passed} réussis, ${failed} échoué(s)`);
 if (failed) process.exit(1);

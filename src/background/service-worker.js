@@ -1610,7 +1610,7 @@ async function massMessage(msg) {
     }
     case 'save': return { flow: await massSaveFlow(msg.flow), flows: await massFlows() };
     case 'delete': await massDeleteFlow(String(msg.id || '')); return { flows: await massFlows() };
-    case 'start': return massStart(msg.flow, deps);
+    case 'start': return massStart(msg.flow, deps, Date.now, { test: !!msg.test });
     case 'control': return { job: await massControl(String(msg.action || ''), deps) };
     case 'preview': return massPreview(msg.flow, deps, 5);
     case 'my-items': {
