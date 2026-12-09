@@ -88,23 +88,21 @@
 /* Le × d'une liaison passe au-dessus des poignées de ses bouts. */
 .flow-host .react-flow__edgelabel-renderer { z-index: 1001; }
 
-/* ---------- Vivant : apparition, survol, déplacement, sélection, flux ---------- */
+/* ---------- Apparition, survol, déplacement, sélection ----------
+   Pendant un déplacement, rien ne s'anime ni ne floute : seule la bordure change (fluide avec beaucoup de blocs). */
 @keyframes mass-in { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes mass-pop { from { opacity: 0; transform: translateY(4px) scale(.97); } to { opacity: 1; transform: none; } }
 .mass-node { animation: mass-in .3s cubic-bezier(.2, .8, .2, 1) both; }
 /* La carte prend un voile de la couleur de son étape, en haut. */
 .mass-card { background-image: linear-gradient(180deg, color-mix(in srgb, var(--sc) 11%, transparent), transparent 58px);
-  transition: border-color .15s, box-shadow .2s, transform .18s cubic-bezier(.2, .8, .2, 1); }
-.mass-node:hover .mass-card { box-shadow: 0 8px 22px rgba(0, 0, 0, .32), 0 0 0 1px color-mix(in srgb, var(--sc) 28%, transparent); }
-.mass-node:hover .mass-ico { transform: scale(1.06); }
-.mass-ico { transition: transform .18s cubic-bezier(.2, .8, .2, 1); }
-.react-flow__node.selected .mass-card { box-shadow: 0 0 0 3px var(--accent-soft), 0 10px 26px rgba(0, 0, 0, .38); }
-.react-flow__node.dragging .mass-card { transform: scale(1.02); box-shadow: 0 18px 40px rgba(0, 0, 0, .5), 0 0 0 1px var(--accent); }
+  transition: border-color .12s; }
+.mass-node:hover .mass-card { border-color: color-mix(in srgb, var(--sc) 55%, var(--line-2)); }
+.react-flow__node.selected .mass-card { box-shadow: 0 0 0 3px var(--accent-soft); }
+.react-flow__node.dragging .mass-card { transition: none; border-color: var(--accent); }
 .react-flow__node.dragging { z-index: 1000 !important; }
 
-/* Le point qui suit les liaisons actives : vert pendant un envoi. */
-.wire-dot { fill: var(--accent); filter: drop-shadow(0 0 4px var(--accent)); pointer-events: none; }
-.is-running .wire-dot { fill: var(--win); filter: drop-shadow(0 0 5px var(--win)); }
+/* Les guides d'alignement pendant un déplacement (le bloc s'y aimante ; Alt pour s'en passer). */
+.mass-guide { position: absolute; left: 0; top: 0; pointer-events: none; background: var(--accent); opacity: .75; z-index: 1001; }
 
 /* Le rectangle de sélection, puis le cadre autour des blocs choisis. */
 .flow-host .react-flow__selection { border-radius: 8px; border: 1px dashed var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
@@ -132,7 +130,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .mass-node, .mass-multi, .flow-host .mass-map { animation: none; }
-  .wire-dot { display: none; }
 }
 
 /* La barre du bas (Zoom Slider + modes, annuler, rétablir, ranger, mini-carte, raccourcis). */

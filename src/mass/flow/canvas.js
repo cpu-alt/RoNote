@@ -21865,6 +21865,25 @@ function va(t) {
 function ya(e) {
 	return e.domNode;
 }
+function ba(t) {
+	let n = (0, import_dist.c)(4), { children: r } = t, i = Q(xa), a, o;
+	if (n[0] !== r || n[1] !== i) {
+		o = Symbol.for(`react.early_return_sentinel`);
+		bb0: {
+			let e = i?.querySelector(`.react-flow__viewport-portal`);
+			if (!e) {
+				o = null;
+				break bb0;
+			}
+			a = (0, import_react_dom.createPortal)(r, e);
+		}
+		n[0] = r, n[1] = i, n[2] = a, n[3] = o;
+	} else a = n[2], o = n[3];
+	return o === Symbol.for(`react.early_return_sentinel`) ? a : o;
+}
+function xa(e) {
+	return e.domNode;
+}
 function Ca() {
 	let t = (0, import_dist.c)(4), { transform: n } = wt(), [r, i, a] = n, o;
 	return t[0] !== r || t[1] !== i || t[2] !== a ? (o = {
@@ -28757,7 +28776,7 @@ function MassNode({ id, data, selected }) {
 }
 var MassNode_default = (0, import_react.memo)(MassNode);
 // mass-canvas/src/components/button-edge.jsx
-function ButtonEdge({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, style = {}, markerEnd, children, className, interactionWidth, pulse }) {
+function ButtonEdge({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, style = {}, markerEnd, children, className, interactionWidth }) {
 	const [edgePath, labelX, labelY] = getBezierPath({
 		sourceX,
 		sourceY,
@@ -28766,41 +28785,25 @@ function ButtonEdge({ sourceX, sourceY, sourcePosition, targetX, targetY, target
 		targetY,
 		targetPosition
 	});
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(oi, {
-			path: edgePath,
-			markerEnd,
-			style,
-			className,
-			interactionWidth
-		}),
-		pulse ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
-			r: "3.2",
-			className: "wire-dot",
-			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("animateMotion", {
-				dur: `${pulse}s`,
-				repeatCount: "indefinite",
-				path: edgePath
-			})
-		}) : null,
-		children && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(va, { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-			className: "nodrag nopan pointer-events-auto absolute",
-			style: { transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)` },
-			children
-		}) })
-	] });
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(oi, {
+		path: edgePath,
+		markerEnd,
+		style,
+		className,
+		interactionWidth
+	}), children && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(va, { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "nodrag nopan pointer-events-auto absolute",
+		style: { transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)` },
+		children
+	}) })] });
 }
 // mass-canvas/src/MassEdge.jsx
-/**
-* Une liaison : la Button Edge de React Flow UI, avec son × quand elle est choisie. Une liaison qui compte
-* (sur la chaîne du Compte) est parcourue par un point : plus vite pendant un envoi.
-*/
+/** Une liaison : la Button Edge de React Flow UI, avec son × quand elle est choisie. */
 function MassEdge(props) {
 	const { data, selected } = props;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ButtonEdge, {
 		...props,
 		interactionWidth: 18,
-		pulse: data.live ? data.fast ? 1.2 : 2.8 : null,
 		className: cn("wire", data.cls, selected && "on"),
 		children: selected ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
 			size: "icon",
@@ -28826,6 +28829,8 @@ var MassEdge_default = (0, import_react.memo)(MassEdge);
 *
 * Deux modes (comme Figma) : Sélection (glisser le fond trace un rectangle ; Espace, clic du milieu
 * ou clic droit pour se déplacer) et Main (glisser le fond déplace la vue ; Maj+glisser sélectionne).
+* Un bloc qu'on déplace s'aimante sur les autres (bords, milieux, haut des cartes) et un guide le montre ;
+* Alt enfoncé : déplacement libre.
 */
 var nodeTypes = { mass: MassNode_default };
 var edgeTypes = { mass: MassEdge_default };
@@ -28874,6 +28879,41 @@ function mergeNodes(prev, model) {
 		};
 	});
 }
+/**
+* L'aimant : la plus proche ligne des autres blocs (bord gauche sur bord gauche, milieu sur milieu, bord droit sur
+* bord droit ; haut de la carte, là où sont les ronds : des liaisons bien droites) à moins de 8 px à l'écran.
+* Rend le décalage à appliquer et les guides.
+*/
+var SNAP_PX = 8;
+function snapOf(lead, pos, others, zoom) {
+	const tol = SNAP_PX / zoom, w = lead.measured?.width ?? lead.width ?? 0;
+	let bx = null, by = null;
+	for (const o of others) {
+		const ow = o.measured?.width ?? o.width ?? 0;
+		for (const k of [
+			0,
+			.5,
+			1
+		]) {
+			const ox = o.position.x + ow * k, d = ox - (pos.x + w * k);
+			if (Math.abs(d) <= tol && (!bx || Math.abs(d) < Math.abs(bx.d))) bx = {
+				d,
+				at: ox
+			};
+		}
+		const d = o.position.y - pos.y;
+		if (Math.abs(d) <= tol && (!by || Math.abs(d) < Math.abs(by.d))) by = {
+			d,
+			at: o.position.y
+		};
+	}
+	return {
+		dx: bx?.d || 0,
+		dy: by?.d || 0,
+		x: bx?.at ?? null,
+		y: by?.at ?? null
+	};
+}
 function mergeEdges(prev, model) {
 	const old = new Map(prev.map((e) => [e.id, e]));
 	return model.edges.map((d) => {
@@ -28895,6 +28935,30 @@ function mergeEdges(prev, model) {
 function MassCanvas({ model, onReady }) {
 	const rf = Sn();
 	const [nodes, setNodes] = (0, import_react.useState)(() => mergeNodes([], model));
+	const nodesRef = (0, import_react.useRef)(nodes);
+	nodesRef.current = nodes;
+	const [guides, setGuides] = (0, import_react.useState)(null);
+	const free = (0, import_react.useRef)(false);
+	const off = (0, import_react.useRef)({
+		dx: 0,
+		dy: 0
+	});
+	(0, import_react.useEffect)(() => {
+		const on = (ev) => {
+			free.current = ev.altKey;
+		};
+		const off = () => {
+			free.current = false;
+		};
+		window.addEventListener("keydown", on);
+		window.addEventListener("keyup", on);
+		window.addEventListener("blur", off);
+		return () => {
+			window.removeEventListener("keydown", on);
+			window.removeEventListener("keyup", on);
+			window.removeEventListener("blur", off);
+		};
+	}, []);
 	(0, import_react.useLayoutEffect)(() => {
 		setNodes((prev) => mergeNodes(prev, model));
 	}, [model]);
@@ -28905,13 +28969,39 @@ function MassCanvas({ model, onReady }) {
 		onReady?.(rf);
 	}, [rf, onReady]);
 	const onNodesChange = (0, import_react.useCallback)((changes) => {
+		let pos = changes.getByType("position");
+		const drag = pos.filter((c) => c.dragging && c.position);
+		let g = null;
+		if (drag.length) {
+			const moving = new Set(drag.map((c) => c.id));
+			const lead = nodesRef.current.find((n) => n.id === drag[0].id);
+			const snap = !free.current && lead && snapOf(lead, drag[0].position, nodesRef.current.filter((n) => !moving.has(n.id)), rf.getZoom());
+			off.current = {
+				dx: snap?.dx || 0,
+				dy: snap?.dy || 0
+			};
+			if (snap && (snap.x != null || snap.y != null)) g = {
+				x: snap.x,
+				y: snap.y,
+				z: rf.getZoom()
+			};
+		}
+		const { dx, dy } = off.current;
+		if (dx || dy) pos = pos.map((c) => c.position ? {
+			...c,
+			position: {
+				x: c.position.x + dx,
+				y: c.position.y + dy
+			}
+		} : c);
+		if (pos.length) setGuides((prev) => JSON.stringify(prev) === JSON.stringify(g) ? prev : g);
 		const keep = new NodeChangeset([
-			...changes.getByType("position"),
+			...pos,
 			...changes.getByType("dimensions"),
 			...changes.getByType("select")
 		]);
 		if (!keep.isEmpty()) setNodes((ns) => keep.applyTo(ns));
-	}, []);
+	}, [rf]);
 	const nodeAt = (ev) => {
 		const p = "changedTouches" in ev ? ev.changedTouches[0] : ev;
 		return document.elementFromPoint(p.clientX, p.clientY)?.closest(".react-flow__node")?.dataset.id || null;
@@ -28944,31 +29034,51 @@ function MassCanvas({ model, onReady }) {
 		requestAnimationFrame(() => bridge.h.pick(rf.getNodes().filter((n) => n.selected).map((n) => n.id)));
 	}, [rf]);
 	const L = bridge.labels, hand = !!model.hand, multi = model.multi;
+	const dropped = (n, ns) => {
+		if (dragging.current) dragEnd.current = Date.now();
+		dragging.current = false;
+		setGuides(null);
+		const moved = ns?.length ? ns : n ? [n] : [];
+		const { dx, dy } = off.current;
+		if (moved.length) bridge.h.moveMany(moved.map((m) => ({
+			id: m.id,
+			x: m.position.x + dx,
+			y: m.position.y + dy
+		})));
+	};
 	const tool = (on) => cn(on && "!text-[var(--accent)] !bg-[var(--accent-soft)]");
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(_a, {
 		nodes,
 		edges,
 		nodeTypes,
 		edgeTypes,
-		className: cn(hand ? "mode-hand" : "mode-select", model.running && "is-running"),
+		className: hand ? "mode-hand" : "mode-select",
 		onNodesChange,
 		onNodeClick: (ev, n) => {
 			if (Date.now() - dragEnd.current < 120) return;
 			ev.shiftKey || ev.ctrlKey || ev.metaKey ? bridge.h.toggle(n.id) : bridge.h.select(n.id);
 		},
+		onNodeDragStart: (_, n) => {
+			off.current = {
+				dx: 0,
+				dy: 0
+			};
+			if (multi && !multi.ids.includes(n.id)) bridge.h.clear();
+		},
+		onSelectionDragStart: () => {
+			off.current = {
+				dx: 0,
+				dy: 0
+			};
+		},
 		onNodeDrag: () => {
 			dragging.current = true;
 		},
-		onNodeDragStop: (_, n, ns) => {
-			if (dragging.current) dragEnd.current = Date.now();
-			dragging.current = false;
-			const moved = ns?.length ? ns : [n];
-			bridge.h.moveMany(moved.map((m) => ({
-				id: m.id,
-				x: m.position.x,
-				y: m.position.y
-			})));
+		onNodeDragStop: (_, n, ns) => dropped(n, ns),
+		onSelectionDrag: () => {
+			dragging.current = true;
 		},
+		onSelectionDragStop: (_, ns) => dropped(null, ns),
 		onEdgeClick: (_, e) => bridge.h.selectLink(e.data.i),
 		onPaneClick: () => bridge.h.clear(),
 		onPaneContextMenu: (ev) => ev.preventDefault(),
@@ -29020,6 +29130,21 @@ function MassCanvas({ model, onReady }) {
 				size: 1.3,
 				color: "var(--line-2)"
 			}),
+			guides && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(ba, { children: [guides.x != null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "mass-guide",
+				style: {
+					width: 1 / guides.z,
+					height: 2e4,
+					transform: `translate(${guides.x}px, -10000px)`
+				}
+			}), guides.y != null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "mass-guide",
+				style: {
+					height: 1 / guides.z,
+					width: 2e4,
+					transform: `translate(-10000px, ${guides.y}px)`
+				}
+			})] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(jo, {
 				nodeId: multi?.ids || [],
 				isVisible: !!multi,

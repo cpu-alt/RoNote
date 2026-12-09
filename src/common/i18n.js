@@ -2416,6 +2416,7 @@ const EN = {
   "Mini-carte": "Minimap",
   "Chercher un bloc dans la colonne": "Search a block in the side column",
   "Aperçu de l’envoi": "Preview the send",
+  "Déplacer sans s’aimanter aux autres blocs": "Move without snapping to the other blocks",
   "Cette fenêtre": "This window",
   "Ajouter après": "Add after",
   "Ajouter avant": "Add before",

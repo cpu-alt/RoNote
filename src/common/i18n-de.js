@@ -2248,6 +2248,7 @@ export const DE = {
   "Mini-carte": "Minikarte",
   "Chercher un bloc dans la colonne": "Einen Block in der Seitenleiste suchen",
   "Aperçu de l’envoi": "Vorschau des Versands",
+  "Déplacer sans s’aimanter aux autres blocs": "Verschieben, ohne an anderen Blöcken einzurasten",
   "Cette fenêtre": "Dieses Fenster",
   "Ajouter après": "Danach hinzufügen",
   "Ajouter avant": "Davor hinzufügen",

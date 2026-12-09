@@ -6,9 +6,11 @@
  *
  * Deux modes (comme Figma) : Sélection (glisser le fond trace un rectangle ; Espace, clic du milieu
  * ou clic droit pour se déplacer) et Main (glisser le fond déplace la vue ; Maj+glisser sélectionne).
+ * Un bloc qu'on déplace s'aimante sur les autres (bords, milieux, haut des cartes) et un guide le montre ;
+ * Alt enfoncé : déplacement libre.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ReactFlow, Background, BackgroundVariant, MiniMap, NodeChangeset, NodeToolbar, Position, SelectionMode, useReactFlow } from '@xyflow/react';
+import { ReactFlow, Background, BackgroundVariant, MiniMap, NodeChangeset, NodeToolbar, Position, SelectionMode, ViewportPortal, useReactFlow } from '@xyflow/react';
 import { AlignCenterHorizontal, CopyPlus, Hand, Keyboard, Map as MapIcon, MousePointer2, Redo2, Trash2, Undo2, LayoutList } from 'lucide-react';
 import { ZoomSlider } from '@/components/zoom-slider';
 import { Button } from '@/components/ui/button';
@@ -39,6 +41,27 @@ function mergeNodes(prev, model) {
     return { ...o, id: d.id, type: 'mass', position: { x: d.x, y: d.y }, selected: !!d.sel, data, sig, dataSig, width: d.w, deletable: false };
   });
 }
+/**
+ * L'aimant : la plus proche ligne des autres blocs (bord gauche sur bord gauche, milieu sur milieu, bord droit sur
+ * bord droit ; haut de la carte, là où sont les ronds : des liaisons bien droites) à moins de 8 px à l'écran.
+ * Rend le décalage à appliquer et les guides.
+ */
+const SNAP_PX = 8;
+function snapOf(lead, pos, others, zoom) {
+  const tol = SNAP_PX / zoom, w = lead.measured?.width ?? lead.width ?? 0;
+  let bx = null, by = null;
+  for (const o of others) {
+    const ow = o.measured?.width ?? o.width ?? 0;
+    for (const k of [0, 0.5, 1]) {
+      const ox = o.position.x + ow * k, d = ox - (pos.x + w * k);
+      if (Math.abs(d) <= tol && (!bx || Math.abs(d) < Math.abs(bx.d))) bx = { d, at: ox };
+    }
+    const d = o.position.y - pos.y;
+    if (Math.abs(d) <= tol && (!by || Math.abs(d) < Math.abs(by.d))) by = { d, at: o.position.y };
+  }
+  return { dx: bx?.d || 0, dy: by?.d || 0, x: bx?.at ?? null, y: by?.at ?? null };
+}
+
 function mergeEdges(prev, model) {
   const old = new Map(prev.map(e => [e.id, e]));
   return model.edges.map(d => {
@@ -53,6 +76,18 @@ function mergeEdges(prev, model) {
 export default function MassCanvas({ model, onReady }) {
   const rf = useReactFlow();
   const [nodes, setNodes] = useState(() => mergeNodes([], model));
+  const nodesRef = useRef(nodes); nodesRef.current = nodes;
+  const [guides, setGuides] = useState(null);
+  // Alt enfoncé : pas d'aimant (suivi ici, les changements de React Flow n'ont pas l'événement).
+  const free = useRef(false);
+  // Le décalage de l'aimant du geste en cours : appliqué aussi au relâchement (React Flow rend la position de la souris).
+  const off = useRef({ dx: 0, dy: 0 });
+  useEffect(() => {
+    const on = (ev) => { free.current = ev.altKey; };
+    const off = () => { free.current = false; };
+    window.addEventListener('keydown', on); window.addEventListener('keyup', on); window.addEventListener('blur', off);
+    return () => { window.removeEventListener('keydown', on); window.removeEventListener('keyup', on); window.removeEventListener('blur', off); };
+  }, []);
   // Avant d'afficher (pas après) : pas d'image intermédiaire avec l'ancien scénario.
   useLayoutEffect(() => { setNodes(prev => mergeNodes(prev, model)); }, [model]);
   const dragging = useRef(false), dragEnd = useRef(0);
@@ -63,9 +98,23 @@ export default function MassCanvas({ model, onReady }) {
   // Déplacement, mesure et sélection (rectangle) s'appliquent ici ; ajout et suppression sont à mass.js.
   const onNodesChange = useCallback((changes) => {
     // React Flow 13 : un Changeset, plus un tableau.
-    const keep = new NodeChangeset([...changes.getByType('position'), ...changes.getByType('dimensions'), ...changes.getByType('select')]);
+    let pos = changes.getByType('position');
+    const drag = pos.filter(c => c.dragging && c.position);
+    let g = null;
+    if (drag.length) {
+      // Le groupe entier suit le décalage du premier bloc déplacé : les écarts entre eux ne bougent pas.
+      const moving = new Set(drag.map(c => c.id));
+      const lead = nodesRef.current.find(n => n.id === drag[0].id);
+      const snap = !free.current && lead && snapOf(lead, drag[0].position, nodesRef.current.filter(n => !moving.has(n.id)), rf.getZoom());
+      off.current = { dx: snap?.dx || 0, dy: snap?.dy || 0 };
+      if (snap && (snap.x != null || snap.y != null)) g = { x: snap.x, y: snap.y, z: rf.getZoom() };   // déjà pile aligné : le guide aussi
+    }
+    const { dx, dy } = off.current;
+    if (dx || dy) pos = pos.map(c => (c.position ? { ...c, position: { x: c.position.x + dx, y: c.position.y + dy } } : c));
+    if (pos.length) setGuides(prev => (JSON.stringify(prev) === JSON.stringify(g) ? prev : g));
+    const keep = new NodeChangeset([...pos, ...changes.getByType('dimensions'), ...changes.getByType('select')]);
     if (!keep.isEmpty()) setNodes(ns => keep.applyTo(ns));
-  }, []);
+  }, [rf]);
 
   const nodeAt = (ev) => {
     const p = 'changedTouches' in ev ? ev.changedTouches[0] : ev;
@@ -92,24 +141,33 @@ export default function MassCanvas({ model, onReady }) {
   }, [rf]);
 
   const L = bridge.labels, hand = !!model.hand, multi = model.multi;
+  // Fin d'un déplacement : par un bloc ou par le cadre d'une sélection, les positions repartent à mass.js.
+  const dropped = (n, ns) => {
+    if (dragging.current) dragEnd.current = Date.now();
+    dragging.current = false;
+    setGuides(null);
+    const moved = ns?.length ? ns : n ? [n] : [];
+    const { dx, dy } = off.current;
+    if (moved.length) bridge.h.moveMany(moved.map(m => ({ id: m.id, x: m.position.x + dx, y: m.position.y + dy })));
+  };
   const tool = (on) => cn(on && '!text-[var(--accent)] !bg-[var(--accent-soft)]');
   return (
     <ReactFlow
       nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
-      className={cn(hand ? 'mode-hand' : 'mode-select', model.running && 'is-running')}
+      className={hand ? 'mode-hand' : 'mode-select'}
       onNodesChange={onNodesChange}
       // Le panneau de réglages s'ouvre sur un vrai clic, jamais à la fin d'un déplacement. Maj/Ctrl+clic : ajoute ou retire.
       onNodeClick={(ev, n) => {
         if (Date.now() - dragEnd.current < 120) return;
         ev.shiftKey || ev.ctrlKey || ev.metaKey ? bridge.h.toggle(n.id) : bridge.h.select(n.id);
       }}
+      // Attraper un bloc hors de la sélection : il part seul, la sélection est levée (comme Figma).
+      onNodeDragStart={(_, n) => { off.current = { dx: 0, dy: 0 }; if (multi && !multi.ids.includes(n.id)) bridge.h.clear(); }}
+      onSelectionDragStart={() => { off.current = { dx: 0, dy: 0 }; }}
       onNodeDrag={() => { dragging.current = true; }}
-      onNodeDragStop={(_, n, ns) => {
-        if (dragging.current) dragEnd.current = Date.now();
-        dragging.current = false;
-        const moved = ns?.length ? ns : [n];
-        bridge.h.moveMany(moved.map(m => ({ id: m.id, x: m.position.x, y: m.position.y })));
-      }}
+      onNodeDragStop={(_, n, ns) => dropped(n, ns)}
+      onSelectionDrag={() => { dragging.current = true; }}
+      onSelectionDragStop={(_, ns) => dropped(null, ns)}
       onEdgeClick={(_, e) => bridge.h.selectLink(e.data.i)}
       onPaneClick={() => bridge.h.clear()}
       onPaneContextMenu={(ev) => ev.preventDefault()}
@@ -131,6 +189,13 @@ export default function MassCanvas({ model, onReady }) {
       colorMode="dark"
     >
       <Background variant={BackgroundVariant.Dots} gap={22} size={1.3} color="var(--line-2)" />
+
+      {guides && (
+        <ViewportPortal>
+          {guides.x != null && <div className="mass-guide" style={{ width: 1 / guides.z, height: 20000, transform: `translate(${guides.x}px, -10000px)` }} />}
+          {guides.y != null && <div className="mass-guide" style={{ height: 1 / guides.z, width: 20000, transform: `translate(-10000px, ${guides.y}px)` }} />}
+        </ViewportPortal>
+      )}
 
       {/* Plusieurs blocs choisis : la barre flottante au-dessus d'eux. */}
       <NodeToolbar nodeId={multi?.ids || []} isVisible={!!multi} position={Position.Top} offset={16} className="mass-multi">

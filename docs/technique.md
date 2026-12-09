@@ -1977,5 +1977,10 @@ sont entre 52 et 60). Un nouveau fond dessiné doit passer cette mesure : pas de
   ni retiré. Le presse-papiers est en mémoire de la page (il survit au changement de scénario, pas à un rechargement).
 - **Modes** : Sélection (glisser le fond = rectangle ; clic du milieu, clic droit ou Espace pour se déplacer) et Main.
   Le choix de la mini-carte reste dans `localStorage` de la page.
-- **Le point des liaisons** est un `<animateMotion>` SVG sur le chemin de la liaison, seulement pour celles de la
-  chaîne active ; il disparaît avec `prefers-reduced-motion`.
+- **L'aimant** (`snapOf` dans MassCanvas.jsx) se calcule dans `onNodesChange` sur les changements `position` en cours
+  de geste : bord sur bord, milieu sur milieu, haut sur haut, à 8 px écran. Le même décalage s'applique à tout le
+  groupe et au changement de fin de geste, et `dropped` l'ajoute aux positions que React Flow rend (celles de la
+  souris) : sinon le bloc sautait de quelques pixels au relâchement. Alt (suivi par un écouteur clavier) le coupe.
+- **Le cadre d'une sélection** se déplace sans `onNodeDragStop` : `onSelectionDragStop` enregistre aussi.
+- Pas d'animation sur les liaisons ni d'ombre floue pendant un déplacement : avec beaucoup de blocs, c'est ce qui
+  coûtait (un `<animateMotion>` par liaison, des `box-shadow` animées). Il a été retiré le 9 déc.

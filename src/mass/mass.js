@@ -39,7 +39,7 @@ const S = {
   flows: [], flow: null, sel: null, selLink: null, me: null, meName: '', job: null, mine: null, mineErr: null,
   neuronal: false, help: false, cv: null,
   // La toile : plusieurs blocs choisis (au-delà d'un, S.sel est vide), le mode Main, la mini-carte, le presse-papiers.
-  picked: new Set(), hand: false, minimap: localStorage.getItem('ronote.mass.minimap') === '1', clip: null, pasteN: 0, mouse: null, live: false,
+  picked: new Set(), hand: false, minimap: localStorage.getItem('ronote.mass.minimap') === '1', clip: null, pasteN: 0, mouse: null,
   auth: { vault: false, held: false, open: false }   // le code 2FA automatique : activé, lié à l'envoi, déverrouillé
 };
 let windowId = null;
@@ -383,10 +383,9 @@ function canvasModel(probs) {
     const a = blockById(l.from), b = blockById(l.to);
     if (!a || !b) return;
     const cls = [isSource(a) ? 'src' : '', BLOCKS[a.type]?.deny ? 'deny' : '', onChain.has(b.id) ? '' : 'off', badTo.has(b.id) && !isSource(a) ? 'bad' : ''].join(' ').trim();
-    const live = onChain.has(b.id) && !badTo.has(b.id) && !BLOCKS[a.type]?.deny;
-    edges.push({ id: `l${i}:${l.from}>${l.to}`, i, from: l.from, to: l.to, cls, sel: i === S.selLink, live, fast: live && S.live });
+    edges.push({ id: `l${i}:${l.from}>${l.to}`, i, from: l.from, to: l.to, cls, sel: i === S.selLink });
   });
-  return { nodes, edges, canUndo: H.past.length > 0, canRedo: H.future.length > 0, hand: S.hand, minimap: S.minimap, running: S.live,
+  return { nodes, edges, canUndo: H.past.length > 0, canRedo: H.future.length > 0, hand: S.hand, minimap: S.minimap,
     multi: multi ? { ids: [...S.picked], label: tt('{n} blocs', { n: S.picked.size }) } : null };
 }
 
@@ -1270,7 +1269,7 @@ const KEYS = [
   ['Modifier', [
     ['A', 'Ajouter un bloc sous la souris (ou double-clic sur le fond)'], ['Suppr', 'Retirer la sélection'],
     ['Ctrl + D', 'Dupliquer'], ['Ctrl + C · Ctrl + V', 'Copier · coller (aussi dans un autre scénario)'], ['Ctrl + X', 'Couper'],
-    ['← ↑ → ↓', 'Déplacer la sélection (Maj : plus loin)'], ['Ctrl + Z · Ctrl + Y', 'Annuler · rétablir'], ['L', 'Ranger les blocs']]],
+    ['← ↑ → ↓', 'Déplacer la sélection (Maj : plus loin)'], ['Alt + Glisser', 'Déplacer sans s’aimanter aux autres blocs'], ['Ctrl + Z · Ctrl + Y', 'Annuler · rétablir'], ['L', 'Ranger les blocs']]],
   ['Voir', [
     ['Espace + Glisser', 'Se déplacer (ou clic droit, clic du milieu)'], ['V · H', 'Mode Sélection · mode Main'],
     ['Molette · + · −', 'Zoomer, dézoomer'], ['0', 'Zoom à 100 %'], ['F', 'Tout voir'], ['M', 'Mini-carte'],
@@ -1428,8 +1427,6 @@ function renderButtons() {
   $('#start').disabled = !isRunnable(S.flow) || running || !S.me;
   $('#preview').disabled = !isRunnable(S.flow) || !S.me;
   $('#start').title = running ? tt('Un envoi tourne déjà') : !S.me ? tt('Pas connecté à Roblox') : isRunnable(S.flow) ? '' : tt('Règle d’abord ce qui est signalé');
-  // Un envoi qui tourne accélère les points des liaisons.
-  if ((S.job?.status === 'running') !== S.live) { S.live = !S.live; if (S.cv && S.flow) renderCanvas(); }
 }
 
 function renderAll() { renderSide(); renderCanvas(); renderInspector(); renderRun(); renderButtons(); }
