@@ -113,7 +113,8 @@ export const STRATEGIES = {
   projected: ['Projected mass', 'Tu donnes tes projecteds : le joueur gagne au RAP, toi à la value.'],
   flip:      ['Flip', 'Tu écoules tes items (projecteds compris) contre des items qui se revendent : bonne demande, tendance pas en baisse, pas projected.'],
   upgrade:   ['Upgrade', 'Plusieurs de tes items contre un seul plus gros.'],
-  downgrade: ['Downgrade', 'Un de tes items contre plusieurs plus petits.']
+  downgrade: ['Downgrade', 'Un de tes items contre plusieurs plus petits.'],
+  freeup:    ['Free upgrade', 'Plusieurs de tes items RAP (sans value) contre un item à value : le joueur gagne au RAP, toi à la value.']
 };
 /** Les modes du bloc Items donnés. `smart` : affiché, pas encore choisissable. */
 export const GIVE_MODES = {
@@ -437,6 +438,12 @@ export const TEMPLATES = {
     blocks: [['discovery', { tiers: ['regular', 'active', 'experienced'], min: 50e3 }], ['account'], ['give', { mode: 'proj', items: [], dress: true, fillMax: 2 }], ['strategy', { kind: 'flip', basis: 'value' }],
       ['request', { mode: 'best', max: 4, demand: 3, noProjected: true, noRare: true, noFalling: true }], ['pace']]
   },
+  freeup: {
+    name: 'Free upgrade', hint: 'Plusieurs de tes items RAP, tirés au hasard, contre un item à value : pour lui c’est un overpay au RAP, pour toi un gain en value.',
+    blocks: [['discovery', { tiers: ['regular', 'active', 'experienced'], min: 50e3 }], ['account'], ['give', { mode: 'all', group: 'rap', max: 4, except: [] }],
+      ['strategy', { kind: 'freeup', basis: 'value', minGive: 2 }], ['request', { mode: 'best', max: 1, noProjected: true, noRare: true }],
+      ['margin', { min: 5, max: 40, theirMin: 5 }], ['pace']]
+  },
   projected: {
     name: 'Projected mass', hint: 'Tes projecteds partent contre de vrais items : le joueur voit un gain au RAP.',
     blocks: [['discovery', { tiers: ['regular', 'active', 'experienced'], min: 50e3 }], ['account'], ['give', { mode: 'pool', max: 2 }], ['strategy', { kind: 'projected' }],
@@ -513,6 +520,11 @@ export function validateFlow(flow) {
   const kind = strategy?.kind || 'standard';
   if (give?.mode === 'smart') err(give.id, '« {name} » arrive bientôt : il ne fait encore rien', { name: 'Smart' });
   if (give?.mode === 'all' && kind === 'upgrade' && num(give.max, 1) < 2) err(give.id, 'Un upgrade donne au moins 2 items');
+  if (kind === 'freeup') {
+    const least = clampInt(strategy.minGive, 1, MAX_SIDE, 2);
+    if (give && give.mode !== 'fixed' && give.mode !== 'proj' && num(give.max, 2) < least) err(give.id, 'Free upgrade : au moins {n} items donnés par trade', { n: least });
+    if (give?.mode === 'proj') err(give.id, 'Free upgrade : donne tes items RAP (Tout mon inventaire ou Parmi ces items), pas tes projecteds');
+  }
   if (give?.mode === 'proj') {
     if (kind === 'upgrade') err(give.id, 'Un upgrade donne au moins 2 items');
     for (const i of give.items || []) if ((i.aim === 'loss' || i.aim === 'gain') && !(num(i.amt) > 0)) err(give.id, 'Indique le montant pour « {name} »', { name: i.name || '?' });
@@ -618,6 +630,8 @@ export function compileFlow(flow) {
     })(),
     auth: !!get('auth'),
     strategy: STRATEGIES[strategy?.kind] ? strategy.kind : 'standard',
+    // Free upgrade : combien d'items RAP au moins dans chaque offre.
+    minGive: strategy?.kind === 'freeup' ? clampInt(strategy.minGive, 1, MAX_SIDE, 2) : 1,
     basis: BASES[strategy?.basis] ? strategy.basis : 'value',
     request: { mode: request.mode === 'owned' ? 'owned' : 'best', max: clampInt(request.max, 1, MAX_SIDE, 2) },
     margin: {
@@ -805,6 +819,7 @@ export function sideSizes(cfg) {
   let get = range(1, cfg.request.max);
   if (cfg.strategy === 'upgrade') { get = [1]; give = give.filter(n => n >= 2); }
   if (cfg.strategy === 'downgrade') { give = give.filter(n => n === 1); get = get.filter(n => n >= 2); }
+  if (cfg.strategy === 'freeup') give = give.filter(n => n >= (cfg.minGive || 1));
   return { give, get };
 }
 
@@ -815,12 +830,14 @@ export function givePool(mine, cfg, rand = Math.random) {
     const except = new Set(cfg.give.except || []);
     let pool = (mine || []).filter(i => usable(i, cfg.basis, true) && !except.has(String(i.uaid)) && inGroup(i, cfg.give.group));
     if (cfg.strategy === 'projected') pool = pool.filter(i => i.projected);
+    if (cfg.strategy === 'freeup') pool = pool.filter(i => i.noValue);
     for (let n = pool.length - 1; n > 0; n--) { const k = Math.floor(rand() * (n + 1)); [pool[n], pool[k]] = [pool[k], pool[n]]; }
     return pool.slice(0, POOL_CAP).sort((a, b) => worthOf(b, cfg.basis) - worthOf(a, cfg.basis));
   }
   const chosen = new Set(cfg.give.items);
   let pool = (mine || []).filter(i => usable(i, cfg.basis, true) && chosen.has(String(i.uaid)));
   if (cfg.strategy === 'projected' && cfg.give.mode !== 'fixed') pool = pool.filter(i => i.projected);
+  if (cfg.strategy === 'freeup' && cfg.give.mode !== 'fixed') pool = pool.filter(i => i.noValue);
   if (cfg.give.fill) pool = [...pool, ...fillersFor(mine, cfg, pool.find(i => String(i.uaid) === cfg.give.must))];
   return pool.sort((a, b) => worthOf(b, cfg.basis) - worthOf(a, cfg.basis)).slice(0, cfg.give.mode === 'fixed' ? MAX_SIDE : POOL_CAP);
 }
@@ -841,6 +858,8 @@ export function getPool(theirs, cfg, wanted = null) {
     if (f.noFalling && num(i.trend, -1) === 0) return false;
     if (cfg.strategy === 'flip' && (num(i.demand, -1) < 3 || num(i.trend, -1) === 0 || i.projected)) return false;
     if (cfg.strategy === 'projected' && i.projected) return false;
+    // Free upgrade : un vrai item à value, qui ne gonfle pas son RAP (projected) ; ses items RAP ne m'apportent rien.
+    if (cfg.strategy === 'freeup' && (i.projected || i.noValue)) return false;
     return true;
   });
   return pool.sort((a, b) => worthOf(b, cfg.basis) - worthOf(a, cfg.basis)).slice(0, POOL_CAP);
@@ -886,7 +905,7 @@ export function planOffer(mine, theirs, cfg, wanted = null) {
     // Comparé au RAP, un trade « égal » peut perdre 10 000 en value : le plancher de value tient quand même.
     if (gapOf(cfg, g.value, r.value) < valueFloor(cfg) - 1e-9) return null;
     // Projected mass : le joueur, lui, lit le RAP ; il doit y gagner (ou au moins ne pas perdre plus que theirMin).
-    if (cfg.strategy === 'projected' && !(pct(r.rap, g.rap) >= theirMin)) return null;
+    if ((cfg.strategy === 'projected' || cfg.strategy === 'freeup') && !(pct(r.rap, g.rap) >= theirMin)) return null;
     // Smart (Projected flip) : pareil, avec son propre minimum.
     if (cfg.margin.theirRap != null && !(pct(r.rap, g.rap) >= cfg.margin.theirRap)) return null;
     return m;

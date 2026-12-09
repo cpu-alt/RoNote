@@ -2042,6 +2042,14 @@ sont entre 52 et 60). Un nouveau fond dessiné doit passer cette mesure : pas de
   `isWebhook` n'accepte qu'une URL de webhook Discord, `allowed_mentions: []` empêche toute mention, les champs sont
   coupés aux limites de Discord. Un webhook supprimé fait échouer le post sans gêner le test (`safe`).
 
+## Mass send : Free upgrade (9 déc.)
+
+- Stratégie `freeup` : mes items `noValue` seulement (leur value est leur RAP), au moins `minGive` (bloc Stratégie,
+  2 par défaut) ; en face, un item à value, ni projected ni `noValue`. La marge (bloc Profit) se compte en value,
+  et `ok()` exige en plus `pct(r.rap, g.rap) >= theirMin` comme le Projected mass : il gagne au RAP, je gagne en
+  value. Ça ne marche que sur ses items dont la value dépasse le RAP, ce qui est exactement la cible.
+- Le hasard vient du mode « Tout mon inventaire » (groupe RAP seulement) : 12 items tirés à chaque joueur.
+
 ## Optimisation générale (9 déc.)
 
 Trois audits (scripts de roblox.com, service worker, pages). Retenu, parce que mesurable et sans risque :

@@ -729,5 +729,30 @@ console.log('\nProjected flip habillé');
   check('l’ancien accompagnement choisi à la main disparaît du scénario', !M.migrateFlow({ blocks: [{ id: 'g', type: 'give', fill: [{ uaid: 'x' }] }] }).blocks[0].fill);
 }
 
+console.log('\nFree upgrade');
+{
+  const fu = (over = {}) => M.compileFlow(build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'],
+    ['give', { mode: 'all', group: 'rap', max: 4, ...over.give }], ['strategy', { kind: 'freeup', basis: 'value', minGive: over.minGive ?? 2 }],
+    ['request', { max: 1 }], ['margin', { min: 5, max: 40, theirMin: 5 }], ['pace']]));
+  // Mes items RAP (sans value : value = RAP), un item à value à moi, un projected.
+  const rapItem = (u, id, v) => item(u, id, v, { noValue: true });
+  const mine = [rapItem('r1', 1, 3000), rapItem('r2', 2, 2500), rapItem('r3', 3, 2000), rapItem('r4', 4, 1500), rapItem('r5', 5, 1200),
+    item('v1', 6, 9000), item('pj', 7, 5000, { rap: 9000, projected: true })];
+  // Chez lui : value 10 000 pour un RAP 7 000 (la cible idéale), un projected, un item RAP seulement.
+  const theirs = [item('t1', 100, 10000, { rap: 7000 }), item('tp', 101, 10000, { rap: 4000, projected: true }), item('tr', 102, 8000, { noValue: true })];
+  const p = M.planOffer(mine, theirs, fu());
+  const gv = p.give.reduce((n, i) => n + i.value, 0), gr = p.give.reduce((n, i) => n + i.rap, 0);
+  check('free upgrade : seulement mes items RAP, au moins 2', !p.skip && p.give.length >= 2 && p.give.every(i => i.uaid.startsWith('r')));
+  check('… contre son item à value (ni projected, ni RAP seul)', p.get.length === 1 && p.get[0].uaid === 't1');
+  check('… je gagne en value', (10000 - gv) / gv >= 0.05 - 1e-9);
+  check('… et lui gagne au RAP (overpay apparent)', (gr - 7000) / 7000 >= 0.05 - 1e-9);
+  check('rien qui le fasse gagner au RAP : pas d’offre', M.planOffer(mine, [item('t2', 103, 10000)], fu()).skip === 'no-match');
+  const one = M.planOffer([rapItem('big', 9, 7600), ...mine.slice(5)], theirs, fu({ minGive: 1 }));
+  check('minimum à 1 : un seul item RAP peut suffire', !one.skip && one.give.length === 1 && one.give[0].uaid === 'big');
+  check('minimum à 2 : un seul item RAP ne suffit pas', M.planOffer([rapItem('big', 9, 7600), ...mine.slice(5)], theirs, fu()).skip === 'no-give');
+  check('le plafond doit laisser la place au minimum', M.validateFlow(build([['list', { users: [{ id: 1 }] }], ['account'], ['give', { mode: 'all', max: 1 }],
+    ['strategy', { kind: 'freeup', minGive: 2 }], ['request'], ['pace']])).some(x => x.level === 'error' && /Free upgrade/.test(x.msg)));
+}
+
 console.log(`\n${passed} réussis, ${failed} échoué(s)`);
 if (failed) process.exit(1);

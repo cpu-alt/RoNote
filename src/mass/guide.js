@@ -73,6 +73,7 @@ export const BLOCK_DOC = {
   strategy: [
     ['Standard', 'La marge se calcule sur la base choisie, rien de plus.'],
     ['Projected mass', 'Tu donnes tes projecteds : le joueur gagne au RAP, toi à la value.'],
+    ['Free upgrade', 'Plusieurs de tes items RAP (sans value) contre un item à value : le joueur gagne au RAP, toi à la value.'],
     ['Flip', 'Tu écoules tes items (projecteds compris) contre des items qui se revendent : bonne demande, tendance pas en baisse, pas projected.'],
     ['Upgrade', 'Plusieurs de tes items contre un seul plus gros.'],
     ['Downgrade', 'Un de tes items contre plusieurs plus petits.'],

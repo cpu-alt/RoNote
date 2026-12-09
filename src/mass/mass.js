@@ -1096,6 +1096,8 @@ function renderInspector() {
     case 'strategy':
       body = card(tt('Stratégie'), `<div class="opts">${Object.entries(STRATEGIES).map(([k, [n, h]]) =>
         `<button class="opt${b.kind === k ? ' on' : ''}" data-seg="kind" data-v="${k}"><span><b>${esc(tt(n))}</b><small>${esc(tt(h))}</small></span></button>`).join('')}</div>`, 'sparkle')
+        + (b.kind === 'freeup' ? card(tt('Free upgrade'), numField('minGive', tt('Items RAP donnés par trade, au moins'), b.minGive ?? 2, { min: 1, max: MAX_SIDE })
+          + note(tt('RoNote tire au hasard parmi tes items RAP (sans value), un lot différent à chaque joueur, et demande un item à value dont le RAP est plus bas que ta mise : il voit un overpay au RAP, tu gagnes en value (bloc Profit). Le plafond se règle dans Items donnés.')), 'layers') : '')
         + more(b, card(tt('Comparer sur'), `<div class="field">${seg('basis', b.basis || 'value', Object.entries(BASES).map(([k, v]) => [k, tt(v)]))}
           <small>${esc(tt('« Value et RAP » : la marge doit tenir sur les deux chiffres à la fois.'))}</small></div>`, 'scale'), (b.basis || 'value') !== 'value' ? 1 : 0);
       break;
@@ -1114,7 +1116,7 @@ function renderInspector() {
           (Number(b.demand) >= 0) + (Number(b.vmin) > 0) + (Number(b.vmax) > 0) + !!b.noProjected + !!b.noRare + !!b.noFalling);
       break;
     case 'margin': {
-      const proj = activeBlocks(S.flow).some(x => x.type === 'strategy' && x.kind === 'projected');
+      const proj = activeBlocks(S.flow).some(x => x.type === 'strategy' && (x.kind === 'projected' || x.kind === 'freeup'));
       const abs = b.unit === 'abs';
       const pg = projMode() && activeBlocks(S.flow).find(x => x.type === 'give');
       const lim = abs ? { min: -1e7, max: 1e7, step: 100, inc: 1000, unit: 'R$' } : { min: -89, max: 500, unit: '%' };
@@ -1125,7 +1127,7 @@ function renderInspector() {
         <small class="card-s">${esc(abs
           ? tt('Négatif = ce que tu acceptes de perdre. Ex. pour écouler un item à 60,000 contre 45,000 à 50,000 : au pire −15,000, au mieux −10,000.')
           : tt('Un minimum négatif = une perte maximale acceptée (ex. −10 % pour un item très demandé). Au-delà du maximum, le joueur refuse presque toujours.'))}</small>
-        ${proj ? numField('theirMin', tt('Gain du joueur au RAP, au moins'), b.theirMin, { min: -50, max: 200, unit: '%', help: tt('Projected mass : ce que le joueur voit en lisant le RAP.') }) : ''}`, 'percent')
+        ${proj ? numField('theirMin', tt('Gain du joueur au RAP, au moins'), b.theirMin, { min: -50, max: 200, unit: '%', help: tt('Projected mass et Free upgrade : ce que le joueur voit en lisant le RAP.') }) : ''}`, 'percent')
         + card(tt('Garde-fous'), `<label class="check"><input type="checkbox" data-chk="cancel" ${b.cancel !== false ? 'checked' : ''}> ${esc(tt('Annuler tout seul un trade envoyé qui devient perdant'))}</label>
         <small class="card-s">${esc(tt('Après l’envoi, chaque trade est réévalué quand les values bougent : s’il passe sous ton minimum (ou en perte), RoNote l’annule avant que le joueur ne l’accepte.'))}</small>
         <button class="lnk g-more" data-guide="how">${ic('shield')}<span>${esc(tt('Ce que RoNote vérifie toujours, avant chaque envoi'))}</span></button>`, 'shield');
