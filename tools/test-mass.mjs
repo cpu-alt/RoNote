@@ -620,5 +620,35 @@ console.log('\nToile : plusieurs blocs à la fois (copier, coller, retirer)');
     && two.flow.links[0].from === two.ids[0] && two.flow.links[0].to === two.ids[1]);
 }
 
+console.log('\nProjected flip : chaque projected à son prix');
+{
+  const pf = (items, extra = []) => M.compileFlow(build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'],
+    ['give', { mode: 'proj', items }], ['strategy', { kind: 'flip' }], ['request', { max: 2 }], ...extra, ['pace']]));
+  const mine = [item('p1', 1, 10000, { rap: 15000, projected: true }), item('p2', 2, 5000, { rap: 8000, projected: true })];
+  const loss = pf([{ uaid: 'p1', aim: 'loss', amt: 2000, on: 'value' }]);
+  check('compilé : un projected par trade, sa fourchette en R$', loss.give.max === 1 && loss.give.prices.p1.min === -2000 && loss.give.prices.p1.max === 0 && loss.give.prices.p1.unit === 'abs');
+  const a = M.planOffer(mine, [item('t1', 100, 8500), item('t2', 101, 7000)], loss);
+  check('perte acceptée : ce projected, seul, et au pire 2 000 de value perdus', !a.skip && a.give.length === 1 && a.give[0].uaid === 'p1' && a.getValue >= 8000 && a.getValue <= 10000);
+  check('… pas au-delà : 7 000 seul ne passe pas', M.planOffer(mine, [item('t2', 101, 7000)], loss).skip === 'no-match');
+  const eq = pf([{ uaid: 'p1', aim: 'equal', on: 'rap' }]);
+  const b = M.planOffer(mine, [item('t3', 102, 14800), item('t4', 103, 13000)], eq);
+  check('égal au RAP : à 3 % près du RAP du projected', !b.skip && Math.abs(b.getRap - 15000) <= 450);
+  const gain = pf([{ uaid: 'p2', aim: 'gain', amt: 1000, on: 'value' }]);
+  check('overpay : au moins 1 000 de plus en value', M.planOffer(mine, [item('t5', 104, 5500)], gain).skip === 'no-match'
+    && M.planOffer(mine, [item('t6', 105, 6200)], gain).getValue === 6200);
+  const both = pf([{ uaid: 'p1', aim: 'loss', amt: 2000, on: 'value' }, { uaid: 'p2', aim: 'gain', amt: 1000, on: 'value' }]);
+  check('plusieurs projecteds : chacun garde son prix', M.planOffer(mine, [item('t6', 105, 6200)], both).give[0].uaid === 'p2'
+    && M.planOffer(mine, [item('t1', 100, 8500)], both).give[0].uaid === 'p1');
+  const plan = M.planOffer(mine, [item('t1', 100, 8500)], loss);
+  check('juste avant l’envoi : le plancher est celui de ce projected', M.guardPlan(plan, mine, [item('t1', 100, 8500)], loss) === null
+    && M.guardPlan(plan, mine, [item('t1', 100, 7500)], loss) === 'value-loss');
+  const bad = (items) => M.validateFlow(build([['list', { users: [{ id: 1 }] }], ['account'], ['give', { mode: 'proj', items }], ['request'], ['pace']])).filter(x => x.level === 'error').map(x => x.msg || x.text || x.message).join('|');
+  check('validation : au moins un projected, et un montant pour une perte ou un overpay', /projecteds/.test(bad([])) && /montant/.test(bad([{ uaid: 'p1', name: 'X', aim: 'loss', amt: 0 }]))
+    && !/montant/.test(bad([{ uaid: 'p1', aim: 'equal' }])));
+  const tpl = M.fromTemplate('pflip');
+  check('modèle Projected flip : Mes projecteds, stratégie Flip, sans bloc Profit', tpl.blocks.find(x => x.type === 'give').mode === 'proj'
+    && tpl.blocks.find(x => x.type === 'strategy').kind === 'flip' && !tpl.blocks.some(x => x.type === 'margin'));
+}
+
 console.log(`\n${passed} réussis, ${failed} échoué(s)`);
 if (failed) process.exit(1);

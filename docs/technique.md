@@ -2001,3 +2001,19 @@ sont entre 52 et 60). Un nouveau fond dessiné doit passer cette mesure : pas de
   blocs reprend titre et `hint` de `BLOCKS` et y ajoute `BLOCK_DOC`. La recherche filtre blocs et lexique dans la
   langue affichée et en français. Première visite : `ronote.mass.guideSeen` dans le `localStorage` de la page.
 
+## Mass send : Projected flip, un prix par projected (9 déc.)
+
+- **Où vit le prix** : sur l'entrée de l'item dans `give.items` (mode `proj`) : `aim` (loss, equal, gain), `amt` (R$),
+  `on` (value, rap). `priceRange` (common/mass.js) en fait une fourchette de bloc Profit : perte = [−amt, 0] en R$,
+  égal = ±3 %, overpay = [amt, max(2·amt, amt + 1 000)] (un plafond, sinon RoNote viserait des overpays que personne
+  n'accepte). `compileFlow` les range dans `cfg.give.prices`, une par uaid, avec `max: 1`.
+- **Le calcul ne change pas** : `planOffer` voit `prices` et passe par `planPriced`, qui rappelle `planOffer` une fois
+  par projected avec `pricedCfg` (lot fixe d'un item, base et marge de son prix), puis garde l'offre la plus proche de
+  sa cible (écart à la visée, rapporté à la largeur de sa fourchette). Un saut garde la raison la plus parlante
+  (no-match > no-candidates > no-give).
+- **Les garde-fous suivent** : `guardPlan` et `watchTrade` (le plancher de « Annuler tout seul ») repassent par
+  `pricedCfg` avec le projected du plan. Un prix en RAP garde le plancher de value habituel (`valueFloor` : pas de
+  perte de value au-delà de la perte acceptée).
+- Le bloc Profit n'a plus de fourchette à régler dans ce mode (la fiche renvoie vers Items donnés) ; le modèle n'en
+  met pas.
+

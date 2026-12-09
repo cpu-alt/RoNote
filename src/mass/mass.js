@@ -27,7 +27,7 @@ import { mountCanvas } from './flow/canvas.js';
 import {
   BLOCKS, STAGES, STRATEGIES, BASES, DEMANDS, GIVE_MODES, TEMPLATES, TIERS, DISCOVERY_KINDS, MIN_VALUES, DEAL_GRADES, DEAL_SINCE,
   MAX_SIDE, MIN_DELAY, MAX_TRADES, SOURCE_CAP, SKIP_LABEL, NODE_W, PORT_Y, ITEM_GROUPS, POOL_CAP, inGroup,
-  PARTNER_KINDS, PARTNER_SORTS, pickPartners, compileSource,
+  PARTNER_KINDS, PARTNER_SORTS, PRICE_AIMS, priceRange, pickPartners, compileSource,
   newBlock, starterFlow, fromTemplate, parseUserList, formatUserList, validateFlow, isRunnable, ensureGraph, tidy,
   chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock, removeBlocks, copyBlocks, pasteBlocks
 } from '../common/mass.js';
@@ -119,6 +119,10 @@ function summary(b) {
     case 'account': return S.me ? tt('{name} · {n} items échangeables', { name: S.meName || S.me, n: S.mine ? S.mine.filter(i => !i.onHold).length : '…' }) : tt('Pas connecté à Roblox');
     case 'give': {
       if (b.mode === 'smart') return tt('Bientôt disponible');
+      if (b.mode === 'proj') {
+        const n = (b.items || []).length;
+        return n ? tt(n > 1 ? '{n} projecteds, chacun à son prix' : '1 projected, à son prix', { n }) : tt('Aucun projected choisi');
+      }
       if (b.mode === 'all') {
         const x = (b.except || []).length;
         const head = ITEM_GROUPS[b.group] && b.group !== 'all' ? tt('Tes items « {g} » · jusqu’à {max} par trade', { g: tt(ITEM_GROUPS[b.group][0]), max: b.max })
@@ -154,7 +158,7 @@ function summary(b) {
     }
     case 'strategy': return tt(STRATEGIES[b.kind]?.[0] || 'Standard') + ' · ' + tt(BASES[b.basis] || 'Value');
     case 'request': return b.mode === 'owned' ? tt("L'item qu'il possède") : tt('Le meilleur de son inventaire · jusqu’à {max}', { max: b.max });
-    case 'margin': return b.unit === 'abs' ? tt('De {min} à {max}', { min: gapTxt(b, b.min), max: gapTxt(b, b.max) }) : tt('Profit de {min} % à {max} %', { min: b.min, max: b.max });
+    case 'margin': return projMode() ? tt('Prix réglé projected par projected (Items donnés)') : b.unit === 'abs' ? tt('De {min} à {max}', { min: gapTxt(b, b.min), max: gapTxt(b, b.max) }) : tt('Profit de {min} % à {max} %', { min: b.min, max: b.max });
     case 'pace': return tt('Un trade toutes les {d} s · {m} au plus', { d: b.delay, m: b.maxTrades });
     case 'auth': return S.auth.held ? tt('Lié : le code part tout seul') : S.auth.vault ? tt('À lier avec ton mot de passe RoNote') : tt('Code 2FA automatique pas encore activé');
     default: return '';
@@ -211,7 +215,7 @@ function paramsOf(b) {
     case 'give':
       set('mode', v => tt(GIVE_MODES[v]?.[0] || v));
       if (b.mode === 'all') { set('group', v => tt(ITEM_GROUPS[v]?.[0] || v)); pics('except', tt('sauf')); } else pics('items');
-      if (b.mode !== 'fixed') set('max', v => tt('≤ {n} par trade', { n: v }));
+      if (b.mode !== 'fixed' && b.mode !== 'proj') set('max', v => tt('≤ {n} par trade', { n: v }));
       break;
     case 'strategy':
       set('kind', v => tt(STRATEGIES[v]?.[0] || v));
@@ -790,6 +794,48 @@ function invPicker(b, key, { label, add, empty }) {
         : `<p class="muted">${esc(S.mineErr || tt('Chargement de ton inventaire…'))}</p>`}
       ${list.length > 1 ? `<button class="link-btn" data-unpick-all>${esc(tt('Tout retirer'))}</button>` : ''}</div>`;
 }
+/* ------------------------- Projected flip : les prix -------------------------
+   Tous mes projecteds, une case pour chacun ; coché, son prix : perte acceptée, égal ou overpay, en value ou
+   en RAP (rangé sur l'entrée de `items` : aim, amt, on ; common/mass.js priceRange en fait la fourchette). */
+const projMode = () => activeBlocks(S.flow).some(x => x.type === 'give' && x.mode === 'proj');
+const worthIn = (i, on) => (on === 'rap' ? Number(i.rap) || Number(i.value) || 0 : Number(i.value) || 0);
+/** Ce que le joueur doit te donner, en clair : de … à …, dans la base choisie. */
+function priceSay(i, p) {
+  const r = priceRange(p), w = worthIn(i, r.basis);
+  const at = (m) => Math.round(r.unit === 'abs' ? w + m : w * (1 + m / 100));
+  return esc(tt('Tu reçois de {lo} à {hi} en {b}', { lo: fmtFull(at(r.min)), hi: fmtFull(at(r.max)), b: tt(BASES[r.basis]) }));
+}
+function projRow(i, p) {
+  const id = esc(String(i.uaid));
+  const tag = i.gone ? tt('plus dans ton inventaire') : i.onHold ? tt('en hold') : '';
+  let rule = '';
+  if (p) {
+    const aim = PRICE_AIMS[p.aim] ? p.aim : 'equal', on = p.on === 'rap' ? 'rap' : 'value';
+    rule = `<div class="pj-rule">
+      <div class="seg pj-aim">${Object.entries(PRICE_AIMS).map(([k, [n, h]]) =>
+        `<button class="a-${k}${aim === k ? ' on' : ''}" data-pjaim="${k}" data-pj="${id}" title="${esc(tt(h))}">${esc(tt(n))}</button>`).join('')}</div>
+      ${aim === 'equal' ? '' : `<label class="unit pj-amt"><input class="inp" type="number" min="0" step="100" value="${Number(p.amt) || 0}" data-pjamt="${id}"
+        aria-label="${esc(tt(aim === 'loss' ? 'Perte acceptée, au plus' : 'Overpay voulu, au moins'))}"><span>R$</span></label>`}
+      <div class="seg pj-on">${['value', 'rap'].map(k => `<button class="${on === k ? 'on' : ''}" data-pjon="${k}" data-pj="${id}">${esc(tt(BASES[k]))}</button>`).join('')}</div>
+      <p class="pj-say" data-pjsay="${id}">${priceSay(i, p)}</p></div>`;
+  }
+  return `<div class="pj${p ? ' on' : ''}${i.gone ? ' gone' : ''}">
+    <label class="pj-top"><input type="checkbox" data-pjpick="${id}" ${p ? 'checked' : ''}>${thumb(i.thumb)}
+      <span class="pj-n"><b>${esc(i.name || '?')}</b><small class="num">${esc(tt('Value {v} · RAP {r}', { v: fmtNum(Number(i.value) || 0), r: fmtNum(Number(i.rap) || 0) }))}</small></span>
+      ${tag ? `<em class="pj-tag">${esc(tag)}</em>` : ''}</label>${rule}</div>`;
+}
+function projList(b) {
+  if (!S.mine) return `<p class="muted">${esc(S.mineErr || tt('Chargement de ton inventaire…'))}</p>`;
+  const chosen = new Map((b.items || []).map(i => [String(i.uaid), i]));
+  const mine = S.mine.filter(i => i.projected && !i.unknown).sort((x, y) => (Number(y.value) || 0) - (Number(x.value) || 0));
+  const here = new Set(mine.map(i => String(i.uaid)));
+  const rows = [...mine, ...(b.items || []).filter(i => !here.has(String(i.uaid))).map(i => ({ ...i, gone: true }))];
+  return rows.length ? `<div class="pj-list">${rows.map(i => projRow(i, chosen.get(String(i.uaid)))).join('')}</div>`
+    : `<p class="muted sel-empty">${esc(tt('Aucun projected dans ton inventaire pour l’instant.'))}</p>`;
+}
+/** Un projected coché : au prix « égal en value » d'office. */
+const projEntry = (i) => ({ ...snapOf(i), aim: 'equal', on: 'value', amt: 0 });
+
 const INV_KEY = () => document.querySelector('[data-inv]')?.dataset.inv;
 /* --------------------------- sélecteur d'items --------------------------- */
 /**
@@ -951,7 +997,7 @@ function renderInspector() {
       break;
     case 'give': {
       // « Tout mon inventaire » d'abord : c'est le plus simple (rien à choisir, des exclusions au besoin).
-      body = card(tt('Comment choisir'), `<div class="opts">${['all', 'pool', 'fixed'].map(k => {
+      body = card(tt('Comment choisir'), `<div class="opts">${['all', 'pool', 'fixed', 'proj'].map(k => {
         const [n, h] = GIVE_MODES[k], soon = false;
         return `<button class="opt${b.mode === k ? ' on' : ''}${soon ? ' soon' : ''}" data-seg="mode" data-v="${k}"${soon ? ' disabled' : ''}>
           <span><b>${esc(tt(n))}${soon ? ` <em class="soon-t">${esc(tt('Bientôt'))}</em>` : ''}</b><small>${esc(tt(h))}</small></span></button>`;
@@ -968,6 +1014,11 @@ function renderInspector() {
             return `<button class="tier${grp === k ? ' on' : ''}" data-grp="${k}">${esc(tt(n))}${c != null ? ` <span class="num tier-c">${c}</span>` : ''}</button>`;
           }).join('')}</div>
           <small class="card-s">${esc(tt('Le groupe suit ton inventaire : un projected reçu demain en fera partie tout seul.'))}</small>`, 'filter'), grp !== 'all' ? 1 : 0);
+      } else if (b.mode === 'proj') {
+        const n = (b.items || []).length;
+        body += card(tt('Tes projecteds'), projList(b), 'sparkle', S.mine?.some(i => i.projected)
+          ? `<button class="link-btn" data-pjall="${n ? '0' : '1'}">${esc(tt(n ? 'Aucun' : 'Tout prendre'))}</button>` : '')
+          + note(tt('Un projected par trade. Pour chaque joueur, RoNote prend celui dont le prix tombe le mieux, et demande en échange des items qui se revendent (Items demandés).'));
       } else if (b.mode !== 'smart') {
         body += (b.mode === 'fixed' ? '' : card(tt('Par trade'), numField('max', tt('Items donnés par trade, au plus'), b.max, { min: 1, max: MAX_SIDE }), 'send'))
           + card(tt(b.mode === 'fixed' ? 'Le lot' : 'La réserve'), invPicker(b, 'items', { label: '', add: tt('Ajouter un de tes items'), empty: tt('Aucun item : ajoute ceux que tu veux donner.') }), 'box');
@@ -1054,8 +1105,10 @@ function renderInspector() {
     case 'margin': {
       const proj = activeBlocks(S.flow).some(x => x.type === 'strategy' && x.kind === 'projected');
       const abs = b.unit === 'abs';
+      const pg = projMode() && activeBlocks(S.flow).find(x => x.type === 'give');
       const lim = abs ? { min: -1e7, max: 1e7, step: 100, inc: 1000, unit: 'R$' } : { min: -89, max: 500, unit: '%' };
-      body = card(tt('Fourchette'), `<div class="field"><span class="lab">${esc(tt('Compter en'))}</span>${seg('unit', abs ? 'abs' : 'pct', [['pct', tt('% de ton lot')], ['abs', tt('R$ de value')]])}</div>
+      body = pg ? card(tt('Fourchette'), `<p class="muted">${esc(tt('Avec « Mes projecteds », chaque projected a son propre prix : perte acceptée, égal ou overpay. Il se règle dans Items donnés ; ici ne comptent que les garde-fous.'))}</p>
+        <button class="btn" data-step="${esc(pg.id)}">${ic('send')}<span>${esc(tt('Régler les prix'))}</span></button>`, 'percent') : card(tt('Fourchette'), `<div class="field"><span class="lab">${esc(tt('Compter en'))}</span>${seg('unit', abs ? 'abs' : 'pct', [['pct', tt('% de ton lot')], ['abs', tt('R$ de value')]])}</div>
         <div class="duo">${numField('min', tt('Au pire'), b.min, lim)}${numField('max', tt('Au mieux'), b.max, lim)}</div>
         <p class="m-ex" id="m-ex">${marginExample(b)}</p>
         <small class="card-s">${esc(abs
@@ -1642,6 +1695,13 @@ function bind() {
     if (k && $('#insp-sum')) $('#insp-sum').textContent = summary(b);
     if (k && b.type === 'partners' && $('#pt-prev')) $('#pt-prev').innerHTML = partnersPreview(b);
     if (ev.target.dataset.catq) searchCatalog(ev.target.dataset.catq, ev.target.value);
+    const amt = ev.target.dataset.pjamt, entry = amt && (b.items || []).find(i => String(i.uaid) === amt);
+    if (entry) {
+      entry.amt = Math.max(0, Number(ev.target.value) || 0); touch({ merge: true });
+      const say = insp.querySelector(`[data-pjsay="${CSS.escape(amt)}"]`);
+      if (say) say.innerHTML = priceSay(entry, entry);
+      $('#insp-sum').textContent = summary(b);
+    }
   });
   insp.addEventListener('change', async (ev) => {
     if (ev.target.id === 'user-file-in') {
@@ -1651,6 +1711,12 @@ function bind() {
       return;
     }
     const b = block(); const k = ev.target.dataset.chk;
+    const pick = ev.target.dataset.pjpick;
+    if (b && pick) {
+      const had = (b.items || []).some(i => String(i.uaid) === pick), it = (S.mine || []).find(i => String(i.uaid) === pick);
+      b.items = had ? b.items.filter(i => String(i.uaid) !== pick) : it ? [...(b.items || []), projEntry(it)] : b.items;
+      touch(); renderInspector(); return;
+    }
     if (b && k) { b[k] = ev.target.checked; touch(); if ($('#insp-sum')) $('#insp-sum').textContent = summary(b); }
   });
   insp.addEventListener('keydown', (ev) => {
@@ -1677,6 +1743,20 @@ function bind() {
       inp.value = Math.min(hi, Math.max(lo, (Number(inp.value) || 0) + Number(stp.dataset.d)));
       inp.dispatchEvent(new Event('input', { bubbles: true }));
       return;
+    }
+    const pj = ev.target.closest('[data-pj]'), entry = pj && (b.items || []).find(i => String(i.uaid) === pj.dataset.pj);
+    if (entry) {
+      if (pj.dataset.pjaim) {
+        entry.aim = pj.dataset.pjaim;
+        // Une perte ou un overpay sans montant : 10 % de l'item, arrondi, pour partir de quelque chose.
+        if (entry.aim !== 'equal' && !(Number(entry.amt) > 0)) entry.amt = Math.max(100, Math.round(worthIn(entry, entry.on) / 1000) * 100);
+      } else if (pj.dataset.pjon) entry.on = pj.dataset.pjon;
+      touch(); renderInspector(); return;
+    }
+    const pall = ev.target.closest('[data-pjall]');
+    if (pall) {
+      b.items = pall.dataset.pjall === '1' ? (S.mine || []).filter(i => i.projected && !i.unknown).map(projEntry) : [];
+      touch(); renderInspector(); return;
     }
     const s = ev.target.closest('[data-seg]');
     if (s) {

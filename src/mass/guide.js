@@ -66,6 +66,7 @@ export const BLOCK_DOC = {
     ['Tout mon inventaire', 'RoNote pioche dans tout ton inventaire échangeable, sauf tes exclusions : une offre différente à chaque joueur.'],
     ['Parmi ces items', 'Tu choisis une réserve, RoNote monte la meilleure offre avec.'],
     ['Ces items exactement', 'Le même lot part à chaque joueur.'],
+    ['Mes projecteds, chacun à son prix', 'Un projected par trade : pour chacun, la perte que tu acceptes, l’égalité ou l’overpay voulu, en value ou en RAP.'],
     ['Par trade', 'Combien de tes items, au plus, dans une offre (4 au maximum chez Roblox).'],
     ['Exclusions', 'Les items qui ne partent jamais.']],
   strategy: [

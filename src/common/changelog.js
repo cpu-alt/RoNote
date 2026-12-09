@@ -28,6 +28,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Mass send : nouveau modèle Projected flip. Tous tes projecteds s'affichent, et pour chacun tu choisis : perte acceptée (ex. 2 000), égal ou overpay, en value ou en RAP. RoNote envoie un projected par trade, à son prix.",
+        "Mass send: new Projected flip template. All your projecteds are listed, and for each you choose: accepted loss (e.g. 2,000), even or overpay, in value or in RAP. RoNote sends one projected per trade, at its price."),
       item("Mass send : la fiche d'un bloc s'ouvre au centre (double-clic, Entrée ou « Régler »), avec les étapes du scénario, Précédent / Suivant et les réglages rarement utiles repliés. Nouveau Guide : ce qu'est le Mass send, un premier envoi pas à pas, chaque bloc expliqué, un lexique et les raccourcis.",
         "Mass send: a block's panel opens in the centre (double-click, Enter or “Settings”), with the scenario's steps, Previous / Next and the rarely used settings folded away. New Guide: what Mass send is, a first send step by step, every block explained, a glossary and the shortcuts."),
       item("Mass send : la toile refaite. Glisse le fond pour choisir plusieurs blocs, puis déplace-les, duplique-les, aligne-les ou retire-les ensemble. Copier-coller, double-clic pour ajouter un bloc, mini-carte, et ? pour tous les raccourcis clavier.",

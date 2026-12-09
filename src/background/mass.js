@@ -27,7 +27,7 @@
  */
 import { B, safe } from '../common/shim.js';
 import { releaseMass } from '../common/totp.js';
-import { compileFlow, ensureGraph, gapOf, guardPlan, isRunnable, pct, pickDeals, pickPartners, pickProfiles, pickRecentOwners, planOffer, validateFlow, valueFloor } from '../common/mass.js';
+import { compileFlow, ensureGraph, gapOf, guardPlan, isRunnable, pct, pickDeals, pickPartners, pickProfiles, pickRecentOwners, planOffer, pricedCfg, validateFlow, valueFloor } from '../common/mass.js';
 
 export const ALARM = 'ronote:mass';
 export const FLOWS = 'massFlows';
@@ -236,7 +236,8 @@ const refOf = (i) => ({ a: Number(i.assetId) || 0, b: Number(i.bundleId) || 0 })
 async function watchTrade(job, plan, tradeId, now) {
   if (!tradeId || !job.cfg.margin?.cancel) return;
   const list = await get(OPEN, []);
-  list.unshift({ id: String(tradeId), at: now, job: job.id, floor: valueFloor(job.cfg), unit: job.cfg.margin.unit || 'pct', margin: plan.margin,
+  const cfg = pricedCfg(job.cfg, plan.give[0]?.uaid); // Projected flip : le plancher de ce projected-là
+  list.unshift({ id: String(tradeId), at: now, job: job.id, floor: valueFloor(cfg), unit: cfg.margin.unit || 'pct', margin: plan.margin,
     give: plan.give.map(refOf), get: plan.get.map(refOf) });
   await put(OPEN, list.slice(0, OPEN_MAX));
 }

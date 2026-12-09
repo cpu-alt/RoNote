@@ -120,9 +120,28 @@ export const GIVE_MODES = {
   all:   ['Tout mon inventaire', 'RoNote pioche dans tout ton inventaire échangeable, sauf tes exclusions : une offre différente à chaque joueur.'],
   pool:  ['Parmi ces items', 'Tu choisis une réserve, RoNote monte la meilleure offre avec.'],
   fixed: ['Ces items exactement', 'Le même lot part à chaque joueur.'],
+  proj:  ['Mes projecteds, chacun à son prix', 'Un projected par trade : pour chacun, la perte que tu acceptes, l’égalité ou l’overpay voulu, en value ou en RAP.'],
   smart: ['Smart', 'RoNote choisira lui-même quoi donner, joueur par joueur.']
 };
 export const BASES = { value: 'Value', rap: 'RAP', both: 'Value et RAP' };
+/**
+ * Projected flip : le prix d'un de mes projecteds (mode « proj » du bloc Items donnés),
+ * rangé sur l'item lui-même : `aim` (perte acceptée, égal, overpay), `amt` (R$), `on` (value ou RAP).
+ */
+export const PRICE_AIMS = {
+  loss:  ['Perte', 'Tu acceptes de perdre jusqu’à ce montant pour t’en défaire.'],
+  equal: ['Égal', 'Un trade égal, à 3 % près.'],
+  gain:  ['Overpay', 'Tu veux recevoir au moins ce montant en plus.']
+};
+export const EQUAL_PCT = 3;
+/** La fourchette d'un projected à son prix, comme la donnerait un bloc Profit : base, unité, bornes. */
+export function priceRange(p) {
+  const basis = p?.on === 'rap' ? 'rap' : 'value', amt = Math.max(0, num(p?.amt));
+  if (p?.aim === 'loss') return { basis, unit: 'abs', min: -amt, max: 0 };
+  // Overpay : au moins `amt`, et pas au point que personne n'accepte.
+  if (p?.aim === 'gain') return { basis, unit: 'abs', min: amt, max: Math.max(amt * 2, amt + 1000) };
+  return { basis, unit: 'pct', min: -EQUAL_PCT, max: EQUAL_PCT };
+}
 /** Partenaires récents : ce qui fait de quelqu'un un partenaire, et dans quel ordre on les contacte. */
 export const PARTNER_KINDS = {
   done: ['Trades conclus', 'Un trade accepté des deux côtés.'],
@@ -383,6 +402,11 @@ export const TEMPLATES = {
     name: 'Derniers owners d’un item', hint: "Tu choisis l'item que tu veux : RoNote l'envoie à ceux qui l'ont reçu récemment.",
     blocks: [['rolimons'], ['account'], ['give'], ['request', { mode: 'owned', max: 1 }], ['margin', { min: 0, max: 20 }], ['pace']]
   },
+  pflip: {
+    name: 'Projected flip', hint: 'Tes projecteds, chacun à son prix (perte acceptée, égal ou overpay, en value ou en RAP), contre des items qui se revendent.',
+    blocks: [['discovery', { tiers: ['regular', 'active', 'experienced'], min: 50e3 }], ['account'], ['give', { mode: 'proj', items: [] }], ['strategy', { kind: 'flip', basis: 'value' }],
+      ['request', { mode: 'best', max: 4, demand: 3, noProjected: true, noRare: true, noFalling: true }], ['pace']]
+  },
   projected: {
     name: 'Projected mass', hint: 'Tes projecteds partent contre de vrais items : le joueur voit un gain au RAP.',
     blocks: [['discovery', { tiers: ['regular', 'active', 'experienced'], min: 50e3 }], ['account'], ['give', { mode: 'pool', max: 2 }], ['strategy', { kind: 'projected' }],
@@ -459,9 +483,13 @@ export function validateFlow(flow) {
   const kind = strategy?.kind || 'standard';
   if (give?.mode === 'smart') err(give.id, '« {name} » arrive bientôt : il ne fait encore rien', { name: 'Smart' });
   if (give?.mode === 'all' && kind === 'upgrade' && num(give.max, 1) < 2) err(give.id, 'Un upgrade donne au moins 2 items');
+  if (give?.mode === 'proj') {
+    if (kind === 'upgrade') err(give.id, 'Un upgrade donne au moins 2 items');
+    for (const i of give.items || []) if (i.aim && i.aim !== 'equal' && !(num(i.amt) > 0)) err(give.id, 'Indique le montant pour « {name} »', { name: i.name || '?' });
+  }
   if (give && give.mode !== 'all' && give.mode !== 'smart') {
     const n = (give.items || []).length;
-    if (!n) err(give.id, 'Choisis au moins un item à donner, ou prends « Tout mon inventaire »');
+    if (!n) err(give.id, give.mode === 'proj' ? 'Choisis au moins un de tes projecteds' : 'Choisis au moins un item à donner, ou prends « Tout mon inventaire »');
     if (give.mode === 'fixed' && n > MAX_SIDE) err(give.id, 'Un lot fixe compte {n} items au plus', { n: MAX_SIDE });
     if (kind === 'projected' && n && !(give.items || []).some(i => i.projected)) {
       warn(give.id, "Aucun de ces items n'est projected : la stratégie Projected mass n'aura rien à donner");
@@ -539,6 +567,10 @@ export function compileFlow(flow) {
       mode: 'random', items: [], group: ITEM_GROUPS[give.group] ? give.group : 'all',
       except: (give.except || []).map(i => String(i.uaid)).filter(Boolean),
       max: clampInt(give.max, 1, MAX_SIDE, 2)
+    } : give.mode === 'proj' ? {
+      // Un projected par trade, chacun avec sa fourchette (planOffer les essaie un à un).
+      mode: 'pool', items: (give.items || []).map(i => String(i.uaid)).filter(Boolean), max: 1,
+      prices: Object.fromEntries((give.items || []).filter(i => i.uaid).map(i => [String(i.uaid), priceRange(i)]))
     } : {
       mode: give.mode === 'fixed' ? 'fixed' : 'pool',
       items: (give.items || []).map(i => String(i.uaid)).filter(Boolean),
@@ -788,6 +820,7 @@ const pack = (items) => ({ items, value: sum(items, i => num(i.value)), rap: sum
  *   no-match      rien ne tombe dans la fourchette de profit
  */
 export function planOffer(mine, theirs, cfg, wanted = null) {
+  if (cfg.give.prices) return planPriced(mine, theirs, cfg, wanted);
   const gp = givePool(mine, cfg);
   if (!gp.length || (cfg.give.mode === 'fixed' && gp.length < cfg.give.items.length)) return { skip: 'no-give' };
   const tp = getPool(theirs, cfg, wanted);
@@ -847,6 +880,30 @@ export function planOffer(mine, theirs, cfg, wanted = null) {
   };
 }
 
+/** La config réduite à un seul de mes items, à son prix (Projected flip) ; sans prix, la config telle quelle. */
+export function pricedCfg(cfg, uaid) {
+  const p = cfg.give.prices?.[String(uaid)];
+  if (!p) return cfg;
+  return { ...cfg, basis: p.basis, give: { mode: 'fixed', items: [String(uaid)], max: 1 },
+    margin: { ...cfg.margin, unit: p.unit, min: p.min, max: p.max } };
+}
+
+const SKIP_RANK = { 'no-give': 0, 'no-candidates': 1, 'no-match': 2 };
+/** Projected flip : chaque projected essayé à son prix ; garde l'offre la plus près de sa cible. */
+function planPriced(mine, theirs, cfg, wanted) {
+  let best = null, skip = 'no-give';
+  for (const id of cfg.give.items) {
+    const c = pricedCfg(cfg, id);
+    if (c === cfg) continue;
+    const plan = planOffer(mine, theirs, c, wanted);
+    if (plan.skip) { if (SKIP_RANK[plan.skip] > SKIP_RANK[skip]) skip = plan.skip; continue; }
+    const w = Math.max(1e-9, c.margin.max - c.margin.min);
+    const score = Math.abs(plan.gap - (c.margin.min + w * AIM)) / w;
+    if (!best || score < best.score) best = { plan, score };
+  }
+  return best ? best.plan : { skip };
+}
+
 /**
  * Le plancher de value d'un trade : jamais sous le profit minimum, et jamais en perte
  * au-delà de ce que le bloc Profit autorise, même quand on compare au RAP.
@@ -858,6 +915,7 @@ export const valueFloor = (cfg) => (cfg.basis === 'rap' ? Math.min(cfg.margin.mi
  * est encore là, hors hold, coté, et le trade ne perd pas de value. null : rien à redire.
  */
 export function guardPlan(plan, mine, theirs, cfg) {
+  cfg = pricedCfg(cfg, plan?.give?.[0]?.uaid);
   if (!plan?.give?.length || !plan?.get?.length || plan.give.length > MAX_SIDE || plan.get.length > MAX_SIDE) return 'bad-size';
   const find = (list, i) => (list || []).find(x => String(x.uaid) === String(i.uaid));
   const now = (list, side) => side.map(i => find(list, i));

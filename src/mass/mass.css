@@ -580,3 +580,26 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 7px; border-radius: 6
 .guide-body .keys { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 760px) { .guide { grid-template-columns: 1fr; } .guide-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); } }
 @media (prefers-reduced-motion: reduce) { .insp-card, .inspector { transition: none; } .g-block.flash { animation: none; } }
+
+/* ---------- Projected flip : mes projecteds, chacun à son prix ---------- */
+.pj-list { display: flex; flex-direction: column; gap: 8px; }
+.pj { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); transition: border-color .12s, background .12s; }
+.pj.on { border-color: color-mix(in srgb, var(--sc) 45%, var(--line)); background: color-mix(in srgb, var(--sc) 5%, var(--surface)); }
+.pj.gone { opacity: .6; }
+.pj-top { display: flex; align-items: center; gap: 11px; padding: 9px 12px; cursor: pointer; }
+.pj-top input { width: 16px; height: 16px; accent-color: var(--sc); flex: none; }
+.pj-top .ph, .pj-top img { width: 38px; height: 38px; border-radius: 8px; flex: none; }
+.pj-n { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.pj-n b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pj-n small { color: var(--faint); font-size: 11.5px; }
+.pj-tag { font-style: normal; font-size: 11px; font-weight: 600; color: var(--warn, #e0a84a); background: color-mix(in srgb, var(--warn, #e0a84a) 14%, transparent); padding: 2px 8px; border-radius: 99px; }
+.pj-rule { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 0 12px 11px 39px; }
+.pj-rule .seg button { padding: 6px 11px; flex: none; }
+.pj-aim .a-loss.on { background: color-mix(in srgb, var(--loss) 22%, transparent); color: var(--loss); }
+.pj-aim .a-equal.on { background: var(--surface-3); color: var(--fg); }
+.pj-aim .a-gain.on { background: color-mix(in srgb, var(--win) 22%, transparent); color: var(--win); }
+.pj-amt { max-width: 150px; }
+.pj-amt .inp { text-align: right; }
+.pj-rule > .pj-on { grid-column: 3; }
+.pj-say { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--dim); }
+.pj-top .ph { display: block; background: var(--surface-3); }
