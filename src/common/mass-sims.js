@@ -39,9 +39,21 @@ const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 const plain = (s) => String(s || '').replace(/[*_~`|>\\]/g, (c) => '\\' + c);
 const WIN = 0x3fbf7f, LOSS = 0xf0565e, NOTE = 0x5b8cff;
 
-/** Le message d'un trade simulé, pour un webhook Discord. */
-export function simMessage(e, jobName) {
+/** Le message d'un trade simulé, pour un webhook Discord. `card` : la carte PNG est jointe (trade.png) et dit tout. */
+export function simMessage(e, jobName, card = false) {
   const n = simNums(e);
+  if (card) {
+    return {
+      username: 'RoNote', allowed_mentions: { parse: [] },
+      embeds: [{
+        title: clip(t('Trade simulé · {name}', { name: e.name || String(e.uid) }), 256),
+        url: `https://www.roblox.com/users/${Number(e.uid)}/profile`,
+        color: n.dv >= 0 ? WIN : LOSS,
+        description: `${t('Toi : {d} value ({p})', { d: sgn(n.dv), p: sgnPct(n.pv) })} · ${t('Lui, au RAP : {p}', { p: sgnPct(n.theirRap) })}`,
+        image: { url: 'attachment://trade.png' }
+      }]
+    };
+  }
   const side = (l) => clip(l.map(i => `**${plain(i.n)}**${i.p ? ' · projected' : ''}\nV ${fmtFull(i.v)} · RAP ${fmtFull(i.r)}`).join('\n'), 1024);
   return {
     username: 'RoNote', allowed_mentions: { parse: [] },
@@ -77,9 +89,16 @@ export function endMessage(job) {
 export const hookHello = () => ({ username: 'RoNote', allowed_mentions: { parse: [] },
   embeds: [{ title: t('RoNote est branché'), description: t('Chaque trade simulé par « Tester » arrivera ici. Rien ne part vers les joueurs.'), color: NOTE }] });
 
-/** Poste sur le webhook. Rend true si Discord l'a accepté. */
-export async function postHook(url, body, fetchFn = fetch) {
+/** Poste sur le webhook (avec `png`, une image jointe : trade.png). Rend true si Discord l'a accepté. */
+export async function postHook(url, body, fetchFn = fetch, png = null) {
   if (!isWebhook(url)) return false;
-  const r = await fetchFn(String(url).trim(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'omit' });
+  let init = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'omit' };
+  if (png) {
+    const form = new FormData();
+    form.append('payload_json', JSON.stringify({ ...body, attachments: [{ id: 0, filename: 'trade.png' }] }));
+    form.append('files[0]', png, 'trade.png');
+    init = { method: 'POST', body: form, credentials: 'omit' };
+  }
+  const r = await fetchFn(String(url).trim(), init);
   return !!r?.ok;
 }

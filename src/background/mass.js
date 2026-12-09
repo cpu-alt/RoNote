@@ -292,7 +292,8 @@ function entryOf(tgt, r) {
   }
   // Un trade simulé : chaque item avec sa value et son RAP, pour le juger dans la page.
   if (r.kind === 'sim') {
-    const side = (list) => list.map(i => ({ n: i.name || '?', v: Number(i.value) || 0, r: Number(i.rap) || Number(i.value) || 0, p: i.projected ? 1 : undefined }));
+    const side = (list) => list.map(i => ({ n: i.name || '?', v: Number(i.value) || 0, r: Number(i.rap) || Number(i.value) || 0, p: i.projected ? 1 : undefined,
+      a: Number(i.assetId) || undefined, b: Number(i.bundleId) || undefined, l: Number(i.legacyAssetId) || undefined }));
     return { ...base, kind: 'sim', items: { give: side(r.plan.give), get: side(r.plan.get) }, gap: r.plan.gap };
   }
   if (r.kind === 'skip') return { ...base, kind: 'skip', reason: r.reason };

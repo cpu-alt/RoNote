@@ -686,6 +686,12 @@ console.log('\nProjected flip : Smart, et le mode test');
   const msg = S.simMessage(sims[0], 'Mon test');
   check('le message Discord : aucune mention, les deux côtés, le bilan', msg.allowed_mentions.parse.length === 0 && msg.embeds[0].fields.length === 3
     && /10[\s,.\u202f]?000/.test(msg.embeds[0].fields[0].value) && /\+/.test(msg.embeds[0].fields[2].value));
+  const withCard = S.simMessage(sims[0], 'Mon test', true);
+  check('avec la carte : l’image jointe porte tout, le texte reste court', withCard.embeds[0].image.url === 'attachment://trade.png' && !withCard.embeds[0].fields);
+  let sentInit = null;
+  await S.postHook('https://discord.com/api/webhooks/123456789012/abcDEF_ghi-jklmnopqrstuvwxyz', withCard, async (u, init) => { sentInit = init; return { ok: true }; }, new Blob(['png']));
+  check('… envoyée en pièce jointe (trade.png)', sentInit.body instanceof FormData && sentInit.body.get('files[0]').name === 'trade.png'
+    && JSON.parse(sentInit.body.get('payload_json')).attachments[0].filename === 'trade.png');
   check('… sans URL valide, rien n’est posté', !(await S.postHook('https://evil.example/x', msg, async () => ({ ok: true }))));
   check('… sans laisser de « déjà contacté » ni de surveillance', !Object.keys((await chrome.storage.local.get('massSent')).massSent || {}).length
     && !((await chrome.storage.local.get('massOpen')).massOpen || []).length);

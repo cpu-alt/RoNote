@@ -28,6 +28,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Mass send : sur Discord, chaque trade simulé devient une carte image : vignettes des items, value et RAP de chaque côté, ton bilan en grand et deux barres pour comparer.",
+        "Mass send: on Discord, every simulated trade becomes an image card: item thumbnails, value and RAP on each side, your result in large and two bars to compare."),
       item("Mass send : branche un webhook Discord (bouton à côté de Tester) et chaque trade simulé arrive en direct dans ton salon, avec ses chiffres, puis le total à la fin du test.",
         "Mass send: connect a Discord webhook (button next to Test) and every simulated trade arrives live in your channel, with its numbers, then the total at the end of the test."),
       item("Mass send : bouton Tester. L'envoi tourne pour de vrai mais n'envoie rien : chaque trade qui serait parti s'affiche en carte (value et RAP de chaque item, ton bilan, ce que le joueur voit au RAP), à copier pour Discord. Projected flip : nouveau prix Smart, le plus de value pour toi tant que le joueur gagne au RAP.",

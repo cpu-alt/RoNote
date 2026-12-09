@@ -43,6 +43,7 @@ import {
   loadDetailCache, saveDetailCache, saveDetailCacheSoon, forgetCard, resetCards, knownDetails, cachedDetail,
   rememberCapturedTrade, rememberScrapedTrade, getCapturedTrade, getScrapedTrade
 } from './cards.js';
+import { renderSimCard } from './sim-card.js';
 import { MASS_HOOK, postHook, simMessage, endMessage } from '../common/mass-sims.js';
 import { ALARM as MASS_ALARM, massTick, startJob as massStart, controlJob as massControl, previewFlow as massPreview,
   getJob as massJob, listFlows as massFlows, saveFlow as massSaveFlow, deleteFlow as massDeleteFlow, massWatch } from './mass.js';
@@ -1545,8 +1546,20 @@ function massDeps() {
     const url = (await B.storage.local.get(MASS_HOOK))[MASS_HOOK];
     if (url) await postHook(url, body);
   };
+  // La carte image du trade (vignettes depuis le cache des vignettes) ; si elle rate, le message texte part seul.
+  const card = async (e, job) => {
+    const urls = async (list) => resolveThumbs(list.map(i => thumbKeysFor({ assetId: i.a, bundleId: i.b, legacyAssetId: i.l })));
+    const [give, get] = await Promise.all([urls(e.items.give), urls(e.items.get)]);
+    await flushThumbs();
+    return renderSimCard(e, job.name, { give, get });
+  };
   return {
-    simHook: (e, job) => hook(simMessage(e, job.name)),
+    simHook: async (e, job) => {
+      const url = (await B.storage.local.get(MASS_HOOK))[MASS_HOOK];
+      if (!url) return;
+      const png = await safe(() => card(e, job), null);
+      await postHook(url, simMessage(e, job.name, !!png), fetch, png);
+    },
     simEnd: (job) => hook(endMessage(job)),
     me: async () => (await getState()).userId,
     // `fresh` : relu à l'instant, pour le contrôle juste avant l'envoi (garde-fous).

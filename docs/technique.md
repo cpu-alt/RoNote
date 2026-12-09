@@ -2042,3 +2042,12 @@ sont entre 52 et 60). Un nouveau fond dessiné doit passer cette mesure : pas de
   `isWebhook` n'accepte qu'une URL de webhook Discord, `allowed_mentions: []` empêche toute mention, les champs sont
   coupés aux limites de Discord. Un webhook supprimé fait échouer le post sans gêner le test (`safe`).
 
+## Mass send : la carte image d'un trade simulé (9 déc.)
+
+- background/sim-card.js la dessine dans le service worker avec `OffscreenCanvas` (pas de DOM), en 2x, police Onest
+  chargée par `FontFace` depuis assets/ (`self.fonts` dans le worker). Les vignettes passent par `resolveThumbs`
+  (le cache des vignettes : pas de requête pour un item déjà vu) ; les images de tr.rbxcdn.com se lisent sans
+  permission (CORS ouvert). Le journal garde pour cela les identifiants des items (`a`, `b`, `l`).
+- Envoi : `postHook(url, body, fetch, png)` passe en multipart (`payload_json` + `files[0]`, l'embed pointe sur
+  `attachment://trade.png`). Si le dessin échoue, l'ancien embed en champs part à la place.
+
