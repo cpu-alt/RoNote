@@ -2062,9 +2062,11 @@ Trois audits (scripts de roblox.com, service worker, pages). Retenu, parce que m
 
 ## Mass send : l'offre habillée (9 déc.)
 
-- `give.dress` (mode proj) : `pricedCfg` passe le projected en réserve avec mes items d'accompagnement
-  (`fill`, jamais un projected à prix), `max` = 1 + `fillMax`, et `must` = le projected : `planOffer` ne garde
-  que les combinaisons qui le contiennent. Le prix du projected s'applique à tout le trade.
+- `give.dress` (mode proj) : `pricedCfg` met le projected en réserve avec `must` = lui et `fill` = les exclusions
+  du bloc (`give.except`) ; `givePool` y ajoute `fillersFor` : mes items qui se revendent (demande ≥ 3, pas en
+  baisse), ni projected ni rare, au plus `FILL_SHARE` (½) du projected, les 11 plus gros. Choisis à la main au
+  début, remplacés le jour même (MYd : « proposer tous les items ne sert à rien ») ; `migrateFlow` retire `fill`.
+  `planOffer` ne garde que les combinaisons qui contiennent le projected ; son prix s'applique à tout le trade.
 - Préférence pour les gros lots : `margin.spread` retire `SPREAD` (0,06) × la largeur de la fourchette par item
   au-delà de 1 contre 1, dans le score de `planOffer` comme dans celui de `planPriced` (là, normalisé).
 - `pricedOf(cfg, give)` retrouve le prix d'une offre par son projected, où qu'il soit dans le lot

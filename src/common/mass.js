@@ -143,6 +143,16 @@ export const SMART_RAP = 5, SMART_MAX = 40;
  * de plus dans l'offre, en part de la fourchette de prix (0,06 : un item de plus passe devant un écart de 6 %).
  */
 export const DRESS_MAX = 3, SPREAD = 0.06;
+/** L'accompagnement, choisi par RoNote : un item qui se revend (demande Bonne ou mieux, pas en baisse), ni projected
+ * ni rare, hors exclusions, et pas plus de la moitié du projected : le projected reste la pièce principale. */
+export const FILL_SHARE = 0.5;
+export function fillersFor(mine, cfg, proj) {
+  if (!proj) return [];
+  const except = new Set(cfg.give.fill?.except || []), cap = worthOf(proj, cfg.basis) * FILL_SHARE;
+  return (mine || []).filter(i => String(i.uaid) !== String(proj.uaid) && usable(i, cfg.basis, true) && !i.projected && !i.rare
+    && !except.has(String(i.uaid)) && num(i.demand, -1) >= 3 && num(i.trend, -1) !== 0 && worthOf(i, cfg.basis) <= cap)
+    .sort((a, b) => worthOf(b, cfg.basis) - worthOf(a, cfg.basis)).slice(0, POOL_CAP - 1);
+}
 /** La fourchette d'un projected à son prix, comme la donnerait un bloc Profit : base, unité, bornes. */
 export function priceRange(p) {
   const basis = p?.on === 'rap' ? 'rap' : 'value', amt = Math.max(0, num(p?.amt));
@@ -349,7 +359,9 @@ function splice(f, id) {
   return { ...f, blocks: f.blocks.filter(b => b.id !== id), links };
 }
 export function migrateFlow(flow) {
-  const blocks = Array.isArray(flow?.blocks) ? flow.blocks : [];
+  let blocks = Array.isArray(flow?.blocks) ? flow.blocks : [];
+  // 9 déc. : l'accompagnement choisi à la main (`fill`, parfois tout l'inventaire) est remplacé par le choix de RoNote.
+  if (blocks.some(b => b?.fill)) { blocks = blocks.map(({ fill, ...b }) => b); flow = { ...flow, blocks }; }
   if (!blocks.some(b => FOLDED.includes(b?.type))) return flow;
   let f = { ...flow, blocks: blocks.map(b => ({ ...b })) };
   const on = Array.isArray(f.links) ? new Set(chainOf(f).map(b => b.id)) : null;
@@ -422,7 +434,7 @@ export const TEMPLATES = {
   },
   pflipDress: {
     name: 'Projected flip habillé', hint: 'Comme Projected flip, mais ton projected part noyé parmi quelques-uns de tes items qui se revendent, contre plusieurs items de son côté : le calcul est moins évident pour lui.',
-    blocks: [['discovery', { tiers: ['regular', 'active', 'experienced'], min: 50e3 }], ['account'], ['give', { mode: 'proj', items: [], dress: true, fill: [], fillMax: 2 }], ['strategy', { kind: 'flip', basis: 'value' }],
+    blocks: [['discovery', { tiers: ['regular', 'active', 'experienced'], min: 50e3 }], ['account'], ['give', { mode: 'proj', items: [], dress: true, fillMax: 2 }], ['strategy', { kind: 'flip', basis: 'value' }],
       ['request', { mode: 'best', max: 4, demand: 3, noProjected: true, noRare: true, noFalling: true }], ['pace']]
   },
   projected: {
@@ -504,7 +516,6 @@ export function validateFlow(flow) {
   if (give?.mode === 'proj') {
     if (kind === 'upgrade') err(give.id, 'Un upgrade donne au moins 2 items');
     for (const i of give.items || []) if ((i.aim === 'loss' || i.aim === 'gain') && !(num(i.amt) > 0)) err(give.id, 'Indique le montant pour « {name} »', { name: i.name || '?' });
-    if (give.dress && !(give.fill || []).length) warn(give.id, 'Offre habillée sans item d’accompagnement : seul son côté sera garni');
   }
   if (give && give.mode !== 'all' && give.mode !== 'smart') {
     const n = (give.items || []).length;
@@ -590,9 +601,9 @@ export function compileFlow(flow) {
       // Un projected par trade, chacun avec sa fourchette (planOffer les essaie un à un).
       mode: 'pool', items: (give.items || []).map(i => String(i.uaid)).filter(Boolean), max: 1,
       prices: Object.fromEntries((give.items || []).filter(i => i.uaid).map(i => [String(i.uaid), priceRange(i)])),
-      // Habillée : mes items d'accompagnement (jamais un des projecteds à prix), POOL_CAP − 1 au plus avec le projected.
+      // Habillée : l'accompagnement est choisi par RoNote (fillersFor), hors des exclusions du bloc.
       dress: give.dress ? {
-        fill: [...new Set((give.fill || []).map(i => String(i.uaid)).filter(id => id && !(give.items || []).some(x => String(x.uaid) === id)))].slice(0, POOL_CAP - 1),
+        except: (give.except || []).map(i => String(i.uaid)).filter(Boolean),
         max: clampInt(give.fillMax, 1, DRESS_MAX, 2)
       } : null
     } : {
@@ -810,6 +821,7 @@ export function givePool(mine, cfg, rand = Math.random) {
   const chosen = new Set(cfg.give.items);
   let pool = (mine || []).filter(i => usable(i, cfg.basis, true) && chosen.has(String(i.uaid)));
   if (cfg.strategy === 'projected' && cfg.give.mode !== 'fixed') pool = pool.filter(i => i.projected);
+  if (cfg.give.fill) pool = [...pool, ...fillersFor(mine, cfg, pool.find(i => String(i.uaid) === cfg.give.must))];
   return pool.sort((a, b) => worthOf(b, cfg.basis) - worthOf(a, cfg.basis)).slice(0, cfg.give.mode === 'fixed' ? MAX_SIDE : POOL_CAP);
 }
 
@@ -916,7 +928,7 @@ export function pricedCfg(cfg, uaid) {
   if (!p) return cfg;
   const d = cfg.give.dress;
   return { ...cfg, basis: p.basis,
-    give: d?.fill?.length ? { mode: 'pool', items: [String(uaid), ...d.fill], max: 1 + d.max, must: String(uaid) } : { mode: 'fixed', items: [String(uaid)], max: 1 },
+    give: d ? { mode: 'pool', items: [String(uaid)], max: 1 + d.max, must: String(uaid), fill: { except: d.except } } : { mode: 'fixed', items: [String(uaid)], max: 1 },
     margin: { ...cfg.margin, unit: p.unit, min: p.min, max: p.max, theirRap: p.theirRap ?? null, greedy: !!p.greedy, spread: !!d } };
 }
 /** La config du trade `give` (une offre faite) : celle de son projected à prix, s'il en a un. */

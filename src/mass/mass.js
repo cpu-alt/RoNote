@@ -217,7 +217,7 @@ function paramsOf(b) {
     case 'give':
       set('mode', v => tt(GIVE_MODES[v]?.[0] || v));
       if (b.mode === 'all') { set('group', v => tt(ITEM_GROUPS[v]?.[0] || v)); pics('except', tt('sauf')); } else pics('items');
-      if (b.mode === 'proj' && b.dress) pics('fill', tt('avec'));
+      if (b.mode === 'proj' && b.dress) pics('except', tt('sauf'));
       if (b.mode !== 'fixed' && b.mode !== 'proj') set('max', v => tt('≤ {n} par trade', { n: v }));
       break;
     case 'strategy':
@@ -850,8 +850,8 @@ const INV_KEY = () => document.querySelector('[data-inv]')?.dataset.inv;
  */
 const PICK_GROUPS = { ...ITEM_GROUPS, hold: ['En hold', (i) => !!i.onHold] };
 const PICK_SORTS = { value: 'Value', rap: 'RAP', name: 'Nom' };
-const pickTitle = (b, key) => tt(key === 'except' ? 'Exclusions : jamais données' : key === 'fill' ? 'Tes items d’accompagnement' : b.mode === 'fixed' ? 'Le lot' : 'La réserve');
-const pickOff = (key, i) => (key === 'items' || key === 'fill') && (i.onHold || i.unknown);
+const pickTitle = (b, key) => tt(key === 'except' ? 'Exclusions : jamais données' : b.mode === 'fixed' ? 'Le lot' : 'La réserve');
+const pickOff = (key, i) => key === 'items' && (i.onHold || i.unknown);
 const snapOf = (i) => ({ uaid: i.uaid, name: i.name, assetId: i.assetId, bundleId: i.bundleId, value: i.value, rap: i.rap, projected: i.projected, thumb: i.thumb });
 
 function openPicker(key) {
@@ -1025,10 +1025,10 @@ function renderInspector() {
           ? `<button class="link-btn" data-pjall="${n ? '0' : '1'}">${esc(tt(n ? 'Aucun' : 'Tout prendre'))}</button>` : '')
           + note(tt('Un projected par trade. Pour chaque joueur, RoNote prend celui dont le prix tombe le mieux, et demande en échange des items qui se revendent (Items demandés).'))
           + card(tt('Habiller l’offre'), `<label class="check"><input type="checkbox" data-chk="dress" ${b.dress ? 'checked' : ''}> ${esc(tt('Noyer le projected parmi d’autres items, des deux côtés'))}</label>
-            ${b.dress ? invPicker(b, 'fill', { label: tt('Tes items d’accompagnement'), add: tt('Ajouter un item'),
-              empty: tt('Aucun pour l’instant : seul son côté sera garni. Choisis des items à toi qui se revendent bien (bonne demande).') })
-              + numField('fillMax', tt('Items ajoutés à côté du projected, au plus'), b.fillMax ?? 2, { min: 1, max: DRESS_MAX })
-              + note(tt('Le prix de ton projected vaut pour tout le trade. RoNote n’ajoute que les items choisis ici, et préfère les offres à plusieurs items de chaque côté (jusqu’à 4) : le joueur voit un lot qui monte au RAP, sans voir d’un coup d’œil qu’un projected est dedans.'))
+            ${b.dress ? numField('fillMax', tt('Items ajoutés à côté du projected, au plus'), b.fillMax ?? 2, { min: 1, max: DRESS_MAX })
+              + note(tt('RoNote choisit lui-même l’accompagnement dans ton inventaire : des items qui se revendent bien (demande Bonne ou mieux, pas en baisse), jamais un projected ni un rare, et pas plus de la moitié du projected. Le prix du projected vaut pour tout le trade.'))
+              + invPicker(b, 'except', { label: tt('Exclusions : jamais données'), add: tt('Ajouter une exclusion'),
+                empty: tt('Aucune exclusion : tout item qui se revend bien peut accompagner un projected.') })
               : `<small class="card-s">${esc(tt('Ton projected part avec quelques-uns de tes items, contre plusieurs items de son côté : le calcul est moins évident pour lui.'))}</small>`}`, 'layers');
       } else if (b.mode !== 'smart') {
         body += (b.mode === 'fixed' ? '' : card(tt('Par trade'), numField('max', tt('Items donnés par trade, au plus'), b.max, { min: 1, max: MAX_SIDE }), 'send'))
