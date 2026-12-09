@@ -28,7 +28,7 @@ import {
   BLOCKS, STAGES, STRATEGIES, BASES, DEMANDS, GIVE_MODES, TEMPLATES, TIERS, DISCOVERY_KINDS, MIN_VALUES, DEAL_GRADES, DEAL_SINCE,
   MAX_SIDE, MIN_DELAY, MAX_TRADES, SOURCE_CAP, SKIP_LABEL, NODE_W, PORT_Y, ITEM_GROUPS, POOL_CAP, inGroup,
   PARTNER_KINDS, PARTNER_SORTS, PRICE_AIMS, SMART_RAP, SMART_MAX, DRESS_MAX, priceRange, pickPartners, compileSource,
-  newBlock, starterFlow, fromTemplate, parseUserList, formatUserList, validateFlow, isRunnable, ensureGraph, tidy,
+  newBlock, starterFlow, fromTemplate, parseUserList, formatUserList, validateFlow, isRunnable, ensureGraph, tidy, eliteUses,
   chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock, removeBlocks, copyBlocks, pasteBlocks
 } from '../common/mass.js';
 import { vaultOf, openSecret, massSecret, holdForMass, releaseMass, secretFromPassword } from '../common/totp.js';
@@ -291,7 +291,7 @@ function showTab(name) {
 
 function renderStatic() {
   $('#tpls').innerHTML = Object.entries(TEMPLATES).map(([k, v]) =>
-    `<button class="tpl" data-tpl="${k}"><b>${esc(tt(v.name))}</b><small>${esc(tt(v.hint))}</small></button>`).join('');
+    `<button class="tpl" data-tpl="${k}"><b>${esc(tt(v.name))}${v.elite ? ` ${eliteTag()}` : ''}</b><small>${esc(tt(v.hint))}</small></button>`).join('');
   $('#pal').innerHTML = `<div class="add-box pal-q">${ic('search')}<input class="inp" id="pal-q" type="search" autocomplete="off"
       placeholder="${esc(tt('Chercher un bloc'))}" aria-label="${esc(tt('Chercher un bloc'))}"></div>`
     + PALETTE.map(([q, rows], n) => `<div class="pal-g"><h5><span class="pal-n">${n + 1}</span>${esc(tt(q))}</h5>${rows.map(([type, label, sub]) => {
@@ -488,6 +488,11 @@ function mountFlow() {
 function renderProblems(probs) {
   const el = $('#probs');
   const shown = probs.filter(p => p.level === 'error' || p.level === 'warn');
+  if (!shown.length && eliteLocked()) {
+    el.className = 'cv-probs ok elite';
+    el.innerHTML = `${ic('lock')} ${esc(tt(ELITE_MSG))}`;
+    return;
+  }
   if (!shown.length) {
     el.className = 'cv-probs ok';
     el.innerHTML = `${ic('check')} ${esc(tt('Le scénario est bien relié : fais un aperçu, puis lance.'))}`;
@@ -1005,7 +1010,7 @@ function renderInspector() {
       body = card(tt('Comment choisir'), `<div class="opts">${['all', 'pool', 'fixed', 'proj'].map(k => {
         const [n, h] = GIVE_MODES[k], soon = false;
         return `<button class="opt${b.mode === k ? ' on' : ''}${soon ? ' soon' : ''}" data-seg="mode" data-v="${k}"${soon ? ' disabled' : ''}>
-          <span><b>${esc(tt(n))}${soon ? ` <em class="soon-t">${esc(tt('Bientôt'))}</em>` : ''}</b><small>${esc(tt(h))}</small></span></button>`;
+          <span><b>${esc(tt(n))}${soon ? ` <em class="soon-t">${esc(tt('Bientôt'))}</em>` : ''}${k === 'proj' ? ` ${eliteTag()}` : ''}</b><small>${esc(tt(h))}</small></span></button>`;
       }).join('')}</div>`, 'list');
       if (b.mode === 'all') {
         const out = new Set((b.except || []).map(i => String(i.uaid)));
@@ -1095,7 +1100,7 @@ function renderInspector() {
     }
     case 'strategy':
       body = card(tt('Stratégie'), `<div class="opts">${Object.entries(STRATEGIES).map(([k, [n, h]]) =>
-        `<button class="opt${b.kind === k ? ' on' : ''}" data-seg="kind" data-v="${k}"><span><b>${esc(tt(n))}</b><small>${esc(tt(h))}</small></span></button>`).join('')}</div>`, 'sparkle')
+        `<button class="opt${b.kind === k ? ' on' : ''}" data-seg="kind" data-v="${k}"><span><b>${esc(tt(n))}${k === 'freeup' ? ` ${eliteTag()}` : ''}</b><small>${esc(tt(h))}</small></span></button>`).join('')}</div>`, 'sparkle')
         + (b.kind === 'freeup' ? card(tt('Free upgrade'), numField('minGive', tt('Items RAP donnés par trade, au moins'), b.minGive ?? 2, { min: 1, max: MAX_SIDE })
           + note(tt('RoNote tire au hasard parmi tes items RAP (sans value), un lot différent à chaque joueur, et demande un item à value dont le RAP est plus bas que ta mise : il voit un overpay au RAP, tu gagnes en value (bloc Profit). Le plafond se règle dans Items donnés.')), 'layers') : '')
         + more(b, card(tt('Comparer sur'), `<div class="field">${seg('basis', b.basis || 'value', Object.entries(BASES).map(([k, v]) => [k, tt(v)]))}
@@ -1604,12 +1609,19 @@ function showSims() {
   S.simsOpen = true;
 }
 
+// Les modèles Elite (projecteds à leur prix, Free upgrade) se montent et se règlent librement ; ils ne partent qu'avec Elite.
+const eliteTag = () => `<em class="elite-t">${esc(tt('Elite'))}</em>`;
+const eliteLocked = () => !S.elite && eliteUses(S.flow);
+const ELITE_MSG = 'Réservé à RoNote Elite : Projected flip et Free upgrade. Tu peux monter et régler le scénario, mais pas le tester ni le lancer.';
 function renderButtons() {
   const running = S.job?.status === 'running' || S.job?.status === 'paused';
-  $('#test').disabled = !isRunnable(S.flow) || running || !S.me;
-  $('#start').disabled = !isRunnable(S.flow) || running || !S.me;
-  $('#preview').disabled = !isRunnable(S.flow) || !S.me;
-  $('#start').title = running ? tt('Un envoi tourne déjà') : !S.me ? tt('Pas connecté à Roblox') : isRunnable(S.flow) ? '' : tt('Règle d’abord ce qui est signalé');
+  const locked = eliteLocked();
+  $('#test').disabled = !isRunnable(S.flow) || running || !S.me || locked;
+  $('#start').disabled = !isRunnable(S.flow) || running || !S.me || locked;
+  $('#preview').disabled = !isRunnable(S.flow) || !S.me || locked;
+  $('#start').title = running ? tt('Un envoi tourne déjà') : !S.me ? tt('Pas connecté à Roblox') : locked ? tt(ELITE_MSG) : isRunnable(S.flow) ? '' : tt('Règle d’abord ce qui est signalé');
+  $('#test').title = locked ? tt(ELITE_MSG) : '';
+  $('#preview').title = locked ? tt(ELITE_MSG) : '';
 }
 
 function renderAll() { renderSide(); renderCanvas(); renderInspector(); renderRun(); renderButtons(); }
@@ -1621,7 +1633,7 @@ async function preview() {
   box.innerHTML = `<p class="muted">${esc(tt('RoNote lit les premières cibles et monte les offres, sans rien envoyer…'))}</p>`;
   $('#preview-sheet').hidden = false;
   const r = await send('preview', { flow: S.flow });
-  if (!r || r.error) { box.innerHTML = `<p class="err-t">${esc(r?.error === 'not-logged' ? tt('Pas connecté à Roblox.') : r?.error === 'values' ? tt(WHY.values) : tt("L'aperçu a échoué : {e}", { e: r?.error || tt("pas de réponse") }))}</p>`; return; }
+  if (!r || r.error) { box.innerHTML = `<p class="err-t">${esc(r?.error === 'not-logged' ? tt('Pas connecté à Roblox.') : r?.error === 'values' ? tt(WHY.values) : r?.error === 'elite' ? tt(ELITE_MSG) : tt("L'aperçu a échoué : {e}", { e: r?.error || tt("pas de réponse") }))}</p>`; return; }
   const offers = r.log.filter(e => e.kind === 'offer').length;
   box.innerHTML = `<p class="pv-sum">${esc(tt('{o} offres sur {n} joueurs regardés.', { o: offers, n: r.log.filter(e => e.uid).length }))}
       ${r.more || r.queued ? esc(tt('Il reste d’autres cibles.')) : ''}</p>
@@ -1665,6 +1677,7 @@ function bind() {
     clearTimeout(saveTimer); await send('save', { flow: S.flow });
     const r = await send('start', { flow: S.flow, test: true });
     if (r?.error === 'busy') alert(tt('Un envoi tourne déjà.'));
+    else if (r?.error === 'elite') { S.elite = false; renderButtons(); alert(tt(ELITE_MSG)); }
     else if (r?.error) alert(tt('Impossible de lancer : {e}', { e: r.error }));
     if (r?.job) { S.job = r.job; renderRun(); renderButtons(); toast(tt(S.hook ? 'Test lancé : rien ne part vers les joueurs, chaque trade simulé arrive sur ton Discord.' : 'Test lancé : rien ne part, les trades simulés s’affichent au fil de l’eau.'), 'ok'); }
   });
@@ -1682,6 +1695,7 @@ function bind() {
     clearTimeout(saveTimer); await send('save', { flow: S.flow });
     const r = await send('start', { flow: S.flow });
     if (r?.error === 'busy') alert(tt('Un envoi tourne déjà.'));
+    else if (r?.error === 'elite') { S.elite = false; renderButtons(); alert(tt(ELITE_MSG)); }
     else if (r?.error) alert(tt('Impossible de lancer : {e}', { e: r.error }));
     if (r?.job) { S.job = r.job; renderRun(); renderButtons(); }
   });
@@ -2014,6 +2028,7 @@ async function boot() {
   S.job = r?.job || null;
   S.me = r?.me || null;
   S.meName = r?.meName || '';
+  S.elite = !!r?.elite;
   const want = new URLSearchParams(location.search).get('tpl');
   mountFlow();
   openFlow(want && TEMPLATES[want] ? Object.assign(fromTemplate(want), { name: tt(TEMPLATES[want].name) })

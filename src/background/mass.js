@@ -27,7 +27,7 @@
  */
 import { B, safe } from '../common/shim.js';
 import { releaseMass } from '../common/totp.js';
-import { compileFlow, ensureGraph, gapOf, guardPlan, isRunnable, pct, pickDeals, pickPartners, pickProfiles, pickRecentOwners, planOffer, pricedOf, validateFlow, valueFloor } from '../common/mass.js';
+import { compileFlow, eliteUses, ensureGraph, gapOf, guardPlan, isRunnable, pct, pickDeals, pickPartners, pickProfiles, pickRecentOwners, planOffer, pricedOf, validateFlow, valueFloor } from '../common/mass.js';
 
 export const ALARM = 'ronote:mass';
 export const FLOWS = 'massFlows';
@@ -54,6 +54,8 @@ const put = (k, v) => B.storage.local.set({ [k]: v });
 /* ----------------------------- scénarios ----------------------------- */
 
 /** Les scénarios gardés ; ceux d'avant la toile (sans liaisons) sont reliés au passage. */
+/** Un scénario qui ne part qu'avec RoNote Elite (Projected flip, Free upgrade : common/mass.js eliteUses). */
+export const needsElite = (flow) => eliteUses(ensureGraph(flow));
 export async function listFlows() { return (await get(FLOWS, [])).map(ensureGraph); }
 
 export async function saveFlow(flow) {

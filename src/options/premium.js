@@ -6,6 +6,7 @@
  */
 import { B } from '../common/shim.js';
 import { NEURONAL } from '../common/defaults.js';
+import { MASS_SEND } from '../common/flags.js';
 import { escapeHtml } from '../common/utils.js';
 import { t, locale } from '../common/i18n.js';
 import { ic } from '../common/icons.js';
@@ -21,7 +22,9 @@ const FEATURES = [
   ['watchlist', 'Watchlist illimitée', 'Plus de 3 items surveillés, avec leur alerte.'],
   ['roli_deals', "Deals Rolimon's en direct", 'Mis à jour toutes les 30 s au lieu de 15 min.'],
   ['profit', "Mon profit sur Rolimon's", 'Sous chaque item de ta page joueur, ce que tu y as gagné.'],
-  ['proof_batch', 'Proof en lot', 'Plusieurs trades terminés en une seule image (Elite).']
+  ['proof_batch', 'Proof en lot', 'Plusieurs trades terminés en une seule image (Elite).'],
+  // Pas de fonction Neuronal à soi : ouvert par le service « bundle » (Elite), comme background/premium.js premiumElite.
+  ...(MASS_SEND ? [['mass_elite', 'Mass send Elite', 'Les modèles Projected flip et Free upgrade du Mass send (Elite).']] : [])
 ];
 
 const ERRORS = {
@@ -113,7 +116,7 @@ function signedInHtml(me, roblox) {
           ${!me.link_change_at || me.link_change_at * 1000 <= Date.now() ? `<button class="btn" data-pm="link" type="button">${t('Lier ce compte à la place')}</button>` : ''}</div>`
       : `<div class="pm-line">${ic('check-circle')}<span>${t('Compte Roblox vérifié : {name}', { name: '@' + escapeHtml(linked.name || linked.id) })}</span></div>`;
   const feats = FEATURES.map(([k, name, desc]) => {
-    const on = !!me.features?.[k];
+    const on = k === 'mass_elite' ? (me.services || []).some(x => x?.key === 'bundle') : !!me.features?.[k];
     return `<li class="${on ? 'on' : 'off'}">${ic(on ? 'check' : 'lock')}<span><b>${t(name)}</b><small>${t(desc)}</small></span></li>`;
   }).join('');
   return `<div class="pm-line">${ic('discord')}<span>${t('Connecté avec Discord : {name}', { name: escapeHtml(me.discord?.name || me.discord?.id || '') })}</span></div>

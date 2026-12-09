@@ -642,3 +642,8 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 7px; border-radius: 6
 .hook-on { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #8ea1ff; }
 .hook-on .ic { width: 15px; height: 15px; }
 
+
+/* 9 déc. : RoNote Elite (modèles Projected flip et Free upgrade) */
+.elite-t { font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; vertical-align: 1px;
+  color: #c9a2ff; background: color-mix(in srgb, #a970ff 16%, transparent); padding: 1px 7px; border-radius: 99px; margin-left: 4px; }
+.cv-probs.ok.elite { color: #c9a2ff; align-items: flex-start; }

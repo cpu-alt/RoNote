@@ -2042,6 +2042,15 @@ sont entre 52 et 60). Un nouveau fond dessiné doit passer cette mesure : pas de
   `isWebhook` n'accepte qu'une URL de webhook Discord, `allowed_mentions: []` empêche toute mention, les champs sont
   coupés aux limites de Discord. Un webhook supprimé fait échouer le post sans gêner le test (`safe`).
 
+## Mass send : les modèles Elite (9 déc.)
+
+- `TEMPLATES.*.elite` marque les modèles ; `eliteUses(flow)` (common/mass.js) dit si un scénario s'en sert vraiment
+  (Items donnés en mode proj, ou stratégie freeup, sur la chaîne active) : c'est lui qui compte, pas le modèle de départ.
+- Elite = le service `bundle` du jeton Neuronal (`premiumElite`, background/premium.js) : aucune fonction Neuronal
+  dédiée, le verrou est local (comme les autres fonctions premium qui tournent sans serveur).
+- Trois verrous : boutons Aperçu / Tester / Lancer et bandeau (page), refus `{ error: 'elite' }` de `start` et
+  `preview` (service worker, via `needsElite` de background/mass.js, que la coquille sans Mass send exporte aussi).
+
 ## Mass send : Free upgrade (9 déc.)
 
 - Stratégie `freeup` : mes items `noValue` seulement (leur value est leur RAP), au moins `minGive` (bloc Stratégie,

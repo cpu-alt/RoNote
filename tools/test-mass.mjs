@@ -754,5 +754,15 @@ console.log('\nFree upgrade');
     ['strategy', { kind: 'freeup', minGive: 2 }], ['request'], ['pace']])).some(x => x.level === 'error' && /Free upgrade/.test(x.msg)));
 }
 
+console.log('\nRoNote Elite');
+{
+  check('modèles Elite : Projected flip, habillé, Free upgrade', Object.entries(M.TEMPLATES).filter(([, v]) => v.elite).map(([k]) => k).join() === 'pflip,pflipDress,freeup');
+  check('… et ce qui les fait marcher, même monté à la main', M.eliteUses(build([['list'], ['account'], ['give', { mode: 'proj' }], ['request'], ['pace']]))
+    && M.eliteUses(build([['list'], ['account'], ['give'], ['strategy', { kind: 'freeup' }], ['request'], ['pace']])));
+  check('… le reste reste libre', !M.eliteUses(M.fromTemplate('flip')) && !M.eliteUses(M.fromTemplate('projected')) && !M.eliteUses(M.fromTemplate('owners')));
+  check('… un bloc débranché ne compte pas', !M.eliteUses({ ...build([['list'], ['account'], ['give'], ['request'], ['pace']]),
+    blocks: [...build([['list'], ['account'], ['give'], ['request'], ['pace']]).blocks, { ...M.newBlock('strategy'), id: 'loose', kind: 'freeup' }] }));
+}
+
 console.log(`\n${passed} réussis, ${failed} échoué(s)`);
 if (failed) process.exit(1);

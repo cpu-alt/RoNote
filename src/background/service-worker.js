@@ -23,7 +23,7 @@ import { historyFor, thinSeries, playerFaces, partnerTimeline, partnerStats } fr
 import { eachLimit, inQuietHours, newestEntries, serialQueue } from '../common/utils.js';
 import { pollStream, markSeen, directionOf } from './streams.js';
 import { neuronalPlayerTrades, neuronalLookup, neuronalProfiles, neuronalDeals, neuronalBots, neuronalBestPrices, neuronalProjected, neuronalDemand, shareWithNeuronal, neuronalExternal, syncHelloScript, neuronalForget, neuronalWatch, neuronalRoop } from './neuronal.js';
-import { premiumStatus, premiumConnect, premiumKey, premiumLink, premiumVerify, premiumRobloxOAuth, premiumCancel, premiumLogout, premiumShowcase, premiumGet, premiumHeaders, premiumHas, premiumTrial } from './premium.js';
+import { premiumStatus, premiumConnect, premiumKey, premiumLink, premiumVerify, premiumRobloxOAuth, premiumCancel, premiumLogout, premiumShowcase, premiumGet, premiumHeaders, premiumHas, premiumTrial, premiumElite } from './premium.js';
 import { proofPrepare, proofShare, proofSave } from './proof.js';
 import { recordSent, sentHistory, clearSent, markHeld } from './sent.js';
 import { roliDeals } from './roli-deals.js';
@@ -46,7 +46,7 @@ import {
 import { renderSimCard } from './sim-card.js';
 import { MASS_HOOK, postHook, simMessage, endMessage } from '../common/mass-sims.js';
 import { ALARM as MASS_ALARM, massTick, startJob as massStart, controlJob as massControl, previewFlow as massPreview,
-  getJob as massJob, listFlows as massFlows, saveFlow as massSaveFlow, deleteFlow as massDeleteFlow, massWatch } from './mass.js';
+  getJob as massJob, listFlows as massFlows, saveFlow as massSaveFlow, deleteFlow as massDeleteFlow, massWatch, needsElite as massNeedsElite } from './mass.js';
 import { updateInfo, checkForUpdate, installNow, onUpdateAvailable } from './update.js';
 
 const ALARM = 'ronote:poll';
@@ -1628,13 +1628,16 @@ async function massMessage(msg) {
   switch (msg.op) {
     case 'state': {
       const st = await getState();
-      return { flows: await massFlows(), job: await massJob(), me: st.userId || null, meName: st.userLogin || st.userName || '' };
+      return { flows: await massFlows(), job: await massJob(), me: st.userId || null, meName: st.userLogin || st.userName || '', elite: await safe(premiumElite, false) };
     }
     case 'save': return { flow: await massSaveFlow(msg.flow), flows: await massFlows() };
     case 'delete': await massDeleteFlow(String(msg.id || '')); return { flows: await massFlows() };
-    case 'start': return massStart(msg.flow, deps, Date.now, { test: !!msg.test });
+    // Les modèles Elite (projecteds à leur prix, Free upgrade) : ni envoi, ni test, ni aperçu sans RoNote Elite.
+    case 'start': if (massNeedsElite(msg.flow) && !await safe(premiumElite, false)) return { error: 'elite' };
+      return massStart(msg.flow, deps, Date.now, { test: !!msg.test });
     case 'control': return { job: await massControl(String(msg.action || ''), deps) };
-    case 'preview': return massPreview(msg.flow, deps, 5);
+    case 'preview': if (massNeedsElite(msg.flow) && !await safe(premiumElite, false)) return { error: 'elite' };
+      return massPreview(msg.flow, deps, 5);
     case 'my-items': {
       const state = await getState();
       if (!state.userId) return { error: 'non connecté' };

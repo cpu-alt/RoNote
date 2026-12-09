@@ -144,6 +144,16 @@ export async function premiumHas(feature) {
   return !!p.me?.features?.[feature];
 }
 
+/** 9 déc. : RoNote Elite (service « bundle » du jeton), pour ce qui n'a pas de fonction Neuronal à soi : les
+ *  modèles Elite du Mass send (Projected flip, Free upgrade). Même règle d'expiration que premiumHas. */
+export async function premiumElite() {
+  let p = await premiumGet();
+  if (!p.token) return false;
+  p = await renew(!!p.exp && p.exp * 1000 <= Date.now());
+  if (!p.token || (p.exp && p.exp * 1000 <= Date.now())) return false;
+  return (p.me?.services || []).some(s => s?.key === 'bundle');
+}
+
 /** Une clé d'essai offerte par le staff (RNT-XXXX-XXXX-XXXX) : le nouveau jeton porte l'accès. */
 export async function premiumTrial(code) {
   if (!await granted()) return { error: 'permission' };
