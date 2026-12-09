@@ -697,5 +697,33 @@ console.log('\nProjected flip : Smart, et le mode test');
     && !((await chrome.storage.local.get('massOpen')).massOpen || []).length);
 }
 
+console.log('\nProjected flip habillé');
+{
+  const pf = (give, max = 4) => M.compileFlow(build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'],
+    ['give', { mode: 'proj', ...give }], ['strategy', { kind: 'flip' }], ['request', { max }], ['pace']]));
+  // Projected value 10 000 (RAP 15 000), deux items d'accompagnement, un item à moi que je n'ai pas choisi.
+  const mine = [item('p1', 1, 10000, { rap: 15000, projected: true }), item('f1', 2, 2000), item('f2', 3, 1500), item('x', 4, 3000)];
+  const theirs = [item('a', 100, 4000), item('b', 101, 3500), item('c', 102, 2600), item('d', 103, 1900), item('e', 104, 13500)];
+  const equal = { items: [{ uaid: 'p1', aim: 'equal', on: 'value' }] };
+  const plain = M.planOffer(mine, theirs, pf(equal));
+  check('sans habillage : le projected seul', !plain.skip && plain.give.length === 1 && plain.give[0].uaid === 'p1');
+  const dressed = pf({ ...equal, dress: true, fill: [{ uaid: 'f1' }, { uaid: 'f2' }, { uaid: 'p1' }], fillMax: 2 });
+  check('l’accompagnement ne reprend pas un projected à prix', dressed.give.dress.fill.join() === 'f1,f2');
+  const d = M.planOffer(mine, theirs, dressed);
+  const gv = d.give.reduce((n, i) => n + i.value, 0), tv = d.get.reduce((n, i) => n + i.value, 0);
+  check('habillée : le projected est toujours dedans, avec de mes items choisis', !d.skip && d.give.some(i => i.uaid === 'p1') && d.give.length > 1
+    && d.give.every(i => ['p1', 'f1', 'f2'].includes(i.uaid)));
+  check('… plusieurs items de son côté', d.get.length >= 3);
+  check('… et le prix du projected tient sur tout le trade (égal à 3 %)', Math.abs(tv - gv) / gv <= 0.03 + 1e-9);
+  check('… le contrôle avant l’envoi lit le prix du projected, où qu’il soit dans le lot',
+    M.guardPlan({ ...d, give: [...d.give].reverse() }, mine, theirs, dressed) === null);
+  const noFill = M.planOffer(mine, theirs, pf({ ...equal, dress: true, fill: [] }));
+  check('sans accompagnement : le projected seul, mais son côté garni', !noFill.skip && noFill.give.length === 1 && noFill.get.length >= 2);
+  check('… et la page le signale', M.validateFlow(build([['list', { users: [{ id: 1 }] }], ['account'], ['give', { mode: 'proj', items: [{ uaid: 'p1', name: 'X' }], dress: true, fill: [] }], ['request'], ['pace']]))
+    .some(x => x.level === 'warn' && /accompagnement/.test(x.msg)));
+  const held = M.planOffer(mine.map(i => i.uaid === 'p1' ? { ...i, onHold: true } : i), theirs, dressed);
+  check('projected en hold : pas d’offre avec l’accompagnement seul', held.skip === 'no-give');
+}
+
 console.log(`\n${passed} réussis, ${failed} échoué(s)`);
 if (failed) process.exit(1);

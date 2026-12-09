@@ -2042,6 +2042,16 @@ sont entre 52 et 60). Un nouveau fond dessiné doit passer cette mesure : pas de
   `isWebhook` n'accepte qu'une URL de webhook Discord, `allowed_mentions: []` empêche toute mention, les champs sont
   coupés aux limites de Discord. Un webhook supprimé fait échouer le post sans gêner le test (`safe`).
 
+## Mass send : l'offre habillée (9 déc.)
+
+- `give.dress` (mode proj) : `pricedCfg` passe le projected en réserve avec mes items d'accompagnement
+  (`fill`, jamais un projected à prix), `max` = 1 + `fillMax`, et `must` = le projected : `planOffer` ne garde
+  que les combinaisons qui le contiennent. Le prix du projected s'applique à tout le trade.
+- Préférence pour les gros lots : `margin.spread` retire `SPREAD` (0,06) × la largeur de la fourchette par item
+  au-delà de 1 contre 1, dans le score de `planOffer` comme dans celui de `planPriced` (là, normalisé).
+- `pricedOf(cfg, give)` retrouve le prix d'une offre par son projected, où qu'il soit dans le lot
+  (`guardPlan`, `watchTrade`) : avant, c'était `give[0]`.
+
 ## Mass send : la carte image d'un trade simulé (9 déc.)
 
 - background/sim-card.js la dessine dans le service worker avec `OffscreenCanvas` (pas de DOM), en 2x, police Onest

@@ -137,6 +137,12 @@ export const PRICE_AIMS = {
 export const EQUAL_PCT = 3;
 /** Smart : le gain au RAP que le joueur doit voir, au moins (%) ; et mon gain en value, au plus (%), au-delà personne n'accepte. */
 export const SMART_RAP = 5, SMART_MAX = 40;
+/**
+ * Offre habillée (Projected flip) : le projected noyé parmi d'autres items, des deux côtés, pour que le joueur ne
+ * fasse pas le calcul d'un coup d'œil. Le prix du projected vaut pour tout le trade. `SPREAD` : ce que vaut un item
+ * de plus dans l'offre, en part de la fourchette de prix (0,06 : un item de plus passe devant un écart de 6 %).
+ */
+export const DRESS_MAX = 3, SPREAD = 0.06;
 /** La fourchette d'un projected à son prix, comme la donnerait un bloc Profit : base, unité, bornes. */
 export function priceRange(p) {
   const basis = p?.on === 'rap' ? 'rap' : 'value', amt = Math.max(0, num(p?.amt));
@@ -414,6 +420,11 @@ export const TEMPLATES = {
     blocks: [['discovery', { tiers: ['regular', 'active', 'experienced'], min: 50e3 }], ['account'], ['give', { mode: 'proj', items: [] }], ['strategy', { kind: 'flip', basis: 'value' }],
       ['request', { mode: 'best', max: 4, demand: 3, noProjected: true, noRare: true, noFalling: true }], ['pace']]
   },
+  pflipDress: {
+    name: 'Projected flip habillé', hint: 'Comme Projected flip, mais ton projected part noyé parmi quelques-uns de tes items qui se revendent, contre plusieurs items de son côté : le calcul est moins évident pour lui.',
+    blocks: [['discovery', { tiers: ['regular', 'active', 'experienced'], min: 50e3 }], ['account'], ['give', { mode: 'proj', items: [], dress: true, fill: [], fillMax: 2 }], ['strategy', { kind: 'flip', basis: 'value' }],
+      ['request', { mode: 'best', max: 4, demand: 3, noProjected: true, noRare: true, noFalling: true }], ['pace']]
+  },
   projected: {
     name: 'Projected mass', hint: 'Tes projecteds partent contre de vrais items : le joueur voit un gain au RAP.',
     blocks: [['discovery', { tiers: ['regular', 'active', 'experienced'], min: 50e3 }], ['account'], ['give', { mode: 'pool', max: 2 }], ['strategy', { kind: 'projected' }],
@@ -493,6 +504,7 @@ export function validateFlow(flow) {
   if (give?.mode === 'proj') {
     if (kind === 'upgrade') err(give.id, 'Un upgrade donne au moins 2 items');
     for (const i of give.items || []) if ((i.aim === 'loss' || i.aim === 'gain') && !(num(i.amt) > 0)) err(give.id, 'Indique le montant pour « {name} »', { name: i.name || '?' });
+    if (give.dress && !(give.fill || []).length) warn(give.id, 'Offre habillée sans item d’accompagnement : seul son côté sera garni');
   }
   if (give && give.mode !== 'all' && give.mode !== 'smart') {
     const n = (give.items || []).length;
@@ -577,7 +589,12 @@ export function compileFlow(flow) {
     } : give.mode === 'proj' ? {
       // Un projected par trade, chacun avec sa fourchette (planOffer les essaie un à un).
       mode: 'pool', items: (give.items || []).map(i => String(i.uaid)).filter(Boolean), max: 1,
-      prices: Object.fromEntries((give.items || []).filter(i => i.uaid).map(i => [String(i.uaid), priceRange(i)]))
+      prices: Object.fromEntries((give.items || []).filter(i => i.uaid).map(i => [String(i.uaid), priceRange(i)])),
+      // Habillée : mes items d'accompagnement (jamais un des projecteds à prix), POOL_CAP − 1 au plus avec le projected.
+      dress: give.dress ? {
+        fill: [...new Set((give.fill || []).map(i => String(i.uaid)).filter(id => id && !(give.items || []).some(x => String(x.uaid) === id)))].slice(0, POOL_CAP - 1),
+        max: clampInt(give.fillMax, 1, DRESS_MAX, 2)
+      } : null
     } : {
       mode: give.mode === 'fixed' ? 'fixed' : 'pool',
       items: (give.items || []).map(i => String(i.uaid)).filter(Boolean),
@@ -835,13 +852,17 @@ export function planOffer(mine, theirs, cfg, wanted = null) {
 
   const { give: gs, get: ts } = sideSizes(cfg);
   const primary = cfg.basis === 'rap' ? 'rap' : 'value';
-  const gives = combos(gp, gs).map(pack).sort((a, b) => a[primary] - b[primary]);
+  // `must` (offre habillée) : le projected est dans chaque offre, l'accompagnement autour.
+  const must = cfg.give.must;
+  const gives = combos(gp, gs).filter(c => !must || c.some(i => String(i.uaid) === must)).map(pack).sort((a, b) => a[primary] - b[primary]);
   if (!gives.length) return { skip: 'no-give' };
   const gets = combos(tp, ts).map(pack);
   if (!gets.length) return { skip: 'no-candidates' };
 
   const { min, max, theirMin } = cfg.margin;
   const aim = min + (max - min) * AIM;
+  // Offre habillée : chaque item de plus, des deux côtés, compte comme un rapprochement de la cible.
+  const many = (g, r) => (cfg.margin.spread ? SPREAD * Math.max(1e-9, max - min) * (g.items.length + r.items.length - 2) : 0);
   const ok = (g, r) => {
     const m = gapOf(cfg, g[primary], r[primary]);
     if (!(m >= min - 1e-9 && m <= max + 1e-9)) return null;
@@ -871,7 +892,7 @@ export function planOffer(mine, theirs, cfg, wanted = null) {
       if (g.items.some(x => r.items.some(y => itemKey(x) === itemKey(y) && x.uaid === y.uaid))) continue;
       const m = ok(g, r);
       if (m == null) continue;
-      const score = cfg.margin.greedy ? -m : Math.abs(m - aim); // Smart : le plus de value possible
+      const score = (cfg.margin.greedy ? -m : Math.abs(m - aim)) - many(g, r); // Smart : le plus de value possible
       if (!best || score < best.score - 1e-9 || (Math.abs(score - best.score) < 1e-9 && r[primary] > best.r[primary])) {
         best = { g, r, m, score };
       }
@@ -893,9 +914,13 @@ export function planOffer(mine, theirs, cfg, wanted = null) {
 export function pricedCfg(cfg, uaid) {
   const p = cfg.give.prices?.[String(uaid)];
   if (!p) return cfg;
-  return { ...cfg, basis: p.basis, give: { mode: 'fixed', items: [String(uaid)], max: 1 },
-    margin: { ...cfg.margin, unit: p.unit, min: p.min, max: p.max, theirRap: p.theirRap ?? null, greedy: !!p.greedy } };
+  const d = cfg.give.dress;
+  return { ...cfg, basis: p.basis,
+    give: d?.fill?.length ? { mode: 'pool', items: [String(uaid), ...d.fill], max: 1 + d.max, must: String(uaid) } : { mode: 'fixed', items: [String(uaid)], max: 1 },
+    margin: { ...cfg.margin, unit: p.unit, min: p.min, max: p.max, theirRap: p.theirRap ?? null, greedy: !!p.greedy, spread: !!d } };
 }
+/** La config du trade `give` (une offre faite) : celle de son projected à prix, s'il en a un. */
+export const pricedOf = (cfg, give) => pricedCfg(cfg, (give || []).map(i => String(i.uaid)).find(id => cfg.give.prices?.[id]));
 
 const SKIP_RANK = { 'no-give': 0, 'no-candidates': 1, 'no-match': 2 };
 /** Projected flip : chaque projected essayé à son prix ; garde l'offre la plus près de sa cible. */
@@ -907,7 +932,8 @@ function planPriced(mine, theirs, cfg, wanted) {
     const plan = planOffer(mine, theirs, c, wanted);
     if (plan.skip) { if (SKIP_RANK[plan.skip] > SKIP_RANK[skip]) skip = plan.skip; continue; }
     const w = Math.max(1e-9, c.margin.max - c.margin.min);
-    const score = Math.abs(plan.gap - (c.margin.greedy ? c.margin.max : c.margin.min + w * AIM)) / w;
+    const score = Math.abs(plan.gap - (c.margin.greedy ? c.margin.max : c.margin.min + w * AIM)) / w
+      - (c.margin.spread ? SPREAD * (plan.give.length + plan.get.length - 2) : 0);
     if (!best || score < best.score) best = { plan, score };
   }
   return best ? best.plan : { skip };
@@ -924,7 +950,7 @@ export const valueFloor = (cfg) => (cfg.basis === 'rap' ? Math.min(cfg.margin.mi
  * est encore là, hors hold, coté, et le trade ne perd pas de value. null : rien à redire.
  */
 export function guardPlan(plan, mine, theirs, cfg) {
-  cfg = pricedCfg(cfg, plan?.give?.[0]?.uaid);
+  cfg = pricedOf(cfg, plan?.give);
   if (!plan?.give?.length || !plan?.get?.length || plan.give.length > MAX_SIDE || plan.get.length > MAX_SIDE) return 'bad-size';
   const find = (list, i) => (list || []).find(x => String(x.uaid) === String(i.uaid));
   const now = (list, side) => side.map(i => find(list, i));

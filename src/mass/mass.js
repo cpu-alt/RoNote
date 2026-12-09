@@ -27,7 +27,7 @@ import { mountCanvas } from './flow/canvas.js';
 import {
   BLOCKS, STAGES, STRATEGIES, BASES, DEMANDS, GIVE_MODES, TEMPLATES, TIERS, DISCOVERY_KINDS, MIN_VALUES, DEAL_GRADES, DEAL_SINCE,
   MAX_SIDE, MIN_DELAY, MAX_TRADES, SOURCE_CAP, SKIP_LABEL, NODE_W, PORT_Y, ITEM_GROUPS, POOL_CAP, inGroup,
-  PARTNER_KINDS, PARTNER_SORTS, PRICE_AIMS, SMART_RAP, SMART_MAX, priceRange, pickPartners, compileSource,
+  PARTNER_KINDS, PARTNER_SORTS, PRICE_AIMS, SMART_RAP, SMART_MAX, DRESS_MAX, priceRange, pickPartners, compileSource,
   newBlock, starterFlow, fromTemplate, parseUserList, formatUserList, validateFlow, isRunnable, ensureGraph, tidy,
   chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock, removeBlocks, copyBlocks, pasteBlocks
 } from '../common/mass.js';
@@ -122,7 +122,8 @@ function summary(b) {
       if (b.mode === 'smart') return tt('Bientôt disponible');
       if (b.mode === 'proj') {
         const n = (b.items || []).length;
-        return n ? tt(n > 1 ? '{n} projecteds, chacun à son prix' : '1 projected, à son prix', { n }) : tt('Aucun projected choisi');
+        const say = n ? tt(n > 1 ? '{n} projecteds, chacun à son prix' : '1 projected, à son prix', { n }) : tt('Aucun projected choisi');
+        return b.dress ? `${say} · ${tt('offre habillée')}` : say;
       }
       if (b.mode === 'all') {
         const x = (b.except || []).length;
@@ -216,6 +217,7 @@ function paramsOf(b) {
     case 'give':
       set('mode', v => tt(GIVE_MODES[v]?.[0] || v));
       if (b.mode === 'all') { set('group', v => tt(ITEM_GROUPS[v]?.[0] || v)); pics('except', tt('sauf')); } else pics('items');
+      if (b.mode === 'proj' && b.dress) pics('fill', tt('avec'));
       if (b.mode !== 'fixed' && b.mode !== 'proj') set('max', v => tt('≤ {n} par trade', { n: v }));
       break;
     case 'strategy':
@@ -848,8 +850,8 @@ const INV_KEY = () => document.querySelector('[data-inv]')?.dataset.inv;
  */
 const PICK_GROUPS = { ...ITEM_GROUPS, hold: ['En hold', (i) => !!i.onHold] };
 const PICK_SORTS = { value: 'Value', rap: 'RAP', name: 'Nom' };
-const pickTitle = (b, key) => tt(key === 'except' ? 'Exclusions : jamais données' : b.mode === 'fixed' ? 'Le lot' : 'La réserve');
-const pickOff = (key, i) => key === 'items' && (i.onHold || i.unknown);
+const pickTitle = (b, key) => tt(key === 'except' ? 'Exclusions : jamais données' : key === 'fill' ? 'Tes items d’accompagnement' : b.mode === 'fixed' ? 'Le lot' : 'La réserve');
+const pickOff = (key, i) => (key === 'items' || key === 'fill') && (i.onHold || i.unknown);
 const snapOf = (i) => ({ uaid: i.uaid, name: i.name, assetId: i.assetId, bundleId: i.bundleId, value: i.value, rap: i.rap, projected: i.projected, thumb: i.thumb });
 
 function openPicker(key) {
@@ -1021,7 +1023,13 @@ function renderInspector() {
         const n = (b.items || []).length;
         body += card(tt('Tes projecteds'), projList(b), 'sparkle', S.mine?.some(i => i.projected)
           ? `<button class="link-btn" data-pjall="${n ? '0' : '1'}">${esc(tt(n ? 'Aucun' : 'Tout prendre'))}</button>` : '')
-          + note(tt('Un projected par trade. Pour chaque joueur, RoNote prend celui dont le prix tombe le mieux, et demande en échange des items qui se revendent (Items demandés).'));
+          + note(tt('Un projected par trade. Pour chaque joueur, RoNote prend celui dont le prix tombe le mieux, et demande en échange des items qui se revendent (Items demandés).'))
+          + card(tt('Habiller l’offre'), `<label class="check"><input type="checkbox" data-chk="dress" ${b.dress ? 'checked' : ''}> ${esc(tt('Noyer le projected parmi d’autres items, des deux côtés'))}</label>
+            ${b.dress ? invPicker(b, 'fill', { label: tt('Tes items d’accompagnement'), add: tt('Ajouter un item'),
+              empty: tt('Aucun pour l’instant : seul son côté sera garni. Choisis des items à toi qui se revendent bien (bonne demande).') })
+              + numField('fillMax', tt('Items ajoutés à côté du projected, au plus'), b.fillMax ?? 2, { min: 1, max: DRESS_MAX })
+              + note(tt('Le prix de ton projected vaut pour tout le trade. RoNote n’ajoute que les items choisis ici, et préfère les offres à plusieurs items de chaque côté (jusqu’à 4) : le joueur voit un lot qui monte au RAP, sans voir d’un coup d’œil qu’un projected est dedans.'))
+              : `<small class="card-s">${esc(tt('Ton projected part avec quelques-uns de tes items, contre plusieurs items de son côté : le calcul est moins évident pour lui.'))}</small>`}`, 'layers');
       } else if (b.mode !== 'smart') {
         body += (b.mode === 'fixed' ? '' : card(tt('Par trade'), numField('max', tt('Items donnés par trade, au plus'), b.max, { min: 1, max: MAX_SIDE }), 'send'))
           + card(tt(b.mode === 'fixed' ? 'Le lot' : 'La réserve'), invPicker(b, 'items', { label: '', add: tt('Ajouter un de tes items'), empty: tt('Aucun item : ajoute ceux que tu veux donner.') }), 'box');
@@ -1803,7 +1811,7 @@ function bind() {
       b.items = had ? b.items.filter(i => String(i.uaid) !== pick) : it ? [...(b.items || []), projEntry(it)] : b.items;
       touch(); renderInspector(); return;
     }
-    if (b && k) { b[k] = ev.target.checked; touch(); if ($('#insp-sum')) $('#insp-sum').textContent = summary(b); }
+    if (b && k) { b[k] = ev.target.checked; touch(); if (k === 'dress') { renderInspector(); return; } if ($('#insp-sum')) $('#insp-sum').textContent = summary(b); }
   });
   insp.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter' && !ev.shiftKey && ev.target.id === 'user-q') { ev.preventDefault(); addUsers(ev.target.value); }
@@ -1877,7 +1885,7 @@ function bind() {
     if (pd) { b.days = Number(pd.dataset.pdays); touch(); renderInspector(); return; }
     const grp = ev.target.closest('[data-grp]');
     if (grp) { b.group = grp.dataset.grp; touch(); renderInspector(); return; }
-    const un = ev.target.closest('[data-unpick]'), key = INV_KEY();
+    const un = ev.target.closest('[data-unpick]'), key = ev.target.closest('[data-inv]')?.dataset.inv || INV_KEY();
     if (un && key) { b[key] = (b[key] || []).filter(i => String(i.uaid) !== un.dataset.unpick); touch(); renderInspector(); return; }
     if (ev.target.closest('[data-unpick-all]') && key) { b[key] = []; touch(); renderInspector(); return; }
     const since = ev.target.closest('[data-since]');
