@@ -15825,6 +15825,27 @@ function createMarkerIds(edges, { id, defaultColor, defaultMarkerStart, defaultM
 		return markers;
 	}, []).sort((a, b) => a.id.localeCompare(b.id));
 }
+function getNodeToolbarTransform(nodeRect, viewport, position, offset, align) {
+	let alignmentOffset = .5;
+	if (align === "start") alignmentOffset = 0;
+	else if (align === "end") alignmentOffset = 1;
+	let pos = [(nodeRect.x + nodeRect.width * alignmentOffset) * viewport.zoom + viewport.x, nodeRect.y * viewport.zoom + viewport.y - offset];
+	let shift = [-100 * alignmentOffset, -100];
+	switch (position) {
+		case "right":
+			pos = [(nodeRect.x + nodeRect.width) * viewport.zoom + viewport.x + offset, (nodeRect.y + nodeRect.height * alignmentOffset) * viewport.zoom + viewport.y];
+			shift = [0, -100 * alignmentOffset];
+			break;
+		case "bottom":
+			pos[1] = (nodeRect.y + nodeRect.height) * viewport.zoom + viewport.y + offset;
+			shift[1] = 0;
+			break;
+		case "left":
+			pos = [nodeRect.x * viewport.zoom + viewport.x - offset, (nodeRect.y + nodeRect.height * alignmentOffset) * viewport.zoom + viewport.y];
+			shift = [-100, -100 * alignmentOffset];
+	}
+	return `translate(${pos[0]}px, ${pos[1]}px) translate(${shift[0]}%, ${shift[1]}%)`;
+}
 var SELECTED_NODE_Z = 1e3;
 var ROOT_PARENT_Z_INCREMENT = 10;
 var adoptUserNodesDefaultOptions = {
@@ -19817,6 +19838,28 @@ function Pr(t) {
 	let c = s;
 	return (0, import_react.useSyncExternalStore)(o, c, c);
 }
+function Fr(t) {
+	let n = (0, import_dist.c)(11), { optionsStore: r, nodesStore: i } = $(), a = xt(Ir), o;
+	n[0] !== t || n[1] !== a ? (o = a(t), n[0] = t, n[1] = a, n[2] = o) : o = n[2];
+	let s = o, c;
+	n[3] !== s || n[4] !== r ? (c = (e) => r.getState().pubSub.subscribeToNodes(s, e), n[3] = s, n[4] = r, n[5] = c) : c = n[5];
+	let l = c, u;
+	n[6] !== s || n[7] !== i ? (u = () => {
+		let { nodeLookup: e } = i.getState(), t = [];
+		for (let n of s) {
+			let r = e.get(n);
+			r && t.push(r);
+		}
+		return t;
+	}, n[6] = s, n[7] = i, n[8] = u) : u = n[8];
+	let d = xt(u), f;
+	n[9] === d ? f = n[10] : (f = () => d(void 0), n[9] = d, n[10] = f);
+	let p = f;
+	return (0, import_react.useSyncExternalStore)(l, p, p);
+}
+function Ir(e) {
+	return new Set(e);
+}
 function Lr(t) {
 	let n = (0, import_dist.c)(23), { node: r, nodeType: i, hasDimensions: a, resizeObserver: o } = t, { optionsStore: s } = $(), c = (0, import_react.useRef)(null), l = (0, import_react.useRef)(null), u = (0, import_react.useRef)(r.sourcePosition), d = (0, import_react.useRef)(r.targetPosition), f = (0, import_react.useRef)(i), p = a && !!r.internals.handleBounds, m;
 	n[0] !== p || n[1] !== r.hidden || n[2] !== o ? (m = () => {
@@ -22335,7 +22378,7 @@ function So(e) {
 	return e.rfId;
 }
 vo.displayName = `MiniMap`;
-(0, import_react.memo)(vo);
+var Co = (0, import_react.memo)(vo);
 var wo = {
 	[ResizeControlVariant.Line]: `right`,
 	[ResizeControlVariant.Handle]: `bottom-right`
@@ -22478,6 +22521,68 @@ function To(n) {
 	}), r[33] = l, r[34] = K, r[35] = J, r[36] = Y) : Y = r[36], Y;
 }
 (0, import_react.memo)(To);
+function Oo(t) {
+	let n = (0, import_dist.c)(4), { children: r } = t, i = Q(ko), a, o;
+	if (n[0] !== r || n[1] !== i) {
+		o = Symbol.for(`react.early_return_sentinel`);
+		bb0: {
+			let e = i?.querySelector(`.react-flow__renderer`);
+			if (!e) {
+				o = null;
+				break bb0;
+			}
+			a = (0, import_react_dom.createPortal)(r, e);
+		}
+		n[0] = r, n[1] = i, n[2] = a, n[3] = o;
+	} else a = n[2], o = n[3];
+	return o === Symbol.for(`react.early_return_sentinel`) ? a : o;
+}
+function ko(e) {
+	return e.domNode;
+}
+var Ao = (e) => e.nodes.filter((e) => e.selected).length;
+function jo(n) {
+	let r = (0, import_dist.c)(41), i, a, o, s, c, l, u, d, f;
+	r[0] === n ? (i = r[1], a = r[2], o = r[3], s = r[4], c = r[5], l = r[6], u = r[7], d = r[8], f = r[9]) : ({nodeId: s, children: i, className: a, style: l, isVisible: o, position: u, offset: d, align: f, ...c} = n, r[0] = n, r[1] = i, r[2] = a, r[3] = o, r[4] = s, r[5] = c, r[6] = l, r[7] = u, r[8] = d, r[9] = f);
+	let p = u === void 0 ? Position.Top : u, m = d === void 0 ? 10 : d, g = f === void 0 ? `center` : f, _ = nr(), { getNodesBounds: v } = Sn(), y;
+	r[10] !== _ || r[11] !== s ? (y = Array.isArray(s) ? s : [s || _ || ``], r[10] = _, r[11] = s, r[12] = y) : y = r[12];
+	let b = Fr(y), x = Et(Ao), { x: S, y: C, zoom: w } = Ca();
+	if (!(typeof o == `boolean` ? o : b.length === 1 && b[0].selected && x === 1) || !b.length) return null;
+	let T, E, D;
+	if (r[13] !== g || r[14] !== v || r[15] !== b || r[16] !== m || r[17] !== p || r[18] !== S || r[19] !== C || r[20] !== w) {
+		let e = v(b), t;
+		r[24] === b ? t = r[25] : (t = Math.max(...b.map(No)), r[24] = b, r[25] = t), D = t, T = `absolute`, E = getNodeToolbarTransform(e, {
+			x: S,
+			y: C,
+			zoom: w
+		}, p, m, g), r[13] = g, r[14] = v, r[15] = b, r[16] = m, r[17] = p, r[18] = S, r[19] = C, r[20] = w, r[21] = T, r[22] = E, r[23] = D;
+	} else T = r[21], E = r[22], D = r[23];
+	let O;
+	r[26] !== l || r[27] !== T || r[28] !== E || r[29] !== D ? (O = {
+		position: T,
+		transform: E,
+		zIndex: D,
+		...l
+	}, r[26] = l, r[27] = T, r[28] = E, r[29] = D, r[30] = O) : O = r[30];
+	let k = O, A;
+	r[31] === a ? A = r[32] : (A = cc([`react-flow__node-toolbar`, a]), r[31] = a, r[32] = A);
+	let j;
+	r[33] === b ? j = r[34] : (j = b.reduce(Mo, ``).trim(), r[33] = b, r[34] = j);
+	let M;
+	return r[35] !== i || r[36] !== c || r[37] !== A || r[38] !== j || r[39] !== k ? (M = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Oo, { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(`div`, {
+		style: k,
+		className: A,
+		...c,
+		"data-id": j,
+		children: i
+	}) }), r[35] = i, r[36] = c, r[37] = A, r[38] = j, r[39] = k, r[40] = M) : M = r[40], M;
+}
+function Mo(e, t) {
+	return `${e}${t.id} `;
+}
+function No(e) {
+	return e.internals.z + 1;
+}
 // node_modules/lucide-react/dist/esm/shared/src/utils/toKebabCase.mjs
 var toKebabCase = (value) => (value.match(/\d+[xX]\d+|[A-Z]?[a-z]+|[A-Z]|\d+/g) ?? []).join("-").toLowerCase();
 // node_modules/lucide-react/dist/esm/shared/src/utils/toLucideIconData.mjs
@@ -22648,8 +22753,147 @@ function createLucideIcon(iconDataOrName, iconNode = [], aliases = []) {
 	if (iconData.name) Component.displayName = toPascalCase(iconData.name);
 	return Component;
 }
+// node_modules/lucide-react/dist/esm/icons/align-center-horizontal.mjs
+var __iconData$13 = {
+	name: "align-center-horizontal",
+	size: 24,
+	node: [
+		["path", {
+			d: "M2 12h20",
+			key: "9i4pu4"
+		}],
+		["path", {
+			d: "M10 16v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4",
+			key: "11f1s0"
+		}],
+		["path", {
+			d: "M10 8V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v4",
+			key: "t14dx9"
+		}],
+		["path", {
+			d: "M20 16v1a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2v-1",
+			key: "1w07xs"
+		}],
+		["path", {
+			d: "M14 8V7c0-1.1.9-2 2-2h2a2 2 0 0 1 2 2v1",
+			key: "1apec2"
+		}]
+	]
+};
+__iconData$13.node;
+var AlignCenterHorizontal = createLucideIcon(__iconData$13);
+// node_modules/lucide-react/dist/esm/icons/copy-plus.mjs
+var __iconData$12 = {
+	name: "copy-plus",
+	size: 24,
+	node: [
+		["line", {
+			x1: "15",
+			x2: "15",
+			y1: "12",
+			y2: "18",
+			key: "1p7wdc"
+		}],
+		["line", {
+			x1: "12",
+			x2: "18",
+			y1: "15",
+			y2: "15",
+			key: "1nscbv"
+		}],
+		["rect", {
+			width: "14",
+			height: "14",
+			x: "8",
+			y: "8",
+			rx: "2",
+			ry: "2",
+			key: "17jyea"
+		}],
+		["path", {
+			d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2",
+			key: "zix9uf"
+		}]
+	]
+};
+__iconData$12.node;
+var CopyPlus = createLucideIcon(__iconData$12);
+// node_modules/lucide-react/dist/esm/icons/hand.mjs
+var __iconData$11 = {
+	name: "hand",
+	size: 24,
+	node: [
+		["path", {
+			d: "M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2",
+			key: "9oxfbm"
+		}],
+		["path", {
+			d: "M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2",
+			key: "xd57qx"
+		}],
+		["path", {
+			d: "M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8",
+			key: "1ej2ej"
+		}],
+		["path", {
+			d: "M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15",
+			key: "1s1gnw"
+		}]
+	]
+};
+__iconData$11.node;
+var Hand = createLucideIcon(__iconData$11);
+// node_modules/lucide-react/dist/esm/icons/keyboard.mjs
+var __iconData$10 = {
+	name: "keyboard",
+	size: 24,
+	node: [
+		["path", {
+			d: "M10 8h.01",
+			key: "1r9ogq"
+		}],
+		["path", {
+			d: "M12 12h.01",
+			key: "1mp3jc"
+		}],
+		["path", {
+			d: "M14 8h.01",
+			key: "1primd"
+		}],
+		["path", {
+			d: "M16 12h.01",
+			key: "1l6xoz"
+		}],
+		["path", {
+			d: "M18 8h.01",
+			key: "emo2bl"
+		}],
+		["path", {
+			d: "M6 8h.01",
+			key: "x9i8wu"
+		}],
+		["path", {
+			d: "M7 16h10",
+			key: "wp8him"
+		}],
+		["path", {
+			d: "M8 12h.01",
+			key: "czm47f"
+		}],
+		["rect", {
+			width: "20",
+			height: "16",
+			x: "2",
+			y: "4",
+			rx: "2",
+			key: "18n3k1"
+		}]
+	]
+};
+__iconData$10.node;
+var Keyboard = createLucideIcon(__iconData$10);
 // node_modules/lucide-react/dist/esm/icons/layout-list.mjs
-var __iconData$6 = {
+var __iconData$9 = {
 	name: "layout-list",
 	size: 24,
 	node: [
@@ -22687,10 +22931,31 @@ var __iconData$6 = {
 		}]
 	]
 };
-__iconData$6.node;
-var LayoutList = createLucideIcon(__iconData$6);
+__iconData$9.node;
+var LayoutList = createLucideIcon(__iconData$9);
+// node_modules/lucide-react/dist/esm/icons/map.mjs
+var __iconData$8 = {
+	name: "map",
+	size: 24,
+	node: [
+		["path", {
+			d: "M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z",
+			key: "169xi5"
+		}],
+		["path", {
+			d: "M15 5.764v15",
+			key: "1pn4in"
+		}],
+		["path", {
+			d: "M9 3.236v15",
+			key: "1uimfh"
+		}]
+	]
+};
+__iconData$8.node;
+var Map$1 = createLucideIcon(__iconData$8);
 // node_modules/lucide-react/dist/esm/icons/maximize.mjs
-var __iconData$5 = {
+var __iconData$7 = {
 	name: "maximize",
 	size: 24,
 	node: [
@@ -22712,10 +22977,10 @@ var __iconData$5 = {
 		}]
 	]
 };
-__iconData$5.node;
-var Maximize = createLucideIcon(__iconData$5);
+__iconData$7.node;
+var Maximize = createLucideIcon(__iconData$7);
 // node_modules/lucide-react/dist/esm/icons/minus.mjs
-var __iconData$4 = {
+var __iconData$6 = {
 	name: "minus",
 	size: 24,
 	node: [["path", {
@@ -22723,10 +22988,21 @@ var __iconData$4 = {
 		key: "1ays0h"
 	}]]
 };
-__iconData$4.node;
-var Minus = createLucideIcon(__iconData$4);
+__iconData$6.node;
+var Minus = createLucideIcon(__iconData$6);
+// node_modules/lucide-react/dist/esm/icons/mouse-pointer-2.mjs
+var __iconData$5 = {
+	name: "mouse-pointer-2",
+	size: 24,
+	node: [["path", {
+		d: "M13.97 15.76a3 3 0 0 1 1.8-1.8l5.71-2.08a1 1 0 0 0-.1-1.8l-17-7a1 1 0 0 0-1.3 1.3l7 17a1 1 0 0 0 1.86-.04z",
+		key: "ptkub"
+	}]]
+};
+__iconData$5.node;
+var MousePointer2 = createLucideIcon(__iconData$5);
 // node_modules/lucide-react/dist/esm/icons/plus.mjs
-var __iconData$3 = {
+var __iconData$4 = {
 	name: "plus",
 	size: 24,
 	node: [["path", {
@@ -22737,10 +23013,10 @@ var __iconData$3 = {
 		key: "s699le"
 	}]]
 };
-__iconData$3.node;
-var Plus = createLucideIcon(__iconData$3);
+__iconData$4.node;
+var Plus = createLucideIcon(__iconData$4);
 // node_modules/lucide-react/dist/esm/icons/redo-2.mjs
-var __iconData$2 = {
+var __iconData$3 = {
 	name: "redo-2",
 	size: 24,
 	node: [["path", {
@@ -22751,8 +23027,38 @@ var __iconData$2 = {
 		key: "130331"
 	}]]
 };
+__iconData$3.node;
+var Redo2 = createLucideIcon(__iconData$3);
+// node_modules/lucide-react/dist/esm/icons/trash.mjs
+var __iconData$2 = {
+	name: "trash",
+	size: 24,
+	node: [
+		["path", {
+			d: "M10 11v6",
+			key: "nco0om"
+		}],
+		["path", {
+			d: "M14 11v6",
+			key: "outv1u"
+		}],
+		["path", {
+			d: "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6",
+			key: "miytrc"
+		}],
+		["path", {
+			d: "M3 6h18",
+			key: "d0wm0j"
+		}],
+		["path", {
+			d: "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
+			key: "e791ji"
+		}]
+	],
+	aliases: ["trash-2"]
+};
 __iconData$2.node;
-var Redo2 = createLucideIcon(__iconData$2);
+var Trash = createLucideIcon(__iconData$2);
 // node_modules/lucide-react/dist/esm/icons/undo-2.mjs
 var __iconData$1 = {
 	name: "undo-2",
@@ -28451,7 +28757,7 @@ function MassNode({ id, data, selected }) {
 }
 var MassNode_default = (0, import_react.memo)(MassNode);
 // mass-canvas/src/components/button-edge.jsx
-function ButtonEdge({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, style = {}, markerEnd, children, className, interactionWidth }) {
+function ButtonEdge({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, style = {}, markerEnd, children, className, interactionWidth, pulse }) {
 	const [edgePath, labelX, labelY] = getBezierPath({
 		sourceX,
 		sourceY,
@@ -28460,25 +28766,41 @@ function ButtonEdge({ sourceX, sourceY, sourcePosition, targetX, targetY, target
 		targetY,
 		targetPosition
 	});
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(oi, {
-		path: edgePath,
-		markerEnd,
-		style,
-		className,
-		interactionWidth
-	}), children && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(va, { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-		className: "nodrag nopan pointer-events-auto absolute",
-		style: { transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)` },
-		children
-	}) })] });
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(oi, {
+			path: edgePath,
+			markerEnd,
+			style,
+			className,
+			interactionWidth
+		}),
+		pulse ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+			r: "3.2",
+			className: "wire-dot",
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("animateMotion", {
+				dur: `${pulse}s`,
+				repeatCount: "indefinite",
+				path: edgePath
+			})
+		}) : null,
+		children && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(va, { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "nodrag nopan pointer-events-auto absolute",
+			style: { transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)` },
+			children
+		}) })
+	] });
 }
 // mass-canvas/src/MassEdge.jsx
-/** Une liaison : la Button Edge de React Flow UI, avec son × quand elle est choisie. */
+/**
+* Une liaison : la Button Edge de React Flow UI, avec son × quand elle est choisie. Une liaison qui compte
+* (sur la chaîne du Compte) est parcourue par un point : plus vite pendant un envoi.
+*/
 function MassEdge(props) {
 	const { data, selected } = props;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ButtonEdge, {
 		...props,
 		interactionWidth: 18,
+		pulse: data.live ? data.fast ? 1.2 : 2.8 : null,
 		className: cn("wire", data.cls, selected && "on"),
 		children: selected ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
 			size: "icon",
@@ -28499,7 +28821,11 @@ var MassEdge_default = (0, import_react.memo)(MassEdge);
 /**
 * La toile du Mass send, sur React Flow. Elle est « contrôlée » par mass.js : le scénario (blocs,
 * liaisons, sélection) arrive en `model` à chaque rendu, et chaque geste repart en rappel
-* (bridge.h). Seule la position d'un bloc qu'on fait glisser vit ici, le temps du geste.
+* (bridge.h). Ne vivent ici que la position d'un bloc qu'on fait glisser et la sélection en cours
+* de rectangle, le temps du geste.
+*
+* Deux modes (comme Figma) : Sélection (glisser le fond trace un rectangle ; Espace, clic du milieu
+* ou clic droit pour se déplacer) et Main (glisser le fond déplace la vue ; Maj+glisser sélectionne).
 */
 var nodeTypes = { mass: MassNode_default };
 var edgeTypes = { mass: MassEdge_default };
@@ -28523,13 +28849,14 @@ function mergeNodes(prev, model) {
 	const old = new Map(prev.map((n) => [n.id, n]));
 	return model.nodes.map((d) => {
 		const o = old.get(d.id), sig = sigOf(d);
-		if (o && o.sig === sig) return o;
-		const data = o && o.dataSig === sigOf({
+		if (o && o.sig === sig && o.selected === !!d.sel) return o;
+		const dataSig = sigOf({
 			...d,
 			x: 0,
 			y: 0,
 			sel: false
-		}) ? o.data : d;
+		});
+		const data = o && o.dataSig === dataSig ? o.data : d;
 		return {
 			...o,
 			id: d.id,
@@ -28541,12 +28868,7 @@ function mergeNodes(prev, model) {
 			selected: !!d.sel,
 			data,
 			sig,
-			dataSig: sigOf({
-				...d,
-				x: 0,
-				y: 0,
-				sel: false
-			}),
+			dataSig,
 			width: d.w,
 			deletable: false
 		};
@@ -28583,7 +28905,11 @@ function MassCanvas({ model, onReady }) {
 		onReady?.(rf);
 	}, [rf, onReady]);
 	const onNodesChange = (0, import_react.useCallback)((changes) => {
-		const keep = new NodeChangeset([...changes.getByType("position"), ...changes.getByType("dimensions")]);
+		const keep = new NodeChangeset([
+			...changes.getByType("position"),
+			...changes.getByType("dimensions"),
+			...changes.getByType("select")
+		]);
 		if (!keep.isEmpty()) setNodes((ns) => keep.applyTo(ns));
 	}, []);
 	const nodeAt = (ev) => {
@@ -28614,26 +28940,45 @@ function MassCanvas({ model, onReady }) {
 	const onReconnectEnd = (0, import_react.useCallback)((ev, edge, _type, st) => {
 		if (!st.isValid && !nodeAt(ev)) bridge.h.removeLink(edge.data.i);
 	}, []);
-	const L = bridge.labels;
+	const onSelectionEnd = (0, import_react.useCallback)(() => {
+		requestAnimationFrame(() => bridge.h.pick(rf.getNodes().filter((n) => n.selected).map((n) => n.id)));
+	}, [rf]);
+	const L = bridge.labels, hand = !!model.hand, multi = model.multi;
+	const tool = (on) => cn(on && "!text-[var(--accent)] !bg-[var(--accent-soft)]");
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(_a, {
 		nodes,
 		edges,
 		nodeTypes,
 		edgeTypes,
+		className: cn(hand ? "mode-hand" : "mode-select", model.running && "is-running"),
 		onNodesChange,
-		onNodeClick: (_, n) => {
-			if (Date.now() - dragEnd.current > 120) bridge.h.select(n.id);
+		onNodeClick: (ev, n) => {
+			if (Date.now() - dragEnd.current < 120) return;
+			ev.shiftKey || ev.ctrlKey || ev.metaKey ? bridge.h.toggle(n.id) : bridge.h.select(n.id);
 		},
 		onNodeDrag: () => {
 			dragging.current = true;
 		},
-		onNodeDragStop: (_, n) => {
+		onNodeDragStop: (_, n, ns) => {
 			if (dragging.current) dragEnd.current = Date.now();
 			dragging.current = false;
-			bridge.h.move(n.id, n.position.x, n.position.y);
+			const moved = ns?.length ? ns : [n];
+			bridge.h.moveMany(moved.map((m) => ({
+				id: m.id,
+				x: m.position.x,
+				y: m.position.y
+			})));
 		},
 		onEdgeClick: (_, e) => bridge.h.selectLink(e.data.i),
 		onPaneClick: () => bridge.h.clear(),
+		onPaneContextMenu: (ev) => ev.preventDefault(),
+		onDoubleClick: (ev) => {
+			if (ev.target.closest?.(".react-flow__pane") && !ev.target.closest(".react-flow__node")) bridge.h.quickAdd({
+				clientX: ev.clientX,
+				clientY: ev.clientY
+			});
+		},
+		onSelectionEnd,
 		onConnect,
 		onConnectEnd,
 		isValidConnection: (c) => bridge.canConnect(c.source, c.target),
@@ -28648,64 +28993,156 @@ function MassCanvas({ model, onReady }) {
 			strokeDasharray: "6 6"
 		},
 		nodeDragThreshold: 4,
+		selectNodesOnDrag: false,
+		selectionOnDrag: !hand,
+		panOnDrag: hand ? true : [1, 2],
+		selectionMode: SelectionMode.Partial,
+		selectionKeyCode: "Shift",
+		multiSelectionKeyCode: [
+			"Shift",
+			"Control",
+			"Meta"
+		],
+		panActivationKeyCode: "Space",
+		zoomOnDoubleClick: false,
 		minZoom: .3,
 		maxZoom: 1.6,
 		deleteKeyCode: null,
-		selectionKeyCode: null,
-		multiSelectionKeyCode: null,
 		elementsSelectable: true,
 		nodesConnectable: true,
 		nodesDraggable: true,
 		proOptions: { hideAttribution: true },
 		colorMode: "dark",
-		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ua, {
-			variant: Ra.Dots,
-			gap: 22,
-			size: 1.2,
-			color: "var(--line-2)"
-		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(ZoomSlider, {
-			position: "bottom-left",
-			className: "mass-tools",
-			fitOptions: FIT,
-			minZoom: .3,
-			maxZoom: 1.6,
-			labels: {
-				zoomIn: L.zoomIn,
-				zoomOut: L.zoomOut,
-				zoom: L.zoom,
-				reset: L.reset,
-				fit: L.fit
-			},
-			children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "mx-0.5 my-auto h-[18px] w-px bg-[var(--line-2)]" }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-					variant: "ghost",
-					size: "icon",
-					title: L.undo,
-					"aria-label": L.undo,
-					disabled: !model.canUndo,
-					onClick: () => bridge.h.undo(),
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Undo2, {})
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-					variant: "ghost",
-					size: "icon",
-					title: L.redo,
-					"aria-label": L.redo,
-					disabled: !model.canRedo,
-					onClick: () => bridge.h.redo(),
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Redo2, {})
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-					variant: "ghost",
-					size: "icon",
-					title: L.tidy,
-					"aria-label": L.tidy,
-					onClick: () => bridge.h.tidy(),
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LayoutList, {})
-				})
-			]
-		})]
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ua, {
+				variant: Ra.Dots,
+				gap: 22,
+				size: 1.3,
+				color: "var(--line-2)"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(jo, {
+				nodeId: multi?.ids || [],
+				isVisible: !!multi,
+				position: Position.Top,
+				offset: 16,
+				className: "mass-multi",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "mass-multi-n",
+						children: multi?.label
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "mass-multi-sep" }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						title: L.dupe,
+						onClick: () => bridge.h.duplicate(),
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CopyPlus, {}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: L.dupeShort })]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						title: L.align,
+						onClick: () => bridge.h.align(),
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AlignCenterHorizontal, {}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: L.alignShort })]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						className: "danger",
+						title: L.removeMany,
+						onClick: () => bridge.h.removePicked(),
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash, {}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: L.removeShort })]
+					})
+				]
+			}),
+			model.minimap && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Co, {
+				position: "bottom-right",
+				className: "mass-map",
+				pannable: true,
+				zoomable: true,
+				ariaLabel: L.minimap,
+				nodeClassName: (n) => cn(n.data?.tone, n.selected && "sel"),
+				nodeBorderRadius: 6
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(ZoomSlider, {
+				position: "bottom-left",
+				className: "mass-tools",
+				fitOptions: FIT,
+				minZoom: .3,
+				maxZoom: 1.6,
+				labels: {
+					zoomIn: L.zoomIn,
+					zoomOut: L.zoomOut,
+					zoom: L.zoom,
+					reset: L.reset,
+					fit: L.fit
+				},
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "mass-sep" }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						variant: "ghost",
+						size: "icon",
+						title: L.modeSelect,
+						"aria-pressed": !hand,
+						className: tool(!hand),
+						onClick: () => bridge.h.setHand(false),
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MousePointer2, {})
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						variant: "ghost",
+						size: "icon",
+						title: L.modeHand,
+						"aria-pressed": hand,
+						className: tool(hand),
+						onClick: () => bridge.h.setHand(true),
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Hand, {})
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "mass-sep" }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						variant: "ghost",
+						size: "icon",
+						title: L.undo,
+						"aria-label": L.undo,
+						disabled: !model.canUndo,
+						onClick: () => bridge.h.undo(),
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Undo2, {})
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						variant: "ghost",
+						size: "icon",
+						title: L.redo,
+						"aria-label": L.redo,
+						disabled: !model.canRedo,
+						onClick: () => bridge.h.redo(),
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Redo2, {})
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						variant: "ghost",
+						size: "icon",
+						title: L.tidy,
+						"aria-label": L.tidy,
+						onClick: () => bridge.h.tidy(),
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LayoutList, {})
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "mass-sep" }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						variant: "ghost",
+						size: "icon",
+						title: L.minimap,
+						"aria-pressed": !!model.minimap,
+						className: tool(model.minimap),
+						onClick: () => bridge.h.toggleMap(),
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Map$1, {})
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						variant: "ghost",
+						size: "icon",
+						title: L.keys,
+						"aria-label": L.keys,
+						onClick: () => bridge.h.keys(),
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Keyboard, {})
+					})
+				]
+			})
+		]
 	});
 }
 // mass-canvas/src/index.jsx
@@ -28765,6 +29202,11 @@ function mountCanvas(el, handlers, labels, canConnect) {
 		},
 		zoom() {
 			return rf?.getZoom() ?? 1;
+		},
+		/** Les raccourcis + − 0 : zoomer, dézoomer, revenir à 100 %. */
+		zoomBy(dir) {
+			if (!rf) return;
+			dir ? dir > 0 ? rf.zoomIn({ duration: 200 }) : rf.zoomOut({ duration: 200 }) : rf.zoomTo(1, { duration: 200 });
 		}
 	};
 }

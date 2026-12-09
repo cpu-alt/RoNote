@@ -597,5 +597,28 @@ hé ho !`);
     && JSON.stringify(r.missing) === JSON.stringify(['13', 'ghost']));
 }
 
+console.log('\nToile : plusieurs blocs à la fois (copier, coller, retirer)');
+{
+  const f = M.starterFlow();
+  const acc = idOf(f, 'account'), give = idOf(f, 'give'), req = idOf(f, 'request'), list = idOf(f, 'list');
+  const clip = M.copyBlocks(f, [acc, list, give, req]);
+  check('copier laisse le Compte et garde la liaison entre les blocs copiés', clip.blocks.length === 3 && !clip.blocks.some(b => b.type === 'account')
+    && clip.links.length === 1 && clip.links[0].from === give && clip.links[0].to === req);
+  clip.blocks.find(b => b.type === 'list').users = [{ id: 1, name: 'a' }];
+  check('la copie est détachée du scénario', !f.blocks.find(b => b.id === list).users?.length);
+  const r = M.pasteBlocks(f, clip, 40, 40);
+  const pasted = r.flow.blocks.find(b => b.id === r.ids[0]);
+  check('coller : seule la source revient (Items donnés/demandés sont uniques), décalée, avec un nouvel ID',
+    r.ids.length === 1 && pasted.type === 'list' && pasted.id !== list && pasted.users[0].name === 'a'
+    && pasted.x === f.blocks.find(b => b.id === list).x + 40 && r.skipped.sort().join() === 'give,request');
+  const g = M.removeBlocks({ ...f, blocks: f.blocks.filter(b => b.type !== 'list'), links: f.links.filter(l => l.from !== list) },
+    [acc, give, req, idOf(f, 'margin')]);
+  check('retirer plusieurs blocs garde le Compte et recoud la chaîne', g.blocks.map(b => b.type).join() === 'account,pace'
+    && g.links.length === 1 && g.links[0].from === acc);
+  const two = M.pasteBlocks({ ...f, blocks: [f.blocks.find(b => b.id === acc)], links: [] }, M.copyBlocks(f, [give, req]));
+  check('coller deux blocs reliés recrée leur liaison entre les copies', two.ids.length === 2 && two.flow.links.length === 1
+    && two.flow.links[0].from === two.ids[0] && two.flow.links[0].to === two.ids[1]);
+}
+
 console.log(`\n${passed} réussis, ${failed} échoué(s)`);
 if (failed) process.exit(1);

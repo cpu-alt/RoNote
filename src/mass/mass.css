@@ -481,3 +481,27 @@ select.inp { height: 36px; cursor: pointer; }
 .auth-err { display: block; min-height: 16px; margin-top: 4px; color: var(--loss, #f66); font-size: 12px; }
 .auth-hint { display: block; margin-top: 6px; color: var(--dim, #9aa); font-size: 12px; }
 .run-auth .auth-row { max-width: 420px; }
+
+/* ---------- Refonte de la toile (9 déc.) : messages, ajout rapide, raccourcis ---------- */
+.toast.ok { border-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+.toast:not([hidden]) { animation: toast-in .2s cubic-bezier(.2, .8, .2, 1); }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.qadd:not([hidden]) { animation: qadd-in .14s ease-out; box-shadow: 0 14px 34px rgba(0, 0, 0, .5); }
+@keyframes qadd-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+.qadd-q { position: sticky; top: -6px; z-index: 1; background: var(--panel); margin: 0 0 4px; padding-bottom: 4px; }
+.qadd-q .inp { height: 32px; }
+.qa[hidden] { display: none; }
+.hp-keys { margin-top: 8px; width: 100%; justify-content: center; }
+
+.keys-card { width: min(760px, 100%); }
+.keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.kg { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.kg-t { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); margin-bottom: 2px; }
+.kr { display: flex; flex-direction: column; gap: 3px; }
+.kk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.kk > span { display: inline-flex; align-items: center; gap: 3px; }
+.kk i { font-style: normal; color: var(--faint); font-size: 11px; }
+.kw { font-size: 12.5px; color: var(--dim); line-height: 1.4; }
+kbd { display: inline-block; min-width: 22px; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--line-2); border-bottom-width: 2px;
+  background: var(--surface-2); color: var(--fg); font: 600 11.5px ui-monospace, Consolas, monospace; text-align: center; }
+@media (max-width: 760px) { .keys { grid-template-columns: 1fr; } }

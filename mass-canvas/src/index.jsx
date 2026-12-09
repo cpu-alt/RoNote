@@ -31,6 +31,8 @@ export function mountCanvas(el, handlers, labels, canConnect) {
     toWorld(clientX, clientY) { return rf ? rf.screenToFlowPosition({ x: clientX, y: clientY }, { snapToGrid: false }) : { x: 0, y: 0 }; },
     /** La hauteur affichée de chaque bloc (branche comprise), pour Ranger sans chevauchement. */
     heights() { return new Map((rf?.getNodes() || []).map(n => [n.id, n.measured?.height || 0])); },
-    zoom() { return rf?.getZoom() ?? 1; }
+    zoom() { return rf?.getZoom() ?? 1; },
+    /** Les raccourcis + − 0 : zoomer, dézoomer, revenir à 100 %. */
+    zoomBy(dir) { if (!rf) return; dir ? (dir > 0 ? rf.zoomIn({ duration: 200 }) : rf.zoomOut({ duration: 200 })) : rf.zoomTo(1, { duration: 200 }); }
   };
 }

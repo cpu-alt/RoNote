@@ -29,7 +29,7 @@ import {
   MAX_SIDE, MIN_DELAY, MAX_TRADES, SOURCE_CAP, SKIP_LABEL, NODE_W, PORT_Y, ITEM_GROUPS, POOL_CAP, inGroup,
   PARTNER_KINDS, PARTNER_SORTS, pickPartners, compileSource,
   newBlock, starterFlow, fromTemplate, parseUserList, formatUserList, validateFlow, isRunnable, ensureGraph, tidy,
-  chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock
+  chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock, removeBlocks, copyBlocks, pasteBlocks
 } from '../common/mass.js';
 import { vaultOf, openSecret, massSecret, holdForMass, releaseMass, secretFromPassword } from '../common/totp.js';
 import { pwField } from '../common/pwfield.js';
@@ -38,6 +38,8 @@ import { openSetupBeside } from '../common/autocode-beside.js';
 const S = {
   flows: [], flow: null, sel: null, selLink: null, me: null, meName: '', job: null, mine: null, mineErr: null,
   neuronal: false, help: false, cv: null,
+  // La toile : plusieurs blocs choisis (au-delà d'un, S.sel est vide), le mode Main, la mini-carte, le presse-papiers.
+  picked: new Set(), hand: false, minimap: localStorage.getItem('ronote.mass.minimap') === '1', clip: null, pasteN: 0, mouse: null, live: false,
   auth: { vault: false, held: false, open: false }   // le code 2FA automatique : activé, lié à l'envoi, déverrouillé
 };
 let windowId = null;
@@ -360,12 +362,16 @@ function canvasModel(probs) {
   const live = new Set(activeBlocks(S.flow).map(b => b.id));
   const onChain = new Set(chainOf(S.flow).map(b => b.id));
   const badTo = new Set(probs.filter(p => p.level === 'error' && p.vars?.prev).map(p => p.block));
+  // Un bloc choisi seul met fin à la sélection multiple ; un bloc disparu (Ctrl+Z, retrait) en sort.
+  if (S.sel) S.picked.clear();
+  for (const id of S.picked) if (!blockById(id)) S.picked.delete(id);
+  const multi = S.picked.size > 1;
   const nodes = S.flow.blocks.filter(b => BLOCKS[b.type]).map(b => {
     const def = BLOCKS[b.type], ports = portsOf(b.type);
     const ps = byBlock.get(b.id) || [];
     const e = ps.find(p => p.level === 'error'), w = ps.find(p => p.level === 'warn');
     return {
-      id: b.id, x: b.x, y: b.y, w: NODE_W, portY: PORT_Y, tone: tone(def), sel: b.id === S.sel, err: !!e, warn: !!w, off: !live.has(b.id),
+      id: b.id, x: b.x, y: b.y, w: NODE_W, portY: PORT_Y, tone: tone(def), sel: multi ? S.picked.has(b.id) : b.id === S.sel, err: !!e, warn: !!w, off: !live.has(b.id),
       icon: ic(def.icon), stage: tt(def.label || STAGES[def.stage]), title: tt(def.title),
       summary: b.type === 'account' || !paramsOf(b).length ? summary(b) : '',
       problem: e ? { level: 'error', text: e.text } : w ? { level: 'warn', text: w.text } : null,
@@ -377,9 +383,11 @@ function canvasModel(probs) {
     const a = blockById(l.from), b = blockById(l.to);
     if (!a || !b) return;
     const cls = [isSource(a) ? 'src' : '', BLOCKS[a.type]?.deny ? 'deny' : '', onChain.has(b.id) ? '' : 'off', badTo.has(b.id) && !isSource(a) ? 'bad' : ''].join(' ').trim();
-    edges.push({ id: `l${i}:${l.from}>${l.to}`, i, from: l.from, to: l.to, cls, sel: i === S.selLink });
+    const live = onChain.has(b.id) && !badTo.has(b.id) && !BLOCKS[a.type]?.deny;
+    edges.push({ id: `l${i}:${l.from}>${l.to}`, i, from: l.from, to: l.to, cls, sel: i === S.selLink, live, fast: live && S.live });
   });
-  return { nodes, edges, canUndo: H.past.length > 0, canRedo: H.future.length > 0 };
+  return { nodes, edges, canUndo: H.past.length > 0, canRedo: H.future.length > 0, hand: S.hand, minimap: S.minimap, running: S.live,
+    multi: multi ? { ids: [...S.picked], label: tt('{n} blocs', { n: S.picked.size }) } : null };
 }
 
 function renderCanvas() {
@@ -391,22 +399,45 @@ function renderCanvas() {
 
 /** Les gestes sur la toile React Flow : chacun modifie le scénario ici, puis la toile est redessinée. */
 const canvasHandlers = {
-  select(id) { closeQuick(); if (S.sel === id && S.selLink == null) return; S.sel = id; S.selLink = null; renderCanvas(); renderInspector(); },
-  selectLink(i) { closeQuick(); S.selLink = i; S.sel = null; renderCanvas(); renderInspector(); },
+  select(id) { closeQuick(); if (S.sel === id && S.selLink == null && !S.picked.size) return; S.sel = id; S.selLink = null; renderCanvas(); renderInspector(); },
+  selectLink(i) { closeQuick(); S.selLink = i; S.sel = null; S.picked.clear(); renderCanvas(); renderInspector(); },
+  /** Maj/Ctrl+clic : ajoute le bloc à la sélection, ou l'en retire. */
+  toggle(id) {
+    closeQuick();
+    const ids = new Set(selectedIds());
+    ids.has(id) ? ids.delete(id) : ids.add(id);
+    pickIds([...ids]);
+  },
+  /** La fin d'un rectangle de sélection. */
+  pick(ids) { if (!ids.length) { canvasHandlers.clear(); return; } closeQuick(); pickIds(ids); },
   clear() {
     // Une liaison lâchée dans le vide finit par un clic sur le fond : il ne doit pas refermer le menu qu'elle vient d'ouvrir.
     if (S.quick && Date.now() - S.quick.t < 400) return;
     closeQuick(); if (S.help) toggleHelp(false);
-    if (S.sel || S.selLink != null) { S.sel = null; S.selLink = null; renderCanvas(); renderInspector(); }
+    if (S.sel || S.selLink != null || S.picked.size) { S.sel = null; S.selLink = null; S.picked.clear(); renderCanvas(); renderInspector(); }
   },
-  // Lâché où on l'a lâché, sans aimant (le bloc ne saute pas) ; Ranger aligne tout d'un coup.
-  move(id, x, y) {
-    const b = blockById(id);
-    x = Math.round(x); y = Math.round(y);
-    if (!b || (b.x === x && b.y === y)) return;
-    b.x = x; b.y = y;
+  // Lâché(s) où on les a lâchés, sans aimant (rien ne saute) ; Ranger aligne tout d'un coup.
+  moveMany(list) {
+    let moved = false;
+    for (const { id, x, y } of list) {
+      const b = blockById(id), nx = Math.round(x), ny = Math.round(y);
+      if (b && (b.x !== nx || b.y !== ny)) { b.x = nx; b.y = ny; moved = true; }
+    }
+    if (moved) touch();
+  },
+  duplicate() { duplicateSel(); },
+  /** Aligner : les blocs choisis sur la même ligne (la hauteur du plus haut), dans leur ordre de gauche à droite. */
+  align() {
+    const bs = selectedIds().map(blockById).filter(Boolean);
+    if (bs.length < 2) return;
+    const y = Math.min(...bs.map(b => b.y));
+    bs.forEach(b => { b.y = y; });
     touch();
   },
+  removePicked() { removeSelected(); renderInspector(); },
+  setHand(on) { S.hand = !!on; renderCanvas(); },
+  toggleMap() { S.minimap = !S.minimap; localStorage.setItem('ronote.mass.minimap', S.minimap ? '1' : '0'); renderCanvas(); },
+  keys() { toggleKeys(); },
   connect(a, b) {
     const bad = linkProblem(S.flow, a, b);
     if (bad) { toast(tt(bad.msg, translateVars(bad.vars))); renderCanvas(); return; }
@@ -424,7 +455,7 @@ const canvasHandlers = {
   },
   removeLink(i) { S.selLink = i; removeSelected(); renderInspector(); },
   remove(id) { S.sel = id; S.selLink = null; removeSelected(); },
-  quickAdd({ from, to, clientX, clientY }) { openQuickAdd({ clientX, clientY }, from, to); },
+  quickAdd({ from = null, to = null, clientX, clientY }) { openQuickAdd({ clientX, clientY }, from, to); },
   undo: () => histGo(-1),
   redo: () => histGo(1),
   tidy() { S.flow = tidy(S.flow, S.cv.heights()); touch(); requestAnimationFrame(() => S.cv.fit(300)); }
@@ -434,7 +465,11 @@ function mountFlow() {
   S.cv = mountCanvas($('#flow'), canvasHandlers, {
     remove: tt('Retirer'), input: tt('Entrée'), output: tt('Sortie : tire une liaison'), cut: tt('Couper la liaison'),
     zoomIn: tt('Zoomer'), zoomOut: tt('Dézoomer'), zoom: tt('Zoom'), reset: tt('Zoom à 100 %'), fit: tt('Tout voir'),
-    undo: tt('Annuler (Ctrl+Z)'), redo: tt('Rétablir (Ctrl+Y)'), tidy: tt('Ranger les blocs')
+    undo: tt('Annuler (Ctrl+Z)'), redo: tt('Rétablir (Ctrl+Y)'), tidy: tt('Ranger les blocs (L)'),
+    modeSelect: tt('Sélection (V) : glisse le fond pour choisir plusieurs blocs'), modeHand: tt('Main (H) : glisse le fond pour te déplacer'),
+    minimap: tt('Mini-carte (M)'), keys: tt('Raccourcis clavier (?)'),
+    dupe: tt('Dupliquer (Ctrl+D)'), dupeShort: tt('Dupliquer'), align: tt('Aligner sur une ligne'), alignShort: tt('Aligner'),
+    removeMany: tt('Retirer ces blocs (Suppr)'), removeShort: tt('Retirer')
   }, (a, b) => a !== b && !linkProblem(S.flow, a, b));
 }
 
@@ -483,11 +518,63 @@ function applyFix(kind, arg) {
 }
 
 let toastTimer = null;
-function toast(text) {
+/** Un message court en haut de la toile : rouge (refus) par défaut, bleu pour une action réussie (`ok`). */
+function toast(text, kind = '') {
   const el = $('#toast');
-  el.textContent = text; el.hidden = false;
+  el.textContent = text; el.hidden = false; el.className = `toast ${kind}`;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+}
+
+/* ------------------------- plusieurs blocs à la fois ------------------------- */
+/** Les blocs choisis : la sélection multiple, sinon le bloc ouvert dans l'inspecteur. */
+const selectedIds = () => (S.picked.size > 1 ? [...S.picked] : S.sel ? [S.sel] : []);
+/** Choisit ces blocs : un seul ouvre l'inspecteur, plusieurs montrent la barre flottante. */
+function pickIds(ids) {
+  S.selLink = null;
+  if (ids.length === 1) { S.sel = ids[0]; S.picked.clear(); } else { S.sel = null; S.picked = new Set(ids); }
+  renderCanvas(); renderInspector();
+}
+const titlesOf = (types) => [...new Set(types)].map(t => tt(BLOCKS[t]?.title || t)).join(', ');
+function copySel() {
+  const clip = copyBlocks(S.flow, selectedIds());
+  if (!clip.blocks.length) return false;
+  S.clip = clip; S.pasteN = 0;
+  return true;
+}
+/** Colle (Ctrl+V) ou duplique (Ctrl+D) : les copies, décalées, deviennent la sélection. */
+function pasteClip(clip, d) {
+  const r = pasteBlocks(S.flow, clip, d, d);
+  if (r.skipped.length) toast(tt('Déjà dans le scénario, un seul possible : {names}', { names: titlesOf(r.skipped) }));
+  if (!r.ids.length) return;
+  S.flow = r.flow;
+  // Une source collée seule se relie au Compte, comme posée depuis la colonne.
+  for (const id of r.ids) if (isSource(blockById(id)) && !S.flow.links.some(l => l.from === id)) S.flow = linkLogical(S.flow, blockById(id));
+  touch({ canvas: false });
+  pickIds(r.ids);
+  if (!r.skipped.length) toast(tt(r.ids.length > 1 ? '{n} blocs ajoutés' : '1 bloc ajouté', { n: r.ids.length }), 'ok');
+}
+function duplicateSel() {
+  const clip = copyBlocks(S.flow, selectedIds());
+  if (!clip.blocks.length) { toast(tt('Rien à dupliquer : choisis un bloc (le Compte est unique).')); return; }
+  pasteClip(clip, 40);
+}
+/** Les flèches : la sélection bouge de 10 (Maj : 50). Un seul pas d'annulation tant qu'on appuie. */
+function nudge(dx, dy) {
+  const bs = selectedIds().map(blockById).filter(Boolean);
+  if (!bs.length) return false;
+  bs.forEach(b => { b.x += dx; b.y += dy; });
+  touch({ merge: true });
+  return true;
+}
+/** Tab / Maj+Tab : le bloc suivant ou précédent (les sources, puis la chaîne), centré. */
+function cycleBlock(dir) {
+  const order = [...S.flow.blocks.filter(isSource), ...chainOf(S.flow)];
+  const rest = S.flow.blocks.filter(b => !order.includes(b));
+  const all = [...order, ...rest];
+  if (!all.length) return;
+  const at = all.findIndex(b => b.id === S.sel);
+  focusBlock(all[(at + dir + all.length) % all.length].id);
 }
 
 /** Centre la toile sur un bloc et le choisit. */
@@ -614,9 +701,11 @@ function openQuickAdd(ev, from, to) {
   const at = toWorld(ev);
   const has = new Set(S.flow.blocks.map(b => b.type));
   const ref = blockById(from || to);
+  // Sans liaison (double-clic sur le fond, touche A) : tous les blocs qu'on peut encore poser.
   const fits = Object.entries(BLOCKS).filter(([type, d]) => {
     if (type === 'account' || d.soon || (d.single && has.has(type))) return false;
     const p = portsOf(type);
+    if (!ref) return true;
     return from ? p.in && d.stage >= BLOCKS[ref.type].stage : p.out && d.stage <= BLOCKS[ref.type].stage;
   });
   if (!fits.length) return;
@@ -624,10 +713,14 @@ function openQuickAdd(ev, from, to) {
   const r = $('#canvas').getBoundingClientRect();
   el.style.left = `${Math.min(ev.clientX - r.left, r.width - 250)}px`;
   el.style.top = `${Math.min(ev.clientY - r.top, r.height - 320)}px`;
-  el.innerHTML = `<div class="qadd-h">${esc(tt(from ? 'Ajouter après' : 'Ajouter avant'))}</div>${fits.map(([type, d]) =>
-    `<button class="qa s${d.stage}" data-qa="${type}"><span class="ico">${ic(d.icon)}</span>${esc(tt(d.title))}</button>`).join('')}`;
+  el.innerHTML = `<div class="qadd-h">${esc(tt(from ? 'Ajouter après' : to ? 'Ajouter avant' : 'Ajouter ici'))}</div>
+    <div class="add-box qadd-q">${ic('search')}<input class="inp" id="qadd-q" autocomplete="off" spellcheck="false" placeholder="${esc(tt('Chercher un bloc'))}"></div>
+    <div class="qadd-list">${fits.map(([type, d]) =>
+    `<button class="qa ${tone(d)}" data-qa="${type}" data-q="${esc((tt(d.title) + ' ' + d.title).toLowerCase())}"><span class="ico">${ic(d.icon)}</span>${esc(tt(d.title))}</button>`).join('')}</div>`;
   el.hidden = false;
-  S.quick = { at: from ? { x: at.x, y: at.y - PORT_Y } : { x: at.x - NODE_W, y: at.y - PORT_Y }, from, to, t: Date.now() };
+  el.querySelector('#qadd-q').focus({ preventScroll: true });
+  S.quick = { at: from ? { x: at.x, y: at.y - PORT_Y } : to ? { x: at.x - NODE_W, y: at.y - PORT_Y } : { x: at.x - NODE_W / 2, y: at.y - PORT_Y },
+    from, to, free: !ref, t: Date.now() };
 }
 const closeQuick = () => { $('#qadd').hidden = true; S.quick = null; };
 
@@ -635,6 +728,14 @@ function removeSelected() {
   if (S.selLink != null) {
     const l = S.flow.links[S.selLink];
     if (l) { S.flow = disconnect(S.flow, l.from, l.to); S.selLink = null; touch(); }
+    return;
+  }
+  if (S.picked.size > 1) {
+    const ids = [...S.picked].filter(id => blockById(id) && blockById(id).type !== 'account');
+    if (!ids.length) return;
+    S.flow = removeBlocks(S.flow, ids); S.picked.clear();
+    toast(tt(ids.length > 1 ? '{n} blocs retirés (Ctrl+Z pour revenir)' : '1 bloc retiré (Ctrl+Z pour revenir)', { n: ids.length }), 'ok');
+    touch();
     return;
   }
   const b = block();
@@ -1155,7 +1256,84 @@ function helpHtml() {
   return `<b class="hp-t">${esc(tt('Comment ça marche'))}</b>
     <div class="howto">${steps.map(([i, s]) => `<div>${ic(i)}<span>${esc(tt(s))}</span></div>`).join('')}</div>
     <p class="muted">${esc(tt('Les trades partent depuis ta session Roblox, un par un, au rythme choisi. Rien ne part sans le bouton « Lancer ».'))}</p>
-    <p class="muted">${esc(tt('Seuls les blocs reliés à la chaîne du Compte comptent. Molette : zoom ; glisser le fond : se déplacer ; Suppr : retirer la sélection.'))}</p>`;
+    <p class="muted">${esc(tt('Seuls les blocs reliés à la chaîne du Compte comptent. Molette : zoom ; glisser le fond : choisir plusieurs blocs ; Espace + glisser : se déplacer ; double-clic sur le fond : ajouter un bloc.'))}</p>
+    <button class="btn ghost hp-keys" data-keys>${ic('help')}<span>${esc(tt('Tous les raccourcis clavier (?)'))}</span></button>`;
+}
+
+/* --------------------------------- clavier --------------------------------- */
+/** Les raccourcis, par groupe : [touches, ce qu'elles font]. La fenêtre « ? » les montre tous. */
+const KEYS = [
+  ['Choisir', [
+    ['Clic', 'Ouvrir un bloc'], ['Maj + Clic', 'Ajouter ou retirer un bloc de la sélection'],
+    ['Glisser le fond', 'Choisir plusieurs blocs d’un coup (mode Sélection)'], ['Ctrl + A', 'Tout choisir'],
+    ['Tab', 'Bloc suivant (Maj : précédent)'], ['Échap', 'Tout désélectionner, fermer']]],
+  ['Modifier', [
+    ['A', 'Ajouter un bloc sous la souris (ou double-clic sur le fond)'], ['Suppr', 'Retirer la sélection'],
+    ['Ctrl + D', 'Dupliquer'], ['Ctrl + C · Ctrl + V', 'Copier · coller (aussi dans un autre scénario)'], ['Ctrl + X', 'Couper'],
+    ['← ↑ → ↓', 'Déplacer la sélection (Maj : plus loin)'], ['Ctrl + Z · Ctrl + Y', 'Annuler · rétablir'], ['L', 'Ranger les blocs']]],
+  ['Voir', [
+    ['Espace + Glisser', 'Se déplacer (ou clic droit, clic du milieu)'], ['V · H', 'Mode Sélection · mode Main'],
+    ['Molette · + · −', 'Zoomer, dézoomer'], ['0', 'Zoom à 100 %'], ['F', 'Tout voir'], ['M', 'Mini-carte'],
+    ['/', 'Chercher un bloc dans la colonne'], ['P', 'Aperçu de l’envoi'], ['?', 'Cette fenêtre']]]
+];
+function toggleKeys(force) {
+  const el = $('#keys-sheet');
+  const show = force ?? el.hidden;
+  if (show) {
+    $('#keys-body').innerHTML = KEYS.map(([g, rows]) => `<div class="kg"><b class="kg-t">${esc(tt(g))}</b>${rows.map(([k, what]) =>
+      `<div class="kr"><span class="kk">${k.split(' · ').map(x => `<span>${x.split(' + ').map(c => `<kbd>${esc(tt(c))}</kbd>`).join('<i>+</i>')}</span>`).join('<i>·</i>')}</span><span class="kw">${esc(tt(what))}</span></div>`).join('')}</div>`).join('');
+  }
+  el.hidden = !show;
+}
+
+function onKey(ev) {
+  const typing = ev.target.closest?.('input, textarea, select, [contenteditable]');
+  const modal = !$('#preview-sheet').hidden || !$('#keys-sheet').hidden;
+  const k = ev.key.toLowerCase();
+  if (ev.key === 'Escape') {
+    const open = !$('#preview-sheet').hidden || !$('#keys-sheet').hidden || S.quick || S.help;
+    $('#preview-sheet').hidden = true; toggleKeys(false); closeQuick(); toggleHelp(false);
+    if (!open && !typing) canvasHandlers.clear();
+    return;
+  }
+  if (typing || ev.altKey || !S.flow) return;
+  if (ev.ctrlKey || ev.metaKey) {
+    if (k === 'z' || k === 'y') { ev.preventDefault(); histGo(k === 'y' || ev.shiftKey ? 1 : -1); return; }
+    if (modal) return;
+    if (k === 'a') { ev.preventDefault(); closeQuick(); pickIds(S.flow.blocks.map(b => b.id)); return; }
+    if (k === 'c' || k === 'x') {
+      if (!copySel()) return;
+      ev.preventDefault();
+      const n = S.clip.blocks.length;
+      if (k === 'x') { removeSelected(); renderInspector(); }
+      toast(tt(n > 1 ? '{n} blocs copiés : Ctrl+V pour coller' : '1 bloc copié : Ctrl+V pour coller', { n }), 'ok');
+      return;
+    }
+    if (k === 'v' && S.clip) { ev.preventDefault(); pasteClip(S.clip, 40 * ++S.pasteN); return; }
+    if (k === 'd') { ev.preventDefault(); duplicateSel(); }
+    return;
+  }
+  if (modal) return;
+  // Dans le sélecteur ou l'inspecteur, Suppr après un clic sur une vignette ne doit pas retirer tout le bloc.
+  const inPanel = ev.target.closest('#picker, #inspector');
+  if (ev.key === 'Delete' || ev.key === 'Backspace') { if (!inPanel) { ev.preventDefault(); removeSelected(); renderInspector(); } return; }
+  const arrows = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
+  if (arrows[k] && !inPanel) { const [x, y] = arrows[k], d = ev.shiftKey ? 50 : 10; if (nudge(x * d, y * d)) ev.preventDefault(); return; }
+  if (k === 'tab' && !inPanel && !ev.target.closest('.side, .bar')) { ev.preventDefault(); cycleBlock(ev.shiftKey ? -1 : 1); return; }
+  if (ev.key === '?' || (ev.key === '/' && ev.shiftKey)) { ev.preventDefault(); toggleKeys(); return; }
+  if (inPanel && ev.target.matches('button, a')) return;   // Espace / lettres sur un bouton du panneau : le navigateur s'en charge
+  const act = {
+    f: () => S.cv?.fit(300), 0: () => S.cv?.zoomBy(0), '+': () => S.cv?.zoomBy(1), '=': () => S.cv?.zoomBy(1), '-': () => S.cv?.zoomBy(-1),
+    l: () => canvasHandlers.tidy(), m: () => canvasHandlers.toggleMap(), v: () => canvasHandlers.setHand(false), h: () => canvasHandlers.setHand(true),
+    p: () => { if (!$('#preview').disabled) $('#preview').click(); },
+    '/': () => { showTab('pal'); $('#pal-q')?.focus(); },
+    a: () => {
+      const r = $('#canvas').getBoundingClientRect(), m = S.mouse;
+      const inside = m && m.clientX > r.left && m.clientX < r.right && m.clientY > r.top && m.clientY < r.bottom;
+      openQuickAdd(inside ? m : { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }, null, null);
+    }
+  }[k] || null;
+  if (act && !ev.repeat) { ev.preventDefault(); act(); }
 }
 
 /** L'aide : une bulle au-dessus du « ? », fermée par défaut ; un clic ailleurs la referme. */
@@ -1250,6 +1428,8 @@ function renderButtons() {
   $('#start').disabled = !isRunnable(S.flow) || running || !S.me;
   $('#preview').disabled = !isRunnable(S.flow) || !S.me;
   $('#start').title = running ? tt('Un envoi tourne déjà') : !S.me ? tt('Pas connecté à Roblox') : isRunnable(S.flow) ? '' : tt('Règle d’abord ce qui est signalé');
+  // Un envoi qui tourne accélère les points des liaisons.
+  if ((S.job?.status === 'running') !== S.live) { S.live = !S.live; if (S.cv && S.flow) renderCanvas(); }
 }
 
 function renderAll() { renderSide(); renderCanvas(); renderInspector(); renderRun(); renderButtons(); }
@@ -1377,25 +1557,25 @@ function bind() {
     const go = ev.target.closest('[data-goto]');
     if (go) { focusBlock(go.dataset.goto); return; }
     const qa = ev.target.closest('[data-qa]');
-    if (qa && S.quick) { const q = S.quick; closeQuick(); addAt(qa.dataset.qa, q.at, q.from, q.to); }
+    if (qa && S.quick) { const q = S.quick; closeQuick(); q.free ? dropBlock(qa.dataset.qa, q.at) : addAt(qa.dataset.qa, q.at, q.from, q.to); }
   });
   $('#z-help').addEventListener('click', () => toggleHelp());
 
   for (const id of ['#preview-sheet']) {
     $(id).addEventListener('click', (ev) => { if (ev.target === ev.currentTarget || ev.target.closest('[data-close]')) $(id).hidden = true; });
   }
-  document.addEventListener('keydown', (ev) => {
-    const typing = ev.target.closest?.('input, textarea, select, [contenteditable]');
-    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !typing) {
-      const k = ev.key.toLowerCase();
-      if (k === 'z' || k === 'y') { ev.preventDefault(); histGo(k === 'y' || ev.shiftKey ? 1 : -1); return; }
-    }
-    if (ev.key === 'Escape') { $('#preview-sheet').hidden = true; closeQuick(); toggleHelp(false); return; }
-    // Dans le sélecteur ou l'inspecteur, Suppr après un clic sur une vignette ne doit pas retirer tout le bloc.
-    if ((ev.key === 'Delete' || ev.key === 'Backspace') && !ev.target.closest('input, textarea, select, [contenteditable], #picker, #inspector')) {
-      ev.preventDefault(); removeSelected(); renderInspector();
-    }
+  $('#canvas').addEventListener('pointermove', (ev) => { S.mouse = { clientX: ev.clientX, clientY: ev.clientY }; });
+  // La recherche du menu d'ajout : filtre au fil de la frappe, Entrée prend le premier bloc.
+  $('#qadd').addEventListener('input', (ev) => {
+    const q = ev.target.value.trim().toLowerCase();
+    for (const b of $('#qadd').querySelectorAll('[data-qa]')) b.hidden = !!q && !b.dataset.q.includes(q);
   });
+  $('#qadd').addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') { ev.preventDefault(); [...$('#qadd').querySelectorAll('[data-qa]')].find(b => !b.hidden)?.click(); }
+  });
+  $('#keys-sheet').addEventListener('click', (ev) => { if (ev.target === ev.currentTarget || ev.target.closest('[data-close]')) toggleKeys(false); });
+  document.addEventListener('click', (ev) => { if (ev.target.closest('[data-keys]')) { toggleHelp(false); toggleKeys(true); } });
+  document.addEventListener('keydown', onKey);
 
   const insp = $('#inspector');
   insp.addEventListener('input', (ev) => {

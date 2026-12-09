@@ -1963,3 +1963,19 @@ sont entre 52 et 60). Un nouveau fond dessiné doit passer cette mesure : pas de
   séparée de `autoCodeOpen:` : elle ne sert qu'au Mass send (`askTwoStep` avec `msg.mass`), pas au remplissage
   sur roblox.com, et ne dépend pas de la durée choisie (un envoi dure des heures). Rendue par `finish()` quand
   l'envoi est fini ou arrêté (gardée en pause, pour reprendre), par « Délier », « Verrouiller » ou « Retirer ».
+
+## Mass send : la toile à plusieurs blocs (9 déc.)
+
+- **Qui tient la sélection.** mass.js reste maître : `S.sel` (un bloc, ouvert dans l'inspecteur) ou `S.picked`
+  (plusieurs, au-delà d'un seul ; `S.sel` est alors vide). La toile applique les changements `select` de React Flow
+  localement (le rectangle se voit pendant qu'on le trace) et rend le résultat à la fin (`onSelectionEnd` → `pick`).
+  `mergeNodes` recrée un bloc dont la sélection locale diffère du modèle : c'est toujours le modèle qui gagne.
+- **Déplacer à plusieurs** : `onNodeDragStop` reçoit tous les blocs déplacés → `moveMany` (un seul pas d'annulation).
+  `selectNodesOnDrag` est coupé : glisser un bloc non choisi ne change pas la sélection ni l'inspecteur.
+- **Copier, coller, retirer** vivent dans common/mass.js (`copyBlocks`, `pasteBlocks`, `removeBlocks`, testés dans
+  tools/test-mass.mjs) : nouveaux IDs, liaisons internes gardées, blocs uniques déjà présents sautés, Compte jamais copié
+  ni retiré. Le presse-papiers est en mémoire de la page (il survit au changement de scénario, pas à un rechargement).
+- **Modes** : Sélection (glisser le fond = rectangle ; clic du milieu, clic droit ou Espace pour se déplacer) et Main.
+  Le choix de la mini-carte reste dans `localStorage` de la page.
+- **Le point des liaisons** est un `<animateMotion>` SVG sur le chemin de la liaison, seulement pour celles de la
+  chaîne active ; il disparaît avec `prefers-reduced-motion`.

@@ -28,6 +28,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Mass send : la toile refaite. Glisse le fond pour choisir plusieurs blocs, puis déplace-les, duplique-les, aligne-les ou retire-les ensemble. Copier-coller, double-clic pour ajouter un bloc, mini-carte, et ? pour tous les raccourcis clavier.",
+        "Mass send: the canvas reworked. Drag the background to pick several blocks, then move, duplicate, align or remove them together. Copy and paste, double-click to add a block, a minimap, and ? for every keyboard shortcut."),
       item("Code 2FA automatique en un clic : le cadenas en haut du popup déverrouille la clé avec ton mot de passe RoNote, affiche le code du moment (Copier) et la reverrouille, sans passer par les réglages.",
         "Automatic 2FA code in one click: the lock at the top of the popup unlocks the key with your RoNote password, shows the current code (Copy) and locks it again, without going to the settings."),
       item("Activer le code 2FA à côté de Roblox : la page Sécurité de Roblox s'ouvre dans un onglet et l'assistant de RoNote dans la barre latérale, pour faire les deux en même temps.",

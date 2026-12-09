@@ -240,6 +240,38 @@ export function removeBlock(flow, id) {
   return next;
 }
 
+/** Retire plusieurs blocs d'un coup (le Compte reste) : la chaîne se recoud autour de chacun. */
+export const removeBlocks = (flow, ids) =>
+  [...ids].reduce((f, id) => (byId(f).get(id)?.type === 'account' ? f : removeBlock(f, id)), flow);
+
+/** Copie : les blocs choisis (sans le Compte) et les liaisons entre eux, détachés du scénario. */
+export function copyBlocks(flow, ids) {
+  const keep = new Set([...ids].filter(id => byId(flow).get(id)?.type !== 'account' && byId(flow).has(id)));
+  return {
+    blocks: (flow.blocks || []).filter(b => keep.has(b.id)).map(b => structuredClone(b)),
+    links: linksOf(flow).filter(l => keep.has(l.from) && keep.has(l.to)).map(l => ({ ...l }))
+  };
+}
+
+/**
+ * Colle une copie, décalée de (dx, dy), avec de nouveaux IDs et ses liaisons internes. Un bloc unique
+ * (Items donnés, Rythme…) déjà présent n'est pas dupliqué : il part dans `skipped`.
+ */
+export function pasteBlocks(flow, clip, dx = 40, dy = 40) {
+  const has = new Set((flow.blocks || []).map(b => b.type));
+  const ids = new Map(), skipped = [];
+  const blocks = [];
+  for (const b of clip?.blocks || []) {
+    const def = BLOCKS[b.type];
+    if (!def || b.type === 'account' || (def.single && has.has(b.type))) { skipped.push(b.type); continue; }
+    const nb = { ...structuredClone(b), id: newBlock(b.type).id, x: num(b.x) + dx, y: num(b.y) + dy };
+    ids.set(b.id, nb.id); has.add(b.type); blocks.push(nb);
+  }
+  let next = { ...flow, blocks: [...(flow.blocks || []), ...blocks] };
+  for (const l of clip?.links || []) if (ids.has(l.from) && ids.has(l.to)) next = connect(next, ids.get(l.from), ids.get(l.to));
+  return { flow: next, ids: [...ids.values()], skipped };
+}
+
 /**
  * Range la toile : les sources en colonne à gauche, la chaîne en ligne,
  * les blocs non reliés en dessous. Ne touche pas aux liaisons. `heights`

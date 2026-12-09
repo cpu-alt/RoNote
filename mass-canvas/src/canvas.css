@@ -53,6 +53,7 @@
   font-family: inherit;
 }
 .flow-host .react-flow__pane { cursor: grab; }
+.flow-host .mode-select .react-flow__pane:not(.draggable) { cursor: default; }
 .flow-host .react-flow__pane.dragging { cursor: grabbing; }
 .flow-host .react-flow__node { cursor: default; }
 .flow-host .react-flow__node.dragging { cursor: grabbing; }
@@ -87,7 +88,54 @@
 /* Le × d'une liaison passe au-dessus des poignées de ses bouts. */
 .flow-host .react-flow__edgelabel-renderer { z-index: 1001; }
 
-/* La barre du bas (Zoom Slider + annuler, rétablir, ranger). */
+/* ---------- Vivant : apparition, survol, déplacement, sélection, flux ---------- */
+@keyframes mass-in { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes mass-pop { from { opacity: 0; transform: translateY(4px) scale(.97); } to { opacity: 1; transform: none; } }
+.mass-node { animation: mass-in .3s cubic-bezier(.2, .8, .2, 1) both; }
+/* La carte prend un voile de la couleur de son étape, en haut. */
+.mass-card { background-image: linear-gradient(180deg, color-mix(in srgb, var(--sc) 11%, transparent), transparent 58px);
+  transition: border-color .15s, box-shadow .2s, transform .18s cubic-bezier(.2, .8, .2, 1); }
+.mass-node:hover .mass-card { box-shadow: 0 8px 22px rgba(0, 0, 0, .32), 0 0 0 1px color-mix(in srgb, var(--sc) 28%, transparent); }
+.mass-node:hover .mass-ico { transform: scale(1.06); }
+.mass-ico { transition: transform .18s cubic-bezier(.2, .8, .2, 1); }
+.react-flow__node.selected .mass-card { box-shadow: 0 0 0 3px var(--accent-soft), 0 10px 26px rgba(0, 0, 0, .38); }
+.react-flow__node.dragging .mass-card { transform: scale(1.02); box-shadow: 0 18px 40px rgba(0, 0, 0, .5), 0 0 0 1px var(--accent); }
+.react-flow__node.dragging { z-index: 1000 !important; }
+
+/* Le point qui suit les liaisons actives : vert pendant un envoi. */
+.wire-dot { fill: var(--accent); filter: drop-shadow(0 0 4px var(--accent)); pointer-events: none; }
+.is-running .wire-dot { fill: var(--win); filter: drop-shadow(0 0 5px var(--win)); }
+
+/* Le rectangle de sélection, puis le cadre autour des blocs choisis. */
+.flow-host .react-flow__selection { border-radius: 8px; border: 1px dashed var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.flow-host .react-flow__nodesselection-rect { border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 4%, transparent); cursor: grab; }
+
+/* La barre flottante d'une sélection de plusieurs blocs. */
+.mass-multi { display: flex; align-items: center; gap: 2px; padding: 4px; background: var(--panel); border: 1px solid var(--line-2);
+  border-radius: 12px; box-shadow: 0 12px 30px rgba(0, 0, 0, .45); animation: mass-pop .16s ease-out; color: var(--fg); }
+.mass-multi button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 0; border-radius: 8px;
+  background: none; color: var(--fg); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.mass-multi button:hover { background: var(--surface-3); }
+.mass-multi button.danger:hover { background: color-mix(in srgb, var(--loss) 18%, transparent); color: var(--loss); }
+.mass-multi svg { width: 15px; height: 15px; }
+.mass-multi-n { padding: 0 8px 0 10px; font-size: 12px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.mass-multi-sep, .flow-host .mass-sep { width: 1px; height: 18px; margin: 0 2px; background: var(--line-2); flex: none; align-self: center; }
+
+/* La mini-carte (M). */
+.flow-host .mass-map { --xy-minimap-background-color: var(--panel); --xy-minimap-mask-background-color: color-mix(in srgb, var(--bg) 72%, transparent);
+  --xy-minimap-mask-stroke-color: var(--accent); --xy-minimap-mask-stroke-width: 1.5;
+  border: 1px solid var(--line-2); border-radius: 10px; overflow: hidden; box-shadow: 0 8px 22px rgba(0, 0, 0, .35); animation: mass-pop .18s ease-out; }
+.flow-host .mass-map .react-flow__minimap-node { fill: var(--sc, var(--surface-3)); stroke: none; opacity: .85; }
+.flow-host .mass-map .react-flow__minimap-node.sx { fill: var(--loss); }
+.flow-host .mass-map .react-flow__minimap-node.sel { opacity: 1; stroke: var(--fg); stroke-width: 6; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mass-node, .mass-multi, .flow-host .mass-map { animation: none; }
+  .wire-dot { display: none; }
+}
+
+/* La barre du bas (Zoom Slider + modes, annuler, rétablir, ranger, mini-carte, raccourcis). */
 .flow-host .mass-tools { background: var(--panel); border: 1px solid var(--line-2); border-radius: 9px; padding: 3px; align-items: center; color: var(--fg); }
 .flow-host .mass-tools button { color: var(--dim); height: 30px; }
 .flow-host .mass-tools button[data-slot="button"]:not([class*="w-["]) { width: 30px; }
