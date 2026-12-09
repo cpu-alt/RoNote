@@ -22773,7 +22773,7 @@ function createLucideIcon(iconDataOrName, iconNode = [], aliases = []) {
 	return Component;
 }
 // node_modules/lucide-react/dist/esm/icons/align-center-horizontal.mjs
-var __iconData$13 = {
+var __iconData$14 = {
 	name: "align-center-horizontal",
 	size: 24,
 	node: [
@@ -22799,10 +22799,10 @@ var __iconData$13 = {
 		}]
 	]
 };
-__iconData$13.node;
-var AlignCenterHorizontal = createLucideIcon(__iconData$13);
+__iconData$14.node;
+var AlignCenterHorizontal = createLucideIcon(__iconData$14);
 // node_modules/lucide-react/dist/esm/icons/copy-plus.mjs
-var __iconData$12 = {
+var __iconData$13 = {
 	name: "copy-plus",
 	size: 24,
 	node: [
@@ -22835,10 +22835,10 @@ var __iconData$12 = {
 		}]
 	]
 };
-__iconData$12.node;
-var CopyPlus = createLucideIcon(__iconData$12);
+__iconData$13.node;
+var CopyPlus = createLucideIcon(__iconData$13);
 // node_modules/lucide-react/dist/esm/icons/hand.mjs
-var __iconData$11 = {
+var __iconData$12 = {
 	name: "hand",
 	size: 24,
 	node: [
@@ -22860,10 +22860,10 @@ var __iconData$11 = {
 		}]
 	]
 };
-__iconData$11.node;
-var Hand = createLucideIcon(__iconData$11);
+__iconData$12.node;
+var Hand = createLucideIcon(__iconData$12);
 // node_modules/lucide-react/dist/esm/icons/keyboard.mjs
-var __iconData$10 = {
+var __iconData$11 = {
 	name: "keyboard",
 	size: 24,
 	node: [
@@ -22909,10 +22909,10 @@ var __iconData$10 = {
 		}]
 	]
 };
-__iconData$10.node;
-var Keyboard = createLucideIcon(__iconData$10);
+__iconData$11.node;
+var Keyboard = createLucideIcon(__iconData$11);
 // node_modules/lucide-react/dist/esm/icons/layout-list.mjs
-var __iconData$9 = {
+var __iconData$10 = {
 	name: "layout-list",
 	size: 24,
 	node: [
@@ -22950,10 +22950,10 @@ var __iconData$9 = {
 		}]
 	]
 };
-__iconData$9.node;
-var LayoutList = createLucideIcon(__iconData$9);
+__iconData$10.node;
+var LayoutList = createLucideIcon(__iconData$10);
 // node_modules/lucide-react/dist/esm/icons/map.mjs
-var __iconData$8 = {
+var __iconData$9 = {
 	name: "map",
 	size: 24,
 	node: [
@@ -22971,10 +22971,10 @@ var __iconData$8 = {
 		}]
 	]
 };
-__iconData$8.node;
-var Map$1 = createLucideIcon(__iconData$8);
+__iconData$9.node;
+var Map$1 = createLucideIcon(__iconData$9);
 // node_modules/lucide-react/dist/esm/icons/maximize.mjs
-var __iconData$7 = {
+var __iconData$8 = {
 	name: "maximize",
 	size: 24,
 	node: [
@@ -22996,10 +22996,10 @@ var __iconData$7 = {
 		}]
 	]
 };
-__iconData$7.node;
-var Maximize = createLucideIcon(__iconData$7);
+__iconData$8.node;
+var Maximize = createLucideIcon(__iconData$8);
 // node_modules/lucide-react/dist/esm/icons/minus.mjs
-var __iconData$6 = {
+var __iconData$7 = {
 	name: "minus",
 	size: 24,
 	node: [["path", {
@@ -23007,10 +23007,10 @@ var __iconData$6 = {
 		key: "1ays0h"
 	}]]
 };
-__iconData$6.node;
-var Minus = createLucideIcon(__iconData$6);
+__iconData$7.node;
+var Minus = createLucideIcon(__iconData$7);
 // node_modules/lucide-react/dist/esm/icons/mouse-pointer-2.mjs
-var __iconData$5 = {
+var __iconData$6 = {
 	name: "mouse-pointer-2",
 	size: 24,
 	node: [["path", {
@@ -23018,10 +23018,10 @@ var __iconData$5 = {
 		key: "ptkub"
 	}]]
 };
-__iconData$5.node;
-var MousePointer2 = createLucideIcon(__iconData$5);
+__iconData$6.node;
+var MousePointer2 = createLucideIcon(__iconData$6);
 // node_modules/lucide-react/dist/esm/icons/plus.mjs
-var __iconData$4 = {
+var __iconData$5 = {
 	name: "plus",
 	size: 24,
 	node: [["path", {
@@ -23032,10 +23032,10 @@ var __iconData$4 = {
 		key: "s699le"
 	}]]
 };
-__iconData$4.node;
-var Plus = createLucideIcon(__iconData$4);
+__iconData$5.node;
+var Plus = createLucideIcon(__iconData$5);
 // node_modules/lucide-react/dist/esm/icons/redo-2.mjs
-var __iconData$3 = {
+var __iconData$4 = {
 	name: "redo-2",
 	size: 24,
 	node: [["path", {
@@ -23046,8 +23046,53 @@ var __iconData$3 = {
 		key: "130331"
 	}]]
 };
+__iconData$4.node;
+var Redo2 = createLucideIcon(__iconData$4);
+// node_modules/lucide-react/dist/esm/icons/sliders-horizontal.mjs
+var __iconData$3 = {
+	name: "sliders-horizontal",
+	size: 24,
+	node: [
+		["path", {
+			d: "M10 5H3",
+			key: "1qgfaw"
+		}],
+		["path", {
+			d: "M12 19H3",
+			key: "yhmn1j"
+		}],
+		["path", {
+			d: "M14 3v4",
+			key: "1sua03"
+		}],
+		["path", {
+			d: "M16 17v4",
+			key: "1q0r14"
+		}],
+		["path", {
+			d: "M21 12h-9",
+			key: "1o4lsq"
+		}],
+		["path", {
+			d: "M21 19h-5",
+			key: "1rlt1p"
+		}],
+		["path", {
+			d: "M21 5h-7",
+			key: "1oszz2"
+		}],
+		["path", {
+			d: "M8 10v4",
+			key: "tgpxqk"
+		}],
+		["path", {
+			d: "M8 12H3",
+			key: "a7s4jb"
+		}]
+	]
+};
 __iconData$3.node;
-var Redo2 = createLucideIcon(__iconData$3);
+var SlidersHorizontal = createLucideIcon(__iconData$3);
 // node_modules/lucide-react/dist/esm/icons/trash.mjs
 var __iconData$2 = {
 	name: "trash",
@@ -29033,7 +29078,7 @@ function MassCanvas({ model, onReady }) {
 	const onSelectionEnd = (0, import_react.useCallback)(() => {
 		requestAnimationFrame(() => bridge.h.pick(rf.getNodes().filter((n) => n.selected).map((n) => n.id)));
 	}, [rf]);
-	const L = bridge.labels, hand = !!model.hand, multi = model.multi;
+	const L = bridge.labels, hand = !!model.hand, multi = model.multi, single = model.single;
 	const dropped = (n, ns) => {
 		if (dragging.current) dragEnd.current = Date.now();
 		dragging.current = false;
@@ -29079,6 +29124,7 @@ function MassCanvas({ model, onReady }) {
 			dragging.current = true;
 		},
 		onSelectionDragStop: (_, ns) => dropped(null, ns),
+		onNodeDoubleClick: (_, n) => bridge.h.open(n.id),
 		onEdgeClick: (_, e) => bridge.h.selectLink(e.data.i),
 		onPaneClick: () => bridge.h.clear(),
 		onPaneContextMenu: (ev) => ev.preventDefault(),
@@ -29177,6 +29223,27 @@ function MassCanvas({ model, onReady }) {
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash, {}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: L.removeShort })]
 					})
 				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(jo, {
+				nodeId: single?.id || "",
+				isVisible: !!single,
+				position: Position.Top,
+				offset: 12,
+				className: "mass-multi",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+					type: "button",
+					className: "go",
+					title: L.settingsTip,
+					onClick: () => bridge.h.open(single.id),
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidersHorizontal, {}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: L.settings })]
+				}), single?.removable && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					className: "danger",
+					title: L.removeOne,
+					"aria-label": L.removeOne,
+					onClick: () => bridge.h.removePicked(),
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash, {})
+				})]
 			}),
 			model.minimap && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Co, {
 				position: "bottom-right",

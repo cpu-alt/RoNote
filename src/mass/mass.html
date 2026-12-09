@@ -41,7 +41,7 @@
       <input id="flow-name" class="flow-name" maxlength="60" spellcheck="false" aria-label="Nom du scénario">
       <span class="grow"></span>
       <span class="saved" id="saved"></span>
-      <button class="btn ghost" id="z-help" title="Comment ça marche"><i data-ic="help"></i><span>Aide</span></button>
+      <button class="btn ghost" id="z-help" title="Le guide : c’est quoi, comment ça marche, les blocs"><i data-ic="help"></i><span>Guide</span></button>
       <button class="btn ghost" id="preview"><i data-ic="eye"></i><span>Aperçu</span></button>
       <button class="btn primary" id="start"><i data-ic="play"></i><span>Lancer</span></button>
     </header>
@@ -53,7 +53,6 @@
         <!-- La toile elle-même : React Flow (mass-canvas/, construit en flow/canvas.js). -->
         <div class="flow-host" id="flow"></div>
         <div class="cv-probs" id="probs"></div>
-        <div class="help-pop" id="help-pop" hidden></div>
         <div class="toast" id="toast" hidden></div>
         <div class="qadd" id="qadd" hidden></div>
       </div>
@@ -70,10 +69,16 @@
   </div>
 </div>
 
-<div class="sheet" id="keys-sheet" hidden>
-  <div class="sheet-card keys-card" role="dialog" aria-modal="true" aria-labelledby="keys-title">
-    <div class="sheet-h"><b id="keys-title">Raccourcis clavier</b><button class="mini" data-close title="Fermer"><i data-ic="x"></i></button></div>
-    <div id="keys-body" class="keys"></div>
+<!-- Le guide : c'est quoi, premier envoi, comment ça marche, les blocs, le lexique, les raccourcis (guide.js). -->
+<div class="sheet" id="guide-sheet" hidden>
+  <div class="sheet-card guide-card" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+    <div class="sheet-h"><b id="guide-title">Guide du Mass send</b>
+      <div class="add-box guide-q"><i data-ic="search"></i><input class="inp" id="guide-q" type="search" placeholder="Chercher un bloc, un mot…" autocomplete="off" spellcheck="false"></div>
+      <button class="mini" data-close title="Fermer"><i data-ic="x"></i></button></div>
+    <div class="guide">
+      <nav class="guide-nav" id="guide-nav"></nav>
+      <div class="guide-body" id="guide-body"></div>
+    </div>
   </div>
 </div>
 

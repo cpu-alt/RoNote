@@ -34,10 +34,12 @@ import {
 import { vaultOf, openSecret, massSecret, holdForMass, releaseMass, secretFromPassword } from '../common/totp.js';
 import { pwField } from '../common/pwfield.js';
 import { openSetupBeside } from '../common/autocode-beside.js';
+import { GUIDE_SECTIONS, INTRO, START, HOW, BLOCK_DOC, WORDS } from './guide.js';
 
 const S = {
   flows: [], flow: null, sel: null, selLink: null, me: null, meName: '', job: null, mine: null, mineErr: null,
-  neuronal: false, help: false, cv: null,
+  // open : la fiche du bloc choisi est ouverte (un clic choisit, un double-clic ou Entrée ouvre). more : « Réglages avancés » dépliés, par type.
+  neuronal: false, open: false, more: new Set(), guide: null, cv: null,
   // La toile : plusieurs blocs choisis (au-delà d'un, S.sel est vide), le mode Main, la mini-carte, le presse-papiers.
   picked: new Set(), hand: false, minimap: localStorage.getItem('ronote.mass.minimap') === '1', clip: null, pasteN: 0, mouse: null,
   auth: { vault: false, held: false, open: false }   // le code 2FA automatique : activé, lié à l'envoi, déverrouillé
@@ -386,7 +388,8 @@ function canvasModel(probs) {
     edges.push({ id: `l${i}:${l.from}>${l.to}`, i, from: l.from, to: l.to, cls, sel: i === S.selLink });
   });
   return { nodes, edges, canUndo: H.past.length > 0, canRedo: H.future.length > 0, hand: S.hand, minimap: S.minimap,
-    multi: multi ? { ids: [...S.picked], label: tt('{n} blocs', { n: S.picked.size }) } : null };
+    multi: multi ? { ids: [...S.picked], label: tt('{n} blocs', { n: S.picked.size }) } : null,
+    single: !multi && S.sel && !S.open && blockById(S.sel) ? { id: S.sel, removable: blockById(S.sel).type !== 'account' } : null };
 }
 
 function renderCanvas() {
@@ -398,7 +401,9 @@ function renderCanvas() {
 
 /** Les gestes sur la toile React Flow : chacun modifie le scénario ici, puis la toile est redessinée. */
 const canvasHandlers = {
-  select(id) { closeQuick(); if (S.sel === id && S.selLink == null && !S.picked.size) return; S.sel = id; S.selLink = null; renderCanvas(); renderInspector(); },
+  select(id) { closeQuick(); if (S.sel === id && S.selLink == null && !S.picked.size) return; S.sel = id; S.selLink = null; S.open = false; renderCanvas(); renderInspector(); },
+  /** Double-clic, Entrée, bouton « Régler » : la fiche du bloc. */
+  open(id) { closeQuick(); S.sel = id; S.selLink = null; S.picked.clear(); S.open = true; renderCanvas(); renderInspector(); },
   selectLink(i) { closeQuick(); S.selLink = i; S.sel = null; S.picked.clear(); renderCanvas(); renderInspector(); },
   /** Maj/Ctrl+clic : ajoute le bloc à la sélection, ou l'en retire. */
   toggle(id) {
@@ -412,8 +417,8 @@ const canvasHandlers = {
   clear() {
     // Une liaison lâchée dans le vide finit par un clic sur le fond : il ne doit pas refermer le menu qu'elle vient d'ouvrir.
     if (S.quick && Date.now() - S.quick.t < 400) return;
-    closeQuick(); if (S.help) toggleHelp(false);
-    if (S.sel || S.selLink != null || S.picked.size) { S.sel = null; S.selLink = null; S.picked.clear(); renderCanvas(); renderInspector(); }
+    closeQuick();
+    if (S.sel || S.selLink != null || S.picked.size) { S.sel = null; S.selLink = null; S.open = false; S.picked.clear(); renderCanvas(); renderInspector(); }
   },
   // Lâché(s) où on les a lâchés, sans aimant (rien ne saute) ; Ranger aligne tout d'un coup.
   moveMany(list) {
@@ -436,7 +441,7 @@ const canvasHandlers = {
   removePicked() { removeSelected(); renderInspector(); },
   setHand(on) { S.hand = !!on; renderCanvas(); },
   toggleMap() { S.minimap = !S.minimap; localStorage.setItem('ronote.mass.minimap', S.minimap ? '1' : '0'); renderCanvas(); },
-  keys() { toggleKeys(); },
+  keys() { openGuide('keys'); },
   connect(a, b) {
     const bad = linkProblem(S.flow, a, b);
     if (bad) { toast(tt(bad.msg, translateVars(bad.vars))); renderCanvas(); return; }
@@ -468,7 +473,8 @@ function mountFlow() {
     modeSelect: tt('Sélection (V) : glisse le fond pour choisir plusieurs blocs'), modeHand: tt('Main (H) : glisse le fond pour te déplacer'),
     minimap: tt('Mini-carte (M)'), keys: tt('Raccourcis clavier (?)'),
     dupe: tt('Dupliquer (Ctrl+D)'), dupeShort: tt('Dupliquer'), align: tt('Aligner sur une ligne'), alignShort: tt('Aligner'),
-    removeMany: tt('Retirer ces blocs (Suppr)'), removeShort: tt('Retirer')
+    removeMany: tt('Retirer ces blocs (Suppr)'), removeShort: tt('Retirer'),
+    settings: tt('Régler'), settingsTip: tt('Ouvrir les réglages (double-clic ou Entrée)'), removeOne: tt('Retirer ce bloc (Suppr)')
   }, (a, b) => a !== b && !linkProblem(S.flow, a, b));
 }
 
@@ -512,7 +518,7 @@ function applyFix(kind, arg) {
   if (!b) return;
   const g = linkLogical(S.flow, b);
   if (g === S.flow) { toast(tt('Pas de place logique pour ce bloc : relie-le à la main.')); focusBlock(arg); return; }
-  S.flow = g; S.sel = b.id; S.selLink = null;
+  S.flow = g; S.sel = b.id; S.selLink = null; S.open = true;
   touch(); renderInspector();
 }
 
@@ -531,6 +537,7 @@ const selectedIds = () => (S.picked.size > 1 ? [...S.picked] : S.sel ? [S.sel] :
 /** Choisit ces blocs : un seul ouvre l'inspecteur, plusieurs montrent la barre flottante. */
 function pickIds(ids) {
   S.selLink = null;
+  S.open = false;
   if (ids.length === 1) { S.sel = ids[0]; S.picked.clear(); } else { S.sel = null; S.picked = new Set(ids); }
   renderCanvas(); renderInspector();
 }
@@ -573,14 +580,14 @@ function cycleBlock(dir) {
   const all = [...order, ...rest];
   if (!all.length) return;
   const at = all.findIndex(b => b.id === S.sel);
-  focusBlock(all[(at + dir + all.length) % all.length].id);
+  focusBlock(all[(at + dir + all.length) % all.length].id, false);
 }
 
-/** Centre la toile sur un bloc et le choisit. */
-function focusBlock(id) {
+/** Centre la toile sur un bloc et le choisit ; `open` : sa fiche s'ouvre aussi. */
+function focusBlock(id, open = true) {
   const b = blockById(id);
   if (!b) return;
-  S.sel = id; S.selLink = null;
+  S.sel = id; S.selLink = null; S.open = open;
   S.cv?.focus(b.x + NODE_W / 2, b.y + 50);
   renderCanvas(); renderInspector();
 }
@@ -624,7 +631,7 @@ function dropBlock(type, at) {
   const nb = newBlock(type, pos);
   const f = { ...S.flow, blocks: [...S.flow.blocks, nb] };
   const g = linkLogical(f, nb);
-  S.flow = g; S.sel = nb.id; S.selLink = null;
+  S.flow = g; S.sel = nb.id; S.selLink = null; S.open = true;
   if (g !== f) {
     const to = g.links.find(l => l.from === nb.id)?.to, from = g.links.find(l => l.to === nb.id)?.from;
     const other = blockById(BLOCKS[type].target ? to : from);
@@ -644,7 +651,7 @@ function swapInChain(type) {
   const nb = newBlock(type, { x: old.x, y: old.y });
   const links = S.flow.links.map(l => ({ from: l.from === old.id ? nb.id : l.from, to: l.to === old.id ? nb.id : l.to }));
   S.flow = { ...S.flow, blocks: [...S.flow.blocks.filter(b => b.id !== old.id), nb], links };
-  S.sel = nb.id; S.selLink = null;
+  S.sel = nb.id; S.selLink = null; S.open = true;
   toast(tt('« {a} » remplace « {b} » (Ctrl+Z pour revenir)', { a: tt(BLOCKS[type].title), b: tt(BLOCKS[old.type].title) }));
   touch(); renderInspector();
   return true;
@@ -674,7 +681,7 @@ function insertSmart(type) {
       if (next && !linkProblem(f, nb.id, next)) f = connect(f, nb.id, next);
     }
   }
-  S.flow = f; S.sel = nb.id; S.selLink = null;
+  S.flow = f; S.sel = nb.id; S.selLink = null; S.open = true;
   touch(); renderInspector();
 }
 
@@ -691,7 +698,7 @@ function addAt(type, at, linkFrom = null, linkTo = null) {
   if (linkTo) f = connect(f, nb.id, linkTo);
   if (oldNext && !linkProblem(f, nb.id, oldNext)) f = connect(f, nb.id, oldNext);
   if (oldPrev && portsOf(type).in && !linkProblem(f, oldPrev, nb.id)) f = connect(f, oldPrev, nb.id);
-  S.flow = f; S.sel = nb.id; S.selLink = null;
+  S.flow = f; S.sel = nb.id; S.selLink = null; S.open = true;
   touch(); renderInspector();
 }
 
@@ -915,20 +922,10 @@ function renderInspector() {
   const el = $('#inspector');
   if (S.pick && (S.pick.block !== S.sel || block()?.type !== 'give' || block().mode !== S.pick.mode)) closePicker();
   else if (S.pick) fillPicker();   // Ctrl+Z, une vignette retirée dans l'inspecteur…
-  const open = !!(block() || (S.selLink != null && S.flow.links[S.selLink]));
+  // Une liaison choisie n'ouvre rien : son × sur la toile, ou Suppr, la coupe.
+  const open = !!(S.open && block());
   el.classList.toggle('open', open);
-  if (!open) { el.innerHTML = ''; return; }
-  if (S.selLink != null && S.flow.links[S.selLink]) {
-    const l = S.flow.links[S.selLink];
-    el.style.removeProperty('--sc'); el.dataset.for = '';
-    el.innerHTML = `<header class="insp-h"><div class="insp-top"><span class="ico">${ic('swap')}</span>
-        <span class="insp-t"><small>${esc(tt('Liaison'))}</small><b>${esc(tt('{a} → {b}', { a: tt(BLOCKS[blockById(l.from)?.type]?.title || '?'), b: tt(BLOCKS[blockById(l.to)?.type]?.title || '?') }))}</b></span>
-        <span class="grow"></span>${closeBtn()}</div></header>
-      <div class="insp-body"></div>
-      <footer class="insp-foot"><button class="btn ghost danger" data-cut>${ic('x')}<span>${esc(tt('Couper la liaison'))}</span></button>
-        <span class="grow"></span><button class="btn primary" data-close-insp>${esc(tt('Terminé'))}</button></footer>`;
-    return;
-  }
+  if (!open) { el.innerHTML = ''; el.dataset.for = ''; return; }
   const b = block();
   if (!b) return;
   const def = BLOCKS[b.type];
@@ -954,8 +951,8 @@ function renderInspector() {
       break;
     case 'give': {
       // « Tout mon inventaire » d'abord : c'est le plus simple (rien à choisir, des exclusions au besoin).
-      body = card(tt('Comment choisir'), `<div class="opts">${['all', 'pool', 'fixed', 'smart'].map(k => {
-        const [n, h] = GIVE_MODES[k], soon = k === 'smart';
+      body = card(tt('Comment choisir'), `<div class="opts">${['all', 'pool', 'fixed'].map(k => {
+        const [n, h] = GIVE_MODES[k], soon = false;
         return `<button class="opt${b.mode === k ? ' on' : ''}${soon ? ' soon' : ''}" data-seg="mode" data-v="${k}"${soon ? ' disabled' : ''}>
           <span><b>${esc(tt(n))}${soon ? ` <em class="soon-t">${esc(tt('Bientôt'))}</em>` : ''}</b><small>${esc(tt(h))}</small></span></button>`;
       }).join('')}</div>`, 'list');
@@ -963,14 +960,14 @@ function renderInspector() {
         const out = new Set((b.except || []).map(i => String(i.uaid)));
         const grp = ITEM_GROUPS[b.group] ? b.group : 'all';
         const left = S.mine ? S.mine.filter(i => !i.onHold && !i.unknown && Number(i.value) > 0 && !out.has(String(i.uaid)) && inGroup(i, grp)).length : null;
-        body += card(tt('Seulement'), `<div class="tiers">${Object.entries(ITEM_GROUPS).map(([k, [n, f]]) => {
+        body += card(tt('Par trade'), numField('max', tt('Items donnés par trade, au plus'), b.max, { min: 1, max: MAX_SIDE }), 'send')
+          + card(tt('Exclusions : jamais données'), invPicker(b, 'except', { label: '', add: tt('Ajouter une exclusion'), empty: tt('Aucune exclusion : tout ton inventaire échangeable peut partir.') })
+            + (left != null ? `<p class="muted">${esc(tt('{n} items peuvent partir. Chaque joueur reçoit une offre différente, dans ta fourchette de profit.', { n: left }))}</p>` : ''), 'ban')
+          + more(b, card(tt('Seulement'), `<div class="tiers">${Object.entries(ITEM_GROUPS).map(([k, [n, f]]) => {
             const c = S.mine ? S.mine.filter(i => !i.onHold && !i.unknown && f(i)).length : null;
             return `<button class="tier${grp === k ? ' on' : ''}" data-grp="${k}">${esc(tt(n))}${c != null ? ` <span class="num tier-c">${c}</span>` : ''}</button>`;
           }).join('')}</div>
-          <small class="card-s">${esc(tt('Le groupe suit ton inventaire : un projected reçu demain en fera partie tout seul.'))}</small>`, 'filter')
-          + card(tt('Par trade'), numField('max', tt('Items donnés par trade, au plus'), b.max, { min: 1, max: MAX_SIDE }), 'send')
-          + card(tt('Exclusions : jamais données'), invPicker(b, 'except', { label: '', add: tt('Ajouter une exclusion'), empty: tt('Aucune exclusion : tout ton inventaire échangeable peut partir.') })
-            + (left != null ? `<p class="muted">${esc(tt('{n} items peuvent partir. Chaque joueur reçoit une offre différente, dans ta fourchette de profit.', { n: left }))}</p>` : ''), 'ban');
+          <small class="card-s">${esc(tt('Le groupe suit ton inventaire : un projected reçu demain en fera partie tout seul.'))}</small>`, 'filter'), grp !== 'all' ? 1 : 0);
       } else if (b.mode !== 'smart') {
         body += (b.mode === 'fixed' ? '' : card(tt('Par trade'), numField('max', tt('Items donnés par trade, au plus'), b.max, { min: 1, max: MAX_SIDE }), 'send'))
           + card(tt(b.mode === 'fixed' ? 'Le lot' : 'La réserve'), invPicker(b, 'items', { label: '', add: tt('Ajouter un de tes items'), empty: tt('Aucun item : ajoute ceux que tu veux donner.') }), 'box');
@@ -985,22 +982,24 @@ function renderInspector() {
           <button class="tier${(b.grades || []).length ? '' : ' on'}" data-grade="">${esc(tt('Toutes'))}</button>${DEAL_GRADES.map(g =>
             `<button class="tier g-${g}${(b.grades || []).includes(g) ? ' on' : ''}" data-grade="${g}">${g}</button>`).join('')}</div>
           <small>${esc(tt('La note que Neuronal donne à l’annonce, comme dans l’onglet Deals.'))}</small></div>
-        <div class="field"><span class="lab">${esc(tt('Valeur offerte, au moins'))}</span><div class="tiers">${MIN_VALUES.map(v =>
+        `, 'flame')
+        + more(b, card(tt('Filtres'), `<div class="field"><span class="lab">${esc(tt('Valeur offerte, au moins'))}</span><div class="tiers">${MIN_VALUES.map(v =>
           `<button class="tier${Number(b.min) === v ? ' on' : ''}" data-minv="${v}">${esc(v ? fmtNum(v) + '+' : tt('Tout'))}</button>`).join('')}</div></div>
-        <label class="check"><input type="checkbox" data-chk="robux" ${b.robux ? 'checked' : ''}> ${esc(tt('Inclure ceux qui vendent contre des Robux'))}</label>`, 'flame')
+        <label class="check"><input type="checkbox" data-chk="robux" ${b.robux ? 'checked' : ''}> ${esc(tt('Inclure ceux qui vendent contre des Robux'))}</label>`, 'filter')
         + card(tt('Items'), itemPicker(b, tt('Seulement les annonces qui proposent un de ces items. Vide : toutes.'), 'offers', tt('Il propose : ce que tu veux recevoir'))
           + itemPicker(b, tt('Seulement les annonces qui demandent un de ces items. Vide : toutes.'), 'wants', tt('Il demande : ce que tu peux donner')), 'box')
-        + limit(tt('Cette source s’arrête après ce nombre de joueurs, les plus récents d’abord.'))
-        + note(tt('Avec « L’item qu’il possède », RoNote demande à chaque auteur ce qu’il propose dans son annonce.'));
+        + limit(tt('Cette source s’arrête après ce nombre de joueurs, les plus récents d’abord.')),
+          (Number(b.min) > 0) + !!b.robux + (b.offers || []).length + (b.wants || []).length);
       break;
     case 'owners':
       body = card(tt('Item'), itemPicker(b, tt('Seuls les inventaires publics donnent leur propriétaire. Les visages (bundles) ne se listent pas.')), 'box');
       break;
     case 'rolimons':
       body = card(tt('Item'), itemPicker(b, tt("Sur les très gros items, Rolimon's ne publie que les copies des comptes Premium.")), 'box')
-        + card(tt('Filtres'), numField('days', tt('Vus en ligne depuis moins de'), b.days, { min: 1, max: 365, unit: tt('j') })
+        + more(b, card(tt('Filtres'), numField('days', tt('Vus en ligne depuis moins de'), b.days, { min: 1, max: 365, unit: tt('j') })
           + numField('held', tt('Ont reçu leur copie depuis moins de'), b.held, { min: 0, max: 3650, unit: tt('j'), help: tt('0 = peu importe') }), 'filter')
-        + card(tt('Limite'), numField('max', tt('Joueurs contactés par item, au plus'), b.max, { min: 1, max: SOURCE_CAP, inc: 10, help: tt('Les owners vus en ligne le plus récemment d’abord.') }), 'flag');
+        + card(tt('Limite'), numField('max', tt('Joueurs contactés par item, au plus'), b.max, { min: 1, max: SOURCE_CAP, inc: 10, help: tt('Les owners vus en ligne le plus récemment d’abord.') }), 'flag'),
+          Number(b.held) > 0 ? 1 : 0);
       break;
     case 'discovery':
       body = (S.neuronal ? '' : `<p class="warn-t">${esc(tt('Active « Fiches Neuronal » dans Réglages › Valeurs : Profile discovery passe par Neuronal (Premium).'))}</p>`)
@@ -1012,7 +1011,7 @@ function renderInspector() {
         + card(tt('Filtres'), `<div class="field"><span class="lab">${esc(tt('Inventaire minimum'))}</span><div class="tiers">${MIN_VALUES.map(v =>
           `<button class="tier${Number(b.min) === v ? ' on' : ''}" data-minv="${v}">${esc(v ? fmtNum(v) + '+' : tt('Tout'))}</button>`).join('')}</div></div>
         <label class="check"><input type="checkbox" data-chk="noStorage" ${b.noStorage !== false ? 'checked' : ''}> ${esc(tt('Exclure les comptes de stockage'))}</label>`, 'filter')
-        + limit(tt('Cette source s’arrête après ce nombre de joueurs, les plus récents d’abord.'));
+        + more(b, limit(tt('Cette source s’arrête après ce nombre de joueurs, les plus récents d’abord.')));
       break;
     case 'list': body = usersCards(b); break;
     case 'deny': body = excludeCards(b); break;
@@ -1021,34 +1020,36 @@ function renderInspector() {
       body = card(tt('Qui compte comme partenaire'), `<div class="opts">${Object.entries(PARTNER_KINDS).map(([k, [n, h]]) =>
           `<button class="opt chk${kinds.includes(k) ? ' on' : ''}" data-pkind="${k}" aria-pressed="${kinds.includes(k)}"><span><b>${esc(tt(n))}</b><small>${esc(tt(h))}</small></span></button>`).join('')}</div>
           ${kinds.includes('out') ? `<p class="warn-t" style="margin-top:10px">${esc(tt('Avec « Offres envoyées », les joueurs déjà contactés par un mass send reviennent : garde un délai de relance dans le bloc Rythme.'))}</p>` : ''}`, 'swap')
-        + card(tt('Période et fréquence'), `<div class="field"><span class="lab">${esc(tt('Sur les derniers'))}</span><div class="tiers">${[7, 30, 90, 365].map(d =>
-            `<button class="tier${Number(b.days) === d ? ' on' : ''}" data-pdays="${d}">${esc(tt('{n} j', { n: d }))}</button>`).join('')}</div></div>
-          ${numField('days', tt('Ou un nombre de jours précis'), b.days, { min: 1, max: 365, unit: tt('j') })}
+        + card(tt('Période'), `<div class="field"><span class="lab">${esc(tt('Sur les derniers'))}</span><div class="tiers">${[7, 30, 90, 365].map(d =>
+            `<button class="tier${Number(b.days) === d ? ' on' : ''}" data-pdays="${d}">${esc(tt('{n} j', { n: d }))}</button>`).join('')}</div></div>`, 'calendar')
+        + card(tt('Aperçu'), `<div id="pt-prev">${partnersPreview(b)}</div>`, 'eye')
+        + more(b, card(tt('Période et fréquence'), `${numField('days', tt('Ou un nombre de jours précis'), b.days, { min: 1, max: 365, unit: tt('j') })}
           ${numField('minTrades', tt('Au moins, sur la période'), b.minTrades ?? 1, { min: 1, max: 50, unit: tt('trades'), help: tt('1 = un seul échange suffit ; plus haut = seulement tes habitués.') })}`, 'calendar')
         + card(tt('Ordre et limite'), `<div class="field"><span class="lab">${esc(tt('Contacter d’abord'))}</span>${seg('sort', b.sort || 'recent', Object.entries(PARTNER_SORTS).map(([k, v]) => [k, tt(v)]))}</div>
           ${numField('max', tt('Joueurs contactés, au plus'), b.max ?? SOURCE_CAP, { min: 1, max: SOURCE_CAP, inc: 10 })}`, 'flag')
-        + card(tt('Aperçu'), `<div id="pt-prev">${partnersPreview(b)}</div>`, 'eye')
-        + note(tt('D’après le journal de RoNote : seulement les trades vus depuis que l’extension tourne sur ce navigateur, avec ce compte.'));
+        + note(tt('D’après le journal de RoNote : seulement les trades vus depuis que l’extension tourne sur ce navigateur, avec ce compte.')),
+          (Number(b.minTrades) > 1) + (b.sort === 'often'));
       break;
     }
     case 'strategy':
       body = card(tt('Stratégie'), `<div class="opts">${Object.entries(STRATEGIES).map(([k, [n, h]]) =>
         `<button class="opt${b.kind === k ? ' on' : ''}" data-seg="kind" data-v="${k}"><span><b>${esc(tt(n))}</b><small>${esc(tt(h))}</small></span></button>`).join('')}</div>`, 'sparkle')
-        + card(tt('Comparer sur'), `<div class="field">${seg('basis', b.basis || 'value', Object.entries(BASES).map(([k, v]) => [k, tt(v)]))}
-          <small>${esc(tt('« Value et RAP » : la marge doit tenir sur les deux chiffres à la fois.'))}</small></div>`, 'scale');
+        + more(b, card(tt('Comparer sur'), `<div class="field">${seg('basis', b.basis || 'value', Object.entries(BASES).map(([k, v]) => [k, tt(v)]))}
+          <small>${esc(tt('« Value et RAP » : la marge doit tenir sur les deux chiffres à la fois.'))}</small></div>`, 'scale'), (b.basis || 'value') !== 'value' ? 1 : 0);
       break;
     case 'request':
       body = card(tt('Quoi demander'), `<div class="opts">
           <button class="opt${b.mode === 'best' ? ' on' : ''}" data-seg="mode" data-v="best"><span><b>${esc(tt('Le meilleur de son inventaire'))}</b><small>${esc(tt('RoNote choisit chez lui ce qui passe tes règles.'))}</small></span></button>
           <button class="opt${b.mode === 'owned' ? ' on' : ''}" data-seg="mode" data-v="owned"><span><b>${esc(tt("L'item qu'il possède"))}</b><small>${esc(tt('Seulement l’item de la source (Rolimons ou Roblox).'))}</small></span></button></div>
         ${numField('max', tt('Items demandés par trade, au plus'), b.max, { min: 1, max: MAX_SIDE })}`, 'inbox')
-        + card(tt('Ce que tu refuses de recevoir'), `<div class="field"><label for="f-demand">${esc(tt('Demande minimale'))}</label><select class="inp" id="f-demand" data-k="demand">
+        + more(b, card(tt('Ce que tu refuses de recevoir'), `<div class="field"><label for="f-demand">${esc(tt('Demande minimale'))}</label><select class="inp" id="f-demand" data-k="demand">
           <option value="-1" ${b.demand == null || Number(b.demand) < 0 ? 'selected' : ''}>${esc(tt('Toutes'))}</option>${DEMANDS.map((d, n) =>
           `<option value="${n}" ${n === Number(b.demand) ? 'selected' : ''}>${esc(tt(d))}</option>`).join('')}</select></div>
         <div class="duo">${numField('vmin', tt('Valeur minimale'), b.vmin || 0, { min: 0, step: 100, inc: 1000 })}${numField('vmax', tt('Valeur maximale'), b.vmax || 0, { min: 0, step: 100, inc: 1000 })}</div>
         <small class="card-s">${esc(tt('0 = sans limite'))}</small>
         ${[['noProjected', tt('Les projecteds')], ['noRare', tt('Les rares')], ['noFalling', tt('Les items en baisse')]].map(([k, l]) =>
-          `<label class="check"><input type="checkbox" data-chk="${k}" ${b[k] ? 'checked' : ''}> ${esc(tt('Refuser : {x}', { x: l }))}</label>`).join('')}`, 'ban');
+          `<label class="check"><input type="checkbox" data-chk="${k}" ${b[k] ? 'checked' : ''}> ${esc(tt('Refuser : {x}', { x: l }))}</label>`).join('')}`, 'ban'),
+          (Number(b.demand) >= 0) + (Number(b.vmin) > 0) + (Number(b.vmax) > 0) + !!b.noProjected + !!b.noRare + !!b.noFalling);
       break;
     case 'margin': {
       const proj = activeBlocks(S.flow).some(x => x.type === 'strategy' && x.kind === 'projected');
@@ -1063,7 +1064,7 @@ function renderInspector() {
         ${proj ? numField('theirMin', tt('Gain du joueur au RAP, au moins'), b.theirMin, { min: -50, max: 200, unit: '%', help: tt('Projected mass : ce que le joueur voit en lisant le RAP.') }) : ''}`, 'percent')
         + card(tt('Garde-fous'), `<label class="check"><input type="checkbox" data-chk="cancel" ${b.cancel !== false ? 'checked' : ''}> ${esc(tt('Annuler tout seul un trade envoyé qui devient perdant'))}</label>
         <small class="card-s">${esc(tt('Après l’envoi, chaque trade est réévalué quand les values bougent : s’il passe sous ton minimum (ou en perte), RoNote l’annule avant que le joueur ne l’accepte.'))}</small>
-        <small class="card-s">${esc(tt('Toujours actifs : juste avant chaque envoi, ton inventaire est relu (item parti ou en hold : il ne part pas), chaque item que tu reçois doit avoir une value Rolimon’s (les tiens sans value comptent à leur RAP), et le trade ne perd jamais plus de value que ton minimum, même comparé au RAP. Sans values Rolimon’s fraîches, l’envoi se met en pause.'))}</small>`, 'shield');
+        <button class="lnk g-more" data-guide="how">${ic('shield')}<span>${esc(tt('Ce que RoNote vérifie toujours, avant chaque envoi'))}</span></button>`, 'shield');
       break;
     }
     case 'auth': body = authCards(); break;
@@ -1075,10 +1076,12 @@ function renderInspector() {
   }
   // Le même bloc re-rendu (un palier cliqué…) garde sa position de défilement.
   const keep = el.dataset.for === b.id ? el.querySelector('.insp-body')?.scrollTop || 0 : 0;
-  el.innerHTML = head(b, def) + `<div class="insp-body">${body}</div>` + footBtn(b);
+  el.innerHTML = `<div class="insp-card" role="dialog" aria-modal="true" aria-labelledby="insp-title">${head(b, def)}${stepper(b)}<div class="insp-body">${body}</div>
+    <p class="insp-sum"><b>${esc(tt('En bref'))}</b><span id="insp-sum">${esc(summary(b))}</span></p>${footBtn(b)}</div>`;
   el.dataset.for = b.id;
   el.style.setProperty('--sc', def.deny ? 'var(--loss)' : `var(--s${def.stage})`);
   el.querySelector('.insp-body').scrollTop = keep;
+  if (!keep && !el.contains(document.activeElement)) el.querySelector('.insp-x')?.focus({ preventScroll: true });
 }
 /** Coller, importer, la liste et ses actions : la Liste définie et Ne pas contacter. */
 function usersCards(b) {
@@ -1167,14 +1170,41 @@ function marginExample(b) {
 }
 
 const closeBtn = () => `<button class="mini insp-x" data-close-insp title="${esc(tt('Fermer'))}">${ic('x')}</button>`;
+// L'en-tête de la fiche : à quoi sert le bloc, en clair (plus caché dans une bulle), et son entrée du guide.
 const head = (b, def) => `<header class="insp-h ${tone(def)}">
     <div class="insp-top"><span class="ico">${ic(def.icon)}</span>
-      <span class="insp-t"><small>${esc(tt(def.label || STAGES[def.stage]))}</small><b>${esc(tt(def.title))}</b></span>
-      <span class="grow"></span><span class="insp-help" tabindex="0" title="${esc(tt(def.hint))}" aria-label="${esc(tt(def.hint))}">${ic('help')}</span>${closeBtn()}</div>
-    <p class="insp-sum" id="insp-sum">${esc(summary(b))}</p></header>`;
-// En bas, toujours visible : retirer le bloc (le Compte ne se retire pas) et fermer.
-const footBtn = (b) => `<footer class="insp-foot">${b.type === 'account' ? '' : `<button class="btn ghost danger" data-rm="${esc(b.id)}">${ic('x')}<span>${esc(tt('Retirer ce bloc'))}</span></button>`}
-    <span class="grow"></span><button class="btn primary" data-close-insp>${esc(tt('Terminé'))}</button></footer>`;
+      <span class="insp-t"><small>${esc(tt(def.label || STAGES[def.stage]))}</small><b id="insp-title">${esc(tt(def.title))}</b></span>
+      <span class="grow"></span><button class="mini insp-help" data-guide="blocks" data-guide-at="${esc(b.type)}" title="${esc(tt('Ce bloc dans le guide'))}">${ic('help')}</button>${closeBtn()}</div>
+    <p class="insp-hint">${esc(tt(def.hint))}</p></header>`;
+/** L'ordre de la fiche : les sources, puis la chaîne du Compte ; un bloc isolé se met au bout. */
+function blockSeq() {
+  const seq = [...S.flow.blocks.filter(isSource), ...chainOf(S.flow)];
+  for (const b of S.flow.blocks) if (!seq.includes(b)) seq.push(b);
+  return seq;
+}
+// Les étapes du scénario, en haut de la fiche : un clic passe à un autre bloc ; un point rouge = à régler.
+function stepper(b) {
+  const bad = new Set(problems().filter(p => p.level === 'error' && p.block).map(p => p.block));
+  return `<nav class="insp-steps" aria-label="${esc(tt('Les blocs du scénario'))}">${blockSeq().map(x => {
+    const d = BLOCKS[x.type];
+    return `<button class="st ${tone(d)}${x.id === b.id ? ' on' : ''}${bad.has(x.id) ? ' bad' : ''}" data-step="${esc(x.id)}" title="${esc(tt(d.title))}"
+      ${x.id === b.id ? 'aria-current="step"' : ''}>${ic(d.icon)}<span>${esc(tt(d.title))}</span></button>`;
+  }).join('<i class="st-sep"></i>')}</nav>`;
+}
+// En bas : retirer le bloc (le Compte ne se retire pas), revenir, passer au suivant.
+function footBtn(b) {
+  const seq = blockSeq(), at = seq.findIndex(x => x.id === b.id);
+  const prev = seq[at - 1], next = seq[at + 1];
+  return `<footer class="insp-foot">${b.type === 'account' ? '' : `<button class="btn ghost danger" data-rm="${esc(b.id)}">${ic('x')}<span>${esc(tt('Retirer'))}</span></button>`}
+    <span class="grow"></span>
+    ${prev ? `<button class="btn ghost" data-step="${esc(prev.id)}" title="${esc(tt(BLOCKS[prev.type].title))}"><span>${esc(tt('Précédent'))}</span></button>` : ''}
+    ${next ? `<button class="btn primary" data-step="${esc(next.id)}"><span>${esc(tt('Suivant : {name}', { name: tt(BLOCKS[next.type].title) }))}</span>${ic('chevron')}</button>`
+      : `<button class="btn primary" data-close-insp>${ic('check')}<span>${esc(tt('Terminé'))}</span></button>`}</footer>`;
+}
+/** Les réglages rarement utiles, repliés. `n` : combien sont changés (montré replié, pour ne rien cacher). */
+const more = (b, html, n = 0) => `<details class="more" data-more="${esc(b.type)}"${S.more.has(b.type) ? ' open' : ''}>
+    <summary>${ic('filter')}<span>${esc(tt('Réglages avancés'))}</span>${n ? `<em class="more-n">${esc(tt(n > 1 ? '{n} changés' : '1 changé', { n }))}</em>` : ''}${ic('chevron')}</summary>
+    <div class="more-b">${html}</div></details>`;
 /** Une carte de réglages, titrée (icône à la couleur du bloc). `right` : des actions à droite du titre. */
 const card = (title, html, icon = '', right = '') => `<section class="card">${title ? `<header class="card-h">${icon ? ic(icon) : ''}<span>${esc(title)}</span>${right ? `<span class="grow"></span>${right}` : ''}</header>` : ''}${html}</section>`;
 const note = (text) => `<p class="insp-note">${esc(text)}</p>`;
@@ -1244,26 +1274,11 @@ async function authReady(flow) {
   return false;
 }
 
-function helpHtml() {
-  const steps = [
-    ['plus', 'Glisse un bloc de la colonne de gauche sur la toile, ou clique-le : il se range et se relie tout seul.'],
-    ['swap', 'Tire une liaison depuis le rond à droite d’un bloc jusqu’au bloc suivant. Lâchée dans le vide, elle te propose la suite.'],
-    ['x', 'Clique une liaison pour la couper ; tire depuis une entrée reliée pour la détacher.'],
-    ['filter', 'Chaque réglage choisi sort en branche sous son bloc : le × d’une pastille l’enlève.'],
-    ['radar', 'Commence par une source : liste définie, derniers owners actifs d’un item, Profile discovery…']
-  ];
-  return `<b class="hp-t">${esc(tt('Comment ça marche'))}</b>
-    <div class="howto">${steps.map(([i, s]) => `<div>${ic(i)}<span>${esc(tt(s))}</span></div>`).join('')}</div>
-    <p class="muted">${esc(tt('Les trades partent depuis ta session Roblox, un par un, au rythme choisi. Rien ne part sans le bouton « Lancer ».'))}</p>
-    <p class="muted">${esc(tt('Seuls les blocs reliés à la chaîne du Compte comptent. Molette : zoom ; glisser le fond : choisir plusieurs blocs ; Espace + glisser : se déplacer ; double-clic sur le fond : ajouter un bloc.'))}</p>
-    <button class="btn ghost hp-keys" data-keys>${ic('help')}<span>${esc(tt('Tous les raccourcis clavier (?)'))}</span></button>`;
-}
-
 /* --------------------------------- clavier --------------------------------- */
 /** Les raccourcis, par groupe : [touches, ce qu'elles font]. La fenêtre « ? » les montre tous. */
 const KEYS = [
   ['Choisir', [
-    ['Clic', 'Ouvrir un bloc'], ['Maj + Clic', 'Ajouter ou retirer un bloc de la sélection'],
+    ['Clic', 'Choisir un bloc'], ['Double-clic · Entrée', 'Ouvrir les réglages du bloc'], ['Maj + Clic', 'Ajouter ou retirer un bloc de la sélection'],
     ['Glisser le fond', 'Choisir plusieurs blocs d’un coup (mode Sélection)'], ['Ctrl + A', 'Tout choisir'],
     ['Tab', 'Bloc suivant (Maj : précédent)'], ['Échap', 'Tout désélectionner, fermer']]],
   ['Modifier', [
@@ -1273,26 +1288,74 @@ const KEYS = [
   ['Voir', [
     ['Espace + Glisser', 'Se déplacer (ou clic droit, clic du milieu)'], ['V · H', 'Mode Sélection · mode Main'],
     ['Molette · + · −', 'Zoomer, dézoomer'], ['0', 'Zoom à 100 %'], ['F', 'Tout voir'], ['M', 'Mini-carte'],
-    ['/', 'Chercher un bloc dans la colonne'], ['P', 'Aperçu de l’envoi'], ['?', 'Cette fenêtre']]]
+    ['/', 'Chercher un bloc dans la colonne'], ['P', 'Aperçu de l’envoi'], ['?', 'Les raccourcis, dans le guide']]]
 ];
-function toggleKeys(force) {
-  const el = $('#keys-sheet');
-  const show = force ?? el.hidden;
-  if (show) {
-    $('#keys-body').innerHTML = KEYS.map(([g, rows]) => `<div class="kg"><b class="kg-t">${esc(tt(g))}</b>${rows.map(([k, what]) =>
-      `<div class="kr"><span class="kk">${k.split(' · ').map(x => `<span>${x.split(' + ').map(c => `<kbd>${esc(tt(c))}</kbd>`).join('<i>+</i>')}</span>`).join('<i>·</i>')}</span><span class="kw">${esc(tt(what))}</span></div>`).join('')}</div>`).join('');
+const keysHtml = () => `<div class="keys">${KEYS.map(([g, rows]) => `<div class="kg"><b class="kg-t">${esc(tt(g))}</b>${rows.map(([k, what]) =>
+  `<div class="kr"><span class="kk">${k.split(' · ').map(x => `<span>${x.split(' + ').map(c => `<kbd>${esc(tt(c))}</kbd>`).join('<i>+</i>')}</span>`).join('<i>·</i>')}</span><span class="kw">${esc(tt(what))}</span></div>`).join('')}</div>`).join('')}</div>`;
+
+/* ---------------------------------- le guide ----------------------------------
+   Ce qu'est le Mass send, un premier envoi pas à pas, comment ça marche, le dictionnaire des blocs (chacun
+   avec ses réglages expliqués), le lexique et les raccourcis (guide.js). Une recherche filtre blocs et lexique. */
+const P = (x) => `<p>${esc(tt(x))}</p>`;
+function guideBlocks(q = '') {
+  const order = Object.keys(BLOCKS).sort((a, c) => BLOCKS[a].stage - BLOCKS[c].stage);
+  const out = [];
+  let stage = -1;
+  for (const type of order) {
+    const d = BLOCKS[type], rows = BLOCK_DOC[type] || [];
+    const text = [d.title, d.hint, ...rows.flat()].map(x => tt(x) + ' ' + x).join(' ').toLowerCase();
+    if (q && !text.includes(q)) continue;
+    if (!q && d.stage !== stage) { stage = d.stage; out.push(`<h4 class="g-stage">${esc(tt(STAGES[d.stage]))}</h4>`); }
+    out.push(`<article class="g-block ${tone(d)}" id="g-${type}"><header><span class="ico">${ic(d.icon)}</span><div><b>${esc(tt(d.title))}</b>
+      <small>${esc(tt(d.required ? 'Obligatoire' : d.single ? 'Un seul par scénario' : 'Autant que tu veux'))}</small></div></header>
+      <p>${esc(tt(d.hint))}</p>${rows.length ? `<dl>${rows.map(([n, x]) => `<dt>${esc(tt(n))}</dt><dd>${esc(tt(x))}</dd>`).join('')}</dl>` : ''}</article>`);
   }
-  el.hidden = !show;
+  return out.join('');
 }
+function guideWords(q = '') {
+  const rows = WORDS.filter(([w, x]) => !q || `${tt(w)} ${tt(x)} ${w}`.toLowerCase().includes(q));
+  return rows.length ? `<dl class="g-words">${rows.map(([w, x]) => `<dt>${esc(tt(w))}</dt><dd>${esc(tt(x))}</dd>`).join('')}</dl>` : '';
+}
+function guideBody(sec, q) {
+  if (q) return guideBlocks(q) + guideWords(q) || `<p class="muted">${esc(tt('Rien trouvé.'))}</p>`;
+  switch (sec) {
+    case 'intro': return `<h3>${esc(tt('Le Mass send, c’est quoi ?'))}</h3>${INTRO.map(P).join('')}
+      <div class="g-chain">${[0, 1, 2, 4, 5, 6].map(st => `<span class="s${st}">${esc(tt(STAGES[st]))}</span>`).join(`<i>${ic('chevron')}</i>`)}</div>
+      <button class="btn primary" data-guide="start"><span>${esc(tt('Mon premier envoi'))}</span>${ic('chevron')}</button>`;
+    case 'start': return `<h3>${esc(tt('Ton premier envoi, pas à pas'))}</h3><ol class="g-steps">${START.map(([t, x]) =>
+      `<li><b>${esc(tt(t))}</b><span>${esc(tt(x))}</span></li>`).join('')}</ol>`;
+    case 'how': return `<h3>${esc(tt('Comment ça marche'))}</h3>${HOW.map(([t, x]) => `<section class="g-sec"><b>${esc(tt(t))}</b>${P(x)}</section>`).join('')}`;
+    case 'blocks': return `<h3>${esc(tt('Les blocs'))}</h3>${P('Chaque bloc, à quoi il sert et ce que veulent dire ses réglages. Dans une fiche, le « ? » t’amène ici.')}${guideBlocks()}`;
+    case 'words': return `<h3>${esc(tt('Lexique'))}</h3>${guideWords()}`;
+    case 'keys': return `<h3>${esc(tt('Raccourcis clavier'))}</h3>${keysHtml()}`;
+  }
+  return '';
+}
+/** Ouvre le guide sur une section (et, pour les blocs, sur l'un d'eux) ; sans argument, là où on l'avait laissé. */
+function openGuide(sec = S.guide || 'intro', at = null) {
+  S.guide = sec;
+  localStorage.setItem('ronote.mass.guideSeen', '1');
+  $('#guide-nav').innerHTML = GUIDE_SECTIONS.map(([k, n, i]) =>
+    `<button class="gn${k === sec ? ' on' : ''}" data-guide="${k}">${ic(i)}<span>${esc(tt(n))}</span></button>`).join('');
+  const q = $('#guide-q').value.trim().toLowerCase();
+  $('#guide-body').innerHTML = guideBody(sec, q);
+  $('#guide-sheet').hidden = false;
+  const target = at && $('#g-' + at);
+  if (target) { target.scrollIntoView({ block: 'start' }); target.classList.add('flash'); }
+  else $('#guide-body').scrollTop = 0;
+}
+const closeGuide = () => { $('#guide-sheet').hidden = true; };
 
 function onKey(ev) {
   const typing = ev.target.closest?.('input, textarea, select, [contenteditable]');
-  const modal = !$('#preview-sheet').hidden || !$('#keys-sheet').hidden;
+  const guide = !$('#guide-sheet').hidden, fiche = $('#inspector').classList.contains('open');
+  const modal = !$('#preview-sheet').hidden || guide || fiche;
   const k = ev.key.toLowerCase();
   if (ev.key === 'Escape') {
-    const open = !$('#preview-sheet').hidden || !$('#keys-sheet').hidden || S.quick || S.help;
-    $('#preview-sheet').hidden = true; toggleKeys(false); closeQuick(); toggleHelp(false);
-    if (!open && !typing) canvasHandlers.clear();
+    // Une chose à la fois : la fenêtre du dessus, puis la fiche (le bloc reste choisi), puis la sélection.
+    if (!$('#preview-sheet').hidden || guide || S.quick) { $('#preview-sheet').hidden = true; closeGuide(); closeQuick(); return; }
+    if (fiche) { S.open = false; renderCanvas(); renderInspector(); return; }
+    if (!typing) canvasHandlers.clear();
     return;
   }
   if (typing || ev.altKey || !S.flow) return;
@@ -1319,7 +1382,8 @@ function onKey(ev) {
   const arrows = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
   if (arrows[k] && !inPanel) { const [x, y] = arrows[k], d = ev.shiftKey ? 50 : 10; if (nudge(x * d, y * d)) ev.preventDefault(); return; }
   if (k === 'tab' && !inPanel && !ev.target.closest('.side, .bar')) { ev.preventDefault(); cycleBlock(ev.shiftKey ? -1 : 1); return; }
-  if (ev.key === '?' || (ev.key === '/' && ev.shiftKey)) { ev.preventDefault(); toggleKeys(); return; }
+  if (ev.key === '?' || (ev.key === '/' && ev.shiftKey)) { ev.preventDefault(); openGuide('keys'); return; }
+  if (k === 'enter' && S.sel && !S.picked.size && !inPanel && !ev.target.closest('button, a')) { ev.preventDefault(); canvasHandlers.open(S.sel); return; }
   if (inPanel && ev.target.matches('button, a')) return;   // Espace / lettres sur un bouton du panneau : le navigateur s'en charge
   const act = {
     f: () => S.cv?.fit(300), 0: () => S.cv?.zoomBy(0), '+': () => S.cv?.zoomBy(1), '=': () => S.cv?.zoomBy(1), '-': () => S.cv?.zoomBy(-1),
@@ -1334,16 +1398,6 @@ function onKey(ev) {
   }[k] || null;
   if (act && !ev.repeat) { ev.preventDefault(); act(); }
 }
-
-/** L'aide : une bulle au-dessus du « ? », fermée par défaut ; un clic ailleurs la referme. */
-function toggleHelp(force) {
-  S.help = force ?? !S.help;
-  const el = $('#help-pop');
-  if (S.help) el.innerHTML = helpHtml();
-  el.hidden = !S.help;
-  $('#z-help').classList.toggle('on', S.help);
-}
-
 
 /* ---------------------------------- envoi ---------------------------------- */
 const STATUS = { running: 'Envoi en cours', paused: 'En pause', done: 'Terminé', stopped: 'Arrêté' };
@@ -1538,7 +1592,6 @@ function bind() {
   // L'aide se ferme d'un clic ailleurs (la toile, elle, prévient par canvasHandlers.clear).
   cv.addEventListener('pointerdown', (ev) => {
     if (!ev.target.closest('.qadd')) closeQuick();
-    if (S.help && !ev.target.closest('.help-pop, #z-help')) toggleHelp(false);
   }, true);
   cv.addEventListener('click', (ev) => {
     const prm = ev.target.closest('[data-prm]');
@@ -1556,7 +1609,7 @@ function bind() {
     const qa = ev.target.closest('[data-qa]');
     if (qa && S.quick) { const q = S.quick; closeQuick(); q.free ? dropBlock(qa.dataset.qa, q.at) : addAt(qa.dataset.qa, q.at, q.from, q.to); }
   });
-  $('#z-help').addEventListener('click', () => toggleHelp());
+  $('#z-help').addEventListener('click', () => openGuide());
 
   for (const id of ['#preview-sheet']) {
     $(id).addEventListener('click', (ev) => { if (ev.target === ev.currentTarget || ev.target.closest('[data-close]')) $(id).hidden = true; });
@@ -1570,8 +1623,13 @@ function bind() {
   $('#qadd').addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter') { ev.preventDefault(); [...$('#qadd').querySelectorAll('[data-qa]')].find(b => !b.hidden)?.click(); }
   });
-  $('#keys-sheet').addEventListener('click', (ev) => { if (ev.target === ev.currentTarget || ev.target.closest('[data-close]')) toggleKeys(false); });
-  document.addEventListener('click', (ev) => { if (ev.target.closest('[data-keys]')) { toggleHelp(false); toggleKeys(true); } });
+  $('#guide-sheet').addEventListener('click', (ev) => { if (ev.target === ev.currentTarget || ev.target.closest('[data-close]')) closeGuide(); });
+  $('#guide-q').addEventListener('input', () => openGuide(S.guide));
+  // Un lien vers le guide, d'où qu'il vienne (fiche d'un bloc, guide lui-même).
+  document.addEventListener('click', (ev) => {
+    const g = ev.target.closest('[data-guide]');
+    if (g) { ev.preventDefault(); $('#guide-q').value = ''; openGuide(g.dataset.guide, g.dataset.guideAt || null); }
+  });
   document.addEventListener('keydown', onKey);
 
   const insp = $('#inspector');
@@ -1598,9 +1656,16 @@ function bind() {
   insp.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter' && !ev.shiftKey && ev.target.id === 'user-q') { ev.preventDefault(); addUsers(ev.target.value); }
   });
+  // « Réglages avancés » : déplié ou replié, il le reste pour ce type de bloc.
+  insp.addEventListener('toggle', (ev) => {
+    const d = ev.target.closest?.('[data-more]');
+    if (d) d.open ? S.more.add(d.dataset.more) : S.more.delete(d.dataset.more);
+  }, true);
   insp.addEventListener('click', (ev) => {
-    if (ev.target.closest('[data-close-insp]')) { S.sel = null; S.selLink = null; renderCanvas(); renderInspector(); return; }
-    if (ev.target.closest('[data-cut]')) { removeSelected(); renderInspector(); return; }
+    // Un clic sur le fond assombri ferme la fiche (le bloc reste choisi).
+    if (ev.target === insp || ev.target.closest('[data-close-insp]')) { S.open = false; renderCanvas(); renderInspector(); return; }
+    const st = ev.target.closest('[data-step]');
+    if (st) { focusBlock(st.dataset.step); return; }
     const b = block();
     if (!b) return;
     if (ev.target.closest('[data-rm]')) { removeSelected(); return; }
@@ -1762,6 +1827,8 @@ function exportUsers() {
 async function boot() {
   const { settings } = await B.storage.local.get('settings');
   applyLang(settings?.lang);
+  // Première visite : le guide s'ouvre sur « c'est quoi ».
+  if (!localStorage.getItem('ronote.mass.guideSeen')) setTimeout(() => openGuide('intro'), 400);
   S.neuronal = !!settings?.neuronalLookup;
   fillIcons();
   renderStatic();

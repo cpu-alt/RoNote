@@ -1794,6 +1794,14 @@
   background: var(--surface-3);
 }
 
+.mass-multi button.go {
+  color: var(--accent);
+}
+
+.mass-multi button.go:hover {
+  background: var(--accent-soft);
+}
+
 .mass-multi button.danger:hover {
   background: var(--loss);
 }

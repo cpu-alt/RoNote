@@ -124,6 +124,7 @@ try {
   await import('../src/common/mass.js');            // mass send : le moteur pur
   await import('../src/background/mass.js');        // mass send : l'envoi
   await import('../src/mass/mass.js');              // mass send : la page
+  await import('../src/mass/guide.js');             // mass send : le guide (textes)
   await import('../src/mass/flow/canvas.js');       // mass send : la toile React Flow (construite par Vite)
   await import('../src/options/capture.js');
   await import('../src/welcome/welcome.js');

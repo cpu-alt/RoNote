@@ -1984,3 +1984,20 @@ sont entre 52 et 60). Un nouveau fond dessiné doit passer cette mesure : pas de
 - **Le cadre d'une sélection** se déplace sans `onNodeDragStop` : `onSelectionDragStop` enregistre aussi.
 - Pas d'animation sur les liaisons ni d'ombre floue pendant un déplacement : avec beaucoup de blocs, c'est ce qui
   coûtait (un `<animateMotion>` par liaison, des `box-shadow` animées). Il a été retiré le 9 déc.
+## Mass send : la fiche au centre et le guide (9 déc.)
+
+- **Choisir n'est plus ouvrir.** `S.open` dit si la fiche du bloc `S.sel` est ouverte : un clic (`select`) choisit
+  seulement, `open` (double-clic, Entrée, bouton « Régler » de la `NodeToolbar` du modèle `single`) ouvre. Un bloc
+  qu'on vient d'ajouter, `focusBlock` (encart « À régler », étapes de la fiche) et `applyFix` ouvrent aussi : il y a
+  quelque chose à régler. Tab, lui, passe d'un bloc à l'autre sans ouvrir.
+- **La fiche** est `#inspector` en `position: fixed` plein écran (le fond assombri, un clic dessus ferme) avec une
+  carte centrée. Son ordre (`blockSeq`) : les sources, puis `chainOf` depuis le Compte, puis les blocs isolés.
+  Échap ferme d'abord la fenêtre du dessus (guide, aperçu, ajout rapide), puis la fiche (le bloc reste choisi), puis
+  la sélection. Une liaison choisie n'ouvre plus rien.
+- **Réglages avancés** : `more(b, html, n)` les met dans un `<details>` ; `n` (réglages changés) s'affiche replié,
+  pour ne rien cacher d'actif. Son état ouvert est gardé par type dans `S.more` (écouteur `toggle` en capture, car
+  `toggle` ne remonte pas), sinon chaque re-rendu le refermait.
+- **Le guide** : ses textes sont dans src/mass/guide.js (clés i18n en français, comme partout) ; le dictionnaire des
+  blocs reprend titre et `hint` de `BLOCKS` et y ajoute `BLOCK_DOC`. La recherche filtre blocs et lexique dans la
+  langue affichée et en français. Première visite : `ronote.mass.guideSeen` dans le `localStorage` de la page.
+

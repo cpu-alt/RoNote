@@ -11,7 +11,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ReactFlow, Background, BackgroundVariant, MiniMap, NodeChangeset, NodeToolbar, Position, SelectionMode, ViewportPortal, useReactFlow } from '@xyflow/react';
-import { AlignCenterHorizontal, CopyPlus, Hand, Keyboard, Map as MapIcon, MousePointer2, Redo2, Trash2, Undo2, LayoutList } from 'lucide-react';
+import { AlignCenterHorizontal, CopyPlus, Hand, Keyboard, Map as MapIcon, MousePointer2, Redo2, SlidersHorizontal, Trash2, Undo2, LayoutList } from 'lucide-react';
 import { ZoomSlider } from '@/components/zoom-slider';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -140,7 +140,7 @@ export default function MassCanvas({ model, onReady }) {
     requestAnimationFrame(() => bridge.h.pick(rf.getNodes().filter(n => n.selected).map(n => n.id)));
   }, [rf]);
 
-  const L = bridge.labels, hand = !!model.hand, multi = model.multi;
+  const L = bridge.labels, hand = !!model.hand, multi = model.multi, single = model.single;
   // Fin d'un déplacement : par un bloc ou par le cadre d'une sélection, les positions repartent à mass.js.
   const dropped = (n, ns) => {
     if (dragging.current) dragEnd.current = Date.now();
@@ -168,6 +168,7 @@ export default function MassCanvas({ model, onReady }) {
       onNodeDragStop={(_, n, ns) => dropped(n, ns)}
       onSelectionDrag={() => { dragging.current = true; }}
       onSelectionDragStop={(_, ns) => dropped(null, ns)}
+      onNodeDoubleClick={(_, n) => bridge.h.open(n.id)}
       onEdgeClick={(_, e) => bridge.h.selectLink(e.data.i)}
       onPaneClick={() => bridge.h.clear()}
       onPaneContextMenu={(ev) => ev.preventDefault()}
@@ -204,6 +205,12 @@ export default function MassCanvas({ model, onReady }) {
         <button type="button" title={L.dupe} onClick={() => bridge.h.duplicate()}><CopyPlus /><span>{L.dupeShort}</span></button>
         <button type="button" title={L.align} onClick={() => bridge.h.align()}><AlignCenterHorizontal /><span>{L.alignShort}</span></button>
         <button type="button" className="danger" title={L.removeMany} onClick={() => bridge.h.removePicked()}><Trash2 /><span>{L.removeShort}</span></button>
+      </NodeToolbar>
+
+      {/* Un bloc choisi : « Régler » ouvre sa fiche (comme le double-clic). */}
+      <NodeToolbar nodeId={single?.id || ''} isVisible={!!single} position={Position.Top} offset={12} className="mass-multi">
+        <button type="button" className="go" title={L.settingsTip} onClick={() => bridge.h.open(single.id)}><SlidersHorizontal /><span>{L.settings}</span></button>
+        {single?.removable && <button type="button" className="danger" title={L.removeOne} aria-label={L.removeOne} onClick={() => bridge.h.removePicked()}><Trash2 /></button>}
       </NodeToolbar>
 
       {model.minimap && (

@@ -28,6 +28,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Mass send : la fiche d'un bloc s'ouvre au centre (double-clic, Entrée ou « Régler »), avec les étapes du scénario, Précédent / Suivant et les réglages rarement utiles repliés. Nouveau Guide : ce qu'est le Mass send, un premier envoi pas à pas, chaque bloc expliqué, un lexique et les raccourcis.",
+        "Mass send: a block's panel opens in the centre (double-click, Enter or “Settings”), with the scenario's steps, Previous / Next and the rarely used settings folded away. New Guide: what Mass send is, a first send step by step, every block explained, a glossary and the shortcuts."),
       item("Mass send : la toile refaite. Glisse le fond pour choisir plusieurs blocs, puis déplace-les, duplique-les, aligne-les ou retire-les ensemble. Copier-coller, double-clic pour ajouter un bloc, mini-carte, et ? pour tous les raccourcis clavier.",
         "Mass send: the canvas reworked. Drag the background to pick several blocks, then move, duplicate, align or remove them together. Copy and paste, double-click to add a block, a minimap, and ? for every keyboard shortcut."),
       item("Code 2FA automatique en un clic : le cadenas en haut du popup déverrouille la clé avec ton mot de passe RoNote, affiche le code du moment (Copier) et la reverrouille, sans passer par les réglages.",
