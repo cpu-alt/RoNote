@@ -1,5 +1,12 @@
 import { t, locale } from './i18n.js';
 
+/** « 2.18.10 » plus récente que « 2.18.9 » : comparaison chiffre à chiffre, pas en texte. */
+export function isNewer(a, b) {
+  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+}
+
 /**
  * LES NOMBRES S'ECRIVENT COMME ROBLOX LES ECRIT : 1,836,950, virgule pour
  * les milliers, point pour la decimale, quelle que soit la langue. Le format

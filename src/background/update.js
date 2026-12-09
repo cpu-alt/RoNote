@@ -19,7 +19,7 @@
  * ==========================================================================
  */
 import { B, safe } from '../common/shim.js';
-import { isNewer } from '../common/changelog.js';
+import { isNewer } from '../common/utils.js';
 
 export const KEY = 'updateInfo';
 export const RELEASES_API = 'https://api.github.com/repos/cpu-alt/RoNote/releases/latest';

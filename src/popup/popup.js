@@ -1993,7 +1993,7 @@ async function fillUserThumbs() {
   if (!missing.length) return;
   userThumbsAsked = true;
   const got = {};
-  for (const id of missing) got[id] = (await send({ type: 'ronote:headshot', userId: id }))?.url || '';
+  await Promise.all(missing.map(async (id) => { got[id] = (await send({ type: 'ronote:headshot', userId: id }))?.url || ''; }));
   const patch = {};
   for (const k of lists) patch[k] = (data.settings?.[k] || []).map(u => (old(u) && got[u.id] ? { ...u, thumb: got[u.id], thumbAt: Date.now() } : u));
   const res = await send({ type: 'ronote:settings', patch });

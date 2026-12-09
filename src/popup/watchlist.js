@@ -112,6 +112,7 @@ export function renderWatchlist(root) {
         await send({ type: 'ronote:wl-set', remove: true, item: { id: w.id, kind: w.kind } });
       }
     });
+    let searchTimer = null;
     root.addEventListener('input', (e) => {
       if (root.dataset.tab !== 'watch') return;
       if (e.target.matches('[data-wl-target]')) { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10); return; }
@@ -119,11 +120,13 @@ export function renderWatchlist(root) {
       query = e.target.value;
       const seq = ++searchSeq;
       if (query.trim().length < 2) { found = []; paint(root); keepFocus(root, '[data-wl-q]'); return; }
-      send({ type: 'ronote:catalog-search', query }).then((res) => {
+      // Une recherche une fois la main levée : chacune parcourt tout le catalogue côté service worker.
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => send({ type: 'ronote:catalog-search', query }).then((res) => {
         if (seq !== searchSeq || root.dataset.tab !== 'watch') return;
         found = res?.items || [];
         paint(root); keepFocus(root, '[data-wl-q]');
-      }).catch(() => {});
+      }).catch(() => {}), 250);
     });
     // La cible s'enregistre en quittant le champ (ou Entrée), pas à chaque chiffre.
     root.addEventListener('change', async (e) => {

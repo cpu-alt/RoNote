@@ -129,10 +129,12 @@ export function renderValueChanges(root, openOptions) {
       root.scrollTop = 0;
       if (el.dataset.vcSrc) load(root);   // l'autre source : relue (gardée par le worker)
     });
+    let qTimer = null;
     root.addEventListener('input', (e) => {
       if (root.dataset.tab !== 'vchanges' || !e.target.matches('[data-vc-q]')) return;
       query = e.target.value;
-      paint(root);
+      clearTimeout(qTimer);
+      qTimer = setTimeout(() => paint(root), 120);   // redessinée une fois la main levée
     });
   }
   paint(root);

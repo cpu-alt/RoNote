@@ -16,12 +16,8 @@ import { MASS_SEND } from './flags.js';
 
 const item = (fr, en) => ({ fr, en });
 
-/** « 2.18.10 » plus récente que « 2.18.9 » : comparaison chiffre à chiffre, pas en texte. */
-export function isNewer(a, b) {
-  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
-  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
-  return false;
-}
+// isNewer vit dans utils.js : le service worker s'en sert sans charger tout l'historique (113 Ko) à chaque réveil.
+export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {

@@ -338,10 +338,12 @@ export function renderDeals(listEl, openOptions) {
       paint(listEl);
       listEl.scrollTop = 0;
     });
+    let qTimer = null;
     listEl.addEventListener('input', (e) => {
       if (listEl.dataset.tab !== 'deals' || !e.target.matches('[data-dl-search]')) return;
       query = e.target.value;
-      paint(listEl);
+      clearTimeout(qTimer);
+      qTimer = setTimeout(() => paint(listEl), 120);   // redessinée une fois la main levée
     });
     document.addEventListener('visibilitychange', () => { if (visible(listEl)) load(listEl, true); });
     for (const view of ['deals', 'robux']) {

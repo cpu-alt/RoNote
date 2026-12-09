@@ -326,12 +326,17 @@ export async function renderMyItems(root, inventory, hideAmounts = false) {
       write(p);
       paint(root);
     });
+    let qTimer = null;
     root.addEventListener('input', (e) => {
       if (root.dataset.tab !== 'myitems' || !e.target.matches('[data-mi-q]')) return;
       query = e.target.value;
-      paint(root);
-      const box = root.querySelector('[data-mi-q]');   // la liste est redessinée : on garde le curseur dans la recherche
-      box?.focus(); box?.setSelectionRange(box.value.length, box.value.length);
+      // Tout l'inventaire est retrié et redessiné : une fois la main levée.
+      clearTimeout(qTimer);
+      qTimer = setTimeout(() => {
+        paint(root);
+        const box = root.querySelector('[data-mi-q]');   // la liste est redessinée : on garde le curseur dans la recherche
+        box?.focus(); box?.setSelectionRange(box.value.length, box.value.length);
+      }, 150);
     });
   }
   paint(root);

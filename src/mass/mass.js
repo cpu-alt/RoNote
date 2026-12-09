@@ -1999,6 +1999,7 @@ function exportUsers() {
 
 /* --------------------------------- départ --------------------------------- */
 async function boot() {
+  const state = send('state');   // le réveil du service worker se fait pendant la lecture du stockage
   const { settings } = await B.storage.local.get('settings');
   applyLang(settings?.lang);
   // Première visite : le guide s'ouvre sur « c'est quoi ».
@@ -2006,7 +2007,7 @@ async function boot() {
   S.neuronal = !!settings?.neuronalLookup;
   fillIcons();
   renderStatic();
-  const r = await send('state');
+  const r = await state;
   S.flows = r?.flows || [];
   S.job = r?.job || null;
   S.me = r?.me || null;
@@ -2017,7 +2018,10 @@ async function boot() {
     : S.flows[0] || starterFlow(tt('Mon mass send')));
   bind();
   onStoredChange(['massJob'], 250, (v) => {
+    // Le journal est redessiné à chaque écriture : il garde sa position de lecture.
+    const top = $('#run .log')?.scrollTop || 0;
     S.job = v.massJob ?? null; renderRun(); renderButtons();
+    const log = $('#run .log'); if (log) log.scrollTop = top;
     if (S.simsOpen && !$('#preview-sheet').hidden && S.job?.test && simsOf(S.job).length !== S.simsN) showSims(); // les nouveaux trades simulés arrivent en direct
   });
   refreshAuth();

@@ -104,10 +104,12 @@ export function renderRoliDeals(root) {
       write(p);
       paint(root);
     });
+    let qTimer = null;
     root.addEventListener('input', (e) => {
       if (root.dataset.tab !== 'rdeals' || !e.target.matches('[data-rd-q]')) return;
       query = e.target.value;
-      paint(root);
+      clearTimeout(qTimer);
+      qTimer = setTimeout(() => paint(root), 120);   // redessinée une fois la main levée
     });
   }
   paint(root);
