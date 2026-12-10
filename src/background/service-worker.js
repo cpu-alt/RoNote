@@ -8,7 +8,7 @@ import {
   getPortfolioReport, savePortfolioReport, noteSent, noteCounterSent
 } from '../common/state.js';
 import { getCatalog, readEntry, valueChanges } from '../common/roli.js';
-import { pageDetail, analyzePage, capturedForPage, resolveNames, findByName, addKnownInstances } from '../common/page-trade.js';
+import { pageDetail, analyzePage, capturedForPage, resolveNames, findByName, addKnownInstances, goneItems } from '../common/page-trade.js';
 import { setLang, t, t as tr } from '../common/i18n.js';   // `tr` : là où `t` désigne un trade
 import { syncNow, isSettingsChange, notifiedElsewhere, shareNotifs, closedElsewhere, leaveSync } from '../common/sync.js';
 import { NEURONAL } from '../common/defaults.js';
@@ -1726,6 +1726,19 @@ async function handleMessage(msg, sender = null) {
       const demand = await Promise.race([neuronalDemand(settings).catch(() => null),
         new Promise(r => setTimeout(() => r(null), 2500))]);
       return { analysis: addKnownInstances(analyzePage(page, detail, cat, captured, { extra: knownRaps, demand }), details) };
+    }
+    // Trade ouvert (reçu, envoyé) : les objets qui ne sont plus dans l'inventaire de leur propriétaire. Les
+    // inventaires de la contre-offre, gardés 1 à 3 min : revoir le trade ne relit rien. Privé ou incomplet : rien.
+    case 'ronote:trade-gone': {
+      const [settings, state] = await Promise.all([getSettings(), getState()]);
+      if (settings.pageDelta === false) return { gone: [] };
+      const gone = await Promise.all((Array.isArray(msg.sides) ? msg.sides : []).slice(0, 2).map(async (side) => {
+        const owner = Number(side?.owner), items = (Array.isArray(side?.items) ? side.items : []).slice(0, 8);
+        if (!Number.isSafeInteger(owner) || owner <= 0 || !items.length) return [];
+        const inv = await collectiblesOf(owner, false, owner === Number(state.userId)).catch(() => null);
+        return inv && !inv.private && inv.complete ? goneItems(items, inv.items) : [];
+      }));
+      return { gone };
     }
     // Cote et « projected » des objets des inventaires, sur la page de création
     // d'un trade. Aucun réseau : la table Rolimon's déjà en cache suffit.

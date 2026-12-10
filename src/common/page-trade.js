@@ -119,6 +119,25 @@ export function capturedForPage(page, captured, myId) {
 }
 
 // Ownership comes from explicit give/receive headings, or profile IDs. Never order.
+/**
+ * Les objets d'un côté d'un trade qui ne sont plus dans l'inventaire de leur propriétaire (`inv` : tradableItems) :
+ * [true si parti], dans l'ordre. Un serial connu doit s'y retrouver tel quel ; sans serial, il en faut assez
+ * d'exemplaires. Un objet sans identifiant (lu par son nom) n'est jamais dit parti.
+ */
+export function goneItems(items, inv) {
+  const left = (inv || []).map(i => ({ a: Number(i.assetId) || 0, b: Number(i.bundleId) || 0, s: String(i.serialNumber ?? '') }));
+  const take = (it, bySerial) => {
+    const k = left.findIndex(x => x.a === (Number(it.assetId) || 0) && x.b === (Number(it.bundleId) || 0)
+      && (!bySerial || x.s === String(it.serial)));
+    if (k >= 0) left.splice(k, 1);
+    return k >= 0;
+  };
+  const named = (it) => !(Number(it.assetId) || Number(it.bundleId));
+  // Les serials connus d'abord : chacun réserve son exemplaire avant qu'un objet sans serial ne le prenne.
+  const out = items.map(it => (named(it) ? false : it.serial ? !take(it, true) : null));
+  return out.map((v, k) => v ?? !take(items[k], false));
+}
+
 export function pageDetail(page, myId) {
   const sides = page?.sides;
   if (!Array.isArray(sides) || sides.length !== 2) return null;
@@ -246,6 +265,9 @@ export function analyzePage(page, detail, cat, captured = null, { extra = null, 
       rare: cat?.ready && item ? !!item.rare : null,
       demand: cat?.ready && item && !item.unknown ? demandOf(demand, item) : null };
   }); });
+  // Trade ouvert (reçu ou envoyé) : à qui est chaque côté, pour marquer un objet qui n'y est plus (goneItems).
+  a.pageOwners = !page.composer && samePageOffers(detail, captured) && captured.status === 'Open'
+    ? detail.offers.map(o => o.user.id) : null;
   a.pageTotals = page.sides.map((side, index) => index === detail.mine ? a.give.value : a.get.value);
   a.pageTotalsRu = a.showRu ? page.sides.map((side, index) => index === detail.mine ? a.give.ru : a.get.ru) : null;
   a.pageDemand = a.pageItems.flat().some(p => p.demand) ? page.sides.map((side, index) => {

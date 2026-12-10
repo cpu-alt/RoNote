@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { pageDetail, samePageOffers, analyzePage, addKnownInstances, demandOf, demandAverage, rankScore } from '../src/common/page-trade.js';
+import { pageDetail, samePageOffers, analyzePage, addKnownInstances, demandOf, demandAverage, rankScore, goneItems } from '../src/common/page-trade.js';
+
+// Trade ouvert : un objet parti de l'inventaire de son propriétaire (pointillés rouges sur la page).
+{
+  const inv = [{ assetId: 1, serialNumber: 12 }, { assetId: 2, serialNumber: null }, { bundleId: 9 }];
+  assert.deepEqual(goneItems([{ assetId: 1, serial: '12' }, { assetId: 1, serial: '13' }], inv), [false, true], 'a known serial must be the same copy');
+  assert.deepEqual(goneItems([{ assetId: 2 }, { assetId: 2 }], inv), [false, true], 'without serial, enough copies are needed');
+  assert.deepEqual(goneItems([{ bundleId: 9 }, { assetId: 3 }, { name: 'X' }], inv), [false, true, false], 'bundles count, an item read by name is never gone');
+  assert.deepEqual(goneItems([{ assetId: 1 }, { assetId: 1, serial: '12' }], inv), [true, false], 'serials reserve their copy first');
+}
+
 import { analyze, netRobux } from '../src/common/analysis.js';
 
 // La demande Neuronal : note du classement, N/A pour un projected ou un petit objet.

@@ -39,6 +39,7 @@
     openRolimons: 'Ouvrir sur Rolimon’s',
     rapUsed: 'RAP actuel utilisé : aucune Value publiée pour cet objet.',
     valueMissing: 'Cote temporairement indisponible',
+    gone: 'Cet objet n’est plus dans l’inventaire',
     noValue: 'Pas de Value publiée pour cet objet',
     totalLabel: 'Value Rolimon’s :',
     totalsLabel: 'Values :',
@@ -128,6 +129,7 @@
     openRolimons: 'Auf Rolimon’s öffnen',
     rapUsed: 'Aktueller RAP verwendet: keine veröffentlichte Value für dieses Item.',
     valueMissing: 'Value vorübergehend nicht verfügbar',
+    gone: 'Dieses Item ist nicht mehr im Inventar',
     noValue: 'Keine veröffentlichte Value für dieses Item',
     totalLabel: 'Rolimon’s-Value:',
     totalsLabel: 'Values:',
@@ -217,6 +219,7 @@
     openRolimons: 'Open on Rolimon’s',
     rapUsed: 'Current RAP used: no published value for this item.',
     valueMissing: 'Value temporarily unavailable',
+    gone: 'This item is no longer in the inventory',
     noValue: 'No published value for this item',
     totalLabel: 'Rolimon’s Value:',
     totalsLabel: 'Values:',
@@ -2191,8 +2194,47 @@
     for (const badge of badges.values()) { dropBadge(badge); }
     badges.clear();
     for (const total of totalBadges.values()) { total.node.remove(); total.drow.remove(); }
-    totalBadges.clear(); clearInventories(); shownPage = null; shownAnalysis = null; analysisPending = false;
+    totalBadges.clear(); clearInventories(); clearGone(); shownPage = null; shownAnalysis = null; analysisPending = false;
   };
+
+  /* ----------------------------------------------------------------------
+   * Trade ouvert (reçu, envoyé) : un objet qui n'est plus dans l'inventaire de son propriétaire est entouré de
+   * pointillés rouges, comme dans l'éditeur de contre-offre de Roblox. Le worker relit les inventaires (gardés
+   * 1 à 3 min) ; React peut redessiner une carte, `paintGone` repose alors le cadre sans redemander.
+   * -------------------------------------------------------------------- */
+  const goneCards = new Map();        // carte -> son style d'avant
+  let goneShown = null;               // { sig, gone } : la dernière réponse du worker
+  function clearGone() {
+    for (const [card, was] of goneCards) {
+      card.style.outline = was.outline; card.style.outlineOffset = was.offset;
+      if (was.title == null) card.removeAttribute('title'); else card.setAttribute('title', was.title);
+    }
+    goneCards.clear();
+  }
+  function paintGone(page, gone) {
+    clearGone();
+    page.sides.forEach((side, s) => side.items.forEach((item, i) => {
+      const card = item.card || item.link;
+      if (!gone?.[s]?.[i] || !card?.style) return;
+      goneCards.set(card, { outline: card.style.outline, offset: card.style.outlineOffset, title: card.getAttribute('title') });
+      card.style.outline = '2px dashed #e5484d'; card.style.outlineOffset = '-2px';
+      card.setAttribute('title', TEXT.gone);
+    }));
+  }
+  async function markGone(page, analysis, sig, current) {
+    const owners = analysis?.pageOwners;
+    if (!owners || page.composer) { goneShown = null; clearGone(); return; }
+    if (goneShown?.sig === sig) { paintGone(page, goneShown.gone); return; }   // une fois par trade affiché
+    const sides = page.sides.map((side, s) => ({ owner: owners[s], items: side.items.map((item, i) => {
+      const info = analysis.pageItems?.[s]?.[i];
+      return { assetId: item.assetId || info?.assetId || 0, bundleId: item.bundleId || info?.bundleId || 0,
+        serial: info?.serial || (item.card?.querySelectorAll ? serialOf(item.card) : '') || null };
+    }) }));
+    const res = await B.runtime.sendMessage({ type: 'ronote:trade-gone', sides }).catch(() => null);
+    if (current !== generation || !host?.isConnected || !res) return;
+    goneShown = { sig, gone: res.gone };
+    paintGone(page, res.gone);
+  }
 
   function isDivider(el) {
     if (!el || el === host || (el.textContent || '').trim() || el.querySelector?.('a,button,input,img')) return false;
@@ -2567,10 +2609,13 @@
     if (sig === signature && host?.isConnected && Date.now() < retryAt) {
       fitHost();
       tidyBannerBoundary();
-      renderItems(page, shownAnalysis, analysisPending); renderTotals(page, shownAnalysis, analysisPending); return;
+      renderItems(page, shownAnalysis, analysisPending); renderTotals(page, shownAnalysis, analysisPending);
+      if (goneShown?.sig === sig) paintGone(page, goneShown.gone);
+      return;
     }
     const changed = sig !== signature || !host?.isConnected;
     if (changed) {
+      clearGone(); goneShown = null;
       generation++;
       signature = sig;
       retries = 0;
@@ -2580,7 +2625,7 @@
     const saved = cache.get(sig);
     if (saved && Date.now() - saved.at < 60000) {
       analysisPending = false;
-      render(saved.analysis); retryAt = saved.at + 60000; return;
+      render(saved.analysis); retryAt = saved.at + 60000; markGone(page, saved.analysis, sig, generation); return;
     }
     analysisPending = true;
     if (changed) render(good.get(sig) || local, !good.has(sig));
@@ -2606,6 +2651,7 @@
         if (good.size > 40) good.delete(good.keys().next().value);
       }
       render(analysis);
+      markGone(page, analysis, sig, current);
       // Seule une réponse complète est gardée une minute ; une Value manquante se redemande.
       if (result?.analysis?.valueAvailable) {
         cache.set(sig, { analysis, at: Date.now() });
