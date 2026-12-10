@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Studio Flex : huit fonds animés refaits (Néon, Club, Or, Holo…), quatre sons composés pour RoNote, et tous tes imports gardés ; glisse des fichiers sur le Studio pour les importer.",
+        "Flex Studio: eight redone animated backgrounds (Neon, Club, Gold, Holo…), four sounds made for RoNote, and all your imports kept; drop files on the Studio to import them."),
       item("Popup : l'écart au RAP en étiquette sur chaque trade, des boutons Contre-offre et Refuser qui ne ratent plus, et la pastille des onglets qui ne se décale plus.",
         "Popup: the RAP gap as a tag on every trade, Counter and Decline buttons that no longer miss, and a tab highlight that no longer drifts."),
       item("Trades reçus et envoyés : un item qui n'est plus dans l'inventaire de son propriétaire est entouré de pointillés rouges.",

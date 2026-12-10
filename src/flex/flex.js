@@ -23,9 +23,9 @@
  *  figée mais un calque redessiné à la taille voulue (`S.motion.frame`) : à
  *  celle de l'aperçu pendant qu'on règle, en pleine définition à l'export.
  *
- *  Réglages retenus : `flexStudio` { bg, dim, blur, out, frame, showName, sound, soundAt, soundVol, trade }. Le fond
- *  importé vit à part (`flexBgCustom`, data: URL), une seule fois ; le son importé
- *  aussi (`flexSoundCustom`).
+ *  Réglages retenus : `flexStudio` { bg, dim, blur, out, frame, showName, sound, soundAt, soundVol, trade }. Les fonds
+ *  et les sons importés vivent dans la bibliothèque (library.js, IndexedDB), tous gardés : `lib:<id>` dans `bg` ou
+ *  `sound`. Un fichier se glisse n'importe où sur le Studio.
  * ==========================================================================
  */
 import { B } from '../common/shim.js';
@@ -38,6 +38,7 @@ import { GALLERY, DEFAULT_BG, loadBackground, compose, assetUrl, paintOf } from 
 import { drawTrade, drawWallet, drawRecap, FONT, rgba } from './cards.js';
 import { GifEncoder, breathe } from './gif.js';
 import { RANGES, WALLET_KEY, walletPrefs, saveWalletPref, walletFlexData } from './wallet.js';
+import { listLib, addLib, removeLib, adoptLegacy, libUrl, dropUrl } from './library.js';
 
 const LOGO = new URL('../icons/icon128.png', import.meta.url).href;
 const TRADE_DEFAULTS = { format: 'card', metric: '', caption: '', show: { itemValues: true, serials: true, compare: true, robux: true, date: true } };
@@ -46,7 +47,7 @@ const KIND = { trade: 'Trade Flex', wallet: 'Portfolio Flex', month: 'Bilan du m
 let AV = null;                                     // avatar.js, chargé pour le Studio Avatar seulement
 
 const S = {
-  job: null, prefs: null, custom: '', soundCustom: '',
+  job: null, prefs: null, lib: { bg: [], sound: [] },
   choice: null, bg: null, fg: document.createElement('canvas'), glass: [],
   anon: false, months: null, at: 0, history: null, images: [],
   busy: false, t0: performance.now(), drawing: 0,
@@ -223,16 +224,29 @@ async function loadPrefs() {
   };
   if (prefs.v !== 2) { prefs.dim = Math.min(prefs.dim ?? 22, 22); prefs.v = 2; }   // 7 déc. : « qu'on voie mieux l'image derrière »
   prefs.trade = { ...TRADE_DEFAULTS, ...prefs.trade, show: { ...TRADE_DEFAULTS.show, ...prefs.trade?.show } };
-  S.custom = got.flexBgCustom || got.flexBackground || '';
-  S.soundCustom = got.flexSoundCustom || '';
+  // 10 déc. : la bibliothèque des imports ; l'import unique d'avant y passe une fois.
+  const moved = await adoptLegacy(B, { bg: got.flexBgCustom || got.flexBackground, sound: got.flexSoundCustom }).catch(() => ({}));
+  [S.lib.bg, S.lib.sound] = await Promise.all([listLib('bg'), listLib('sound')]).catch(() => [[], []]);
+  if (prefs.bg === 'custom') prefs.bg = moved.bg ? `lib:${moved.bg.id}` : DEFAULT_BG;
+  if (prefs.sound === 'custom') {
+    prefs.sound = moved.sound ? `lib:${moved.sound.id}` : '';
+    if (moved.sound && prefs.soundAt?.custom) prefs.soundAt[prefs.sound] = prefs.soundAt.custom;
+  }
   await loadPersoSounds();
   prefs.soundVol ??= 60;                              // 8 déc. : « c'est un peu fort »
   prefs.soundAt ||= {};                               // le début choisi, par son
   prefs.frame ||= 'card';                             // 'card' ou 'tiktok'
   prefs.showName ??= false;                           // le pseudo sur la carte : seulement si on le demande
   if (!soundSrc(prefs.sound)) prefs.sound = '';
-  if (prefs.bg === 'custom' && !S.custom) prefs.bg = DEFAULT_BG;
+  if (!libItem(prefs.bg) && !GALLERY.some(b => b.id === prefs.bg)) prefs.bg = DEFAULT_BG;   // un import retiré, un fond dessiné d'avant le 10 déc.
   return prefs;
+}
+/** Une entrée de la bibliothèque, par son identifiant de réglage (`lib:<id>`). */
+const libItem = (key) => [...S.lib.bg, ...S.lib.sound].find(x => `lib:${x.id}` === key) || null;
+/** Le choix d'un fond : un fond de la galerie, ou une entrée de la bibliothèque (son adresse et son type). */
+function choiceOf(id) {
+  const it = libItem(id);
+  return it ? { id, data: libUrl(it), type: it.type } : { id };
 }
 const savePrefs = () => B.storage.local.set({ flexStudio: S.prefs }).catch(() => {});
 
@@ -263,7 +277,7 @@ async function start() {
   document.body.classList.remove('loading');
   // Le fond et la carte se préparent ensemble ; la carte apparaît dès que les deux sont là.
   const [, images] = await Promise.all([
-    pick({ id: S.prefs.bg, data: S.prefs.bg === 'custom' ? S.custom : undefined }, false),
+    pick(choiceOf(S.prefs.bg), false),
     S.job.kind === 'trade' ? Promise.all((S.job.trade?.images || []).map(loadImg)) : null
   ]);
   if (images) S.images = images;
@@ -485,11 +499,10 @@ async function pick(choice, flash = true) {
 }
 
 function renderGallery() {
-  const list = [...GALLERY.map(b => ({ ...b, choice: { id: b.id } }))];
-  if (S.custom) {
-    const kind = /^data:video\//.test(S.custom) ? 'video' : /^data:image\/gif/.test(S.custom) ? 'gif' : 'photo';
-    list.push({ id: 'custom', name: 'Ton image', custom: kind, choice: { id: 'custom', data: S.custom } });
-  }
+  // Tes imports d'abord (le plus récent en tête), puis la galerie fournie.
+  const list = [...S.lib.bg.map(it => ({ id: `lib:${it.id}`, name: it.name || t('Ton image'), lib: it.id,
+    custom: /^video\//.test(it.type) ? 'video' : it.type === 'image/gif' ? 'gif' : 'photo', choice: choiceOf(`lib:${it.id}`) })),
+  ...GALLERY.map(b => ({ ...b, choice: { id: b.id } }))];
   const gal = $('#gallery');
   gal.innerHTML = list.map((b, n) => {
     const moving = b.video || b.period || b.custom === 'video' || b.custom === 'gif';
@@ -497,12 +510,19 @@ function renderGallery() {
     const badge = !moving ? '' : b.paint ? `<i class="badge paint">${ic('wave')}<b>${escapeHtml(t('Animé'))}</b></i>`
       : `<i class="badge video">${ic('play')}<b>${b.custom === 'gif' ? 'GIF' : escapeHtml(t('Vidéo'))}</b></i>`;
     return `<button type="button" class="tile" role="option" data-id="${b.id}" style="--n:${n}" aria-selected="${b.id === S.prefs.bg}" title="${escapeHtml(t(b.name))}">
-      <span class="glare" aria-hidden="true"></span><span class="name">${escapeHtml(t(b.name))}</span>${badge}<i class="check">${ic('check')}</i></button>`;
-  }).join('') + `<button type="button" class="tile add" id="add" style="--n:${list.length}" title="${escapeHtml(t('Importer une image, un GIF ou une vidéo'))}">${ic('upload')}<span>${escapeHtml(t('Importer'))}</span></button>`;
+      <span class="glare" aria-hidden="true"></span><span class="name">${escapeHtml(b.lib ? b.name : t(b.name))}</span>${badge}<i class="check">${ic('check')}</i>${b.lib
+        ? `<span class="del" role="button" tabindex="0" data-del="${b.lib}" title="${escapeHtml(t('Retirer de tes fonds'))}" aria-label="${escapeHtml(t('Retirer de tes fonds'))}">${ic('x')}</span>` : ''}</button>`;
+  }).join('');
+  // L'import en tête : c'est là qu'arrivent tes fonds.
+  gal.insertAdjacentHTML('afterbegin', `<button type="button" class="tile add" id="add" style="--n:0" title="${escapeHtml(t('Importer des images, des GIF ou des vidéos (ou glisse-les sur la page)'))}">${ic('upload')}<span>${escapeHtml(t('Importer'))}</span></button>`);
 
   list.forEach((b) => {
     const el = gal.querySelector(`[data-id="${b.id}"]`);
-    el.addEventListener('click', () => pick(b.choice));
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-del]')) { e.stopPropagation(); return forgetBg(b.lib); }
+      pick(b.choice);
+    });
+    el.querySelector('[data-del]')?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); forgetBg(b.lib); } });
     if (b.thumb || b.custom === 'photo' || b.custom === 'gif') {
       el.prepend(Object.assign(new Image(), { src: b.thumb ? assetUrl(b.thumb) : b.choice.data, alt: '', decoding: 'async' }));
     }
@@ -576,31 +596,96 @@ function renderGallery() {
   gal.addEventListener('pointerleave', () => { cancelAnimationFrame(raf); raf = 0; leave(); });
 }
 
-$('#file').addEventListener('change', async (e) => {
-  const file = e.target.files?.[0];
-  e.target.value = '';
-  if (!file) return;
-  if (!/^(image\/(png|jpeg|webp|gif)|video\/(mp4|webm))$/.test(file.type)) return toast(t('Format non pris en charge : image, GIF, MP4 ou WebM.'), true);
-  if (file.size > MAX_IMPORT) return toast(t('Fichier trop lourd (8 Mo maximum).'), true);
-  let data;
+/** Un fond importé : rangé dans la bibliothèque. null (et un message) s'il ne va pas. */
+async function importBg(file) {
+  if (!/^(image\/(png|jpeg|webp|gif)|video\/(mp4|webm))$/.test(file.type)) { toast(t('Format non pris en charge : image, GIF, MP4 ou WebM.'), true); return null; }
+  if (file.size > MAX_IMPORT) { toast(t('Fichier trop lourd (8 Mo maximum).'), true); return null; }
+  let blob = file;
   if (/^image\/(png|jpeg|webp)$/.test(file.type)) {
     // Une photo est ramenée à la taille d'une carte ; un GIF ou une vidéo gardent toutes leurs images.
     const bmp = await createImageBitmap(file).catch(() => null);
-    if (!bmp) return toast(t('Image illisible.'), true);
+    if (!bmp) { toast(t('Image illisible.'), true); return null; }
     const k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
     const c = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    data = c.toDataURL('image/jpeg', 0.9);
-  } else {
-    data = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsDataURL(file); });
+    blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.9));
   }
-  S.custom = data;
-  await B.storage.local.set({ flexBgCustom: data }).catch(() => {});
-  S.prefs.bg = 'custom';
+  const it = await addLib('bg', blob, file.name).catch(() => null);
+  if (!it) { toast(t('Impossible de garder ce fichier.'), true); return null; }
+  S.lib.bg = await listLib('bg').catch(() => [it, ...S.lib.bg]);
+  return it;
+}
+/** Un son importé : le navigateur doit savoir le décoder (le seul contrôle qui dise si l'export marchera). */
+async function importSound(file) {
+  if (file.size > MAX_IMPORT) { toast(t('Fichier trop lourd (8 Mo maximum).'), true); return null; }
+  const ctx = new AudioContext();
+  const fine = await file.arrayBuffer().then(b => ctx.decodeAudioData(b)).then(() => true, () => false);
+  ctx.close();
+  if (!fine) { toast(t('Son illisible : choisis un MP3, WAV, OGG ou M4A.'), true); return null; }
+  const it = await addLib('sound', file, file.name).catch(() => null);
+  if (!it) { toast(t('Impossible de garder ce fichier.'), true); return null; }
+  S.lib.sound = await listLib('sound').catch(() => [it, ...S.lib.sound]);
+  return it;
+}
+/** Des fichiers importés (bouton ou glisser-déposer) : un son va aux sons, une image ou une vidéo aux fonds.
+ *  `asSound` : une vidéo lâchée sur le bloc Son donne sa piste son. Le dernier de chaque genre est choisi. */
+async function importFiles(files, asSound = false) {
+  let bg = null, snd = null;
+  for (const f of [...files].slice(0, 12)) {
+    if (/^audio\//.test(f.type) || (asSound && /^video\//.test(f.type))) snd = await importSound(f) || snd;
+    else bg = await importBg(f) || bg;
+  }
+  if (bg) { renderGallery(); await pick(choiceOf(`lib:${bg.id}`)); }
+  if (snd) {
+    S.prefs.sound = `lib:${snd.id}`;
+    S.prefs.soundAt[S.prefs.sound] = 0;
+    savePrefs(); renderSounds(); syncExport(); cueSound(); playPreview();
+  }
+  if (bg || snd) toast(t(bg && snd ? 'Tes fichiers sont prêts. Ils restent sur ton ordinateur.'
+    : bg ? 'Ton fond est prêt. Il reste sur ton ordinateur.' : 'Ton son est prêt. Il reste sur ton ordinateur.'));
+}
+async function forgetBg(id) {
+  await removeLib(id).catch(() => {});
+  dropUrl(id);
+  S.lib.bg = S.lib.bg.filter(x => x.id !== id);
+  const was = S.prefs.bg === `lib:${id}`;
   renderGallery();
-  await pick({ id: 'custom', data });
-  toast(t('Ton fond est prêt. Il reste sur ton ordinateur.'));
+  if (was) await pick({ id: DEFAULT_BG });
+  toast(t('Fond retiré.'));
+}
+async function forgetSound(id) {
+  await removeLib(id).catch(() => {});
+  dropUrl(id);
+  S.lib.sound = S.lib.sound.filter(x => x.id !== id);
+  if (S.prefs.sound === `lib:${id}`) { stopPreview(); S.prefs.sound = ''; savePrefs(); syncExport(); cueSound(); }
+  renderSounds();
+  toast(t('Son retiré.'));
+}
+
+$('#file').addEventListener('change', async (e) => {
+  const files = [...(e.target.files || [])];
+  e.target.value = '';
+  if (files.length) await importFiles(files);
 });
+
+/* Glisser-déposer : un fichier lâché n'importe où sur le Studio ; sur le bloc Son, une vidéo donne sa piste son. */
+{
+  let depth = 0;
+  const has = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  addEventListener('dragenter', (e) => { if (!has(e) || !S.job) return; e.preventDefault(); if (depth++ === 0) document.body.classList.add('dropping'); });
+  addEventListener('dragleave', (e) => { if (!has(e)) return; if (--depth <= 0) { depth = 0; document.body.classList.remove('dropping'); } });
+  addEventListener('dragover', (e) => {
+    if (!has(e) || !S.job) return;
+    e.preventDefault();
+    document.body.classList.toggle('drop-sound', !!e.target.closest?.('#sound'));
+  });
+  addEventListener('drop', (e) => {
+    if (!has(e)) return;
+    e.preventDefault();
+    depth = 0; document.body.classList.remove('dropping', 'drop-sound');
+    if (S.job) importFiles(e.dataTransfer.files, !!e.target.closest?.('#sound'));
+  });
+}
 
 /* ================================ réglages ================================ */
 
@@ -862,8 +947,8 @@ async function recordWith(mime, ctx, buf) {
 
 /* ================================== son =================================== */
 
-// Musiques CC0 d'OpenGameArt (crédits dans docs/technique.md), coupées à 20 s : la vidéo n'en dure pas plus.
-const SOUNDS = [{ id: 'trap', name: 'Trap' }, { id: 'lofi', name: 'Lo-fi' }, { id: 'beat', name: 'Beat' }, { id: 'chill', name: 'Chill' }];
+// Composés par RoNote (tools/flex-sounds.py, 10 déc.), dans le style que MYd écoute : 25 à 35 s, la vidéo en prend 20.
+const SOUNDS = [{ id: 'slowed', name: 'Slowed' }, { id: 'drill', name: 'Drill' }, { id: 'love', name: 'Love' }, { id: 'hyper', name: 'Hyper' }];
 /** Les sons perso de MYd (sounds/perso/, ignoré par git, jamais dans un paquet publié) passent devant, s'ils sont là. */
 async function loadPersoSounds() {
   const list = await fetch(assetUrl('sounds/perso/list.json')).then(r => (r.ok ? r.json() : []), () => []).catch(() => []);
@@ -875,16 +960,18 @@ const preview = new Audio();
 const soundAt = () => Math.max(0, Math.min(S.prefs.soundAt[S.prefs.sound] || 0, (TL?.dur || Infinity) - CLIP));
 preview.addEventListener('pause', () => { $('#sounds .playing')?.classList.remove('playing'); $('#tl-head').classList.remove('on'); });
 function soundSrc(id) {
-  if (id === 'custom') return S.soundCustom;
+  if (String(id).startsWith('lib:')) { const it = libItem(id); return it ? libUrl(it) : ''; }
   const s = SOUNDS.find(x => x.id === id);
   return s ? s.src || assetUrl(`sounds/${id}.mp3`) : '';
 }
 const stopPreview = () => preview.pause();
 
 function renderSounds() {
-  const list = [{ id: '', name: t('Aucun') }, ...SOUNDS, ...(S.soundCustom ? [{ id: 'custom', name: t('Ton son') }] : [])];
-  $('#sounds').innerHTML = list.map(s => `<button type="button" data-v="${s.id}" aria-pressed="${s.id === S.prefs.sound}">${escapeHtml(s.name)}</button>`).join('')
-    + `<button type="button" class="add" data-add title="${escapeHtml(t('Un fichier audio de ton ordinateur (8 Mo maximum).'))}">${ic('plus')}<span>${escapeHtml(t('Importer un son'))}</span></button>`;
+  const mine = S.lib.sound.map(it => ({ id: `lib:${it.id}`, name: it.name || t('Ton son'), lib: it.id }));
+  const list = [{ id: '', name: t('Aucun') }, ...mine, ...SOUNDS];
+  $('#sounds').innerHTML = list.map(s => `<button type="button" data-v="${s.id}" aria-pressed="${s.id === S.prefs.sound}"${s.lib ? ' class="mine"' : ''}>${escapeHtml(s.name)}${s.lib
+      ? `<span class="del" role="button" tabindex="0" data-sdel="${s.lib}" title="${escapeHtml(t('Retirer de tes sons'))}" aria-label="${escapeHtml(t('Retirer de tes sons'))}">${ic('x')}</span>` : ''}</button>`).join('')
+    + `<button type="button" class="add" data-add title="${escapeHtml(t('Des fichiers audio de ton ordinateur, 8 Mo maximum chacun (ou glisse-les ici).'))}">${ic('plus')}<span>${escapeHtml(t('Importer un son'))}</span></button>`;
 }
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -1037,6 +1124,8 @@ function setupSound() {
   setupVolume();
   cueSound();
   $('#sounds').addEventListener('click', (e) => {
+    const del = e.target.closest('[data-sdel]');
+    if (del) { e.stopPropagation(); return forgetSound(del.dataset.sdel); }
     const b = e.target.closest('button');
     if (!b) return;
     if (b.hasAttribute('data-add')) return $('#sound-file').click();
@@ -1044,23 +1133,14 @@ function setupSound() {
     S.prefs.sound = b.dataset.v;
     savePrefs(); renderSounds(); syncExport(); cueSound(); playPreview();
   });
+  $('#sounds').addEventListener('keydown', (e) => {
+    const del = e.target.closest?.('[data-sdel]');
+    if (del && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); forgetSound(del.dataset.sdel); }
+  });
   $('#sound-file').addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
+    const files = [...(e.target.files || [])];
     e.target.value = '';
-    if (!file) return;
-    if (file.size > MAX_IMPORT) return toast(t('Fichier trop lourd (8 Mo maximum).'), true);
-    // Le seul contrôle qui vaille : le navigateur sait-il le décoder ? (MP3, WAV, OGG, M4A, la piste son d'un MP4…)
-    const ctx = new AudioContext();
-    const fine = await file.arrayBuffer().then(b => ctx.decodeAudioData(b)).then(() => true, () => false);
-    ctx.close();
-    if (!fine) return toast(t('Son illisible : choisis un MP3, WAV, OGG ou M4A.'), true);
-    const data = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsDataURL(file); });
-    S.soundCustom = data;
-    await B.storage.local.set({ flexSoundCustom: data }).catch(() => {});
-    S.prefs.sound = 'custom';
-    S.prefs.soundAt.custom = 0;                       // un nouveau son repart de son début
-    savePrefs(); renderSounds(); syncExport(); cueSound(); playPreview();
-    toast(t('Ton son est prêt. Il reste sur ton ordinateur.'));
+    if (files.length) await importFiles(files, true);
   });
 }
 

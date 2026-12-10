@@ -998,6 +998,15 @@ try {
     check('fonds animés : chacun boucle sans saut', same, same.map(() => true));
   }
 
+  // --- 10 déc. : la bibliothèque du Studio garde chaque import, et en retire un sur demande.
+  {
+    const lib = await import('../src/flex/library.js');
+    const it = await lib.addLib('sound', new Blob(['x'], { type: 'audio/mpeg' }), 'essai.mp3');
+    check('bibliothèque : rangé, sans extension', (await lib.listLib('sound')).find(x => x.id === it.id)?.name, 'essai');
+    await lib.removeLib(it.id);
+    check('bibliothèque : retiré', (await lib.listLib('sound')).some(x => x.id === it.id), false);
+  }
+
   // --- 1er déc. : les événements du jour ne sont jamais coupés (compteurs de l'accueil), et les jeux rapides.
   {
     const { keepWithToday } = await import('../src/common/state.js');

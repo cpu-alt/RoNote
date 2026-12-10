@@ -1828,20 +1828,27 @@ fond est calmé (assombri à 40, flou 3 au moins).
 
 **Pseudo** (`showName`, faux par défaut) : `state.userLogin` passé aux cartes en `name` ; jamais sur une carte anonyme.
 `outSize()` donne la taille de sortie à l'aperçu, au PNG, à la vidéo et au GIF. Un son importé est validé en le décodant (`decodeAudioData`) : c'est le seul contrôle qui dise si
-l'export marchera. Il est gardé en data: URL dans `flexSoundCustom`, comme le fond importé.
+l'export marchera. Depuis le 10 déc., il rejoint la bibliothèque des imports (voir « Studio Flex : la bibliothèque… »).
 
 **Pas de liens YouTube ni Spotify** : Spotify est protégé (DRM, rien à capter) et extraire le son de YouTube est
 interdit par ses conditions et par le règlement du Chrome Web Store (refus de l'extension). L'import de fichier couvre le besoin.
 
-Les quatre sons fournis (`src/assets/flex/sounds/`, coupés à 20 s, normalisés à -14 LUFS, MP3 128 kb/s) sont en
-**CC0** sur OpenGameArt (aucune attribution exigée, crédités ici quand même) :
+Les quatre sons fournis (`src/assets/flex/sounds/`, 25 à 35 s, ~-14 LUFS, MP3 128 kb/s) sont **composés par RoNote**
+depuis le 10 déc. : `python tools/flex-sounds.py` les synthétise de zéro avec numpy (808 glissées, kick, clap, charleys en
+rafales, piano et cloches additifs, guitare Karplus-Strong, nappes, supersaws, réverb par convolution, sidechain), sans
+aucun échantillon : ils sont à nous, sans licence à suivre. Les anciens (CC0 d'OpenGameArt) étaient « vraiment pas ouf »
+pour MYd. Le style suit ses morceaux (relevé fait en local sur ses fichiers, jamais publiés : tonalités mineures, 76 à
+90 BPM ou demi-temps, sub-bass qui domine) sans en reprendre une note :
 
-| Fichier | Titre | Auteur | Page |
-|---|---|---|---|
-| `trap.mp3` | Try me! | iamoneabe | opengameart.org/content/try-me |
-| `lofi.mp3` | Lofi Hip Hop Loop | omfgdude | opengameart.org/content/lofi-hip-hop-loop |
-| `beat.mp3` | Looping Beats (01) | bretbernhoft | opengameart.org/content/looping-beats |
-| `chill.mp3` | Simple BGM Loop | Theforeshadower | opengameart.org/content/simple-bgm-loop |
+| Fichier | Style |
+|---|---|
+| `slowed.mp3` | ré mineur, piano et cloches noyés de réverb, 808 longue, joué à 104 BPM puis ralenti à 88 (« slowed ») |
+| `drill.mp3` | sol mineur, 142 BPM en demi-temps, 808 qui glissent, caisse décalée de la drill, chœur sombre |
+| `love.mp3` | la mineur, guitare nylon en arpèges (cadence andalouse), 808 et charleys trap, 76 BPM |
+| `hyper.mp3` | la mineur, 140 BPM, supersaws qui pompent sur le kick, arpège de cloches : hyperpop mélodique |
+
+Le mix se vérifie à l'analyse (part de l'énergie par bande) : un premier jet laissait la sub-bass à 75 % et la mélodie
+sous 2 %, inaudible sur un téléphone ; les instruments mélodiques ont été remontés (7 à 12 % dans les médiums).
 
 **Sons perso (local seulement).** `src/assets/flex/sounds/perso/` (ignoré par git) : des morceaux de MYd, sous droits,
 listés dans `list.json` (`[{ id, name, file }]`). S'il existe, le Studio les met en tête des sons ; sinon rien ne change.
@@ -1946,6 +1953,27 @@ fois par taille la matrice de points et les six caractères en vignettes (blanch
 image ne fait que des `drawImage` et `fillRect`, l'intensité passant par `globalAlpha`, une couleur par passe : ~55 images/s.
 Mesure : le Studio en aperçu, un fond après l'autre, en comptant les `requestAnimationFrame` sur 2 s (les autres fonds
 sont entre 52 et 60). Un nouveau fond dessiné doit passer cette mesure : pas de `fillText` par case dans la boucle.
+
+## Studio Flex : les fonds dessinés refaits, la bibliothèque des imports (10 déc.)
+
+**Les fonds.** Terminal, R$, Aurore, Synthwave, Pluie de R$, Or et Carbone (« vraiment pas dingues ») laissent la
+place à Néon (ville sous la pluie), Club (lasers et stroboscope), Or (poussière d'or et éclats), Holo (chrome irisé),
+Fumée, Soie, Hyperespace et Équaliseur. Les identifiants `synthwave`, `gold`, `aurora` et `carbon` sont gardés : les
+looks du Studio Avatar et les réglages déjà enregistrés les citent ; un identifiant disparu revient au fond par défaut.
+Trois techniques gardent chaque image sous ~3,5 ms en 1080×1350 :
+- `layer()` : ce qui ne bouge pas (la ville, le velours, la salle) est dessiné une fois par fond et par taille ;
+- `glow()` / `glint()` : les lueurs et les éclats sont des vignettes, posées par `drawImage` ;
+- `field()` : Soie, Fumée et Holo sont un champ de sinus déformés calculé sur une grille de 96 de large, coloré par une
+  rampe de 256 teintes, flouté d'un point puis agrandi par le lissage du navigateur. Sans ce flou, l'agrandissement
+  bilinéaire trace des arêtes en croix là où ça contraste.
+Chaque mouvement fait un nombre entier de tours par boucle ; l'auto-test « fonds animés : chacun boucle sans saut » le vérifie.
+
+**La bibliothèque** (`src/flex/library.js`). MYd voulait tout garder, pas seulement le dernier fond importé. Les
+fichiers vont dans IndexedDB (`ronote-flex`), en Blob : dans `storage.local`, chaque data: URL de 8 Mo serait passée à
+tous les onglets qui écoutent `onChanged`, et relue en entier à chaque ouverture. 40 par genre au plus, le plus ancien
+part. Un réglage pointe sur `lib:<id>`. Les anciens imports uniques (`flexBgCustom`, `flexSoundCustom`) y sont repris
+une fois puis effacés. Un fichier se glisse n'importe où sur le Studio (plusieurs à la fois, un son va aux sons, une
+image ou une vidéo aux fonds) ; lâchée sur le bloc Son, une vidéo donne sa piste son. Une croix au survol retire un import.
 
 
 ## Le code 2FA : accès rapide, activation à côté de Roblox, bloc Authentificateur (9 déc.)
