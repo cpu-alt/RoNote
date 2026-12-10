@@ -84,7 +84,7 @@ const level = (v) => (typeof v === 'number' && v >= 0 ? v : -1);
  * v3 a laisse tomber « hype ». `rare` est donc en 9 chez v1 et en 8 chez v3 :
  * on lit la DERNIERE colonne, ce qui vaut pour les deux.
  */
-function normalizeEntry(d) {
+export function normalizeEntry(d) {
   if (!Array.isArray(d) || d.length < 5) return null;
   const rap = num(d[2]);
   const value = num(d[3]);

@@ -19,3 +19,5 @@ graphify-out/
 
 # Sons perso de MYd pour le Studio Flex : morceaux sous droits, jamais publiés (ni dépôt ni stores)
 src/assets/flex/sounds/perso/
+# test stratégique du Mass send : mon userId et l'URL du webhook Discord (tools/strat-test.mjs)
+.strat-test.env
