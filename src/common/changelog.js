@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Popup : l'écart au RAP sous celui en value, des boutons Contre-offre et Refuser qui ne ratent plus, et la pastille des onglets qui ne se décale plus.",
+        "Popup: the RAP gap under the value one, Counter and Decline buttons that no longer miss, and a tab highlight that no longer drifts."),
       item("Trades reçus et envoyés : un item qui n'est plus dans l'inventaire de son propriétaire est entouré de pointillés rouges.",
         "Inbound and outbound trades: an item no longer in its owner's inventory gets a red dashed outline."),
       item("Mass send : le prix Smart du Projected flip te fait gagner en value, en RAP, ou les deux à la fois.",

@@ -419,6 +419,10 @@ button.icon.spin span { animation: spin .8s linear infinite; }
 }
 .tc-pill b { font-weight: 800; }
 .tc-pill-p { font-weight: 650; opacity: .75; }
+.tc-pill-m { display: inline-flex; flex-direction: column; line-height: 1.2; }
+.tc-pill-r { font-size: 9.5px; font-weight: 700; color: var(--even); }
+.tc-pill-r.win { color: var(--win); }
+.tc-pill-r.loss { color: var(--loss); }
 .tc-pill.win     { background: #2fd07024; color: var(--win); }
 .tc-pill.loss    { background: #ff5f6624; color: var(--loss); }
 .tc-pill.unknown { background: #c792ea22; color: var(--face); }

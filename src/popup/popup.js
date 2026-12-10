@@ -631,6 +631,16 @@ const itemUrl = (i) => (i.bundleId
 
 /* ============================== une carte =============================== */
 
+/** À côté de l'écart principal, l'autre chiffre : le RAP (comparé en value), ou la value (comparé au RAP). Sa propre
+ * couleur : RAP en hausse et value en baisse, c'est justement ce qu'il faut voir d'un coup d'œil. */
+function pillOther(a) {
+  const rap = a.basis !== 'rap';
+  if (!rap && !a.hasValues) return '';
+  const d = rap ? a.deltaRap : a.deltaValue, p = rap ? a.pctRap : a.pctValue;
+  if (!Number.isFinite(d)) return '';
+  return `<span class="tc-pill-r ${toneOf(p, 3)}">${rap ? 'RAP' : 'Value'} ${fmtSigned(d)}</span>`;
+}
+
 function cardHtml(c, { outbound = false, enter = false } = {}) {
   const a = c.analysis;
   const link = data.state?.links?.[c.tradeId];
@@ -662,7 +672,7 @@ function cardHtml(c, { outbound = false, enter = false } = {}) {
   const verdict = a
     ? `<span class="tc-pill ${tone}" title="${escapeHtml(t(c.verdict?.label || ''))}${a.hasValues && a.basis === 'value' && !a.incomplete ? escapeHtml(` · RAP ${fmtSigned(a.deltaRap)} (${fmtPct(a.pctRap)})`) : ''}${a.showRu && !a.incomplete ? escapeHtml(` · RoUtility ${fmtSigned(a.deltaRu)} (${fmtPct(a.pctRu)})`) : ''}">${verdictIcon(c.verdict)} ${a.incomplete
       ? escapeHtml(t('sans cote'))
-      : `<b>${fmtSigned(a.deltaMain)}</b><span class="tc-pill-p">${fmtPct(a.pctMain)}</span>`}</span>`
+      : `<span class="tc-pill-m"><span><b>${fmtSigned(a.deltaMain)}</b> <span class="tc-pill-p">${fmtPct(a.pctMain)}</span></span>${pillOther(a)}</span>`}</span>`
     : '';
   // Pas de numéro de trade ici : ses 16 chiffres mangeaient le statut. Il
   // reste dans le zoom.
@@ -2899,6 +2909,7 @@ function rowHtml(kind, item, { entering = false } = {}) {
 
 let tabInTimer = 0;
 function renderList() {
+  if (pressing) { renderAfterPress = true; return; }      // un bouton enfoncé : voir releasePress
   const entering = listEl.dataset.tab !== tab;
   listEl.dataset.tab = tab;
   // En changeant d'onglet, le contenu entre en cascade (popup.css « .tab-in ») ; pas aux rafraîchissements.
@@ -3295,7 +3306,8 @@ const LIST_ACTIONS = [
   ['#rc-open', () => openSharing('month')],
   ['.jr[data-jtrade]', (el) => openAnyTrade(Number(el.dataset.jtrade), el.dataset.jkind, el)],
   // La carte entière ouvre le zoom, sauf un bouton qu'aucun geste ne réclame.
-  ['.tc-body[data-zoom]', (el, e) => { if (!e.target.closest('button')) openZoom(Number(el.dataset.zoom)); }]
+  // Un clic commencé sur un bouton n'ouvre jamais le zoom, même si le bouton a été redessiné sous le doigt.
+  ['.tc-body[data-zoom]', (el, e) => { if (!e.target.closest('button') && !pressedButton) openZoom(Number(el.dataset.zoom)); }]
 ];
 
 // Un objet (vignette d'une carte, ligne du détail, du zoom ou d'une fiche) :
@@ -3308,6 +3320,26 @@ document.addEventListener('click', (e) => {
   e.stopPropagation();
   openTradeItem(item);
 }, true);
+
+/**
+ * Un clic qui chevauche un redessin de la liste (une carte qui arrive, un relevé du worker) : le bouton enfoncé est
+ * remplacé avant le relâché, et le clic part alors sur la carte, qui ouvre le trade au lieu de contre-offrir ou de
+ * refuser. Tant qu'un bouton de la liste est enfoncé, la liste attend ; le redessin manqué passe juste après.
+ */
+let pressing = false, pressedButton = false, renderAfterPress = false;
+listEl.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  pressing = true;
+  pressedButton = !!e.target.closest('button');
+}, true);
+const releasePress = () => {
+  if (!pressing) return;
+  pressing = false;
+  // Après le clic (il suit le relâché), pour que son geste parte sur le bouton qu'on a vu.
+  setTimeout(() => { if (renderAfterPress && !pressing) { renderAfterPress = false; renderList(); } }, 80);
+};
+document.addEventListener('pointerup', releasePress, true);
+document.addEventListener('pointercancel', releasePress, true);
 
 listEl.addEventListener('click', (e) => {
   for (const [sel, run] of LIST_ACTIONS) {
@@ -3410,12 +3442,23 @@ async function load({ refresh = false } = {}) {
 function moveTabIndicator() {
   const ind = document.querySelector('.tab-ind');
   const active = document.querySelector('.tab.active');
-  if (!ind || !active) return;
-  ind.style.width = active.offsetWidth + 'px';
-  ind.style.transform = `translateX(${active.offsetLeft}px)`;
+  const bar = ind?.parentElement;
+  if (!ind || !active || !bar) return;
+  // Au sous-pixel : offsetLeft/offsetWidth arrondissent chaque onglet, l'écart s'additionnait jusqu'au dernier.
+  const a = active.getBoundingClientRect(), b = bar.getBoundingClientRect();
+  ind.style.width = a.width + 'px';
+  ind.style.transform = `translateX(${a.left - b.left - bar.clientLeft + bar.scrollLeft}px)`;
   if (!ind.classList.contains('ready')) requestAnimationFrame(() => ind.classList.add('ready'));
 }
 document.fonts?.ready?.then(moveTabIndicator);
+// Un onglet change de largeur sans qu'on clique : un compteur (Reçus 3 → 12), la barre de défilement qui apparaît
+// avec une liste plus longue, la langue, un onglet montré ou caché. La pastille suit, au lieu de rester décalée.
+{
+  let frame = 0;
+  const follow = new ResizeObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(moveTabIndicator); });
+  const bar = document.querySelector('.tabs');
+  if (bar) { follow.observe(bar); bar.querySelectorAll('.tab').forEach(el => follow.observe(el)); }
+}
 
 /**
  * Les fleches parcourent la barre d'onglets : c'est ce qu'un lecteur d'ecran
