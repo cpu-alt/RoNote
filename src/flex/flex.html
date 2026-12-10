@@ -53,6 +53,7 @@
         <h3><i data-ic="palette"></i><span>Fond</span></h3>
         <div class="gallery" id="gallery" role="listbox" aria-label="Fond"></div>
         <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" multiple hidden>
+        <input type="file" id="pack-file" accept=".zip,application/zip" multiple hidden>
       </section>
 
       <section class="grp" data-tab="scene" style="--i:1">
@@ -125,7 +126,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <!-- Le glisser-déposer : un fichier lâché n'importe où devient un fond (ou un son). -->
-  <div class="drop" aria-hidden="true"><div class="drop-in"><i data-ic="upload"></i><b class="d-bg">Lâche pour en faire ton fond</b><b class="d-snd">Lâche pour en faire ton son</b><span>Image, GIF, vidéo ou son · 8 Mo maximum</span></div></div>
+  <div class="drop" aria-hidden="true"><div class="drop-in"><i data-ic="upload"></i><b class="d-bg">Lâche pour en faire ton fond</b><b class="d-snd">Lâche pour en faire ton son</b><span>Images, vidéos, sons, un .zip ou un dossier · 8 Mo par fichier</span></div></div>
   <script type="module" src="flex.js"></script>
 </body>
 </html>

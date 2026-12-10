@@ -1971,7 +1971,20 @@ Chaque mouvement fait un nombre entier de tours par boucle ; l'auto-test « fond
 **La bibliothèque** (`src/flex/library.js`). MYd voulait tout garder, pas seulement le dernier fond importé. Les
 fichiers vont dans IndexedDB (`ronote-flex`), en Blob : dans `storage.local`, chaque data: URL de 8 Mo serait passée à
 tous les onglets qui écoutent `onChanged`, et relue en entier à chaque ouverture. 40 par genre au plus, le plus ancien
-part. Un réglage pointe sur `lib:<id>`. Les anciens imports uniques (`flexBgCustom`, `flexSoundCustom`) y sont repris
+part : 40 images (GIF compris), 40 vidéos et 40 sons, chacun sa limite (`genreOf`). Chaque fond importé garde une
+vignette WebP de 260 px (`thumbOf`) : 40 photos de 2400 px dans la galerie, c'était des centaines de Mo décodés ; pour
+une vidéo, réussir la vignette prouve aussi qu'elle se lit. Un réglage pointe sur `lib:<id>`, et `loadBackground` reçoit
+l'adresse blob: avec son type (une vidéo y prend sa propre adresse : `videoSource` libère la sienne en partant).
+
+**Les packs** (`readPack`, `readDrop`) : un .zip est lu sans bibliothèque. On lit le répertoire central à la fin du
+fichier, puis chaque fichier à la demande par `blob.slice` : rien n'est chargé en entier, même un pack de 300 Mo ; un
+fichier compressé passe par `DecompressionStream('deflate-raw')`. Le type vient de l'extension ; `__MACOSX` et les
+fichiers cachés sont écartés. Pas de ZIP64 ni de zip chiffré. Un dossier lâché est parcouru par `webkitGetAsEntry`
+(`readEntries` rend 100 fichiers à la fois : on rappelle jusqu'à vide). Test : `tools/test-flex-pack.mjs`, sur une
+fixture faite avec `zipfile` de Python.
+
+**L'export suit le fond** : sur un fond qui bouge, le bouton Image est grisé et `outKind()` donne la vidéo ; le choix
+enregistré reste « image », donc un fond fixe rend l'image. Les anciens imports uniques (`flexBgCustom`, `flexSoundCustom`) y sont repris
 une fois puis effacés. Un fichier se glisse n'importe où sur le Studio (plusieurs à la fois, un son va aux sons, une
 image ou une vidéo aux fonds) ; lâchée sur le bloc Son, une vidéo donne sa piste son. Une croix au survol retire un import.
 

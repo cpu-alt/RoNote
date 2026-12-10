@@ -305,6 +305,7 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 
 .sound-h { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 650; color: var(--dim); }
 .sound-h svg { width: 14px; height: 14px; }
 .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+#sounds { max-height: 136px; overflow-y: auto; scrollbar-width: thin; }   /* un pack peut en amener 40 */
 .chips button {
   display: flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 99px; border: 1px solid var(--line);
   background: rgba(0, 0, 0, .3); color: var(--dim); font-size: 12px; font-weight: 600; transition: color .2s, background .2s, border-color .2s;

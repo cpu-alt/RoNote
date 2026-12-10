@@ -38,7 +38,7 @@ import { GALLERY, DEFAULT_BG, loadBackground, compose, assetUrl, paintOf } from 
 import { drawTrade, drawWallet, drawRecap, FONT, rgba } from './cards.js';
 import { GifEncoder, breathe } from './gif.js';
 import { RANGES, WALLET_KEY, walletPrefs, saveWalletPref, walletFlexData } from './wallet.js';
-import { listLib, addLib, removeLib, adoptLegacy, libUrl, dropUrl } from './library.js';
+import { listLib, addLib, removeLib, adoptLegacy, libUrl, libThumb, dropUrl, readPack, readDrop, typeOf, genreOf, LIB_MAX } from './library.js';
 
 const LOGO = new URL('../icons/icon128.png', import.meta.url).href;
 const TRADE_DEFAULTS = { format: 'card', metric: '', caption: '', show: { itemValues: true, serials: true, compare: true, robux: true, date: true } };
@@ -500,7 +500,7 @@ async function pick(choice, flash = true) {
 
 function renderGallery() {
   // Tes imports d'abord (le plus récent en tête), puis la galerie fournie.
-  const list = [...S.lib.bg.map(it => ({ id: `lib:${it.id}`, name: it.name || t('Ton image'), lib: it.id,
+  const list = [...S.lib.bg.map(it => ({ id: `lib:${it.id}`, name: it.name || t('Ton image'), lib: it.id, pic: libThumb(it),
     custom: /^video\//.test(it.type) ? 'video' : it.type === 'image/gif' ? 'gif' : 'photo', choice: choiceOf(`lib:${it.id}`) })),
   ...GALLERY.map(b => ({ ...b, choice: { id: b.id } }))];
   const gal = $('#gallery');
@@ -509,12 +509,13 @@ function renderGallery() {
     // Une icône seule ; son nom se déplie au survol.
     const badge = !moving ? '' : b.paint ? `<i class="badge paint">${ic('wave')}<b>${escapeHtml(t('Animé'))}</b></i>`
       : `<i class="badge video">${ic('play')}<b>${b.custom === 'gif' ? 'GIF' : escapeHtml(t('Vidéo'))}</b></i>`;
-    return `<button type="button" class="tile" role="option" data-id="${b.id}" style="--n:${n}" aria-selected="${b.id === S.prefs.bg}" title="${escapeHtml(t(b.name))}">
+    return `<button type="button" class="tile" role="option" data-id="${b.id}" style="--n:${Math.min(n, 24)}" aria-selected="${b.id === S.prefs.bg}" title="${escapeHtml(t(b.name))}">
       <span class="glare" aria-hidden="true"></span><span class="name">${escapeHtml(b.lib ? b.name : t(b.name))}</span>${badge}<i class="check">${ic('check')}</i>${b.lib
         ? `<span class="del" role="button" tabindex="0" data-del="${b.lib}" title="${escapeHtml(t('Retirer de tes fonds'))}" aria-label="${escapeHtml(t('Retirer de tes fonds'))}">${ic('x')}</span>` : ''}</button>`;
   }).join('');
   // L'import en tête : c'est là qu'arrivent tes fonds.
-  gal.insertAdjacentHTML('afterbegin', `<button type="button" class="tile add" id="add" style="--n:0" title="${escapeHtml(t('Importer des images, des GIF ou des vidéos (ou glisse-les sur la page)'))}">${ic('upload')}<span>${escapeHtml(t('Importer'))}</span></button>`);
+  gal.insertAdjacentHTML('afterbegin', `<button type="button" class="tile add" id="add" style="--n:0" title="${escapeHtml(t('Importer des images, des GIF ou des vidéos (ou glisse-les sur la page)'))}">${ic('upload')}<span>${escapeHtml(t('Importer'))}</span></button>`
+    + `<button type="button" class="tile add" id="add-pack" style="--n:0" title="${escapeHtml(t('Un .zip plein d\'images, de vidéos et de sons : jusqu\'à {n} de chaque (un dossier se glisse sur la page).', { n: LIB_MAX }))}">${ic('box')}<span>${escapeHtml(t('Importer un pack'))}</span></button>`);
 
   list.forEach((b) => {
     const el = gal.querySelector(`[data-id="${b.id}"]`);
@@ -523,8 +524,8 @@ function renderGallery() {
       pick(b.choice);
     });
     el.querySelector('[data-del]')?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); forgetBg(b.lib); } });
-    if (b.thumb || b.custom === 'photo' || b.custom === 'gif') {
-      el.prepend(Object.assign(new Image(), { src: b.thumb ? assetUrl(b.thumb) : b.choice.data, alt: '', decoding: 'async' }));
+    if (b.thumb || b.pic || b.custom === 'photo' || b.custom === 'gif') {
+      el.prepend(Object.assign(new Image(), { src: b.thumb ? assetUrl(b.thumb) : b.pic || b.choice.data, alt: '', decoding: 'async', loading: 'lazy' }));
     }
     if (b.video || b.custom === 'video') {
       // La vidéo ne se charge qu'au premier survol, par-dessus sa vignette.
@@ -534,7 +535,7 @@ function renderGallery() {
         const img = el.querySelector('img');
         img ? img.after(v) : el.prepend(v);           // par-dessus la vignette, sous le nom
       };
-      if (!b.thumb) mount();                          // vidéo importée : pas de vignette, sa première image en tient lieu
+      if (!b.thumb && !b.pic) mount();                // vidéo importée avant le 10 déc. : pas de vignette, sa première image en tient lieu
       el.addEventListener('pointerenter', () => {
         if (REDUCED_MOTION) return;
         if (!v) mount();
@@ -562,6 +563,7 @@ function renderGallery() {
     }
   });
   $('#add').addEventListener('click', () => $('#file').click());
+  $('#add-pack').addEventListener('click', () => $('#pack-file').click());
 }
 
 /**
@@ -597,53 +599,108 @@ function renderGallery() {
 }
 
 /** Un fond importé : rangé dans la bibliothèque. null (et un message) s'il ne va pas. */
-async function importBg(file) {
-  if (!/^(image\/(png|jpeg|webp|gif)|video\/(mp4|webm))$/.test(file.type)) { toast(t('Format non pris en charge : image, GIF, MP4 ou WebM.'), true); return null; }
-  if (file.size > MAX_IMPORT) { toast(t('Fichier trop lourd (8 Mo maximum).'), true); return null; }
+/** La vignette d'un fond importé (260 px, WebP) : 40 photos en pleine taille dans la galerie prendraient des centaines de Mo.
+ *  Pour une vidéo, c'est aussi la preuve qu'elle se lit : null sinon. */
+async function thumbOf(blob) {
+  let src = null, url = '';
+  if (/^video\//.test(blob.type)) {
+    url = URL.createObjectURL(blob);
+    const v = Object.assign(document.createElement('video'), { muted: true, preload: 'auto', src: url });
+    const ready = await new Promise((ok) => { v.onloadeddata = () => ok(true); v.onerror = () => ok(false); setTimeout(() => ok(false), 10000); });
+    if (ready) {
+      await new Promise((ok) => { v.onseeked = ok; setTimeout(ok, 3000); v.currentTime = Math.min(0.5, (v.duration || 2) / 4); });
+      if (v.videoWidth) src = v;
+    }
+  } else src = await createImageBitmap(blob).catch(() => null);
+  let out = null;
+  if (src) {
+    const sw = src.videoWidth || src.width, sh = src.videoHeight || src.height, k = Math.min(1, 260 / Math.max(sw, sh));
+    const c = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(sw * k)), height: Math.max(1, Math.round(sh * k)) });
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    out = await new Promise(ok => c.toBlob(ok, 'image/webp', 0.8));
+  }
+  src?.close?.();
+  if (url) URL.revokeObjectURL(url);
+  return out;
+}
+/** Un fond importé : rangé dans la bibliothèque. null s'il ne va pas ; `say` dit pourquoi (muet dans un pack : on compte). */
+async function importBg(file, say = (m) => toast(m, true)) {
+  if (!/^(image\/(png|jpeg|webp|gif)|video\/(mp4|webm))$/.test(file.type)) { say(t('Format non pris en charge : image, GIF, MP4 ou WebM.')); return null; }
+  if (file.size > MAX_IMPORT) { say(t('Fichier trop lourd (8 Mo maximum).')); return null; }
   let blob = file;
   if (/^image\/(png|jpeg|webp)$/.test(file.type)) {
     // Une photo est ramenée à la taille d'une carte ; un GIF ou une vidéo gardent toutes leurs images.
     const bmp = await createImageBitmap(file).catch(() => null);
-    if (!bmp) { toast(t('Image illisible.'), true); return null; }
+    if (!bmp) { say(t('Image illisible.')); return null; }
     const k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
     const c = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close();
     blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.9));
   }
-  const it = await addLib('bg', blob, file.name).catch(() => null);
-  if (!it) { toast(t('Impossible de garder ce fichier.'), true); return null; }
+  const thumb = await thumbOf(blob);
+  if (!thumb) { say(t(/^video\//.test(file.type) ? 'Vidéo illisible.' : 'Image illisible.')); return null; }
+  const it = await addLib('bg', blob, file.name, thumb).catch(() => null);
+  if (!it) { say(t('Impossible de garder ce fichier.')); return null; }
   S.lib.bg = await listLib('bg').catch(() => [it, ...S.lib.bg]);
   return it;
 }
 /** Un son importé : le navigateur doit savoir le décoder (le seul contrôle qui dise si l'export marchera). */
-async function importSound(file) {
-  if (file.size > MAX_IMPORT) { toast(t('Fichier trop lourd (8 Mo maximum).'), true); return null; }
+async function importSound(file, say = (m) => toast(m, true)) {
+  if (file.size > MAX_IMPORT) { say(t('Fichier trop lourd (8 Mo maximum).')); return null; }
   const ctx = new AudioContext();
   const fine = await file.arrayBuffer().then(b => ctx.decodeAudioData(b)).then(() => true, () => false);
   ctx.close();
-  if (!fine) { toast(t('Son illisible : choisis un MP3, WAV, OGG ou M4A.'), true); return null; }
+  if (!fine) { say(t('Son illisible : choisis un MP3, WAV, OGG ou M4A.')); return null; }
   const it = await addLib('sound', file, file.name).catch(() => null);
-  if (!it) { toast(t('Impossible de garder ce fichier.'), true); return null; }
+  if (!it) { say(t('Impossible de garder ce fichier.')); return null; }
   S.lib.sound = await listLib('sound').catch(() => [it, ...S.lib.sound]);
   return it;
 }
-/** Des fichiers importés (bouton ou glisser-déposer) : un son va aux sons, une image ou une vidéo aux fonds.
- *  `asSound` : une vidéo lâchée sur le bloc Son donne sa piste son. Le dernier de chaque genre est choisi. */
-async function importFiles(files, asSound = false) {
-  let bg = null, snd = null;
-  for (const f of [...files].slice(0, 12)) {
-    if (/^audio\//.test(f.type) || (asSound && /^video\//.test(f.type))) snd = await importSound(f) || snd;
-    else bg = await importBg(f) || bg;
-  }
-  if (bg) { renderGallery(); await pick(choiceOf(`lib:${bg.id}`)); }
-  if (snd) {
-    S.prefs.sound = `lib:${snd.id}`;
-    S.prefs.soundAt[S.prefs.sound] = 0;
-    savePrefs(); renderSounds(); syncExport(); cueSound(); playPreview();
-  }
-  if (bg || snd) toast(t(bg && snd ? 'Tes fichiers sont prêts. Ils restent sur ton ordinateur.'
-    : bg ? 'Ton fond est prêt. Il reste sur ton ordinateur.' : 'Ton son est prêt. Il reste sur ton ordinateur.'));
+/**
+ * Des fichiers à importer, un seul ou tout un pack ({ name, size, file() }, de readPack ou readDrop) ; un .zip est ouvert.
+ * Un son va aux sons, une image ou une vidéo aux fonds (`asSound` : une vidéo lâchée sur le bloc Son donne sa piste son).
+ * Au plus LIB_MAX de chaque genre par import. Le dernier fond importé est choisi ; un son seulement s'il vient seul.
+ */
+async function importEntries(entries, asSound = false) {
+  if (S.importing) return toast(t('Un import est déjà en cours.'), true);
+  S.importing = true;
+  try {
+    const all = [];
+    for (const en of entries) {
+      if (!/\.zip$/i.test(en.name)) { all.push(en); continue; }
+      const inner = await en.file().then(readPack).catch(() => null);
+      if (inner) all.push(...inner); else toast(t('Pack illisible : choisis un fichier .zip.'), true);
+    }
+    const files = all.filter(en => typeOf(en.name));
+    if (all.length && !files.length) return toast(t('Rien à importer : des images, des GIF, des vidéos (MP4, WebM) ou des sons.'), true);
+    const pack = files.length > 1, per = { image: 0, video: 0, sound: 0 };
+    let bg = null, snd = null, nb = 0, ns = 0, skipped = 0, done = 0;
+    for (const en of files) {
+      const type = typeOf(en.name), genre = /^audio\//.test(type) || (asSound && /^video\//.test(type)) ? 'sound' : genreOf('bg', type);
+      if (pack) toast(t('Import du pack… {n} / {total}', { n: ++done, total: files.length }));
+      if (per[genre] >= LIB_MAX || en.size > MAX_IMPORT) { skipped++; continue; }
+      const f = await en.file().catch(() => null);
+      const say = pack ? () => {} : (m) => toast(m, true);
+      const it = f && (genre === 'sound' ? await importSound(f, say) : await importBg(f, say));
+      if (!it) { skipped++; continue; }
+      per[genre]++;
+      if (genre === 'sound') { snd = it; ns++; } else { bg = it; nb++; }
+    }
+    if (bg) { renderGallery(); await pick(choiceOf(`lib:${bg.id}`)); }
+    if (snd) {
+      renderSounds();
+      if (!pack) {
+        S.prefs.sound = `lib:${snd.id}`;
+        S.prefs.soundAt[S.prefs.sound] = 0;
+        savePrefs(); renderSounds(); syncExport(); cueSound(); playPreview();
+      }
+    }
+    if (pack) toast(t('Pack importé : {b} fonds, {s} sons.', { b: nb, s: ns }) + (skipped ? ' ' + t('{n} ignorés (trop lourds, illisibles, ou au-delà de {max} par genre).', { n: skipped, max: LIB_MAX }) : ''), !nb && !ns);
+    else if (bg || snd) toast(t(bg ? 'Ton fond est prêt. Il reste sur ton ordinateur.' : 'Ton son est prêt. Il reste sur ton ordinateur.'));
+  } finally { S.importing = false; }
 }
+const asEntries = (files) => [...files].map(f => ({ name: f.name, size: f.size, file: async () => f }));
 async function forgetBg(id) {
   await removeLib(id).catch(() => {});
   dropUrl(id);
@@ -662,11 +719,13 @@ async function forgetSound(id) {
   toast(t('Son retiré.'));
 }
 
-$('#file').addEventListener('change', async (e) => {
-  const files = [...(e.target.files || [])];
-  e.target.value = '';
-  if (files.length) await importFiles(files);
-});
+for (const id of ['#file', '#pack-file']) {
+  $(id).addEventListener('change', async (e) => {
+    const files = [...(e.target.files || [])];
+    e.target.value = '';
+    if (files.length) await importEntries(asEntries(files));
+  });
+}
 
 /* Glisser-déposer : un fichier lâché n'importe où sur le Studio ; sur le bloc Son, une vidéo donne sa piste son. */
 {
@@ -683,7 +742,8 @@ $('#file').addEventListener('change', async (e) => {
     if (!has(e)) return;
     e.preventDefault();
     depth = 0; document.body.classList.remove('dropping', 'drop-sound');
-    if (S.job) importFiles(e.dataTransfer.files, !!e.target.closest?.('#sound'));
+    const asSound = !!e.target.closest?.('#sound');
+    if (S.job) readDrop(e.dataTransfer).then(list => importEntries(list, asSound), () => toast(t('Impossible de lire ces fichiers.'), true));
   });
 }
 
@@ -804,10 +864,14 @@ function setupExport() {
   $('#copy').addEventListener('click', copy);
 }
 
-/** Le GIF demande un fond qui bouge ; la vidéo marche aussi sur une image fixe (pour y mettre de la musique). */
+/** Le GIF demande un fond qui bouge ; la vidéo marche aussi sur une image fixe (pour y mettre de la musique).
+ *  Un fond qui bouge ne se télécharge pas en image (10 déc., MYd : « pas très logique ») : vidéo ou GIF. */
 const STILL_MS = 5000;
 function syncExport() {
   $('#out [data-v="gif"]').disabled = !anim();
+  const img = $('#out [data-v="image"]');
+  img.disabled = anim();
+  img.title = anim() ? t('Ce fond bouge : télécharge-le en vidéo ou en GIF.') : '';
   const out = outKind();
   setOut(out);
   swapText($('#save-label'), { image: t('Télécharger l\'image'), video: t('Télécharger la vidéo'), gif: t('Télécharger le GIF') }[out]);
@@ -827,7 +891,8 @@ function swapText(el, text) {
   el.textContent = text;
   el.classList.remove('swap-in'); void el.offsetWidth; el.classList.add('swap-in');
 }
-const outKind = () => (S.prefs.out === 'gif' && !anim() ? 'image' : S.prefs.out);
+// Le choix est gardé tel quel : revenir à un fond fixe rend l'image, si c'était elle.
+const outKind = () => (S.prefs.out === 'gif' && !anim() ? 'image' : S.prefs.out === 'image' && anim() ? 'video' : S.prefs.out);
 // Un nom par téléchargement (MYd : « chaque fois elles ont le même nom ») : la date et l'heure locales, à la seconde.
 const fileName = (ext) => {
   const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
@@ -1140,7 +1205,7 @@ function setupSound() {
   $('#sound-file').addEventListener('change', async (e) => {
     const files = [...(e.target.files || [])];
     e.target.value = '';
-    if (files.length) await importFiles(files, true);
+    if (files.length) await importEntries(asEntries(files), true);
   });
 }
 

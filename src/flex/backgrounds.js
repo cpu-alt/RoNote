@@ -468,13 +468,16 @@ export async function loadBackground(choice) {
   }
   if (def?.photo) return still(await loadImg(asset(def.photo)));
   if (def?.video) return videoSource(asset(def.video));
-  const data = choice?.id === 'custom' && typeof choice.data === 'string' ? choice.data : '';
-  if (/^data:video\//.test(data)) return videoSource(URL.createObjectURL(await (await fetch(data)).blob()));
-  if (/^data:image\/gif/.test(data) && 'ImageDecoder' in globalThis) {
+  // Un import : une adresse blob: de la bibliothèque (son type à côté), ou une data: URL d'avant le 10 déc.
+  const data = typeof choice?.data === 'string' ? choice.data : '';
+  const type = choice?.type || data.match(/^data:([^;,]+)/)?.[1] || '';
+  // La vidéo a sa propre adresse : videoSource la libère en partant, celle de la bibliothèque doit rester.
+  if (/^video\//.test(type)) return videoSource(URL.createObjectURL(await (await fetch(data)).blob()));
+  if (type === 'image/gif' && 'ImageDecoder' in globalThis) {
     const anim = await gifSource(await (await fetch(data)).arrayBuffer()).catch(() => null);
     if (anim) return anim;
   }
-  if (/^data:image\//.test(data)) return still(await loadImg(data));
+  if (/^image\//.test(type)) return still(await loadImg(data));
   return loadBackground({ id: 'night' });
 }
 
