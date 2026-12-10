@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Mass send : le prix Smart du Projected flip te fait gagner en value, en RAP, ou les deux à la fois.",
+        "Mass send: the Projected flip Smart price wins you value, RAP, or both at once."),
       item("Mass send : Projected flip et Free upgrade deviennent des modèles RoNote Elite.", "Mass send: Projected flip and Free upgrade become RoNote Elite presets."),
       item("Mass send : Free upgrade. Plusieurs de tes items RAP contre un item à value : un overpay au RAP pour lui, un gain en value pour toi.",
         "Mass send: Free upgrade. Several of your RAP items for one valued item: an overpay on RAP for them, a value win for you."),

@@ -27,7 +27,7 @@ import { mountCanvas } from './flow/canvas.js';
 import {
   BLOCKS, STAGES, STRATEGIES, BASES, DEMANDS, GIVE_MODES, TEMPLATES, TIERS, DISCOVERY_KINDS, MIN_VALUES, DEAL_GRADES, DEAL_SINCE,
   MAX_SIDE, MIN_DELAY, MAX_TRADES, SOURCE_CAP, SKIP_LABEL, NODE_W, PORT_Y, ITEM_GROUPS, POOL_CAP, inGroup,
-  PARTNER_KINDS, PARTNER_SORTS, PRICE_AIMS, SMART_RAP, SMART_MAX, DRESS_MAX, priceRange, pickPartners, compileSource,
+  PARTNER_KINDS, PARTNER_SORTS, PRICE_AIMS, SMART_RAP, SMART_MAX, SMART_BOTH, EQUAL_PCT, DRESS_MAX, priceRange, pickPartners, compileSource,
   newBlock, starterFlow, fromTemplate, parseUserList, formatUserList, validateFlow, isRunnable, ensureGraph, tidy, eliteUses,
   chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock, removeBlocks, copyBlocks, pasteBlocks
 } from '../common/mass.js';
@@ -810,6 +810,10 @@ const worthIn = (i, on) => (on === 'rap' ? Number(i.rap) || Number(i.value) || 0
 /** Ce que le joueur doit te donner, en clair : de … à …, dans la base choisie. */
 function priceSay(i, p) {
   const r = priceRange(p), w = worthIn(i, r.basis);
+  if (r.aim === 'smart' && r.basis === 'rap') return esc(tt('Le plus de RAP possible pour toi (jusqu’à +{m} %), et lui voit un trade égal en value, à {e} % près.',
+    { m: SMART_MAX, e: EQUAL_PCT }));
+  if (r.aim === 'smart' && r.basis === 'both') return esc(tt('Tu gagnes en value et en RAP à la fois, jusqu’à +{m} % chacun, les deux gains équilibrés. Le joueur ne voit de gain nulle part : RoNote reste sur un petit écart.',
+    { m: SMART_BOTH }));
   if (r.aim === 'smart') return esc(tt('Le plus de value possible pour toi (jusqu’à +{m} %), et lui voit au moins +{p} % au RAP : tu demandes au plus {r} de RAP.',
     { m: SMART_MAX, p: SMART_RAP, r: fmtFull(Math.floor(worthIn(i, 'rap') / (1 + SMART_RAP / 100))) }));
   const at = (m) => Math.round(r.unit === 'abs' ? w + m : w * (1 + m / 100));
@@ -826,7 +830,8 @@ function projRow(i, p) {
         `<button class="a-${k}${aim === k ? ' on' : ''}" data-pjaim="${k}" data-pj="${id}" title="${esc(tt(h))}">${esc(tt(n))}</button>`).join('')}</div>
       ${aim === 'equal' || aim === 'smart' ? '' : `<label class="unit pj-amt"><input class="inp" type="number" min="0" step="100" value="${Number(p.amt) || 0}" data-pjamt="${id}"
         aria-label="${esc(tt(aim === 'loss' ? 'Perte acceptée, au plus' : 'Overpay voulu, au moins'))}"><span>R$</span></label>`}
-      ${aim === 'smart' ? '' : `<div class="seg pj-on">${['value', 'rap'].map(k => `<button class="${on === k ? 'on' : ''}" data-pjon="${k}" data-pj="${id}">${esc(tt(BASES[k]))}</button>`).join('')}</div>`}
+      <div class="seg pj-on"${aim === 'smart' ? ` title="${esc(tt('Ce que tu gagnes'))}"` : ''}>${(aim === 'smart' ? ['value', 'rap', 'both'] : ['value', 'rap']).map(k =>
+        `<button class="${(aim === 'smart' && p.on === 'both' ? 'both' : on) === k ? 'on' : ''}" data-pjon="${k}" data-pj="${id}">${esc(tt(BASES[k]))}</button>`).join('')}</div>
       <p class="pj-say" data-pjsay="${id}">${priceSay(i, p)}</p></div>`;
   }
   return `<div class="pj${p ? ' on' : ''}${i.gone ? ' gone' : ''}">

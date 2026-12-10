@@ -661,6 +661,16 @@ console.log('\nProjected flip : Smart, et le mode test');
   const s1 = M.planOffer(mine, theirs, smart);
   check('Smart : prend le plus de value pour moi tant qu’il gagne au RAP', !s1.skip && s1.get[0].uaid === 'b');
   check('… et laisse ce qui lui ferait perdre au RAP', M.planOffer(mine, [theirs[2]], smart).skip === 'no-match');
+  // Smart en RAP : le plus de RAP pour moi (jusqu'à +40 %), lui voit un trade égal en value (à 3 % près).
+  const sRap = M.planOffer(mine, [item('a', 100, 10100, { rap: 16000 }), item('b', 101, 10200, { rap: 19000 }),
+    item('c', 102, 12000, { rap: 20000 }), item('d', 103, 10000, { rap: 25000 })], pf([{ uaid: 'p1', aim: 'smart', on: 'rap' }]));
+  check('Smart en RAP : le plus de RAP pour moi, à value égale, sans dépasser +40 %', !sRap.skip && sRap.get[0].uaid === 'b');
+  // Smart en value et en RAP : un gain sur les deux (au plus +10 % chacun), le plus petit des deux poussé au plus haut.
+  const both = pf([{ uaid: 'p1', aim: 'smart', on: 'both' }]);
+  const sBoth = M.planOffer(mine, [item('e', 104, 10900, { rap: 15100 }), item('f', 105, 10500, { rap: 16000 }),
+    item('g', 106, 11500, { rap: 16000 })], both);
+  check('Smart en value et RAP : gagne sur les deux, équilibré', !sBoth.skip && sBoth.get[0].uaid === 'f');
+  check('… et jamais en perte sur l’un des deux', M.planOffer(mine, [item('h', 107, 11000, { rap: 14000 })], both).skip === 'no-match');
   check('… pas de montant à régler', !M.validateFlow(build([['list', { users: [{ id: 1 }] }], ['account'], ['give', { mode: 'proj', items: [{ uaid: 'p1', name: 'X', aim: 'smart' }] }], ['request'], ['pace']]))
     .some(x => x.level === 'error'));
 
