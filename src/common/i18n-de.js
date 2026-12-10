@@ -2308,6 +2308,8 @@ export const DE = {
   "Le plus de RAP possible pour toi (jusqu’à +{m} %), et lui voit un trade égal en value, à {e} % près.": "So viel RAP wie möglich für dich (bis +{m} %), und er sieht einen ausgeglichenen Trade bei Value, auf {e} % genau.",
   "Tu gagnes en value et en RAP à la fois, jusqu’à +{m} % chacun, les deux gains équilibrés. Le joueur ne voit de gain nulle part : RoNote reste sur un petit écart.": "Du gewinnst bei Value und RAP zugleich, bis +{m} % jeweils, beide Gewinne ausgeglichen. Der Spieler sieht nirgends einen Gewinn: RoNote bleibt bei einem kleinen Abstand.",
   "Ce que tu gagnes": "Was du gewinnst",
+  "Écart au RAP": "RAP-Abstand",
+  "Écart en value": "Value-Abstand",
   "Le plus de value possible pour toi (jusqu’à +{m} %), et lui voit au moins +{p} % au RAP : tu demandes au plus {r} de RAP.": "So viel Value wie möglich für dich (bis +{m} %), und er sieht mindestens +{p} % beim RAP: Du verlangst höchstens {r} RAP.",
   "simulé": "simuliert",
   "Trades simulés": "Simulierte Trades",

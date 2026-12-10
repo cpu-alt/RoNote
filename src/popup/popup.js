@@ -590,8 +590,9 @@ function balanceHtml(a, { big = false } = {}) {
  * communautaire : elle bouge, elle peut s'éloigner des ventes réelles, et elle
  * peut contredire le RAP. On le dit au lieu de le masquer derrière un total.
  */
-function flagsHtml(a, { max = 0 } = {}) {
+function flagsHtml(a, { max = 0, other = false } = {}) {
   const chips = [];
+  const lead = other ? otherChip(a) : '';      // hors du compte de `max` : il est toujours là
   if (a.divergent) {
     chips.push(`<span class="chip mixed" title="${escapeHtml(t("La cote communautaire et les ventes réelles ne vont pas dans le même sens : trancher reviendrait à parier sur l'une des deux."))}">${ic('scale')} ${t('Value {a} vs RAP {b}', { a: fmtPct(a.pctValue), b: fmtPct(a.pctRap) })}</span>`);
   }
@@ -617,10 +618,10 @@ function flagsHtml(a, { max = 0 } = {}) {
   if (a.valueStale) {
     chips.push(`<span class="chip stale" title="${escapeHtml(t("La table Rolimon's n'a pas pu être rafraîchie : les cotes affichées peuvent avoir été révisées depuis."))}">${ic('clock')} ${t('Cotes non actualisées')}</span>`);
   }
-  if (!chips.length) return '';
+  if (!chips.length && !lead) return '';
   const cut = max && chips.length > max ? max - 1 : chips.length;
   const more = chips.length - cut;
-  return `<div class="flags">${chips.slice(0, cut).join('')}${more ? `<span class="chip more">+${more}</span>` : ''}</div>`;
+  return `<div class="flags">${lead}${chips.slice(0, cut).join('')}${more ? `<span class="chip more">+${more}</span>` : ''}</div>`;
 }
 
 /* --------------------------- détail des objets -------------------------- */
@@ -631,14 +632,14 @@ const itemUrl = (i) => (i.bundleId
 
 /* ============================== une carte =============================== */
 
-/** À côté de l'écart principal, l'autre chiffre : le RAP (comparé en value), ou la value (comparé au RAP). Sa propre
- * couleur : RAP en hausse et value en baisse, c'est justement ce qu'il faut voir d'un coup d'œil. */
-function pillOther(a) {
+/** L'autre chiffre que l'écart principal : le RAP (comparé en value), ou la value (comparé au RAP), en tête des
+ * chips de la carte, à sa propre couleur. Déjà dit par la chip « Value … vs RAP … » quand les deux divergent. */
+function otherChip(a) {
   const rap = a.basis !== 'rap';
-  if (!rap && !a.hasValues) return '';
+  if (a.incomplete || a.divergent || (!rap && !a.hasValues)) return '';
   const d = rap ? a.deltaRap : a.deltaValue, p = rap ? a.pctRap : a.pctValue;
   if (!Number.isFinite(d)) return '';
-  return `<span class="tc-pill-r ${toneOf(p, 3)}">${rap ? 'RAP' : 'Value'} ${fmtSigned(d)}</span>`;
+  return `<span class="chip gap ${toneOf(p, 3)}" title="${escapeHtml(t(rap ? 'Écart au RAP' : 'Écart en value'))}">${rap ? 'RAP' : 'Value'} <b>${fmtSigned(d)}</b> ${fmtPct(p)}</span>`;
 }
 
 function cardHtml(c, { outbound = false, enter = false } = {}) {
@@ -672,7 +673,7 @@ function cardHtml(c, { outbound = false, enter = false } = {}) {
   const verdict = a
     ? `<span class="tc-pill ${tone}" title="${escapeHtml(t(c.verdict?.label || ''))}${a.hasValues && a.basis === 'value' && !a.incomplete ? escapeHtml(` · RAP ${fmtSigned(a.deltaRap)} (${fmtPct(a.pctRap)})`) : ''}${a.showRu && !a.incomplete ? escapeHtml(` · RoUtility ${fmtSigned(a.deltaRu)} (${fmtPct(a.pctRu)})`) : ''}">${verdictIcon(c.verdict)} ${a.incomplete
       ? escapeHtml(t('sans cote'))
-      : `<span class="tc-pill-m"><span><b>${fmtSigned(a.deltaMain)}</b> <span class="tc-pill-p">${fmtPct(a.pctMain)}</span></span>${pillOther(a)}</span>`}</span>`
+      : `<b>${fmtSigned(a.deltaMain)}</b><span class="tc-pill-p">${fmtPct(a.pctMain)}</span>`}</span>`
     : '';
   // Pas de numéro de trade ici : ses 16 chiffres mangeaient le statut. Il
   // reste dans le zoom.
@@ -715,7 +716,7 @@ function cardHtml(c, { outbound = false, enter = false } = {}) {
         <div class="tc-mid ${tone}">${ic('swap')}</div>
         ${sideHtml(t(outbound ? 'Vous demandez' : 'Vous recevez'), a.get, a, true, { compact: true })}
       </div>
-      ${flagsHtml(a, { max: 3 })}
+      ${flagsHtml(a, { max: 3, other: true })}
     </div>
   </article>`;
 }

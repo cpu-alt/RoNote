@@ -2477,6 +2477,8 @@ const EN = {
   "Le plus de RAP possible pour toi (jusqu’à +{m} %), et lui voit un trade égal en value, à {e} % près.": "As much RAP as possible for you (up to +{m}%), and they see an even trade in value, within {e}%.",
   "Tu gagnes en value et en RAP à la fois, jusqu’à +{m} % chacun, les deux gains équilibrés. Le joueur ne voit de gain nulle part : RoNote reste sur un petit écart.": "You win in both value and RAP, up to +{m}% each, the two gains kept balanced. The player sees no win anywhere, so RoNote keeps the gap small.",
   "Ce que tu gagnes": "What you win",
+  "Écart au RAP": "RAP gap",
+  "Écart en value": "Value gap",
   "Le plus de value possible pour toi (jusqu’à +{m} %), et lui voit au moins +{p} % au RAP : tu demandes au plus {r} de RAP.": "As much value as possible for you (up to +{m}%), and they see at least +{p}% in RAP: you ask for at most {r} RAP.",
   "simulé": "simulated",
   "Test": "Test",
