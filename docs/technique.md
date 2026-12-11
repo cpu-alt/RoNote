@@ -1989,6 +1989,33 @@ une fois puis effacés. Un fichier se glisse n'importe où sur le Studio (plusie
 image ou une vidéo aux fonds) ; lâchée sur le bloc Son, une vidéo donne sa piste son. Une croix au survol retire un import.
 
 
+## Studio Flex : la vidéo encodée image par image, et la qualité (11 déc.)
+
+MYd trouvait la qualité des exports moyenne. La vidéo était **filmée en temps réel** : `captureStream(30)` +
+MediaRecorder, la carte redessinée à chaque `requestAnimationFrame`. Une image qui prenait plus de 33 ms à dessiner
+(fond chargé, carte en 1600 px) sautait, et le débit (9 Mb/s) comme la cadence étaient fixes.
+
+**WebCodecs** (`recordVideo` → `encodeVideo`, `flex.js`). Chaque image est dessinée à son instant (`tt` = phase de la
+boucle, le fond vidéo calé par `seek`), donnée à un `VideoEncoder` H.264 (du profil High 5.2 au Baseline : le premier
+que `isConfigSupported` accepte à cette taille), une image clé toutes les 2 s. Le son est mixé hors temps réel
+(`OfflineAudioContext` : départ, boucle, volume, fondu des 0,8 dernières s, comme avant) puis encodé en AAC 192 kb/s.
+Plus besoin d'attendre la durée de la vidéo : 20 s avec un son s'encodent en ~4 s, 6 s de synthwave en HD (360 images)
+en ~6 s. Sans WebCodecs, ou sans encodeur AAC quand il y a un son, l'ancien chemin (`recordWith`) filme comme avant,
+à la taille et au débit de la qualité choisie.
+
+**Le MP4** (`src/flex/mp4.js`, ~100 lignes, sans dépendance : le projet n'en a pas). WebCodecs encode mais ne range
+pas. Le fichier est un MP4 classique, `moov` **avant** `mdat` (lu par Discord dès le début du téléchargement), un
+échantillon par bloc (`stsc` à une entrée). Les adresses des échantillons (`stco`) dépendent de la taille de `moov`,
+qui ne dépend que de leur nombre : un premier `moov` aux adresses nulles donne sa taille, le second porte les vraies.
+L'auto-test « mp4 » encode 10 images (5 rouges, 5 bleues), les range et les fait relire par un `<video>`. Attention :
+juste après `loadeddata`, Chrome peut peindre une image décodée en avance ; le test cherche donc un instant précis.
+
+**La qualité** (`QUALITY`). Discord : 1280 px, 30 i/s, le débit qui tient sous 9,4 Mo pour la durée (10 Mb/s au plus,
+1,5 au moins) ; HD : 1920 px, 60 i/s, 16 Mb/s ; Max : pleine définition, 60 i/s, 32 Mb/s. Le GIF part du cran de la
+qualité (760, 960 ou 1200 px) avec un budget de 9,5, 24 ou 48 Mo, puis descend comme avant s'il dépasse. La ligne sous
+le bouton annonce un **plafond** (« 12 Mo au plus ») : le débit est variable et l'encodeur reste dessous sur une image
+simple (7,6 Mo mesurés pour 12 annoncés).
+
 ## Le code 2FA : accès rapide, activation à côté de Roblox, bloc Authentificateur (9 déc.)
 
 - **Le cadenas du popup** (`popup/autocode-quick.js`) réutilise le coffre (`common/totp.js`) et les styles de la

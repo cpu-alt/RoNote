@@ -37,6 +37,7 @@ import { recapStats, recapMonths } from '../popup/recap.js';
 import { GALLERY, DEFAULT_BG, loadBackground, compose, assetUrl, paintOf } from './backgrounds.js';
 import { drawTrade, drawWallet, drawRecap, FONT, rgba } from './cards.js';
 import { GifEncoder, breathe } from './gif.js';
+import { muxMp4 } from './mp4.js';
 import { RANGES, WALLET_KEY, walletPrefs, saveWalletPref, walletFlexData } from './wallet.js';
 import { listLib, addLib, removeLib, adoptLegacy, libUrl, libThumb, dropUrl, readPack, readDrop, typeOf, genreOf, LIB_MAX } from './library.js';
 
@@ -223,6 +224,7 @@ async function loadPrefs() {
     trade: { format: old.format, metric: old.metric, caption: old.caption, show: old.show }
   };
   if (prefs.v !== 2) { prefs.dim = Math.min(prefs.dim ?? 22, 22); prefs.v = 2; }   // 7 déc. : « qu'on voie mieux l'image derrière »
+  if (!QUALITY[prefs.quality]) prefs.quality = 'hd';
   prefs.trade = { ...TRADE_DEFAULTS, ...prefs.trade, show: { ...TRADE_DEFAULTS.show, ...prefs.trade?.show } };
   // 10 déc. : la bibliothèque des imports ; l'import unique d'avant y passe une fois.
   const moved = await adoptLegacy(B, { bg: got.flexBgCustom || got.flexBackground, sound: got.flexSoundCustom }).catch(() => ({}));
@@ -408,6 +410,7 @@ async function drawCard() {
   $('#note').textContent = myName() ? t('Ton pseudo @{n} apparaît sur la carte.', { n: myName() }) : note;
   fit();
   paint(true);
+  syncExport();     // la ligne sous le bouton donne la taille de la carte
 }
 
 /** L'aperçu tient dans la scène, à la résolution de l'écran. */
@@ -773,7 +776,7 @@ function segment(root, value, onPick) {
 function setupLook() {
   if (S.job.kind !== 'avatar') {
     $('#frame').hidden = false;
-    segment($('#frame'), S.prefs.frame, (v) => { S.prefs.frame = v; savePrefs(); fit(); paint(true); swapFlash(); });
+    segment($('#frame'), S.prefs.frame, (v) => { S.prefs.frame = v; savePrefs(); fit(); paint(true); swapFlash(); syncExport(); });
     // Le pseudo : proposé seulement si on le connaît.
     const box = $('#show-name');
     $('#sw-name').hidden = !S.store.state.userLogin;
@@ -860,6 +863,7 @@ for (const b of document.querySelectorAll('#month [data-step]')) {
 let setOut = () => {};
 function setupExport() {
   setOut = segment($('#out'), S.prefs.out, (v) => { S.prefs.out = v; savePrefs(); syncExport(); });
+  segment($('#quality'), S.prefs.quality, (v) => { S.prefs.quality = v; savePrefs(); syncExport(); });
   $('#save').addEventListener('click', save);
   $('#copy').addEventListener('click', copy);
 }
@@ -875,14 +879,71 @@ function syncExport() {
   const out = outKind();
   setOut(out);
   swapText($('#save-label'), { image: t('Télécharger l\'image'), video: t('Télécharger la vidéo'), gif: t('Télécharger le GIF') }[out]);
+  const row = $('#quality-row');
+  row.classList.toggle('shut', out === 'image');
+  row.inert = out === 'image';
+  for (const b of $('#quality').querySelectorAll('button')) b.querySelector('[data-sub]').textContent = qualitySub(out, b.dataset.v);
+  swapText($('#save-meta'), exportMeta(out));
   // Le bloc Son se déplie (et se replie) au lieu d'apparaître d'un coup ; inert : hors du clavier une fois replié.
   const sound = $('#sound');
   sound.classList.toggle('shut', out !== 'video');
   sound.inert = out !== 'video';
   if (out !== 'video') stopPreview();
-  swapText($('#hint'), out === 'video' ? (S.prefs.sound ? t('20 s avec le son, en temps réel : garde cet onglet ouvert.')
-    : anim() ? t('Une boucle du fond, en temps réel : garde cet onglet ouvert.') : t('Image fixe : 5 s, ou 20 s avec un son.'))
-    : out === 'gif' ? t('GIF de 6 s au plus, sous 10 Mo pour Discord.') : t('PNG en haute définition, prêt pour Discord.'));
+  const heavy = out !== 'image' && estimateMb(out) > 10;
+  $('#hint').classList.toggle('warn', heavy);
+  swapText($('#hint'), heavy ? t('Plus de 10 Mo : Nitro requis sur Discord.')
+    : out === 'video' ? (!globalThis.VideoEncoder ? t('Une boucle du fond, en temps réel : garde cet onglet ouvert.')
+      : S.prefs.sound ? t('20 s avec le son, encodées image par image : aucune saccade.') : anim() ? t('Une boucle du fond, encodée image par image : aucune saccade.')
+        : t('Image fixe : 5 s, ou 20 s avec un son.'))
+    : out === 'gif' ? t('GIF de 6 s au plus.') : t('PNG en haute définition, prêt pour Discord.'));
+}
+
+/**
+ * La qualité de la vidéo et du GIF (11 déc., MYd : « un choix de qualité »). Discord : sous 10 Mo, ce que
+ * Discord accepte sans Nitro (le débit s'ajuste à la durée). HD et Max : 60 images/s, plus lourds.
+ * `side` : le plus grand côté de la vidéo ; `gif` : le premier cran essayé et le poids à ne pas dépasser.
+ */
+const QUALITY = {
+  discord: { video: { side: 1280, fps: 30, mbps: 10, fit: 9.4e6 }, gif: { side: 760, budget: 9.5e6 } },
+  hd: { video: { side: 1920, fps: 60, mbps: 16 }, gif: { side: 960, budget: 24e6 } },
+  max: { video: { side: 4096, fps: 60, mbps: 32 }, gif: { side: 1200, budget: 48e6 } },
+};
+const AUDIO_BPS = 192e3;
+const even = (n) => Math.max(2, Math.round(n / 2) * 2);   // les encodeurs vidéo veulent des tailles paires
+/** La taille de la vidéo pour une qualité : la carte réduite, jamais agrandie. */
+function videoSize(q) {
+  const O = outSize(), k = Math.min(1, q.side / Math.max(O.w, O.h));
+  return { w: even(O.w * k), h: even(O.h * k) };
+}
+/** Durée de la vidéo en ms, avant de lire le son : 20 s avec un son, une boucle du fond sinon. */
+const videoMs = () => (S.prefs.sound ? CLIP * 1000 : Math.min(periodOf() || STILL_MS, CLIP * 1000));
+/** Débit vidéo : fixe en HD et Max ; en Discord, ce qui tient sous `fit` octets pour cette durée. */
+function videoBps(q, ms, sound) {
+  const max = q.mbps * 1e6;
+  return q.fit ? Math.round(Math.max(1.5e6, Math.min(max, q.fit * 8 / (ms / 1000) - (sound ? AUDIO_BPS : 0)))) : max;
+}
+function estimateMb(out) {
+  const q = QUALITY[S.prefs.quality];
+  if (out === 'gif') return q.gif.budget / 1e6;
+  const ms = videoMs(), sound = !!S.prefs.sound;
+  return (videoBps(q.video, ms, sound) + (sound ? AUDIO_BPS : 0)) * ms / 8e9;
+}
+const mb = (n) => Number(n < 10 ? n.toFixed(1) : Math.round(n)).toLocaleString(locale());
+function qualitySub(out, key) {
+  const q = QUALITY[key];
+  if (out === 'gif') return t('≤ {n} Mo', { n: Math.round(q.gif.budget / 1e6 + 0.5) });
+  if (q.video.fit) return t('≤ {n} Mo', { n: 10 });
+  return t('{fps} i/s', { fps: q.video.fps });
+}
+/** La ligne sous le bouton : ce qui va sortir. */
+function exportMeta(out) {
+  const O = outSize();
+  if (out === 'image') return `PNG · ${O.w} × ${O.h}`;
+  const q = QUALITY[S.prefs.quality];
+  if (out === 'gif') return t('GIF · {w} px · {n} Mo au plus', { w: Math.min(q.gif.side, O.w), n: Math.round(q.gif.budget / 1e6 + 0.5) });
+  const { w, h } = videoSize(q.video);
+  // Un plafond : l'encodeur reste sous le débit visé (6 s de synthwave en HD : 7,6 Mo pour 12 annoncés).
+  return t('MP4 · {w} × {h} · {fps} i/s · {n} Mo au plus', { w, h, fps: q.video.fps, n: mb(estimateMb('video')) });
 }
 
 /** Change un texte en fondu (seulement s'il change : sinon rien ne bouge). */
@@ -951,25 +1012,124 @@ function recorderType(audio) {
 }
 
 /**
- * Une boucle complète du fond, enregistrée en temps réel (20 s au plus). Avec un son, la vidéo dure
- * le son (20 s au plus, le fond tourne en boucle dessous) et la musique s'éteint en fondu à la fin.
+ * La vidéo : une boucle complète du fond (20 s au plus). Avec un son, elle dure le son (20 s au plus, le fond
+ * tourne en boucle dessous) et la musique s'éteint en fondu à la fin.
+ * 11 déc. : encodée image par image (WebCodecs, H.264 + AAC, mp4.js) : aucune image sautée, 60 i/s possibles, le
+ * débit de la qualité choisie. Un navigateur sans WebCodecs (ou sans encodeur AAC, s'il y a un son) la filme
+ * encore en temps réel (MediaRecorder).
  */
 async function recordVideo() {
   stopPreview();
-  const src = soundSrc(S.prefs.sound);
-  const mime = recorderType(!!src);
-  if (!mime) throw new Error('recorder');
+  const q = QUALITY[S.prefs.quality].video, src = soundSrc(S.prefs.sound);
   const ctx = src ? new AudioContext() : null;
-  try { return await recordWith(mime, ctx, src && await decodeSound(ctx, src)); } finally { ctx?.close(); }
+  try {
+    const buf = src && await decodeSound(ctx, src);
+    const off = buf ? Math.min(soundAt(), Math.max(0, buf.duration - 1)) : 0;
+    const period = periodOf() || STILL_MS;
+    const dur = Math.min(buf ? Math.max(period, (buf.duration - off) * 1000) : period, CLIP * 1000);
+    const size = videoSize(q), bps = videoBps(q, dur, !!buf);
+    const vCfg = await videoConfig(size, q.fps, bps), aCfg = buf ? await audioConfig() : null;
+    if (vCfg && (!buf || aCfg)) {
+      try { return { blob: await encodeVideo(vCfg, aCfg, buf, { off, period, dur, fps: q.fps }), ext: 'mp4' }; } catch (e) { console.warn('[RoNote] WebCodecs', e); }
+    }
+    const mime = recorderType(!!buf);
+    if (!mime) throw new Error('recorder');
+    return await recordWith(mime, ctx, buf, { off, period, dur, size, bps });
+  } finally { ctx?.close(); }
 }
 const decodeSound = (ctx, src) => fetch(src).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b));
 
-async function recordWith(mime, ctx, buf) {
-  const O = outSize(), k = Math.min(1, 1600 / O.w);
-  const even = (n) => Math.round(n / 2) * 2;               // les encodeurs vidéo veulent des tailles paires
-  const out = Object.assign(document.createElement('canvas'), { width: even(O.w * k), height: even(O.h * k) });
-  const off = buf ? Math.min(soundAt(), Math.max(0, buf.duration - 1)) : 0;
-  const bg = S.bg, period = periodOf() || STILL_MS, dur = Math.min(buf ? Math.max(period, (buf.duration - off) * 1000) : period, CLIP * 1000);
+/** H.264, du profil le plus exigeant au plus simple : le premier que l'encodeur du navigateur accepte à cette taille. */
+const AVC = ['avc1.640034', 'avc1.640033', 'avc1.64002A', 'avc1.4D0034', 'avc1.42E034'];
+async function videoConfig({ w, h }, fps, bitrate) {
+  if (!globalThis.VideoEncoder || !globalThis.VideoFrame) return null;
+  for (const codec of AVC) {
+    const cfg = { codec, width: w, height: h, bitrate, framerate: fps, bitrateMode: 'variable', latencyMode: 'quality', avc: { format: 'avc' } };
+    if ((await VideoEncoder.isConfigSupported(cfg).catch(() => null))?.supported) return cfg;
+  }
+  return null;
+}
+async function audioConfig() {
+  const cfg = { codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: AUDIO_BPS };
+  return globalThis.AudioEncoder && (await AudioEncoder.isConfigSupported(cfg).catch(() => null))?.supported ? cfg : null;
+}
+const bytes = (chunk) => { const d = new Uint8Array(chunk.byteLength); chunk.copyTo(d); return d; };
+
+async function encodeVideo(vCfg, aCfg, buf, { off, period, dur, fps }) {
+  const audio = buf ? await encodeAudio(aCfg, buf, off, dur) : null;   // le son d'abord : quelques dixièmes de seconde
+  const out = Object.assign(document.createElement('canvas'), { width: vCfg.width, height: vCfg.height });
+  const samples = [];
+  let description = null, failed = null;
+  const enc = new VideoEncoder({
+    output: (chunk, meta) => {
+      if (meta?.decoderConfig?.description) description = new Uint8Array(meta.decoderConfig.description);
+      samples.push({ data: bytes(chunk), dur: 1000, key: chunk.type === 'key' });
+    },
+    error: (e) => { failed = e; },
+  });
+  enc.configure(vCfg);
+  const bg = S.bg, video = bg.animated && bg.kind === 'video', frames = Math.max(1, Math.round(dur / 1000 * fps));
+  bg.pause?.();
+  try {
+    for (let i = 0; i < frames; i++) {
+      if (failed) throw failed;
+      const tt = ((i * 1000 / fps) / period) % 1;
+      if (video) await bg.seek(tt);
+      render(out, tt, bg);
+      const frame = new VideoFrame(out, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
+      enc.encode(frame, { keyFrame: i % (fps * 2) === 0 });   // une image clé toutes les 2 s
+      frame.close();
+      while (enc.encodeQueueSize > 4) await new Promise(r => setTimeout(r, 4));
+      progress((i + 1) / frames * 0.96, t('Encodage… {p} %', { p: Math.round((i + 1) / frames * 96) }));
+      if (i % 3 === 2) await breathe();
+    }
+    await enc.flush();
+  } finally { if (enc.state !== 'closed') enc.close(); }
+  if (failed || !description || !samples.length) throw failed || new Error('encoder');
+  const tracks = [{ kind: 'video', width: vCfg.width, height: vCfg.height, timescale: fps * 1000, description, samples }];
+  if (audio) tracks.push(audio);
+  return muxMp4(tracks);
+}
+
+/** Le son de la vidéo, mixé hors temps réel (départ, boucle, volume, fondu de fin), puis encodé en AAC. */
+async function encodeAudio(cfg, buf, off, dur) {
+  const sr = cfg.sampleRate, len = Math.ceil(sr * dur / 1000), end = dur / 1000, vol = S.prefs.soundVol / 100;
+  const mix = new OfflineAudioContext(2, len, sr);
+  const src = Object.assign(mix.createBufferSource(), { buffer: buf, loop: true }), gain = mix.createGain();
+  src.connect(gain).connect(mix.destination);
+  gain.gain.setValueAtTime(vol, 0);
+  gain.gain.setValueAtTime(vol, Math.max(0, end - 0.8));
+  gain.gain.linearRampToValueAtTime(0, end);
+  src.start(0, off);
+  const pcm = await mix.startRendering();
+  const samples = [];
+  let description = null, failed = null;
+  const enc = new AudioEncoder({
+    output: (chunk, meta) => {
+      if (meta?.decoderConfig?.description) description = new Uint8Array(meta.decoderConfig.description);
+      samples.push({ data: bytes(chunk), dur: Math.round((chunk.duration || 1024 / sr * 1e6) * sr / 1e6) || 1024 });
+    },
+    error: (e) => { failed = e; },
+  });
+  enc.configure(cfg);
+  for (let at = 0; at < len; at += sr) {
+    const n = Math.min(sr, len - at), data = new Float32Array(n * 2);
+    data.set(pcm.getChannelData(0).subarray(at, at + n), 0);
+    data.set(pcm.getChannelData(1).subarray(at, at + n), n);
+    const chunk = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(at / sr * 1e6), data });
+    enc.encode(chunk);
+    chunk.close();
+  }
+  await enc.flush();
+  enc.close();
+  if (failed || !description) throw failed || new Error('aac');
+  return { kind: 'audio', channels: 2, timescale: sr, bitrate: cfg.bitrate, description, samples };
+}
+
+/** Le secours : la vidéo filmée en temps réel (MediaRecorder), à la taille et au débit de la qualité choisie. */
+async function recordWith(mime, ctx, buf, { off, period, dur, size, bps }) {
+  const out = Object.assign(document.createElement('canvas'), { width: size.w, height: size.h });
+  const bg = S.bg;
   const video = bg.animated && bg.kind === 'video';
   if (video) { await bg.seek(0); bg.play(); }
   const draw = (tt) => render(out, tt, bg);
@@ -987,7 +1147,7 @@ async function recordWith(mime, ctx, buf) {
     gain.gain.setValueAtTime(vol, end - 0.8);
     gain.gain.linearRampToValueAtTime(0, end);
   }
-  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 9e6 });
+  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bps });
   const chunks = [];
   rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
   const stopped = new Promise((ok) => { rec.onstop = ok; });
@@ -1215,13 +1375,13 @@ function setupSound() {
  * l'autre (gif.js). Un fond dessiné tient d'office en 760 px et 20 images/s ; une vidéo qui bouge
  * partout descend d'un cran : un essai sur quelques images dit lequel.
  */
-const GIF_BUDGET = 9.5e6;
-const GIF_STEPS = [{ side: 760, ms: 50 }, { side: 680, ms: 60 }, { side: 600, ms: 70 }, { side: 520, ms: 80 }, { side: 440, ms: 100 }];
+const GIF_STEPS = [{ side: 1200, ms: 30 }, { side: 960, ms: 40 }, { side: 760, ms: 50 }, { side: 680, ms: 60 }, { side: 600, ms: 70 }, { side: 520, ms: 80 }, { side: 440, ms: 100 }];
 async function makeGif() {
   const bg = S.bg, period = periodOf(), dur = Math.min(period, 6000);
+  const { side: top, budget } = QUALITY[S.prefs.quality].gif, steps = GIF_STEPS.filter(s => s.side <= top);   // 11 déc. : selon la qualité
   const say = (p) => progress(p, t('Préparation… {p} %', { p: Math.round(p * 100) }));
   const canvasFor = (side) => {
-    const O = outSize(), k = Math.min(side / O.w, (side * 1.1) / O.h);
+    const O = outSize(), k = Math.min(1, side / O.w, (side * 1.1) / O.h);
     const c = Object.assign(document.createElement('canvas'), { width: Math.round(O.w * k), height: Math.round(O.h * k) });
     return { c, g: c.getContext('2d', { willReadFrequently: true }) };
   };
@@ -1242,8 +1402,8 @@ async function makeGif() {
 
   // 2. Le cran : trois paires d'images voisines, prises en trois points de la boucle, donnent le poids
   // d'une image (seul ce qui change entre deux images voisines est écrit). 10 % de marge.
-  let step = GIF_STEPS[GIF_STEPS.length - 1];
-  for (const s of GIF_STEPS) {
+  let step = steps[steps.length - 1];
+  for (const s of steps) {
     const frames = Math.max(8, Math.round(dur / s.ms)), cv = canvasFor(s.side);
     const probe = new GifEncoder(cv.c.width, cv.c.height);
     probe.palette(null, ref.colors);
@@ -1255,8 +1415,8 @@ async function makeGif() {
       await probe.add(await shot(cv, at(k + 1, frames)), s.ms);
       delta += probe.size - before;
     }
-    if ((first + delta / 3 * (frames - 1)) * 1.1 <= GIF_BUDGET) { step = s; break; }
-    say(0.12 + 0.03 * (GIF_STEPS.indexOf(s) + 1));
+    if ((first + delta / 3 * (frames - 1)) * 1.1 <= budget) { step = s; break; }
+    say(0.12 + 0.03 * (steps.indexOf(s) + 1));
   }
 
   // 3. Chaque image, encodée dès qu'elle est dessinée (en garder 120 en mémoire coûterait des centaines de Mo).

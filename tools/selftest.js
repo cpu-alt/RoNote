@@ -980,6 +980,49 @@ try {
     }
   }
 
+  // --- MP4 (11 déc.) : 10 images encodées par WebCodecs, rangées par mp4.js, relues par le navigateur.
+  {
+    const { muxMp4 } = await import('../src/flex/mp4.js');
+    const cfg = { codec: 'avc1.42E01E', width: 64, height: 48, bitrate: 1e6, framerate: 10, avc: { format: 'avc' } };
+    if (globalThis.VideoEncoder && (await VideoEncoder.isConfigSupported(cfg).catch(() => null))?.supported) {
+      const c = Object.assign(document.createElement('canvas'), { width: 64, height: 48 }), g = c.getContext('2d');
+      const samples = [];
+      let description = null;
+      const enc = new VideoEncoder({
+        output: (chunk, meta) => {
+          if (meta?.decoderConfig?.description) description = new Uint8Array(meta.decoderConfig.description);
+          const d = new Uint8Array(chunk.byteLength); chunk.copyTo(d);
+          samples.push({ data: d, dur: 100, key: chunk.type === 'key' });
+        },
+        error: () => {},
+      });
+      enc.configure(cfg);
+      for (let i = 0; i < 10; i++) {
+        g.fillStyle = i < 5 ? '#ff0000' : '#0040ff'; g.fillRect(0, 0, 64, 48);
+        const fr = new VideoFrame(c, { timestamp: i * 1e5, duration: 1e5 });
+        enc.encode(fr, { keyFrame: i === 0 }); fr.close();
+      }
+      await enc.flush(); enc.close();
+      const blob = muxMp4([{ kind: 'video', width: 64, height: 48, timescale: 1000, description, samples }]);
+      const v = document.createElement('video');
+      v.muted = true;
+      await new Promise((ok, ko) => {
+        v.onloadeddata = ok; v.onerror = () => ko(new Error('mp4 illisible'));
+        setTimeout(() => ko(new Error('mp4 : chargement trop long')), 5000);
+        v.src = URL.createObjectURL(blob);
+      });
+      check('mp4 : relu par le navigateur, taille et durée', [v.videoWidth, v.videoHeight, Math.round(v.duration * 10)], [64, 48, 10]);
+      // Juste après le chargement, Chrome peut montrer une image décodée en avance : on cherche l'instant voulu.
+      const at = async (sec) => {
+        v.currentTime = sec;
+        await new Promise(ok => { v.onseeked = ok; });
+        g.drawImage(v, 0, 0);
+        return [...g.getImageData(32, 24, 1, 1).data].slice(0, 3).map(x => Math.round(x / 64));
+      };
+      check('mp4 : les images dans l\'ordre (rouge puis bleu)', [await at(0.05), await at(0.75)], [[4, 0, 0], [0, 1, 4]]);
+    }
+  }
+
   // --- Fonds animés : t = 1 redonne t = 0, sinon la vidéo ou le GIF sauterait à chaque tour.
   {
     const fb = await import('../src/flex/backgrounds.js');

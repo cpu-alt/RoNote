@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Studio Flex : des vidéos bien plus nettes, encodées image par image (60 images/s, sans saccade), un choix de qualité (Discord sous 10 Mo, HD, Max) et un nouveau bouton Télécharger.",
+        "Flex Studio: much sharper videos, encoded frame by frame (60 fps, no stutter), a quality choice (Discord under 10 MB, HD, Max) and a new Download button."),
       item("Studio Flex : huit fonds animés refaits (Néon, Club, Or, Holo…), quatre sons composés pour RoNote, et tous tes imports gardés ; glisse des fichiers sur le Studio pour les importer, ou tout un pack (.zip ou dossier, 40 images, 40 vidéos et 40 sons).",
         "Flex Studio: eight redone animated backgrounds (Neon, Club, Gold, Holo…), four sounds made for RoNote, and all your imports kept; drop files on the Studio to import them, or a whole pack (.zip or folder, 40 images, 40 videos and 40 sounds)."),
       item("Studio Flex : un fond qui bouge se télécharge en vidéo ou en GIF, plus en image.", "Flex Studio: a moving background downloads as a video or a GIF, no longer as an image."),

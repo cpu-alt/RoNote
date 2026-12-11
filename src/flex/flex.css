@@ -356,6 +356,51 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 
 .ghost:hover { background: rgba(255, 255, 255, .08); border-color: var(--line-2); }
 .ghost:active { transform: scale(.97); }
 .hint { margin: 0; min-height: 1.4em; text-align: center; font-size: 11.5px; color: var(--faint); }
+.hint.warn { color: #f5c04a; }
+
+/* --- la qualité (11 déc.) : repliée en Image, comme le bloc Son ----------------------------------------- */
+.fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .45s var(--ease), opacity .3s ease, margin .45s var(--ease); }
+.fold.shut { grid-template-rows: 0fr; opacity: 0; margin-top: -9px; pointer-events: none; }
+.fold-in { min-height: 0; overflow: hidden; padding: 2px; margin: -2px; }
+.seg.q button { flex-direction: column; gap: 1px; padding: 6px 4px 5px; line-height: 1.15; }
+.seg.q b { font-size: 12.5px; font-weight: 700; }
+.seg.q small { font-size: 10.5px; font-weight: 600; color: var(--faint); font-variant-numeric: tabular-nums; transition: color .2s; }
+.seg.q button[aria-pressed="true"] small { color: #9fc3ff; }
+
+/* --- le bouton Télécharger (11 déc., MYd : « super stylé ») ----------------------------------------------
+   Un liseré de lumière qui tourne autour (conic-gradient sur une variable animée), la flèche qui « tombe » au
+   survol, la progression qui remplit le bouton, puis la coche verte. */
+@property --spin { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.dl {
+  height: 54px; padding: 0 16px; justify-content: flex-start; gap: 12px; isolation: isolate;
+  border: 1.5px solid transparent; border-radius: 15px;
+  background: linear-gradient(135deg, #2f7bff, #6d4dff) padding-box,
+              conic-gradient(from var(--spin), rgba(255, 255, 255, .15), #9fd0ff, #c4a8ff, rgba(255, 255, 255, .15) 40%, rgba(255, 255, 255, .15)) border-box;
+  animation: spin 4.5s linear infinite;
+}
+@keyframes spin { to { --spin: 360deg; } }
+.dl::after {   /* le halo, qui respire plus fort au survol */
+  content: ""; position: absolute; inset: -40% -10%; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(120, 140, 255, .55), transparent); opacity: .0; transition: opacity .35s;
+}
+.dl:hover::after { opacity: .6; }
+.dl-ic {
+  position: relative; display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 10px;
+  background: rgba(255, 255, 255, .16); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); overflow: hidden;
+}
+.dl-ic > [data-ic] { grid-area: 1 / 1; transition: transform .35s var(--spring), opacity .25s; }
+.dl-ic > [data-ic] svg { width: 17px; height: 17px; }
+.dl-ic > [data-ic]:last-child { transform: scale(.4); opacity: 0; }
+.dl:hover .dl-ic > [data-ic]:first-child { animation: drop .9s var(--ease) infinite; }
+@keyframes drop { 0% { transform: translateY(0); } 45% { transform: translateY(5px); } 55% { transform: translateY(-9px); opacity: 0; } 60% { opacity: 1; } 100% { transform: translateY(0); } }
+.dl-txt { position: relative; display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.2; }
+.dl-txt > span { white-space: nowrap; }
+.dl-txt small { font-size: 11px; font-weight: 600; color: rgba(255, 255, 255, .72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-variant-numeric: tabular-nums; }
+.dl .fill { background: linear-gradient(90deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .26)); border-radius: inherit; }
+.dl.busy .dl-ic > [data-ic]:first-child { animation: drop 1.1s var(--ease) infinite; }
+.dl.done { background: linear-gradient(135deg, #16a34a, #22c55e) padding-box, conic-gradient(from var(--spin), #bbf7d0, #22c55e, #bbf7d0) border-box; }
+.dl.done .dl-ic > [data-ic]:first-child { animation: none; transform: translateY(-24px); opacity: 0; }
+.dl.done .dl-ic > [data-ic]:last-child { transform: none; opacity: 1; }
 
 /* --- Studio Avatar ---------------------------------------------------------- */
 /* Deux onglets (Miniature Roblox, Mise en scène) : le panneau défile, le pied reste en bas. */

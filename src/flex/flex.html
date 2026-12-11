@@ -102,6 +102,14 @@
           <button type="button" data-v="video"><i data-ic="play"></i><span>Vidéo</span></button>
           <button type="button" data-v="gif"><i data-ic="sparkle"></i><span>GIF</span></button>
         </div>
+        <!-- 11 déc. : la qualité de la vidéo et du GIF (l'image part toujours en pleine définition). -->
+        <div class="fold shut" id="quality-row" inert><div class="fold-in">
+          <div class="seg q" id="quality" role="group" aria-label="Qualité">
+            <button type="button" data-v="discord"><b>Discord</b><small data-sub></small></button>
+            <button type="button" data-v="hd"><b>HD</b><small data-sub></small></button>
+            <button type="button" data-v="max"><b>Max</b><small data-sub></small></button>
+          </div>
+        </div></div>
         <div class="sound shut" id="sound" inert><div class="sound-in">
           <span class="sound-h"><i data-ic="volume"></i><span>Son</span></span>
           <div class="chips" id="sounds" role="group" aria-label="Son"></div>
@@ -117,7 +125,11 @@
           </div>
           <input type="file" id="sound-file" accept="audio/*,video/mp4,video/webm" multiple hidden>
         </div></div>
-        <button class="primary" id="save" type="button"><span class="fill" aria-hidden="true"></span><i data-ic="download"></i><span id="save-label">Télécharger</span></button>
+        <button class="primary dl" id="save" type="button" aria-describedby="save-meta">
+          <span class="fill" aria-hidden="true"></span>
+          <span class="dl-ic" aria-hidden="true"><i data-ic="download"></i><i data-ic="check"></i></span>
+          <span class="dl-txt"><span id="save-label">Télécharger</span><small id="save-meta"></small></span>
+        </button>
         <button class="ghost" id="copy" type="button"><i data-ic="copy"></i><span>Copier l'image</span></button>
         <p class="hint" id="hint"></p>
       </footer>
