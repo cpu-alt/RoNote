@@ -1957,7 +1957,7 @@ sont entre 52 et 60). Un nouveau fond dessiné doit passer cette mesure : pas de
 ## Studio Flex : les fonds dessinés refaits, la bibliothèque des imports (10 déc.)
 
 **Les fonds.** Terminal, R$, Aurore, Synthwave, Pluie de R$, Or et Carbone (« vraiment pas dingues ») laissent la
-place à Néon (ville sous la pluie), Club (lasers et stroboscope), Or (poussière d'or et éclats), Holo (chrome irisé),
+place à Néon (ville sous la pluie, retiré le 11 déc.), Club (lasers et stroboscope), Or (poussière d'or et éclats), Holo (chrome irisé),
 Fumée, Soie, Hyperespace et Équaliseur. Les identifiants `synthwave`, `gold`, `aurora` et `carbon` sont gardés : les
 looks du Studio Avatar et les réglages déjà enregistrés les citent ; un identifiant disparu revient au fond par défaut.
 Trois techniques gardent chaque image sous ~3,5 ms en 1080×1350 :
@@ -2098,6 +2098,44 @@ simple (7,6 Mo mesurés pour 12 annoncés).
 - **Smart** (`priceRange`, aim `smart`) : base value, fourchette [−3 %, +40 %], `greedy` (le score prend le plus
   grand gain au lieu de viser le quart de la fourchette) et `theirRap: 5` : comme Projected mass, l'offre ne passe
   que si le joueur gagne au moins 5 % au RAP. Le RAP gonflé du projected rend les deux compatibles.
+
+## Studio Flex : photos en vidéo, export annulable, voix dans les sons (11 déc.)
+
+**Un fond fixe en vidéo ou en GIF** (`exportBg()`, `flex.js`). MYd : « que les images, on puisse les télécharger en
+vidéo ». À l'export seulement, le fond fixe est enveloppé dans un fond animé de `STILL_MS` (5 s) : zoom de 1,02 à 1,09
+et glissé latéral de 1,2 %, sur un cosinus d'un tour, donc la boucle se raccorde. Avec un avatar animé, la période reste
+celle de l'avatar. L'aperçu et le PNG restent fixes.
+
+**Annuler, et figer le Studio.** `S.abort` (un `AbortController`) est créé par `save()` ; `checkAbort()` est appelé à
+chaque image d'`encodeVideo` et du GIF, et `recordWith` (MediaRecorder) s'arrête à la prochaine image. Avant, changer de
+fond en plein export changeait le fond sous l'encodeur (et le figeait : `pause()`). MYd voulait qu'on soit « obligé
+d'annuler pour changer » : `lock()` passe en `inert` tout le panneau sauf le pied d'export, les formats, la Qualité, le
+Son, le mois ; `pick()` et le glisser-déposer refusent aussi pendant `S.busy`. Échap annule au lieu de fermer.
+`syncExport()` ne fait rien pendant l'export (la ligne sous le bouton compte les images) ; `save()` le rappelle après
+« Enregistrée ! » (1,8 s), tout de suite après une annulation.
+
+**La carte qui se développe.** `#render` couvre la carte : sous `--p` (l'avancement), un `backdrop-filter` en gris
+sombre tramé ; à `--p`, une ligne de lumière et « RENDU n % » en chasse fixe. Pur CSS, rien ne se redessine en plus.
+
+**Discord adaptatif.** `videoSize(q, bps)` : en qualité Discord, la définition est celle que le débit nourrit à 0,08 bit
+par pixel et par image (en dessous, le H.264 bave), bornée entre 720 px et 1920 px. 5 s sans son : ~1870 px ; 20 s avec
+un son : ~1200 px.
+
+**Hyperespace et Équaliseur.** Hyperespace : anneaux de tunnel (9 profondeurs qui avancent d'un cran par tour), chaque
+étoile tracée deux fois (halo large et trait net, en `lighter`), lueur au point de fuite, reflet horizontal, roulis, et
+un « saut » (flash et traînes allongées) au début de chaque tour. Équaliseur : `eqLevel(f, t)` donne chaque bande à
+partir d'un motif de batterie (kick, caisse, charleys) ; les crêtes sont le maximum des 10 instants passés moins une chute
+en t² (gravité), donc sans état : la boucle reste exacte. Le halo est le spectre en 1/8, flouté, agrandi en lumière.
+
+**Les voix des sons** (`voice()`, `tools/flex-sounds.py`). Les morceaux de MYd (dans `perso/`, mesurés en local) ont
+14 à 25 % de leur énergie dans les médiums (400–1500 Hz) et sont presque mono (rapport côté/milieu 0,03–0,11). Les
+nôtres : 3 à 8 % et 0,15–0,18 ; c'est ce qui les rendait « pas ouf ». Il leur manquait une voix. `voice()` chante sans
+paroles (« oh », « ah ») par synthèse additive à formants : chaque harmonique prend le gain de l'enveloppe des quatre
+formants de la voyelle à sa fréquence (aucun repliement, voyelle stable sur toute la tessiture), glissés courts entre les
+notes (l'autotune du rap mélodique), vibrato qui s'installe, souffle à l'attaque. `sing()` double la voix (deux prises
+désaccordées de 9 centièmes), puis écho et réverb. `master()` resserre la stéréo (côté × 0,55). Après réglage : médiums
+10 à 24 %, côté/milieu 0,05–0,09, dans la plage des morceaux de référence. Les hauteurs se vérifient à l'autocorrélation
+(440, 523, 587 Hz retrouvés à ±1 %).
 
 ## Mass send : les tests sur un webhook Discord (9 déc.)
 

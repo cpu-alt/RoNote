@@ -7,7 +7,9 @@ mineures, sub-bass 808 qui domine, trap et drill ralenties, une touche hyperpop)
     python tools/flex-sounds.py --wav DIR  # garde aussi les WAV, pour les écouter ou les analyser
 
 Tout est synthétisé avec numpy : 808 glissées, kick, clap, charleys en rafales, piano et cloches
-additifs, cordes pincées (Karplus-Strong), nappes et supersaws, réverbération par convolution,
+additifs, cordes pincées (Karplus-Strong), nappes et supersaws, une voix chantée sans paroles
+(synthèse à formants, ajoutée le 11 déc. : les morceaux de référence ont la mélodie devant),
+réverbération par convolution,
 compression par sidechain, saturation douce. Un morceau = 24 à 30 s, assez pour la fenêtre de 20 s
 de la timeline. Graines fixes : le même script redonne les mêmes fichiers.
 """
@@ -15,7 +17,7 @@ import subprocess, sys, tempfile
 from pathlib import Path
 import numpy as np
 from scipy.io import wavfile
-from scipy.signal import butter, sosfilt, fftconvolve, resample_poly
+from scipy.signal import butter, sosfilt, fftconvolve, resample_poly, lfilter
 
 SR = 44100
 OUT = Path(__file__).resolve().parent.parent / "src" / "assets" / "flex" / "sounds"
@@ -158,8 +160,79 @@ def supersaw(chord, d, cutoff=5000, vel=1.0):
     x = filt(np.stack([l, r], 1), 'low', cutoff) / (5 * len(chord))
     return x * adsr(n, 0.01, 0.2, 0.8, 0.12)[:, None] * vel
 
-def master(x, lufs=-14.0, ceiling=0.93):
+# Les voyelles : (fréquence, largeur, gain) des quatre premiers formants, voix claire.
+VOWELS = {
+    'a': [(800, 110, 1.0), (1200, 130, 0.55), (2800, 180, 0.3), (3500, 250, 0.12)],
+    'o': [(520, 90, 1.0), (860, 110, 0.6), (2600, 170, 0.18), (3400, 250, 0.08)],
+    'u': [(380, 80, 1.0), (850, 110, 0.3), (2500, 170, 0.08), (3300, 250, 0.05)],
+    'e': [(480, 90, 1.0), (1900, 140, 0.5), (2650, 180, 0.32), (3500, 250, 0.12)],
+    'i': [(330, 80, 1.0), (2300, 150, 0.4), (3000, 200, 0.35), (3700, 250, 0.15)],
+}
+def smooth(x, tau):
+    """Lissage d'ordre 1 (constante de temps `tau` s), sur chaque colonne."""
+    a = np.exp(-1 / (tau * SR))
+    return lfilter([1 - a], [1, -a], x, axis=0, zi=None) if x.ndim == 1 else np.stack([lfilter([1 - a], [1, -a], x[:, c]) for c in range(x.shape[1])], 1)
+
+def voice(notes, dur_total, shift=1.0, detune=0.0, glide=0.035, vib=0.22, seed=0):
+    """
+    Une voix chantée sans paroles (« oh », « ah ») : [(temps, midi, durée, voyelle)]. Synthèse additive à formants :
+    chaque harmonique de la note prend le gain de l'enveloppe des formants à sa fréquence, donc la voyelle reste la
+    même quelle que soit la note, et rien ne replie. Glissés courts entre les notes (le « autotune » du rap mélodique),
+    vibrato qui s'installe sur les notes tenues, un souffle à l'attaque. `shift` monte les formants (voix plus fine).
+    """
+    n = int(dur_total * SR)
+    logf, amp, since = np.zeros(n), np.zeros(n), np.zeros(n)
+    F = np.zeros((n, 8))
+    first = int(notes[0][0] * SR)
+    logf[:] = np.log(hz(notes[0][1]))
+    for t, m, d, v in notes:
+        i0, i1 = int(t * SR), min(n, int((t + d) * SR))
+        logf[i0:] = np.log(hz(m))                                  # tenu jusqu'à la note suivante : le glissé part de là
+        amp[i0:i1] = 1.0
+        since[i0:i1] = np.arange(i1 - i0) / SR
+        F[i0:] = [x for f, b, g in VOWELS[v] for x in (f * shift, g)]
+    F[:first] = F[first]
+    logf = smooth(logf, glide)
+    lift = np.exp(-since / 0.05) * (amp > 0)                        # l'attaque monte d'un demi-ton vers la note
+    vibr = vib * (1 - np.exp(-np.maximum(0, since - 0.18) / 0.25)) * np.sin(2 * np.pi * 5.3 * np.arange(n) / SR)
+    f0 = np.exp(logf) * 2 ** ((vibr - 0.6 * lift + detune) / 12)
+    amp = smooth(smooth(amp, 0.018), 0.018)
+    F = smooth(F, 0.06)
+    ph = 2 * np.pi * np.cumsum(f0) / SR
+    out = np.zeros(n); live = amp > 1e-3
+    fl, phl = f0[live], ph[live]
+    acc = np.zeros(live.sum())
+    bw = [b * shift for f, b, g in VOWELS['a']]
+    for k in range(1, 48):
+        fk = fl * k
+        if fk.min() > 9000: break
+        g = sum(F[live, 2 * j + 1] / (1 + ((fk - F[live, 2 * j]) / bw[j]) ** 2) for j in range(4)) + 0.015
+        acc += np.where(fk < 9000, g / k ** 0.5 * np.sin(k * phl), 0)
+    out[live] = acc
+    breath = filt(np.random.default_rng(seed).standard_normal(n), 'band', [2500, 7500]) * 0.05 * np.exp(-since / 0.07) * (amp > 0)
+    return filt(sat(out * amp * 0.5, 1.2) + breath * amp, 'high', 140)
+
+def echo(x, delay, fb=0.33, taps=4, damp=4500):
+    """Un écho qui s'éteint : la voix rappelée `taps` fois, chaque fois plus sombre."""
+    out = x.copy(); y = x
+    for i in range(1, taps + 1):
+        y = filt(y, 'low', damp) * fb
+        d = int(delay * i * SR)
+        if d < len(out): out[d:] += y[: len(out) - d]
+    return out
+
+def sing(hook, t0s, beat, dur, **kw):
+    """Le refrain `hook` [(temps en beats, midi, beats, voyelle)] chanté à chaque départ de `t0s` : une voix doublée
+    (deux prises un peu désaccordées, gauche et droite) et une tierce de dessus discrète."""
+    notes = [(t0 + b * beat, m, d * beat * 0.97, v) for t0 in t0s for b, m, d, v in hook]
+    lead = voice(notes, dur, **kw)
+    dbl = voice([(t + 0.012, m, d, v) for t, m, d, v in notes], dur, detune=0.09, seed=5, **kw)
+    return stereo(lead, -0.06) + stereo(dbl, 0.06) * 0.45
+
+def master(x, lufs=-14.0, ceiling=0.93, width=0.55):
     x = filt(x, 'high', 28)
+    mid, side = (x[:, 0] + x[:, 1]) / 2, (x[:, 0] - x[:, 1]) / 2 * width   # resserré : les morceaux de référence sont presque mono
+    x = np.stack([mid + side, mid - side], 1)
     x = sat(x / (np.abs(x).max() + 1e-9) * 1.6, 1.5)              # colle le mix, arrondit les crêtes
     rms = np.sqrt((x ** 2).mean())
     x *= 10 ** ((lufs + 3) / 20) / (rms + 1e-9)                    # shortcut: RMS + 3 dB ≈ LUFS sur ce genre de mix, pas un vrai K-weighting
@@ -200,7 +273,12 @@ def track_slowed():
     keys = reverb(filt(keys, 'low', 2600), 3.2, 3500, 0.45, 2)
     bells = reverb(filt(bells, 'low', 5000), 3.8, 4500, 0.55, 3)
     g = duck(kicks, int(dur * SR), 0.45)
-    x = mix(bass * 0.75, stereo(drums * 0.8), stereo(hats * 0.55, 0.15, 0.004), keys * 1.7 * g, bells * 1.3 * g)
+    hook = [(0, 74, 1.5, 'a'), (1.5, 72, 0.5, 'o'), (2, 69, 2, 'o'), (4, 70, 1, 'a'), (5, 69, 1, 'e'), (6, 65, 2, 'o'),
+            (8, 67, 1.5, 'a'), (9.5, 69, 0.5, 'a'), (10, 70, 1, 'o'), (11, 69, 1, 'u'), (12, 69, 1, 'a'), (13, 73, 2.5, 'o')]
+    bar = 4 * beat
+    vox = sing(hook, [4 * bar, 8 * bar], beat, dur) + sing([h for h in hook if h[0] >= 8], [0], beat, dur)
+    vox = reverb(echo(vox, beat * 0.75, 0.3), 2.6, 6000, 0.35, 11)
+    x = mix(bass * 0.6, stereo(drums * 0.8), stereo(hats * 0.5, 0.1, 0.002), keys * 1.9 * g, bells * 1.3 * g, vox * VOX * g)
     x = resample_poly(x, 104, 88, axis=0)                          # le « slowed » : tempo et hauteur descendent ensemble
     return reverb(filt(x, 'low', 9000), 1.8, 6000, 0.12, 4)
 
@@ -230,7 +308,14 @@ def track_drill():
     choir = reverb(filt(choir, 'low', 2200), 3.5, 3000, 0.5, 5)
     keys = reverb(keys, 2.2, 5000, 0.35, 6)
     g = duck(kicks, int(dur * SR), 0.35)
-    return mix(bass * 0.85, stereo(drums * 0.85), stereo(hats * 0.6, -0.1, 0.003), choir * 1.4 * g, keys * 1.5)
+    hook = [(0, 67, 1.5, 'o'), (1.5, 70, 1, 'a'), (2.5, 69, 1.5, 'o'), (6, 67, 0.5, 'e'), (6.5, 65, 1.5, 'o'),
+            (8, 67, 1, 'a'), (9, 70, 1, 'a'), (10, 72, 2, 'o'), (14, 70, 1, 'o'), (15, 67, 1, 'u'),
+            (16, 68, 1.5, 'a'), (17.5, 67, 1, 'o'), (18.5, 65, 2, 'o'), (22, 63, 1, 'e'), (23, 65, 1, 'o'),
+            (24, 66, 2, 'a'), (26, 67, 1, 'o'), (27, 69, 3, 'o')]
+    bar = 4 * beat
+    vox = sing(hook, [8 * bar], beat, dur, shift=0.92, vib=0.15) + sing([h for h in hook if h[0] >= 16], [0], beat, dur, shift=0.92, vib=0.15)
+    vox = reverb(echo(vox, beat * 0.5, 0.28), 2.2, 5000, 0.3, 12)
+    return mix(bass * 0.7, stereo(drums * 0.85), stereo(hats * 0.55, -0.1, 0.002), choir * 1.4 * g, keys * 1.7, vox * VOX * g)
 
 def track_love():
     """« Love » : la mineur, guitare nylon en arpèges (cadence andalouse), 808 et charleys trap, 76 BPM."""
@@ -257,7 +342,14 @@ def track_love():
     gtr = reverb(stereo(gtr, 0.1, 0.006), 2.0, 6000, 0.3, 7)
     padl = reverb(padl, 3.0, 2500, 0.5, 8)
     g = duck(kicks, int(dur * SR), 0.4)
-    return mix(bass * 0.75, stereo(drums * 0.8), stereo(hats * 0.5, 0.2, 0.004), gtr * 2.2 * g, padl * 0.9 * g)
+    hook = [(0, 72, 0.5, 'o'), (0.5, 71, 0.5, 'o'), (1, 69, 1, 'a'), (2, 64, 0.5, 'e'), (2.5, 69, 1.5, 'o'),
+            (4, 71, 0.5, 'a'), (4.5, 72, 0.5, 'a'), (5, 71, 1, 'o'), (6, 67, 2, 'o'),
+            (8, 69, 0.5, 'e'), (8.5, 72, 0.5, 'a'), (9, 76, 1.5, 'a'), (10.5, 74, 0.5, 'o'), (11, 72, 1, 'o'),
+            (12, 71, 1, 'a'), (13, 68, 1, 'o'), (14, 69, 2, 'u')]
+    bar = 4 * beat
+    vox = sing(hook, [4 * bar, 8 * bar], beat, dur) + sing([h for h in hook if h[0] >= 4], [0], beat, dur)
+    vox = reverb(echo(vox, beat * 0.75, 0.3), 2.4, 6000, 0.32, 13)
+    return mix(bass * 0.62, stereo(drums * 0.8), stereo(hats * 0.45, 0.1, 0.002), gtr * 2.4 * g, padl * 0.9 * g, vox * VOX * g)
 
 def track_hyper():
     """« Hyper » : la mineur, 140 BPM, supersaws qui pompent, arpège brillant, sub et kick secs : hyperpop mélodique."""
@@ -281,8 +373,16 @@ def track_hyper():
     g = duck(kicks, int(dur * SR), 0.75, 0.22)
     saws = reverb(saws, 2.0, 7000, 0.25, 9)
     lead = reverb(stereo(lead, -0.15, 0.008), 2.4, 8000, 0.4, 10)
-    return mix(bass * 0.75, stereo(drums * 0.8), stereo(hats * 0.45, 0.2, 0.002), saws * 1.4 * g, lead * 1.1 * g)
+    hook = [(0, 76, 0.5, 'i'), (0.5, 76, 0.5, 'i'), (1, 79, 1, 'a'), (2, 81, 1, 'a'), (3, 79, 0.5, 'o'), (3.5, 76, 0.5, 'o'),
+            (4, 77, 1, 'a'), (5, 76, 1, 'e'), (6, 72, 2, 'o'),
+            (8, 76, 0.5, 'i'), (8.5, 79, 0.5, 'a'), (9, 84, 1.5, 'a'), (10.5, 83, 0.5, 'o'), (11, 81, 1, 'o'),
+            (12, 79, 1, 'a'), (13, 81, 1, 'e'), (14, 83, 2, 'o')]
+    bar = 4 * beat
+    vox = sing(hook, [4 * bar, 8 * bar, 12 * bar], beat, dur, shift=1.22, glide=0.025, vib=0.12)
+    vox = reverb(echo(vox, beat * 0.75, 0.32), 1.8, 8000, 0.3, 14)
+    return mix(bass * 0.65, stereo(drums * 0.8), stereo(hats * 0.4, 0.1, 0.001), saws * 1.4 * g, lead * 0.9 * g, vox * VOX * g)
 
+VOX = 0.6                                   # le niveau des voix dans le mix (réglé à l'analyse : des médiums comme les morceaux de référence)
 TRACKS = {'slowed': track_slowed, 'drill': track_drill, 'love': track_love, 'hyper': track_hyper}
 
 def main():

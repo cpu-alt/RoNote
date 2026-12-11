@@ -61,7 +61,7 @@ const ANGLES = [
 // Les looks : un style complet en un clic (le fond, la lumière, les effets, le filtre), sans toucher au cadrage.
 const LOOKS = [
   ['Studio', { bg: 'studio', halo: '#ffffff', aura: true, rays: false, sparks: false, glow: false, light: '#fff1dc', lightAngle: -40, lightPower: 30, filter: 'none', vignette: 35, grain: false }],
-  ['Néon', { bg: 'synthwave', halo: '#ff4d8d', aura: true, rays: false, sparks: true, glow: true, light: '#4dd2ff', lightAngle: 60, lightPower: 55, filter: 'neon', vignette: 30, grain: false }],
+  ['Néon', { bg: 'warp', halo: '#ff4d8d', aura: true, rays: false, sparks: true, glow: true, light: '#4dd2ff', lightAngle: 60, lightPower: 55, filter: 'neon', vignette: 30, grain: false }],
   ['Or', { bg: 'gold', halo: '#f5c542', aura: true, rays: true, sparks: true, glow: true, light: '#ffd27a', lightAngle: -30, lightPower: 45, filter: 'warm', vignette: 25, grain: false }],
   ['Glace', { bg: 'aurora', halo: '#9ad8ff', aura: true, rays: false, sparks: true, glow: true, light: '#cfeaff', lightAngle: 30, lightPower: 40, filter: 'cold', vignette: 30, grain: false }],
   ['Ombre', { bg: 'carbon', halo: '#a78bfa', aura: true, rays: false, sparks: false, glow: true, light: '#b9a6ff', lightAngle: 90, lightPower: 50, filter: 'cine', vignette: 60, grain: true }],

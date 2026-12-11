@@ -487,6 +487,7 @@ function swapFlash() {
 /* ================================= le fond ================================ */
 
 async function pick(choice, flash = true) {
+  if (S.busy) return;                       // pendant un export, le fond est figé : on annule pour changer
   const next = await loadBackground(choice).catch(() => null) || await loadBackground({ id: DEFAULT_BG });
   S.bg?.dispose?.();
   S.bg = next;
@@ -746,6 +747,7 @@ for (const id of ['#file', '#pack-file']) {
     e.preventDefault();
     depth = 0; document.body.classList.remove('dropping', 'drop-sound');
     const asSound = !!e.target.closest?.('#sound');
+    if (S.busy) { toast(t("Un export est en cours : annule-le pour changer quoi que ce soit."), true); return; }
     if (S.job) readDrop(e.dataTransfer).then(list => importEntries(list, asSound), () => toast(t('Impossible de lire ces fichiers.'), true));
   });
 }
@@ -865,6 +867,7 @@ function setupExport() {
   setOut = segment($('#out'), S.prefs.out, (v) => { S.prefs.out = v; savePrefs(); syncExport(); });
   segment($('#quality'), S.prefs.quality, (v) => { S.prefs.quality = v; savePrefs(); syncExport(); });
   $('#save').addEventListener('click', save);
+  $('#save-cancel').addEventListener('click', () => S.abort?.abort());
   $('#copy').addEventListener('click', copy);
 }
 
@@ -872,7 +875,7 @@ function setupExport() {
  *  Un fond qui bouge ne se télécharge pas en image (10 déc., MYd : « pas très logique ») : vidéo ou GIF. */
 const STILL_MS = 5000;
 function syncExport() {
-  $('#out [data-v="gif"]').disabled = !anim();
+  if (S.busy) return;                       // la ligne sous le bouton compte les images pendant l'export
   const img = $('#out [data-v="image"]');
   img.disabled = anim();
   img.title = anim() ? t('Ce fond bouge : télécharge-le en vidéo ou en GIF.') : '';
@@ -894,7 +897,7 @@ function syncExport() {
   swapText($('#hint'), heavy ? t('Plus de 10 Mo : Nitro requis sur Discord.')
     : out === 'video' ? (!globalThis.VideoEncoder ? t('Une boucle du fond, en temps réel : garde cet onglet ouvert.')
       : S.prefs.sound ? t('20 s avec le son, encodées image par image : aucune saccade.') : anim() ? t('Une boucle du fond, encodée image par image : aucune saccade.')
-        : t('Image fixe : 5 s, ou 20 s avec un son.'))
+        : t('Ta photo prend vie : un zoom lent, 5 s (20 s avec un son).'))
     : out === 'gif' ? t('GIF de 6 s au plus.') : t('PNG en haute définition, prêt pour Discord.'));
 }
 
@@ -904,15 +907,20 @@ function syncExport() {
  * `side` : le plus grand côté de la vidéo ; `gif` : le premier cran essayé et le poids à ne pas dépasser.
  */
 const QUALITY = {
-  discord: { video: { side: 1280, fps: 30, mbps: 10, fit: 9.4e6 }, gif: { side: 760, budget: 9.5e6 } },
+  discord: { video: { side: 1920, fps: 30, mbps: 10, fit: 9.4e6 }, gif: { side: 760, budget: 9.5e6 } },
   hd: { video: { side: 1920, fps: 60, mbps: 16 }, gif: { side: 960, budget: 24e6 } },
   max: { video: { side: 4096, fps: 60, mbps: 32 }, gif: { side: 1200, budget: 48e6 } },
 };
 const AUDIO_BPS = 192e3;
 const even = (n) => Math.max(2, Math.round(n / 2) * 2);   // les encodeurs vidéo veulent des tailles paires
-/** La taille de la vidéo pour une qualité : la carte réduite, jamais agrandie. */
-function videoSize(q) {
-  const O = outSize(), k = Math.min(1, q.side / Math.max(O.w, O.h));
+/** Bits par pixel et par image sous lesquels le H.264 se met à baver (aplats, dégradés en marches). */
+const BPP = 0.08;
+/** La taille de la vidéo pour une qualité : la carte réduite, jamais agrandie. En Discord, le débit est compté :
+ *  la définition suit ce qu'il peut nourrir (5 s : ~1900 px ; 20 s avec un son : ~1200 px), 720 px au moins. */
+function videoSize(q, bps) {
+  const O = outSize(), big = Math.max(O.w, O.h);
+  let k = Math.min(1, q.side / big);
+  if (q.fit) k = Math.max(Math.min(1, 720 / big), Math.min(k, Math.sqrt(bps / (q.fps * BPP) / (O.w * O.h))));
   return { w: even(O.w * k), h: even(O.h * k) };
 }
 /** Durée de la vidéo en ms, avant de lire le son : 20 s avec un son, une boucle du fond sinon. */
@@ -941,8 +949,8 @@ function exportMeta(out) {
   if (out === 'image') return `PNG · ${O.w} × ${O.h}`;
   const q = QUALITY[S.prefs.quality];
   if (out === 'gif') return t('GIF · {w} px · {n} Mo au plus', { w: Math.min(q.gif.side, O.w), n: Math.round(q.gif.budget / 1e6 + 0.5) });
-  const { w, h } = videoSize(q.video);
-  // Un plafond : l'encodeur reste sous le débit visé (6 s de synthwave en HD : 7,6 Mo pour 12 annoncés).
+  const ms = videoMs(), { w, h } = videoSize(q.video, videoBps(q.video, ms, !!S.prefs.sound));
+  // Un plafond : l'encodeur reste sous le débit visé (6 s d'un fond animé en HD : 7,6 Mo pour 12 annoncés).
   return t('MP4 · {w} × {h} · {fps} i/s · {n} Mo au plus', { w, h, fps: q.video.fps, n: mb(estimateMb('video')) });
 }
 
@@ -953,7 +961,7 @@ function swapText(el, text) {
   el.classList.remove('swap-in'); void el.offsetWidth; el.classList.add('swap-in');
 }
 // Le choix est gardé tel quel : revenir à un fond fixe rend l'image, si c'était elle.
-const outKind = () => (S.prefs.out === 'gif' && !anim() ? 'image' : S.prefs.out === 'image' && anim() ? 'video' : S.prefs.out);
+const outKind = () => (S.prefs.out === 'image' && anim() ? 'video' : S.prefs.out);
 // Un nom par téléchargement (MYd : « chaque fois elles ont le même nom ») : la date et l'heure locales, à la seconde.
 const fileName = (ext) => {
   const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
@@ -976,29 +984,72 @@ function fullFrame() {
 }
 const png = () => new Promise((ok, ko) => fullFrame().toBlob(b => (b ? ok(b) : ko(new Error('png'))), 'image/png'));
 
-const progress = (p, label) => {
-  $('#save').style.setProperty('--p', p.toFixed(3));
+const progress = (p, label, detail) => {
+  for (const el of [$('#save'), $('#render')]) el.style.setProperty('--p', p.toFixed(4));
+  $('#render-p').textContent = p > 0 && p < 1 ? t('RENDU {p} %', { p: Math.round(p * 100) }) : '';
   if (label) $('#save-label').textContent = label;
+  if (detail) $('#save-meta').textContent = detail;
 };
+/** « Image 214 / 360 · 3 s restantes » : ce que l'encodage a fait, et ce qu'il lui reste. */
+function frameDetail(i, n, t0) {
+  const left = Math.ceil((performance.now() - t0) / i * (n - i) / 1000);
+  return t('Image {i} / {n} · {s} s restantes', { i, n, s: left });
+}
+/** Annulé (bouton ×, Échap) : chaque boucle d'export s'arrête à la prochaine image. */
+const checkAbort = () => { if (S.abort?.signal.aborted) throw new DOMException('cancel', 'AbortError'); };
+
+/**
+ * Pendant un export, tout ce qui changerait la carte est figé (11 déc., MYd : « qu'on soit obligé d'annuler pour
+ * changer ») : le panneau sauf le bouton, l'aperçu, les formats. Un changement de fond en plein encodage cassait l'export.
+ */
+function lock(on) {
+  document.body.classList.toggle('exporting', on);
+  for (const el of document.querySelectorAll('#panel > :not(.export), #stage .month, #out, #quality-row, #sound, #copy')) el.inert = on;
+  $('#save-cancel').tabIndex = on ? 0 : -1;  // au déverrouillage, save() appelle syncExport() (Son, Qualité) après « Enregistrée ! »
+}
+
+/** Un fond fixe en vidéo ou en GIF (11 déc., MYd : « que les images, on puisse les télécharger en vidéo ») : il
+ *  respire (zoom lent, un léger glissé) une fois par boucle, au lieu d'une image figée. L'image PNG reste fixe. */
+const STILL_ZOOM = 0.07;
+function exportBg() {
+  const bg = S.bg;
+  if (bg.animated) return bg;
+  // Avec un avatar qui bouge (Studio Avatar), la boucle garde sa période : sinon elle ne se raccorde plus.
+  return { ...bg, animated: true, period: S.motion?.animated ? S.motion.period : STILL_MS, draw: (g, w, h, tt) => {
+    const a = tt * TAU, z = 1.02 + STILL_ZOOM * (0.5 - 0.5 * Math.cos(a));
+    g.save();
+    g.translate(w / 2 + Math.sin(a) * w * 0.012, h / 2); g.scale(z, z); g.translate(-w / 2, -h / 2);
+    bg.draw(g, w, h, tt);
+    g.restore();
+  } };
+}
 
 async function save() {
   if (S.busy) return;
   const kind = outKind(), btn = $('#save');
   S.busy = kind;
+  S.abort = new AbortController();
   btn.classList.add('busy');
+  if (kind !== 'image') lock(true);
+  let blob = null, cancelled = false;
   try {
-    if (kind === 'image') download(await png(), fileName('png'));
-    else if (kind === 'video') { const { blob, ext } = await recordVideo(); download(blob, fileName(ext)); }
-    else download(await makeGif(), fileName('gif'));
+    if (kind === 'image') download(blob = await png(), fileName('png'));
+    else if (kind === 'video') { const r = await recordVideo(); download(blob = r.blob, fileName(r.ext)); }
+    else download(blob = await makeGif(), fileName('gif'));
     btn.classList.add('done');
-    progress(1, t('Enregistrée !'));
-    toast(t('Dans tes téléchargements.'));
+    progress(1, t('Enregistrée !'), t('{n} Mo · dans tes téléchargements', { n: mb(blob.size / 1e6) }));
+    if (kind !== 'image') swapFlash();
   } catch (e) {
-    toast(e?.message === 'recorder' ? t("Ton navigateur ne sait pas enregistrer de vidéo : choisis le GIF.") : t("L'export a échoué. Réessaie."), true);
+    cancelled = e?.name === 'AbortError';
+    if (cancelled) toast(t('Export annulé.'));
+    else toast(e?.message === 'recorder' ? t("Ton navigateur ne sait pas enregistrer de vidéo : choisis le GIF.") : t("L'export a échoué. Réessaie."), true);
   } finally {
     S.busy = false;
+    S.abort = null;
     S.bg.play?.();
-    setTimeout(() => { btn.classList.remove('busy', 'done'); progress(0); syncExport(); }, 1400);
+    lock(false);
+    const reset = () => { btn.classList.remove('busy', 'done'); progress(0); syncExport(); };
+    if (cancelled) reset(); else setTimeout(reset, 1800);
   }
 }
 
@@ -1025,16 +1076,19 @@ async function recordVideo() {
   try {
     const buf = src && await decodeSound(ctx, src);
     const off = buf ? Math.min(soundAt(), Math.max(0, buf.duration - 1)) : 0;
-    const period = periodOf() || STILL_MS;
+    const bg = exportBg(), period = bg.period;
     const dur = Math.min(buf ? Math.max(period, (buf.duration - off) * 1000) : period, CLIP * 1000);
-    const size = videoSize(q), bps = videoBps(q, dur, !!buf);
+    const bps = videoBps(q, dur, !!buf), size = videoSize(q, bps);
     const vCfg = await videoConfig(size, q.fps, bps), aCfg = buf ? await audioConfig() : null;
     if (vCfg && (!buf || aCfg)) {
-      try { return { blob: await encodeVideo(vCfg, aCfg, buf, { off, period, dur, fps: q.fps }), ext: 'mp4' }; } catch (e) { console.warn('[RoNote] WebCodecs', e); }
+      try { return { blob: await encodeVideo(vCfg, aCfg, buf, { bg, off, period, dur, fps: q.fps }), ext: 'mp4' }; } catch (e) {
+        if (e?.name === 'AbortError') throw e;
+        console.warn('[RoNote] WebCodecs', e);
+      }
     }
     const mime = recorderType(!!buf);
     if (!mime) throw new Error('recorder');
-    return await recordWith(mime, ctx, buf, { off, period, dur, size, bps });
+    return await recordWith(mime, ctx, buf, { bg, off, period, dur, size, bps });
   } finally { ctx?.close(); }
 }
 const decodeSound = (ctx, src) => fetch(src).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b));
@@ -1055,7 +1109,7 @@ async function audioConfig() {
 }
 const bytes = (chunk) => { const d = new Uint8Array(chunk.byteLength); chunk.copyTo(d); return d; };
 
-async function encodeVideo(vCfg, aCfg, buf, { off, period, dur, fps }) {
+async function encodeVideo(vCfg, aCfg, buf, { bg, off, period, dur, fps }) {
   const audio = buf ? await encodeAudio(aCfg, buf, off, dur) : null;   // le son d'abord : quelques dixièmes de seconde
   const out = Object.assign(document.createElement('canvas'), { width: vCfg.width, height: vCfg.height });
   const samples = [];
@@ -1068,11 +1122,12 @@ async function encodeVideo(vCfg, aCfg, buf, { off, period, dur, fps }) {
     error: (e) => { failed = e; },
   });
   enc.configure(vCfg);
-  const bg = S.bg, video = bg.animated && bg.kind === 'video', frames = Math.max(1, Math.round(dur / 1000 * fps));
+  const video = bg.kind === 'video', frames = Math.max(1, Math.round(dur / 1000 * fps)), t0 = performance.now();
   bg.pause?.();
   try {
     for (let i = 0; i < frames; i++) {
       if (failed) throw failed;
+      checkAbort();
       const tt = ((i * 1000 / fps) / period) % 1;
       if (video) await bg.seek(tt);
       render(out, tt, bg);
@@ -1080,7 +1135,7 @@ async function encodeVideo(vCfg, aCfg, buf, { off, period, dur, fps }) {
       enc.encode(frame, { keyFrame: i % (fps * 2) === 0 });   // une image clé toutes les 2 s
       frame.close();
       while (enc.encodeQueueSize > 4) await new Promise(r => setTimeout(r, 4));
-      progress((i + 1) / frames * 0.96, t('Encodage… {p} %', { p: Math.round((i + 1) / frames * 96) }));
+      progress((i + 1) / frames * 0.96, t('Encodage…'), frameDetail(i + 1, frames, t0));
       if (i % 3 === 2) await breathe();
     }
     await enc.flush();
@@ -1127,10 +1182,9 @@ async function encodeAudio(cfg, buf, off, dur) {
 }
 
 /** Le secours : la vidéo filmée en temps réel (MediaRecorder), à la taille et au débit de la qualité choisie. */
-async function recordWith(mime, ctx, buf, { off, period, dur, size, bps }) {
+async function recordWith(mime, ctx, buf, { bg, off, period, dur, size, bps }) {
   const out = Object.assign(document.createElement('canvas'), { width: size.w, height: size.h });
-  const bg = S.bg;
-  const video = bg.animated && bg.kind === 'video';
+  const video = bg.kind === 'video';
   if (video) { await bg.seek(0); bg.play(); }
   const draw = (tt) => render(out, tt, bg);
   draw(0);
@@ -1157,7 +1211,7 @@ async function recordWith(mime, ctx, buf, { off, period, dur, size, bps }) {
   await new Promise((done) => {
     const step = (now) => {
       const el = now - t0;
-      if (el >= dur) return done();
+      if (el >= dur || S.abort?.signal.aborted) return done();
       draw(video ? bg.video.currentTime / bg.video.duration : (el / period) % 1);
       progress(el / dur, t('Enregistrement… {p} %', { p: Math.round(el / dur * 100) }));
       requestAnimationFrame(step);
@@ -1166,6 +1220,7 @@ async function recordWith(mime, ctx, buf, { off, period, dur, size, bps }) {
   });
   rec.stop();
   await stopped;
+  checkAbort();
   const type = mime.split(';')[0];
   return { blob: new Blob(chunks, { type }), ext: type === 'video/mp4' ? 'mp4' : 'webm' };
 }
@@ -1377,7 +1432,7 @@ function setupSound() {
  */
 const GIF_STEPS = [{ side: 1200, ms: 30 }, { side: 960, ms: 40 }, { side: 760, ms: 50 }, { side: 680, ms: 60 }, { side: 600, ms: 70 }, { side: 520, ms: 80 }, { side: 440, ms: 100 }];
 async function makeGif() {
-  const bg = S.bg, period = periodOf(), dur = Math.min(period, 6000);
+  const bg = exportBg(), period = bg.period, dur = Math.min(period, 6000);
   const { side: top, budget } = QUALITY[S.prefs.quality].gif, steps = GIF_STEPS.filter(s => s.side <= top);   // 11 déc. : selon la qualité
   const say = (p) => progress(p, t('Préparation… {p} %', { p: Math.round(p * 100) }));
   const canvasFor = (side) => {
@@ -1386,6 +1441,7 @@ async function makeGif() {
     return { c, g: c.getContext('2d', { willReadFrequently: true }) };
   };
   const shot = async ({ c, g }, tt) => {
+    checkAbort();
     await bg.seek?.(tt);
     render(c, tt, bg);
     return g.getImageData(0, 0, c.width, c.height);
@@ -1423,9 +1479,10 @@ async function makeGif() {
   const frames = Math.max(8, Math.round(dur / step.ms)), cv = canvasFor(step.side);
   const enc = new GifEncoder(cv.c.width, cv.c.height);
   enc.palette(null, ref.colors);
+  const t0 = performance.now();
   for (let i = 0; i < frames; i++) {
     await enc.add(await shot(cv, at(i, frames)), dur / frames);
-    say(0.27 + (i + 1) / frames * 0.73);
+    progress(0.27 + (i + 1) / frames * 0.73, t('Encodage…'), frameDetail(i + 1, frames, t0));
   }
   return enc.finish();
 }
@@ -1453,11 +1510,11 @@ function toast(text, err = false) {
 }
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closeStudio(); return; }
+  if (e.key === 'Escape') { if (S.busy) S.abort?.abort(); else closeStudio(); return; }
   if (e.target.closest?.('input[type=text]')) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && !getSelection()?.toString()) { e.preventDefault(); copy(); }
-  else if (S.months && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) $(`#month [data-step="${e.key === 'ArrowLeft' ? 1 : -1}"]`)?.click();
+  else if (S.months && !S.busy && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) $(`#month [data-step="${e.key === 'ArrowLeft' ? 1 : -1}"]`)?.click();
 });
 document.addEventListener('visibilitychange', () => { if (!S.busy) document.hidden ? S.bg?.pause?.() : S.bg?.play?.(); });
 

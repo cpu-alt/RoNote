@@ -6,8 +6,8 @@
  *  seek?(t), play?(), pause?() }` :
  *    - les photos et les vidéos fournies (src/assets/flex/, choisies par
  *      MYd le 7 déc. ; les GIF d'origine, 44 Mo, sont devenus des WebM de 2 Mo) ;
- *    - les fonds dessinés ici (refaits le 10 déc. : Néon, Club, Or, Holo, Fumée,
- *      Soie, Hyperespace, Équaliseur ; Nuit et Studio sont fixes) ;
+ *    - les fonds dessinés ici (refaits le 10 déc. : Club, Or, Holo, Fumée, Soie,
+ *      Hyperespace, Équaliseur ; Nuit et Studio sont fixes ; Néon retiré le 11 déc.) ;
  *    - l'image, le GIF ou la vidéo importés par l'utilisateur (library.js, IndexedDB).
  *
  *  Un fond dessiné est une fonction du temps t ∈ [0, 1[ qui boucle exactement
@@ -26,9 +26,9 @@ export const GALLERY = [
   { id: 'blimp', name: 'Dirigeable', video: 'blimp.webm', thumb: 'thumbs/blimp.webp' },
   { id: 'midnight', name: 'Minuit', photo: 'midnight.webp', thumb: 'thumbs/midnight.webp' },
   { id: 'rooftop', name: 'Rooftop', video: 'rooftop.webm', thumb: 'thumbs/rooftop.webp' },
-  // 10 déc. : les fonds dessinés refaits. Les identifiants gardés (synthwave, gold, aurora, carbon) sont ceux
-  // que citent les looks du Studio Avatar et les réglages déjà enregistrés.
-  { id: 'synthwave', name: 'Néon', paint: 'city', period: 6000 },
+  // 10 déc. : les fonds dessinés refaits. Les identifiants gardés (gold, aurora, carbon) sont ceux que citent les
+  // looks du Studio Avatar et les réglages déjà enregistrés. 11 déc. : Néon (synthwave) retiré, MYd n'en était pas
+  // fan ; un réglage qui le cite revient au fond par défaut.
   { id: 'lasers', name: 'Club', paint: 'lasers', period: 4000 },
   { id: 'gold', name: 'Or', paint: 'gold', period: 8000 },
   { id: 'holo', name: 'Holo', paint: 'holo', period: 8000 },
@@ -129,50 +129,20 @@ function field(g, w, h, t, key, stops, fn) {
 }
 const sin = Math.sin;
 
-/** La ville de Néon : seulement ce qui ne bouge pas. Rend les fenêtres qui clignotent. */
-function drawCity(g, w, h) {
-  const hy = h * 0.7, u = w / 100, r = seeded(51);
-  const sky = g.createLinearGradient(0, 0, 0, hy);
-  sky.addColorStop(0, '#04020d'); sky.addColorStop(0.5, '#150a33'); sky.addColorStop(0.85, '#4a1460'); sky.addColorStop(1, '#ff3d8b');
-  g.fillStyle = sky; g.fillRect(0, 0, w, hy);
-  const sun = g.createRadialGradient(w * 0.5, hy, 0, w * 0.5, hy, w * 0.7);
-  sun.addColorStop(0, 'rgba(255,80,160,.55)'); sun.addColorStop(1, 'rgba(255,80,160,0)');
-  g.fillStyle = sun; g.fillRect(0, 0, w, hy);
-  for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(255,255,255,${0.2 + r() * 0.5})`; g.fillRect(r() * w, r() * hy * 0.5, 1.2, 1.2); }
-  const blink = [];
-  for (const [far, color] of [[true, '#1d0f3a'], [false, '#06030d']]) {
-    for (let x = -u * 2; x < w;) {
-      const bw = u * (far ? 3 + r() * 6 : 6 + r() * 9), bh = h * (far ? 0.08 + r() * 0.2 : 0.12 + r() * 0.34);
-      g.fillStyle = color; g.fillRect(x, hy - bh, bw, bh + 1);
-      if (!far) {
-        if (r() < 0.35) { g.fillRect(x + bw * 0.45, hy - bh - u * 3, u * 0.35, u * 3); blink.push([x + bw * 0.47, hy - bh - u * 3, 0]); }
-        const cw = u * 0.9, ch = u * 1.4;
-        for (let wy = hy - bh + ch; wy < hy - ch; wy += ch * 1.6) {
-          for (let wx = x + cw; wx < x + bw - cw; wx += cw * 1.8) {
-            const p = r();
-            if (p > 0.3) continue;
-            g.fillStyle = p < 0.12 ? 'rgba(255,205,120,.85)' : p < 0.22 ? 'rgba(120,230,255,.7)' : 'rgba(255,110,210,.7)';
-            g.fillRect(wx, wy, cw, ch * 0.7);
-            if (r() < 0.06) blink.push([wx + cw / 2, wy + ch * 0.35, 1]);
-          }
-        }
-      }
-      x += bw + (far ? 0 : u * r() * 1.5);
-    }
-  }
-  // La rue mouillée : la ville se reflète, puis s'éteint vers le bas.
-  g.fillStyle = '#05030a'; g.fillRect(0, hy, w, h - hy);
-  g.save(); g.globalAlpha = 0.35; g.translate(0, hy * 2); g.scale(1, -1);
-  g.drawImage(g.canvas, 0, 0, g.canvas.width, Math.ceil(hy), 0, 0, w, hy); g.restore();
-  const wet = g.createLinearGradient(0, hy, 0, h);
-  wet.addColorStop(0, 'rgba(5,3,10,.2)'); wet.addColorStop(1, 'rgba(5,3,10,.95)');
-  g.fillStyle = wet; g.fillRect(0, hy, w, h - hy);
-  g.fillStyle = 'rgba(255,90,170,.5)'; g.fillRect(0, hy, w, Math.max(1, h * 0.002));
-  return blink;
-}
-const RAIN = (() => { const r = seeded(303); return Array.from({ length: 170 }, () => ({ x: r(), y: r(), z: r(), laps: 2 + (r() * 3 | 0) })); })();
 const DUST = (() => { const r = seeded(4242); return Array.from({ length: 120 }, () => ({ x: r(), y: r(), z: r(), laps: r() < 0.6 ? 1 : 2, ph: r() * TAU })); })();
 const GLINTS = (() => { const r = seeded(808); return Array.from({ length: 11 }, () => ({ x: r(), y: r(), z: r(), k: 1 + (r() * 3 | 0), ph: r() * TAU })); })();
+/** Le niveau d'une bande de l'équaliseur (0 = basses, au centre ; 1 = aigus, aux bords) à l'instant t. 8 temps par tour :
+ *  kick sur 1 et 3 (et 3 et 4 du second pas), caisse sur 2 et 4, charleys en doubles croches. */
+function eqLevel(f, t) {
+  const a = t * TAU, b = t * 8, beat = b % 1, n = Math.floor(b) % 8;
+  const kick = [0, 4, 6].includes(n) ? Math.exp(-beat * 4.5) : n === 2 ? 0.7 * Math.exp(-beat * 4.5) : 0;
+  const snare = n % 4 === 2 ? Math.exp(-beat * 6) : 0;
+  const hat = Math.exp(-((t * 32) % 1) * 7) * (0.55 + 0.45 * (Math.floor(t * 32) % 2));
+  const lo = (1 - f) ** 2, mid = Math.exp(-((f - 0.45) ** 2) / 0.05), hi = f ** 1.6;
+  const v = 0.2 + 0.18 * (0.5 + 0.5 * sin(a * 3 + f * 9)) + 0.75 * kick * lo + 0.55 * snare * mid + 0.45 * hat * hi
+    + 0.12 * (0.5 + 0.5 * sin(a * 5 - f * 14));
+  return Math.min(1, v);
+}
 const STARS = (() => { const r = seeded(91); return Array.from({ length: 240 }, () => ({ ang: r() * TAU, z: r(), laps: r() < 0.7 ? 1 : 2, tint: r() })); })();
 
 const PAINTS = {
@@ -201,36 +171,6 @@ const PAINTS = {
     for (let x = 0; x <= w; x += step) { g.moveTo(x, 0); g.lineTo(x, h); }
     for (let y = 0; y <= h; y += step) { g.moveTo(0, y); g.lineTo(w, y); }
     g.stroke();
-  },
-
-  /** Néon : une ville la nuit sous la pluie, ses fenêtres et ses antennes qui clignotent, la rue mouillée qui la reflète. */
-  city(g, w, h, t) {
-    const L = layer('city', w, h, drawCity), a = t * TAU, u = w / 100;
-    g.drawImage(L, 0, 0, w, h);
-    g.globalCompositeOperation = 'lighter';
-    const pulse = 0.5 + 0.5 * sin(a * 2);
-    const halo = g.createRadialGradient(w / 2, h * 0.7, 0, w / 2, h * 0.7, w * 0.55);
-    halo.addColorStop(0, `rgba(255,60,150,${0.12 + pulse * 0.1})`); halo.addColorStop(1, 'rgba(255,60,150,0)');
-    g.fillStyle = halo; g.fillRect(0, 0, w, h);
-    L.data.forEach(([x, y, win], n) => {
-      const on = sin(a * (1 + n % 3) + n * 1.7);
-      if (on < 0.2) return;
-      const s = u * (win ? 1.6 : 2.2) * on;
-      g.drawImage(glow(win ? '255,200,120' : '255,60,90'), x - s, y - s, s * 2, s * 2);
-    });
-    g.globalCompositeOperation = 'source-over';
-    // La pluie : deux plans, un seul tracé chacun ; chaque goutte tombe un nombre entier de fois par tour.
-    for (const near of [false, true]) {
-      g.beginPath();
-      for (const d of RAIN) {
-        if ((d.z > 0.7) !== near) continue;
-        const len = h * (near ? 0.06 : 0.03);
-        const y = ((d.y + t * d.laps) % 1) * (h + len) - len, x = d.x * w + y * 0.12 - h * 0.06;
-        g.moveTo(x, y); g.lineTo(x + len * 0.12, y + len);
-      }
-      g.strokeStyle = near ? 'rgba(200,215,255,.28)' : 'rgba(170,190,255,.16)';
-      g.lineWidth = Math.max(1, u * (near ? 0.16 : 0.08)); g.stroke();
-    }
   },
 
   /** Club : des lasers qui balaient une salle enfumée, un stroboscope sur chaque temps (8 par tour). */
@@ -330,59 +270,116 @@ const PAINTS = {
     });
   },
 
-  /** Hyperespace : les étoiles filent vers nous depuis le centre. Chacune revient un nombre entier de fois par tour. */
+  /**
+   * Hyperespace (refait le 11 déc.) : un tunnel. Des anneaux qui filent vers nous, des étoiles en traînées (un halo
+   * large et un trait net, en lumière additive), une lueur au point de fuite et un reflet horizontal d'objectif,
+   * un léger roulis, et un saut lumineux à chaque tour. Tout revient un nombre entier de fois par tour.
+   */
   warp(g, w, h, t) {
-    g.fillStyle = '#02030a'; g.fillRect(0, 0, w, h);
-    const cx = w / 2, cy = h / 2, R = Math.hypot(w, h) / 2, a = t * TAU;
-    const core = g.createRadialGradient(cx, cy, 0, cx, cy, R * 0.5);
-    core.addColorStop(0, `rgba(120,140,255,${0.22 + 0.06 * sin(a * 2)})`); core.addColorStop(1, 'rgba(120,140,255,0)');
-    g.fillStyle = core; g.fillRect(0, 0, w, h);
+    const cx = w / 2, cy = h / 2, R = Math.hypot(w, h) / 2, a = t * TAU, u = R / 600;
+    const jump = Math.exp(-((t + 0.04) % 1) * 22);                // le saut : un éclair au début de chaque tour
+    g.drawImage(layer('warp', w, h, (x) => {                      // l'espace et ses nébuleuses, une fois par taille
+      x.fillStyle = '#01020a'; x.fillRect(0, 0, w, h);
+      for (const [px, py, rr, rgb] of [[0.3, 0.35, 0.7, '90,60,255'], [0.72, 0.62, 0.65, '0,170,255'], [0.5, 0.5, 0.4, '200,80,255']]) {
+        const f = x.createRadialGradient(px * w, py * h, 0, px * w, py * h, rr * R);
+        f.addColorStop(0, `rgba(${rgb},.16)`); f.addColorStop(1, `rgba(${rgb},0)`);
+        x.fillStyle = f; x.fillRect(0, 0, w, h);
+      }
+    }), 0, 0, w, h);
+    g.save();
+    g.translate(cx, cy); g.rotate(0.08 * sin(a));               // le roulis
+    g.globalCompositeOperation = 'lighter';
+    // Les anneaux du tunnel : 9 profondeurs qui avancent d'un cran par tour.
+    for (let i = 0; i < 9; i++) {
+      const z = (i / 9 + t) % 1, r = R * 0.03 / (1.03 - z);
+      if (r > R * 1.3) continue;
+      const al = Math.min(1, z * 3) * (1 - z) * 0.5;
+      g.strokeStyle = `rgba(${i % 2 ? '120,90,255' : '60,200,255'},${al.toFixed(3)})`;
+      g.lineWidth = (0.6 + z * z * 8) * u;
+      g.beginPath(); g.ellipse(0, 0, r * 1.15, r, 0, 0, TAU); g.stroke();
+    }
+    // Les étoiles : la traîne s'allonge avec la vitesse (z), et au saut.
     g.lineCap = 'round';
     for (const s of STARS) {
-      const z = (s.z + t * s.laps) % 1;
-      const r1 = 1.6 * R * 0.04 / (1.04 - z), r0 = r1 * (1 - 0.25 * z);   // la traîne s'allonge avec la vitesse ; à z = 1 tout est hors de l'image
-      const c = Math.cos(s.ang), sn = Math.sin(s.ang);
-      g.strokeStyle = s.tint < 0.75 ? `rgba(225,232,255,${Math.min(1, z * 2.5)})` : `rgba(180,140,255,${Math.min(1, z * 2.5)})`;
-      g.lineWidth = 0.6 + z * z * Math.max(2, R / 260);
-      g.beginPath(); g.moveTo(cx + c * r0, cy + sn * r0); g.lineTo(cx + c * r1, cy + sn * r1); g.stroke();
+      const z = (s.z + t * s.laps) % 1, r1 = R * 0.05 / (1.05 - z), r0 = r1 * (1 - (0.22 + 0.5 * jump) * z);
+      const c = Math.cos(s.ang), sn = Math.sin(s.ang), al = Math.min(1, z * 2.2);
+      const rgb = s.tint < 0.6 ? '225,235,255' : s.tint < 0.82 ? '120,220,255' : '190,140,255';
+      g.strokeStyle = `rgba(${rgb},${(al * 0.22).toFixed(3)})`; g.lineWidth = (2 + z * z * 9) * u;
+      g.beginPath(); g.moveTo(c * r0, sn * r0); g.lineTo(c * r1, sn * r1); g.stroke();
+      g.strokeStyle = `rgba(${rgb},${al.toFixed(3)})`; g.lineWidth = (0.5 + z * z * 2.6) * u;
+      g.stroke();
     }
     g.lineCap = 'butt';
+    // Le point de fuite qui respire, et le reflet horizontal de l'objectif.
+    const core = 0.55 + 0.25 * sin(a * 2) + jump * 0.6;
+    g.drawImage(glow('170,190,255'), -R * 0.22 * core, -R * 0.22 * core, R * 0.44 * core, R * 0.44 * core);
+    const flare = g.createLinearGradient(-R, 0, R, 0);
+    flare.addColorStop(0, 'rgba(80,160,255,0)'); flare.addColorStop(0.5, `rgba(190,220,255,${(0.35 + 0.2 * sin(a * 2) + jump * 0.5).toFixed(3)})`); flare.addColorStop(1, 'rgba(80,160,255,0)');
+    g.fillStyle = flare; g.fillRect(-R, -1.4 * u, R * 2, 2.8 * u);
+    g.restore();
+    if (jump > 0.02) { g.fillStyle = `rgba(200,215,255,${(jump * 0.35).toFixed(3)})`; g.fillRect(0, 0, w, h); }
   },
 
-  /** Équaliseur : des barres qui dansent sur le temps (8 temps par tour), leur reflet sur un sol laqué. */
+  /**
+   * Équaliseur (refait le 11 déc.) : un spectre en miroir autour du centre, en blocs LED. Les basses (au milieu)
+   * frappent sur le kick, les médiums sur la caisse claire, les aigus (aux bords) sur les charleys. Des crêtes
+   * blanches qui retombent avec la gravité, une onde de choc à chaque kick, et un halo (le spectre flouté en petit,
+   * agrandi en lumière additive). 8 temps par tour ; tout est une fonction du temps, donc la boucle est exacte.
+   */
   eq(g, w, h, t) {
-    const a = t * TAU, beat = (t * 8) % 1, kick = Math.exp(-beat * 5);
+    const a = t * TAU, beat = (t * 8) % 1, kick = Math.exp(-beat * 5), cy = h * 0.5;
     g.drawImage(layer('eq', w, h, (x) => {
-      x.fillStyle = '#05040c'; x.fillRect(0, 0, w, h);
-      const f = x.createRadialGradient(w / 2, h * 0.15, 0, w / 2, h * 0.15, w * 0.8);
-      f.addColorStop(0, 'rgba(40,80,220,.3)'); f.addColorStop(1, 'rgba(40,80,220,0)');
+      x.fillStyle = '#04030a'; x.fillRect(0, 0, w, h);
+      const f = x.createRadialGradient(w / 2, cy, 0, w / 2, cy, w * 0.75);
+      f.addColorStop(0, 'rgba(70,40,200,.28)'); f.addColorStop(1, 'rgba(70,40,200,0)');
       x.fillStyle = f; x.fillRect(0, 0, w, h);
     }), 0, 0, w, h);
-    const base = h * 0.64, N = 36, bw = w / N, top = h * 0.34;
-    const glowF = g.createRadialGradient(w / 2, base, 0, w / 2, base, w * 0.7);
-    glowF.addColorStop(0, `rgba(190,60,255,${0.18 + kick * 0.22})`); glowF.addColorStop(1, 'rgba(190,60,255,0)');
-    g.fillStyle = glowF; g.fillRect(0, 0, w, h);
-    const fill = g.createLinearGradient(0, base - top, 0, base);
-    fill.addColorStop(0, '#ff4fd8'); fill.addColorStop(0.5, '#8b5cff'); fill.addColorStop(1, '#2fd4ff');
-    const hs = [];
+    const halo = g.createRadialGradient(w / 2, cy, 0, w / 2, cy, w * 0.6);
+    halo.addColorStop(0, `rgba(255,60,200,${(0.1 + kick * 0.22).toFixed(3)})`); halo.addColorStop(1, 'rgba(255,60,200,0)');
+    g.fillStyle = halo; g.fillRect(0, 0, w, h);
+    // L'onde de choc du kick.
+    g.strokeStyle = `rgba(150,200,255,${(kick * 0.45).toFixed(3)})`; g.lineWidth = Math.max(1, w * 0.004 * kick);
+    g.beginPath(); g.ellipse(w / 2, cy, w * (0.08 + beat * 0.5), h * (0.05 + beat * 0.32), 0, 0, TAU); g.stroke();
+
+    const N = 22, bw = w / (N * 2 + 2), H = h * 0.36, cell = Math.max(3, H / 16), level = (i, tt) => eqLevel(i / (N - 1), tt);
+    const bars = [];
     for (let i = 0; i < N; i++) {
-      const low = 1 - i / N;
-      const v = 0.18 + 0.32 * (0.5 + 0.5 * sin(a * 2 + i * 0.45)) + 0.25 * (0.5 + 0.5 * sin(a * 3 - i * 0.8 + 1.3)) + 0.35 * kick * low * low;
-      hs.push(Math.min(1, v) * top);
+      const v = level(i, t);
+      let peak = v;                                               // la crête : le plus haut des instants passés, moins la chute
+      for (let k = 1; k <= 10; k++) peak = Math.max(peak, level(i, (t - k * 0.006 + 1) % 1) - 220 * (k * 0.006) ** 2);
+      bars.push([v, peak]);
     }
-    const r = Math.min(bw * 0.3, 6);
-    g.fillStyle = fill; g.beginPath();
-    hs.forEach((hh, i) => g.roundRect(i * bw + bw * 0.18, base - hh, bw * 0.64, hh, [r, r, 0, 0]));
-    g.fill();
-    g.fillStyle = 'rgba(255,255,255,.85)';
-    hs.forEach((hh, i) => g.fillRect(i * bw + bw * 0.18, base - hh - Math.max(3, h * 0.008), bw * 0.64, Math.max(1.5, h * 0.003)));
-    g.save(); g.globalAlpha = 0.22; g.translate(0, base * 2); g.scale(1, -1);
-    g.fillStyle = fill; g.beginPath();
-    hs.forEach((hh, i) => g.rect(i * bw + bw * 0.18, base - hh * 0.6, bw * 0.64, hh * 0.6));
-    g.fill(); g.restore();
-    const fade = g.createLinearGradient(0, base, 0, h);
-    fade.addColorStop(0, 'rgba(5,4,12,0)'); fade.addColorStop(1, 'rgba(5,4,12,.9)');
-    g.fillStyle = fade; g.fillRect(0, base, w, h - base);
+    const fill = g.createLinearGradient(0, cy - H, 0, cy + H);
+    fill.addColorStop(0, '#ff3fd0'); fill.addColorStop(0.3, '#8b5cff'); fill.addColorStop(0.5, '#2fe0ff');
+    fill.addColorStop(0.7, '#8b5cff'); fill.addColorStop(1, '#ff3fd0');
+    const path = new Path2D();
+    bars.forEach(([v], i) => {
+      const cells = Math.max(1, Math.round(v * H / cell));
+      for (const side of [-1, 1]) {
+        const x = w / 2 + side * (i + 0.5) * bw - bw * 0.36;
+        for (let c = 0; c < cells; c++) {
+          const y = c * cell + cell * 0.18;
+          path.rect(x, cy - y - cell * 0.64, bw * 0.72, cell * 0.64);   // au-dessus du centre
+          path.rect(x, cy + y, bw * 0.72, cell * 0.64);                  // et son miroir dessous
+        }
+      }
+    });
+    // Le halo : le même spectre en petit, flouté, puis agrandi en lumière.
+    const b = layer('eq-bloom', w / 8, h / 8, () => null), bx = b.getContext('2d');
+    bx.setTransform(1, 0, 0, 1, 0, 0); bx.clearRect(0, 0, b.width, b.height);
+    bx.filter = 'blur(2px)'; bx.scale(1 / 8, 1 / 8); bx.fillStyle = fill; bx.fill(path); bx.filter = 'none';
+    g.fillStyle = fill; g.fill(path);
+    g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.55 + kick * 0.35;
+    g.imageSmoothingEnabled = true; g.drawImage(b, 0, 0, w, h); g.restore();
+    g.fillStyle = 'rgba(255,255,255,.92)';
+    bars.forEach(([, p], i) => {
+      const y = Math.round(p * H / cell) * cell + cell * 0.9;
+      for (const side of [-1, 1]) {
+        const x = w / 2 + side * (i + 0.5) * bw - bw * 0.36;
+        g.fillRect(x, cy - y - cell * 0.3, bw * 0.72, cell * 0.3);
+        g.fillRect(x, cy + y, bw * 0.72, cell * 0.3);
+      }
+    });
   }
 };
 
