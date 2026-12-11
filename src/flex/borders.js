@@ -39,6 +39,18 @@ export const autoLight = (tt) => -0.75 * Math.PI + (tt % 1) * TAU;
 
 const hex = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
 const perimeter = (w, h, r) => 2 * (w + h) - (8 - TAU) * r;
+/** Le point à la distance `d` le long du rectangle arrondi, dans le sens de `roundRect` (départ en (x + r, y), horaire). */
+function pointAt({ x, y, w, h, r }, d) {
+  const sw = w - 2 * r, sh = h - 2 * r, q = r * Math.PI / 2;
+  d = ((d % perimeter(w, h, r)) + perimeter(w, h, r)) % perimeter(w, h, r);
+  const legs = [[sw, (t) => [x + r + t, y]], [q, (t) => arc(x + w - r, y + r, -Math.PI / 2 + t / r)],
+    [sh, (t) => [x + w, y + r + t]], [q, (t) => arc(x + w - r, y + h - r, t / r)],
+    [sw, (t) => [x + w - r - t, y + h]], [q, (t) => arc(x + r, y + h - r, Math.PI / 2 + t / r)],
+    [sh, (t) => [x, y + h - r - t]], [q, (t) => arc(x + r, y + r, Math.PI + t / r)]];
+  function arc(ax, ay, a) { return [ax + Math.cos(a) * r, ay + Math.sin(a) * r]; }
+  for (const [len, at] of legs) { if (d <= len) return at(d); d -= len; }
+  return [x + r, y];
+}
 
 /**
  * Trace la bordure `id` sur le rectangle arrondi (x, y, w, h, r), d'épaisseur `lw` (en pixels du canvas).
@@ -69,9 +81,18 @@ export function strokeEdge(g, { x, y, w, h, r }, lw, tt, id, tone = '#3d8eff', l
     g.lineWidth = Math.max(0.75, lw * 0.5); g.strokeStyle = 'rgba(255,255,255,.16)';
     g.beginPath(); g.roundRect(x + k, y + k, w - 2 * k, h - 2 * k, Math.max(0, r - k)); g.stroke();
   } else if (id === 'gold') {
-    const gold = diag([[0, '#f7e3a1'], [0.25, '#b08a2e'], [0.5, '#fff3c9'], [0.75, '#9c7a26'], [1, '#f3d98b']]);
-    glowStroke(gold, 0.16, 3.5);
-    warm = '255,236,180';
+    // De l'or poli (« vraiment Gold ») : un métal renvoie ce qui l'entoure, donc des bandes claires et sombres
+    // qui tournent avec la lumière, un filet de biseau clair juste à l'intérieur, et une lueur ambrée.
+    const metal = conic(light, [[0, '#fff6d6'], [0.07, '#f2cd63'], [0.18, '#8f6512'], [0.3, '#d9a93a'], [0.42, '#fde9a6'],
+      [0.52, '#b9861f'], [0.64, '#6b4a0c'], [0.78, '#cf9d33'], [0.9, '#f6d77c'], [1, '#fff6d6']]);
+    g.save();
+    g.shadowColor = 'rgba(240,180,50,.55)'; g.shadowBlur = lw * 6;
+    g.lineWidth = lw * 1.35; g.strokeStyle = metal; path(); g.stroke();
+    g.restore();
+    const k = lw * 1.1;
+    g.lineWidth = Math.max(0.6, lw * 0.4); g.strokeStyle = 'rgba(255,240,190,.5)';
+    g.beginPath(); g.roundRect(x + k, y + k, w - 2 * k, h - 2 * k, Math.max(0, r - k)); g.stroke();
+    warm = '255,222,140';
   } else if (id === 'holo') {
     // L'irisé d'une carte holographique : des pastels qui glissent le long du trait quand la lumière tourne.
     const foil = conic(light * 1.6, Array.from({ length: 9 }, (_, i) => [i / 8, ['#ffd1f0', '#c7b8ff', '#a8e6ff', '#c6ffe0', '#fff2b0', '#ffd1f0', '#c7b8ff', '#a8e6ff', '#ffd1f0'][i]]));
@@ -79,14 +100,30 @@ export function strokeEdge(g, { x, y, w, h, r }, lw, tt, id, tone = '#3d8eff', l
   } else if (id === 'chroma') {
     glowStroke(rainbow((tt % 1) * TAU, 70, 0.95), 0.22, 4);
   } else if (id === 'spark') {
-    // Le liseré du résultat, adouci, et une comète de lumière qui en fait le tour une fois par boucle.
-    g.lineWidth = lw; g.strokeStyle = hex(tone, 0.4); path(); g.stroke();
-    const P = perimeter(w, h, r);
+    // Le liseré du résultat, adouci, et deux comètes opposées qui en font le tour une fois par boucle. Une comète,
+    // c'est une tête blanche et une traîne à la couleur du résultat qui s'amincit et s'efface : N tronçons dont
+    // l'opacité et l'épaisseur décroissent (le premier essai, un trait blanc de longueur fixe, faisait « barre »).
+    g.lineWidth = lw; g.strokeStyle = hex(tone, 0.35); path(); g.stroke();
+    const P = perimeter(w, h, r), N = 28, seg = P * 0.2 / N;
     g.save();
-    g.setLineDash([P * 0.14, P * 0.86]); g.lineDashOffset = -(tt % 1) * P;
-    g.lineCap = 'round'; g.lineWidth = lw * 1.4;
-    g.shadowColor = tone; g.shadowBlur = lw * 7;
-    g.strokeStyle = 'rgba(255,255,255,.95)'; path(); g.stroke();
+    g.lineCap = 'butt';
+    for (const start of [0, 0.5]) {
+      const head = ((tt + start) % 1) * P;
+      for (let i = N - 1; i >= 0; i--) {
+        const f = 1 - i / N;                                    // 1 à la tête, 0 au bout de la traîne
+        g.setLineDash([seg * 1.05, P - seg * 1.05]); g.lineDashOffset = -(head - (i + 1) * seg);
+        g.lineWidth = lw * (0.6 + f * 1.1);
+        const white = Math.max(0, 1 - i / 6), n = parseInt(tone.slice(1), 16);   // la tête blanchit, fondue dans la couleur
+        const mix = (v) => Math.round(v + (255 - v) * white);
+        g.strokeStyle = `rgba(${mix(n >> 16 & 255)},${mix(n >> 8 & 255)},${mix(n & 255)},${f ** 1.6 * 0.95})`;
+        path(); g.stroke();
+      }
+      // La tête : un point de lumière doux, pour que la comète ne s'arrête pas net.
+      const [hx, hy] = pointAt({ x, y, w, h, r }, head), H = lw * 7;   // (pas de shadowBlur par tronçon : 56 flous d'affilée ne se rendent pas deux fois pareil)
+      const dot = g.createRadialGradient(hx, hy, 0, hx, hy, H);
+      dot.addColorStop(0, 'rgba(255,255,255,.95)'); dot.addColorStop(0.3, hex(tone, 0.5)); dot.addColorStop(1, hex(tone, 0));
+      g.fillStyle = dot; g.fillRect(hx - H, hy - H, H * 2, H * 2);
+    }
     g.restore();
   } else {
     glowStroke(diag([[0, hex(tone, 0.95)], [0.5, hex(tone, 0.2)], [1, hex(tone, 0.6)]]), 0.18, 4);

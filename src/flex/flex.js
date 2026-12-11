@@ -474,8 +474,8 @@ const stretch = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, press: 1, held: false 
 const rubber = (d, max) => Math.sign(d) * max * (1 - 1 / (Math.abs(d) / max * 0.8 + 1));
 function stretchTransform() {
   const r = tilt.offsetWidth || 1, h = tilt.offsetHeight || 1, ax = Math.abs(stretch.x) / r, ay = Math.abs(stretch.y) / h;
-  const kx = (1 + ax * 0.9 - ay * 0.25) * stretch.press, ky = (1 + ay * 0.9 - ax * 0.25) * stretch.press;
-  return `translate(${(stretch.x * 0.5).toFixed(2)}px, ${(stretch.y * 0.5).toFixed(2)}px) scale(${kx.toFixed(4)}, ${ky.toFixed(4)})`;
+  const kx = (1 + ax * 0.6 - ay * 0.15) * stretch.press, ky = (1 + ay * 0.6 - ax * 0.15) * stretch.press;
+  return `translate(${(stretch.x * 0.35).toFixed(2)}px, ${(stretch.y * 0.35).toFixed(2)}px) scale(${kx.toFixed(4)}, ${ky.toFixed(4)})`;
 }
 function loop(now) {
   requestAnimationFrame(loop);
@@ -483,9 +483,9 @@ function loop(now) {
   // L'inclinaison suit la souris avec un ressort ; le reflet suit aussi.
   if (S.noTilt) { tiltState.tx = 0; tiltState.ty = 0; }
   // Le ressort de l'étirement : raide et un peu amorti (une ou deux oscillations au retour).
-  stretch.vx = (stretch.vx + (stretch.tx - stretch.x) * 0.2) * 0.68; stretch.x += stretch.vx;
-  stretch.vy = (stretch.vy + (stretch.ty - stretch.y) * 0.2) * 0.68; stretch.y += stretch.vy;
-  stretch.press += ((stretch.held ? 0.985 : 1) - stretch.press) * 0.25;
+  stretch.vx = (stretch.vx + (stretch.tx - stretch.x) * 0.18) * 0.6; stretch.x += stretch.vx;
+  stretch.vy = (stretch.vy + (stretch.ty - stretch.y) * 0.18) * 0.6; stretch.y += stretch.vy;
+  stretch.press += ((stretch.held ? 0.993 : 1) - stretch.press) * 0.25;
   const springing = Math.abs(stretch.x) + Math.abs(stretch.y) + Math.abs(stretch.vx) + Math.abs(stretch.vy) > 0.05 || Math.abs(stretch.press - 1) > 0.0005;
   if (!REDUCED_MOTION && (springing || stretch.moved || Math.abs(tiltState.tx - tiltState.x) > 0.01 || Math.abs(tiltState.ty - tiltState.y) > 0.01)) {
     tiltState.x += (tiltState.tx - tiltState.x) * 0.12;
@@ -504,7 +504,7 @@ stage.addEventListener('pointermove', (e) => {
   const r = card.getBoundingClientRect();
   const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
   S.light.mouse = Math.atan2((y - 0.5) * r.height, (x - 0.5) * r.width);   // la lumière vient du côté de la souris
-  if (stretch.held) { stretch.tx = rubber(e.clientX - stretch.x0, r.width * 0.07); stretch.ty = rubber(e.clientY - stretch.y0, r.height * 0.07); }
+  if (stretch.held) { stretch.tx = rubber(e.clientX - stretch.x0, r.width * 0.035); stretch.ty = rubber(e.clientY - stretch.y0, r.height * 0.035); }
   tiltState.ty = clamp((x - 0.5) * 9, -6, 6);
   tiltState.tx = clamp((0.5 - y) * 7, -5, 5);
   tilt.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);

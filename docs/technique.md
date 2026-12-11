@@ -2145,9 +2145,9 @@ dans l'aperçu, celui de la souris vu du centre de la carte (`S.light.mouse`), r
 reste exacte). `render(out, tt, bg, light)` : seul `paint()` (l'aperçu) passe l'angle de la souris.
 
 **L'étirement** (« garder la souris appuyée sur la carte et l'étirer, mais pas trop ») : un ressort dans `loop()`
-(raideur 0,2, amorti 0,68 : un rebond ou deux au retour). Tenue, la cible est le déplacement passé dans un élastique
-(`rubber`, qui tend vers 7 % de la taille sans l'atteindre) ; la carte (`#tilt`) se décale de la moitié et s'allonge
-d'autant, le bord opposé presque fixe, s'amincit un peu dans l'autre sens, et s'enfonce de 1,5 % tant qu'on la tient.
+(raideur 0,18, amorti 0,6 : un petit rebond au retour). Tenue, la cible est le déplacement passé dans un élastique
+(`rubber`, qui tend vers 3,5 % de la taille sans l'atteindre : à 7 %, « un peu trop abusé ») ; la carte (`#tilt`) se
+décale d'un tiers et s'allonge un peu, s'amincit à peine dans l'autre sens, et s'enfonce de 0,7 % tant qu'on la tient.
 Le transform s'ajoute à l'inclinaison. Pas pour le Studio Avatar (le glisser y déplace l'avatar), ni en mouvement réduit.
 
 **L'aperçu bouge** dès qu'une bordure est là (sa lumière vit) ou que le reflet est allumé (`moving()`), même sur une
