@@ -75,11 +75,21 @@ export function strokeEdge(g, { x, y, w, h, r }, lw, tt, id, tone = '#3d8eff', l
   // 1. Le trait, dans sa matière.
   let warm = '255,255,255';                                   // la couleur du reflet
   if (id === 'glass') {
-    // Deux filets : le bord du verre, net, et son épaisseur, un trait plus pâle juste à l'intérieur.
-    g.lineWidth = lw; g.strokeStyle = diag([[0, 'rgba(255,255,255,.75)'], [0.5, 'rgba(255,255,255,.2)'], [1, 'rgba(255,255,255,.5)']]); path(); g.stroke();
-    const k = lw * 2.6;
-    g.lineWidth = Math.max(0.75, lw * 0.5); g.strokeStyle = 'rgba(255,255,255,.16)';
-    g.beginPath(); g.roundRect(x + k, y + k, w - 2 * k, h - 2 * k, Math.max(0, r - k)); g.stroke();
+    // Une plaque de verre épaisse : sa tranche brille du côté de la lumière et, plus faiblement, du côté opposé (la
+    // lumière traverse et ressort) ; une frange irisée (cyan dehors, rose dedans) ; un biseau intérieur éclairé à
+    // l'inverse ; et l'épaisseur de la plaque, une bande laiteuse très douce le long du bord, dedans.
+    const rim = (a0, peak, base) => conic(a0, [[0, `rgba(255,255,255,${peak})`], [0.13, `rgba(255,255,255,${base})`],
+      [0.37, `rgba(255,255,255,${base})`], [0.5, `rgba(255,255,255,${peak * 0.55})`], [0.63, `rgba(255,255,255,${base})`],
+      [0.87, `rgba(255,255,255,${base})`], [1, `rgba(255,255,255,${peak})`]]);
+    const inset = (k) => { g.beginPath(); g.roundRect(x + k, y + k, w - 2 * k, h - 2 * k, Math.max(0, r - k)); };
+    g.save(); path(); g.clip(); g.lineWidth = lw * 8; g.strokeStyle = rim(light, 0.11, 0.03); path(); g.stroke(); g.restore();
+    g.save();
+    g.globalCompositeOperation = 'lighter'; g.lineWidth = Math.max(0.6, lw * 0.6);
+    g.strokeStyle = 'rgba(110,215,255,.2)'; inset(-lw * 0.75); g.stroke();
+    g.strokeStyle = 'rgba(255,130,215,.16)'; inset(lw * 0.75); g.stroke();
+    g.restore();
+    g.lineWidth = lw; g.strokeStyle = rim(light, 0.95, 0.24); path(); g.stroke();
+    g.lineWidth = Math.max(0.6, lw * 0.45); g.strokeStyle = rim(light + Math.PI, 0.42, 0.07); inset(lw * 2.4); g.stroke();
   } else if (id === 'gold') {
     // De l'or poli (« vraiment Gold ») : un métal renvoie ce qui l'entoure, donc des bandes claires et sombres
     // qui tournent avec la lumière, un filet de biseau clair juste à l'intérieur, et une lueur ambrée.

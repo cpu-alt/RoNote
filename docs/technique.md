@@ -2136,7 +2136,8 @@ au noir lu sur la page (pas à 0,0,0 : la gestion des couleurs de Chrome le lit 
 
 **La lumière** (« que ça soit vraiment waouh », sans épaissir le trait) : chaque style a sa matière (une lueur = le même
 trait en large et pâle dessous ; Verre = deux filets ; Holo = un dégradé conique pastel qui tourne avec la lumière), puis
-une lumière commune : le point du bord qu'elle touche (sur le rectangle, ramené sur l'arc s'il tombe dans un coin), un
+(Verre : une plaque épaisse, tranche brillante côté lumière et plus faible à l'opposé, frange cyan / rose, biseau
+intérieur éclairé à l'inverse, bande laiteuse dedans), puis une lumière commune : le point du bord qu'elle touche (sur le rectangle, ramené sur l'arc s'il tombe dans un coin), un
 halo radial additif dans la carte, puis le trait accroché comme du métal poli : un reflet conique large et doux (~85°),
 un point chaud net (~16°) et une lueur elliptique couchée sur la tangente. Une étincelle à quatre branches l'a précédé :
 « un peu nulle » pour MYd (des rayons qui sortent du trait font clipart). Son angle :
@@ -2145,7 +2146,9 @@ dans l'aperçu, celui de la souris vu du centre de la carte (`S.light.mouse`), r
 reste exacte). `render(out, tt, bg, light)` : seul `paint()` (l'aperçu) passe l'angle de la souris.
 
 **L'étirement** (« garder la souris appuyée sur la carte et l'étirer, mais pas trop ») : un ressort dans `loop()`
-(raideur 0,18, amorti 0,6 : un petit rebond au retour). Tenue, la cible est le déplacement passé dans un élastique
+en temps réel (pulsation 13 rad/s ; amortissement 0,95 tenue, pour suivre sans trembler, 0,62 lâchée, pour un
+seul petit rebond). Le premier ressort comptait par image : sur un écran 144 Hz il était deux fois plus sec, d'où les
+à-coups ; l'inclinaison et la lumière passent aussi par `ease(k, dt)`. Tenue, la cible est le déplacement passé dans un élastique
 (`rubber`, qui tend vers 3,5 % de la taille sans l'atteindre : à 7 %, « un peu trop abusé ») ; la carte (`#tilt`) se
 décale d'un tiers et s'allonge un peu, s'amincit à peine dans l'autre sens, et s'enfonce de 0,7 % tant qu'on la tient.
 Le transform s'ajoute à l'inclinaison. Pas pour le Studio Avatar (le glisser y déplace l'avatar), ni en mouvement réduit.

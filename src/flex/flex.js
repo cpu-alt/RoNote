@@ -475,27 +475,36 @@ const rubber = (d, max) => Math.sign(d) * max * (1 - 1 / (Math.abs(d) / max * 0.
 function stretchTransform() {
   const r = tilt.offsetWidth || 1, h = tilt.offsetHeight || 1, ax = Math.abs(stretch.x) / r, ay = Math.abs(stretch.y) / h;
   const kx = (1 + ax * 0.6 - ay * 0.15) * stretch.press, ky = (1 + ay * 0.6 - ax * 0.15) * stretch.press;
-  return `translate(${(stretch.x * 0.35).toFixed(2)}px, ${(stretch.y * 0.35).toFixed(2)}px) scale(${kx.toFixed(4)}, ${ky.toFixed(4)})`;
+  return `translate(${(stretch.x * 0.35).toFixed(3)}px, ${(stretch.y * 0.35).toFixed(3)}px) scale(${kx.toFixed(5)}, ${ky.toFixed(5)})`;
 }
+let prevFrame = 0;
+/** Un lissage exponentiel indépendant de la fréquence de l'écran : `k` est la part parcourue en 1/60 s. */
+const ease = (k, dt) => 1 - Math.pow(1 - k, dt * 60);
 function loop(now) {
   requestAnimationFrame(loop);
+  const dt = Math.min(0.05, Math.max(0, (now - (prevFrame || now)) / 1000)); prevFrame = now;
   if (document.hidden) return;
   // L'inclinaison suit la souris avec un ressort ; le reflet suit aussi.
   if (S.noTilt) { tiltState.tx = 0; tiltState.ty = 0; }
-  // Le ressort de l'étirement : raide et un peu amorti (une ou deux oscillations au retour).
-  stretch.vx = (stretch.vx + (stretch.tx - stretch.x) * 0.18) * 0.6; stretch.x += stretch.vx;
-  stretch.vy = (stretch.vy + (stretch.ty - stretch.y) * 0.18) * 0.6; stretch.y += stretch.vy;
-  stretch.press += ((stretch.held ? 0.993 : 1) - stretch.press) * 0.25;
-  const springing = Math.abs(stretch.x) + Math.abs(stretch.y) + Math.abs(stretch.vx) + Math.abs(stretch.vy) > 0.05 || Math.abs(stretch.press - 1) > 0.0005;
+  // Le ressort de l'étirement, en temps réel (pas par image : à 144 Hz il était deux fois plus sec, d'où les à-coups).
+  // Tenue, il est presque critique (il suit sans trembler) ; lâchée, il est plus souple : un seul petit rebond.
+  const W = 13, Z = stretch.held ? 0.95 : 0.62;
+  for (let k = 0; k < 2; k++) {                       // deux demi-pas : stable même quand une image traîne
+    const h = dt / 2;
+    stretch.vx += (W * W * (stretch.tx - stretch.x) - 2 * Z * W * stretch.vx) * h; stretch.x += stretch.vx * h;
+    stretch.vy += (W * W * (stretch.ty - stretch.y) - 2 * Z * W * stretch.vy) * h; stretch.y += stretch.vy * h;
+  }
+  stretch.press += ((stretch.held ? 0.993 : 1) - stretch.press) * ease(0.15, dt);
+  const springing = Math.abs(stretch.x) + Math.abs(stretch.y) > 0.03 || Math.abs(stretch.vx) + Math.abs(stretch.vy) > 1 || Math.abs(stretch.press - 1) > 0.0003;
   if (!REDUCED_MOTION && (springing || stretch.moved || Math.abs(tiltState.tx - tiltState.x) > 0.01 || Math.abs(tiltState.ty - tiltState.y) > 0.01)) {
-    tiltState.x += (tiltState.tx - tiltState.x) * 0.12;
-    tiltState.y += (tiltState.ty - tiltState.y) * 0.12;
+    tiltState.x += (tiltState.tx - tiltState.x) * ease(0.12, dt);
+    tiltState.y += (tiltState.ty - tiltState.y) * ease(0.12, dt);
     tilt.style.transform = `${stretchTransform()} rotateX(${tiltState.x.toFixed(2)}deg) rotateY(${tiltState.y.toFixed(2)}deg)`;
     stretch.moved = springing;                          // une image de plus après l'arrêt : le transform revient pile au repos
   }
   // La lumière de la bordure glisse vers la souris (ou, sans elle, tourne avec la boucle), par le plus court chemin.
   const aim = S.light.mouse ?? autoLight(phase(now)), da = Math.atan2(Math.sin(aim - S.light.a), Math.cos(aim - S.light.a));
-  S.light.a += da * 0.14;
+  S.light.a += da * ease(0.14, dt);
   if (now - last < 33) return;                          // ~30 images/s : un fond vidéo est à 24
   last = now;
   paint(false, now);
