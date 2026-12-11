@@ -2120,44 +2120,30 @@ trois `rect` à `pathLength="100"` : la piste, la progression (`stroke-dasharray
 par `progress()`) et une comète (`7 93`, `stroke-dashoffset` animé). `.primary` rogne (`overflow: hidden`) au bord de sa
 bordure : les `rect` sont placés 1,25 px à l'intérieur par les propriétés CSS de géométrie (`x`, `width: calc(…)`, `rx`).
 
-## Studio Flex : les cadres et la note du trade (11 déc.)
+## Studio Flex : la bordure de la carte et la note du trade (11 déc.)
 
-**Les cadres** (`src/flex/borders.js`, réglage `border` ; `frame` désigne déjà Carte ou TikTok). Un cadre se pose sur
-l'image finie (`render()`, après `compose()`) : l'image est copiée, réduite dans la fenêtre du cadre en gardant sa
-proportion (rien de la carte ne sort), puis `base` peint la matière sur tout le canvas et `over` les filets, reflets et
-ornements. En TikTok, le cadre se pose sur la carte (`inner`) et remplace son liseré. Pas pour le Studio Avatar (ses
-looks). « Liseré » ne fait rien : c'est le liseré que la carte dessine déjà. Les bandes irisées (Collection, Holo)
-tournent le repère et posent des bandes d'un arc-en-ciel qui finit où il commence ; `tt % 1` fait retomber t = 1 pile
-sur t = 0 (sans lui, l'arrondi des positions cumulées décalait un pixel : l'auto-test compare t = 0 et t = 1 de chaque
-cadre). Les vignettes du panneau sont dessinées par `frameCard` lui-même sur une fausse carte (cadre ×2,6).
+**La bordure** (`src/flex/borders.js`, réglages `border` et `edgeW` ; `frame` désigne déjà Carte ou TikTok). Une première
+version posait de gros cadres (arc-en-ciel épais, carte à collectionner dorée, la carte réduite dedans) : MYd les a
+trouvés « gros, moches » ; il voulait « une petite bordure agréable », le liseré de base mais réglable. C'est donc ce
+liseré, à sa place (10 px du bord, coins de 30, en unités de la carte) : Résultat (le dégradé d'avant), Verre, Or,
+Chroma (`createConicGradient` qui tourne d'un tour par boucle), Éclat (le liseré adouci et une comète en
+`setLineDash` dont `lineDashOffset` parcourt le périmètre), Aucune ; épaisseur 1,25, 2 (celle d'avant) ou 3,25.
+Les cartes (`cards.js`) ne dessinent plus de liseré ; elles renvoient leur largeur (`width` : 1200, ou 1080 pour le
+Bilan, dessiné à l'échelle 1) et le Studio trace la bordure sur l'image finie (`cardEdge`, après `compose`). En TikTok,
+la bordure est tracée une fois, au bord de la carte qui flotte, une fois et demie plus épaisse. Pas pour le Studio
+Avatar (ses looks). `tt % 1` fait retomber t = 1 pile sur t = 0 ; l'auto-test le vérifie pour chaque style, et compare
+au noir lu sur la page (pas à 0,0,0 : la gestion des couleurs de Chrome le lit 0,1,1).
 
-**L'aperçu bouge** dès que le cadre s'anime ou que le reflet est allumé (`moving()`), même sur une photo : la boucle
+**L'aperçu bouge** dès que la bordure s'anime ou que le reflet est allumé (`moving()`), même sur une photo : la boucle
 prend alors `STILL_MS`, comme l'export d'une photo. `anim()` (le fond ou l'avatar) décide seul si l'Image reste permise.
 
 **La note** (`tradeGrade`, `cards.js`) : S+ (≥ 40 %), S (≥ 20), A (≥ 10), B (≥ 3), C (> −3), D (≥ −10), F, sur la métrique
-mise en avant, dans un hexagone à côté du verdict (`show.grade`). Ses étoiles (5 à 1) vont au cadre Collection.
+mise en avant, dans un hexagone à côté du verdict (`show.grade`).
 **Le reflet** (`shine`, vrai par défaut) : la bande de lumière de TikTok, sur toutes les cartes ; rien à tt = 0, donc
 le PNG reste net.
 
-**Discord adaptatif.** `videoSize(q, bps)` : en qualité Discord, la définition est celle que le débit nourrit à 0,08 bit
-par pixel et par image (en dessous, le H.264 bave), bornée entre 720 px et 1920 px. 5 s sans son : ~1870 px ; 20 s avec
-un son : ~1200 px.
-
-**Hyperespace et Équaliseur.** Hyperespace : anneaux de tunnel (9 profondeurs qui avancent d'un cran par tour), chaque
-étoile tracée deux fois (halo large et trait net, en `lighter`), lueur au point de fuite, reflet horizontal, roulis, et
-un « saut » (flash et traînes allongées) au début de chaque tour. Équaliseur : `eqLevel(f, t)` donne chaque bande à
-partir d'un motif de batterie (kick, caisse, charleys) ; les crêtes sont le maximum des 10 instants passés moins une chute
-en t² (gravité), donc sans état : la boucle reste exacte. Le halo est le spectre en 1/8, flouté, agrandi en lumière.
-
-**Les voix des sons** (`voice()`, `tools/flex-sounds.py`). Les morceaux de MYd (dans `perso/`, mesurés en local) ont
-14 à 25 % de leur énergie dans les médiums (400–1500 Hz) et sont presque mono (rapport côté/milieu 0,03–0,11). Les
-nôtres : 3 à 8 % et 0,15–0,18 ; c'est ce qui les rendait « pas ouf ». Il leur manquait une voix. `voice()` chante sans
-paroles (« oh », « ah ») par synthèse additive à formants : chaque harmonique prend le gain de l'enveloppe des quatre
-formants de la voyelle à sa fréquence (aucun repliement, voyelle stable sur toute la tessiture), glissés courts entre les
-notes (l'autotune du rap mélodique), vibrato qui s'installe, souffle à l'attaque. `sing()` double la voix (deux prises
-désaccordées de 9 centièmes), puis écho et réverb. `master()` resserre la stéréo (côté × 0,55). Après réglage : médiums
-10 à 24 %, côté/milieu 0,05–0,09, dans la plage des morceaux de référence. Les hauteurs se vérifient à l'autocorrélation
-(440, 523, 587 Hz retrouvés à ±1 %).
+**Le son à l'ouverture** : `prefs.sound` repart à vide à chaque ouverture du Studio (le début choisi par son, `soundAt`,
+et le volume restent). Le son de la fois d'avant partait sinon dans la vidéo sans qu'on l'ait choisi.
 
 ## Mass send : les tests sur un webhook Discord (9 déc.)
 

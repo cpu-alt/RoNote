@@ -26,8 +26,8 @@ const ALL_RELEASES = [
     items: [
       item("Studio Flex : des vidéos bien plus nettes, encodées image par image (60 images/s, sans saccade), un choix de qualité (Discord sous 10 Mo, HD, Max) et un nouveau bouton Télécharger.",
         "Flex Studio: much sharper videos, encoded frame by frame (60 fps, no stutter), a quality choice (Discord under 10 MB, HD, Max) and a new Download button."),
-      item("Studio Flex : sept cadres pour ta carte (Chroma, Collection façon carte à collectionner, Or, Holo, Onyx, Lueur), la note du trade de S+ à F, et un reflet qui passe en vidéo.",
-        "Flex Studio: seven frames for your card (Chroma, Collector trading card, Gold, Holo, Onyx, Glow), the trade grade from S+ to F, and a passing shine in videos."),
+      item("Studio Flex : la bordure de la carte au choix (Résultat, Verre, Or, Chroma, Éclat, Aucune) en trois épaisseurs, la note du trade de S+ à F, un reflet qui passe en vidéo, et le Studio s'ouvre sans son.",
+        "Flex Studio: pick the card border (Result, Glass, Gold, Chroma, Spark, None) in three thicknesses, the trade grade from S+ to F, a passing shine in videos, and the Studio opens with no sound."),
       item("Studio Flex : tes photos se téléchargent aussi en vidéo ou en GIF (un zoom lent qui boucle), l'export s'annule d'une croix et fige le Studio le temps qu'il tourne ; le bouton trace sa progression tout autour de lui.",
         "Flex Studio: your photos also download as a video or a GIF (a slow looping zoom), the export can be cancelled with a cross and locks the Studio while it runs; the button traces its progress all around itself."),
       item("Studio Flex : Néon retiré, Hyperespace et Équaliseur refaits, et les quatre sons chantent un refrain, dans un mix plus proche du rap actuel.",

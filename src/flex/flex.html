@@ -66,10 +66,13 @@
         <label class="range"><span>Flou</span><input type="range" id="blur" min="0" max="20"><output id="blur-out"></output></label>
       </section>
 
-      <!-- 11 déc. : les cadres (Chroma, Collection…) et le reflet qui passe en vidéo. -->
+      <!-- 11 déc. : la bordure de la carte (style, épaisseur) et le reflet qui passe en vidéo. -->
       <section class="grp" id="opts-border" style="--i:2" hidden>
-        <h3><i data-ic="layers"></i><span>Cadre</span></h3>
-        <div class="borders" id="borders" role="listbox" aria-label="Cadre"></div>
+        <h3><i data-ic="layers"></i><span>Bordure</span></h3>
+        <div class="chips" id="edges" role="group" aria-label="Bordure"></div>
+        <div class="seg" id="edge-w" role="group" aria-label="Épaisseur">
+          <button type="button" data-v="thin">Fine</button><button type="button" data-v="normal">Normale</button><button type="button" data-v="bold">Épaisse</button>
+        </div>
         <label class="sw"><span>Reflet qui passe (vidéo et GIF)</span><input type="checkbox" id="shine"></label>
       </section>
 

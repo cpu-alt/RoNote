@@ -1023,22 +1023,23 @@ try {
     }
   }
 
-  // --- Cadres (11 déc.) : la carte entière reste visible dans la fenêtre, le cadre l'entoure, la boucle est exacte.
+  // --- Bordure (11 déc.) : un fin liseré au bord de la carte, le centre intact, t = 1 redonne t = 0.
   {
-    const { BORDERS, frameCard } = await import('../src/flex/borders.js');
+    const { EDGES, cardEdge } = await import('../src/flex/borders.js');
     const { tradeGrade } = await import('../src/flex/cards.js');
-    const mk = () => { const c = Object.assign(document.createElement('canvas'), { width: 240, height: 200 }), g = c.getContext('2d'); g.fillStyle = '#ff0000'; g.fillRect(0, 0, 240, 200); return c; };
+    const mk = () => { const c = Object.assign(document.createElement('canvas'), { width: 240, height: 200 }), g = c.getContext('2d'); g.fillStyle = '#000000'; g.fillRect(0, 0, 240, 200); return c; };
     const px = (c, x, y) => [...c.getContext('2d').getImageData(x, y, 1, 1).data].slice(0, 3);
-    const line = mk(); frameCard(line, 'line', 0);
-    check('cadre : Liseré ne touche pas à l\'image', px(line, 1, 1), [255, 0, 0]);
-    const bad = [];
-    for (const b of BORDERS.filter(x => x.w)) {
-      const c = mk(); frameCard(c, b.id, 0);
-      if (px(c, 1, 1).join() === '255,0,0' || px(c, 120, 100)[0] < 200) bad.push(b.id);   // le coin est au cadre, le centre à la carte
-      const a = mk(), z = mk(); frameCard(a, b.id, 0, { tone: '#3ee6a0', stars: 3 }); frameCard(z, b.id, 1, { tone: '#3ee6a0', stars: 3 });
-      if (a.toDataURL() !== z.toDataURL()) bad.push(b.id + ' (boucle)');
+    const none = mk(); cardEdge(none, 240, 0, 'none', 'normal', '#3ee6a0');
+    check('bordure : Aucune ne touche pas à l\'image', none.toDataURL(), mk().toDataURL());
+    const bad = [], black = px(mk(), 120, 100).join();   // le noir lu ici n'est pas toujours 0,0,0 (gestion des couleurs)
+    for (const e of EDGES.filter(x => x.id !== 'none')) {
+      const c = mk(); cardEdge(c, 240, 0.5, e.id, 'bold', '#3ee6a0');
+      if (px(c, 120, 10).join() === black && px(c, 120, 190).join() === black) bad.push(e.id);   // rien sur le liseré
+      if (px(c, 120, 100).join() !== black) bad.push(e.id + ' (centre)');
+      const a = mk(), z = mk(); cardEdge(a, 240, 0, e.id, 'normal', '#3ee6a0'); cardEdge(z, 240, 1, e.id, 'normal', '#3ee6a0');
+      if (a.toDataURL() !== z.toDataURL()) bad.push(e.id + ' (boucle)');
     }
-    check('cadres : un cadre autour, la carte dedans, t = 1 redonne t = 0', bad, []);
+    check('bordures : un liseré au bord, le centre intact, t = 1 redonne t = 0', bad, []);
     const side = (value) => ({ value, rap: value });
     check('note du trade : S+, A, C, F, rien sans value', [tradeGrade([side(100), side(150)], 'value')?.letter, tradeGrade([side(100), side(112)], 'value')?.letter,
       tradeGrade([side(100), side(101)], 'value')?.letter, tradeGrade([side(100), side(70)], 'value')?.letter, tradeGrade([side(NaN), side(70)], 'value')], ['S+', 'A', 'C', 'F', null]);

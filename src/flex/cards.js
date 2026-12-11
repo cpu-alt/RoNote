@@ -92,12 +92,6 @@ function painter(g, s) {
       f.addColorStop(0, rgba(color, a)); f.addColorStop(1, rgba(color, 0));
       g.fillStyle = f; g.fillRect(0, 0, W, H);
     },
-    /** Le liseré de la carte, à la couleur du résultat. */
-    edge(W, H, color) {
-      const e = g.createLinearGradient(0, 0, W, H);
-      e.addColorStop(0, rgba(color, 0.95)); e.addColorStop(0.5, rgba(color, 0.2)); e.addColorStop(1, rgba(color, 0.55));
-      p.box(10, 10, W - 20, H - 20, 30, null, e, 2);
-    },
     /**
      * Le pied de carte (8 déc.) : une bande de verre sombre sous les deux textes. Posés seuls sur le fond,
      * ils disparaissaient sur une photo claire (des billets, un ciel).
@@ -139,15 +133,15 @@ export function tradeResult(sides, field) {
 }
 
 /**
- * La note du trade (11 déc.) : de S+ à F selon l'écart en %, et sa rareté en étoiles (le cadre Collection les montre).
- * null si l'écart n'a pas de sens (une value manquante, une offre vide).
+ * La note du trade (11 déc.) : de S+ à F selon l'écart en %. null si l'écart n'a pas de sens (une value manquante,
+ * une offre vide). Le liseré de la carte n'est plus dessiné ici : le Studio le trace, au style choisi (borders.js).
  */
-const GRADES = [[40, 'S+', '#ffd24a', 5], [20, 'S', '#ffd24a', 4], [10, 'A', '#3ee6a0', 4], [3, 'B', '#7cc4ff', 3], [-3, 'C', '#a9b8d0', 2], [-10, 'D', '#ff9f5c', 1], [-Infinity, 'F', '#ff5c7a', 1]];
+const GRADES = [[40, 'S+', '#ffd24a'], [20, 'S', '#ffd24a'], [10, 'A', '#3ee6a0'], [3, 'B', '#7cc4ff'], [-3, 'C', '#a9b8d0'], [-10, 'D', '#ff9f5c'], [-Infinity, 'F', '#ff5c7a']];
 export function tradeGrade(sides, field) {
   const a = sides[0][field], b = sides[1][field];
   if (!Number.isFinite(a) || !Number.isFinite(b) || a <= 0) return null;
-  const pct = (b - a) / a * 100, [, letter, color, stars] = GRADES.find(([min]) => pct >= min);
-  return { letter, color, stars };
+  const pct = (b - a) / a * 100, [, letter, color] = GRADES.find(([min]) => pct >= min);
+  return { letter, color };
 }
 
 export function tradeHeight(opts) {
@@ -169,7 +163,6 @@ export async function drawTrade(canvas, data, opts, logoUrl) {
   const p = painter(g, S);
   const hero = tradeResult(sides, opts.metric);
   p.glow(W - 120, 60, 560, hero.color, 0.2, W, H);
-  p.edge(W, H, hero.color);
   await p.brand(PAD, 38, logoUrl, 'TRADE FLEX');
 
   const compact = opts.format === 'compact';
@@ -191,7 +184,7 @@ export async function drawTrade(canvas, data, opts, logoUrl) {
   const credit = opts.show.serials ? (data.name ? t("Cotes Rolimon's") : t("Cotes Rolimon's · pseudos masqués"))
     : (data.name ? t("Cotes Rolimon's · serials masqués") : t("Cotes Rolimon's · pseudos et serials masqués"));
   p.foot(data.name ? `@${data.name} · ${credit}` : credit, date, PAD, W, H);
-  return { glass: p.glass, color: hero.color, grade };
+  return { glass: p.glass, color: hero.color, grade, width: W };
 }
 
 const gaveLabel = (index) => index ? t('Tu as reçu') : t('Tu as donné');
@@ -375,7 +368,6 @@ export async function drawWallet(canvas, w, logoUrl) {
   const tone = w.change ? (w.change.d > 0 ? 'win' : w.change.d < 0 ? 'loss' : 'even') : 'even';
   const color = TONES[tone];
   p.glow(Wd - 120, 60, 560, color, 0.2, Wd, Hd);
-  p.edge(Wd, Hd, color);
   await p.brand(P, 38, logoUrl, 'PORTFOLIO FLEX');
 
   // Le gain en vedette : libellé, gros chiffre en dégradé, pastille du %. En anonyme, le % prend sa place.
@@ -425,7 +417,7 @@ export async function drawWallet(canvas, w, logoUrl) {
   const date = new Date(w.asOf || Date.now()).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
   p.foot(w.anon ? t("Courbe Rolimon's · montants, rang et pseudo masqués") : w.name ? `@${w.name} · ${t("Courbe Rolimon's")}` : t("Courbe Rolimon's · pseudo masqué"),
     date, P, Wd, Hd);
-  return { glass: p.glass, color };
+  return { glass: p.glass, color, width: Wd };
 }
 
 /**
@@ -541,7 +533,6 @@ export async function drawRecap(canvas, s, logoUrl) {
   const tone = s.trades ? (s.net > 0 ? 'win' : s.net < 0 ? 'loss' : 'even') : 'even';
   const C = TONES;
   p.glow(W * 0.85, 120, 620, C[tone], 0.22, W, H);
-  p.edge(W, H, C[tone]);
 
   const month = new Date(s.y, s.m, 1).toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
   const logo = await loadImage(logoUrl);
@@ -609,7 +600,7 @@ export async function drawRecap(canvas, s, logoUrl) {
     p.text(label, x, 1250, { size: 22, weight: 650, color: INK.dim, align: 'center' });
   });
   p.text(s.name ? `@${s.name} · ${t('Fait avec RoNote')}` : t('Fait avec RoNote'), W / 2, 1312, { size: 20, weight: 700, color: INK.dim, align: 'center', spacing: 2 });
-  return { glass: p.glass, color: C[tone] };
+  return { glass: p.glass, color: C[tone], width: W };
 }
 
 function spark(g, pts, x, y, w, h, color) {

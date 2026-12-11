@@ -437,18 +437,18 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 
 .panel > :not(.export), #out, #quality-row, #sound, #copy, .stage .month { transition: opacity .3s, filter .3s; }
 .exporting .panel > :not(.export), .exporting #out, .exporting #quality-row, .exporting #sound, .exporting #copy, .exporting .stage .month { opacity: .38; filter: saturate(.3); }
 
-/* --- les cadres (11 déc.) : chaque vignette est dessinée par le code du cadre lui-même --------------------- */
-.borders { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
-.bd {
-  display: grid; gap: 5px; padding: 5px 5px 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--glass-2);
-  color: var(--dim); font-size: 11px; font-weight: 600; text-align: center;
-  transition: border-color .2s, background .2s, color .2s, transform .25s var(--spring), box-shadow .3s;
+/* --- la bordure de la carte (11 déc.) : une pastille par style, son petit carré en donne l'aperçu ------------- */
+.ed {
+  width: 13px; height: 13px; flex: none; border-radius: 4px; border: 2px solid transparent;
+  background: linear-gradient(#0d0f15, #0d0f15) padding-box, var(--ed) border-box;
 }
-.bd canvas { display: block; width: 100%; height: auto; border-radius: 7px; }
-.bd b { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bd:hover { transform: translateY(-2px); border-color: var(--line-2); color: var(--fg); }
-.bd:active { transform: scale(.96); }
-.bd[aria-selected="true"] { border-color: rgba(61, 142, 255, .7); color: var(--fg); background: rgba(61, 142, 255, .1); box-shadow: 0 0 18px -6px rgba(61, 142, 255, .7); }
+.ed[data-e="tone"] { --ed: linear-gradient(135deg, var(--tone, #3ee6a0), rgba(255, 255, 255, .15) 55%, var(--tone, #3ee6a0)); }
+.ed[data-e="glass"] { --ed: linear-gradient(135deg, rgba(255, 255, 255, .8), rgba(255, 255, 255, .2), rgba(255, 255, 255, .55)); }
+.ed[data-e="gold"] { --ed: linear-gradient(135deg, #f7e3a1, #b08a2e, #fff3c9, #9c7a26); }
+.ed[data-e="chroma"] { --ed: conic-gradient(from var(--spin), #ff7a90, #ffd86a, #6ef0b8, #6ab0ff, #c08bff, #ff7a90); animation: spin 3s linear infinite; }
+.ed[data-e="spark"] { --ed: conic-gradient(from var(--spin), #fff 0 14%, color-mix(in srgb, var(--tone, #3ee6a0) 45%, transparent) 14% 100%); animation: spin 2.2s linear infinite; }
+.ed[data-e="none"] { background: none; border: 1.5px dashed rgba(255, 255, 255, .35); }
+#edge-w.off { opacity: .4; pointer-events: none; }
 
 /* La qualité choisie : la pastille prend l'accent. */
 .seg.q .pill { background: linear-gradient(180deg, rgba(61, 142, 255, .3), rgba(109, 77, 255, .2)); box-shadow: inset 0 0 0 1px rgba(140, 170, 255, .5), 0 4px 14px -6px rgba(80, 120, 255, .8); }

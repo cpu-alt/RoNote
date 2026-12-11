@@ -38,7 +38,7 @@ import { GALLERY, DEFAULT_BG, loadBackground, compose, assetUrl, paintOf } from 
 import { drawTrade, drawWallet, drawRecap, FONT, rgba } from './cards.js';
 import { GifEncoder, breathe } from './gif.js';
 import { muxMp4 } from './mp4.js';
-import { BORDERS, borderOf, frameCard } from './borders.js';
+import { EDGES, EDGE_W, edgeOf, cardEdge, strokeEdge } from './borders.js';
 import { RANGES, WALLET_KEY, walletPrefs, saveWalletPref, walletFlexData } from './wallet.js';
 import { listLib, addLib, removeLib, adoptLegacy, libUrl, libThumb, dropUrl, readPack, readDrop, typeOf, genreOf, LIB_MAX } from './library.js';
 
@@ -146,7 +146,6 @@ function renderTiktok(out, tt, bg) {
   const { fg, glass } = fgAt(tt, cw);
   // Dans la carte, le fond se calme (un peu plus sombre et flou) : le plein écran derrière montre déjà la photo.
   compose(inner, fg, bg, tt, { dim: Math.max(S.prefs.dim, 40), blur: Math.max(S.prefs.blur, 3) }, glass);
-  frameCard(inner, S.prefs.border, tt, frameInfo());
   g.save();
   g.beginPath(); g.roundRect(x, y, cw, ch, r);
   Object.assign(g, { shadowColor: 'rgba(0,0,0,.7)', shadowBlur: 70 * u, shadowOffsetY: 26 * u, fillStyle: '#0b0d12' });
@@ -157,13 +156,8 @@ function renderTiktok(out, tt, bg) {
   g.drawImage(inner, x, y);
   if (S.prefs.shine) shine(g, x, y, cw, ch, tt);
   g.restore();
-  // Le liseré : la couleur du résultat qui s'efface vers le bas (un cadre a déjà le sien).
-  if (!borderOf(S.prefs.border).w) {
-    const edge = g.createLinearGradient(x, y, x + cw, y + ch);
-    edge.addColorStop(0, rgba(tone, 0.95)); edge.addColorStop(0.5, 'rgba(255,255,255,.18)'); edge.addColorStop(1, rgba(tone, 0.5));
-    g.lineWidth = 3 * u; g.strokeStyle = edge;
-    g.beginPath(); g.roundRect(x, y, cw, ch, r); g.stroke();
-  }
+  // La bordure choisie, au bord de la carte qui flotte (une fois et demie plus épaisse : la carte est plus petite).
+  strokeEdge(g, { x, y, w: cw, h: ch, r }, (EDGE_W[S.prefs.edgeW] || 2) * 1.5 * u, tt, S.prefs.border, tone);
   g.restore();
 
   // 5. Ton pseudo au-dessus de la carte, si tu le montres (pas de titre : la carte dit déjà ce qu'elle est).
@@ -195,11 +189,9 @@ function render(out, tt, bg = S.bg) {
   const { fg, glass } = fgAt(tt, out.width);
   compose(out, fg, bg, tt, S.prefs, glass);
   if (S.motion) return S.motion.post?.(out);          // le Studio Avatar a ses propres looks
-  frameCard(out, S.prefs.border, tt, frameInfo());
+  cardEdge(out, S.cardW, tt, S.prefs.border, S.prefs.edgeW, S.tone || '#a9b8d0');
   if (S.prefs.shine) shine(out.getContext('2d'), 0, 0, out.width, out.height, tt);
 }
-/** Ce que le cadre sait de la carte : la couleur du résultat, la rareté d'un trade. */
-const frameInfo = () => ({ tone: S.tone, stars: S.grade?.stars || 0 });
 /** Le reflet : une bande de lumière en biais qui traverse la carte au début de chaque boucle (rien à tt = 0 : le PNG reste net). */
 function shine(g, x, y, w, h, tt) {
   const k = tt / 0.3;
@@ -209,7 +201,7 @@ function shine(g, x, y, w, h, tt) {
   g.fillStyle = band; g.fillRect(x, y, w, h);
 }
 /** Quelque chose bouge dans l'aperçu : le fond, l'avatar, ou le cadre et le reflet de la carte. */
-const moving = () => anim() || (!S.motion && (borderOf(S.prefs.border).moves || S.prefs.shine));
+const moving = () => anim() || (!S.motion && (edgeOf(S.prefs.border).moves || S.prefs.shine));
 /** Quelque chose bouge (le fond, ou l'avatar) : vidéo et GIF possibles. */
 const anim = () => !!(S.bg?.animated || S.motion?.animated);
 const periodOf = () => (S.bg?.animated ? S.bg.period : S.motion?.animated ? S.motion.period : 0);
@@ -251,9 +243,10 @@ async function loadPrefs() {
   prefs.soundAt ||= {};                               // le début choisi, par son
   prefs.frame ||= 'card';                             // 'card' ou 'tiktok'
   prefs.showName ??= false;                           // le pseudo sur la carte : seulement si on le demande
-  if (!BORDERS.some(b => b.id === prefs.border)) prefs.border = 'line';   // 11 déc. : le cadre
+  if (!EDGES.some(e => e.id === prefs.border)) prefs.border = 'tone';     // 11 déc. : la bordure de la carte et son épaisseur
+  if (!EDGE_W[prefs.edgeW]) prefs.edgeW = 'normal';
   prefs.shine ??= true;                               // le reflet qui passe sur la carte en vidéo
-  if (!soundSrc(prefs.sound)) prefs.sound = '';
+  prefs.sound = '';                                   // 11 déc. : le Studio s'ouvre sans son (MYd : le son d'avant partait d'office)
   if (!libItem(prefs.bg) && !GALLERY.some(b => b.id === prefs.bg)) prefs.bg = DEFAULT_BG;   // un import retiré, un fond dessiné d'avant le 10 déc.
   return prefs;
 }
@@ -421,7 +414,8 @@ async function drawCard() {
       : t("D'après ton journal RoNote. Aucun pseudo n'apparaît sur la carte.");
   }
   if (run !== S.drawing) return;
-  S.fg = fg; S.glass = res.glass; S.tone = res.color || ''; S.grade = res.grade || null;
+  S.fg = fg; S.glass = res.glass; S.tone = res.color || ''; S.cardW = res.width || fg.width / 2;
+  $('#edges')?.style.setProperty('--tone', S.tone || '#a9b8d0');
   $('#note').textContent = myName() ? t('Ton pseudo @{n} apparaît sur la carte.', { n: myName() }) : note;
   fit();
   paint(true);
@@ -813,31 +807,21 @@ function setupLook() {
   }
 }
 
-/** Les cadres : une vignette dessinée par le vrai code du cadre (sur une fausse carte), plus le reflet. */
+/** La bordure de la carte : son style (une pastille avec son aperçu), son épaisseur, et le reflet qui passe. */
 function setupBorders() {
   $('#opts-border').hidden = false;
-  const root = $('#borders');
-  const mock = (c) => {
-    const g = c.getContext('2d'), W = c.width, H = c.height, f = g.createLinearGradient(0, 0, W, H);
-    f.addColorStop(0, '#1d2a44'); f.addColorStop(1, '#0b0f1a'); g.fillStyle = f; g.fillRect(0, 0, W, H);
-    g.fillStyle = 'rgba(62,230,160,.9)'; g.fillRect(W * 0.12, H * 0.18, W * 0.3, H * 0.13);
-    g.fillStyle = 'rgba(255,255,255,.12)';
-    for (const y of [0.42, 0.66]) { g.beginPath(); g.roundRect(W * 0.1, H * y, W * 0.8, H * 0.18, 4); g.fill(); }
+  const root = $('#edges'), width = $('#edge-w');
+  root.innerHTML = EDGES.map(e => `<button type="button" data-v="${e.id}"><i class="ed" data-e="${e.id}" aria-hidden="true"></i>${escapeHtml(t(e.name))}</button>`).join('');
+  const sync = () => {
+    for (const b of root.children) b.setAttribute('aria-pressed', String(b.dataset.v === S.prefs.border));
+    width.classList.toggle('off', S.prefs.border === 'none');
   };
-  for (const b of BORDERS) {
-    const btn = document.createElement('button'), c = Object.assign(document.createElement('canvas'), { width: 180, height: 126 });
-    btn.type = 'button'; btn.className = 'bd'; btn.dataset.v = b.id; btn.setAttribute('role', 'option');
-    mock(c);
-    if (b.w) frameCard(c, b.id, 0.12, { tone: '#3ee6a0', stars: 3 }, 2.6);
-    else { const g = c.getContext('2d'); g.lineWidth = 2; g.strokeStyle = 'rgba(62,230,160,.85)'; g.beginPath(); g.roundRect(5, 5, 170, 116, 10); g.stroke(); }
-    btn.append(c, Object.assign(document.createElement('b'), { textContent: t(b.name) }));
-    btn.addEventListener('click', () => {
-      if (S.prefs.border === b.id) return;
-      S.prefs.border = b.id; savePrefs(); sync(); paint(true); swapFlash();
-    });
-    root.append(btn);
-  }
-  const sync = () => { for (const el of root.children) el.setAttribute('aria-selected', String(el.dataset.v === S.prefs.border)); };
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.dataset.v === S.prefs.border) return;
+    S.prefs.border = b.dataset.v; savePrefs(); sync(); paint(true);
+  });
+  segment(width, S.prefs.edgeW, (v) => { S.prefs.edgeW = v; savePrefs(); paint(true); });
   sync();
   const box = $('#shine');
   box.checked = S.prefs.shine;
