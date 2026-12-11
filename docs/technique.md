@@ -2137,7 +2137,9 @@ au noir lu sur la page (pas à 0,0,0 : la gestion des couleurs de Chrome le lit 
 **La lumière** (« que ça soit vraiment waouh », sans épaissir le trait) : chaque style a sa matière (une lueur = le même
 trait en large et pâle dessous ; Verre = deux filets ; Holo = un dégradé conique pastel qui tourne avec la lumière), puis
 une lumière commune : le point du bord qu'elle touche (sur le rectangle, ramené sur l'arc s'il tombe dans un coin), un
-halo radial additif dans la carte, un reflet conique de 65° sur le trait et une étincelle à quatre branches. Son angle :
+halo radial additif dans la carte, puis le trait accroché comme du métal poli : un reflet conique large et doux (~85°),
+un point chaud net (~16°) et une lueur elliptique couchée sur la tangente. Une étincelle à quatre branches l'a précédé :
+« un peu nulle » pour MYd (des rayons qui sortent du trait font clipart). Son angle :
 dans l'aperçu, celui de la souris vu du centre de la carte (`S.light.mouse`), rejoint par le plus court chemin dans
 `loop()` ; ailleurs `autoLight(tt)`, en haut à gauche à tt = 0 (le PNG) et un tour par boucle (vidéo, GIF : la boucle
 reste exacte). `render(out, tt, bg, light)` : seul `paint()` (l'aperçu) passe l'angle de la souris.

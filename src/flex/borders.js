@@ -9,7 +9,7 @@
  *  fin ; ce qui impressionne, c'est la lumière :
  *    - chaque style a sa matière (lueur douce, double filet de verre, or poli,
  *      irisé qui change avec la lumière) ;
- *    - une lumière accroche la bordure (un reflet qui file sur le trait) et
+ *    - une lumière accroche la bordure (un reflet de métal poli qui file sur le trait) et
  *      éclaire doucement le bord de la carte de son côté. Dans l'aperçu elle
  *      suit la souris ; en vidéo et en GIF elle fait le tour de la carte une
  *      fois par boucle ; l'image fixe la prend en haut à gauche.
@@ -109,28 +109,26 @@ export function strokeEdge(g, { x, y, w, h, r }, lw, tt, id, tone = '#3d8eff', l
   g.fillStyle = bleed; g.fillRect(px - R, py - R, R * 2, R * 2);
   g.restore();
 
-  // … file sur le trait (un reflet blanc d'environ 65°, qui s'efface vers ses bords)…
-  const span = 0.18;                                             // la part du tour qu'il couvre
+  // … et accroche le trait comme sur du métal poli (11 déc. : une étincelle à quatre branches, « un peu nulle »
+  // pour MYd, a laissé place à ceci). Pas de rayons : un reflet large et doux qui épouse la courbe du trait, un point
+  // chaud net en son milieu, et une lueur étirée le long du bord.
+  const sweep = (span, alpha, width, blur) => {
+    g.lineWidth = width; g.shadowBlur = blur;
+    g.strokeStyle = conic(light - span * Math.PI, [[0, `rgba(${warm},0)`], [span / 2, `rgba(${warm},${alpha})`], [span, `rgba(${warm},0)`], [1, `rgba(${warm},0)`]]);
+    path(); g.stroke();
+  };
   g.save();
   g.globalCompositeOperation = 'lighter';
-  g.lineWidth = lw * 1.5;
-  g.shadowColor = `rgba(${warm},.95)`; g.shadowBlur = lw * 8;
-  g.strokeStyle = conic(light - span * Math.PI, [[0, `rgba(${warm},0)`], [span / 2, `rgba(${warm},1)`], [span, `rgba(${warm},0)`], [1, `rgba(${warm},0)`]]);
-  path(); g.stroke();
-
-  // … et y allume une petite étincelle à quatre branches.
-  const L = lw * 11;
-  g.translate(px, py);
-  g.shadowBlur = lw * 6;
-  for (const [ax, ay, len] of [[1, 0, L], [0, 1, L], [0.7071, 0.7071, L * 0.45], [0.7071, -0.7071, L * 0.45]]) {
-    const ray = g.createLinearGradient(-ax * len, -ay * len, ax * len, ay * len);
-    ray.addColorStop(0, `rgba(${warm},0)`); ray.addColorStop(0.5, `rgba(${warm},.95)`); ray.addColorStop(1, `rgba(${warm},0)`);
-    g.strokeStyle = ray; g.lineWidth = Math.max(0.75, lw * 0.6);
-    g.beginPath(); g.moveTo(-ax * len, -ay * len); g.lineTo(ax * len, ay * len); g.stroke();
-  }
-  const dot = g.createRadialGradient(0, 0, 0, 0, 0, lw * 2.4);
-  dot.addColorStop(0, `rgba(255,255,255,1)`); dot.addColorStop(1, `rgba(${warm},0)`);
-  g.fillStyle = dot; g.fillRect(-lw * 2.4, -lw * 2.4, lw * 4.8, lw * 4.8);
+  g.shadowColor = `rgba(${warm},.9)`;
+  sweep(0.24, 0.55, lw * 1.4, lw * 10);                          // le reflet, large et doux (~85°)
+  sweep(0.045, 1, lw * 1.1, lw * 3);                             // le point chaud (~16°)
+  // La lueur étirée : une ellipse le long de la tangente au point touché (la normale va du coin arrondi, ou du bord, vers lui).
+  const nx = px - Math.min(Math.max(px, x + r), x + w - r), ny = py - Math.min(Math.max(py, y + r), y + h - r);
+  g.shadowBlur = 0;
+  g.translate(px, py); g.rotate(Math.atan2(ny, nx) + Math.PI / 2); g.scale(1, 0.2);
+  const G = lw * 18, glare = g.createRadialGradient(0, 0, 0, 0, 0, G);
+  glare.addColorStop(0, 'rgba(255,255,255,.5)'); glare.addColorStop(0.35, `rgba(${warm},.16)`); glare.addColorStop(1, `rgba(${warm},0)`);
+  g.fillStyle = glare; g.fillRect(-G, -G, G * 2, G * 2);
   g.restore();
 
   g.restore();
