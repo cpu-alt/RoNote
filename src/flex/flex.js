@@ -38,11 +38,12 @@ import { GALLERY, DEFAULT_BG, loadBackground, compose, assetUrl, paintOf } from 
 import { drawTrade, drawWallet, drawRecap, FONT, rgba } from './cards.js';
 import { GifEncoder, breathe } from './gif.js';
 import { muxMp4 } from './mp4.js';
+import { BORDERS, borderOf, frameCard } from './borders.js';
 import { RANGES, WALLET_KEY, walletPrefs, saveWalletPref, walletFlexData } from './wallet.js';
 import { listLib, addLib, removeLib, adoptLegacy, libUrl, libThumb, dropUrl, readPack, readDrop, typeOf, genreOf, LIB_MAX } from './library.js';
 
 const LOGO = new URL('../icons/icon128.png', import.meta.url).href;
-const TRADE_DEFAULTS = { format: 'card', metric: '', caption: '', show: { itemValues: true, serials: true, compare: true, robux: true, date: true } };
+const TRADE_DEFAULTS = { format: 'card', metric: '', caption: '', show: { grade: true, itemValues: true, serials: true, compare: true, robux: true, date: true } };
 const MAX_IMPORT = 8 * 1024 * 1024;
 const KIND = { trade: 'Trade Flex', wallet: 'Portfolio Flex', month: 'Bilan du mois', avatar: 'Studio Avatar' };
 let AV = null;                                     // avatar.js, chargé pour le Studio Avatar seulement
@@ -145,6 +146,7 @@ function renderTiktok(out, tt, bg) {
   const { fg, glass } = fgAt(tt, cw);
   // Dans la carte, le fond se calme (un peu plus sombre et flou) : le plein écran derrière montre déjà la photo.
   compose(inner, fg, bg, tt, { dim: Math.max(S.prefs.dim, 40), blur: Math.max(S.prefs.blur, 3) }, glass);
+  frameCard(inner, S.prefs.border, tt, frameInfo());
   g.save();
   g.beginPath(); g.roundRect(x, y, cw, ch, r);
   Object.assign(g, { shadowColor: 'rgba(0,0,0,.7)', shadowBlur: 70 * u, shadowOffsetY: 26 * u, fillStyle: '#0b0d12' });
@@ -153,19 +155,15 @@ function renderTiktok(out, tt, bg) {
   g.save();
   g.clip();
   g.drawImage(inner, x, y);
-  // Le reflet : une bande de lumière en biais qui traverse la carte au début de la boucle.
-  const k = tt / 0.3;
-  if (k > 0 && k < 1) {
-    const bx = x - cw * 0.4 + k * cw * 1.8, band = g.createLinearGradient(bx - cw * 0.18, y, bx + cw * 0.18, y + ch * 0.4);
-    band.addColorStop(0, 'rgba(255,255,255,0)'); band.addColorStop(0.5, 'rgba(255,255,255,.16)'); band.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = band; g.fillRect(x, y, cw, ch);
-  }
+  if (S.prefs.shine) shine(g, x, y, cw, ch, tt);
   g.restore();
-  // Le liseré : la couleur du résultat qui s'efface vers le bas.
-  const edge = g.createLinearGradient(x, y, x + cw, y + ch);
-  edge.addColorStop(0, rgba(tone, 0.95)); edge.addColorStop(0.5, 'rgba(255,255,255,.18)'); edge.addColorStop(1, rgba(tone, 0.5));
-  g.lineWidth = 3 * u; g.strokeStyle = edge;
-  g.beginPath(); g.roundRect(x, y, cw, ch, r); g.stroke();
+  // Le liseré : la couleur du résultat qui s'efface vers le bas (un cadre a déjà le sien).
+  if (!borderOf(S.prefs.border).w) {
+    const edge = g.createLinearGradient(x, y, x + cw, y + ch);
+    edge.addColorStop(0, rgba(tone, 0.95)); edge.addColorStop(0.5, 'rgba(255,255,255,.18)'); edge.addColorStop(1, rgba(tone, 0.5));
+    g.lineWidth = 3 * u; g.strokeStyle = edge;
+    g.beginPath(); g.roundRect(x, y, cw, ch, r); g.stroke();
+  }
   g.restore();
 
   // 5. Ton pseudo au-dessus de la carte, si tu le montres (pas de titre : la carte dit déjà ce qu'elle est).
@@ -196,8 +194,22 @@ function render(out, tt, bg = S.bg) {
   if (tiktok()) return renderTiktok(out, tt, bg);
   const { fg, glass } = fgAt(tt, out.width);
   compose(out, fg, bg, tt, S.prefs, glass);
-  S.motion?.post?.(out);
+  if (S.motion) return S.motion.post?.(out);          // le Studio Avatar a ses propres looks
+  frameCard(out, S.prefs.border, tt, frameInfo());
+  if (S.prefs.shine) shine(out.getContext('2d'), 0, 0, out.width, out.height, tt);
 }
+/** Ce que le cadre sait de la carte : la couleur du résultat, la rareté d'un trade. */
+const frameInfo = () => ({ tone: S.tone, stars: S.grade?.stars || 0 });
+/** Le reflet : une bande de lumière en biais qui traverse la carte au début de chaque boucle (rien à tt = 0 : le PNG reste net). */
+function shine(g, x, y, w, h, tt) {
+  const k = tt / 0.3;
+  if (k <= 0 || k >= 1) return;
+  const bx = x - w * 0.4 + k * w * 1.8, band = g.createLinearGradient(bx - w * 0.18, y, bx + w * 0.18, y + h * 0.4);
+  band.addColorStop(0, 'rgba(255,255,255,0)'); band.addColorStop(0.5, 'rgba(255,255,255,.16)'); band.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = band; g.fillRect(x, y, w, h);
+}
+/** Quelque chose bouge dans l'aperçu : le fond, l'avatar, ou le cadre et le reflet de la carte. */
+const moving = () => anim() || (!S.motion && (borderOf(S.prefs.border).moves || S.prefs.shine));
 /** Quelque chose bouge (le fond, ou l'avatar) : vidéo et GIF possibles. */
 const anim = () => !!(S.bg?.animated || S.motion?.animated);
 const periodOf = () => (S.bg?.animated ? S.bg.period : S.motion?.animated ? S.motion.period : 0);
@@ -239,6 +251,8 @@ async function loadPrefs() {
   prefs.soundAt ||= {};                               // le début choisi, par son
   prefs.frame ||= 'card';                             // 'card' ou 'tiktok'
   prefs.showName ??= false;                           // le pseudo sur la carte : seulement si on le demande
+  if (!BORDERS.some(b => b.id === prefs.border)) prefs.border = 'line';   // 11 déc. : le cadre
+  prefs.shine ??= true;                               // le reflet qui passe sur la carte en vidéo
   if (!soundSrc(prefs.sound)) prefs.sound = '';
   if (!libItem(prefs.bg) && !GALLERY.some(b => b.id === prefs.bg)) prefs.bg = DEFAULT_BG;   // un import retiré, un fond dessiné d'avant le 10 déc.
   return prefs;
@@ -273,6 +287,7 @@ async function start() {
   if (S.job.kind === 'trade') setupTrade();
   if (S.job.kind === 'wallet') setupWallet();
   setupLook();
+  if (S.job.kind !== 'avatar') setupBorders();
   setupExport();
   setupSound();
   renderGallery();
@@ -406,7 +421,7 @@ async function drawCard() {
       : t("D'après ton journal RoNote. Aucun pseudo n'apparaît sur la carte.");
   }
   if (run !== S.drawing) return;
-  S.fg = fg; S.glass = res.glass; S.tone = res.color || '';
+  S.fg = fg; S.glass = res.glass; S.tone = res.color || ''; S.grade = res.grade || null;
   $('#note').textContent = myName() ? t('Ton pseudo @{n} apparaît sur la carte.', { n: myName() }) : note;
   fit();
   paint(true);
@@ -430,15 +445,15 @@ new ResizeObserver(() => { if (S.fg.width > 1) { fit(); paint(true); } }).observ
 /** Où en est le fond animé dans sa boucle, de 0 à 1. */
 function phase(now = performance.now()) {
   const bg = S.bg;
-  if (!anim() || REDUCED_MOTION) return 0;
+  if (!moving() || REDUCED_MOTION) return 0;
   if (bg?.animated && bg.kind === 'video') return bg.video.duration ? bg.video.currentTime / bg.video.duration : 0;
-  return ((now - S.t0) / periodOf()) % 1;
+  return ((now - S.t0) / (periodOf() || STILL_MS)) % 1;
 }
 
 const amb = ambient.getContext('2d');
 function paint(force = false, now = performance.now()) {
   if (!S.bg || S.busy === 'gif') return;
-  if (!force && !(anim() && !REDUCED_MOTION) && !S.motion?.settling()) return;
+  if (!force && !(moving() && !REDUCED_MOTION) && !S.motion?.settling()) return;
   const tt = phase(now);
   render(card, tt);
   if (force || now - ambAt > 120) {
@@ -798,6 +813,37 @@ function setupLook() {
   }
 }
 
+/** Les cadres : une vignette dessinée par le vrai code du cadre (sur une fausse carte), plus le reflet. */
+function setupBorders() {
+  $('#opts-border').hidden = false;
+  const root = $('#borders');
+  const mock = (c) => {
+    const g = c.getContext('2d'), W = c.width, H = c.height, f = g.createLinearGradient(0, 0, W, H);
+    f.addColorStop(0, '#1d2a44'); f.addColorStop(1, '#0b0f1a'); g.fillStyle = f; g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(62,230,160,.9)'; g.fillRect(W * 0.12, H * 0.18, W * 0.3, H * 0.13);
+    g.fillStyle = 'rgba(255,255,255,.12)';
+    for (const y of [0.42, 0.66]) { g.beginPath(); g.roundRect(W * 0.1, H * y, W * 0.8, H * 0.18, 4); g.fill(); }
+  };
+  for (const b of BORDERS) {
+    const btn = document.createElement('button'), c = Object.assign(document.createElement('canvas'), { width: 180, height: 126 });
+    btn.type = 'button'; btn.className = 'bd'; btn.dataset.v = b.id; btn.setAttribute('role', 'option');
+    mock(c);
+    if (b.w) frameCard(c, b.id, 0.12, { tone: '#3ee6a0', stars: 3 }, 2.6);
+    else { const g = c.getContext('2d'); g.lineWidth = 2; g.strokeStyle = 'rgba(62,230,160,.85)'; g.beginPath(); g.roundRect(5, 5, 170, 116, 10); g.stroke(); }
+    btn.append(c, Object.assign(document.createElement('b'), { textContent: t(b.name) }));
+    btn.addEventListener('click', () => {
+      if (S.prefs.border === b.id) return;
+      S.prefs.border = b.id; savePrefs(); sync(); paint(true); swapFlash();
+    });
+    root.append(btn);
+  }
+  const sync = () => { for (const el of root.children) el.setAttribute('aria-selected', String(el.dataset.v === S.prefs.border)); };
+  sync();
+  const box = $('#shine');
+  box.checked = S.prefs.shine;
+  box.addEventListener('change', () => { S.prefs.shine = box.checked; savePrefs(); paint(true); });
+}
+
 function setupTrade() {
   $('#opts-trade').hidden = false;
   const o = S.prefs.trade, sides = S.job.trade.sides;
@@ -985,8 +1031,7 @@ function fullFrame() {
 const png = () => new Promise((ok, ko) => fullFrame().toBlob(b => (b ? ok(b) : ko(new Error('png'))), 'image/png'));
 
 const progress = (p, label, detail) => {
-  for (const el of [$('#save'), $('#render')]) el.style.setProperty('--p', p.toFixed(4));
-  $('#render-p').textContent = p > 0 && p < 1 ? t('RENDU {p} %', { p: Math.round(p * 100) }) : '';
+  $('#save').style.setProperty('--p', p.toFixed(4));
   if (label) $('#save-label').textContent = label;
   if (detail) $('#save-meta').textContent = detail;
 };

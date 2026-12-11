@@ -26,8 +26,10 @@ const ALL_RELEASES = [
     items: [
       item("Studio Flex : des vidéos bien plus nettes, encodées image par image (60 images/s, sans saccade), un choix de qualité (Discord sous 10 Mo, HD, Max) et un nouveau bouton Télécharger.",
         "Flex Studio: much sharper videos, encoded frame by frame (60 fps, no stutter), a quality choice (Discord under 10 MB, HD, Max) and a new Download button."),
-      item("Studio Flex : tes photos se téléchargent aussi en vidéo ou en GIF (un zoom lent qui boucle), l'export s'annule d'une croix et fige le Studio le temps qu'il tourne, et la carte se « développe » sous une ligne de lumière.",
-        "Flex Studio: your photos also download as a video or a GIF (a slow looping zoom), the export can be cancelled with a cross and locks the Studio while it runs, and the card \"develops\" under a line of light."),
+      item("Studio Flex : sept cadres pour ta carte (Chroma, Collection façon carte à collectionner, Or, Holo, Onyx, Lueur), la note du trade de S+ à F, et un reflet qui passe en vidéo.",
+        "Flex Studio: seven frames for your card (Chroma, Collector trading card, Gold, Holo, Onyx, Glow), the trade grade from S+ to F, and a passing shine in videos."),
+      item("Studio Flex : tes photos se téléchargent aussi en vidéo ou en GIF (un zoom lent qui boucle), l'export s'annule d'une croix et fige le Studio le temps qu'il tourne ; le bouton trace sa progression tout autour de lui.",
+        "Flex Studio: your photos also download as a video or a GIF (a slow looping zoom), the export can be cancelled with a cross and locks the Studio while it runs; the button traces its progress all around itself."),
       item("Studio Flex : Néon retiré, Hyperespace et Équaliseur refaits, et les quatre sons chantent un refrain, dans un mix plus proche du rap actuel.",
         "Flex Studio: Neon removed, Hyperspace and Equalizer redone, and the four sounds sing a hook, in a mix closer to today's rap."),
       item("Studio Flex : sept fonds animés refaits (Club, Or, Holo…), quatre sons composés pour RoNote, et tous tes imports gardés ; glisse des fichiers sur le Studio pour les importer, ou tout un pack (.zip ou dossier, 40 images, 40 vidéos et 40 sons).",

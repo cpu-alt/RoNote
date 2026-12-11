@@ -138,6 +138,18 @@ export function tradeResult(sides, field) {
   };
 }
 
+/**
+ * La note du trade (11 déc.) : de S+ à F selon l'écart en %, et sa rareté en étoiles (le cadre Collection les montre).
+ * null si l'écart n'a pas de sens (une value manquante, une offre vide).
+ */
+const GRADES = [[40, 'S+', '#ffd24a', 5], [20, 'S', '#ffd24a', 4], [10, 'A', '#3ee6a0', 4], [3, 'B', '#7cc4ff', 3], [-3, 'C', '#a9b8d0', 2], [-10, 'D', '#ff9f5c', 1], [-Infinity, 'F', '#ff5c7a', 1]];
+export function tradeGrade(sides, field) {
+  const a = sides[0][field], b = sides[1][field];
+  if (!Number.isFinite(a) || !Number.isFinite(b) || a <= 0) return null;
+  const pct = (b - a) / a * 100, [, letter, color, stars] = GRADES.find(([min]) => pct >= min);
+  return { letter, color, stars };
+}
+
 export function tradeHeight(opts) {
   return opts.format === 'compact' ? 640 : HEAD + 2 * panelHeight(opts) + (opts.show.compare ? 112 : 8) + 84;
 }
@@ -161,7 +173,8 @@ export async function drawTrade(canvas, data, opts, logoUrl) {
   await p.brand(PAD, 38, logoUrl, 'TRADE FLEX');
 
   const compact = opts.format === 'compact';
-  heading(g, p, W, opts, hero, compact ? { word: 76, pct: 72, base: 172 } : { word: 92, pct: 84, base: 184 });
+  const grade = tradeGrade(sides, opts.metric);
+  heading(g, p, W, opts, hero, compact ? { word: 76, pct: 72, base: 172 } : { word: 92, pct: 84, base: 184 }, opts.show.grade && grade);
   let imageIndex = 0;
   if (compact) {
     sides.forEach((side, index) => { column(g, p, side, index, images, imageIndex, opts); imageIndex += side.items.length; });
@@ -178,14 +191,15 @@ export async function drawTrade(canvas, data, opts, logoUrl) {
   const credit = opts.show.serials ? (data.name ? t("Cotes Rolimon's") : t("Cotes Rolimon's · pseudos masqués"))
     : (data.name ? t("Cotes Rolimon's · serials masqués") : t("Cotes Rolimon's · pseudos et serials masqués"));
   p.foot(data.name ? `@${data.name} · ${credit}` : credit, date, PAD, W, H);
-  return { glass: p.glass, color: hero.color };
+  return { glass: p.glass, color: hero.color, grade };
 }
 
 const gaveLabel = (index) => index ? t('Tu as reçu') : t('Tu as donné');
 
 /** Le verdict et sa légende à gauche, le pourcentage et l'écart à droite. */
-function heading(g, p, W, opts, hero, { word, pct, base }) {
+function heading(g, p, W, opts, hero, { word, pct, base }, grade) {
   const verdict = hero.valid ? { win: 'WIN', loss: 'LOSS', even: 'EVEN' }[hero.tone] : 'TRADE';
+  if (grade) gradeBadge(g, p, PAD - 3 + p.width(verdict, word, 900, -2) + 20, base - word * 0.36, word * 0.36, grade);
   const grad = g.createLinearGradient(PAD, base - word, PAD, base);
   grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.55, hero.color);
   g.save(); g.shadowColor = rgba(hero.color, 0.55); g.shadowBlur = 36;
@@ -198,6 +212,22 @@ function heading(g, p, W, opts, hero, { word, pct, base }) {
   p.text(hero.pct, W - PAD, base - 10, { size: pct, weight: 850, color: pctGrad, align: 'right', spacing: -1.5 });
   g.restore();
   p.text(`${hero.amount} ${opts.metric === 'rap' ? 'RAP' : 'Value'}`, W - PAD, base + 28, { size: 24, weight: 700, align: 'right' });
+}
+
+/** La note dans un hexagone, à côté du verdict : un dégradé sombre, le contour et la lettre à la couleur de la note. */
+function gradeBadge(g, p, x, cy, r, grade) {
+  const cx = x + r;
+  g.save();
+  g.beginPath();
+  for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+  g.closePath();
+  const f = g.createLinearGradient(cx, cy - r, cx, cy + r);
+  f.addColorStop(0, rgba(grade.color, 0.32)); f.addColorStop(1, 'rgba(10,12,20,.75)');
+  g.fillStyle = f; g.shadowColor = rgba(grade.color, 0.6); g.shadowBlur = 18; g.fill();
+  g.shadowBlur = 0; g.lineWidth = 2.5; g.strokeStyle = grade.color; g.stroke();
+  g.restore();
+  const size = Math.round(r * (grade.letter.length > 1 ? 0.92 : 1.12));
+  p.text(grade.letter, cx, cy + size * 0.36, { size, weight: 900, color: '#ffffff', align: 'center', spacing: -1 });
 }
 
 function robuxPill(p, right, top, robux) {

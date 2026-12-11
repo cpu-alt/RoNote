@@ -2114,8 +2114,30 @@ Son, le mois ; `pick()` et le glisser-déposer refusent aussi pendant `S.busy`. 
 `syncExport()` ne fait rien pendant l'export (la ligne sous le bouton compte les images) ; `save()` le rappelle après
 « Enregistrée ! » (1,8 s), tout de suite après une annulation.
 
-**La carte qui se développe.** `#render` couvre la carte : sous `--p` (l'avancement), un `backdrop-filter` en gris
-sombre tramé ; à `--p`, une ligne de lumière et « RENDU n % » en chasse fixe. Pur CSS, rien ne se redessine en plus.
+**Le contour du bouton.** Une première version « développait » la carte (une ligne de lumière qui descendait dessus) :
+MYd n'en voulait pas (« pas du tout propre »), il voulait « un petit contour qui passe autour ». Un SVG dans le bouton,
+trois `rect` à `pathLength="100"` : la piste, la progression (`stroke-dasharray: calc(var(--p) * 100) 100`, `--p` posé
+par `progress()`) et une comète (`7 93`, `stroke-dashoffset` animé). `.primary` rogne (`overflow: hidden`) au bord de sa
+bordure : les `rect` sont placés 1,25 px à l'intérieur par les propriétés CSS de géométrie (`x`, `width: calc(…)`, `rx`).
+
+## Studio Flex : les cadres et la note du trade (11 déc.)
+
+**Les cadres** (`src/flex/borders.js`, réglage `border` ; `frame` désigne déjà Carte ou TikTok). Un cadre se pose sur
+l'image finie (`render()`, après `compose()`) : l'image est copiée, réduite dans la fenêtre du cadre en gardant sa
+proportion (rien de la carte ne sort), puis `base` peint la matière sur tout le canvas et `over` les filets, reflets et
+ornements. En TikTok, le cadre se pose sur la carte (`inner`) et remplace son liseré. Pas pour le Studio Avatar (ses
+looks). « Liseré » ne fait rien : c'est le liseré que la carte dessine déjà. Les bandes irisées (Collection, Holo)
+tournent le repère et posent des bandes d'un arc-en-ciel qui finit où il commence ; `tt % 1` fait retomber t = 1 pile
+sur t = 0 (sans lui, l'arrondi des positions cumulées décalait un pixel : l'auto-test compare t = 0 et t = 1 de chaque
+cadre). Les vignettes du panneau sont dessinées par `frameCard` lui-même sur une fausse carte (cadre ×2,6).
+
+**L'aperçu bouge** dès que le cadre s'anime ou que le reflet est allumé (`moving()`), même sur une photo : la boucle
+prend alors `STILL_MS`, comme l'export d'une photo. `anim()` (le fond ou l'avatar) décide seul si l'Image reste permise.
+
+**La note** (`tradeGrade`, `cards.js`) : S+ (≥ 40 %), S (≥ 20), A (≥ 10), B (≥ 3), C (> −3), D (≥ −10), F, sur la métrique
+mise en avant, dans un hexagone à côté du verdict (`show.grade`). Ses étoiles (5 à 1) vont au cadre Collection.
+**Le reflet** (`shine`, vrai par défaut) : la bande de lumière de TikTok, sur toutes les cartes ; rien à tt = 0, donc
+le PNG reste net.
 
 **Discord adaptatif.** `videoSize(q, bps)` : en qualité Discord, la définition est celle que le débit nourrit à 0,08 bit
 par pixel et par image (en dessous, le H.264 bave), bornée entre 720 px et 1920 px. 5 s sans son : ~1870 px ; 20 s avec
