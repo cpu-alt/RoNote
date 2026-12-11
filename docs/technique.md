@@ -2134,8 +2134,23 @@ la bordure est tracée une fois, au bord de la carte qui flotte, une fois et dem
 Avatar (ses looks). `tt % 1` fait retomber t = 1 pile sur t = 0 ; l'auto-test le vérifie pour chaque style, et compare
 au noir lu sur la page (pas à 0,0,0 : la gestion des couleurs de Chrome le lit 0,1,1).
 
-**L'aperçu bouge** dès que la bordure s'anime ou que le reflet est allumé (`moving()`), même sur une photo : la boucle
-prend alors `STILL_MS`, comme l'export d'une photo. `anim()` (le fond ou l'avatar) décide seul si l'Image reste permise.
+**La lumière** (« que ça soit vraiment waouh », sans épaissir le trait) : chaque style a sa matière (une lueur = le même
+trait en large et pâle dessous ; Verre = deux filets ; Holo = un dégradé conique pastel qui tourne avec la lumière), puis
+une lumière commune : le point du bord qu'elle touche (sur le rectangle, ramené sur l'arc s'il tombe dans un coin), un
+halo radial additif dans la carte, un reflet conique de 65° sur le trait et une étincelle à quatre branches. Son angle :
+dans l'aperçu, celui de la souris vu du centre de la carte (`S.light.mouse`), rejoint par le plus court chemin dans
+`loop()` ; ailleurs `autoLight(tt)`, en haut à gauche à tt = 0 (le PNG) et un tour par boucle (vidéo, GIF : la boucle
+reste exacte). `render(out, tt, bg, light)` : seul `paint()` (l'aperçu) passe l'angle de la souris.
+
+**L'étirement** (« garder la souris appuyée sur la carte et l'étirer, mais pas trop ») : un ressort dans `loop()`
+(raideur 0,2, amorti 0,68 : un rebond ou deux au retour). Tenue, la cible est le déplacement passé dans un élastique
+(`rubber`, qui tend vers 7 % de la taille sans l'atteindre) ; la carte (`#tilt`) se décale de la moitié et s'allonge
+d'autant, le bord opposé presque fixe, s'amincit un peu dans l'autre sens, et s'enfonce de 1,5 % tant qu'on la tient.
+Le transform s'ajoute à l'inclinaison. Pas pour le Studio Avatar (le glisser y déplace l'avatar), ni en mouvement réduit.
+
+**L'aperçu bouge** dès qu'une bordure est là (sa lumière vit) ou que le reflet est allumé (`moving()`), même sur une
+photo : la boucle prend alors `STILL_MS`, comme l'export d'une photo. `anim()` (le fond ou l'avatar) décide seul si
+l'Image reste permise.
 
 **La note** (`tradeGrade`, `cards.js`) : S+ (≥ 40 %), S (≥ 20), A (≥ 10), B (≥ 3), C (> −3), D (≥ −10), F, sur la métrique
 mise en avant, dans un hexagone à côté du verdict (`show.grade`).

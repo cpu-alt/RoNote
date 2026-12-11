@@ -445,6 +445,7 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 
 .ed[data-e="tone"] { --ed: linear-gradient(135deg, var(--tone, #3ee6a0), rgba(255, 255, 255, .15) 55%, var(--tone, #3ee6a0)); }
 .ed[data-e="glass"] { --ed: linear-gradient(135deg, rgba(255, 255, 255, .8), rgba(255, 255, 255, .2), rgba(255, 255, 255, .55)); }
 .ed[data-e="gold"] { --ed: linear-gradient(135deg, #f7e3a1, #b08a2e, #fff3c9, #9c7a26); }
+.ed[data-e="holo"] { --ed: conic-gradient(from var(--spin), #ffd1f0, #c7b8ff, #a8e6ff, #c6ffe0, #fff2b0, #ffd1f0); animation: spin 4s linear infinite; }
 .ed[data-e="chroma"] { --ed: conic-gradient(from var(--spin), #ff7a90, #ffd86a, #6ef0b8, #6ab0ff, #c08bff, #ff7a90); animation: spin 3s linear infinite; }
 .ed[data-e="spark"] { --ed: conic-gradient(from var(--spin), #fff 0 14%, color-mix(in srgb, var(--tone, #3ee6a0) 45%, transparent) 14% 100%); animation: spin 2.2s linear infinite; }
 .ed[data-e="none"] { background: none; border: 1.5px dashed rgba(255, 255, 255, .35); }
@@ -504,6 +505,10 @@ select.txt option { background: #151821; color: var(--fg); }
 .month.view { padding: 4px; }
 .month.view .seg { min-width: 250px; border: 0; background: none; }
 #stage.drag .card { cursor: grab; }
+/* L'étirement de la carte (11 déc.) : on l'attrape, on tire, elle revient. */
+.stretchy .card { cursor: grab; touch-action: none; }
+.stretchy.stretching .card { cursor: grabbing; }
+.stretchy.stretching { user-select: none; }
 #stage.drag .card:active { cursor: grabbing; }
 
 /* Studio photo : la photo de profil en rond, la barre d'outils, les looks, les images importées. */

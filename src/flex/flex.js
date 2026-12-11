@@ -38,7 +38,7 @@ import { GALLERY, DEFAULT_BG, loadBackground, compose, assetUrl, paintOf } from 
 import { drawTrade, drawWallet, drawRecap, FONT, rgba } from './cards.js';
 import { GifEncoder, breathe } from './gif.js';
 import { muxMp4 } from './mp4.js';
-import { EDGES, EDGE_W, edgeOf, cardEdge, strokeEdge } from './borders.js';
+import { EDGES, EDGE_W, cardEdge, strokeEdge, autoLight } from './borders.js';
 import { RANGES, WALLET_KEY, walletPrefs, saveWalletPref, walletFlexData } from './wallet.js';
 import { listLib, addLib, removeLib, adoptLegacy, libUrl, libThumb, dropUrl, readPack, readDrop, typeOf, genreOf, LIB_MAX } from './library.js';
 
@@ -54,7 +54,8 @@ const S = {
   anon: false, months: null, at: 0, history: null, images: [],
   busy: false, t0: performance.now(), drawing: 0,
   store: { portfolio: [], state: {} }, wprefs: walletPrefs(),
-  motion: null, noTilt: false, tone: '', logo: null
+  motion: null, noTilt: false, tone: '', logo: null,
+  light: { a: -0.75 * Math.PI, mouse: null }        // la lumière de la bordure : son angle, et celui de la souris
 };
 
 /**
@@ -92,7 +93,7 @@ const DUST = Array.from({ length: 34 }, (_, i) => {
   const r = (n) => { const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };
   return { x: r(1), y: r(2), s: 1.5 + r(3) * 3.5, laps: 1 + Math.floor(r(4) * 2), ph: r(5), a: 0.25 + r(6) * 0.5 };
 });
-function renderTiktok(out, tt, bg) {
+function renderTiktok(out, tt, bg, light) {
   const W = out.width, H = out.height, u = W / 1080, g = out.getContext('2d');
   const wave = Math.sin(tt * TAU), tone = S.tone || '#3d8eff';
 
@@ -157,7 +158,7 @@ function renderTiktok(out, tt, bg) {
   if (S.prefs.shine) shine(g, x, y, cw, ch, tt);
   g.restore();
   // La bordure choisie, au bord de la carte qui flotte (une fois et demie plus épaisse : la carte est plus petite).
-  strokeEdge(g, { x, y, w: cw, h: ch, r }, (EDGE_W[S.prefs.edgeW] || 2) * 1.5 * u, tt, S.prefs.border, tone);
+  strokeEdge(g, { x, y, w: cw, h: ch, r }, (EDGE_W[S.prefs.edgeW] || 2) * 1.5 * u, tt, S.prefs.border, tone, light ?? autoLight(tt));
   g.restore();
 
   // 5. Ton pseudo au-dessus de la carte, si tu le montres (pas de titre : la carte dit déjà ce qu'elle est).
@@ -184,12 +185,13 @@ function renderTiktok(out, tt, bg) {
 }
 
 /** L'image finale à l'instant `tt` : le fond, la carte, puis la retouche du studio photo (filtre, grain). */
-function render(out, tt, bg = S.bg) {
-  if (tiktok()) return renderTiktok(out, tt, bg);
+/** `light` : l'angle de la lumière sur la bordure (l'aperçu suit la souris) ; absent, elle tourne avec la boucle (exports). */
+function render(out, tt, bg = S.bg, light) {
+  if (tiktok()) return renderTiktok(out, tt, bg, light);
   const { fg, glass } = fgAt(tt, out.width);
   compose(out, fg, bg, tt, S.prefs, glass);
   if (S.motion) return S.motion.post?.(out);          // le Studio Avatar a ses propres looks
-  cardEdge(out, S.cardW, tt, S.prefs.border, S.prefs.edgeW, S.tone || '#a9b8d0');
+  cardEdge(out, S.cardW, tt, S.prefs.border, S.prefs.edgeW, S.tone || '#a9b8d0', light);
   if (S.prefs.shine) shine(out.getContext('2d'), 0, 0, out.width, out.height, tt);
 }
 /** Le reflet : une bande de lumière en biais qui traverse la carte au début de chaque boucle (rien à tt = 0 : le PNG reste net). */
@@ -201,7 +203,7 @@ function shine(g, x, y, w, h, tt) {
   g.fillStyle = band; g.fillRect(x, y, w, h);
 }
 /** Quelque chose bouge dans l'aperçu : le fond, l'avatar, ou le cadre et le reflet de la carte. */
-const moving = () => anim() || (!S.motion && (edgeOf(S.prefs.border).moves || S.prefs.shine));
+const moving = () => anim() || (!S.motion && (S.prefs.border !== 'none' || S.prefs.shine));   // la lumière de la bordure bouge toujours
 /** Quelque chose bouge (le fond, ou l'avatar) : vidéo et GIF possibles. */
 const anim = () => !!(S.bg?.animated || S.motion?.animated);
 const periodOf = () => (S.bg?.animated ? S.bg.period : S.motion?.animated ? S.motion.period : 0);
@@ -280,7 +282,7 @@ async function start() {
   if (S.job.kind === 'trade') setupTrade();
   if (S.job.kind === 'wallet') setupWallet();
   setupLook();
-  if (S.job.kind !== 'avatar') setupBorders();
+  if (S.job.kind !== 'avatar') { setupBorders(); setupStretch(); }
   setupExport();
   setupSound();
   renderGallery();
@@ -449,7 +451,7 @@ function paint(force = false, now = performance.now()) {
   if (!S.bg || S.busy === 'gif') return;
   if (!force && !(moving() && !REDUCED_MOTION) && !S.motion?.settling()) return;
   const tt = phase(now);
-  render(card, tt);
+  render(card, tt, S.bg, S.motion ? undefined : S.light.a);
   if (force || now - ambAt > 120) {
     ambAt = now;
     amb.filter = 'blur(3px)';
@@ -463,16 +465,37 @@ let ambAt = 0;
 
 let last = 0;
 const tiltState = { x: 0, y: 0, tx: 0, ty: 0 };
+/**
+ * L'étirement (11 déc., MYd : « garder la souris appuyée sur la carte et l'étirer, mais pas trop ») : un ressort.
+ * Tenue, la carte suit la souris avec une résistance qui grandit (elle ne dépasse jamais ~5 % de sa taille) et
+ * s'allonge vers elle, le bord opposé presque fixe ; lâchée, elle revient en oscillant un peu.
+ */
+const stretch = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, press: 1, held: false };
+const rubber = (d, max) => Math.sign(d) * max * (1 - 1 / (Math.abs(d) / max * 0.8 + 1));
+function stretchTransform() {
+  const r = tilt.offsetWidth || 1, h = tilt.offsetHeight || 1, ax = Math.abs(stretch.x) / r, ay = Math.abs(stretch.y) / h;
+  const kx = (1 + ax * 0.9 - ay * 0.25) * stretch.press, ky = (1 + ay * 0.9 - ax * 0.25) * stretch.press;
+  return `translate(${(stretch.x * 0.5).toFixed(2)}px, ${(stretch.y * 0.5).toFixed(2)}px) scale(${kx.toFixed(4)}, ${ky.toFixed(4)})`;
+}
 function loop(now) {
   requestAnimationFrame(loop);
   if (document.hidden) return;
   // L'inclinaison suit la souris avec un ressort ; le reflet suit aussi.
   if (S.noTilt) { tiltState.tx = 0; tiltState.ty = 0; }
-  if (!REDUCED_MOTION && (Math.abs(tiltState.tx - tiltState.x) > 0.01 || Math.abs(tiltState.ty - tiltState.y) > 0.01)) {
+  // Le ressort de l'étirement : raide et un peu amorti (une ou deux oscillations au retour).
+  stretch.vx = (stretch.vx + (stretch.tx - stretch.x) * 0.2) * 0.68; stretch.x += stretch.vx;
+  stretch.vy = (stretch.vy + (stretch.ty - stretch.y) * 0.2) * 0.68; stretch.y += stretch.vy;
+  stretch.press += ((stretch.held ? 0.985 : 1) - stretch.press) * 0.25;
+  const springing = Math.abs(stretch.x) + Math.abs(stretch.y) + Math.abs(stretch.vx) + Math.abs(stretch.vy) > 0.05 || Math.abs(stretch.press - 1) > 0.0005;
+  if (!REDUCED_MOTION && (springing || stretch.moved || Math.abs(tiltState.tx - tiltState.x) > 0.01 || Math.abs(tiltState.ty - tiltState.y) > 0.01)) {
     tiltState.x += (tiltState.tx - tiltState.x) * 0.12;
     tiltState.y += (tiltState.ty - tiltState.y) * 0.12;
-    tilt.style.transform = `rotateX(${tiltState.x.toFixed(2)}deg) rotateY(${tiltState.y.toFixed(2)}deg)`;
+    tilt.style.transform = `${stretchTransform()} rotateX(${tiltState.x.toFixed(2)}deg) rotateY(${tiltState.y.toFixed(2)}deg)`;
+    stretch.moved = springing;                          // une image de plus après l'arrêt : le transform revient pile au repos
   }
+  // La lumière de la bordure glisse vers la souris (ou, sans elle, tourne avec la boucle), par le plus court chemin.
+  const aim = S.light.mouse ?? autoLight(phase(now)), da = Math.atan2(Math.sin(aim - S.light.a), Math.cos(aim - S.light.a));
+  S.light.a += da * 0.14;
   if (now - last < 33) return;                          // ~30 images/s : un fond vidéo est à 24
   last = now;
   paint(false, now);
@@ -480,12 +503,28 @@ function loop(now) {
 stage.addEventListener('pointermove', (e) => {
   const r = card.getBoundingClientRect();
   const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  S.light.mouse = Math.atan2((y - 0.5) * r.height, (x - 0.5) * r.width);   // la lumière vient du côté de la souris
+  if (stretch.held) { stretch.tx = rubber(e.clientX - stretch.x0, r.width * 0.07); stretch.ty = rubber(e.clientY - stretch.y0, r.height * 0.07); }
   tiltState.ty = clamp((x - 0.5) * 9, -6, 6);
   tiltState.tx = clamp((0.5 - y) * 7, -5, 5);
   tilt.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
   tilt.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
 });
-stage.addEventListener('pointerleave', () => { tiltState.tx = 0; tiltState.ty = 0; });
+stage.addEventListener('pointerleave', () => { tiltState.tx = 0; tiltState.ty = 0; S.light.mouse = null; });
+/** L'étirement : seulement sur les cartes (le Studio Avatar se sert déjà du glisser sur l'aperçu). */
+function setupStretch() {
+  stage.classList.add('stretchy');
+  card.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || REDUCED_MOTION) return;
+    Object.assign(stretch, { held: true, x0: e.clientX, y0: e.clientY, tx: 0, ty: 0 });
+    stage.classList.add('stretching');
+    card.setPointerCapture(e.pointerId);
+  });
+  const release = () => { if (!stretch.held) return; stretch.held = false; stretch.tx = 0; stretch.ty = 0; stage.classList.remove('stretching'); };
+  card.addEventListener('pointerup', release);
+  card.addEventListener('pointercancel', release);
+  card.addEventListener('lostpointercapture', release);
+}
 
 function swapFlash() {
   tilt.classList.remove('swap');
