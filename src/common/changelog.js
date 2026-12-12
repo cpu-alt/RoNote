@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Accueil : la meilleure offre en attente en vraie carte sous le portefeuille, et une section Outils (Mass send, Journal, Profils, Deals, Trade ads…) sans rien à déplier.",
+        "Home: the best pending offer as a real card under your portfolio, and a Tools section (Mass send, Journal, Profiles, Deals, Trade ads…) with nothing to unfold."),
       item("Notifications : un projected reçu ne compte plus à son RAP gonflé (« Piège projected ») ; un petit gain sonne neutre ; filtre Gain minimum ; une alerte quand un de tes items est vendu ; les deals Rolimon's sous tes critères en notification.",
         "Notifications: a projected received no longer counts at its inflated RAP (“Projected trap”); a small win sounds neutral; a Minimum gain filter; an alert when one of your items sells; Rolimon's deals matching your criteria as notifications."),
       item("Plus de rafale de notifications au rallumage du navigateur : un seul récap « Pendant ton absence », avec le meilleur trade reçu à part.",

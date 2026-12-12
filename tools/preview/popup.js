@@ -692,8 +692,6 @@ const shot = new URLSearchParams(location.search);
 
 const base = new URL('../../src/popup/', location.href).href;
 let html = await fetch('../../src/popup/popup.html').then(r => r.text());
-// ?proto : le prototype « carte lisible » (voir PROTO dans src/popup/popup.js).
-if (new URLSearchParams(location.search).has('proto')) html = html.replace('<html', '<html data-proto="1"');
 html = html
   .replace('<head>', `<head><base href="${base}">
     <script>globalThis.chrome = parent.__ronoteMock;<\/script>`);

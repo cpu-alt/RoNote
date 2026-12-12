@@ -8,7 +8,6 @@ import {
 import { DEMAND_LABEL, TREND_LABEL } from '../common/roli.js';
 import { t, p as plural, locale } from '../common/i18n.js';
 import { ic, fillIcons } from '../common/icons.js';
-import { tradeScore } from '../common/notif-score.js';
 import { partnerTimeline, partnerStats, accountAge, YOUNG_ACCOUNT_DAYS } from '../common/player.js';
 import { withDefaults, withPulse, keepWithToday, SEND_LIMIT, sentWindow } from '../common/state.js';
 import { $, send, ask, applyLang as applyPageLang, onStoredChange, factHtml, REDUCED_MOTION } from '../common/ui.js';
@@ -279,6 +278,29 @@ const menuTile = (act, icon, label) =>
 const menuWide = (act, icon, title, sub, cls = '') =>
   `<button class="mm-row mm-wide ${cls}" role="menuitem" data-mm="${act}">${ic(icon)}<span><b>${title}</b><small>${escapeHtml(sub)}</small></span>${ic('chevron', 'mm-go')}</button>`;
 
+/** Les outils de RoNote : dans le menu du compte ET sur l'accueil (toolsHtml), mêmes entrées, mêmes gestes. */
+const toolsRows = () => `${MASS_SEND ? menuWide('mass', 'workflow', 'Mass send', t('Un trade, plusieurs joueurs'))
+      // Paquet publié sans Mass send (flags.js) : l'entrée reste visible, barrée, sans action possible (MYd, 7 déc.).
+      : `<div class="mm-row mm-wide mm-off" aria-disabled="true">${ic('workflow')}<span><b>Mass send</b><small>${escapeHtml(t('Bientôt'))}</small></span></div>`}
+    <div class="mm-grid">
+      ${menuTile('history', 'journal', t('Journal'))}
+      ${menuTile('profiles', 'radar', t('Profils'))}
+      ${menuTile('deals', 'flame', t('Deals'))}
+      ${menuTile('vchanges', 'chart', t('Value changes'))}
+      ${menuTile('tradeads', 'send', t('Trade ads'))}
+      ${menuTile('coin', 'coin', t('Pile ou face'))}
+    </div>
+    ${menuWide('premium', 'star', 'RoNote Premium', t('Best price, vrai prix, trades des joueurs'), 'mm-prem')}`;
+
+/**
+ * 13 déc. : beaucoup d'utilisateurs ne trouvaient pas ces outils, rangés derrière le nom du compte (rien ne dit
+ * qu'il se déplie). Ils sont maintenant posés sur l'accueil, sans rien à déplier ; le menu reste un raccourci.
+ */
+const toolsHtml = () => `<section class="panel h-panel h-tools">
+    <div class="panel-h"><span>${t('Outils')}</span></div>
+    ${toolsRows()}
+  </section>`;
+
 function fillMeMenu() {
   const menu = $('#me-menu');
   if (!menu) return;
@@ -315,18 +337,7 @@ function fillMeMenu() {
     ${menuRow('add', others.length ? 'swap' : 'plus', t(others.length ? 'Changer ou ajouter un compte' : 'Ajouter un compte'))}
     <div class="mm-hint"${hint ? '' : ' hidden'}>${escapeHtml(hint)}</div>
     <div class="mm-sec">${t('Outils')}</div>
-    ${MASS_SEND ? menuWide('mass', 'workflow', 'Mass send', t('Un trade, plusieurs joueurs'))
-      // Paquet publié sans Mass send (flags.js) : l'entrée reste visible, barrée, sans action possible (MYd, 7 déc.).
-      : `<div class="mm-row mm-wide mm-off" aria-disabled="true">${ic('workflow')}<span><b>Mass send</b><small>${escapeHtml(t('Bientôt'))}</small></span></div>`}
-    <div class="mm-grid">
-      ${menuTile('history', 'journal', t('Journal'))}
-      ${menuTile('profiles', 'radar', t('Profils'))}
-      ${menuTile('deals', 'flame', t('Deals'))}
-      ${menuTile('vchanges', 'chart', t('Value changes'))}
-      ${menuTile('tradeads', 'send', t('Trade ads'))}
-      ${menuTile('coin', 'coin', t('Pile ou face'))}
-    </div>
-    ${menuWide('premium', 'star', 'RoNote Premium', t('Best price, vrai prix, trades des joueurs'), 'mm-prem')}
+    ${toolsRows()}
     <div class="mm-sep"></div>
     ${menuRow('anon', anon ? 'eye-off' : 'eye', t(anon ? 'Quitter le mode anonyme' : 'Mode anonyme'), '<kbd>H</kbd>')}
     ${menuRow('pause', data.settings?.enabled ? 'pause' : 'play', t(data.settings?.enabled ? 'Mettre en pause' : 'Reprendre la surveillance'))}
@@ -394,6 +405,11 @@ async function onMeMenu(e) {
     return;
   }
   closeMeMenu();
+  menuAct(act);
+}
+
+/** Ce que fait une entrée du menu ou de l'accueil. */
+async function menuAct(act) {
   if (act === 'pause') {
     const res = await send({ type: 'ronote:settings', patch: { enabled: !data.settings.enabled } });
     data.settings = res.settings;
@@ -469,10 +485,6 @@ function itemTags(i) {
 
 /* ============================ une carte : pièces ========================= */
 
-/* PROTOTYPE « carte lisible » (13 déc.) : la carte de la liste reprend le langage du zoom (verdict en mots, côtés
-   nommés, objets nommés). Actif seulement dans l'aperçu (tools/preview/popup.html?proto), jamais dans l'extension. */
-const PROTO = document.documentElement.dataset.proto === '1';
-
 /** Le chiffre qui compte, selon la base choisie dans les réglages. */
 const mainOf = (side, a) => (a.basis === 'rap' ? side.rap : a.basis === 'prudent' ? side.prudent : side.value);
 /** Le verdict en icône : flamme pour un excellent trade, tête de mort pour un très mauvais, point de couleur sinon. */
@@ -545,17 +557,6 @@ function sideHtml(title, side, a, incoming, { compact = false } = {}) {
     sub.push(`<span class="tc-unk" title="${escapeHtml((side.unknownItems || []).join(', '))}">${t('+{n} sans cote', { n: side.unknownCount })}</span>`);
   }
   const amt = blind ? '<span class="tc-blind">N/A</span>' : fmtFull(mainOf(side, a));
-  if (compact && PROTO) {
-    // Le côté dit son nom, ses objets disent le leur ; un seul chiffre, le total.
-    const names = side.items.map(i => i.name).filter(Boolean);
-    if (side.robux > 0) names.push(`R$ ${fmtNum(incoming && side.robuxNet !== side.robux ? side.robuxNet : side.robux)}`);
-    return `<div class="tc-side ${incoming ? 'get' : 'give'}">
-      <div class="tc-side-h">${title}</div>
-      ${tilesHtml(side)}
-      <div class="tc-names">${escapeHtml(names.join(', ')) || '&nbsp;'}</div>
-      <div class="tc-amt">${amt}</div>
-    </div>`;
-  }
   if (compact) {
     // Carte (18 nov., « moins d'infos, plus net ») : vignettes, puis le total et UNE info en petit.
     return `<div class="tc-side ${incoming ? 'get' : 'give'}" title="${escapeHtml(title)}">
@@ -684,11 +685,6 @@ function cardHtml(c, { outbound = false, enter = false } = {}) {
       ? escapeHtml(t('sans cote'))
       : `<b>${fmtSigned(a.deltaMain)}</b><span class="tc-pill-p">${fmtPct(a.pctMain)}</span>`}</span>`
     : '';
-  // Le verdict en mots, jugé comme la notification (projected reçu ramené à sa place, petit gain) : même trade, même avis.
-  const score = PROTO && a && !a.incomplete ? tradeScore(a, data.settings) : null;
-  const verdictV2 = score
-    ? `<span class="tc-pill ${score.verdict.tone}">${verdictIcon(score.verdict)} ${escapeHtml(t(score.verdict.label))} <b>${fmtSigned(score.delta)}</b></span>`
-    : verdict;
   // Pas de numéro de trade ici : ses 16 chiffres mangeaient le statut. Il
   // reste dans le zoom.
   const meta = [
@@ -703,7 +699,7 @@ function cardHtml(c, { outbound = false, enter = false } = {}) {
   const head = `<div class="tc-head">
       ${avatarBtn(c, tracked ? 'tracked' : tone)}
       <div class="who"><div class="n">${partnerName(c)}${partnerHandle(c)}</div><div class="t">${meta}</div></div>
-      ${PROTO ? verdictV2 : verdict}${ok}${ctr}${nix}${pin}
+      ${verdict}${ok}${ctr}${nix}${pin}
     </div>`;
   const cls = `tc${enter ? ' tc-enter' : ''}`;
 
@@ -730,7 +726,7 @@ function cardHtml(c, { outbound = false, enter = false } = {}) {
         <div class="tc-mid ${tone}">${ic('swap')}</div>
         ${sideHtml(t(outbound ? 'Vous demandez' : 'Vous recevez'), a.get, a, true, { compact: true })}
       </div>
-      ${PROTO ? flagsHtml(a, { max: 2 }) : flagsHtml(a, { max: 3, other: true })}
+      ${flagsHtml(a, { max: 3, other: true })}
     </div>
   </article>`;
 }
@@ -1954,10 +1950,12 @@ function renderHome(entering) {
       </button>` : ''
   ];
   const todo = todoRows.filter(Boolean).join('');
-  const todoHtml = PROTO && best
+  // 13 déc. : ce qui attend une réponse passe juste sous le portefeuille, la meilleure offre en vraie carte
+  // (on l'accepte, la contre ou la refuse d'ici). Avant : une ligne « 3 trades en attente », en 5e position.
+  const todoHtml = best
     ? `<section class="panel h-panel h-best">
         <div class="panel-h"><span>${t('À traiter')}</span>
-          <button class="h-link" data-go="inbound">${plural(st.inboundCount, '{n} trade en attente', '{n} trades en attente')} ${ic('chevron')}</button></div>
+          <button class="h-link" data-go="inbound">${plural(st.inboundCount || inbound.length, '{n} trade en attente', '{n} trades en attente')} ${ic('chevron')}</button></div>
         ${cardHtml(best)}
         ${todoRows.slice(1).filter(Boolean).join('')}
       </section>`
@@ -2002,8 +2000,7 @@ function renderHome(entering) {
     : '';
 
   const typed = document.getElementById('h-uq')?.value || '';   // un redessin ne vide pas la saisie
-  listEl.innerHTML = PROTO ? hero + join + todoHtml + quota + recentHtml + usersHtml + tiles + news
-    : hero + join + news + quota + tiles + todoHtml + usersHtml + recentHtml;
+  listEl.innerHTML = hero + join + todoHtml + toolsHtml() + quota + recentHtml + usersHtml + tiles + news;
   if (typed) document.getElementById('h-uq').value = typed;
   fillUserThumbs();
   fillUserPresence();
@@ -3014,7 +3011,7 @@ function renderList() {
   const top = listEl.scrollTop;
   const rows = snap.filter(item => matchesFilter(tab, item)).map(item => rowHtml(tab, item, { entering }));
 
-  listEl.innerHTML = (PROTO && tab !== 'completed' ? '' : summaryHtml(tab, snap)) + chipsHtml(tab, snap)
+  listEl.innerHTML = summaryHtml(tab, snap) + chipsHtml(tab, snap)
     + (rows.length ? rows.join('') : `<div class="ls-none">${t('Aucun trade dans cette catégorie.')}</div>`)
     + moreHtml(tab)
     + (tab === 'outbound' ? ghostHtml(ghostTracked()) : '');
@@ -3346,6 +3343,7 @@ const LIST_ACTIONS = [
   ['button[data-more]', (el) => loadMore(el.dataset.more)],
   ['[data-settings]', (el) => B.tabs.create({ url: B.runtime.getURL(`options/options.html#${el.dataset.settings}`) })],
   ['[data-go]', (el) => selectTab(el.dataset.go)],
+  ['.h-tools [data-mm]', (el) => menuAct(el.dataset.mm)],
   ['[data-zoomid]', (el) => openZoom(Number(el.dataset.zoomid))],
   ['[data-join]', (el) => joinNeuronal(el.dataset.join === 'yes')],
   ['[data-news]', () => {
