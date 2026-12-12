@@ -2873,3 +2873,13 @@ span.ta-slot { cursor: default; }
 .qc .qc-code { font: 700 26px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .08em; color: var(--fg); }
 .qc .qc-live small { flex: 1; font-size: 11px; color: var(--dim); }
 .qc .qc-live .tsv-ok { height: 34px; display: inline-flex; align-items: center; gap: 6px; }
+
+/* ================= prototype « carte lisible » (aperçu ?proto seulement) ================= */
+[data-proto] .tc-swap { grid-template-columns: 1fr 18px 1fr; margin-top: 10px; }
+[data-proto] .tc-swap .tc-side-h { margin-bottom: 5px; }
+[data-proto] .tc-swap .tc-tile { width: 38px; height: 38px; border-radius: 11px; }
+[data-proto] .tc-swap .tc-tiles { gap: 4px; min-height: 38px; }
+[data-proto] .tc-names { margin-top: 5px; font-size: 10.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-proto] .tc-swap .tc-amt { margin-top: 1px; font-size: 14px; }
+[data-proto] .tc-mid { margin-top: 0; }
+[data-proto] .h-best .tc { margin: 2px 0 4px; background: var(--surface-2); }

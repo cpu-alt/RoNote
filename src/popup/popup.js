@@ -8,6 +8,7 @@ import {
 import { DEMAND_LABEL, TREND_LABEL } from '../common/roli.js';
 import { t, p as plural, locale } from '../common/i18n.js';
 import { ic, fillIcons } from '../common/icons.js';
+import { tradeScore } from '../common/notif-score.js';
 import { partnerTimeline, partnerStats, accountAge, YOUNG_ACCOUNT_DAYS } from '../common/player.js';
 import { withDefaults, withPulse, keepWithToday, SEND_LIMIT, sentWindow } from '../common/state.js';
 import { $, send, ask, applyLang as applyPageLang, onStoredChange, factHtml, REDUCED_MOTION } from '../common/ui.js';
@@ -468,6 +469,10 @@ function itemTags(i) {
 
 /* ============================ une carte : pièces ========================= */
 
+/* PROTOTYPE « carte lisible » (13 déc.) : la carte de la liste reprend le langage du zoom (verdict en mots, côtés
+   nommés, objets nommés). Actif seulement dans l'aperçu (tools/preview/popup.html?proto), jamais dans l'extension. */
+const PROTO = document.documentElement.dataset.proto === '1';
+
 /** Le chiffre qui compte, selon la base choisie dans les réglages. */
 const mainOf = (side, a) => (a.basis === 'rap' ? side.rap : a.basis === 'prudent' ? side.prudent : side.value);
 /** Le verdict en icône : flamme pour un excellent trade, tête de mort pour un très mauvais, point de couleur sinon. */
@@ -540,6 +545,17 @@ function sideHtml(title, side, a, incoming, { compact = false } = {}) {
     sub.push(`<span class="tc-unk" title="${escapeHtml((side.unknownItems || []).join(', '))}">${t('+{n} sans cote', { n: side.unknownCount })}</span>`);
   }
   const amt = blind ? '<span class="tc-blind">N/A</span>' : fmtFull(mainOf(side, a));
+  if (compact && PROTO) {
+    // Le côté dit son nom, ses objets disent le leur ; un seul chiffre, le total.
+    const names = side.items.map(i => i.name).filter(Boolean);
+    if (side.robux > 0) names.push(`R$ ${fmtNum(incoming && side.robuxNet !== side.robux ? side.robuxNet : side.robux)}`);
+    return `<div class="tc-side ${incoming ? 'get' : 'give'}">
+      <div class="tc-side-h">${title}</div>
+      ${tilesHtml(side)}
+      <div class="tc-names">${escapeHtml(names.join(', ')) || '&nbsp;'}</div>
+      <div class="tc-amt">${amt}</div>
+    </div>`;
+  }
   if (compact) {
     // Carte (18 nov., « moins d'infos, plus net ») : vignettes, puis le total et UNE info en petit.
     return `<div class="tc-side ${incoming ? 'get' : 'give'}" title="${escapeHtml(title)}">
@@ -668,6 +684,11 @@ function cardHtml(c, { outbound = false, enter = false } = {}) {
       ? escapeHtml(t('sans cote'))
       : `<b>${fmtSigned(a.deltaMain)}</b><span class="tc-pill-p">${fmtPct(a.pctMain)}</span>`}</span>`
     : '';
+  // Le verdict en mots, jugé comme la notification (projected reçu ramené à sa place, petit gain) : même trade, même avis.
+  const score = PROTO && a && !a.incomplete ? tradeScore(a, data.settings) : null;
+  const verdictV2 = score
+    ? `<span class="tc-pill ${score.verdict.tone}">${verdictIcon(score.verdict)} ${escapeHtml(t(score.verdict.label))} <b>${fmtSigned(score.delta)}</b></span>`
+    : verdict;
   // Pas de numéro de trade ici : ses 16 chiffres mangeaient le statut. Il
   // reste dans le zoom.
   const meta = [
@@ -682,7 +703,7 @@ function cardHtml(c, { outbound = false, enter = false } = {}) {
   const head = `<div class="tc-head">
       ${avatarBtn(c, tracked ? 'tracked' : tone)}
       <div class="who"><div class="n">${partnerName(c)}${partnerHandle(c)}</div><div class="t">${meta}</div></div>
-      ${verdict}${ok}${ctr}${nix}${pin}
+      ${PROTO ? verdictV2 : verdict}${ok}${ctr}${nix}${pin}
     </div>`;
   const cls = `tc${enter ? ' tc-enter' : ''}`;
 
@@ -709,7 +730,7 @@ function cardHtml(c, { outbound = false, enter = false } = {}) {
         <div class="tc-mid ${tone}">${ic('swap')}</div>
         ${sideHtml(t(outbound ? 'Vous demandez' : 'Vous recevez'), a.get, a, true, { compact: true })}
       </div>
-      ${flagsHtml(a, { max: 3, other: true })}
+      ${PROTO ? flagsHtml(a, { max: 2 }) : flagsHtml(a, { max: 3, other: true })}
     </div>
   </article>`;
 }
@@ -1911,7 +1932,7 @@ function renderHome(entering) {
     .sort((a, b) => a.exp - b.exp)[0];
   const tracked = Object.keys(st.tracked || {}).length;
   const go = `<i class="h-go">${ic('chevron')}</i>`;
-  const todo = [
+  const todoRows = [
     st.inboundCount ? `<button class="h-todo" data-go="inbound">
         <span class="jr-ic" data-tone="accent">${ic('inbox')}</span>
         <span class="jr-m"><span class="jr-t">${plural(st.inboundCount, '{n} trade en attente', '{n} trades en attente')}</span>
@@ -1931,8 +1952,16 @@ function renderHome(entering) {
           <span class="jr-s">${t('en attente de réponse')}</span></span>
         ${go}
       </button>` : ''
-  ].filter(Boolean).join('');
-  const todoHtml = `<section class="panel h-panel">
+  ];
+  const todo = todoRows.filter(Boolean).join('');
+  const todoHtml = PROTO && best
+    ? `<section class="panel h-panel h-best">
+        <div class="panel-h"><span>${t('À traiter')}</span>
+          <button class="h-link" data-go="inbound">${plural(st.inboundCount, '{n} trade en attente', '{n} trades en attente')} ${ic('chevron')}</button></div>
+        ${cardHtml(best)}
+        ${todoRows.slice(1).filter(Boolean).join('')}
+      </section>`
+    : `<section class="panel h-panel">
     <div class="panel-h"><span>${t('À traiter')}</span></div>
     ${todo || `<div class="h-none">${ic('check-circle')} ${t("Rien à traiter pour l'instant.")}</div>`}
   </section>`;
@@ -1973,7 +2002,8 @@ function renderHome(entering) {
     : '';
 
   const typed = document.getElementById('h-uq')?.value || '';   // un redessin ne vide pas la saisie
-  listEl.innerHTML = hero + join + news + quota + tiles + todoHtml + usersHtml + recentHtml;
+  listEl.innerHTML = PROTO ? hero + join + todoHtml + quota + recentHtml + usersHtml + tiles + news
+    : hero + join + news + quota + tiles + todoHtml + usersHtml + recentHtml;
   if (typed) document.getElementById('h-uq').value = typed;
   fillUserThumbs();
   fillUserPresence();
@@ -2984,7 +3014,7 @@ function renderList() {
   const top = listEl.scrollTop;
   const rows = snap.filter(item => matchesFilter(tab, item)).map(item => rowHtml(tab, item, { entering }));
 
-  listEl.innerHTML = summaryHtml(tab, snap) + chipsHtml(tab, snap)
+  listEl.innerHTML = (PROTO && tab !== 'completed' ? '' : summaryHtml(tab, snap)) + chipsHtml(tab, snap)
     + (rows.length ? rows.join('') : `<div class="ls-none">${t('Aucun trade dans cette catégorie.')}</div>`)
     + moreHtml(tab)
     + (tab === 'outbound' ? ghostHtml(ghostTracked()) : '');
