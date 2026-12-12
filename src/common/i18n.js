@@ -2933,7 +2933,6 @@ const EN = {
   /* --- notifications refaites (12 déc.) --- */
   "Piège projected": "Projected trap",
   "Petit gain": "Small win",
-  "Projected reçu compté à {n} % : {names} (brut {pct})": "Projected received counted at {n}%: {names} (raw {pct})",
   "Vendu : {name}": "Sold: {name}",
   "{n} R$ pour toi · acheté par {who}": "{n} R$ for you · bought by {who}",
   "{n} R$ pour toi": "{n} R$ for you",

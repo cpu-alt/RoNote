@@ -2272,7 +2272,9 @@ Trois audits (scripts de roblox.com, service worker, pages). Retenu, parce que m
 ## Les notifications refaites (`common/notif-score.js`, `sales.js`, `deal-alerts.js`, 12 déc.)
 
 **Le jugement d'une notification n'est pas l'analyse.** `tradeScore` refait le gain pour la notification seule
-(titre, libellé, son, filtres) ; le popup et la page Roblox gardent l'analyse telle quelle. Deux corrections :
+(verdict, chiffres de la ligne du bas, son, filtres) ; le popup et la page Roblox gardent l'analyse telle quelle.
+La présentation, elle, est celle d'avant (titre « type, joueur ») : le gain en titre et la ligne « Projected reçu
+compté à… », essayés le 12 déc., ont été retirés le 13 (« les anciennes étaient plus clean et sobres »). Deux corrections :
 - un projected **reçu** compte pour `projectedKeep` % (50 par défaut) de son chiffre, mais seulement s'il est
   compté à son RAP : sans value Rolimon's (`noValue`, la value d'un objet non coté EST son RAP), ou en base RAP.
   Avec une value, Rolimon's a déjà tenu compte du pump. Annoncé gagnant (≥ 3 %) mais plus après : « Piège

@@ -2757,7 +2757,6 @@ export const DE = {
   /* --- notifications refaites (12 déc.) --- */
   "Piège projected": "Projected-Falle",
   "Petit gain": "Kleiner Gewinn",
-  "Projected reçu compté à {n} % : {names} (brut {pct})": "Erhaltenes Projected zu {n} % gezählt: {names} (brutto {pct})",
   "Vendu : {name}": "Verkauft: {name}",
   "{n} R$ pour toi · acheté par {who}": "{n} R$ für dich · gekauft von {who}",
   "{n} R$ pour toi": "{n} R$ für dich",

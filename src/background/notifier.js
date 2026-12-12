@@ -270,9 +270,6 @@ export const KIND_META = {
   trade_error:        { icon: '⚠️', title: 'Trade rejeté (erreur Roblox)', prio: 2 }
 };
 
-/** Ce qui se juge au gain : le titre porte l'écart (+4,2k, +32 %) au lieu du type, rappelé dessous. */
-const WITH_GAIN = new Set(['inbound', 'counter', 'completed', 'outbound_accepted']);
-
 function itemsLine(side, max = 3) {
   const names = side.items.map(i => i.unknown ? `${i.name} ❔` : i.name);
   const shown = names.slice(0, max).join(', ');
@@ -295,14 +292,8 @@ export async function notifyTrade(card, settings) {
   const partner = card.partner?.displayName || card.partner?.name || t('Joueur inconnu');
   const id = `ronote:${card.kind}:${card.tradeId}`;
   const done = card.kind === 'outbound_accepted' || card.kind === 'completed';
-  // Le gain en titre, là où l'œil tombe : pour ce qui arrive ou se conclut, pas pour un refus.
-  const gainTitle = s && !a.incomplete && WITH_GAIN.has(card.kind);
 
   const lines = [];
-  if (s?.cut > 0) {
-    lines.push('⚠️ ' + t('Projected reçu compté à {n} % : {names} (brut {pct})',
-      { n: settings.projectedKeep ?? 50, names: s.traps.slice(0, 2).join(', '), pct: fmtPct(a.pctMain) }));
-  }
   if (a && settings.showItems) {
     const received = t(done ? 'Tu as reçu' : 'Il donne');
     const given = t(done ? 'Tu as donné' : 'Vous donnez');
@@ -330,14 +321,15 @@ export async function notifyTrade(card, settings) {
       t('Value {a} vs RAP {b}', { a: fmtPct(a.pctValue), b: fmtPct(a.pctRap) });
   } else if (a) {
     const flags = [
-      a.projectedIncoming && !s.cut ? '⚠️ ' + t('projected') : null,
+      a.projectedIncoming ? '⚠️ ' + t('projected') : null,
       a.speculativeIncoming ? '📈 ' + t('cote spéculative : très au-dessus des ventes réelles') : null,
       a.movedItems?.length ? '🔁 ' + t('cote révisée') : null,
       a.valueStale ? '⏳ ' + t('Cotes non actualisées') : null
     ].filter(Boolean);
     const rapAside = a.hasValues && a.basis === 'value' ? ` · RAP ${fmtPct(a.pctRap)}` : '';
-    contextMessage = (gainTitle ? `${t(meta.title)} · ` : '')
-      + `${v.icon} ${t(v.label)} · ${t(BASIS_SHORT[a.basis] || 'Value')} ${fmtNum(s.get)} vs ${fmtNum(s.give)} (${fmtPct(s.pct)})${rapAside}`
+    // Présentation d'avant la refonte (13 déc., « plus clean et sobres ») ; seuls le verdict et les chiffres sont
+    // ceux du trade jugé (projected reçu ramené à sa place, petit gain) : c'est ce qui évite les fausses joies.
+    contextMessage = `${v.icon} ${t(v.label)} · ${t(BASIS_SHORT[a.basis] || 'Value')} ${fmtNum(s.get)} vs ${fmtNum(s.give)} (${fmtPct(s.pct)})${rapAside}`
       + (flags.length ? ' · ' + flags.join(' · ') : '');
   } else {
     contextMessage = card.statusLabel ? t(card.statusLabel) : undefined;
@@ -351,9 +343,7 @@ export async function notifyTrade(card, settings) {
   const icon = IS_FIREFOX ? null : await iconData(card.headshot);
 
   await create(id, {
-    title: gainTitle
-      ? `${meta.icon} ${partner} · ${v.icon} ${fmtSigned(s.delta)} (${fmtPct(s.pct)})`
-      : `${meta.icon} ${t(meta.title)}, ${partner}`,
+    title: `${meta.icon} ${t(meta.title)}, ${partner}`,
     message: lines.join('\n'),
     contextMessage,
     iconUrl: icon || FALLBACK_ICON,

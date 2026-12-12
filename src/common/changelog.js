@@ -24,8 +24,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
-      item("Notifications refaites : le gain dans le titre ; un projected reçu ne compte plus à son RAP gonflé (« Piège projected ») ; un petit gain sonne neutre ; filtre Gain minimum ; une alerte quand un de tes items est vendu ; les deals Rolimon's sous tes critères en notification.",
-        "Notifications redone: the gain in the title; a projected received no longer counts at its inflated RAP (“Projected trap”); a small win sounds neutral; a Minimum gain filter; an alert when one of your items sells; Rolimon's deals matching your criteria as notifications."),
+      item("Notifications : un projected reçu ne compte plus à son RAP gonflé (« Piège projected ») ; un petit gain sonne neutre ; filtre Gain minimum ; une alerte quand un de tes items est vendu ; les deals Rolimon's sous tes critères en notification.",
+        "Notifications: a projected received no longer counts at its inflated RAP (“Projected trap”); a small win sounds neutral; a Minimum gain filter; an alert when one of your items sells; Rolimon's deals matching your criteria as notifications."),
       item("Plus de rafale de notifications au rallumage du navigateur : un seul récap « Pendant ton absence », avec le meilleur trade reçu à part.",
         "No more burst of notifications when the browser starts again: a single “While you were away” recap, with the best trade received on its own."),
       item("Plus léger : un passage sans nouveauté n'écrit presque plus rien, un nouveau trade n'écrit que sa fiche ; avec la synchro, une vente ou un deal déjà montré sur l'autre PC ne sonne plus deux fois.",
