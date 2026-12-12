@@ -438,5 +438,50 @@ console.log('\nÉcriture relayée par un onglet roblox.com : l’en-tête signé
   route = null;
 }
 
+console.log('\nPortefeuille : installation fraîche, compte que Rolimon\'s n\'a jamais scanné');
+{
+  (await import(new URL('../src/common/api.js', import.meta.url).href)).clearRateHolds();
+  const { readFileSync } = await import('node:fs');
+  const fx = (f) => JSON.parse(readFileSync(new URL('./fixtures/' + f, import.meta.url), 'utf8'));
+  store.clear();
+  // Rien n'a encore tourné : pas de `state`, donc pas d'identité. `enabled: false` : seul le popup demande le calcul.
+  store.set('settings', { enabled: false, useRolimons: true, trackPortfolio: true, desktopNotifications: false, sound: false });
+  calls = [];
+  let scanned = false;
+  const inst = (n, id) => ({ collectibleItemInstanceId: `000000${n}0-0000-4000-8000-000000000000`, itemTarget: { itemType: 'Asset', targetId: String(id) }, itemName: 'x' });
+  route = async (url, json) => {
+    if (url.includes('/items/v3/itemdetails')) return json(fx('rolimons-v3-itemdetails.json'));
+    if (url.includes('/items/v1/itemdetails')) return json(fx('rolimons-itemdetails.json'));
+    // Les réponses de l'API de Rolimon's relevées le 12 déc. : compte jamais scanné (la lecture lance le scan), puis scanné.
+    if (url.includes('/playerinfo/1')) return json(scanned
+      ? { success: true, name: 'me', value: 9000, rap: 8000, rank: 1234, privacy_enabled: false, terminated: false, last_scan: 1797066701 }
+      : { success: true, name: 'me', value: null, rap: null, rank: null, privacy_enabled: false, terminated: false, stats_updated: null, last_scan: null });
+    if (url.includes('/playerassets/1')) return json({ success: true, playerTerminated: false, playerPrivacyEnabled: false, playerId: 1,
+      chartNominalScanTime: 1797033600, playerAssets: scanned ? { 1028606: [1, 2], 1028720: [3] } : {} });
+    if (url.includes('/v2/users/1/tradableItems')) return json({ items: [
+      { itemTarget: { itemType: 'Asset', targetId: '1028606' }, instances: [inst(1, 1028606), inst(2, 1028606)] },
+      { itemTarget: { itemType: 'Asset', targetId: '1028720' }, instances: [inst(3, 1028720)] }], nextPageCursor: null });
+    if (url.includes('rolimons.com/player/')) return new Response('', { status: 404 });
+    return null;
+  };
+  await import(SW + '?run=fresh');
+  const send = (msg) => new Promise(res => listeners.message.at(-1)(msg, {}, res));
+  const r1 = await send({ type: 'ronote:portfolio' });
+  const total = (r1?.report?.items || []).reduce((s, i) => s + i.total, 0);
+  check('le calcul répond sans attendre le premier passage (identité lue sur place)', !r1?.error && Number(r1?.report?.userId) === 1);
+  check('jamais scanné : le portefeuille vient de l\'inventaire Roblox, estimé', r1?.report?.own === true && r1.report.estimated === true);
+  check('les objets sont listés avec leurs quantités', r1?.report?.items?.length === 2 && r1.report.countedItems === 3);
+  check('le solde affiché est leur total, pas 0', total > 0 && r1?.state?.portfolioLast?.v === total);
+  check('Rolimon\'s sera redemandé dans 5 min, pas 30', Date.now() - (r1?.state?.portfolioAt || 0) > 20 * 60e3);
+  const own = () => calls.filter(c => c.includes('/v2/users/1/tradableItems')).length;
+  const before = own();
+  scanned = true;
+  const r2 = await send({ type: 'ronote:portfolio' });
+  check('une fois scanné : le chiffre officiel de Rolimon\'s prend le relais', !r2?.report?.own && !r2.report.estimated
+    && r2.state.portfolioLast.v === 9000 && r2.state.portfolioRank === 1234);
+  check('et l\'inventaire Roblox n\'est plus relu', own() === before);
+  route = null;
+}
+
 console.log(`\n${passed} réussis, ${failed} échoués.`);
 process.exit(failed ? 1 : 0);
