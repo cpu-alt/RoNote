@@ -9,6 +9,7 @@ On répond à l'utilisateur en **français** ; l'extension est en français **et
 
 - Vérifier : `python tools/check.py` (ou `npm run check:node`)
 - Tests : `npm test` (les tests utilisent de **vraies réponses d'API** dans `tools/fixtures/`)
+- Auto-tests navigateur : `npm run selftest` (lance `tools/selftest.html` dans Chrome sans fenêtre, code de sortie 0 si tout passe)
 - Construire : `python tools/build.py` → `dist/chrome/`, `dist/firefox/` et les `.zip`
 - Toile Mass send (React Flow, seul morceau avec une étape de build) : sources dans `mass-canvas/`,
   `npm install && npm run build:canvas` → `src/mass/flow/` (committé ; la CI vérifie qu'il suit les sources)

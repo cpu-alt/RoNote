@@ -46,20 +46,38 @@ const unseen = (r) => (r.rolimons ? r.private || !r.rolimons.scannedAt || !r.val
 /**
  * Le rapport d'après l'inventaire Roblox du compte connecté (`getTradableItems`, la liste de l'éditeur de
  * trade : visages sous leur bundle, UGC et doublons compris), chiffré au catalogue comme `fromInventory`.
- * `null` si rien n'y est coté (inventaire vide, illisible, ou catalogue absent) : le rapport de Rolimon's reste.
+ * Un objet que le catalogue ne cote pas (limited UGC, catalogue injoignable) est compté au RAP que Roblox
+ * donne dans l'inventaire, comme un objet sans value.
+ * `null` si l'inventaire est illisible, ou s'il n'y a rien à chiffrer alors que Rolimon's a un profil (son
+ * rapport reste). Sans profil et sans rien à chiffrer : un relevé à 0, pour que le popup affiche « Aucun
+ * limited coté » au lieu de redemander le calcul à chaque ouverture.
  *
  * @param was  le rapport de Rolimon's, dont on garde ce qu'il sait (privé, rang, profil)
- * @param inv  rendu de api.getTradableItems  { private, items: [{ assetId, bundleId, onHold }], complete }
+ * @param inv  rendu de api.getTradableItems  { private, items: [{ assetId, bundleId, name, recentAveragePrice, onHold }], complete }
  */
 export function fromOwnInventory(was, inv, cat) {
   if (!inv || inv.private) return null;
-  const holdings = {};
+  const holdings = {}, first = {};
   for (const i of inv.items || []) {
     const key = i.bundleId ? 'b:' + i.bundleId : 'a:' + i.assetId;
     holdings[key] = (holdings[key] || 0) + 1;
+    first[key] ||= i;
   }
   const listed = portfolioItems(holdings, cat);
-  if (!listed.items.length) return null;
+  const known = new Set(listed.items.map(i => i.key));
+  for (const [key, count] of Object.entries(holdings)) {
+    const rap = Number(first[key].recentAveragePrice) || 0;
+    if (known.has(key) || !rap) continue;
+    listed.items.push({
+      key, kind: key[0] === 'b' ? 'bundle' : 'asset', id: Number(key.slice(2)), faceAssetId: 0,
+      name: first[key].name || '#' + key.slice(2), acronym: '', value: rap, rap, noValue: true,
+      demand: -1, trend: -1, projected: false, rare: false,
+      count, total: rap * count, totalRap: rap * count, change: null
+    });
+    listed.unrated -= count;
+  }
+  listed.items.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+  if (!listed.items.length && was.rolimons) return null;
   return {
     ...was, ...listed, holdings,
     ok: true, estimated: true, own: true, partial: !inv.complete,

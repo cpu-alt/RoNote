@@ -1830,7 +1830,7 @@ function renderHome(entering) {
 
   // Aucun relevé encore (installation toute fraîche, compte changé) : le calcul part tout de suite, une fois,
   // au lieu d'attendre la fin du premier passage du service worker.
-  if (!st.portfolioLast && !walletAutoTried && data.settings?.useRolimons && data.settings.trackPortfolio) {
+  if (!st.portfolioLast && !st.portfolioAt && !walletAutoTried && data.settings?.useRolimons && data.settings.trackPortfolio) {
     walletAutoTried = true;
     recomputePortfolio();
   }
@@ -2720,7 +2720,8 @@ function renderStats() {
 
   if (!all.length && !last) {
     // Installation toute fraîche : le calcul part tout de suite (une fois), sans attendre la prochaine vérification.
-    if (!walletAutoTried) { walletAutoTried = true; recomputePortfolio(); }
+    // Déjà tenté sans résultat (`portfolioAt`) : le service worker réessaie à sa cadence, pas à chaque ouverture.
+    if (!walletAutoTried && !st.portfolioAt) { walletAutoTried = true; recomputePortfolio(); }
     listEl.innerHTML = walletFetching
       ? `<div class="empty"><b>${t('Calcul de ton portefeuille…')}</b>${lien}</div>`
       : `<div class="empty"><b>${t("Chargement du profil Rolimon's")}</b>

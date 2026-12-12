@@ -146,9 +146,21 @@ console.log('\nRolimon\'s ne voit rien : le compte connecté, depuis son inventa
   check('inventaire privé chez Rolimon\'s : le rapport le reste',
     fromOwnInventory({ ...never, private: true }, { private: false, items: copiesOf, complete: false }, cat).private, true);
   check('inventaire Roblox illisible : rien', fromOwnInventory(never, { private: true, items: [] }, cat), null);
-  check('rien de coté (inventaire vide, objet inconnu) : rien',
+  check('rien à chiffrer (inventaire vide, objet inconnu sans RAP) : le rapport de Rolimon\'s reste',
     [fromOwnInventory(never, { private: false, items: [], complete: true }, cat),
       fromOwnInventory(never, { private: false, items: [{ assetId: 999999999999, bundleId: 0 }], complete: true }, cat)], [null, null]);
+  // Un limited UGC que le catalogue ne cote pas : compté au RAP que Roblox donne, comme un objet sans value.
+  const ugc = fromOwnInventory(never, { private: false, complete: true, items: [
+    { assetId: 999999999999, bundleId: 0, name: 'UGC', recentAveragePrice: 1500 },
+    { assetId: 999999999999, bundleId: 0, name: 'UGC', recentAveragePrice: 1500 }] }, cat);
+  check('objet non coté par Rolimon\'s : compté au RAP de Roblox',
+    [ugc.value, ugc.rap, ugc.unrated, ugc.items.map(i => [i.key, i.count, i.noValue, i.name])],
+    [3000, 3000, 0, [['a:999999999999', 2, true, 'UGC']]]);
+  check('catalogue injoignable : tout l\'inventaire au RAP de Roblox, plutôt que rien',
+    fromOwnInventory(never, { private: false, complete: true, items: [{ assetId: 1028606, bundleId: 0, name: 'Cap', recentAveragePrice: 1300 }] }, null).value, 1300);
+  // Joueur que Rolimon's ne connaît pas du tout, et rien à chiffrer : un relevé à 0, pas « rien ».
+  const zero = fromOwnInventory({ ...emptyReport(7), ok: false }, { private: false, items: [], complete: true }, cat);
+  check('aucun profil Rolimon\'s et inventaire vide : un relevé à 0', [zero.value, zero.items.length, zero.own, zero.estimated], [0, 0, true, true]);
 }
 
 console.log(`\n${passed} réussis, ${failed} échoués`);

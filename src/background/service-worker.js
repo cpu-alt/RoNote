@@ -619,13 +619,21 @@ async function refreshPortfolio(state, settings, cat, { force = false } = {}) {
     const points = await safe(() => api.getPlayerHistory(state.userId), null);
     if (points?.length) {
       state.historyFetchedAt = now;
+      state.historyFails = 0;
       state.historyLastAt = points[points.length - 1].at;
       state.collectibles = points[points.length - 1].n;
       await savePortfolio(points);
     } else {
-      // Page injoignable : nouvel essai dans 5 min. Page sans courbe : au
-      // prochain terme normal : la redemander plus tot ne la remplirait pas.
-      state.historyFetchedAt = points ? now : now - HISTORY_TTL + PORTFOLIO_RETRY;
+      // Page sans courbe : au prochain terme normal, la redemander plus tot ne
+      // la remplirait pas. Page injoignable : nouvel essai dans 5 min, puis le
+      // double a chaque echec de suite (10, 20, 40 min… jusqu'au terme normal) :
+      // pour un joueur que Rolimon's ne connait pas, elle etait relue toutes les
+      // 5 min sans fin.
+      if (points) state.historyFetchedAt = now;
+      else {
+        state.historyFails = (state.historyFails || 0) + 1;
+        state.historyFetchedAt = now - HISTORY_TTL + Math.min(HISTORY_TTL, PORTFOLIO_RETRY * 2 ** (state.historyFails - 1));
+      }
     }
   }
 }
@@ -685,7 +693,7 @@ async function forgetAccount(state, streams) {
   for (const k of Object.keys(streams)) delete streams[k];
   state.tracked = {}; state.counterHints = {}; state.myCounters = {}; state.links = {};
   await B.storage.local.set({ details: {}, portfolio: [], portfolioReport: null });
-  state.portfolioAt = 0; state.historyFetchedAt = 0; state.historyLastAt = 0; state.chartScannedAt = 0;
+  state.portfolioAt = 0; state.historyFetchedAt = 0; state.historyFails = 0; state.historyLastAt = 0; state.chartScannedAt = 0;
   state.portfolioLast = null; state.portfolioRank = 0; state.collectibles = 0;
   state.revalSince = 0;
   state.inboundCount = 0; state.inboundPage = ''; state.inboundCountAt = 0;
@@ -787,7 +795,7 @@ function releaseStore() {
 
 /** Ce que refreshPortfolio ecrit dans `state`. */
 const PORTFOLIO_FIELDS = ['portfolioAt', 'portfolioPrivate', 'portfolioRank', 'portfolioLast',
-  'historyFetchedAt', 'historyLastAt', 'chartScannedAt', 'collectibles'];
+  'historyFetchedAt', 'historyFails', 'historyLastAt', 'chartScannedAt', 'collectibles'];
 const portfolioSig = (state) => JSON.stringify(PORTFOLIO_FIELDS.map(k => state[k] ?? null));
 
 async function tick(reason = 'manual') {

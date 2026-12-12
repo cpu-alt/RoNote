@@ -406,6 +406,14 @@ lecture de `playerinfo` (cette lecture lance seulement son scan ; la suivante po
   tout de suite (`ronote:portfolio`, une fois par ouverture) au lieu d'attendre la fin du premier passage ; le
   message lit l'identité lui-même si le premier passage ne l'a pas encore écrite. Un relevé à 0 sans objet coté
   affiche « Aucun limited coté pour l'instant » au lieu d'un solde à 0 et de tuiles « N/A ».
+- Un objet que le catalogue ne cote pas (limited UGC, ou catalogue injoignable) est compté au RAP que Roblox donne
+  dans l'inventaire (`recentAveragePrice`), marqué `noValue` comme tout objet sans value : aucune requête en plus.
+- Joueur inconnu de Rolimon's **et** rien à chiffrer : `fromOwnInventory` rend un relevé à 0 (au lieu de `null`).
+  Sans relevé enregistré, le popup redemandait le calcul à chaque ouverture ; il ne le lance d'ailleurs plus du
+  tout si une tentative a déjà eu lieu (`state.portfolioAt`), le service worker réessayant à sa cadence.
+- Page d'historique (`getPlayerHistory`, du HTML) injoignable : 5 min après le premier échec, puis le double à
+  chaque échec de suite (`state.historyFails`), jusqu'au terme normal de 3 h. Elle était relue toutes les 5 min
+  sans fin pour un joueur que Rolimon's ne connaît pas.
 
 ### Les indicateurs
 

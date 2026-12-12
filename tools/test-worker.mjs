@@ -480,6 +480,10 @@ console.log('\nPortefeuille : installation fraîche, compte que Rolimon\'s n\'a 
   check('une fois scanné : le chiffre officiel de Rolimon\'s prend le relais', !r2?.report?.own && !r2.report.estimated
     && r2.state.portfolioLast.v === 9000 && r2.state.portfolioRank === 1234);
   check('et l\'inventaire Roblox n\'est plus relu', own() === before);
+  // La page d'historique ne répond pas (404) : 5 min après le premier échec, 10 après le second.
+  const wait = (st) => Math.round((st.historyFetchedAt + 3 * 3600e3 - Date.now()) / 60e3);
+  check('page d\'historique injoignable : le délai double à chaque échec',
+    r1?.state?.historyFails === 1 && wait(r1.state) === 5 && r2?.state?.historyFails === 2 && wait(r2.state) === 10);
   route = null;
 }
 
