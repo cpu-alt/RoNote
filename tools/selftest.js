@@ -364,8 +364,9 @@ try {
   check("deals Rolimon's : changement récent appliqué, ancien ignoré", [rdItems['1:5'].bp, rdItems['1:5'].rap], [60, 100]);
   const da = await import('../src/background/deal-alerts.js');
   const rdNow = Date.now();
-  check("deals Rolimon's : alerte sous la remise minimum", da.dealHits([{ key: 'k', bp: 70, value: 100, rap: 90, dealValue: 30, dealRap: 22, at: rdNow }],
-    { dealMinPct: 20, dealMinValue: 50, dealSkipProjected: true }, { since: rdNow - 1, items: {} }, rdNow).map(h => h.off), [30]);
+  const daSet = { dealMinPct: 20, dealMinValue: 50, dealSkipProjected: true };
+  check("deals Rolimon's : alerte sous la remise minimum", da.dealHits([{ key: 'k', bp: 70, value: 100, rap: 90, dealValue: 30, dealRap: 22 }],
+    daSet, { sig: da.dealSig(daSet), seen: {}, alerted: {} }, rdNow).hits.map(h => h.off), [30]);
 
   group('Notifications : ventes et jugement');
   const sales = await import('../src/background/sales.js');

@@ -1,7 +1,7 @@
 import { B, HAS_OFFSCREEN, IS_FIREFOX, safe } from '../common/shim.js';
 import { playToneInPage, playAudioInPage, CUSTOM_MAX_MS, GRADE_TONES } from '../common/tones.js';
 import { SOUND_GROUPS, soundGroupOf } from '../common/defaults.js';
-import { fmtNum, fmtPct, fmtSigned, inQuietHours, sleep, serialQueue } from '../common/utils.js';
+import { fmtNum, fmtFull, fmtPct, fmtSigned, inQuietHours, sleep, serialQueue } from '../common/utils.js';
 import { tradeScore } from '../common/notif-score.js';
 import { TRADE_URL, TAB_URL, ASSET_URL, BUNDLE_URL } from '../common/api.js';
 import { BASIS_SHORT } from '../common/roli.js';
@@ -459,7 +459,8 @@ export async function notifyWatch(title, message, url) {
  */
 export async function notifySale(sale, settings) {
   const id = `ronote:sale:${sale.key}`;
-  const worth = sale.value > 0 ? ` · ${t('Value {v}', { v: fmtNum(sale.value) })}` + (sale.rap > 0 ? ` · RAP ${fmtNum(sale.rap)}` : '') : '';
+  // Un limited sans value (Rolimon's ne le cote pas) garde au moins son RAP.
+  const worth = (sale.value > 0 ? ` · ${t('Value {v}', { v: fmtNum(sale.value) })}` : '') + (sale.rap > 0 ? ` · RAP ${fmtNum(sale.rap)}` : '');
   await create(id, {
     title: `💰 ${t('Vendu : {name}', { name: sale.name })}${sale.count > 1 ? ` ×${sale.count}` : ''}`,
     message: sale.buyer ? t('{n} R$ pour toi · acheté par {who}', { n: fmtNum(sale.amount), who: sale.buyer })
@@ -477,8 +478,9 @@ export async function notifyDeal(deal, settings) {
   const id = `ronote:deal:${deal.key}:${deal.bp}`;
   const icon = IS_FIREFOX ? null : await iconData(deal.thumb);
   await create(id, {
-    title: `🏷️ ${t('Deal : {name} à {n} R$', { name: deal.name, n: fmtNum(deal.bp) })}`,
-    message: t('−{pct} % sous la {ref} ({v})', { pct: deal.off, ref: deal.ref === 'rap' ? 'RAP' : 'value', v: fmtNum(deal.worth) })
+    title: `🏷️ ${t('Deal : {name} à {n} R$', { name: deal.name, n: fmtFull(deal.bp) })}`,
+    message: (deal.ref === 'rap' ? t('−{pct} % sous le RAP ({v})', { pct: deal.off, v: fmtFull(deal.worth) })
+      : t('−{pct} % sous la value ({v})', { pct: deal.off, v: fmtFull(deal.worth) }))
       + (deal.rap > 0 && deal.ref !== 'rap' ? ` · RAP ${fmtNum(deal.rap)}` : ''),
     contextMessage: t("Clique pour l'acheter avant les autres."),
     iconUrl: icon || FALLBACK_ICON,

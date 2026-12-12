@@ -2284,7 +2284,13 @@ Sans projected à corriger, `pct` et `delta` sont ceux de l'analyse, au chiffre 
 (l'ancienne route `economy/v2` répond encore). `id` vaut toujours 0 : c'est `idHash` qui identifie une vente.
 La liste mêle limiteds et ventes de créations UGC : « limiteds seulement » garde ce que Rolimon's cote.
 Une requête par minute au plus ; le premier passage prend la photo sans rien notifier (`salesSeen`).
+Cette route a un quota bien plus serré que le reste de Roblox (mesuré le 12 déc. : cinq appels d'affilée → 429
+pendant quelques minutes, les trades passaient toujours). D'où `apiGet(..., { ownQuota: true })` : son 429 ne ferme
+pas la porte de tout Roblox et ne divise pas sa cadence, et `checkSales` la laisse 5 minutes.
 
 **Deals en fond** : les mêmes données que la vue Rolimon's (`roliDeals`). Un service worker réveillé à froid
 relisait la page de 730 Ko : elle est gardée dans `storage.session` (mémoire du navigateur, pas le disque).
-`dealAlerted.since` empêche la rafale des deals déjà là à l'activation ; couper l'option l'efface.
+Ce qui sonne : un item qui ENTRE dans mes critères depuis la lecture d'avant (`dealAlerted.seen`), ou qui y
+redescend moins cher. Pas l'heure du dernier changement : Rolimon's la bouge aussi quand le RAP change, et un vieux
+deal sonnait comme neuf. La première lecture et chaque changement de critères (`sig`) ne prennent que la photo,
+sans rafale ; un même item ne ressonne pas avant 6 h, sauf moins cher. Couper l'option efface tout.

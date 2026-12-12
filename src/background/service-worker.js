@@ -2602,6 +2602,7 @@ async function handleMessage(msg, sender = null) {
         give: { items: [it('Dominus Empyreus', 10000)], robux: 0 }
       };
       const card = { kind: 'inbound', tradeId: 0, partner: { name: 'RoNote' }, analysis, url: 'https://www.roblox.com/trades' };
+      await safe(() => B.notifications.clear('ronote:inbound:0'));   // sinon un 2e essai met à jour l'ancienne sans la montrer
       if (!await notifyTrade(card, { ...settings, desktopNotifications: true, quietHours: { enabled: false } })) {
         await notifySystem(t('Notification de test'), t('Voilà à quoi ressemblera une alerte de trade. Son et affichage OK !'));
       }

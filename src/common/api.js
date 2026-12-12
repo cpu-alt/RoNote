@@ -252,7 +252,9 @@ function relayFetch(url) {
   });
 }
 
-async function apiGet(url, { allowRelay = true, retryOn429 = true, retryOnCsrf = true, relayAnyError = false } = {}) {
+// `ownQuota` : une route à son propre quota, plus strict (les ventes, 12 déc.) ; son 429 ne ferme pas la porte de
+// tout Roblox ni ne divise sa cadence : la surveillance des trades n'a pas à payer pour elle.
+async function apiGet(url, { allowRelay = true, retryOn429 = true, retryOnCsrf = true, relayAnyError = false, ownQuota = false } = {}) {
   let res = null, netErr = null;
   const headers = { Accept: 'application/json' };
   // Roblox rejette certains appels sans jeton, meme en GET.
@@ -272,7 +274,7 @@ async function apiGet(url, { allowRelay = true, retryOn429 = true, retryOnCsrf =
     csrfToken = fresh;
     // Un jeton perime explique a lui seul le refus : on rejoue une seule fois.
     if (!res.ok && retryOnCsrf) {
-      return apiGet(url, { allowRelay, relayAnyError, retryOn429, retryOnCsrf: false });
+      return apiGet(url, { allowRelay, relayAnyError, retryOn429, retryOnCsrf: false, ownQuota });
     }
   }
 
@@ -284,7 +286,7 @@ async function apiGet(url, { allowRelay = true, retryOn429 = true, retryOnCsrf =
   // Quand Roblox annonce une pause plus longue que RETRY_AFTER_MAX, la tenir
   // ici garderait le cycle de verification ouvert pour rien : on rend la main
   // avec le delai demande, et le service worker pose son backoff dessus.
-  if (res?.status === 429) {
+  if (res?.status === 429 && !ownQuota) {
     const asked = Number(res.headers?.get('retry-after')) || 0;
     const wait = (asked || 1.5) * 1000;
     holdBack(url, asked || 5);
@@ -1324,7 +1326,7 @@ export async function getCreatorItems(userId, cursor = '') {
  */
 export async function getSales(userId) {
   const j = await apiGet(`https://apis.roblox.com/transaction-records/v1/users/${Number(userId)}/transactions?limit=25&transactionType=Sale&itemPricingType=PaidAndLimited`,
-    { allowRelay: false });
+    { allowRelay: false, retryOn429: false, ownQuota: true });
   return Array.isArray(j?.data) ? j.data : [];
 }
 

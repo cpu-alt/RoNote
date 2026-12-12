@@ -23,6 +23,7 @@ import { t } from '../common/i18n.js';
 const KEY = 'salesSeen';
 const EVERY = 60 * 1000;
 const SEEN_MAX = 200;
+const RATE_PAUSE = 4 * 60 * 1000;   // + la minute normale
 
 const urlOf = (d) => d.type === 'Bundle' ? `https://www.roblox.com/bundles/${d.id}` : `https://www.roblox.com/catalog/${d.id}`;
 
@@ -46,7 +47,7 @@ export function newSales(list, seen, cat, mode = 'limited') {
     if (prev) { prev.count++; prev.amount += amount; prev.pending = prev.pending || !!s.isPending; continue; }
     byItem.set(key, {
       key: `${key}:${s.idHash}`, name: d.name || item.name, amount, count: 1,
-      buyer: s.agent?.name || '', pending: !!s.isPending, url: urlOf(d),
+      buyer: s.agent?.name || '', pending: !!s.isPending, url: urlOf(d), limited,
       value: limited && !item.noValue ? item.value : 0, rap: limited ? item.rap : 0
     });
   }
@@ -60,7 +61,8 @@ export async function checkSales(settings, myId, cat) {
   if (!settings.notifySales || settings.notifySales === 'off' || !myId) return false;
   if (Date.now() - lastAt < EVERY) return false;
   lastAt = Date.now();
-  const list = await api.getSales(myId);
+  // Cette route a un quota serré (quelques appels d'affilée suffisent au 429) : limitée, on la laisse 5 min.
+  const list = await api.getSales(myId).catch((e) => { if (e?.isRate) lastAt += RATE_PAUSE; throw e; });
   const { [KEY]: stored } = await B.storage.local.get(KEY);
   const primed = Number(stored?.me) === Number(myId);
   const seen = primed ? stored.ids || [] : [];
@@ -69,9 +71,11 @@ export async function checkSales(settings, myId, cat) {
   if (!primed || ids.length !== seen.length || ids.some((x, i) => x !== seen[i])) {
     await B.storage.local.set({ [KEY]: { me: Number(myId), ids } });
   }
-  if (!hits.length || settings.desktopNotifications === false) return hits.length > 0;
+  // Une création UGC vendue ne change pas l'inventaire de limiteds : pas de quoi vider son cache.
+  const soldLimited = hits.some(h => h.limited);
+  if (!hits.length || settings.desktopNotifications === false) return soldLimited;
   const quiet = inQuietHours(settings.quietHours);
-  if (quiet && !settings.quietHours.stillNotify) return true;
+  if (quiet && !settings.quietHours.stillNotify) return soldLimited;
   if (!quiet) safe(() => playSoundsFor([{ kind: 'sale' }], settings));
   const max = Math.max(1, settings.maxNotificationsPerPoll || 5);
   for (const h of hits.slice(0, max)) await safe(() => notifySale(h, settings));
@@ -79,5 +83,5 @@ export async function checkSales(settings, myId, cat) {
     await safe(() => notifySale({ key: `more:${Date.now()}`, name: t('{n} autres items', { n: hits.length - max }), count: 1,
       amount: hits.slice(max).reduce((s, h) => s + h.amount, 0), buyer: '', pending: true, url: 'https://www.roblox.com/transactions' }, settings));
   }
-  return true;
+  return soldLimited;
 }

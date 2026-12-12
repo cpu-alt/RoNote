@@ -255,7 +255,7 @@ console.log('\nNotifications refaites (12 déc.) : filtres, ventes, deals');
   const { passesFilters } = await import(new URL('../src/common/filters.js', import.meta.url).href);
   const { tradeScore } = await import(new URL('../src/common/notif-score.js', import.meta.url).href);
   const { newSales } = await import(new URL('../src/background/sales.js', import.meta.url).href);
-  const { dealHits } = await import(new URL('../src/background/deal-alerts.js', import.meta.url).href);
+  const { dealHits, dealSig } = await import(new URL('../src/background/deal-alerts.js', import.meta.url).href);
   const a = (mainGet, mainGive, items = []) => ({ mainGet, mainGive, deltaMain: mainGet - mainGive, pctMain: (mainGet - mainGive) / mainGive * 100,
     basis: 'value', basisField: 'value', get: { items } });
   const card = (an) => ({ kind: 'inbound', partner: { id: 5 }, analysis: an });
@@ -277,17 +277,34 @@ console.log('\nNotifications refaites (12 déc.) : filtres, ventes, deals');
   check('ventes : mode « toutes » garde l’UGC', newSales([sale('x1', 999, 2)], [], cat, 'all').length === 1);
   check('ventes : une vente déjà vue ne revient pas', newSales([sale('x3', 100, 3500)], ['x3'], cat, 'limited').length === 0);
 
+  // Le quota des ventes est à part (12 déc. : cinq appels d'affilée suffisent au 429, les trades passent encore).
+  const api = await import(new URL('../src/common/api.js', import.meta.url).href);
+  const rateBefore = api.rateLimits()['roblox.com'];
+  route = (url, json) => url.includes('transaction-records') ? json({ errors: [] }, 429) : null;
+  const err = await api.getSales(1).catch(e => e);
+  route = null;
+  check('ventes limitées (429) : l’erreur remonte, la cadence de Roblox ne bouge pas',
+    err?.isRate === true && api.rateLimits()['roblox.com'] === rateBefore);
+  const t429 = Date.now();
+  await api.getInboundCount().catch(() => 0);
+  check('… et les trades ne sont pas mis en pause', Date.now() - t429 < 1000);
+
   const now = Date.now();
   const deal = (key, o) => ({ key, name: key, kind: 'asset', id: 1, bp: 7000, value: 10000, rap: 9000, dealValue: 30, dealRap: 22, at: now, projected: false, ...o });
   const set = { dealMinPct: 20, dealMinValue: 1000, dealMaxPrice: 0, dealSkipProjected: true };
-  const prev = { since: now - 60e3, items: {} };
-  check('deal : −30 % sous la value sonne', dealHits([deal('a')], set, prev, now).length === 1);
-  check('deal : projected ignoré', dealHits([deal('a', { projected: true })], set, prev, now).length === 0);
-  check('deal : au-dessus du prix maximum ignoré', dealHits([deal('a')], { ...set, dealMaxPrice: 5000 }, prev, now).length === 0);
-  check('deal : déjà en deal avant l’activation, silencieux', dealHits([deal('a', { at: now - 120e3 })], set, prev, now).length === 0);
-  check('deal : déjà sonné au même prix, silencieux', dealHits([deal('a')], set, { ...prev, items: { a: { bp: 7000, at: now - 1e3 } } }, now).length === 0);
-  check('deal : repassé moins cher, ressonne', dealHits([deal('a', { bp: 6000 })], set, { ...prev, items: { a: { bp: 7000, at: now - 1e3 } } }, now).length === 1);
-  check('deal : sans value, jugé sur le RAP', dealHits([deal('a', { value: 0, dealValue: null, dealRap: 25 })], set, prev, now)[0]?.ref === 'rap');
+  const prev = { sig: dealSig(set), seen: {}, alerted: {} };
+  const hitsOf = (items, s = set, p = prev) => dealHits(items, s, p, now).hits;
+  check('deal : −30 % sous la value sonne', hitsOf([deal('a')]).length === 1);
+  check('deal : projected ignoré', hitsOf([deal('a', { projected: true })]).length === 0);
+  check('deal : au-dessus du prix maximum ignoré', hitsOf([deal('a')], { ...set, dealMaxPrice: 5000 }).length === 0);
+  check('deal : première lecture, la photo sans sonner', hitsOf([deal('a')], set, null).length === 0);
+  check('deal : critères changés, la photo sans rafale', hitsOf([deal('a')], { ...set, dealMinPct: 10 }).length === 0);
+  check('deal : déjà là à la lecture d’avant, silencieux (même si son RAP a bougé)', hitsOf([deal('a', { rap: 9500 })], set, { ...prev, seen: { a: 7000 } }).length === 0);
+  check('deal : déjà là mais moins cher, ressonne', hitsOf([deal('a', { bp: 6500 })], set, { ...prev, seen: { a: 7000 } }).length === 1);
+  check('deal : sous-coupé d’1 R$, silencieux', hitsOf([deal('a', { bp: 6999 })], set, { ...prev, seen: { a: 7000 } }).length === 0);
+  check('deal : déjà sonné au même prix (sorti puis revenu), silencieux', hitsOf([deal('a')], set, { ...prev, alerted: { a: { bp: 7000, at: now - 1e3 } } }).length === 0);
+  check('deal : sonné il y a 7 h, ressonne', hitsOf([deal('a')], set, { ...prev, alerted: { a: { bp: 7000, at: now - 7 * 3600e3 } } }).length === 1);
+  check('deal : sans value, jugé sur le RAP', hitsOf([deal('a', { value: 0, dealValue: null, dealRap: 25 })])[0]?.ref === 'rap');
 }
 
 console.log('\n« Contribuer » : le popup fermé sur la demande de permission');

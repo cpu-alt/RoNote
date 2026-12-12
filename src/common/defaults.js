@@ -60,8 +60,8 @@ export const DEFAULTS = {
     error:    'alert',        // « Rejected due to an error », intervention Roblox
     revalued: 'coins',        // objet possede reevalue par Rolimon's
     message:  'ping',         // message prive Roblox
-    sale:     'success',      // un de mes items vendu
-    deal:     'coins'         // deal Rolimon's sous mes criteres
+    sale:     'coins',        // un de mes items vendu
+    deal:     'ping'          // deal Rolimon's sous mes criteres
   },
   volume: 0.6,
   // Trade recu ou conclu : le son dit sa qualite (5 notes, du tres mauvais au
