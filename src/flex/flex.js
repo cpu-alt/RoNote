@@ -1086,16 +1086,17 @@ function lock(on) {
 }
 
 /** Un fond fixe en vidéo ou en GIF (11 déc., MYd : « que les images, on puisse les télécharger en vidéo ») : il
- *  respire (zoom lent, un léger glissé) une fois par boucle, au lieu d'une image figée. L'image PNG reste fixe. */
-const STILL_ZOOM = 0.07;
+ *  flotte une fois par boucle, au lieu d'une image figée. L'image PNG reste fixe.
+ *  12 déc., MYd : le zoom de 7 % qui pompait faisait « IA ». Une dérive en ellipse (vitesse constante, jamais de
+ *  demi-tour) et 1 % de zoom ; le zoom de base (1,025) couvre la dérive, donc aucun bord vide. */
 function exportBg() {
   const bg = S.bg;
   if (bg.animated) return bg;
   // Avec un avatar qui bouge (Studio Avatar), la boucle garde sa période : sinon elle ne se raccorde plus.
   return { ...bg, animated: true, period: S.motion?.animated ? S.motion.period : STILL_MS, draw: (g, w, h, tt) => {
-    const a = tt * TAU, z = 1.02 + STILL_ZOOM * (0.5 - 0.5 * Math.cos(a));
+    const a = tt * TAU, z = 1.025 + 0.01 * (0.5 - 0.5 * Math.cos(a));
     g.save();
-    g.translate(w / 2 + Math.sin(a) * w * 0.012, h / 2); g.scale(z, z); g.translate(-w / 2, -h / 2);
+    g.translate(w / 2 + Math.sin(a) * w * 0.004, h / 2 + Math.cos(a) * h * 0.003); g.scale(z, z); g.translate(-w / 2, -h / 2);
     bg.draw(g, w, h, tt);
     g.restore();
   } };

@@ -2102,8 +2102,9 @@ simple (7,6 Mo mesurés pour 12 annoncés).
 ## Studio Flex : photos en vidéo, export annulable, voix dans les sons (11 déc.)
 
 **Un fond fixe en vidéo ou en GIF** (`exportBg()`, `flex.js`). MYd : « que les images, on puisse les télécharger en
-vidéo ». À l'export seulement, le fond fixe est enveloppé dans un fond animé de `STILL_MS` (5 s) : zoom de 1,02 à 1,09
-et glissé latéral de 1,2 %, sur un cosinus d'un tour, donc la boucle se raccorde. Avec un avatar animé, la période reste
+vidéo ». À l'export seulement, le fond fixe est enveloppé dans un fond animé de `STILL_MS` (5 s) : zoom de 1,025 à 1,035
+et dérive en ellipse (0,4 % en largeur, 0,3 % en hauteur), sur un tour, donc la boucle se raccorde. Le 12 déc., le zoom
+de 7 % avec glissé latéral a été jugé trop voyant (« ça fait IA ») : une ellipse n'a pas de demi-tour, rien ne pompe. Avec un avatar animé, la période reste
 celle de l'avatar. L'aperçu et le PNG restent fixes.
 
 **Annuler, et figer le Studio.** `S.abort` (un `AbortController`) est créé par `save()` ; `checkAbort()` est appelé à
