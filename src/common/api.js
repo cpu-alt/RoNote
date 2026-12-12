@@ -1317,6 +1317,17 @@ export async function getCreatorItems(userId, cursor = '') {
  * Les conversations du chat Roblox, la plus récente d'abord : non-lus, dernier message, noms des
  * participants. Ce que le panneau Chat de roblox.com lit lui-même (une requête, une page).
  */
+/**
+ * Mes dernières ventes (page « Transactions » de Roblox, 12 déc.), de la plus récente à la plus ancienne :
+ * [{ idHash, created, isPending, agent: { id, name }, details: { id, name, type }, currency: { amount } }].
+ * `id` y vaut toujours 0 : c'est `idHash` qui identifie une vente.
+ */
+export async function getSales(userId) {
+  const j = await apiGet(`https://apis.roblox.com/transaction-records/v1/users/${Number(userId)}/transactions?limit=25&transactionType=Sale&itemPricingType=PaidAndLimited`,
+    { allowRelay: false });
+  return Array.isArray(j?.data) ? j.data : [];
+}
+
 export async function getChatConversations() {
   const j = await apiGet('https://apis.roblox.com/platform-chat-api/v1/get-user-conversations?cursor=&pageSize=30', { allowRelay: false });
   return Array.isArray(j?.conversations) ? j.conversations : [];

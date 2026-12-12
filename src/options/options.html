@@ -148,6 +148,39 @@
       <div class="row"><span><b>Tester</b><small>Envoie une notification d'essai et joue le son des trades reçus.</small></span>
         <button id="btn-test" class="btn" type="button">Tester</button></div>
 
+      <h3 id="s-judge" data-keys="projected petit gain small win ratio juger qualité">Ce que vaut vraiment un trade</h3>
+      <p class="hint top">Le titre d'une notification de trade donne le gain (+4,2k, +32 %), et le son dit s'il est bon. Deux corrections évitent les fausses joies.</p>
+      <label class="row" data-keys="projected rap gonflé piège trap"><span><b>Projected reçu</b><small>Un objet projected sans value Rolimon's est compté à son RAP, gonflé. Dans la notification, il ne compte que pour cette part : un trade qui n'est gagnant que grâce à lui devient « Piège projected ».</small></span>
+        <select id="projectedKeep">
+          <option value="0">Compté à 0 %</option>
+          <option value="25">Compté à 25 %</option>
+          <option value="50">Compté à 50 % (recommandé)</option>
+          <option value="75">Compté à 75 %</option>
+          <option value="100">Compté en entier (comme avant)</option>
+        </select></label>
+      <label class="row" data-keys="petit gain small win 1k son neutre"><span><b>Petit gain</b><small>Un gain sous ce montant (en value) est un « petit gain » : son neutre, pas « Bon gain ». 0 = désactivé.</small></span>
+        <input type="number" id="smallWin" min="0" step="500"></label>
+
+      <h3 id="s-sales" data-keys="vente vendu sale sold transactions robux">Ventes</h3>
+      <label class="row" data-keys="vente vendu sale sold"><span><b>Quand un de tes items est vendu</b><small>Le nom, les Robux touchés et l'acheteur, dans la minute. Lu sur ta page Transactions de Roblox, rien ne sort du navigateur.</small></span>
+        <select id="notifySales">
+          <option value="limited">Limiteds seulement</option>
+          <option value="all">Toutes mes ventes (UGC compris)</option>
+          <option value="off">Jamais</option>
+        </select></label>
+
+      <h3 id="s-dealalerts" data-keys="deal deals rolimons snipe bon prix sous la value">Deals Rolimon's</h3>
+      <label class="row switch" data-needs="useRolimons"><input type="checkbox" id="dealAlerts">
+        <span><b>Prévenir des deals</b><small>Un limited mis en vente sous ta remise minimum. En direct avec RoNote premium (Deals) ; sinon la page de Rolimon's est relue toutes les 15 minutes, et le deal est souvent déjà parti.</small></span></label>
+      <label class="row" data-needs="useRolimons dealAlerts"><span><b>Remise minimum</b><small>En % sous la value (sous le RAP pour un item sans value).</small></span>
+        <input type="number" id="dealMinPct" min="1" max="99" step="1"></label>
+      <label class="row" data-needs="useRolimons dealAlerts"><span><b>Value minimum de l'item</b><small>Ignore les petits items.</small></span>
+        <input type="number" id="dealMinValue" min="0" step="1000"></label>
+      <label class="row" data-needs="useRolimons dealAlerts"><span><b>Prix maximum</b><small>En R$ : ce que tu peux acheter. 0 = sans plafond.</small></span>
+        <input type="number" id="dealMaxPrice" min="0" step="1000"></label>
+      <label class="row switch" data-needs="useRolimons dealAlerts"><input type="checkbox" id="dealSkipProjected">
+        <span><b>Jamais un projected</b><small>Un projected sous son RAP n'est pas une affaire : son RAP est gonflé.</small></span></label>
+
       <h3 id="s-quiet">Heures silencieuses</h3>
       <label class="row switch"><input type="checkbox" id="qh-enabled">
         <span><b>Activer</b><small>Aucune notification pendant la plage choisie. Le suivi continue, rien n'est perdu.</small></span></label>
@@ -168,6 +201,10 @@
         <span class="btnrow"><select id="snd-inbound"></select><button class="btn" data-play="inbound" type="button" title="Écouter"><i data-ic="play"></i></button></span></div>
       <div class="row" data-needs="sound"><span><b>Trade accepté ou complété</b></span>
         <span class="btnrow"><select id="snd-accepted"></select><button class="btn" data-play="accepted" type="button" title="Écouter"><i data-ic="play"></i></button></span></div>
+      <div class="row" data-needs="sound"><span><b>Item vendu</b></span>
+        <span class="btnrow"><select id="snd-sale"></select><button class="btn" data-play="sale" type="button" title="Écouter"><i data-ic="play"></i></button></span></div>
+      <div class="row" data-needs="sound"><span><b>Deal Rolimon's</b></span>
+        <span class="btnrow"><select id="snd-deal"></select><button class="btn" data-play="deal" type="button" title="Écouter"><i data-ic="play"></i></button></span></div>
       <div class="row" data-needs="sound"><span><b>Refusé, contré, expiré</b></span>
         <span class="btnrow"><select id="snd-declined"></select><button class="btn" data-play="declined" type="button" title="Écouter"><i data-ic="play"></i></button></span></div>
       <div class="row" data-needs="sound"><span><b>Erreur Roblox</b></span>
@@ -208,6 +245,8 @@
         <input type="number" id="minGainPercent" min="-100" max="500" step="1"></label>
       <label class="row"><span><b>Valeur minimum reçue</b><small>Ignore les offres dont le total proposé est plus bas. 0 = désactivé.</small></span>
         <input type="number" id="minTheirValue" min="0" step="1000"></label>
+      <label class="row" data-keys="gain minimum ratio petit trade 1k"><span><b>Gain minimum</b><small>En value : un trade qui rapporte moins n'envoie pas d'alerte, même à +40 %. Un projected reçu y compte comme réglé dans Notifications. 0 = désactivé.</small></span>
+        <input type="number" id="minGainValue" min="0" step="500"></label>
       <label class="row switch"><input type="checkbox" id="ignoreProjected">
         <span><b>Ignorer les trades avec un objet « projected »</b><small>Objet dont le RAP a été gonflé artificiellement.</small></span></label>
       <label class="row switch"><input type="checkbox" id="alwaysNotifyCounters">

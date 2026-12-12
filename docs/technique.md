@@ -2268,3 +2268,23 @@ Trois audits (scripts de roblox.com, service worker, pages). Retenu, parce que m
 - Envoi : `postHook(url, body, fetch, png)` passe en multipart (`payload_json` + `files[0]`, l'embed pointe sur
   `attachment://trade.png`). Si le dessin échoue, l'ancien embed en champs part à la place.
 
+
+## Les notifications refaites (`common/notif-score.js`, `sales.js`, `deal-alerts.js`, 12 déc.)
+
+**Le jugement d'une notification n'est pas l'analyse.** `tradeScore` refait le gain pour la notification seule
+(titre, libellé, son, filtres) ; le popup et la page Roblox gardent l'analyse telle quelle. Deux corrections :
+- un projected **reçu** compte pour `projectedKeep` % (50 par défaut) de son chiffre, mais seulement s'il est
+  compté à son RAP : sans value Rolimon's (`noValue`, la value d'un objet non coté EST son RAP), ou en base RAP.
+  Avec une value, Rolimon's a déjà tenu compte du pump. Annoncé gagnant (≥ 3 %) mais plus après : « Piège
+  projected ». Un projected que JE donne n'est pas corrigé : il rend le trade plus mauvais qu'il n'est, côté prudent ;
+- un gain sous `smallWin` (1 000) est un « Petit gain » : note 3 au plus, le son neutre.
+Sans projected à corriger, `pct` et `delta` sont ceux de l'analyse, au chiffre près.
+
+**Ventes** : `apis.roblox.com/transaction-records/v1/users/{id}/transactions?transactionType=Sale&itemPricingType=PaidAndLimited`
+(l'ancienne route `economy/v2` répond encore). `id` vaut toujours 0 : c'est `idHash` qui identifie une vente.
+La liste mêle limiteds et ventes de créations UGC : « limiteds seulement » garde ce que Rolimon's cote.
+Une requête par minute au plus ; le premier passage prend la photo sans rien notifier (`salesSeen`).
+
+**Deals en fond** : les mêmes données que la vue Rolimon's (`roliDeals`). Un service worker réveillé à froid
+relisait la page de 730 Ko : elle est gardée dans `storage.session` (mémoire du navigateur, pas le disque).
+`dealAlerted.since` empêche la rafale des deals déjà là à l'activation ; couper l'option l'efface.

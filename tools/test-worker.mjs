@@ -240,6 +240,54 @@ console.log('\nLe son dit la qualité du trade');
   check('une erreur Roblox garde son son', soundFor('error', [ev('trade_error', 50)], S) === 'alert');
   check('option coupée : le son choisi', soundFor('inbound', [ev('inbound', 40)], { ...S, soundByQuality: false }) === 'chime');
   check('famille muette : reste muette', soundFor('inbound', [ev('inbound', 40)], { ...S, sounds: { inbound: 'none' } }) === 'none');
+  // 12 déc. : +40 % sur un trade de 2 000, c'est +800 : un petit gain, la note du milieu.
+  check('petit gain (sous smallWin) : la note du milieu',
+    soundFor('inbound', [ev('inbound', 40, { mainGet: 2800, mainGive: 2000, deltaMain: 800 })], { ...S, smallWin: 1000 }) === 'grade-3');
+  // Gagnant seulement grâce à un projected sans value : il ne sonne plus « très bon ».
+  const trap = { pctMain: 40, mainGet: 14000, mainGive: 10000, deltaMain: 4000, basis: 'value', basisField: 'value',
+    get: { items: [{ name: 'P', value: 10000, projected: true, noValue: true }, { name: 'V', value: 4000 }] } };
+  check('projected reçu compté à moitié : piège, note sombre', soundFor('inbound', [{ kind: 'inbound', analysis: trap }], { ...S, projectedKeep: 50 }) === 'grade-2');
+  check('projected compté en entier : comme avant', soundFor('inbound', [{ kind: 'inbound', analysis: trap }], { ...S, projectedKeep: 100 }) === 'grade-5');
+}
+
+console.log('\nNotifications refaites (12 déc.) : filtres, ventes, deals');
+{
+  const { passesFilters } = await import(new URL('../src/common/filters.js', import.meta.url).href);
+  const { tradeScore } = await import(new URL('../src/common/notif-score.js', import.meta.url).href);
+  const { newSales } = await import(new URL('../src/background/sales.js', import.meta.url).href);
+  const { dealHits } = await import(new URL('../src/background/deal-alerts.js', import.meta.url).href);
+  const a = (mainGet, mainGive, items = []) => ({ mainGet, mainGive, deltaMain: mainGet - mainGive, pctMain: (mainGet - mainGive) / mainGive * 100,
+    basis: 'value', basisField: 'value', get: { items } });
+  const card = (an) => ({ kind: 'inbound', partner: { id: 5 }, analysis: an });
+  check('gain minimum : +800 filtré à 1 000', !passesFilters(card(a(2800, 2000)), { minGainValue: 1000 }).ok);
+  check('gain minimum : +3 000 passe', passesFilters(card(a(13000, 10000)), { minGainValue: 1000 }).ok);
+  const proj = a(14000, 10000, [{ name: 'P', value: 10000, projected: true, noValue: true }, { name: 'V', value: 4000 }]);
+  check('trades gagnants seulement : un gain qui ne tient qu’au projected est filtré', !passesFilters(card(proj), { onlyWins: true, projectedKeep: 50 }).ok);
+  check('un projected AVEC value Rolimon’s compte en entier', tradeScore(a(14000, 10000, [{ name: 'P', value: 10000, projected: true }]), { projectedKeep: 0 }).cut === 0);
+  check('en base RAP, un projected coté reste corrigé', tradeScore({ ...proj, basis: 'rap', basisField: 'rap',
+    get: { items: [{ name: 'P', rap: 10000, value: 10000, projected: true }] } }, { projectedKeep: 50 }).cut === 5000);
+  const s = tradeScore(proj, { projectedKeep: 50 });
+  check('le piège est nommé, avec le projected', s.trap && s.verdict.label === 'Piège projected' && s.traps[0] === 'P');
+  check('petit gain : libellé à part', tradeScore(a(2800, 2000), { smallWin: 1000 }).verdict.label === 'Petit gain');
+
+  const cat = { assets: { 100: ['Limited A', '', 5000, 6000, 2, 2, 0, 0, 0] } };
+  const sale = (h, id, amount, type = 'Asset') => ({ idHash: h, isPending: true, agent: { name: 'buyer' }, details: { id, name: 'N' + id, type }, currency: { amount } });
+  const got = newSales([sale('x3', 100, 3500), sale('x2', 100, 3400), sale('x1', 999, 2)], [], cat, 'limited');
+  check('ventes : un limited, deux exemplaires regroupés, l’UGC ignoré', got.length === 1 && got[0].count === 2 && got[0].amount === 6900);
+  check('ventes : mode « toutes » garde l’UGC', newSales([sale('x1', 999, 2)], [], cat, 'all').length === 1);
+  check('ventes : une vente déjà vue ne revient pas', newSales([sale('x3', 100, 3500)], ['x3'], cat, 'limited').length === 0);
+
+  const now = Date.now();
+  const deal = (key, o) => ({ key, name: key, kind: 'asset', id: 1, bp: 7000, value: 10000, rap: 9000, dealValue: 30, dealRap: 22, at: now, projected: false, ...o });
+  const set = { dealMinPct: 20, dealMinValue: 1000, dealMaxPrice: 0, dealSkipProjected: true };
+  const prev = { since: now - 60e3, items: {} };
+  check('deal : −30 % sous la value sonne', dealHits([deal('a')], set, prev, now).length === 1);
+  check('deal : projected ignoré', dealHits([deal('a', { projected: true })], set, prev, now).length === 0);
+  check('deal : au-dessus du prix maximum ignoré', dealHits([deal('a')], { ...set, dealMaxPrice: 5000 }, prev, now).length === 0);
+  check('deal : déjà en deal avant l’activation, silencieux', dealHits([deal('a', { at: now - 120e3 })], set, prev, now).length === 0);
+  check('deal : déjà sonné au même prix, silencieux', dealHits([deal('a')], set, { ...prev, items: { a: { bp: 7000, at: now - 1e3 } } }, now).length === 0);
+  check('deal : repassé moins cher, ressonne', dealHits([deal('a', { bp: 6000 })], set, { ...prev, items: { a: { bp: 7000, at: now - 1e3 } } }, now).length === 1);
+  check('deal : sans value, jugé sur le RAP', dealHits([deal('a', { value: 0, dealValue: null, dealRap: 25 })], set, prev, now)[0]?.ref === 'rap');
 }
 
 console.log('\n« Contribuer » : le popup fermé sur la demande de permission');

@@ -6,10 +6,12 @@
  *  Sans serveur. La page (~730 Ko) est lue au plus toutes les 15 minutes ;
  *  entre deux, seuls les changements arrivent, par la petite API que la page
  *  interroge elle-même (`market/v2/dealactivity`), au plus toutes les 25 s,
- *  et seulement quand la vue est ouverte (le popup demande, rien en fond).
+ *  quand la vue est ouverte, ou en fond si les alertes de deals sont activées
+ *  (deal-alerts.js, au plus une fois par minute).
  * ==========================================================================
  */
 import * as api from '../common/api.js';
+import { B } from '../common/shim.js';
 import { resolveItem } from '../common/analysis.js';
 
 const PAGE_EVERY = 15 * 60 * 1000;
@@ -50,13 +52,19 @@ export function dealOf(it) {
   };
 }
 
+// 12 déc. : les alertes de deals lisent en fond ; un service worker réveillé à froid relisait la page de 730 Ko.
+// Elle est gardée pour la session du navigateur (storage.session, en mémoire, jamais sur disque).
+const SESSION_KEY = 'roliDealsBase';
+
 export async function roliDeals(cat, { force = false, live = true } = {}) {
   busy = busy || (async () => {
     try {
+      if (!base) base = (await B?.storage?.session?.get(SESSION_KEY).catch(() => null))?.[SESSION_KEY] || null;
       const now = Date.now();
       // Sans premium (`live` faux) : la page seule, relue toutes les 15 min ; ni changements en direct, ni relecture forcée.
       if ((force && live) || !base || now - base.at > PAGE_EVERY) {
         base = { at: now, deltaAt: now, items: itemsOf(await api.getDealsPage()) };
+        await B?.storage?.session?.set({ [SESSION_KEY]: base }).catch(() => {});
       } else if (live && now - base.deltaAt > DELTA_EVERY) {
         base.deltaAt = now;
         applyActivity(base.items, await api.getDealActivity().catch(() => []));

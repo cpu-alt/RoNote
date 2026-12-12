@@ -38,6 +38,16 @@ export const DEFAULTS = {
   openOnClick: true,
   maxNotificationsPerPoll: 5, // au-dela -> une notif resume
   badge: true,
+  // Le jugement d'une notification de trade (common/notif-score.js, 12 déc.) :
+  projectedKeep: 50,          // un projected REÇU sans value compte pour ce % de son RAP gonflé (100 = comme avant)
+  smallWin: 1000,             // un gain sous ce montant est un « petit gain » : son neutre, pas « Bon gain » (0 = aucun)
+  notifySales: 'limited',     // ventes de mes items (background/sales.js) : off | limited (limiteds seulement) | all (UGC compris)
+  // Deals Rolimon's en notification (background/deal-alerts.js) : un limited mis en vente sous sa value.
+  dealAlerts: false,
+  dealMinPct: 20,             // remise minimum sous la value (le RAP pour un item sans value), en %
+  dealMinValue: 1000,         // value minimum de l'item
+  dealMaxPrice: 0,            // prix maximum, en R$ (0 = sans plafond)
+  dealSkipProjected: true,    // jamais un projected
 
   // --- Son ---------------------------------------------------------------
   sound: true,
@@ -49,7 +59,9 @@ export const DEFAULTS = {
     declined: 'ping',         // refuse, contre, expire
     error:    'alert',        // « Rejected due to an error », intervention Roblox
     revalued: 'coins',        // objet possede reevalue par Rolimon's
-    message:  'ping'          // message prive Roblox
+    message:  'ping',         // message prive Roblox
+    sale:     'success',      // un de mes items vendu
+    deal:     'coins'         // deal Rolimon's sous mes criteres
   },
   volume: 0.6,
   // Trade recu ou conclu : le son dit sa qualite (5 notes, du tres mauvais au
@@ -121,6 +133,7 @@ export const DEFAULTS = {
   onlyWins: false,            // ne notifier que si gain de valeur
   minGainPercent: 0,          // gain minimum en % pour notifier
   minTheirValue: 0,           // valeur minimum de ce qu'on me propose
+  minGainValue: 0,            // gain minimum en value (0 = désactivé) : un +40 % sur un trade de 2k ne sonne plus
   ignoreProjected: false,     // ignorer les trades contenant un item "projected"
   ignoredUsers: [],           // [{id, name}]
   favUsers: [],               // joueurs favoris [{id, name, at}]
@@ -158,9 +171,10 @@ export const SOUNDS = {
 };
 
 /** Familles de son, dans l'ordre ou elles sont jouees quand plusieurs tombent ensemble. */
-export const SOUND_GROUPS = ['inbound', 'accepted', 'error', 'declined', 'revalued', 'message'];
+export const SOUND_GROUPS = ['inbound', 'accepted', 'sale', 'deal', 'error', 'declined', 'revalued', 'message'];
 
 const GROUP_OF = {
+  sale: 'sale', deal: 'deal',
   inbound: 'inbound', counter: 'inbound',
   completed: 'accepted', outbound_accepted: 'accepted',
   outbound_declined: 'declined', outbound_countered: 'declined', outbound_expired: 'declined',

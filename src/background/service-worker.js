@@ -28,6 +28,8 @@ import { proofPrepare, proofShare, proofSave } from './proof.js';
 import { recordSent, sentHistory, clearSent, markHeld } from './sent.js';
 import { roliDeals } from './roli-deals.js';
 import { checkMessages } from './messages.js';
+import { checkSales } from './sales.js';
+import { checkDealAlerts } from './deal-alerts.js';
 import { checkWatchlist, readWatchPrices, watchKey, WATCH_MAX, WATCH_FREE } from './watchlist.js';
 import { ALARM as TRADEADS_ALARM, tradeAdsStatus, saveTradeAds, scheduleTradeAds, runTradeAds, tradeAdsLogin, onTradeAdsTab, drawTradeAds, relayPush, relayPull, getConfig as getTradeAdsConfig } from './tradeads.js';
 import {
@@ -960,6 +962,11 @@ async function tick(reason = 'manual') {
     await refreshLuckyCat(settings);
     await safe(() => checkWatchlist(settings));     // watchlist : une requête catalogue toutes les 2 min au plus
     await safe(() => checkMessages(settings, me.id)); // messages privés Roblox : une requête par passage
+    // Ventes : une requête par minute au plus. Un item parti n'est plus à proposer dans l'éditeur.
+    if (await safe(() => checkSales(settings, me.id, ctx.cat), false)) dropCollectibles(me.id);
+    // Deals Rolimon's sous mes critères (option) : en direct avec RoNote premium Deals.
+    if (settings.dealAlerts) await safe(async () => checkDealAlerts(settings, ctx.cat, await premiumHas('roli_deals')));
+    else await safe(() => checkDealAlerts(settings));
   } catch (e) {
     console.error('[RoNote] tick:', e);
   } finally {
@@ -2587,9 +2594,18 @@ async function handleMessage(msg, sender = null) {
     case 'ronote:test': {
       const settings = await getSettings();
       setLang(settings.lang);
-      await notifySystem(t('Notification de test'),
-        t('Voilà à quoi ressemblera une alerte de trade. Son et affichage OK !'));
-      await playSound(settings);
+      // Un trade d'exemple, jugé comme un vrai : un projected reçu, compté selon les réglages.
+      const it = (name, value, extra = {}) => ({ name, value, rap: value, prudent: value, ...extra });
+      const analysis = {
+        basis: 'value', basisField: 'value', hasValues: true, mainGet: 14200, mainGive: 10000, pctMain: 42, pctRap: 30,
+        get: { items: [it('Sparkle Time Fedora', 9000), it('Clockwork Shades', 5200, { projected: true, noValue: true })], robux: 0 },
+        give: { items: [it('Dominus Empyreus', 10000)], robux: 0 }
+      };
+      const card = { kind: 'inbound', tradeId: 0, partner: { name: 'RoNote' }, analysis, url: 'https://www.roblox.com/trades' };
+      if (!await notifyTrade(card, { ...settings, desktopNotifications: true, quietHours: { enabled: false } })) {
+        await notifySystem(t('Notification de test'), t('Voilà à quoi ressemblera une alerte de trade. Son et affichage OK !'));
+      }
+      if (!await playSoundsFor([card], settings)) await playSound(settings);
       return { ok: true };
     }
     /** Bouton d'ecoute des reglages : joue une sonnerie, meme si le son est coupe. */

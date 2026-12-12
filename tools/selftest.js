@@ -362,6 +362,16 @@ try {
   check("deals Rolimon's : remise RAP et value", rd.dealOf(rdItems['1:5']), { rap: 20, value: 33 });
   rd.applyActivity(rdItems, [[200, 0, 5, 1, 60], [50, 1, 5, 1, 999]]);
   check("deals Rolimon's : changement récent appliqué, ancien ignoré", [rdItems['1:5'].bp, rdItems['1:5'].rap], [60, 100]);
+  const da = await import('../src/background/deal-alerts.js');
+  const rdNow = Date.now();
+  check("deals Rolimon's : alerte sous la remise minimum", da.dealHits([{ key: 'k', bp: 70, value: 100, rap: 90, dealValue: 30, dealRap: 22, at: rdNow }],
+    { dealMinPct: 20, dealMinValue: 50, dealSkipProjected: true }, { since: rdNow - 1, items: {} }, rdNow).map(h => h.off), [30]);
+
+  group('Notifications : ventes et jugement');
+  const sales = await import('../src/background/sales.js');
+  check('ventes : une vente neuve d’un item hors catalogue, mode « toutes »', sales.newSales([{ idHash: 'h', details: { id: 9, name: 'U', type: 'Asset' }, currency: { amount: 5 } }], [], null, 'all').length, 1);
+  const ns = await import('../src/common/notif-score.js');
+  check('jugement : petit gain', ns.tradeScore({ pctMain: 40, mainGet: 1400, mainGive: 1000, deltaMain: 400, get: { items: [] } }, { smallWin: 1000 }).small, true);
   const rdPop = await import('../src/popup/roli-deals.js');
   const rdList = [{ name: 'A', dealRap: 25, dealValue: 5, at: 1, bp: 10 }, { name: 'B', dealRap: 5, dealValue: 40, at: 2, bp: 20, projected: true }];
   check("deals Rolimon's : filtre de remise et projected cachés", rdPop.shownOf(rdList, { basis: 'rap', min: 10, sort: 'deal', proj: false }).map(x => x.name), ['A']);

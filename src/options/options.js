@@ -25,16 +25,17 @@ const BOOLS = ['enabled', 'watchInbound', 'watchCompleted', 'notifyMessages', 'w
   'autoTrackOutbound', 'autoTrackCounters', 'notifyUntrackedOutbound',
   'desktopNotifications', 'showItems', 'requireInteraction', 'openOnClick', 'badge',
   'sound', 'soundByQuality', 'useRolimons', 'rolimonsProfit', 'rolimonsAdFree', 'trackPortfolio', 'robuxTax', 'revalAlerts',
-  'onlyWins', 'ignoreProjected', 'alwaysNotifyCounters',
+  'onlyWins', 'ignoreProjected', 'alwaysNotifyCounters', 'dealAlerts', 'dealSkipProjected',
   'showRare', 'showLuckyCat', 'pageDelta', 'pageItemValues', 'itemPageValue', 'profileCard', 'profileHeader', 'profilePanel', 'profileChart', 'profileTrades', 'sentHistory', 'bannerPct', 'listBadges', 'gamePlayButton', 'composeInPopup', 'listLabels', 'sidePanel', 'syncDevices',
   'anonShowValues', 'anonShowRobux'];
-const SELECTS = ['lang', 'uiTheme', 'valueBasis', 'bannerShow', 'bannerFormat', 'bannerStyle', 'bannerSize',
+const SELECTS = ['lang', 'uiTheme', 'valueBasis', 'notifySales', 'bannerShow', 'bannerFormat', 'bannerStyle', 'bannerSize',
   'listShow', 'listFormat', 'listStyle', 'listSize', 'projectedSize', 'projectedShape', 'projectedCorner', 'demandIcon', 'proofMask', 'proofScope'];
-const NUM_SELECTS = ['pollSeconds', 'historyLimit', 'pageBgDim', 'pageBgBlur'];
+const NUM_SELECTS = ['pollSeconds', 'historyLimit', 'pageBgDim', 'pageBgBlur', 'projectedKeep'];
 // [min, max, décimales] : une saisie hors bornes est ramenée dedans.
 const NUMS = {
   maxNotificationsPerPoll: [1, 20, 0], counterWindowMinutes: [5, 1440, 0],
-  minGainPercent: [-100, 500, 0], minTheirValue: [0, 1e9, 0],
+  minGainPercent: [-100, 500, 0], minTheirValue: [0, 1e9, 0], minGainValue: [0, 1e9, 0], smallWin: [0, 1e9, 0],
+  dealMinPct: [1, 99, 0], dealMinValue: [0, 1e9, 0], dealMaxPrice: [0, 1e9, 0],
   speculativeRatio: [1, 10, 1],
   // En dessous de 3 %, roli.js ne retient meme pas la revision.
   revalMinPercent: [3, 100, 0]
@@ -386,7 +387,7 @@ async function toPageBg(file) {
 }
 const validIcon = (v) => typeof v === 'string' && /^data:image\/(png|jpeg|gif|webp);base64,/.test(v) && v.length < 2e6;
 
-const SOUND_KEYS = ['inbound', 'accepted', 'declined', 'error', 'revalued', 'message'];
+const SOUND_KEYS = ['inbound', 'accepted', 'sale', 'deal', 'declined', 'error', 'revalued', 'message'];
 
 /* Les sons importés (clé `customSounds`) : [{ id, name, data }], joués par
    le service worker sous le nom « custom:<id> ». */

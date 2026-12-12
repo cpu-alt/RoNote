@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Notifications refaites : le gain dans le titre ; un projected reçu ne compte plus à son RAP gonflé (« Piège projected ») ; un petit gain sonne neutre ; filtre Gain minimum ; une alerte quand un de tes items est vendu ; les deals Rolimon's sous tes critères en notification.",
+        "Notifications redone: the gain in the title; a projected received no longer counts at its inflated RAP (“Projected trap”); a small win sounds neutral; a Minimum gain filter; an alert when one of your items sells; Rolimon's deals matching your criteria as notifications."),
       item("Portefeuille calculé depuis ton inventaire Roblox : un limited que Rolimon's ne cote pas compte maintenant au RAP. Moins de requêtes quand Rolimon's ne connaît pas ton compte.",
         "Portfolio computed from your Roblox inventory: a limited Rolimon's does not rate now counts at its RAP. Fewer requests when Rolimon's does not know your account."),
       item("Portefeuille : la value et le RAP s'affichent ensemble d'office. Deals : le compteur ne sort plus du cadre, des cartes plus sobres, et le pseudo du vendeur n'est plus coupé sur les ventes contre Robux.",

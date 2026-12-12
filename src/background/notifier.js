@@ -1,8 +1,8 @@
 import { B, HAS_OFFSCREEN, IS_FIREFOX, safe } from '../common/shim.js';
-import { playToneInPage, playAudioInPage, CUSTOM_MAX_MS, GRADE_TONES, gradeOf } from '../common/tones.js';
+import { playToneInPage, playAudioInPage, CUSTOM_MAX_MS, GRADE_TONES } from '../common/tones.js';
 import { SOUND_GROUPS, soundGroupOf } from '../common/defaults.js';
 import { fmtNum, fmtPct, fmtSigned, inQuietHours, sleep, serialQueue } from '../common/utils.js';
-import { verdict } from '../common/analysis.js';
+import { tradeScore } from '../common/notif-score.js';
 import { TRADE_URL, TAB_URL, ASSET_URL, BUNDLE_URL } from '../common/api.js';
 import { BASIS_SHORT } from '../common/roli.js';
 import { t, p as plural } from '../common/i18n.js';
@@ -162,7 +162,8 @@ const GRADED = new Set(['inbound', 'accepted']);
 export function soundFor(group, events, settings) {
   const chosen = settings.sounds?.[group] || 'none';
   if (chosen === 'none' || !settings.soundByQuality || !GRADED.has(group)) return chosen;
-  const best = Math.max(0, ...events.filter(e => soundGroupOf(e.kind) === group).map(e => gradeOf(e.analysis)));
+  // La note du trade jugé comme la notification (projected ramené à sa place, petit gain neutre).
+  const best = Math.max(0, ...events.filter(e => soundGroupOf(e.kind) === group).map(e => tradeScore(e.analysis, settings)?.grade || 0));
   return best ? GRADE_TONES[best - 1] : chosen;
 }
 
@@ -269,6 +270,9 @@ export const KIND_META = {
   trade_error:        { icon: '⚠️', title: 'Trade rejeté (erreur Roblox)', prio: 2 }
 };
 
+/** Ce qui se juge au gain : le titre porte l'écart (+4,2k, +32 %) au lieu du type, rappelé dessous. */
+const WITH_GAIN = new Set(['inbound', 'counter', 'completed', 'outbound_accepted']);
+
 function itemsLine(side, max = 3) {
   const names = side.items.map(i => i.unknown ? `${i.name} ❔` : i.name);
   const shown = names.slice(0, max).join(', ');
@@ -286,12 +290,19 @@ export async function notifyTrade(card, settings) {
 
   const meta = KIND_META[card.kind] || KIND_META.inbound;
   const a = card.analysis;
-  const v = a ? verdict(a) : null;
+  const s = a ? tradeScore(a, settings) : null;
+  const v = s?.verdict;
   const partner = card.partner?.displayName || card.partner?.name || t('Joueur inconnu');
   const id = `ronote:${card.kind}:${card.tradeId}`;
   const done = card.kind === 'outbound_accepted' || card.kind === 'completed';
+  // Le gain en titre, là où l'œil tombe : pour ce qui arrive ou se conclut, pas pour un refus.
+  const gainTitle = s && !a.incomplete && WITH_GAIN.has(card.kind);
 
   const lines = [];
+  if (s?.cut > 0) {
+    lines.push('⚠️ ' + t('Projected reçu compté à {n} % : {names} (brut {pct})',
+      { n: settings.projectedKeep ?? 50, names: s.traps.slice(0, 2).join(', '), pct: fmtPct(a.pctMain) }));
+  }
   if (a && settings.showItems) {
     const received = t(done ? 'Tu as reçu' : 'Il donne');
     const given = t(done ? 'Tu as donné' : 'Vous donnez');
@@ -319,13 +330,14 @@ export async function notifyTrade(card, settings) {
       t('Value {a} vs RAP {b}', { a: fmtPct(a.pctValue), b: fmtPct(a.pctRap) });
   } else if (a) {
     const flags = [
-      a.projectedIncoming ? '⚠️ ' + t('projected') : null,
+      a.projectedIncoming && !s.cut ? '⚠️ ' + t('projected') : null,
       a.speculativeIncoming ? '📈 ' + t('cote spéculative : très au-dessus des ventes réelles') : null,
       a.movedItems?.length ? '🔁 ' + t('cote révisée') : null,
       a.valueStale ? '⏳ ' + t('Cotes non actualisées') : null
     ].filter(Boolean);
     const rapAside = a.hasValues && a.basis === 'value' ? ` · RAP ${fmtPct(a.pctRap)}` : '';
-    contextMessage = `${v.icon} ${t(v.label)} · ${t(BASIS_SHORT[a.basis] || 'Value')} ${fmtNum(a.mainGet)} vs ${fmtNum(a.mainGive)} (${fmtPct(a.pctMain)})${rapAside}`
+    contextMessage = (gainTitle ? `${t(meta.title)} · ` : '')
+      + `${v.icon} ${t(v.label)} · ${t(BASIS_SHORT[a.basis] || 'Value')} ${fmtNum(s.get)} vs ${fmtNum(s.give)} (${fmtPct(s.pct)})${rapAside}`
       + (flags.length ? ' · ' + flags.join(' · ') : '');
   } else {
     contextMessage = card.statusLabel ? t(card.statusLabel) : undefined;
@@ -339,7 +351,9 @@ export async function notifyTrade(card, settings) {
   const icon = IS_FIREFOX ? null : await iconData(card.headshot);
 
   await create(id, {
-    title: `${meta.icon} ${t(meta.title)}, ${partner}`,
+    title: gainTitle
+      ? `${meta.icon} ${partner} · ${v.icon} ${fmtSigned(s.delta)} (${fmtPct(s.pct)})`
+      : `${meta.icon} ${t(meta.title)}, ${partner}`,
     message: lines.join('\n'),
     contextMessage,
     iconUrl: icon || FALLBACK_ICON,
@@ -437,6 +451,41 @@ export async function notifyWatch(title, message, url) {
   const id = `ronote:watch:${Date.now()}`;
   await create(id, { title, message, iconUrl: FALLBACK_ICON, priority: 2, requireInteraction: false });
   await rememberNotif(id, { url });
+}
+
+/**
+ * Un de mes items vendu (background/sales.js). `sale` : { key, name, amount (R$ touchés), buyer, url, pending,
+ * value, rap, count } ; `count` > 1 = plusieurs exemplaires du même item dans le passage.
+ */
+export async function notifySale(sale, settings) {
+  const id = `ronote:sale:${sale.key}`;
+  const worth = sale.value > 0 ? ` · ${t('Value {v}', { v: fmtNum(sale.value) })}` + (sale.rap > 0 ? ` · RAP ${fmtNum(sale.rap)}` : '') : '';
+  await create(id, {
+    title: `💰 ${t('Vendu : {name}', { name: sale.name })}${sale.count > 1 ? ` ×${sale.count}` : ''}`,
+    message: sale.buyer ? t('{n} R$ pour toi · acheté par {who}', { n: fmtNum(sale.amount), who: sale.buyer })
+      : t('{n} R$ pour toi', { n: fmtNum(sale.amount) }),
+    contextMessage: (sale.pending ? t('Robux en attente (Pending)') : t('Robux crédités')) + worth,
+    iconUrl: FALLBACK_ICON,
+    requireInteraction: settings.requireInteraction,
+    priority: 2
+  });
+  await rememberNotif(id, { url: sale.url });
+}
+
+/** Un deal Rolimon's sous mes critères (background/deal-alerts.js) : un clic ouvre l'item pour l'acheter. */
+export async function notifyDeal(deal, settings) {
+  const id = `ronote:deal:${deal.key}:${deal.bp}`;
+  const icon = IS_FIREFOX ? null : await iconData(deal.thumb);
+  await create(id, {
+    title: `🏷️ ${t('Deal : {name} à {n} R$', { name: deal.name, n: fmtNum(deal.bp) })}`,
+    message: t('−{pct} % sous la {ref} ({v})', { pct: deal.off, ref: deal.ref === 'rap' ? 'RAP' : 'value', v: fmtNum(deal.worth) })
+      + (deal.rap > 0 && deal.ref !== 'rap' ? ` · RAP ${fmtNum(deal.rap)}` : ''),
+    contextMessage: t("Clique pour l'acheter avant les autres."),
+    iconUrl: icon || FALLBACK_ICON,
+    requireInteraction: settings.requireInteraction,
+    priority: 2
+  });
+  await rememberNotif(id, { url: deal.url });
 }
 
 export async function notifySystem(title, message, tag = 'sys') {

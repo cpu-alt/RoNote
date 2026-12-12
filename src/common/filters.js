@@ -1,3 +1,5 @@
+import { tradeScore } from './notif-score.js';
+
 /**
  * Decide si un trade doit declencher une notification.
  * Module volontairement pur (aucune API navigateur) pour etre testable.
@@ -37,12 +39,17 @@ export function passesFilters(card, settings) {
   if (a.valueVeryStale && a.basis !== 'rap') return { ok: true, note: 'cotes non actualisées' };
 
   // --- filtres normaux, sur la base choisie par l'utilisateur --------------
+  // Chiffres de la notification (notif-score.js) : un projected reçu sans value n'y compte pas à son RAP gonflé.
+  const s = tradeScore(a, settings);
 
-  if (settings.minTheirValue > 0 && a.mainGet < settings.minTheirValue) {
+  if (settings.minTheirValue > 0 && s.get < settings.minTheirValue) {
     return { ok: false, why: 'valeur recue < ' + settings.minTheirValue };
   }
-  if (settings.onlyWins && a.pctMain < (settings.minGainPercent || 0)) {
-    return { ok: false, why: 'gain ' + a.pctMain.toFixed(1) + '% < ' + (settings.minGainPercent || 0) + '%' };
+  if (settings.onlyWins && s.pct < (settings.minGainPercent || 0)) {
+    return { ok: false, why: 'gain ' + s.pct.toFixed(1) + '% < ' + (settings.minGainPercent || 0) + '%' };
+  }
+  if (settings.minGainValue > 0 && s.delta < settings.minGainValue) {
+    return { ok: false, why: 'gain ' + Math.round(s.delta) + ' < ' + settings.minGainValue };
   }
   return { ok: true };
 }
