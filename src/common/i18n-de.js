@@ -1355,7 +1355,6 @@ export const DE = {
   "Où": "Wo",
   "Possède": "Besitzt",
   "Aucun item": "Kein Item",
-  "{n} profils": "{n} Profile",
   "Robux": "Robux",
   "En direct : les nouvelles annonces arrivent toutes seules": "Live: Neue Ads erscheinen von selbst",
   "de value": "an Value",

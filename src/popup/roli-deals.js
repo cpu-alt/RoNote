@@ -11,7 +11,7 @@
 import { t } from '../common/i18n.js';
 import { fmtNum, escapeHtml, timeAgo } from '../common/utils.js';
 import { send } from '../common/ui.js';
-import { discoverSwitch } from './deals.js';
+import { discoverSwitch, countHtml } from './deals.js';
 
 const KEY = 'ronote.rdeals';
 const BASES = [['rap', 'RAP'], ['value', 'Value']];
@@ -63,7 +63,7 @@ function paint(root) {
   const box = root.querySelector('[data-rd-q]');
   const typing = box && document.activeElement === box ? box.selectionStart : null;
   const shown = last?.items ? shownOf(last.items, p, query) : null;
-  root.innerHTML = `<div class="pf-head">${discoverSwitch('rdeals', shown ? `<span class="pf-count pf-live">${t('{n} deals', { n: shown.length })}</span>` : '')}
+  root.innerHTML = `<div class="pf-head">${discoverSwitch('rdeals', shown ? countHtml(shown.length, t('{n} deals', { n: shown.length }), t('En direct : les nouvelles annonces arrivent toutes seules')) : '')}
     <div class="pf-bar"><div class="pf-seg" role="radiogroup" aria-label="${escapeHtml(t('Base'))}">${BASES.map(([k, l]) => chip('data-rd-basis', k, l, k === p.basis)).join('')}</div>
       <div class="pf-seg" role="radiogroup" aria-label="${escapeHtml(t('Remise minimum'))}">${MINS.map(m => chip('data-rd-min', m, m ? `−${m}%` : t('Tous'), m === p.min)).join('')}</div></div>
     <div class="pf-bar"><div class="pf-seg" role="radiogroup" aria-label="${escapeHtml(t('Tri'))}">${SORTS.map(([k, l]) => chip('data-rd-sort', k, t(l), k === p.sort)).join('')}</div>

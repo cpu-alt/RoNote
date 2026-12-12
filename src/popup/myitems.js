@@ -16,7 +16,7 @@ import { t } from '../common/i18n.js';
 import { ic } from '../common/icons.js';
 import { fmtNum, escapeHtml } from '../common/utils.js';
 import { send } from '../common/ui.js';
-import { discoverSwitch } from './deals.js';
+import { discoverSwitch, countHtml } from './deals.js';
 import { lockHtml } from './lock.js';
 import { askTwoStepCode } from './twostep.js';
 import { captureFocus, releaseFocus } from './overlay.js';
@@ -269,7 +269,7 @@ function empty(title, text) {
 
 function paint(root) {
   const p = pick();
-  const head = (count) => `<div class="pf-head">${discoverSwitch('myitems', count == null ? '' : `<span class="pf-count">${t('{n} objets', { n: count })}</span>`)}
+  const head = (count) => `<div class="pf-head">${discoverSwitch('myitems', count == null ? '' : countHtml(count, t('{n} objets', { n: count })))}
     <div class="pf-bar"><div class="pf-seg" role="radiogroup" aria-label="${escapeHtml(t('Ratio minimum'))}">${MINS.map(m =>
       chip('data-mi-min', m, m ? 'x' + m + '+' : t('Tous'), m === p.min)).join('')}</div>
       <div class="pf-seg" role="radiogroup" aria-label="${escapeHtml(t('Tri'))}">${SORTS.map(([k, l]) => chip('data-mi-sort', k, t(l), k === p.sort)).join('')}</div></div>

@@ -2249,13 +2249,16 @@ const SLICE_COLORS = ['#4d9fff', '#2fd070', '#c792ea', '#ffb02e', '#ff7a85', '#3
  * localStorage suffit. Stockage bloqué ou vidé, on repart des valeurs par
  * défaut sans rien casser. La recherche, elle, ne survit pas à la fermeture.
  */
-const WALLET_PREFS = ['range', 'series', 'hidden', 'view', 'sort', 'filter'];
-const wallet = { range: '1m', series: ['v'], hidden: false, view: 'list', sort: 'value', filter: 'all', query: '' };
+const WALLET_PREFS = ['range', 'series', 'hidden', 'view', 'sort', 'filter', 'dual'];
+const wallet = { range: '1m', series: ['v', 'r'], hidden: false, view: 'list', sort: 'value', filter: 'all', query: '', dual: true };
 try {
   const saved = JSON.parse(localStorage.getItem(WALLET_KEY) || '{}');
   for (const k of WALLET_PREFS) if (k in saved) wallet[k] = saved[k];
   // Préférence d'avant les courbes superposables : une seule, value ou RAP.
   if (!('series' in saved) && saved.metric === 'r') wallet.series = ['r'];
+  // 12 déc. : value ET RAP d'office. L'ancien défaut (value seule) y passe une fois ; `dual` garde ensuite le choix fait.
+  if (!saved.dual && String(saved.series) === 'v') wallet.series = ['v', 'r'];
+  wallet.dual = true;
 } catch { /* valeurs par défaut */ }
 wallet.series = orderedSeries(wallet.series, WALLET_SERIES);
 

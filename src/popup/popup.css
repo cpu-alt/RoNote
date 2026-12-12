@@ -2129,7 +2129,6 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .dl-card.g-A { --g: var(--win); --g-soft: #2fd0701a; }
 .dl-card.dl-rbx { --g: #3ba55c; --g-soft: #3ba55c1f; }
 /* un filet de la couleur du palier sur le bord gauche */
-.dl-card::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--g); opacity: .85; }
 .dl-card.dl-old { opacity: .55; }
 .dl-card.dl-old:hover { opacity: 1; }
 .dl-top { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 10px; padding: 11px 12px 8px 14px; }
@@ -2551,15 +2550,15 @@ span.ta-slot { cursor: default; }
 .ncl .nc-it img, .ncl .nc-ph, .dl-card .nc-it img, .dl-card .nc-ph { width: 26px; height: 26px; }
 
 /* Deals : même en-tête, la bande d'objets et les raisons à la suite */
-.dl-top { padding: 10px 10px 9px 14px; }
-.dl-card .dl-ln { padding-left: 14px; }
-.dl-why { padding: 0 10px 9px 14px; background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }
-.dl-rb { padding: 8px 10px 10px 14px; border-top: 1px solid var(--line-soft); }
+.dl-top { padding: 10px 10px 9px 12px; }
+.dl-card .dl-ln { padding-left: 12px; }
+.dl-why { padding: 0 10px 9px 12px; background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }
+.dl-rb { padding: 8px 10px 10px 12px; border-top: 1px solid var(--line-soft); }
 
 /* la case « Remplissage auto », en tête des filtres */
 .pf-af { display: flex; align-items: center; gap: 9px; padding: 7px 9px; border-radius: var(--r-md); border: 1px solid var(--line-soft); background: var(--surface); cursor: pointer; }
 .pf-af:hover { border-color: var(--line); }
-.pf-af input { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.pf-af input { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--accent); color-scheme: dark; cursor: pointer; }
 .pf-af span { display: grid; gap: 1px; min-width: 0; }
 .pf-af b { font-size: 11.5px; font-weight: 700; }
 .pf-af small { color: var(--faint); font-size: 10px; }
@@ -2805,10 +2804,12 @@ span.ta-slot { cursor: default; }
 .rd-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .rd-proj { font-style: normal; font-size: 9.5px; font-weight: 700; color: var(--warn); text-transform: uppercase; }
 /* Cinq vues sous Profils (26 nov.) : le sélecteur tient sur une ligne, défile s'il le faut. */
-.dc-switch { gap: 11px; overflow-x: auto; scrollbar-width: none; }
+.dc-switch { gap: 9px; overflow-x: auto; scrollbar-width: none; }
 .dc-switch::-webkit-scrollbar { display: none; }
 .dc-switch button { flex: none; white-space: nowrap; font-size: 12px; }
-.dc-switch .pf-count { flex: none; white-space: nowrap; }
+/* 12 déc. : six vues dans le sélecteur, le compteur sortait du cadre (« 3 dea »). Il reste collé à droite, par-dessus
+   les onglets s'ils débordent (langue plus longue). */
+.dc-switch .pf-count { flex: none; white-space: nowrap; position: sticky; right: 0; min-width: 0; padding-left: 8px; background: var(--bg); }
 
 /* Bandeau « Trade envoyé » (popup.js : sentToast) */
 .rn-toast { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 8px;

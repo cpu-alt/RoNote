@@ -1484,7 +1484,6 @@ const EN = {
   'Aucun item': 'No item',
   "Inventaire": "Inventory",
   "Inventaire minimum": "Minimum inventory",
-  "{n} profils": "{n} profiles",
   "Robux": "Robux",
   "En direct : les nouvelles annonces arrivent toutes seules": "Live: new ads show up on their own",
   "de value": "in value",

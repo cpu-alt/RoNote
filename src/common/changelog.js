@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Portefeuille : la value et le RAP s'affichent ensemble d'office. Deals : le compteur ne sort plus du cadre, des cartes plus sobres, et le pseudo du vendeur n'est plus coupé sur les ventes contre Robux.",
+        "Portfolio: value and RAP are shown together by default. Deals: the counter no longer overflows, cleaner cards, and the seller's name is no longer cut off on Robux sales."),
       item("Code de vérification : si ton code est accepté mais que Roblox refuse le trade pour une autre raison, le message le dit (« Ton code est bon, mais Roblox refuse le trade : … »).",
         "Verification code: if your code is accepted but Roblox refuses the trade for another reason, the message says so (“Your code is fine, but Roblox refuses the trade: …”)."),
       item("Portefeuille : il s'affiche tout de suite après l'installation. Si Rolimon's ne connaît pas encore ton compte (ou si ton inventaire est privé), RoNote le calcule depuis ton inventaire Roblox, au lieu d'afficher « N/A ».",

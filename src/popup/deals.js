@@ -97,6 +97,10 @@ export function knownBadge(uid) {
 export const discoverSwitch = (active, extra = '') => `<div class="dc-switch" role="tablist" aria-label="Neuronal">${[['profiles', t('Profils')], ['deals', t('Deals')], ['myitems', t('Mes items')], ['watch', t('Watchlist')], ['rdeals', "Rolimon's"], ['vchanges', 'Values']]
   .map(([k, l]) => `<button role="tab" data-go-tab="${k}" aria-selected="${k === active}">${l}</button>`).join('')}${extra}</div>`;
 
+/** Le compteur au bout du sélecteur : le nombre seul (six onglets ne laissent plus la place au libellé), le reste en infobulle. */
+export const countHtml = (n, label, live = '') =>
+  `<span class="pf-count${live ? ' pf-live' : ''}" title="${escapeHtml(live ? `${label} · ${live}` : label)}">${n}</span>`;
+
 const chip = (attr, value, label, on, cls = '', role = 'checkbox') =>
   `<button role="${role}" aria-checked="${on}" ${attr}="${escapeHtml(value)}"${cls ? ` class="${cls}"` : ''}>${label}</button>`;
 
@@ -110,8 +114,8 @@ export const filterToggle = (attr, open, active) => `<button class="pf-ftog${act
 
 function toolbarHtml(p, count, counts) {
   const n = (k) => (counts ? `<i class="dl-kn">${counts[k]}</i>` : '');
-  const live = count === null ? '' : `<span class="pf-count pf-live" title="${escapeHtml(t('En direct : les nouvelles annonces arrivent toutes seules'))}">${
-    p.kind === 'robux' ? t('{n} annonces', { n: count }) : t('{n} deals', { n: count })}</span>`;
+  const live = count === null ? '' : countHtml(count, p.kind === 'robux' ? t('{n} annonces', { n: count }) : t('{n} deals', { n: count }),
+    t('En direct : les nouvelles annonces arrivent toutes seules'));
   return `<div class="pf-head">${discoverSwitch('deals', live)}
     <div class="pf-bar"><div class="pf-seg dl-kinds" role="radiogroup" aria-label="${escapeHtml(t('Liste'))}">${KINDS.map(([k, l]) =>
       `<button role="radio" aria-checked="${k === p.kind}" data-dl-kind="${k}">${t(l)}${n(k)}</button>`).join('')}</div>
@@ -224,7 +228,7 @@ function robuxHtml(r, isNew) {
   return `<article class="pf-card dl-card dl-rbx${isNew ? ' pf-new' : ''}${stale(r)}" data-dl-id="r${Number(r.id)}">
     <header class="dl-top">
       <span class="dl-grade dl-r" aria-hidden="true"><b>R$</b></span>
-      <span class="dl-gain"><b>${fmtNum(r.value)}${knownBadge(uid)}</b><small>${r.only_robux ? t('Robux seulement') : t('Robux ou items')} · ${who(r)} · ${ago(r.at)}</small></span>
+      <span class="dl-gain"><b>${fmtNum(r.value)}<span class="pf-known">${r.only_robux ? t('Robux seulement') : t('Robux ou items')}</span>${knownBadge(uid)}</b><small>${who(r)} · ${ago(r.at)}</small></span>
       ${acts(uid, 'r' + Number(r.id))}
     </header>
     <div class="dl-rb"><div class="dl-one">${nwTilesHtml(r.get)}</div>

@@ -731,6 +731,12 @@ if (shot.get('tab')) {
   pdoc.querySelector(`.tab[data-tab="${shot.get('tab')}"]`)?.click();
   // Le défilement attend que la liste ait du contenu : sinon il retombe à zéro.
   await until(() => pdoc.querySelector('#list .tc-swap, #list .w-hero, #list .h-hero, #list .jr, #list .empty'));
+  // `click=sel1|sel2` : clique ces éléments dans l'ordre (un sous-onglet, un filtre), avant le défilement.
+  for (const sel of (shot.get('click') || '').split('|').filter(Boolean)) {
+    await until(() => pdoc.querySelector(sel));
+    pdoc.querySelector(sel)?.click();
+    await new Promise(r => setTimeout(r, 400));
+  }
   if (shot.get('scroll')) pdoc.getElementById('list').scrollTop = Number(shot.get('scroll'));
   // `scrub=0.6` : simule le survol du graphique à 60 % de sa largeur.
   if (shot.get('scrub')) {

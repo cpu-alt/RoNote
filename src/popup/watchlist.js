@@ -11,7 +11,7 @@ import { t } from '../common/i18n.js';
 import { ic } from '../common/icons.js';
 import { fmtNum, escapeHtml } from '../common/utils.js';
 import { send } from '../common/ui.js';
-import { discoverSwitch } from './deals.js';
+import { discoverSwitch, countHtml } from './deals.js';
 
 let last = null;       // la dernière réponse du worker
 let found = [];        // résultats de la recherche
@@ -60,7 +60,7 @@ function foundHtml() {
 function paint(root) {
   const items = last?.items || [];
   const hits = items.filter(w => stateOf(w) === 'hit').length;
-  const head = `<div class="pf-head">${discoverSwitch('watch', `<span class="pf-count">${t('{n} objets', { n: items.length })}</span>`)}
+  const head = `<div class="pf-head">${discoverSwitch('watch', countHtml(items.length, t('{n} objets', { n: items.length })))}
     <div class="pf-bar dl-search"><input type="search" data-wl-q placeholder="${escapeHtml(t('Ajouter un item (nom, initiales)'))}"
       value="${escapeHtml(query)}" aria-label="${escapeHtml(t('Ajouter un item'))}" autocomplete="off" spellcheck="false"></div>${foundHtml()}</div>`;
   if (!last) { root.innerHTML = head + `<div class="pf-list">${'<div class="pf-skel"></div>'.repeat(3)}</div>`; return; }

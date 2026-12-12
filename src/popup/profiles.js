@@ -96,7 +96,7 @@ const chip = (attr, value, label, on, cls = '', role = 'radio') =>
   `<button role="${role}" aria-checked="${on}" ${attr}="${escapeHtml(String(value))}"${cls ? ` class="${cls}"` : ''}>${label}</button>`;
 
 function toolbarHtml(p, count) {
-  const live = `<span class="pf-count${count === null ? '' : ' pf-live'}" title="${escapeHtml(t('En direct : les nouveaux profils arrivent tout seuls'))}">${count === null ? '' : t('{n} profils', { n: count })}</span>`;
+  const live = `<span class="pf-count${count === null ? '' : ' pf-live'}" title="${escapeHtml(t('En direct : les nouveaux profils arrivent tout seuls'))}">${count === null ? '' : count}</span>`;
   return `<div class="pf-head">${discoverSwitch('profiles', live)}
     <div class="pf-bar"><div class="pf-seg" role="radiogroup" aria-label="${escapeHtml(t('Liste'))}">${SOURCES.map(([k, label]) =>
       chip('data-pf-src', k, t(label), k === p.src)).join('')}</div>
@@ -219,7 +219,7 @@ async function poll(root) {
 
   const count = root.querySelector('.pf-count');
   if (count) {
-    count.textContent = t('{n} profils', { n: shown.length });
+    count.textContent = shown.length;
     count.classList.remove('pf-bump'); void count.offsetWidth; count.classList.add('pf-bump');
   }
   if (reading) {
