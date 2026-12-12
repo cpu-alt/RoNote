@@ -79,15 +79,14 @@ button { font: inherit; color: inherit; }
   display: flex; align-items: center; justify-content: space-between;
   padding: 10px 12px 8px;
 }
-/* Le compte suivi : portrait, nom, @pseudo. Tout le bloc ouvre le menu. */
-/* 13 déc. : un vrai bouton (fond, bord, chevron visible) : rien ne disait que le nom du compte se déplie. */
+/* Le compte suivi : portrait, nom, @pseudo. Tout le bloc ouvre les comptes ; le menu a son bouton (.menu-btn). */
 .me {
   display: flex; align-items: center; gap: 9px; min-width: 0; max-width: 250px;
-  margin: -4px 0 -4px -6px; padding: 4px 9px 4px 6px;
-  background: #ffffff08; border: 1px solid #ffffff12; border-radius: 12px; cursor: pointer; text-align: left;
-  transition: background var(--d-fast), border-color var(--d-fast), transform var(--d-mod) var(--spring-pop);
+  margin: -4px 0 -4px -6px; padding: 4px 8px 4px 6px;
+  background: none; border: 0; border-radius: 12px; cursor: pointer; text-align: left;
+  transition: background var(--d-fast), transform var(--d-mod) var(--spring-pop);
 }
-.me:hover, .me[aria-expanded="true"] { background: #ffffff12; border-color: #ffffff22; }
+.me:hover, .me[aria-expanded="true"] { background: #ffffff0a; }
 .me:active { transform: scale(.97); }
 .me-av {
   position: relative; flex: none; display: grid; place-items: center; overflow: hidden;
@@ -108,8 +107,6 @@ body.paused .me > .me-av { box-shadow: 0 0 0 1.5px var(--warn); }
   font-size: 11px; color: var(--dim);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.me-chev { flex: none; width: 15px; height: 15px; margin-left: 2px; color: var(--dim); transition: transform var(--d-mod) var(--spring); }
-.me[aria-expanded="true"] .me-chev { transform: rotate(180deg); }
 .me.anon .me-av { color: var(--accent); }
 
 /* Le menu du compte : une feuille qui tombe sous l'entête. */
@@ -172,7 +169,7 @@ body.paused .me > .me-av { box-shadow: 0 0 0 1.5px var(--warn); }
 .mm-row.mm-wide > span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .mm-row.mm-wide b { font-size: 12.5px; font-weight: 650; }
 .mm-row.mm-wide small { color: var(--faint); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mm-row.mm-wide .mm-go { flex: none; width: 14px; height: 14px; color: var(--faint); transform: rotate(-90deg); }
+.mm-row.mm-wide .mm-go, .mm-row.mm-tool .mm-go { flex: none; width: 14px; height: 14px; color: var(--faint); transform: rotate(-90deg); }
 .mm-row.mm-wide.mm-off { opacity: .5; cursor: not-allowed; pointer-events: none; user-select: none; }
 .mm-row.mm-wide.mm-off b { text-decoration: line-through; }
 .mm-row.mm-wide.mm-off > .ic:first-child { color: var(--faint); }
@@ -2880,3 +2877,22 @@ span.ta-slot { cursor: default; }
 .h-tools .mm-grid { padding: 0 0 4px; }
 .h-tools .mm-row.mm-wide { margin: 0 0 4px; width: 100%; }
 .h-tools .mm-row.mm-wide:last-child { margin-bottom: 0; }
+
+/* 13 déc. : le menu a son bouton, écrit en toutes lettres. Avant, il se cachait derrière le nom du compte,
+   que rien ne désignait comme dépliable. */
+.top { gap: 6px; }
+.actions { flex: none; margin-left: auto; }
+.menu-btn {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px 0 10px;
+  border-radius: 13px; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--fg);
+  background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+  transition: background var(--d-fast), border-color var(--d-fast), transform var(--d-mod) var(--spring-pop);
+}
+.menu-btn .ic { width: 15px; height: 15px; color: var(--accent); }
+.menu-btn:hover, .menu-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 26%, transparent); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.menu-btn:active { transform: scale(.96); }
+/* Sa feuille tombe sous lui, à droite ; chaque outil dit ce qu'il fait. */
+.me-menu[data-kind="menu"] { left: auto; right: 8px; width: 304px; transform-origin: calc(100% - 40px) 0; }
+.me-menu .mm-sec:first-child { border-top: 0; padding-top: 4px; }
+.mm-row.mm-tool { padding: 5px 8px 5px 6px; }
+.mm-row.mm-tool > .jr-ic { flex: none; width: 30px; height: 30px; border-radius: 10px; }

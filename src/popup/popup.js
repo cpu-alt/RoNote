@@ -278,23 +278,29 @@ const menuTile = (act, icon, label) =>
 const menuWide = (act, icon, title, sub, cls = '') =>
   `<button class="mm-row mm-wide ${cls}" role="menuitem" data-mm="${act}">${ic(icon)}<span><b>${title}</b><small>${escapeHtml(sub)}</small></span>${ic('chevron', 'mm-go')}</button>`;
 
-/** Les outils de RoNote : dans le menu du compte ET sur l'accueil (toolsHtml), mêmes entrées, mêmes gestes. */
-const toolsRows = () => `${MASS_SEND ? menuWide('mass', 'workflow', 'Mass send', t('Un trade, plusieurs joueurs'))
+/** Les outils de RoNote, dits une fois : le menu les explique en une ligne, l'accueil les pose en tuiles. */
+const tools = () => [
+  ['history', 'journal', t('Journal'), t('Tout ce que RoNote a vu passer')],
+  ['profiles', 'radar', t('Profils'), t('Les joueurs à qui proposer un trade')],
+  ['deals', 'flame', t('Deals'), t('Les bonnes affaires, en direct')],
+  ['vchanges', 'chart', t('Value changes'), t('Les values qui viennent de bouger')],
+  ['tradeads', 'send', t('Trade ads'), t('Ton annonce, republiée toute seule')],
+  ['coin', 'coin', t('Pile ou face'), t('Pour trancher un trade indécis')]
+];
+// Une ligne du menu, dans le vocabulaire de l'accueil (« À traiter ») : icône, nom, ce que ça fait.
+const menuTool = ([act, icon, label, sub]) =>
+  `<button class="mm-row mm-tool" role="menuitem" data-mm="${act}"><span class="jr-ic" data-tone="accent">${ic(icon)}</span><span class="jr-m"><span class="jr-t">${label}</span><span class="jr-s">${escapeHtml(sub)}</span></span>${ic('chevron', 'mm-go')}</button>`;
+
+const toolsRows = (described = false) => `${MASS_SEND ? menuWide('mass', 'workflow', 'Mass send', t('Un trade, plusieurs joueurs'))
       // Paquet publié sans Mass send (flags.js) : l'entrée reste visible, barrée, sans action possible (MYd, 7 déc.).
       : `<div class="mm-row mm-wide mm-off" aria-disabled="true">${ic('workflow')}<span><b>Mass send</b><small>${escapeHtml(t('Bientôt'))}</small></span></div>`}
-    <div class="mm-grid">
-      ${menuTile('history', 'journal', t('Journal'))}
-      ${menuTile('profiles', 'radar', t('Profils'))}
-      ${menuTile('deals', 'flame', t('Deals'))}
-      ${menuTile('vchanges', 'chart', t('Value changes'))}
-      ${menuTile('tradeads', 'send', t('Trade ads'))}
-      ${menuTile('coin', 'coin', t('Pile ou face'))}
-    </div>
+    ${described ? tools().map(menuTool).join('') : `<div class="mm-grid">${tools().map(([act, icon, label]) => menuTile(act, icon, label)).join('')}</div>`}
     ${menuWide('premium', 'star', 'RoNote Premium', t('Best price, vrai prix, trades des joueurs'), 'mm-prem')}`;
 
 /**
  * 13 déc. : beaucoup d'utilisateurs ne trouvaient pas ces outils, rangés derrière le nom du compte (rien ne dit
- * qu'il se déplie). Ils sont maintenant posés sur l'accueil, sans rien à déplier ; le menu reste un raccourci.
+ * qu'il se déplie). Ils sont maintenant posés sur l'accueil, sans rien à déplier, et le menu a son propre bouton,
+ * écrit « Menu » (#btn-menu). Le nom du compte n'ouvre plus que les comptes.
  */
 const toolsHtml = () => `<section class="panel h-panel h-tools">
     <div class="panel-h"><span>${t('Outils')}</span></div>
@@ -333,27 +339,40 @@ function fillMeMenu() {
         </div>`).join('')
     : '';
 
-  menu.innerHTML = `${head}${list}
-    ${menuRow('add', others.length ? 'swap' : 'plus', t(others.length ? 'Changer ou ajouter un compte' : 'Ajouter un compte'))}
-    <div class="mm-hint"${hint ? '' : ' hidden'}>${escapeHtml(hint)}</div>
-    <div class="mm-sec">${t('Outils')}</div>
-    ${toolsRows()}
+  // Deux feuilles, un seul gabarit : « Menu » (outils et réglages du moment) et le compte (qui je suis, en changer).
+  menu.innerHTML = menu.dataset.kind === 'menu'
+    ? `<div class="mm-sec">${t('Outils')}</div>
+    ${toolsRows(true)}
     <div class="mm-sep"></div>
     ${menuRow('anon', anon ? 'eye-off' : 'eye', t(anon ? 'Quitter le mode anonyme' : 'Mode anonyme'), '<kbd>H</kbd>')}
     ${menuRow('pause', data.settings?.enabled ? 'pause' : 'play', t(data.settings?.enabled ? 'Mettre en pause' : 'Reprendre la surveillance'))}
+    ${menuRow('options', 'settings', t('Réglages'))}`
+    : `${head}${list}
+    ${menuRow('add', others.length ? 'swap' : 'plus', t(others.length ? 'Changer ou ajouter un compte' : 'Ajouter un compte'))}
+    <div class="mm-hint"${hint ? '' : ' hidden'}>${escapeHtml(hint)}</div>
     ${me ? menuRow('profile', 'external', t('Mon profil Roblox')) : ''}`;
 }
 
-function openMeMenu() {
-  if ($('#me-menu')) { closeMeMenu(); return; }
+const MENU_BTN = { me: '#btn-me', menu: '#btn-menu' };
+const menuBtn = (menu) => $(MENU_BTN[menu?.dataset.kind] || MENU_BTN.me);
+
+function openMeMenu(kind) {
+  const old = $('#me-menu');
+  if (old?.dataset.kind === kind) { closeMeMenu(); return; }
+  if (old) {   // l'autre feuille était ouverte : on passe de l'une à l'autre, sans attendre sa sortie
+    document.removeEventListener('pointerdown', outsideMeMenu, true);
+    menuBtn(old).setAttribute('aria-expanded', 'false');
+    old.remove();
+  }
   const menu = document.createElement('div');
   menu.id = 'me-menu';
   menu.className = 'me-menu';
+  menu.dataset.kind = kind;
   menu.setAttribute('role', 'menu');
-  menu.setAttribute('aria-label', t('Compte et raccourcis'));
+  menu.setAttribute('aria-label', t(kind === 'menu' ? 'Menu' : 'Changer ou ajouter un compte'));
   document.body.append(menu);
   fillMeMenu();
-  $('#btn-me').setAttribute('aria-expanded', 'true');
+  menuBtn(menu).setAttribute('aria-expanded', 'true');
   menu.querySelector('.mm-row')?.focus({ preventScroll: true });
   menu.addEventListener('click', onMeMenu);
   menu.addEventListener('keydown', (e) => {
@@ -370,14 +389,14 @@ function closeMeMenu({ focus = false } = {}) {
   const menu = $('#me-menu');
   if (!menu || menu.classList.contains('out')) return;
   document.removeEventListener('pointerdown', outsideMeMenu, true);
-  $('#btn-me').setAttribute('aria-expanded', 'false');
+  menuBtn(menu).setAttribute('aria-expanded', 'false');
   menu.classList.add('out');
   setTimeout(() => menu.remove(), REDUCED_MOTION ? 0 : 120);
-  if (focus) $('#btn-me').focus();
+  if (focus) menuBtn(menu).focus();
 }
 
 function outsideMeMenu(e) {
-  if (!e.target.closest('#me-menu, #btn-me')) closeMeMenu();
+  if (!e.target.closest('#me-menu, #btn-me, #btn-menu')) closeMeMenu();
 }
 
 const ROBLOX_HOME = 'https://www.roblox.com/home';
@@ -422,6 +441,7 @@ async function menuAct(act) {
   else if (act === 'mass' && MASS_SEND) { B.tabs.create({ url: B.runtime.getURL('mass/mass.html') }); if (!IN_PANEL) window.close(); }
   else if (act === 'premium') B.tabs.create({ url: B.runtime.getURL('options/options.html#s-premium') });
   else if (act === 'history') selectTab('history');
+  else if (act === 'options') B.runtime.openOptionsPage();
   else if (act === 'profile') B.tabs.create({ url: `https://www.roblox.com/users/${Number(data.state?.userId)}/profile` });
 }
 
@@ -3550,7 +3570,8 @@ document.querySelectorAll('.tab').forEach(el => {
   });
 });
 
-$('#btn-me').addEventListener('click', openMeMenu);
+$('#btn-me').addEventListener('click', () => openMeMenu('me'));
+$('#btn-menu').addEventListener('click', () => openMeMenu('menu'));
 // Les objets des cartes Neuronal et de l'onglet Profils (nwcard.js, profiles.js) : un seul écouteur
 // pour tout le popup, fiches et superpositions comprises, qui se redessinent sans le recâbler.
 // Le sélecteur Profils | Deals en tête des deux vues.
