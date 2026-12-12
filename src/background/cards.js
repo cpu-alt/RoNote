@@ -116,10 +116,21 @@ export async function getCapturedTrade(tradeId) {
  * a chaque ouverture du popup, un appel reseau par carte.
  */
 const memDetails = new Map(); // tradeId -> {at, sig, detail, card}
-let detailsDirty = false;    // evite de reecrire le cache a chaque tour
+const dirtyIds = new Set();  // fiches a reecrire : seules elles partent au stockage
+let detailsDirty = false;    // l'index (la liste des ids gardes) est a reecrire
 let detailsLoaded = false;   // le cache stocke a ete fusionne en memoire
 let detailsLoading = null;   // lecture en cours : deux demandes simultanees ne la doublent pas
 let detailsSaveTimer = null;
+let storedIds = [];          // les ids que le stockage contient, d'apres l'index
+
+/**
+ * UNE CLE PAR TRADE (12 dec.). Le cache tenait dans une seule cle `details` (~1 Mo pour 150 trades) : chaque
+ * nouveau trade la reecrivait en entier, et chaque onglet roblox.com qui ecoute le stockage recevait l'ancienne
+ * et la nouvelle valeur (2 Mo). Chaque fiche a maintenant sa cle `dc:<id>` (~7 Ko), et `detailIds` les liste.
+ */
+const DC = 'dc:';
+const INDEX = 'detailIds';
+const LEGACY = 'details';
 
 /**
  * Lu une fois par vie du worker. Le test porte sur un drapeau, pas sur la
@@ -130,20 +141,30 @@ let detailsSaveTimer = null;
 export async function loadDetailCache() {
   if (detailsLoaded) return;
   if (!detailsLoading) {
-    detailsLoading = B.storage.local.get('details').then(({ details }) => {
+    detailsLoading = (async () => {
+      const got = await B.storage.local.get([INDEX, LEGACY]);
+      storedIds = Array.isArray(got[INDEX]) ? got[INDEX].map(Number) : [];
+      const recs = storedIds.length ? await B.storage.local.get(storedIds.map(id => DC + id)) : {};
+      const all = Object.entries(recs).map(([k, rec]) => [k.slice(DC.length), rec]);
+      // L'ancienne cle unique : reprise une fois, ecrite fiche par fiche a la sauvegarde suivante.
+      const legacy = got[LEGACY] && typeof got[LEGACY] === 'object' ? Object.entries(got[LEGACY]) : [];
       const now = Date.now();
-      for (const [id, rec] of Object.entries(details || {})) {
-        if (now - (rec?.at || 0) < DETAIL_KEEP && !memDetails.has(Number(id))) memDetails.set(Number(id), rec);
+      for (const [id, rec] of [...all, ...legacy]) {
+        const n = Number(id);
+        if (now - (rec?.at || 0) >= DETAIL_KEEP || memDetails.has(n)) continue;
+        memDetails.set(n, rec);
+        if (!storedIds.includes(n)) dirtyIds.add(n);
       }
+      if (got[LEGACY] !== undefined) detailsDirty = true;
       detailsLoaded = true;
-    }).finally(() => { detailsLoading = null; });
+    })().finally(() => { detailsLoading = null; });
   }
   await detailsLoading;
 }
 
 /**
- * Le cache pese quelques centaines de Ko : pendant que le popup charge ses
- * listes lot par lot, on l'ecrit une fois a la fin plutot qu'apres chaque lot.
+ * Pendant que le popup charge ses listes lot par lot, on ecrit une fois a la
+ * fin plutot qu'apres chaque lot.
  */
 export function saveDetailCacheSoon() {
   clearTimeout(detailsSaveTimer);
@@ -152,31 +173,48 @@ export function saveDetailCacheSoon() {
 
 export async function saveDetailCache() {
   clearTimeout(detailsSaveTimer);
-  if (!detailsDirty) return;
-  // Jamais sans le cache stocke : ecrire la memoire seule l'effacerait.
+  if (!detailsDirty && !dirtyIds.size) return;
+  // Jamais sans le cache stocke : l'index ecrit depuis la memoire seule oublierait les fiches gardees.
   await loadDetailCache();
-  detailsDirty = false;
-  const entries = [...memDetails.entries()]
+  const now = Date.now();
+  const keep = [...memDetails.entries()]
+    .filter(([, rec]) => now - (rec?.at || 0) < DETAIL_KEEP)
     .sort((a, b) => (b[1].at || 0) - (a[1].at || 0))
     .slice(0, DETAIL_CAP);
-  memDetails.clear();
-  const obj = {};
-  for (const [id, rec] of entries) { memDetails.set(id, rec); obj[id] = rec; }
-  await B.storage.local.set({ details: obj });
+  const ids = keep.map(([id]) => id);
+  const kept = new Set(ids);
+  for (const id of [...memDetails.keys()]) if (!kept.has(id)) memDetails.delete(id);
+  const write = {};
+  for (const id of dirtyIds) if (kept.has(id)) write[DC + id] = memDetails.get(id);
+  const gone = storedIds.filter(id => !kept.has(id)).map(id => DC + id);
+  if (detailsDirty || gone.length || ids.some(id => !storedIds.includes(id))) write[INDEX] = ids;
+  dirtyIds.clear();
+  detailsDirty = false;
+  // Fiches d'abord, index ensuite : un worker coupe entre les deux laisse au pire une fiche orpheline, jamais un id sans fiche.
+  if (Object.keys(write).length) await B.storage.local.set(write);
+  storedIds = ids;
+  if (gone.length) await B.storage.local.remove(gone);
+  if ((await B.storage.local.get(LEGACY))[LEGACY] !== undefined) await B.storage.local.remove(LEGACY);
 }
 
 /** Un trade refuse ou annule quitte le cache : la lecture suivante ne le ramene pas. */
 export async function forgetCard(tradeId) {
   await loadDetailCache();
   memDetails.delete(Number(tradeId));
+  dirtyIds.delete(Number(tradeId));
   detailsDirty = true;
   await saveDetailCache();
 }
 
-/** Changement de compte : le cache stocke vient d'etre vide, la memoire suit. */
-export function resetCards() {
+/** Changement de compte : le cache stocke est vide, la memoire suit. */
+export async function resetCards() {
+  await loadDetailCache();
+  const keys = [...new Set([...storedIds, ...memDetails.keys()])].map(id => DC + id);
   memDetails.clear();
-  detailsLoaded = true;
+  dirtyIds.clear();
+  detailsDirty = false;
+  storedIds = [];
+  await B.storage.local.remove([...keys, INDEX, LEGACY]);
 }
 
 /** Les details bruts gardes en memoire, du plus recent au plus ancien. */
@@ -254,7 +292,7 @@ export async function makeCard(detail, kind, myId, cat, settings, prev = null) {
   // et réécrire tout le cache (quelques centaines de Ko, diffusés à chaque onglet) pour rien coûtait cher.
   const old = memDetails.get(card.tradeId)?.card;
   memDetails.set(card.tradeId, { at: Date.now(), sig: analysisSig(cat, settings), detail, card });
-  if (!old || JSON.stringify(old) !== JSON.stringify(card)) detailsDirty = true;
+  if (!old || JSON.stringify(old) !== JSON.stringify(card)) dirtyIds.add(card.tradeId);
   return card;
 }
 

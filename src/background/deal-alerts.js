@@ -21,6 +21,7 @@ import { B, safe } from '../common/shim.js';
 import { inQuietHours } from '../common/utils.js';
 import { roliDeals } from './roli-deals.js';
 import { notifyDeal, playSoundsFor } from './notifier.js';
+import { notifiedElsewhere, shareNotifs } from '../common/sync.js';
 
 const KEY = 'dealAlerted';
 const EVERY = 60 * 1000;
@@ -86,7 +87,12 @@ export async function checkDealAlerts(settings, cat, live) {
   if (!hits.length || settings.desktopNotifications === false) return;
   const quiet = inQuietHours(settings.quietHours);
   if (quiet && !settings.quietHours.stillNotify) return;
+  // Synchro entre appareils : un deal déjà montré sur l'autre PC ne sonne pas une deuxième fois ici.
+  const elsewhere = await safe(() => notifiedElsewhere(settings), new Set());
+  const shown = hits.filter(h => !elsewhere.has(`ronote:deal:${h.key}:${h.bp}`));
+  if (!shown.length) return;
   if (!quiet) safe(() => playSoundsFor([{ kind: 'deal' }], settings));
   const max = Math.max(1, settings.maxNotificationsPerPoll || 5);
-  for (const h of hits.slice(0, max)) await safe(() => notifyDeal(h, settings));
+  for (const h of shown.slice(0, max)) await safe(() => notifyDeal(h, settings));
+  await safe(() => shareNotifs(shown.slice(0, max).map(h => `ronote:deal:${h.key}:${h.bp}`), settings));
 }

@@ -9,7 +9,7 @@ import { DEMAND_LABEL, TREND_LABEL } from '../common/roli.js';
 import { t, p as plural, locale } from '../common/i18n.js';
 import { ic, fillIcons } from '../common/icons.js';
 import { partnerTimeline, partnerStats, accountAge, YOUNG_ACCOUNT_DAYS } from '../common/player.js';
-import { withDefaults, withStateDefaults, keepWithToday, SEND_LIMIT, sentWindow } from '../common/state.js';
+import { withDefaults, withPulse, keepWithToday, SEND_LIMIT, sentWindow } from '../common/state.js';
 import { $, send, ask, applyLang as applyPageLang, onStoredChange, factHtml, REDUCED_MOTION } from '../common/ui.js';
 import { renderProfiles } from './profiles.js';
 import { renderDeals, compose, prefs as dealPrefs, AUTOFILL_LEGACY } from './deals.js';
@@ -3398,7 +3398,7 @@ function mineOnly(list) {
 }
 
 /** Ce que le popup lit dans `storage.local`, sous les noms du stockage. */
-const STORED = ['settings', 'state', 'history', 'portfolio', 'portfolioReport'];
+const STORED = ['settings', 'state', 'pulse', 'history', 'portfolio', 'portfolioReport'];
 
 /**
  * Des valeurs lues dans le stockage, telles quelles : rangées par le service
@@ -3407,7 +3407,9 @@ const STORED = ['settings', 'state', 'history', 'portfolio', 'portfolioReport'];
  */
 function adoptStored(got) {
   if ('settings' in got) data.settings = withDefaults(got.settings);
-  if ('state' in got) data.state = withStateDefaults(got.state);
+  // `pulse` = les heures du dernier passage, écrites seules quand rien d'autre n'a bougé (voir state.js).
+  if ('state' in got) data.state = withPulse(got.state, got.pulse || data.state);
+  else if (got.pulse && data.state) data.state = withPulse(data.state, got.pulse);
   if ('history' in got) data.history = keepWithToday(Array.isArray(got.history) ? got.history : [], 100);
   if ('history' in got || 'state' in got) data.history = mineOnly(data.history);
   if ('portfolio' in got) data.portfolio = Array.isArray(got.portfolio) ? got.portfolio : [];
@@ -3698,6 +3700,12 @@ B.storage.local.get('walletGoal').then(got => setGoal(got?.walletGoal)).catch(()
 onStoredChange(['walletGoal'], 50, (v) => setGoal(v.walletGoal));
 
 onStoredChange(STORED, 200, (values) => {
+  // Un passage sans nouveauté n'écrit que son pouls : seul « vérifié il y a… » de l'en-tête change.
+  if (Object.keys(values).length === 1 && values.pulse && !zoomed) {
+    adoptStored(values);
+    if (data.settings) renderHeader();
+    return;
+  }
   Object.assign(pendingChanges, values);
   applyChanges();
 });

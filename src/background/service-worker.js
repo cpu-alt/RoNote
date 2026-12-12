@@ -646,14 +646,15 @@ async function refreshPortfolio(state, settings, cat, { force = false } = {}) {
 /**
  * Croise les revisions de cote avec ce que le joueur possede (revalue.js).
  *
- * `state.revalSince` joue le role de la photo initiale des flux : au premier passage,
- * ou tant que l'option est coupee, il suit l'heure courante sans rien notifier.
- * Sinon, activer l'option ferait tomber d'un coup 7 jours de revisions.
+ * `state.revalSince` joue le role de la photo initiale des flux : au premier passage actif, il prend
+ * l'heure courante sans rien notifier. Sinon, activer l'option ferait tomber d'un coup 7 jours de revisions.
+ * Option coupee : 0, pas l'heure courante, qui changeait l'etat (et le faisait reecrire) a chaque passage.
  */
 async function stepRevaluations(ctx) {
   const { settings, state } = ctx;
   const active = settings.revalAlerts && settings.useRolimons && settings.trackPortfolio;
-  if (!active || !state.revalSince) {
+  if (!active) { state.revalSince = 0; return; }
+  if (!state.revalSince) {
     state.revalSince = Date.now();
     return;
   }
@@ -695,12 +696,12 @@ async function stepRevaluations(ctx) {
 async function forgetAccount(state, streams) {
   for (const k of Object.keys(streams)) delete streams[k];
   state.tracked = {}; state.counterHints = {}; state.myCounters = {}; state.links = {};
-  await B.storage.local.set({ details: {}, portfolio: [], portfolioReport: null });
+  await B.storage.local.set({ portfolio: [], portfolioReport: null });
   state.portfolioAt = 0; state.historyFetchedAt = 0; state.historyFails = 0; state.historyLastAt = 0; state.chartScannedAt = 0;
   state.portfolioLast = null; state.portfolioRank = 0; state.collectibles = 0;
   state.revalSince = 0;
   state.inboundCount = 0; state.inboundPage = ''; state.inboundCountAt = 0;
-  resetCards();
+  await resetCards();
   await clearThumbs();
 }
 
@@ -849,7 +850,6 @@ async function tick(reason = 'manual') {
     state.backoffUntil = 0;
     state.backoffWhy = '';
     state.rateHits = 0;
-    state.tickCount = (state.tickCount || 0) + 1;
 
     const windowMs = Math.max(1, Number(settings.counterWindowMinutes) || 90) * 60000;
     purgeHints(state.counterHints, windowMs);

@@ -75,6 +75,54 @@ function preset(state = {}) {
 const SW = new URL('../src/background/service-worker.js', import.meta.url).href;
 
 const CASE = process.argv[2] || 'absent';
+if (CASE === 'cache') {
+  // Le cache des trades, une clé par trade (12 déc.) : reprise de l'ancienne clé unique, oubli, changement de compte.
+  console.log('\nLe cache des trades, une clé par trade');
+  preset();
+  const rec = (id, ago = 0) => ({ at: Date.now() - ago, sig: 'x', detail: { id }, card: { tradeId: id } });
+  store.set('details', { 1: rec(1), 2: rec(2, 1000), 3: rec(3, 8 * 864e5) });
+  const cards = await import('../src/background/cards.js');
+  await cards.loadDetailCache();
+  await cards.saveDetailCache();
+  check('l\'ancienne clé est reprise fiche par fiche, puis effacée',
+    store.has('dc:1') && store.has('dc:2') && !store.has('details') && JSON.stringify(store.get('detailIds')) === '[1,2]');
+  check('une fiche de plus de 7 jours n\'est pas reprise', !store.has('dc:3') && !cards.cachedDetail(3));
+  const written = [];
+  const set = chrome.storage.local.set;
+  chrome.storage.local.set = async (obj) => { written.push(...Object.keys(obj)); return set(obj); };
+  await cards.saveDetailCache();
+  check('rien de changé : rien d\'écrit', !written.length);
+  await cards.forgetCard(1);
+  check('un trade oublié perd sa clé, l\'index suit, l\'autre fiche n\'est pas réécrite',
+    !store.has('dc:1') && JSON.stringify(store.get('detailIds')) === '[2]' && !written.includes('dc:2'));
+  chrome.storage.local.set = set;
+  await cards.resetCards();
+  check('changement de compte : plus aucune fiche ni index', ![...store.keys()].some(k => k.startsWith('dc:') || k === 'detailIds'));
+  console.log(`\n${passed} réussis, ${failed} échoués.`);
+  process.exit(failed ? 1 : 0);
+}
+
+if (CASE === 'pulse') {
+  // Un passage sans nouveauté n'écrit que le pouls (~60 octets), plus l'état complet (~35 Ko).
+  console.log('\nLe pouls à part');
+  preset({ lastOkAt: 1, lastPollAt: 1, inboundCount: 2, snapshot: { inbound: [], completed: [], outbound: [], at: 1 } });
+  const { getState, setState } = await import('../src/common/state.js');
+  const written = [];
+  const set = chrome.storage.local.set;
+  chrome.storage.local.set = async (obj) => { written.push(Object.keys(obj).sort().join('+')); return set(obj); };
+  const st = await getState();
+  st.lastPollAt = st.lastOkAt = 5; st.snapshot = { ...st.snapshot, at: 5 };
+  await setState(st);
+  check('passage sans nouveauté : seul le pouls est écrit', written.join() === 'pulse' && store.get('state').lastOkAt === 1);
+  const back = await getState();
+  check('relu : les heures du pouls sont là', back.lastOkAt === 5 && back.lastPollAt === 5 && back.inboundCount === 2);
+  back.inboundCount = 3; back.lastOkAt = 6;
+  await setState(back);
+  check('un vrai changement écrit l\'état complet, avec le pouls', written.at(-1) === 'pulse+state' && store.get('state').inboundCount === 3);
+  console.log(`\n${passed} réussis, ${failed} échoués.`);
+  process.exit(failed ? 1 : 0);
+}
+
 console.log(`\nRallumage : ${CASE}`);
 {
   preset({ lastOkAt: CASE === 'absent' ? Date.now() - 3 * 3600e3 : Date.now() - 20e3, lastPollAt: 0 });
@@ -100,6 +148,15 @@ console.log(`\nRallumage : ${CASE}`);
   if (CASE === 'absent') check('absent 3 h : une notification récap, plus le meilleur trade (+400 %) à part, rien d\'autre',
     away === 1 && each.length === 1 && each[0] === 'ronote:inbound:302');
   else check('présent : les 4 trades notifiés un par un, pas de récap', away === 0 && each.length === 4);
+  // Puis un passage sans nouveauté : rien que le pouls.
+  const written = [];
+  const set = chrome.storage.local.set;
+  chrome.storage.local.set = async (obj) => { written.push(...Object.keys(obj)); return set(obj); };
+  await sleep(3100);   // deux passages à moins de 3 s l'un de l'autre sont fusionnés
+  await new Promise(res => listeners.message.at(-1)({ type: 'ronote:refresh' }, {}, res));
+  check('passage suivant, sans nouveauté : le pouls est écrit, pas l\'état complet',
+    written.includes('pulse') && !written.includes('state'), written.join(','));
+  chrome.storage.local.set = set;
 }
 
 console.log(`\n${passed} réussis, ${failed} échoués.`);

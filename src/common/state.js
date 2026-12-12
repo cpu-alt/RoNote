@@ -135,9 +135,9 @@ export function saveSettings(patch) {
 /* --------------------------------- etat -------------------------------- */
 
 /**
- * state = petit objet volatil, reecrit a chaque verification :
+ * state = petit objet volatil, reecrit quand il change :
  *   userId, userName, meCheckedAt, inboundCount, lastPollAt, lastOkAt,
- *   lastError, backoffUntil, backoffWhy, tickCount,
+ *   lastError, backoffUntil, backoffWhy,
  *   tracked      : { [tradeId]: {at, partner, auto, counterTo, round, checkedAt} }
  *   counterHints : { [partnerId]: {fromOutbound, at, round, notified} }
  *   myCounters   : { [partnerId]: {fromInbound, at, round} }
@@ -151,7 +151,7 @@ export function saveSettings(patch) {
 export function withStateDefaults(st) {
   return {
     userId: null, userName: null, meCheckedAt: 0,
-    inboundCount: 0, tickCount: 0,
+    inboundCount: 0,
     lastPollAt: 0, lastOkAt: 0, lastError: null, backoffUntil: 0, backoffWhy: '', rateHits: 0,
     tracked: {}, counterHints: {}, myCounters: {}, links: {},
     snapshot: { inbound: [], completed: [], outbound: [], at: 0 },
@@ -191,15 +191,42 @@ export function noteCounterSent(st, uid, id, at = Date.now(), now = Date.now()) 
 export const sentWindow = (st, now = Date.now()) =>
   Object.values(st?.sentAt?.[st?.userId] || {}).filter(t => now - t < DAY_MS).sort((a, b) => a - b);
 
+/**
+ * LE POULS À PART (12 déc.). `state` pèse ~35 Ko (snapshot, liens, suivis) et était réécrit à chaque passage,
+ * toutes les 10 s chez MYd, alors que seules ses deux heures bougeaient : 35 Ko écrits, autant envoyés à chaque
+ * onglet roblox.com (pastille des envois) et un redessin complet du popup et des réglages, six fois par minute.
+ * Les heures du passage vivent maintenant dans `pulse` (~60 octets) ; `state` n'est écrit que s'il change
+ * vraiment. getState les remet ensemble : les lecteurs ne voient pas la différence.
+ */
+const KEY_PULSE = 'pulse';
+const PULSE = ['lastPollAt', 'lastOkAt'];
+let stateSignature = null;
+// snapshot.at suit chaque passage aussi : seul son « déjà photographié » (non nul) compte pour les lecteurs.
+const stateSig = (st) => JSON.stringify({ ...st, lastPollAt: 0, lastOkAt: 0, snapshot: { ...st.snapshot, at: !!st.snapshot?.at } });
+
+/** Les heures du pouls posées sur l'état rangé (la plus récente gagne : `state` peut venir d'une version d'avant). */
+export function withPulse(st, pulse) {
+  const out = withStateDefaults(st);
+  for (const k of PULSE) out[k] = Math.max(Number(out[k]) || 0, Number(pulse?.[k]) || 0);
+  return out;
+}
+
 export async function getState() {
-  const { [KEY_STATE]: st } = await B.storage.local.get(KEY_STATE);
-  return withStateDefaults(st);
+  const { [KEY_STATE]: st, [KEY_PULSE]: pulse } = await B.storage.local.get([KEY_STATE, KEY_PULSE]);
+  const out = withPulse(st, pulse);
+  const { streams, notifMap, ...rest } = out;
+  stateSignature = stateSig(rest);
+  return out;
 }
 
 export async function setState(state) {
   // Les flux ont leur propre cle ; `notifMap` y vivait avant d'avoir la sienne.
   const { streams, notifMap, ...rest } = state;
-  await B.storage.local.set({ [KEY_STATE]: rest });
+  const sig = stateSig(rest);
+  const write = { [KEY_PULSE]: Object.fromEntries(PULSE.map(k => [k, Number(state[k]) || 0])) };
+  if (sig !== stateSignature) write[KEY_STATE] = rest;
+  await B.storage.local.set(write);
+  stateSignature = sig;
   return state;
 }
 

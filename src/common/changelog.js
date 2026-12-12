@@ -28,6 +28,8 @@ const ALL_RELEASES = [
         "Notifications redone: the gain in the title; a projected received no longer counts at its inflated RAP (“Projected trap”); a small win sounds neutral; a Minimum gain filter; an alert when one of your items sells; Rolimon's deals matching your criteria as notifications."),
       item("Plus de rafale de notifications au rallumage du navigateur : un seul récap « Pendant ton absence », avec le meilleur trade reçu à part.",
         "No more burst of notifications when the browser starts again: a single “While you were away” recap, with the best trade received on its own."),
+      item("Plus léger : un passage sans nouveauté n'écrit presque plus rien, un nouveau trade n'écrit que sa fiche ; avec la synchro, une vente ou un deal déjà montré sur l'autre PC ne sonne plus deux fois.",
+        "Lighter: a check with nothing new writes almost nothing, a new trade writes only its own card; with sync on, a sale or deal already shown on your other PC no longer rings twice."),
       item("Portefeuille calculé depuis ton inventaire Roblox : un limited que Rolimon's ne cote pas compte maintenant au RAP. Moins de requêtes quand Rolimon's ne connaît pas ton compte.",
         "Portfolio computed from your Roblox inventory: a limited Rolimon's does not rate now counts at its RAP. Fewer requests when Rolimon's does not know your account."),
       item("Portefeuille : la value et le RAP s'affichent ensemble d'office. Deals : le compteur ne sort plus du cadre, des cartes plus sobres, et le pseudo du vendeur n'est plus coupé sur les ventes contre Robux.",

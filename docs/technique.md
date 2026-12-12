@@ -2300,3 +2300,21 @@ Ce qui sonne : un item qui ENTRE dans mes critères depuis la lecture d'avant (`
 redescend moins cher. Pas l'heure du dernier changement : Rolimon's la bouge aussi quand le RAP change, et un vieux
 deal sonnait comme neuf. La première lecture et chaque changement de critères (`sig`) ne prennent que la photo,
 sans rafale ; un même item ne ressonne pas avant 6 h, sauf moins cher. Couper l'option efface tout.
+
+## Le stockage allégé : le pouls à part, une clé par trade (12 déc.)
+
+Mesuré dans Brave pendant une séance de trade (passage toutes les 10 s) : `state` (~35 Ko) réécrit à chaque passage,
+alors que seules ses heures bougeaient, et le cache des trades (`details`, ~1 Mo pour 150 trades) réécrit en entier
+à chaque nouveau trade. Chaque écriture locale part aussi, ancienne et nouvelle valeur, vers chaque contexte qui
+écoute `storage.onChanged` : les onglets roblox.com (pastille des envois…), le popup (redessin complet), les réglages.
+
+- **`pulse`** (`state.js`) : `{ lastPollAt, lastOkAt }`, écrit à chaque passage (~60 octets). `state` n'est écrit
+  que si sa signature change (heures et `snapshot.at` mis à part). `getState` et le popup (`withPulse`) remettent
+  les heures dessus ; un pouls seul ne redessine que l'en-tête du popup et la case « Dernière vérif. » des réglages.
+  `revalSince` vaut 0 quand les alertes de réévaluation sont coupées (il suivait l'heure, donc changeait l'état).
+  `tickCount`, jamais lu, a disparu.
+- **`dc:<id>` + `detailIds`** (`cards.js`) : une clé par fiche, seules les fiches changées sont écrites ; l'index
+  liste les ids gardés (150 au plus, 7 jours). L'ancienne clé `details` est reprise une fois puis effacée. Les fiches
+  sont écrites avant l'index : un worker coupé entre les deux laisse au pire une fiche orpheline, jamais un id sans fiche.
+
+Tests : `tools/test-away.mjs pulse | cache | present`.

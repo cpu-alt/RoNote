@@ -1220,6 +1220,8 @@ load();
  * ouvert. Les ecritures d'un passage arrivent en rafale, on les regroupe.
  */
 onStoredChange(['settings', 'state', 'streams'], 300, () => load());
+// Un passage sans nouveauté n'écrit que son pouls (voir state.js) : la case « Dernière vérif. » suit, rien d'autre.
+onStoredChange(['pulse'], 300, (v) => { if (state && v.pulse) { Object.assign(state, v.pulse); renderDiag(); } });
 onStoredChange(['neuronalShare'], 300, () => showShareState());
 
 /** Sous l'option de contribution : le dernier envoi au réseau, ou pourquoi il n'a pas abouti. */

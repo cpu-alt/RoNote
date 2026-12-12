@@ -19,6 +19,7 @@ import { resolveItem } from '../common/analysis.js';
 import { inQuietHours } from '../common/utils.js';
 import { notifySale, playSoundsFor } from './notifier.js';
 import { t } from '../common/i18n.js';
+import { notifiedElsewhere, shareNotifs } from '../common/sync.js';
 
 const KEY = 'salesSeen';
 const EVERY = 60 * 1000;
@@ -76,12 +77,17 @@ export async function checkSales(settings, myId, cat) {
   if (!hits.length || settings.desktopNotifications === false) return soldLimited;
   const quiet = inQuietHours(settings.quietHours);
   if (quiet && !settings.quietHours.stillNotify) return soldLimited;
+  // Synchro entre appareils : une vente déjà montrée sur l'autre PC ne sonne pas une deuxième fois ici.
+  const elsewhere = await safe(() => notifiedElsewhere(settings), new Set());
+  const shown = hits.filter(h => !elsewhere.has(`ronote:sale:${h.key}`));
+  if (!shown.length) return soldLimited;
   if (!quiet) safe(() => playSoundsFor([{ kind: 'sale' }], settings));
   const max = Math.max(1, settings.maxNotificationsPerPoll || 5);
-  for (const h of hits.slice(0, max)) await safe(() => notifySale(h, settings));
-  if (hits.length > max) {
-    await safe(() => notifySale({ key: `more:${Date.now()}`, name: t('{n} autres items', { n: hits.length - max }), count: 1,
-      amount: hits.slice(max).reduce((s, h) => s + h.amount, 0), buyer: '', pending: true, url: 'https://www.roblox.com/transactions' }, settings));
+  for (const h of shown.slice(0, max)) await safe(() => notifySale(h, settings));
+  if (shown.length > max) {
+    await safe(() => notifySale({ key: `more:${Date.now()}`, name: t('{n} autres items', { n: shown.length - max }), count: 1,
+      amount: shown.slice(max).reduce((s, h) => s + h.amount, 0), buyer: '', pending: true, url: 'https://www.roblox.com/transactions' }, settings));
   }
+  await safe(() => shareNotifs(shown.map(h => `ronote:sale:${h.key}`), settings));
   return soldLimited;
 }
