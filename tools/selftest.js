@@ -235,7 +235,7 @@ try {
   group("Resolution d'un objet");
   const ctx = { ...cat, ratio: 1.6, changes: {}, ready: true };
   const face = analysis.resolveItem(d2.offers[1].userAssets[0], ctx);
-  check('visage : reconnu comme visage', [face.isFace, face.isBundle], [true, true]);
+  check('visage : reconnu comme bundle', face.isBundle, true);
   check('visage : ancien asset retrouve', face.legacyAssetId, 34764447);
   truthy('visage : cote trouvee', face.value > 0);
   check('visage : cote issue du bundle', face.source, 'bundle');
@@ -246,14 +246,14 @@ try {
   // doit quand meme etre reconnu.
   const viaAsset = analysis.resolveItem(
     { assetId: 160001924154932, name: '', recentAveragePrice: 0 }, ctx);
-  check('bundle glisse dans assetId : reconnu quand meme', viaAsset.isFace, true);
+  check('bundle glisse dans assetId : reconnu quand meme', !!viaAsset.legacyAssetId, true);
 
   // Et l'ancien asset d'un visage (pages, vieux caches) doit mener au bundle.
   const legacy = analysis.resolveItem({ assetId: 34764447, name: '' }, ctx);
   check('ancien asset de visage -> bundle', legacy.bundleId, 160001924154932);
 
   const hat = analysis.resolveItem({ assetId: 1031429, name: '', recentAveragePrice: 5726071 }, ctx);
-  check('chapeau ordinaire : pas un visage', hat.isFace, false);
+  check('chapeau ordinaire : pas un visage', hat.legacyAssetId, 0);
   check('chapeau : value Rolimon\'s prioritaire sur le RAP', hat.value, 24000000);
 
   const nobody = analysis.resolveItem({ assetId: 999999999, name: 'Inconnu' }, ctx);
@@ -264,7 +264,6 @@ try {
   group('Analyse du trade');
   const a = analysis.analyze(d2, 1, ctx, null, null, { valueBasis: 'value', robuxTax: true });
   check('base = value', a.basis, 'value');
-  check('visages comptes', a.faceCount, 1);
   // Robux recus : 1000 bruts, 700 nets des 30 % preleves par Roblox.
   check('Robux recus comptes nets de taxe', a.get.robuxNet, 700);
   check('taxe signalee', [a.robuxTaxed, a.robuxLost], [true, 300]);
@@ -299,7 +298,7 @@ try {
   info(`Rolimon's annonce ${fx.playerinfo.value.toLocaleString('fr-FR')}`);
   check("valeur : celle de Rolimon's, sans correction", rep.value, fx.expected.value);
   check('chaque visage liste une fois, sous son bundle',
-    rep.items.filter(i => i.isFace).reduce((s, i) => s + i.count, 0), fx.expected.faces);
+    rep.items.filter(i => i.faceAssetId).reduce((s, i) => s + i.count, 0), fx.expected.faces);
   check('aucun ancien exemplaire de visage liste en plus',
     Object.keys(rep.holdings).filter(k => k.startsWith('a:') && cat.bundleOf?.[k.slice(2)]).length, 0);
   check('chaque ligne sait quelle vignette demander',
@@ -425,8 +424,8 @@ try {
   i18n.setLang('en');
   check('anglais : traduit', i18n.t('Vous donnez'), 'You give');
   check('anglais : substitution', i18n.t('Détail des {n} objets', { n: 5 }), '5 items in detail');
-  check('pluriel', [i18n.p(1, '{n} visage', '{n} visages'), i18n.p(3, '{n} visage', '{n} visages')],
-    ['1 face', '3 faces']);
+  check('pluriel', [i18n.p(1, '{n} objet', '{n} objets'), i18n.p(3, '{n} objet', '{n} objets')],
+    ['1 item', '3 items']);
   // Une phrase absente du dictionnaire retombe sur le francais : degrade,
   // jamais illisible : c'est tout l'interet de ne pas utiliser de cles.
   check('phrase inconnue : repli sur le francais',
@@ -474,9 +473,9 @@ try {
   // Certaines phrases sont identiques dans les deux langues : elles SONT dans
   // le dictionnaire, la comparaison ne peut simplement pas les distinguer.
   const SAME = new Set(['Value', 'RAP', 'Prudent', 'Excellent', 'Projected', 'RARE',
-    'projected', 'rare', 'bundle', 'value', 'Notifications', 'Maintenance', 'Test',
+    'projected', 'rare', 'value', 'Notifications', 'Maintenance', 'Test',
     'Volume', 'Ping', '1 minute', '2 minutes', '5 minutes',
-    'Value {v}', 'RAP {v}', 'bundle #{id}', 'Value {a} vs RAP {b}', 'Total value', 'proj',
+    'Value {v}', 'RAP {v}', 'Value {a} vs RAP {b}', 'Total value', 'proj',
     'Français', 'English', 'Deutsch', 'bundles', 'Volume', 'Notifications', 'Ping', 'Flex', 'Popup', 'Format', 'Style', 'Interface', 'Neuronal', 'Discord',
     'Deals', 'Premium', 'Pause', 'Trades', 'My items', 'Trade ads', 'Watchlist', "Rolimon's", 'Trading',
     'Values', 'Values {ago}', 'Value changes', 'Style', 'Upgrade', 'Downgrade', 'vs RAP', 'vs value', 'Best price', 'RoUtility']);

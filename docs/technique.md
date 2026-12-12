@@ -268,7 +268,9 @@ sans aucun appel supplémentaire. Il sert à trois endroits :
    bundle), les absences comprises ;
 5. toujours rien → RAP officiel via `economy/resale-data`, sinon `❔ sans cote`.
 
-Les objets passés par le pont portent le repère `🎭 visage`.
+Depuis le 12 déc., un visage ou un bundle ne porte plus aucun repère (contour violet, pastille « N visages », filtre
+« Visages », étiquette `🎭 visage`) : la détection est fiable, ils s'affichent comme n'importe quel item. Le pont, lui,
+reste (`legacyAssetId`, `faceAssetId`) : c'est lui qui donne la cote, la vignette et le lien Rolimon's.
 
 ### La value prime
 
@@ -329,7 +331,7 @@ compose.
 | **Solde** | Value du compte, RAP et nombre de collectibles, **superposables**. Deux courbes de même unité (value et RAP) partagent l'axe ; dès que le nombre d'objets s'y ajoute, chacune passe en variation depuis le début de la période : la seule façon honnête d'empiler des unités différentes. Survoler la courbe affiche le jour pointé ; 👁 masque les montants, jamais les pourcentages. |
 | **Tuiles** | L'autre chiffre (RAP ou value), le rang Rolimon's, le nombre d'objets, et l'effet des réévaluations des 7 derniers jours sur tes objets. |
 | **Répartition** | Le poids de tes 5 plus gros objets parmi ce que tu possèdes de coté. |
-| **Mes collectibles** | Chaque objet avec vignette, quantité, cote, demande, tendance, et les marques rare ★, projected ⚠ et visage 🎭. Recherche, tri, filtres, vue liste ou galerie ; un clic ouvre sa fiche, avec les liens Rolimon's et Roblox. |
+| **Mes collectibles** | Chaque objet avec vignette, quantité, cote, demande, tendance, et les marques rare ★ et projected ⚠. Recherche, tri, filtres, vue liste ou galerie ; un clic ouvre sa fiche, avec les liens Rolimon's et Roblox. |
 | **Fiche d'un objet** | Sa courbe : value, RAP et meilleur prix, superposables, de 1 mois à tout l'historique, chaque révision de cote marquée d'un point. |
 
 La liste repose sur l'inventaire compté par Rolimon's (`holdings`, le même que

@@ -2442,7 +2442,7 @@ async function handleMessage(msg, sender = null) {
         uaid: String(i.uaid), assetId: i.assetId, bundleId: i.bundleId, legacyAssetId: i.legacyAssetId,
         name: i.name, acronym: i.acronym,
         serial: i.serial, value: i.value, rap: i.rap, prudent: i.prudent, unknown: i.unknown, noValue: i.noValue,
-        onHold: i.onHold, projected: i.projected, rare: i.rare, isFace: i.isFace, thumb: thumbs?.[n] || null
+        onHold: i.onHold, projected: i.projected, rare: i.rare, thumb: thumbs?.[n] || null
       });
       me.items = me.items.map((i, n) => lite(i, n));
       them.items = them.items.map((i, n) => lite(i, n + me.items.length));

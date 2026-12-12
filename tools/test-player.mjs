@@ -97,17 +97,18 @@ const fx = fixture('portfolio-sample.json');
 const rep = fromRolimons(emptyReport(fx.userId), fx.playerinfo, { counts: fx.playerassets, holds: [] }, cat);
 const pf = playerFaces(rep);
 
+const bundles = pf.items.filter(f => f.kind === 'bundle');
 check('chaque visage possédé est listé, sous son bundle, avec sa quantité',
-  [pf.faces.filter(f => f.kind === 'bundle').length, pf.faces.reduce((s, f) => s + f.count, 0)],
+  [bundles.length, bundles.reduce((s, f) => s + f.count, 0)],
   [fx.expected.legacyFaces, fx.expected.faces]);
-check('chaque visage garde son ancien asset pour la vignette', pf.faces.every(f => f.faceAssetId > 0), true);
-check('du plus gros total au plus petit', pf.faces.every((f, n) => !n || pf.faces[n - 1].total >= f.total), true);
+check('chaque visage garde son ancien asset pour la vignette', bundles.every(f => f.faceAssetId > 0), true);
+check('du plus gros total au plus petit', pf.items.every((f, n) => !n || pf.items[n - 1].total >= f.total), true);
 check('plus rien de l’ancienne correction des visages',
   ['ghosts', 'rawValue', 'corrected'].filter(k => k in pf), []);
 check('rapport absent : rien', playerFaces(null), null);
 check('inventaire privé : aucune liste inventée',
-  (({ private: p, faces }) => [p, faces])(playerFaces({ ...emptyReport(1), ok: false, private: true })), [true, []]);
-console.log(`    (${pf.faces.length} bundles)`);
+  (({ private: p, items }) => [p, items])(playerFaces({ ...emptyReport(1), ok: false, private: true })), [true, []]);
+console.log(`    (${bundles.length} bundles sur ${pf.items.length} items)`);
 
 console.log(`\n${passed} réussis, ${failed} échoués.`);
 if (failed) process.exit(1);

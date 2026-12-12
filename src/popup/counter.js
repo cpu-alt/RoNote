@@ -203,7 +203,7 @@ function sheetHtml() {
 
 const thumbHtml = (i) => (i.thumb
   ? `<img src="${escapeHtml(i.thumb)}" alt="" loading="lazy">`
-  : `<span class="ph">${ic(i.isFace ? 'face' : 'box')}</span>`);
+  : `<span class="ph">${ic('box')}</span>`);
 // Série en haut à gauche, triangle projected devant le nom : rien ne recouvre la vignette.
 const serialHtml = (i) => (i.serial ? `<i class="ctr-serial">#${escapeHtml(String(i.serial))}</i>` : '');
 const nameHtml = (i, cls) => `<span class="${cls}">${i.projected ? ed.deps.projHtml?.() || '' : ''}${escapeHtml(i.acronym || i.name || '?')}</span>`;

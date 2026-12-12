@@ -552,13 +552,13 @@ const mockRuntime = {
         const card = CARDS.inbound.find(c => c.partner.id === Number(msg.partnerId)) || CARDS.inbound[0];
         const fromTrade = (items) => items.map(i => ({ uaid: i.uaid, assetId: i.assetId, bundleId: i.bundleId,
           name: i.name, acronym: i.acronym, serial: i.serial, value: i.value, rap: i.rap, prudent: i.prudent,
-          unknown: i.unknown, noValue: i.noValue, onHold: false, projected: i.projected, isFace: i.isFace, thumb: i.thumb }));
+          unknown: i.unknown, noValue: i.noValue, onHold: false, projected: i.projected, thumb: i.thumb }));
         const extra = (ids, base) => ids.map((id, n) => {
           const r = analysis.resolveItem({ assetId: Number(id), recentAveragePrice: 0 }, cat);
           // un identifiant d'exemplaire v2 (UUID), comme Roblox : sans lui l'envoi resterait grisé
           return { uaid: `${String(base + n).padStart(8, '0')}-0000-4000-8000-000000000000`, assetId: r.assetId, bundleId: r.bundleId, name: r.name, acronym: r.acronym, serial: null,
             value: r.value, rap: r.rap, prudent: r.prudent, unknown: r.unknown, noValue: r.noValue,
-            onHold: n === 2, projected: r.projected, isFace: r.isFace, thumb: thumbFor(r) };
+            onHold: n === 2, projected: r.projected, thumb: thumbFor(r) };
         }).filter(i => !i.unknown);
         const ids = Object.keys(fxPortfolio.playerassets);
         return {

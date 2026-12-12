@@ -420,8 +420,6 @@ function itemTitle(i) {
     bits.push(t('RAP {v}', { v: fmtFull(i.rap) }));
     if (i.ratio) bits.push(t('Value = {n}× le RAP', { n: i.ratio.toFixed(1) }));
   }
-  if (i.isFace) bits.push(t('visage (bundle DynamicHead)'));
-  else if (i.isBundle) bits.push(t('bundle #{id}', { id: i.bundleId }));
   if (i.demandLabel) bits.push(t('Demande : {v}', { v: t(i.demandLabel) }));
   if (i.trendLabel) bits.push(t('Tendance : {v}', { v: t(i.trendLabel) }));
   if (i.rare) bits.push(t('RARE'));
@@ -437,7 +435,7 @@ function itemTitle(i) {
 }
 
 const itemClasses = (i) => [
-  i.unknown ? 'unk' : '', i.isFace ? 'face' : '',
+  i.unknown ? 'unk' : '',
   i.speculative ? 'spec' : '', i.projected ? 'proj' : '', i.moved ? 'moved' : '', i.onHold ? 'hold' : ''
 ].filter(Boolean).join(' ');
 
@@ -446,7 +444,7 @@ const heldIn = (a) => !!a && [...(a.give?.items || []), ...(a.get?.items || [])]
 // La même horloge que l'éditeur de trade (counter.js).
 const holdMark = () => `<i class="ctr-hold" title="${escapeHtml(t('En hold : pas échangeable pour le moment'))}">${ic('clock')}</i>`;
 
-const itemIcon = (i) => (i.isFace ? 'face' : i.unknown ? 'help' : 'box');
+const itemIcon = (i) => (i.unknown ? 'help' : 'box');
 
 /**
  * Objet « projected » : son RAP a été gonflé par des rachats entre complices.
@@ -462,7 +460,6 @@ const projBadge = () =>
 function itemTags(i) {
   return [
     i.serial ? `#${i.serial}` : '',
-    i.isFace ? t('visage') : i.isBundle ? t('bundle') : '',
     i.projected ? t('projected') : '',
     i.rare ? t('rare') : '',
     i.demandLabel ? t('demande {v}', { v: t(i.demandLabel).toLowerCase() }) : ''
@@ -604,10 +601,6 @@ function flagsHtml(a, { max = 0, other = false } = {}) {
     const m = a.movedItems[0];
     const all = a.movedItems.map(x => `${x.name} : ${fmtFull(x.moved.from)} → ${fmtFull(x.moved.to)}`).join(' · ');
     chips.push(`<span class="chip moved" title="${escapeHtml(all)}">${ic('revised')} ${escapeHtml(m.name)} ${fmtPct(m.moved.pct)}</span>`);
-  }
-  if (a.faceCount) {
-    const names = [...a.give.items, ...a.get.items].filter(i => i.isFace).map(i => i.name).join(' · ');
-    chips.push(`<span class="chip face" title="${escapeHtml(names)}">${ic('face')} ${plural(a.faceCount, '{n} visage', '{n} visages')}</span>`);
   }
   if (a.projectedIncoming) {
     chips.push(`<span class="chip proj" title="${escapeHtml(t("Le RAP de cet objet a été gonflé par des rachats entre complices : s'y fier est le piège classique."))}"><i class="proj-ic">${PROJ_ICON}</i> ${t('Projected')}</span>`);
@@ -1497,7 +1490,7 @@ function renderPlayerChart(animate = false) {
 /** Une ligne de bundle : vignette, nom, quantité, et ce qu'il pèse. */
 function faceRow(l) {
   const href = `https://www.roblox.com/${l.kind === 'bundle' ? 'bundles' : 'catalog'}/${l.id}`;
-  const img = l.thumb ? `<img src="${escapeHtml(l.thumb)}" alt="" loading="lazy">` : `<div class="ph">${ic('face')}</div>`;
+  const img = l.thumb ? `<img src="${escapeHtml(l.thumb)}" alt="" loading="lazy">` : `<div class="ph">${ic('box')}</div>`;
   return `<a class="rec-row p-face" href="${escapeHtml(href)}" target="_blank" rel="noreferrer">
     ${img}
     <div class="rec-n">${escapeHtml(l.name)}${l.count > 1 ? ` ×${l.count}` : ''}</div>
@@ -1513,11 +1506,11 @@ function playerFacesHtml() {
   if (!f) return head(0) + '<div class="p-fskel"></div>';
   if (f.error || (!f.ok && !f.partial)) {
     const why = f.private ? t('Inventaire privé')
-      : whyText(f.error || t(f.reason || 'réponse vide'), 'Bundles indisponibles, {why}.');
+      : whyText(f.error || t(f.reason || 'réponse vide'), 'Inventaire indisponible, {why}.');
     return head(0) + `<div class="ls-none p-fnone">${escapeHtml(why)}</div>`;
   }
 
-  const lines = f.items || f.faces;   // une réponse en cache d'avant n'a que les bundles
+  const lines = f.items || [];
   const shown = player.facesAll ? lines : lines.slice(0, 8);
   const rows = shown.length
     ? shown.map(l => faceRow(l)).join('')
@@ -2236,7 +2229,6 @@ const SORTS = [
 
 const FILTERS = [
   { key: 'all', label: 'Tous', test: () => true },
-  { key: 'face', label: 'Visages', test: (i) => i.isFace },
   { key: 'rare', label: 'Rares', test: (i) => i.rare },
   { key: 'proj', label: 'Projetés', test: (i) => i.projected },
   { key: 'moved', label: 'Réévalués', test: (i) => !!i.change }
@@ -2370,14 +2362,13 @@ function allocationHtml(items) {
 function thumbHtml(i) {
   return i.thumb
     ? `<img class="w-img" src="${escapeHtml(i.thumb)}" alt="" loading="lazy" decoding="async">`
-    : `<div class="w-img ph">${ic(i.isFace ? 'face' : 'box')}</div>`;
+    : `<div class="w-img ph">${ic('box')}</div>`;
 }
 
 function itemBadges(i) {
   return [
     showsRare(i) ? MARKS.inline.rare() : '',
-    i.projected ? `<span class="w-tag proj" title="${t('PROJECTED : RAP gonflé artificiellement')}">${PROJ_ICON}</span>` : '',
-    i.isFace ? `<span class="w-tag" title="${t('visage (bundle DynamicHead)')}">${ic('face')}</span>` : ''
+    i.projected ? `<span class="w-tag proj" title="${t('PROJECTED : RAP gonflé artificiellement')}">${PROJ_ICON}</span>` : ''
   ].join('');
 }
 
@@ -2512,7 +2503,7 @@ function sheetItemOf(x) {
   const mine = (data.report?.items || []).find(r => r.kind === kind && Number(r.id) === Number(id));
   if (mine) return mine;   // possédé : sa vraie fiche, avec exemplaires et réévaluation
   return {
-    key: `t:${kind}:${id}`, kind, id, faceAssetId: x.legacyAssetId || 0, isFace: !!x.isFace,
+    key: `t:${kind}:${id}`, kind, id, faceAssetId: x.legacyAssetId || 0,
     name: x.name, acronym: x.acronym || '', thumb: x.thumb || null,
     value: x.value || 0, rap: x.rap || 0, total: x.value || 0, count: 0,
     demand: x.demand ?? -1, trend: x.trend ?? -1, projected: !!x.projected, rare: !!x.rare,
@@ -2590,7 +2581,6 @@ function openItemSheet(key, given = null, onClosed = null) {
     { label: 'Roblox', url: i.kind === 'bundle' ? `https://www.roblox.com/bundles/${i.id}` : `https://www.roblox.com/catalog/${i.id}` }
   ].filter(Boolean);
   const ch = i.change;
-  const kind = i.isFace ? t('visage') : i.kind === 'bundle' ? t('bundle') : '';
   const unit = i.noValue ? i.rap : i.value || i.rap;   // le prix d'UNE pièce, pas le total de l'inventaire
 
   zoomed = 'item:' + key;   // le rafraîchissement de fond attend la fermeture
@@ -2601,7 +2591,7 @@ function openItemSheet(key, given = null, onClosed = null) {
       <div class="w-sh-head">
         <span class="w-sh-thumb">${thumbHtml(i)}</span>
         <div class="w-sh-name"><b>${escapeHtml(i.name)}</b>
-          <small>${[i.acronym ? escapeHtml(i.acronym) : '', kind].filter(Boolean).join(' · ')} ${itemBadges(i)}</small></div>
+          <small>${i.acronym ? escapeHtml(i.acronym) : ''} ${itemBadges(i)}</small></div>
       </div>
       <button class="z-close" title="${t('Fermer')}">${ic('x')}</button>
     </header>
@@ -2988,7 +2978,7 @@ document.addEventListener('error', (e) => {
   if (img?.tagName !== 'IMG' || !img.getAttribute('src')) return;
   const ph = document.createElement('div');
   ph.className = (img.className ? img.className + ' ' : '') + 'ph';
-  ph.innerHTML = ic(img.dataset.icon ?? (img.closest('.rec-row') ? 'face' : 'box'));
+  ph.innerHTML = ic(img.dataset.icon ?? 'box');
   ph.title = img.title;
   img.replaceWith(ph);
 }, true);

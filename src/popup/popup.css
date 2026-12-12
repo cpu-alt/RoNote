@@ -28,7 +28,7 @@
   --loss:   #ff5f66;
   --even:   #94a3b8;
   --warn:   #ffb02e;
-  --face:   #c792ea;   /* visages / bundles */
+  --face:   #c792ea;   /* sans cote, ignoré, réévalué */
   --spec:   #ff9d5c;   /* cote speculative */
 
   --r-sm: 7px;
@@ -470,7 +470,6 @@ button.icon.spin span { animation: spin .8s linear infinite; }
   display: grid; place-items: center; font-size: 13px; color: var(--faint); background: var(--surface-2);
 }
 .tc-tile.more { font-size: 10.5px; font-weight: 800; color: var(--dim); }
-.tc-tile.face  { border-color: var(--face); }
 .tc-tile.spec  { border-color: var(--spec); }
 .tc-tile.proj  { border-color: var(--warn); }
 .tc-tile.unk   { border-color: var(--face); border-style: dashed; }
@@ -544,7 +543,6 @@ button.icon.spin span { animation: spin .8s linear infinite; }
 .chip.moved  { background: #142338; color: #79c0ff; }
 .chip.proj   { background: #33280f; color: var(--warn); }
 .chip.stale  { background: #251f2e; color: var(--face); }
-.chip.face   { background: #241a33; color: var(--face); }
 .chip.tax    { background: #10261d; color: #6fd7a0; }
 .chip.gap { cursor: default; font-variant-numeric: tabular-nums; }
 .chip.gap b { font-weight: 800; }

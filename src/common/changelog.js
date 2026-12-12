@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Visages et bundles : des items comme les autres. Plus de contour violet, de pastille « N visages » ni de filtre « Visages » ; leur cote et leur vignette ne changent pas.",
+        "Faces and bundles: items like any other. No more purple outline, “N faces” chip or “Faces” filter; their value and thumbnail are unchanged."),
       item("Studio Flex : des vidéos bien plus nettes, encodées image par image (60 images/s, sans saccade), un choix de qualité (Discord sous 10 Mo, HD, Max) et un nouveau bouton Télécharger.",
         "Flex Studio: much sharper videos, encoded frame by frame (60 fps, no stutter), a quality choice (Discord under 10 MB, HD, Max) and a new Download button."),
       item("Studio Flex : la bordure de la carte au choix (Résultat, Verre, Or, Holo, Chroma, Éclat, Aucune) en trois épaisseurs, avec une lumière qui suit ta souris ; attrape la carte pour l'étirer ; la note du trade de S+ à F ; le Studio s'ouvre sans son.",

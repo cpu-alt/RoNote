@@ -320,7 +320,6 @@ export async function notifyTrade(card, settings) {
   } else if (a) {
     const flags = [
       a.projectedIncoming ? '⚠️ ' + t('projected') : null,
-      a.faceCount ? '🎭 ' + plural(a.faceCount, '{n} visage', '{n} visages') : null,
       a.speculativeIncoming ? '📈 ' + t('cote spéculative : très au-dessus des ventes réelles') : null,
       a.movedItems?.length ? '🔁 ' + t('cote révisée') : null,
       a.valueStale ? '⏳ ' + t('Cotes non actualisées') : null

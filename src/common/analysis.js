@@ -75,7 +75,6 @@ export function resolveItem(raw, cat, extra = null, bundleIds = null) {
     }
   }
 
-  const isFace = !!legacyAssetId;
   const info = readEntry(entry);
 
   const tradeRap = Number(raw.recentAveragePrice) || 0;
@@ -98,7 +97,6 @@ export function resolveItem(raw, cat, extra = null, bundleIds = null) {
     assetId,
     bundleId,
     legacyAssetId,
-    isFace,
     isBundle: !!bundleId,
     name: raw.name || info?.name || (bundleId ? `Bundle #${bundleId}` : `Objet #${assetId}`),
     acronym: info?.acronym || '',
@@ -216,7 +214,6 @@ function sideOf(offer, cat, extra, bundleIds, opts) {
     itemCount: items.length,
     unknownCount: items.length - known.length,
     unknownItems: items.filter(i => i.unknown).map(i => i.name),
-    faces: items.filter(i => i.isFace).length,
     projected: items.some(i => i.projected),
     speculative: items.some(i => i.speculative),
     moved: items.filter(i => i.moved)
@@ -289,7 +286,6 @@ export function analyze(detail, myId, cat = null, extra = null, bundleIds = null
     pctRu: pctOf(give.ru, got.ru),
 
     hasValues,
-    faceCount: give.faces + got.faces,
     robuxTaxed: opts.robuxTax && got.robux > 0,
     robuxLost: opts.robuxTax ? got.robux - got.robuxNet : 0,
     projectedIncoming: got.projected,

@@ -154,7 +154,7 @@ export function portfolioItems(holdings, cat) {
 
     items.push({
       key, kind: bundle ? 'bundle' : 'asset', id: Number(id),
-      faceAssetId: Number(face) || 0, isFace: !!face,
+      faceAssetId: Number(face) || 0,
       name: e.name, acronym: e.acronym,
       value: e.value, rap: e.rap, noValue: e.noValue,
       demand: e.demand, trend: e.trend, projected: e.projected, rare: e.rare,

@@ -29,9 +29,9 @@ check('du plus gros total au plus petit', items.every((i, n) => !n || items[n - 
 check('chaque ligne a un nom, une cote, et total = cote × quantité',
   items.every(i => i.name && i.value > 0 && i.total === i.value * i.count && i.totalRap === i.rap * i.count), true);
 check('chaque bundle coté possédé est un visage, avec son ancien asset',
-  items.filter(i => i.kind === 'bundle').every(i => i.isFace && i.faceAssetId > 0), true);
+  items.filter(i => i.kind === 'bundle').every(i => i.faceAssetId > 0), true);
 check('les visages comptés sous leur ancien asset sont rangés sous leur bundle',
-  [items.filter(i => i.kind === 'bundle').length, copies(items.filter(i => i.isFace))], [fx.expected.legacyFaces, fx.expected.faces]);
+  [items.filter(i => i.kind === 'bundle').length, copies(items.filter(i => i.faceAssetId > 0))], [fx.expected.legacyFaces, fx.expected.faces]);
 check('aucun visage listé deux fois (bundle et ancien exemplaire)',
   items.filter(i => i.kind === 'asset' && cat.bundleOf[i.id]).length, 0);
 check('chaque objet sait quelle vignette demander', portfolioThumbKeys({ items }).every(k => k.length > 0), true);
