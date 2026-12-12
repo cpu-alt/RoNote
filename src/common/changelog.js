@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Code de vérification : si ton code est accepté mais que Roblox refuse le trade pour une autre raison, le message le dit (« Ton code est bon, mais Roblox refuse le trade : … »).",
+        "Verification code: if your code is accepted but Roblox refuses the trade for another reason, the message says so (“Your code is fine, but Roblox refuses the trade: …”)."),
       item("Portefeuille : il s'affiche tout de suite après l'installation. Si Rolimon's ne connaît pas encore ton compte (ou si ton inventaire est privé), RoNote le calcule depuis ton inventaire Roblox, au lieu d'afficher « N/A ».",
         "Portfolio: it shows up right after installing. If Rolimon's doesn't know your account yet (or your inventory is private), RoNote computes it from your Roblox inventory instead of showing “N/A”."),
       item("Visages et bundles : des items comme les autres. Plus de contour violet, de pastille « N visages » ni de filtre « Visages » ; leur cote et leur vignette ne changent pas.",

@@ -1297,6 +1297,10 @@ Le protocole, le même que le site :
 5. On rejoue la contre-offre avec les trois en-têtes (`rblx-challenge-metadata` = base64 de
    `{ verificationToken, rememberDevice: false, challengeId, actionType }`).
 
+Code accepté mais action refusée ensuite (12 déc.) : `ronote:2sv` marque l'erreur du rejeu `codeOk`, et `failText`
+(`popup/twostep.js`) affiche « Ton code est bon, mais Roblox refuse le trade : … » dans les trois endroits (zoom, liste,
+éditeur). Un mauvais code (`badCode`) ou un défi expiré ne portent jamais ce repère.
+
 Accepter suit le même chemin : `askTwoStep` garde le message d'origine, `ronote:2sv` le rejoue tel quel avec les
 en-têtes. Côté popup, l'éditeur de contre-offre a son panneau ; Accepter ouvre `popup/twostep.js` (une petite
 fenêtre par-dessus le zoom). Le code ne part que vers Roblox ; rien n'est stocké. L'aperçu du popup simule le défi avec `?challenge=1`

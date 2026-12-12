@@ -2527,7 +2527,9 @@ async function handleMessage(msg, sender = null) {
         return e?.badCode ? { badCode: true } : { error: String(e?.message || e) };
       }
       twoStepPending.delete(String(msg.key));
-      return handleMessage({ ...p.msg, challengeHeaders: headers }, sender);
+      // Le code vient d'être accepté : un échec à partir d'ici vient du trade, pas du code (`codeOk`, 12 déc.).
+      const res = await handleMessage({ ...p.msg, challengeHeaders: headers }, sender);
+      return res?.error ? { ...res, codeOk: true } : res;
     }
 
     case 'ronote:track': {

@@ -254,6 +254,7 @@ export const DE = {
   "Chargement du profil Rolimon's": "Rolimon's-Profil wird geladen",
   "Les chiffres arrivent à la prochaine vérification.": "Die Zahlen kommen bei der nächsten Prüfung.",
   "Calcul de ton portefeuille…": "Dein Portfolio wird berechnet…",
+  "Ton code est bon, mais Roblox refuse le trade : {why}": "Dein Code stimmt, aber Roblox lehnt den Trade ab: {why}",
   "Aucun limited coté pour l'instant": "Noch kein Limited mit Value",
   "Ton portefeuille s'affichera ici dès que tu possèdes un limited coté par Rolimon's.": "Dein Portfolio erscheint hier, sobald du ein von Rolimon's bewertetes Limited besitzt.",
   "Rolimon's ne voit pas encore ton inventaire (compte pas encore scanné, ou inventaire privé) : value et RAP calculés depuis ton inventaire Roblox. Son chiffre officiel prend le relais dès qu'il existe.": "Rolimon's sieht dein Inventar noch nicht (Account noch nicht gescannt oder privates Inventar): Value und RAP aus deinem Roblox-Inventar berechnet. Die offizielle Zahl übernimmt, sobald es sie gibt.",

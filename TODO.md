@@ -1,1 +1,2 @@
 - [ ] Opération flip : en pause, MYd a une idée liée à ce que veut le client, à élaborer ensemble (08/12)
+- [ ] Code 2FA : prévenir AVANT de demander le code quand Roblox va refuser le trade (« ratio »), et plus de réglages du code dans les Réglages. En attente des précisions de MYd : le message exact affiché après le code, et les réglages voulus. Déjà fait : après un code accepté, l'erreur dit « Ton code est bon, mais Roblox refuse le trade » (12/12)

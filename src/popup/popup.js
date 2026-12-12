@@ -23,7 +23,7 @@ import { lockHtml } from './lock.js';
 import { RANGES, WALLET_SERIES, HERO_LABEL, WALLET_KEY, rangeStart } from '../flex/wallet.js';
 import { goalHtml, mountGoalEditor } from './goal.js';
 import { openOverlay, captureFocus, releaseFocus } from './overlay.js';
-import { askTwoStepCode } from './twostep.js';
+import { askTwoStepCode, failText } from './twostep.js';
 import { fluidHover } from '../common/fluid.js';
 import { MASS_SEND } from '../common/flags.js';
 import {
@@ -1186,7 +1186,7 @@ async function decline(btn, card, kind, wrap, act = 'nix') {
   msg.className = 'z-msg err';
   msg.textContent = res?.challenge
     ? t('Roblox demande une vérification : le trade s\'est ouvert sur roblox.com, accepte-le là-bas.')
-    : t('Échec : {why}', { why: res?.error || '?' });
+    : failText(res);
 }
 
 /**
@@ -1238,7 +1238,7 @@ async function quickAct(btn, tradeId, kind, act) {
   if (res?.cancelled) return;
   btn.title = res?.challenge
     ? t('Roblox demande une vérification : le trade s\'est ouvert sur roblox.com, accepte-le là-bas.')
-    : t('Échec : {why}', { why: res?.error || '?' });
+    : failText(res);
 }
 
 /* =========================== fiche d'un joueur =========================== */

@@ -26,6 +26,14 @@ const TEXT = {
   auto: () => t('Code automatique : tape ton mot de passe RoNote, RoNote calcule le code.')
 };
 
+/**
+ * Le message d'un échec d'action. Après un code accepté (`codeOk`), il dit que le code n'y est pour rien
+ * (12 déc., MYd : l'erreur arrivait juste après la saisie et passait pour un mauvais code).
+ */
+export const failText = (res, why = res?.error || '?') => (res?.codeOk
+  ? t('Ton code est bon, mais Roblox refuse le trade : {why}', { why })
+  : t('Échec : {why}', { why }));
+
 /** Le code automatique est-il prêt pour ce défi ? (un coffre pour ce compte, et Roblox demande l'application d'authentification) */
 export async function autoCodeReady({ media, userId } = {}) {
   return media === 'authenticator' && !!userId && !!(await vaultOf(userId).catch(() => null));

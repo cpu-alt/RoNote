@@ -23,7 +23,7 @@ import { t } from '../common/i18n.js';
 import { ic } from '../common/icons.js';
 import { send } from '../common/ui.js';
 import { openOverlay, releaseFocus } from './overlay.js';
-import { autoCodeReady, tsvInput, tsvCode } from './twostep.js';
+import { autoCodeReady, tsvInput, tsvCode, failText } from './twostep.js';
 import { adopt, adoptTradable } from '../common/counter-match.js';
 
 const INSTANCE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -488,7 +488,7 @@ function settle(res) {
     text: res?.challenge
       ? (card.mode === 'new' ? t("Roblox demande une vérification : le trade s'est ouvert sur roblox.com, termine-le là-bas.")
         : t("Roblox demande une vérification : le trade s'est ouvert sur roblox.com, termine la contre-offre là-bas."))
-      : t('Échec : {why}', { why: t(res?.error || '?') })
+      : failText(res, t(res?.error || '?'))
   };
   paint({ shelf: false });
 }

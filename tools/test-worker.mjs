@@ -294,6 +294,25 @@ console.log('\nContre-offre : la vérification en deux étapes, du défi au trad
   check('le rejeu porte le défi résolu', h['rblx-challenge-id'] === 'defi-1' && h['rblx-challenge-type'] === 'twostepverification'
     && JSON.parse(atob(h['rblx-challenge-metadata'] || 'e30=')).verificationToken === 'jeton-1');
   check('aucun en-tête interne ne part chez Roblox', !('_via' in h));
+
+  // Code accepté, mais Roblox refuse le trade rejoué : l'erreur dit que le code n'y est pour rien.
+  route = async (url, json, init) => {
+    if (url.includes('/trades/777/counter')) {
+      if (!(init.headers || {})['rblx-challenge-id']) return new Response('{}', { status: 403, headers: {
+        'rblx-challenge-id': 'defi-2', 'rblx-challenge-type': 'twostepverification', 'rblx-challenge-metadata': meta } });
+      return new Response(JSON.stringify({ errors: [{ code: 16, message: 'Trade value ratio is not sufficient' }] }), { status: 400 });
+    }
+    if (url.includes('/configuration')) return json({ primaryMediaType: 'Authenticator' });
+    if (url.includes('/authenticator/verify')) return json({ verificationToken: 'jeton-2' });
+    if (url.includes('/challenge/v1/continue')) return json({});
+    return null;
+  };
+  const r3 = await send({ type: 'ronote:counter', tradeId: 777, partnerId: 9, give: [uuid(1)], get: [uuid(2)] });
+  const r4 = await send({ type: 'ronote:2sv', key: r3?.twoStep?.key, code: '000000' });
+  check('code bon, trade refusé : le motif de Roblox, marqué « le code est bon »',
+    r4?.codeOk === true && r4.error === 'Trade value ratio is not sufficient' && !r4.badCode);
+  const r5 = await send({ type: 'ronote:2sv', key: 'inconnue', code: '000000' });
+  check('vérification expirée : pas de « code bon »', r5?.error === 'expired' && !r5.codeOk);
   route = null;
 }
 
