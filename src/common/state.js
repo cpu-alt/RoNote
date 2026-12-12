@@ -1,7 +1,7 @@
 import { B } from './shim.js';
 import { DEFAULTS } from './defaults.js';
 import { schedulePush, settingsLock, stampChanges, LEAVE_KEYS } from './sync.js';
-import { serialQueue } from './utils.js';
+import { serialQueue, stableJson } from './utils.js';
 
 const KEY_SETTINGS = 'settings';
 const KEY_STATE    = 'state';
@@ -202,7 +202,7 @@ const KEY_PULSE = 'pulse';
 const PULSE = ['lastPollAt', 'lastOkAt'];
 let stateSignature = null;
 // snapshot.at suit chaque passage aussi : seul son « déjà photographié » (non nul) compte pour les lecteurs.
-const stateSig = (st) => JSON.stringify({ ...st, lastPollAt: 0, lastOkAt: 0, snapshot: { ...st.snapshot, at: !!st.snapshot?.at } });
+const stateSig = (st) => stableJson({ ...st, lastPollAt: 0, lastOkAt: 0, snapshot: { ...st.snapshot, at: !!st.snapshot?.at } });
 
 /** Les heures du pouls posées sur l'état rangé (la plus récente gagne : `state` peut venir d'une version d'avant). */
 export function withPulse(st, pulse) {

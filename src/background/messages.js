@@ -15,7 +15,7 @@
  */
 import { B, safe } from '../common/shim.js';
 import * as api from '../common/api.js';
-import { inQuietHours } from '../common/utils.js';
+import { inQuietHours, stableJson } from '../common/utils.js';
 import { notifyMessage, playSoundsFor } from './notifier.js';
 
 const KEY = 'chatSeen';
@@ -62,7 +62,7 @@ export async function checkMessages(settings, myId) {
   const hits = unreadMessages(convs, primed ? stored.ids || {} : {}, myId, since);
   const ids = lastIds(convs, primed ? stored.ids : {});
   // Écrit seulement si quelque chose a bougé : chaque écriture réveille les onglets Roblox (storage.onChanged), toutes les 30 s.
-  if (!primed || since !== stored.since || JSON.stringify(ids) !== JSON.stringify(stored.ids || {})) {
+  if (!primed || since !== stored.since || stableJson(ids) !== stableJson(stored.ids || {})) {
     await B.storage.local.set({ [KEY]: { me: Number(myId), since, ids } });
   }
   if (!primed || !hits.length || !settings.desktopNotifications) return;

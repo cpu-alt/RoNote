@@ -2319,4 +2319,12 @@ alors que seules ses heures bougeaient, et le cache des trades (`details`, ~1 Mo
   liste les ids gardés (150 au plus, 7 jours). L'ancienne clé `details` est reprise une fois puis effacée. Les fiches
   sont écrites avant l'index : un worker coupé entre les deux laisse au pire une fiche orpheline, jamais un id sans fiche.
 
+**Comparer à ce qui est rangé : `stableJson` (13 déc.).** Chrome et Brave rendent les objets de `storage` avec leurs
+clés triées ; en mémoire elles gardent l'ordre d'insertion (un id de trade dépasse 2^32, ce n'est pas un indice de
+tableau). Un `JSON.stringify(a) !== JSON.stringify(b)` entre mémoire et stockage est donc presque toujours vrai :
+mesuré dans Brave après la première version du pouls, `state` était encore réécrit à chaque passage (28 écritures
+pour 24 pouls). `stableJson` (utils.js) trie les clés avant de comparer ; il sert pour `state`, les fiches du cache,
+`captured`, `scraped`, les messages et les deals. Le faux stockage des tests trie aussi les clés, comme Chrome :
+sans ça, le test passait à tort.
+
 Tests : `tools/test-away.mjs pulse | cache | present`.

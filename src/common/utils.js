@@ -89,6 +89,16 @@ export function chunk(arr, size) {
 export const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 /**
+ * JSON aux clés triées, pour COMPARER une valeur en mémoire à sa copie rangée. Chrome et Brave rendent les objets
+ * de `storage` avec leurs clés dans l'ordre alphabétique ; en mémoire elles gardent l'ordre d'insertion (un id de
+ * trade dépasse 2^32 : ce n'est pas un indice). Un JSON.stringify direct les voyait donc toujours différentes,
+ * et « n'écrire que si ça change » réécrivait tout à chaque passage (mesuré dans Brave le 13 déc.).
+ */
+const sorted = (v) => (Array.isArray(v) ? v.map(sorted)
+  : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v);
+export const stableJson = (v) => JSON.stringify(sorted(v));
+
+/**
  * Les `cap` entrees les plus recentes d'un objet `{ cle: { at, … } }`. Toutes
  * les petites tables gardees en stockage (trades captes, fiches de joueurs,
  * historiques) se taillent ainsi avant d'etre reecrites.

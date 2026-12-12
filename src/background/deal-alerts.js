@@ -18,7 +18,7 @@
  * ==========================================================================
  */
 import { B, safe } from '../common/shim.js';
-import { inQuietHours } from '../common/utils.js';
+import { inQuietHours, stableJson } from '../common/utils.js';
 import { roliDeals } from './roli-deals.js';
 import { notifyDeal, playSoundsFor } from './notifier.js';
 import { notifiedElsewhere, shareNotifs } from '../common/sync.js';
@@ -83,7 +83,7 @@ export async function checkDealAlerts(settings, cat, live) {
   const alerted = Object.fromEntries(Object.entries(prev?.alerted || {}).filter(([, v]) => now - v.at < RENOTIFY));
   for (const h of hits) alerted[h.key] = { bp: h.bp, at: now };
   const next = { sig: dealSig(settings), seen: Object.fromEntries(list.map(it => [it.key, it.bp])), alerted };
-  if (JSON.stringify(next) !== JSON.stringify(prev)) await B.storage.local.set({ [KEY]: next });
+  if (stableJson(next) !== stableJson(prev)) await B.storage.local.set({ [KEY]: next });
   if (!hits.length || settings.desktopNotifications === false) return;
   const quiet = inQuietHours(settings.quietHours);
   if (quiet && !settings.quietHours.stillNotify) return;

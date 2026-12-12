@@ -2,7 +2,10 @@
 // dans un faux navigateur, un processus par cas (un worker resté en vie fausserait le suivant).
 // Usage : node tools/test-away.mjs absent | present
 const store = new Map();
-const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+// Comme Chrome : ce qui revient du stockage a ses clés triées (c'est ce qui trompait « n'écrire que si ça change »).
+const sortKeys = (v) => (Array.isArray(v) ? v.map(sortKeys)
+  : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sortKeys(v[k])])) : v);
+const clone = (v) => (v === undefined ? undefined : sortKeys(JSON.parse(JSON.stringify(v))));
 const listeners = {};
 const ev = (name) => ({ addListener: (fn) => { (listeners[name] ||= []).push(fn); } });
 

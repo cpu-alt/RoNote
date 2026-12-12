@@ -14,7 +14,7 @@ import { ApiError } from '../common/api.js';
 import { getState } from '../common/state.js';
 import { analyze, verdict, thumbKeysFor, missingValueAssetIds, unresolvedAssetIds } from '../common/analysis.js';
 import { resolveThumbs } from '../common/thumbs.js';
-import { newestEntries, serialQueue } from '../common/utils.js';
+import { newestEntries, serialQueue, stableJson } from '../common/utils.js';
 import { normStatus } from './tracker.js';
 
 const DETAIL_KEEP = 7 * 24 * 60 * 60 * 1000;   // le contenu d'un trade ne change jamais
@@ -44,7 +44,7 @@ export function rememberCapturedTrade(tradeId, detail) {
     const { captured } = await B.storage.local.get('captured');
     const prev = captured?.[id];
     // La page redemande souvent le trade qu'elle affiche.
-    if (prev && Date.now() - prev.at < CAPTURED_FRESH && JSON.stringify(prev.detail) === JSON.stringify(detail)) return;
+    if (prev && Date.now() - prev.at < CAPTURED_FRESH && stableJson(prev.detail) === stableJson(detail)) return;
     await B.storage.local.set({ captured: newestEntries({ ...captured, [id]: { at: Date.now(), detail } }, CAPTURED_CAP) });
   });
 }
@@ -81,8 +81,11 @@ export function rememberScrapedTrade(trade, myId) {
   return pageWrites(async () => {
     const { scraped } = await B.storage.local.get('scraped');
     const next = { ...scraped };
-    if (trade.tradeId) next['id:' + trade.tradeId] = { at: Date.now(), detail };
-    if (trade.handle) next['h:' + trade.handle.toLowerCase()] = { at: Date.now(), detail };
+    // La page relit sans cesse la carte qu'elle affiche : le même trade, lu il y a peu, ne réécrit pas tout.
+    const keys = [trade.tradeId ? 'id:' + trade.tradeId : '', trade.handle ? 'h:' + trade.handle.toLowerCase() : ''].filter(Boolean);
+    const same = (k) => scraped?.[k] && Date.now() - scraped[k].at < CAPTURED_FRESH && stableJson(scraped[k].detail) === stableJson(detail);
+    if (keys.length && keys.every(same)) return;
+    for (const k of keys) next[k] = { at: Date.now(), detail };
     await B.storage.local.set({ scraped: newestEntries(next, CAPTURED_CAP) });
   });
 }
@@ -292,7 +295,7 @@ export async function makeCard(detail, kind, myId, cat, settings, prev = null) {
   // et réécrire tout le cache (quelques centaines de Ko, diffusés à chaque onglet) pour rien coûtait cher.
   const old = memDetails.get(card.tradeId)?.card;
   memDetails.set(card.tradeId, { at: Date.now(), sig: analysisSig(cat, settings), detail, card });
-  if (!old || JSON.stringify(old) !== JSON.stringify(card)) dirtyIds.add(card.tradeId);
+  if (!old || stableJson(old) !== stableJson(card)) dirtyIds.add(card.tradeId);
   return card;
 }
 
