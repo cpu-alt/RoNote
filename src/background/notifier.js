@@ -392,6 +392,47 @@ export async function notifySummary(kind, count, settings) {
   await rememberNotif(id, { url: TAB_URL(SUMMARY_TAB[kind] || 'Inbound') });
 }
 
+/** Le récap d'absence compte ses événements par famille, dans cet ordre. */
+const AWAY_LINES = [
+  [['inbound'], '{n} trade reçu', '{n} trades reçus'],
+  [['counter'], '{n} contre-offre', '{n} contre-offres'],
+  [['outbound_accepted', 'completed'], '{n} complété', '{n} complétés'],
+  [['outbound_countered'], '{n} contré', '{n} contrés'],
+  [['outbound_declined'], '{n} refusé', '{n} refusés'],
+  [['outbound_expired'], '{n} expiré', '{n} expirés'],
+  [['trade_error'], '{n} erreur Roblox', '{n} erreurs Roblox']
+];
+
+/**
+ * 12 déc. : au rallumage (Brave fermé la journée), RoNote rattrapait tout d'un coup : 15 trades reçus, des
+ * refus, des contres, une erreur… soit une quinzaine de notifications et de sons pour des trades vieux de
+ * plusieurs heures. À la place : UNE notification qui résume l'absence et nomme le meilleur trade reçu.
+ * @param cards   événements du passage (hors réévaluations) ; @param awayMs  durée de l'absence
+ * @param best    le meilleur trade reçu (notifié à part par l'appelant), ou null
+ */
+export async function notifyAway(cards, awayMs, best, settings) {
+  if (!settings.desktopNotifications) return null;
+  if (inQuietHours(settings.quietHours) && !settings.quietHours.stillNotify) return null;
+  const counts = AWAY_LINES.map(([kinds, one, many]) => {
+    const n = cards.filter(c => kinds.includes(c.kind)).length;
+    return n ? plural(n, one, many) : null;
+  }).filter(Boolean);
+  const mins = Math.round(awayMs / 60000);
+  const id = `ronote:away:${Date.now()}`;
+  const s = best ? tradeScore(best.analysis, settings) : null;
+  const who = best?.partner?.displayName || best?.partner?.name || t('Joueur inconnu');
+  await create(id, {
+    title: `📬 ${t('Pendant ton absence ({d})', { d: mins < 60 ? `${mins} min` : `${Math.round(mins / 60)} h` })}`,
+    message: counts.join(' · '),
+    contextMessage: s ? t('Meilleur reçu : {who} · {v}', { who, v: `${s.verdict.icon} ${fmtSigned(s.delta)} (${fmtPct(s.pct)})` }) : undefined,
+    iconUrl: FALLBACK_ICON,
+    requireInteraction: settings.requireInteraction,
+    priority: 2
+  });
+  await rememberNotif(id, { url: TAB_URL(cards.some(c => c.kind === 'inbound' || c.kind === 'counter') ? 'Inbound' : 'Inactive') });
+  return id;
+}
+
 /**
  * Objets possedes reevalues par Rolimon's : UNE notification par passage, du
  * plus gros impact au plus petit. Les revisions arrivent par lots, a chaque

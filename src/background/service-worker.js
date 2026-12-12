@@ -19,6 +19,7 @@ import { resolveThumbs, flushThumbs, clearThumbs, assetKey, bundleKey } from '..
 import { buildPortfolio, portfolioThumbKeys, attachPortfolioThumbs } from '../common/portfolio.js';
 import { detectRevaluations, newestRevision } from '../common/revalue.js';
 import { passesFilters } from '../common/filters.js';
+import { tradeScore } from '../common/notif-score.js';
 import { historyFor, thinSeries, playerFaces, partnerTimeline, partnerStats } from '../common/player.js';
 import { eachLimit, inQuietHours, newestEntries, serialQueue } from '../common/utils.js';
 import { pollStream, markSeen, directionOf } from './streams.js';
@@ -37,7 +38,7 @@ import {
   noteCounterFromPartner, noteCounterByMe, takeHint, purgeHints
 } from './tracker.js';
 import {
-  notifyTrade, notifySummary, notifyRevaluations, notifySystem, playSound, playSoundsFor, setBadge,
+  notifyTrade, notifySummary, notifyRevaluations, notifySystem, notifyAway, playSound, playSoundsFor, setBadge,
   notifTarget, forgetNotif
 } from './notifier.js';
 import {
@@ -1096,6 +1097,20 @@ B.storage.onChanged?.addListener(async (changes, areaName) => {
 
 const notifIdOf = (card) => `ronote:${card.kind}:${card.tradeId}`;
 
+const AWAY_MS = 10 * 60 * 1000;   // plus rien vérifié depuis 10 min : le navigateur était fermé, ou le PC en veille
+const AWAY_MIN_EVENTS = 3;        // en dessous, les notifications habituelles ne font pas une rafale
+
+/** Le meilleur trade reçu d'un rattrapage (gagnant, jugé comme sa notification), ou null. Exposé pour les tests. */
+export function bestInbound(cards, settings) {
+  let best = null, bestPct = 3;
+  for (const c of cards) {
+    if ((c.kind !== 'inbound' && c.kind !== 'counter') || !c.analysis || c.analysis.incomplete) continue;
+    const s = tradeScore(c.analysis, settings);
+    if (s && !s.small && s.pct >= bestPct) { best = c; bestPct = s.pct; }
+  }
+  return best;
+}
+
 /** Envoi groupe : au-dela du plafond, une notification resume par type. */
 async function emit(ctx) {
   if (!ctx.events.length) return;
@@ -1104,6 +1119,19 @@ async function emit(ctx) {
   const events = ctx.events.filter(c => !c.tradeId || !elsewhere.has(notifIdOf(c)));
   if (!events.length) return;
   await safe(() => shareNotifs(events.filter(c => c.tradeId).map(notifIdOf), ctx.settings));
+  // Premier passage après une absence (navigateur fermé, PC en veille) : un récap au lieu d'une rafale.
+  const away = ctx.state.lastOkAt ? Date.now() - ctx.state.lastOkAt : 0;
+  const trades = events.filter(c => c.kind !== 'revalued');
+  if (away > AWAY_MS && trades.length >= AWAY_MIN_EVENTS) {
+    const best = bestInbound(trades, ctx.settings);
+    const quiet = inQuietHours(ctx.settings.quietHours);
+    const sound = quiet ? null : playSoundsFor([best || trades[trades.length - 1]], ctx.settings).catch(() => 0);
+    await notifyAway(trades, away, best, ctx.settings);
+    if (best) await notifyTrade(best, ctx.settings);
+    for (const c of events) if (c.kind === 'revalued') await notifyRevaluations(c.hits, ctx.settings);
+    if (sound) await sound;
+    return;
+  }
   // Le son part tout de suite, en parallele des notifications : il n'attend
   // ni le telechargement d'un portrait ni l'ecriture de l'etat. Pas de son
   // pendant les heures silencieuses, meme si les notifications restent.

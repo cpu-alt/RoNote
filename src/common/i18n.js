@@ -2973,6 +2973,22 @@ const EN = {
   "Deal Rolimon's": "Rolimon's deal",
   "Item vendu": "Item sold",
   "En value : un trade qui rapporte moins n'envoie pas d'alerte, même à +40 %. Un projected reçu y compte comme réglé dans Notifications. 0 = désactivé.": "In value: a trade that earns less sends no alert, even at +40%. A projected received counts as set in Notifications. 0 = off.",
+  "Pendant ton absence ({d})": "While you were away ({d})",
+  "Meilleur reçu : {who} · {v}": "Best received: {who} · {v}",
+  "{n} trade reçu": "{n} trade received",
+  "{n} trades reçus": "{n} trades received",
+  "{n} contre-offre": "{n} counter-offer",
+  "{n} contre-offres": "{n} counter-offers",
+  "{n} complété": "{n} completed",
+  "{n} complétés": "{n} completed",
+  "{n} contré": "{n} countered",
+  "{n} contrés": "{n} countered",
+  "{n} refusé": "{n} declined",
+  "{n} refusés": "{n} declined",
+  "{n} expiré": "{n} expired",
+  "{n} expirés": "{n} expired",
+  "{n} erreur Roblox": "{n} Roblox error",
+  "{n} erreurs Roblox": "{n} Roblox errors",
 };
 
 // L'allemand (2 déc. 2026) : une phrase pas encore traduite retombe sur l'anglais, pas sur le français.
