@@ -1828,6 +1828,13 @@ function renderHome(entering) {
   const revals = today.filter(h => h.kind === 'revalued');
   const revalEffect = revals.reduce((s, h) => s + (h.delta || 0), 0);
 
+  // Aucun relevé encore (installation toute fraîche, compte changé) : le calcul part tout de suite, une fois,
+  // au lieu d'attendre la fin du premier passage du service worker.
+  if (!st.portfolioLast && !walletAutoTried && data.settings?.useRolimons && data.settings.trackPortfolio) {
+    walletAutoTried = true;
+    recomputePortfolio();
+  }
+
   // Le portefeuille en tête, avec sa semaine ; sans lui, les trades en attente.
   const series = walletSeries();
   const value = st.portfolioLast?.v || series[series.length - 1]?.v || 0;
@@ -2689,6 +2696,7 @@ async function recomputePortfolio(btn = null) {
   } catch { /* le prochain passage du service worker s'en chargera */ }
   walletFetching = false;
   if (tab === 'stats' && !zoomed) keepScroll(renderStats);
+  else if (tab === 'home') renderList();
 }
 
 function renderStats() {
@@ -2697,17 +2705,32 @@ function renderStats() {
   const profil = st.userId ? `https://www.rolimons.com/player/${st.userId}` : null;
   const lien = profil ? `<a class="link" href="${profil}" target="_blank" rel="noreferrer">${t("Voir sur Rolimon's")} ${ic('external')}</a>` : '';
 
-  if (st.portfolioPrivate) {
+  const all = walletSeries();
+  const last = st.portfolioLast;
+
+  // Privé ET rien de calculé depuis l'inventaire Roblox (portfolio.js, `own`) : il n'y a vraiment rien à montrer.
+  if (st.portfolioPrivate && !(last?.v > 0)) {
     listEl.innerHTML = `<div class="empty"><b>${t('Inventaire privé')}</b>
       ${t("Rolimon's ne publie ni value ni RAP pour un inventaire privé. Passe-le en public sur ton profil Roblox pour activer le suivi.")}<br>${lien}</div>`;
     return;
   }
 
-  const all = walletSeries();
-  const last = st.portfolioLast;
   if (!all.length && !last) {
-    listEl.innerHTML = `<div class="empty"><b>${t("Chargement du profil Rolimon's")}</b>
+    // Installation toute fraîche : le calcul part tout de suite (une fois), sans attendre la prochaine vérification.
+    if (!walletAutoTried) { walletAutoTried = true; recomputePortfolio(); }
+    listEl.innerHTML = walletFetching
+      ? `<div class="empty"><b>${t('Calcul de ton portefeuille…')}</b>${lien}</div>`
+      : `<div class="empty"><b>${t("Chargement du profil Rolimon's")}</b>
       ${t('Les chiffres arrivent à la prochaine vérification.')}<br>${lien}</div>`;
+    return;
+  }
+
+  // Relevé à 0 et aucun objet coté : le dire, plutôt qu'un solde à 0 entouré de « N/A ».
+  if (!(last?.v > 0) && !all.some(p => p.v > 0) && !rep?.items?.length) {
+    listEl.innerHTML = `<div class="empty"><b>${t("Aucun limited coté pour l'instant")}</b>
+      ${t("Ton portefeuille s'affichera ici dès que tu possèdes un limited coté par Rolimon's.")}<br>${lien}<br>
+      <button class="w-btn" id="btn-recompute">${walletFetching ? t('Calcul…') : t('Recalculer maintenant')}</button></div>`;
+    listEl.querySelector('#btn-recompute').addEventListener('click', (e) => recomputePortfolio(e.currentTarget));
     return;
   }
 
@@ -2765,18 +2788,20 @@ function renderStats() {
     </section>
     <section class="w-tiles">
       <div class="w-tile"><span>${WALLET_SERIES[other].label}</span><b>${amountShort(cur[other])}</b></div>
-      <div class="w-tile"><span>${t('Rang')}</span><b>${rankText(st.portfolioRank) || 'N/A'}</b></div>
-      <div class="w-tile"><span>${t('Objets')}</span><b>${owned ? fmtFull(owned) : 'N/A'}</b></div>
+      <div class="w-tile"><span>${t('Rang')}</span><b>${rankText(st.portfolioRank) || '—'}</b></div>
+      <div class="w-tile"><span>${t('Objets')}</span><b>${owned ? fmtFull(owned) : '—'}</b></div>
       <div class="w-tile" title="${escapeHtml(t('Effet des réévaluations Rolimon\'s des 7 derniers jours sur tes objets'))}"><span>${t('Réévalué · 7 j')}</span>
-        <b class="${moved.length ? toneOf(movedImpact) : ''}">${moved.length ? amountSigned(movedImpact) : 'N/A'}</b></div>
+        <b class="${moved.length ? toneOf(movedImpact) : ''}">${moved.length ? amountSigned(movedImpact) : '—'}</b></div>
     </section>
     ${goalHtml(walletGoal, all, nowOf.v, hideAmounts())}
     ${items ? allocationHtml(items) : ''}
     ${collectionHtml(rep, items, owned)}
     <div class="w-foot">
       ${lien}
-      <span>${rep?.at ? t('calculé {ago}', { ago: agoHtml(rep.at) }) : ''}${rep?.estimated && !rep.private
-        ? ` · <span class="face" title="${escapeHtml(t("Le profil Rolimon's ne répond pas : value et RAP additionnés depuis le catalogue public, un peu sous-estimés. Le chiffre officiel revient tout seul."))}">${ic('help')} ${t('estimé')}</span>` : ''}</span>
+      <span>${rep?.at ? t('calculé {ago}', { ago: agoHtml(rep.at) }) : ''}${rep?.own || (rep?.estimated && !rep.private)
+        ? ` · <span class="face" title="${escapeHtml(rep.own
+          ? t("Rolimon's ne voit pas encore ton inventaire (compte pas encore scanné, ou inventaire privé) : value et RAP calculés depuis ton inventaire Roblox. Son chiffre officiel prend le relais dès qu'il existe.")
+          : t("Le profil Rolimon's ne répond pas : value et RAP additionnés depuis le catalogue public, un peu sous-estimés. Le chiffre officiel revient tout seul."))}">${ic('help')} ${t('estimé')}</span>` : ''}</span>
       <button class="w-btn" id="btn-recompute">${walletFetching ? t('Calcul…') : t('Recalculer maintenant')}</button>
     </div>
     <div class="w-note">${t("Courbe telle que Rolimon's la publie (une mesure par jour), prolongée jusqu'au dernier relevé de RoNote. Le chiffre du haut, lui, est celui de maintenant.")}</div>`;

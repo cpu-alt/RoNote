@@ -582,12 +582,17 @@ async function refreshPortfolio(state, settings, cat, { force = false } = {}) {
   if (state.portfolioLast && 'rawV' in state.portfolioLast) force = true;
 
   if (force || now - (state.portfolioAt || 0) > PORTFOLIO_TTL) {
-    const report = await safe(() => buildPortfolio(state.userId, cat), null);
+    const report = await safe(() => buildPortfolio(state.userId, cat, { own: true }), null);
 
     if (report?.rolimons || report?.estimated) {
       // Total estime (profil injoignable) : affiche, mais le profil est
-      // redemande dans 5 min plutot que 10 ; le rang connu reste en place.
-      state.portfolioAt = report.estimated ? now - PORTFOLIO_TTL + PORTFOLIO_RETRY : now;
+      // redemande dans 5 min plutot que 30 ; le rang connu reste en place.
+      // Pareil pour un compte jamais scanne : notre lecture vient de lancer son
+      // scan chez Rolimon's, le vrai chiffre est la dans la minute. Un total
+      // tire de l'inventaire Roblox (`own` : prive, inconnu, scan a 0), lui, ne
+      // changera pas de sitot : cadence normale.
+      const scanning = !!report.rolimons && !report.rolimons.scannedAt && !report.private;
+      state.portfolioAt = scanning || (report.estimated && !report.own) ? now - PORTFOLIO_TTL + PORTFOLIO_RETRY : now;
       state.portfolioPrivate = report.private;
       if (!report.estimated) state.portfolioRank = report.rank;
       state.portfolioLast = { v: report.value, r: report.rap, at: report.at };
@@ -938,7 +943,8 @@ async function tick(reason = 'manual') {
     // Contribution au réseau Neuronal (option) : rien que du déjà lu, voir neuronal.js.
     if (settings.neuronalShare) {
       await safe(() => shareWithNeuronal({
-        settings, me, portfolio: state.portfolioLast, detailOf: cachedDetail,
+        // Inventaire prive : son total (calcule ici depuis l'inventaire Roblox) ne sort pas du navigateur.
+        settings, me, portfolio: state.portfolioPrivate ? null : state.portfolioLast, detailOf: cachedDetail,
         completed: (state.snapshot?.completed || []).map(t => t.tradeId)
       }));
     }
@@ -2307,6 +2313,8 @@ async function handleMessage(msg, sender = null) {
     case 'ronote:portfolio': {
       const settings = await getSettings();
       const fresh = await getState();
+      // Installation toute fraiche : le premier passage n'a pas encore ecrit l'identite.
+      if (!fresh.userId) fresh.userId = Number((await safe(() => api.getAuthenticatedUser(), null))?.id) || 0;
       if (!fresh.userId) return { error: 'non connecté' };
       // Calcule sur une copie et ne reporte que ses champs : une verification
       // en cours garde tout le reste (voir editStore).

@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { parseItems, mergeSources } from '../src/common/roli.js';
 import { holdingsOf } from '../src/common/revalue.js';
-import { portfolioItems, portfolioThumbKeys, attachPortfolioThumbs, emptyReport, fromRolimons, fromInventory } from '../src/common/portfolio.js';
+import { portfolioItems, portfolioThumbKeys, attachPortfolioThumbs, emptyReport, fromRolimons, fromInventory, fromOwnInventory } from '../src/common/portfolio.js';
 import { parseItemHistory } from '../src/common/api.js';
 
 let passed = 0, failed = 0;
@@ -127,6 +127,28 @@ console.log('\nProfil Rolimon\'s injoignable, inventaire joignable');
   check('value et RAP additionnés depuis le catalogue',
     [rep.value, rep.rap], [items.reduce((s, i) => s + i.total, 0), items.reduce((s, i) => s + i.totalRap, 0)]);
   check('le rapport se dit estimé, sans profil', [rep.estimated, rep.rolimons, rep.ok], [true, null, true]);
+}
+
+/* ---------------------------------------------------------------------- */
+console.log('\nRolimon\'s ne voit rien : le compte connecté, depuis son inventaire Roblox');
+{
+  // L'inventaire tel que Roblox le rend (tradableItems) : un exemplaire par ligne, un visage sous son bundle.
+  const copiesOf = items.flatMap(i => Array.from({ length: i.count }, (_, n) =>
+    ({ assetId: i.kind === 'asset' ? i.id : 0, bundleId: i.kind === 'bundle' ? i.id : 0, onHold: n === 0 && i === items[0] })));
+  const never = { ...emptyReport(7), ok: true, rolimons: { value: 0, rap: 0, rank: 0, scannedAt: 0 } };   // jamais scanné
+  const rep = fromOwnInventory(never, { private: false, items: copiesOf, complete: true }, cat);
+  check('les mêmes objets que Rolimon\'s aurait listés', rep.items.map(i => [i.key, i.count]), items.map(i => [i.key, i.count]));
+  check('value et RAP additionnés depuis le catalogue',
+    [rep.value, rep.rap], [items.reduce((s, i) => s + i.total, 0), items.reduce((s, i) => s + i.totalRap, 0)]);
+  check('le rapport se dit estimé et tiré de son inventaire', [rep.estimated, rep.own, rep.ok, rep.partial], [true, true, true, false]);
+  check('exemplaires et holds comptés', [rep.countedItems, rep.holds], [copiesOf.length, 1]);
+  check('les objets détenus servent aussi aux réévaluations', Object.keys(rep.holdings).length, items.length);
+  check('inventaire privé chez Rolimon\'s : le rapport le reste',
+    fromOwnInventory({ ...never, private: true }, { private: false, items: copiesOf, complete: false }, cat).private, true);
+  check('inventaire Roblox illisible : rien', fromOwnInventory(never, { private: true, items: [] }, cat), null);
+  check('rien de coté (inventaire vide, objet inconnu) : rien',
+    [fromOwnInventory(never, { private: false, items: [], complete: true }, cat),
+      fromOwnInventory(never, { private: false, items: [{ assetId: 999999999999, bundleId: 0 }], complete: true }, cat)], [null, null]);
 }
 
 console.log(`\n${passed} réussis, ${failed} échoués`);

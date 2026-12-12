@@ -315,6 +315,10 @@ const EN = {
     "Rolimon's publishes neither value nor RAP for a private inventory. Make yours public in your Roblox profile to enable tracking.",
   "Chargement du profil Rolimon's": "Loading the Rolimon's profile",
   'Les chiffres arrivent à la prochaine vérification.': 'The figures arrive on the next check.',
+  'Calcul de ton portefeuille…': 'Computing your portfolio…',
+  "Aucun limited coté pour l'instant": 'No valued limited yet',
+  "Ton portefeuille s'affichera ici dès que tu possèdes un limited coté par Rolimon's.": "Your portfolio will show up here as soon as you own a limited valued by Rolimon's.",
+  "Rolimon's ne voit pas encore ton inventaire (compte pas encore scanné, ou inventaire privé) : value et RAP calculés depuis ton inventaire Roblox. Son chiffre officiel prend le relais dès qu'il existe.": "Rolimon's can't see your inventory yet (account not scanned yet, or private inventory): value and RAP computed from your Roblox inventory. Its official figure takes over as soon as it exists.",
 
   /* --- durées ---------------------------------------------------------- */
   'il y a {n}s': '{n}s ago',

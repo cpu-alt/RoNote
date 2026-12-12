@@ -386,6 +386,27 @@ bundle chez Rolimon's (`/bundle/{id}`) confirme d'ailleurs ce pont avec un champ
 Coût réseau du portefeuille : **deux appels à Rolimon's** (profil et inventaire),
 aucun à Roblox : contre jusqu'à dix avec la correction.
 
+### Quand Rolimon's ne voit rien : l'inventaire Roblox du joueur (12 déc.)
+
+MYd : « pour une nouvelle personne qui installe, le portfolio affiche N/A et il affiche pas direct ». Mesuré sur
+l'API de Rolimon's : un compte qu'il n'a jamais scanné répond `value: null, last_scan: null` à la **première**
+lecture de `playerinfo` (cette lecture lance seulement son scan ; la suivante porte les chiffres). RoNote prenait ce
+`null` pour un relevé à 0, l'enregistrait, et ne redemandait rien avant 30 min. Les autres cas donnaient le même
+écran : joueur introuvable (404), inventaire privé, scan à 0 datant d'avant les premiers limiteds.
+
+- `buildPortfolio(id, cat, { own: true })` (le compte connecté seulement) : si le rapport de Rolimon's est `unseen`
+  (pas de profil et aucun objet, jamais scanné, privé, ou value à 0), `fromOwnInventory` reconstruit les objets
+  depuis `getTradableItems` (la liste de l'éditeur de trade, visages sous leur bundle) et les chiffre au catalogue,
+  comme `fromInventory`. Le rapport porte `estimated` et `own` ; rien de coté → le rapport de Rolimon's reste.
+  Coût : un appel Roblox par page de 100 objets, à la cadence du portefeuille (30 min), et seulement dans ces cas.
+- Compte jamais scanné : nouvel essai dans 5 min (`PORTFOLIO_RETRY`) au lieu de 30, le scan étant lancé.
+- Inventaire privé : le total calculé ici s'affiche, mais `state.portfolioPrivate` reste vrai et le total ne part
+  pas vers Neuronal (`shareWithNeuronal` reçoit `portfolio: null`, comme avant).
+- Popup : sans aucun relevé (installation toute fraîche), l'accueil et l'onglet Portefeuille demandent le calcul
+  tout de suite (`ronote:portfolio`, une fois par ouverture) au lieu d'attendre la fin du premier passage ; le
+  message lit l'identité lui-même si le premier passage ne l'a pas encore écrite. Un relevé à 0 sans objet coté
+  affiche « Aucun limited coté pour l'instant » au lieu d'un solde à 0 et de tuiles « N/A ».
+
 ### Les indicateurs
 
 | | |

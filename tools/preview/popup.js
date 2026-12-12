@@ -32,6 +32,9 @@ const cat = {
 
 // `?ru=1` : le mode « les deux » (value RoUtility à côté), un item sur deux coté autrement par RoUtility.
 const RU = new URLSearchParams(location.search).has('ru');
+// ?fresh=1 : installation toute fraîche, aucun relevé ; le calcul que le popup demande répond en 1,2 s, estimé
+// depuis l'inventaire Roblox. ?fresh=empty : il répond « aucun limited coté ».
+const FRESH = new URLSearchParams(location.search).get('fresh');
 if (RU) Object.assign(cat, roli.applyRoutility(cat, Object.fromEntries(Object.keys(cat.assets).map((id, n) =>
   [id, Math.round((cat.assets[id][roli.VALUE] || 1000) * (n % 2 ? 1 : 1.08))])), 'both'));
 
@@ -188,8 +191,8 @@ const STATE = {
   },
   valueCount: Object.keys(cat.assets).length + Object.keys(cat.bundles).length,
   valueTs: Date.now() - 42 * 60000, valueStale: false,
-  portfolioRank: report.rank, portfolioPrivate: false, collectibles: 198,
-  portfolioLast: { v: report.value, r: report.rap, at: Date.now() }
+  portfolioRank: FRESH ? 0 : report.rank, portfolioPrivate: false, collectibles: FRESH ? 0 : 198,
+  portfolioLast: FRESH ? null : { v: report.value, r: report.rap, at: Date.now() }
 };
 
 const HISTORY = [
@@ -269,7 +272,7 @@ const mockRuntime = {
       case 'ronote:refresh':
         // ?slow=1500 : un service worker endormi, qui met son temps à répondre.
         if (SLOW) await new Promise(r => setTimeout(r, SLOW));
-        return { settings: SETTINGS, state: STATE, history: HISTORY, portfolio: series, report };
+        return { settings: SETTINGS, state: STATE, history: HISTORY, portfolio: FRESH ? [] : series, report: FRESH ? null : report };
       case 'ronote:hydrate': {
         const all = [...CARDS.inbound, ...CARDS.outbound, ...CARDS.completed, ...OLDER_COMPLETED];
         await new Promise(r => setTimeout(r, 300));
@@ -284,8 +287,13 @@ const mockRuntime = {
         const start = Number(msg.cursor || 0);
         return { trades: all.slice(start, start + 50).map(lite), cursor: start + 50 < all.length ? String(start + 50) : null };
       }
-      case 'ronote:portfolio':
-        return { state: STATE, portfolio: series, report };
+      case 'ronote:portfolio': {
+        if (!FRESH) return { state: STATE, portfolio: series, report };
+        await new Promise(r => setTimeout(r, 1200));
+        const rep = FRESH === 'empty' ? portfolioMod.emptyReport(ME) : { ...report, estimated: true, own: true, rank: 0, at: Date.now() };
+        STATE.portfolioLast = { v: rep.value, r: rep.rap, at: Date.now() };
+        return { state: STATE, portfolio: [], report: rep };
+      }
       // Objectif du Portefeuille : même recherche que le service worker, sur le vrai catalogue.
       case 'ronote:catalog-search': {
         const flat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -618,7 +626,7 @@ const mockRuntime = {
 // Un stockage en mémoire qui prévient ses écouteurs, comme le vrai : ce que
 // le popup y range (objectif, …) revient à l'écran.
 // Seme comme le vrai stockage : le popup s'affiche depuis lui, sans attendre le worker.
-const memory = { settings: SETTINGS, state: STATE, history: HISTORY, portfolio: series, portfolioReport: report }, storeListeners = [];
+const memory = { settings: SETTINGS, state: STATE, history: HISTORY, portfolio: FRESH ? [] : series, portfolioReport: FRESH ? null : report }, storeListeners = [];
 // ?vault=1 : un coffre de code 2FA automatique pour ce compte (clé de démonstration, mot de passe « motdepasse-demo »).
 const session = {};
 if (new URLSearchParams(location.search).has('vault')) {

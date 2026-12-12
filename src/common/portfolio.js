@@ -23,8 +23,54 @@ import * as api from './api.js';
 import { readEntry } from './roli.js';
 import { holdingsOf, revisionFor } from './revalue.js';
 
-/** Les chiffres de Rolimon's et la liste des objets du compte. */
-export async function buildPortfolio(userId, cat) {
+/**
+ * Les chiffres de Rolimon's et la liste des objets du compte.
+ *
+ * `own` : c'est le compte connecté. Quand Rolimon's n'en voit rien (voir `unseen`), son inventaire Roblox
+ * prend le relais (12 déc., MYd : un nouvel utilisateur voyait « N/A » au lieu de son portefeuille).
+ */
+export async function buildPortfolio(userId, cat, { own = false } = {}) {
+  const report = await rolimonsReport(userId, cat);
+  if (!own || !report.userId || report.terminated || !unseen(report)) return report;
+  const inv = await api.getTradableItems(report.userId).catch(() => null);
+  return (inv && fromOwnInventory(report, inv, cat)) || report;
+}
+
+/**
+ * Rolimon's ne voit rien d'utile : joueur introuvable ou profil injoignable sans inventaire, compte jamais
+ * scanné (sa première lecture rend value `null` et lance seulement le scan), inventaire privé, ou scan à 0
+ * (souvent un scan d'avant les premiers limiteds).
+ */
+const unseen = (r) => (r.rolimons ? r.private || !r.rolimons.scannedAt || !r.value : !r.items.length);
+
+/**
+ * Le rapport d'après l'inventaire Roblox du compte connecté (`getTradableItems`, la liste de l'éditeur de
+ * trade : visages sous leur bundle, UGC et doublons compris), chiffré au catalogue comme `fromInventory`.
+ * `null` si rien n'y est coté (inventaire vide, illisible, ou catalogue absent) : le rapport de Rolimon's reste.
+ *
+ * @param was  le rapport de Rolimon's, dont on garde ce qu'il sait (privé, rang, profil)
+ * @param inv  rendu de api.getTradableItems  { private, items: [{ assetId, bundleId, onHold }], complete }
+ */
+export function fromOwnInventory(was, inv, cat) {
+  if (!inv || inv.private) return null;
+  const holdings = {};
+  for (const i of inv.items || []) {
+    const key = i.bundleId ? 'b:' + i.bundleId : 'a:' + i.assetId;
+    holdings[key] = (holdings[key] || 0) + 1;
+  }
+  const listed = portfolioItems(holdings, cat);
+  if (!listed.items.length) return null;
+  return {
+    ...was, ...listed, holdings,
+    ok: true, estimated: true, own: true, partial: !inv.complete,
+    value: listed.items.reduce((s, i) => s + i.total, 0),
+    rap: listed.items.reduce((s, i) => s + i.totalRap, 0),
+    countedItems: inv.items.length, holds: inv.items.filter(i => i.onHold).length,
+    reason: "Rolimon's ne voit pas cet inventaire : total calculé depuis l'inventaire Roblox"
+  };
+}
+
+async function rolimonsReport(userId, cat) {
   const base = emptyReport(userId);
   base.ok = false;
   if (!base.userId) return { ...base, reason: 'utilisateur inconnu' };
