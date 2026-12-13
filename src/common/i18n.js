@@ -1428,6 +1428,7 @@ const EN = {
   "plus dans l'inventaire": 'no longer in the inventory',
   'Jeux favoris': 'Favorite games',
   'Épingler sur le rail': 'Pin to the rail',
+  'Outils épinglés': 'Pinned tools',
   'Retirer du rail': 'Remove from the rail',
   'Quatre outils épinglés au plus': 'Four pinned tools at most',
   'en hold ({d})': 'on hold ({d})',
@@ -3035,7 +3036,6 @@ const EN = {
   "Les values qui viennent de bouger": "Values that just moved",
   "Une alerte quand un item passe sous ton prix": "An alert when an item drops below your price",
   "Les deals de rolimons.com": "Deals from rolimons.com",
-  "Tes outils pour ton prochain trade.": "Your tools for your next trade.",
   "Profils, deals, values, watchlist": "Profiles, deals, values, watchlist",
 };
 

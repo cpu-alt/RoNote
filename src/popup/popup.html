@@ -48,9 +48,10 @@
     <button class="tab" data-tab="stats" role="tab" aria-selected="false" aria-controls="list"><i class="rail-ic" data-ic="chart"></i><span class="tab-l">Portefeuille</span></button>
     <!-- Les outils Neuronal : une seule entrée, « Premium », qui ouvre leur sommaire en cartes (premiumHub, popup.js).
          Chaque outil est un onglet caché dessous : on y entre par sa carte, et « Premium » reste allumé. -->
+    <div class="rail-prem" id="rail-prem" role="presentation">
     <button class="tab disc-tab" data-tab="premium" role="tab" aria-selected="false" aria-controls="list" title="Profils, deals, values, watchlist"><i data-ic="star"></i><span class="tab-l">Premium</span></button>
-    <!-- Épinglés depuis le sommaire Premium (réglage `pinnedTools`, renderPins) : montrés sous l'étoile, en petites icônes. -->
-    <div class="rail-pins" id="rail-pins">
+    <!-- Épinglés depuis le sommaire Premium (réglage `pinnedTools`, renderPins) : un tiroir sous l'étoile, qui se replie par sa poignée. -->
+    <div class="rail-fold"><div class="rail-pins" id="rail-pins">
       <button class="tab" data-tab="profiles" data-under="premium" role="tab" aria-selected="false" aria-controls="list" title="Profils" aria-label="Profils" hidden tabindex="-1"><i data-ic="radar"></i></button>
       <button class="tab" data-tab="deals" data-under="premium" role="tab" aria-selected="false" aria-controls="list" title="Deals" aria-label="Deals" hidden tabindex="-1"><i data-ic="flame"></i></button>
       <button class="tab" data-tab="myitems" data-under="premium" role="tab" aria-selected="false" aria-controls="list" title="Mes items" aria-label="Mes items" hidden tabindex="-1"><i data-ic="box"></i></button>
@@ -58,6 +59,8 @@
       <button class="tab" data-tab="watch" data-under="premium" role="tab" aria-selected="false" aria-controls="list" title="Watchlist" aria-label="Watchlist" hidden tabindex="-1"><i data-ic="eye"></i></button>
       <button class="tab" data-tab="rdeals" data-under="premium" role="tab" aria-selected="false" aria-controls="list" title="Rolimon's" aria-label="Rolimon's" hidden tabindex="-1"><i data-ic="percent"></i></button>
       <button class="rail-btn" data-mm="mass" title="Mass send" aria-label="Mass send" hidden tabindex="-1"><i data-ic="workflow"></i></button>
+    </div></div>
+    <button class="rail-fold-btn" id="btn-fold" type="button" aria-expanded="true" aria-controls="rail-pins" title="Outils épinglés" aria-label="Outils épinglés" hidden><i data-ic="chevron"></i></button>
     </div>
     <!-- Trade ads automatiques (tradeads.js) et Pile ou face : ouverts depuis « Plus », hors de la barre. -->
     <button class="tab coin-tab" data-tab="tradeads" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Trade ads</button>

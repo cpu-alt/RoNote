@@ -1305,6 +1305,7 @@ export const DE = {
   "plus dans l'inventaire": "nicht mehr im Inventar",
   "Jeux favoris": "Lieblingsspiele",
   "Épingler sur le rail": "An die Leiste heften",
+  "Outils épinglés": "Angeheftete Tools",
   "Retirer du rail": "Von der Leiste entfernen",
   "Quatre outils épinglés au plus": "Höchstens vier angeheftete Tools",
   "en hold ({d})": "im Hold ({d})",
@@ -2858,6 +2859,5 @@ export const DE = {
   "Les values qui viennent de bouger": "Values, die sich gerade bewegt haben",
   "Une alerte quand un item passe sous ton prix": "Ein Alarm, wenn ein Item unter deinen Preis fällt",
   "Les deals de rolimons.com": "Deals von rolimons.com",
-  "Tes outils pour ton prochain trade.": "Deine Tools für deinen nächsten Trade.",
   "Profils, deals, values, watchlist": "Profile, Deals, Values, Watchlist",
 };

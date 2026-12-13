@@ -300,18 +300,35 @@ html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
   #rail .tab.active::before { content: ""; position: absolute; left: -4px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: currentColor; }
   #rail .tab.disc-tab { color: #f5d27a; }
   #rail .tab.disc-tab.active { background: #f5d27a24; }
-  /* Les outils épinglés : deux par ligne sous l'étoile, en petites icônes (leur nom est en infobulle). */
-  #rail .rail-pins { display: grid; grid-template-columns: repeat(2, 30px); gap: 4px; justify-content: center; }
-  #rail .rail-pins:not(:has(> :not([hidden]))) { display: none; }
-  #rail .rail-pins > * { width: 30px; height: 30px; padding: 0; justify-content: center; border-radius: 9px; color: #f5d27a; }
+  /* Le tiroir Premium : l'étoile, puis les outils épinglés (les mêmes boutons que le reste du rail, leur nom en
+     infobulle), puis une poignée qui les replie. Sans épinglé, pas de cadre ni de poignée : l'étoile seule. */
+  #rail .rail-prem { display: flex; flex-direction: column; align-items: center; box-sizing: border-box; width: calc(var(--rail-w) - 6px);
+    border: 1px solid transparent; border-radius: 13px; transition: border-color var(--d-mod), background var(--d-mod); }
+  #rail .rail-prem.has-pins { border-color: var(--line); background: var(--surface); }
+  #rail:has(.rail-prem.has-pins) > .rail-sep { display: none; }   /* le cadre du tiroir sépare déjà : 7 px rendus au rail du popup */
+  #rail .rail-fold { display: grid; grid-template-rows: 1fr; width: 100%; transition: grid-template-rows .28s cubic-bezier(.3, .7, .2, 1), opacity .2s; }
+  #rail .rail-prem.folded .rail-fold { grid-template-rows: 0fr; opacity: 0; }
+  #rail .rail-pins { min-height: 0; overflow: hidden; display: grid; grid-template-columns: repeat(2, 30px); gap: 2px; justify-content: center; }
+  #rail .rail-pins > * { width: 30px; height: 28px; padding: 0; justify-content: center; border-radius: 9px; }
   #rail .rail-pins > [hidden] { display: none; }
-  #rail .rail-pins .ic { width: 15px; height: 15px; }
+  #rail .rail-pins .ic { width: 16px; height: 16px; }
+  #rail .rail-pins > :hover { background: var(--surface-3); }
   #rail .rail-pins .tab.active { background: #f5d27a24; color: #f5d27a; }
   #rail .rail-pins .tab.active::before { display: none; }
-  html.in-panel #rail .rail-pins { grid-template-columns: 34px; }   /* barre latérale : le rail est étroit mais haut */
-  html.in-panel #rail .rail-pins > * { width: 34px; }
-  html.side-open #rail .rail-pins { grid-template-columns: repeat(2, 21px); gap: 3px; }
-  html.side-open #rail .rail-pins > * { width: 21px; height: 26px; }
+  #rail .rail-fold-btn { display: grid; place-items: center; width: 100%; height: 12px; padding: 0; border: 0; border-radius: 0 0 12px 12px;
+    background: none; color: var(--faint); cursor: pointer; transition: color var(--d-fast), background var(--d-fast); }
+  #rail .rail-fold-btn[hidden] { display: none; }
+  #rail .rail-fold-btn:hover, #rail .rail-fold-btn:focus-visible { color: var(--fg); background: var(--surface-2); }
+  #rail .rail-fold-btn .ic { width: 11px; height: 11px; stroke-width: 2.6; transition: transform .28s cubic-bezier(.3, .7, .2, 1); }
+  #rail .rail-fold-btn[aria-expanded="true"] .ic { transform: rotate(180deg); }
+  /* barre latérale : le rail est étroit mais haut, un outil par ligne, à la taille des autres entrées */
+  html.in-panel #rail .rail-pins { grid-template-columns: 1fr; }
+  html.in-panel #rail .rail-pins > * { width: 100%; height: 38px; border-radius: 12px; }
+  html.in-panel #rail .rail-pins .ic { width: 18px; height: 18px; }
+  html.in-panel #rail .rail-fold-btn { height: 16px; }
+  html.side-open:not(.in-panel) #rail .rail-pins { grid-template-columns: repeat(2, 21px); }
+  html.side-open:not(.in-panel) #rail .rail-pins > * { width: 21px; height: 26px; }
+  @media (prefers-reduced-motion: reduce) { #rail .rail-fold, #rail .rail-fold-btn .ic { transition: none; } }
   #rail .pill { position: absolute; top: 1px; right: 10px; margin: 0; min-width: 15px; padding: 0 4px; border-radius: 8px; line-height: 15px; font-size: 10px; background: var(--accent); color: #04101f; }
   #rail .pill.amber { background: var(--warn); }
   #rail .rail-sep { flex: none; width: 28px; height: 1px; margin: 2px 0; background: var(--line); }   /* 2 px : quatre épinglés et les jeux tiennent en 600 px */
@@ -346,7 +363,8 @@ html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
 @media (max-width: 399.98px) {
   .me-chev { display: none; }   /* pas la place : le pseudo d'abord */
   #rail { display: contents; }
-  #rail :is(.rail-ic, .rail-sep, .rail-btn, .rail-end, .qj-rail, .rail-pins, .tab.rail-only, .tab.home .tab-l) { display: none; }
+  #rail :is(.rail-ic, .rail-sep, .rail-btn, .rail-end, .qj-rail, .rail-fold, .rail-fold-btn, .tab.rail-only, .tab.home .tab-l) { display: none; }
+  #rail .rail-prem { display: contents; }
 }
 
 /* ------------------------- le sommaire Premium (13 déc.) -------------------------
@@ -387,22 +405,23 @@ html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
 }
 .ph-card:hover, .ph-card:focus-visible { background: var(--surface-2); border-color: var(--line-2); transform: translateY(-1px); }
 .ph-card:active { transform: scale(.98); }
-.ph-top { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: 100%; margin-bottom: 3px; padding-right: 26px; }
-.ph-card .jr-ic { width: 26px; height: 26px; border-radius: 8px; }
+.ph-card .jr-ic { box-sizing: border-box; width: 26px; height: 26px; margin-bottom: 3px; border-radius: 8px; }
 .ph-card .jr-ic .ic { width: 14px; height: 14px; }
 .ph-card b { font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; }
 .ph-card small { color: var(--dim); font-size: 11.5px; line-height: 1.3; }
-/* L'étiquette : Premium (le dégradé du rang), Freemium (moitié gratuit, moitié rang), Gratuit. */
-.ph-tag { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 99px; white-space: nowrap;
-  background: rgba(63, 191, 127, .14); color: var(--win); font-size: 9.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
-.ph-tag.prem { background: linear-gradient(110deg, var(--rk1), var(--rk2)); color: #0b0b14; }
-.ph-tag.prem .ic { width: 9px; height: 9px; fill: currentColor; }
-.ph-tag.mix { background: linear-gradient(100deg, rgba(63, 191, 127, .2) 45%, color-mix(in srgb, var(--rk2) 30%, transparent) 55%); color: var(--fg); }
-.ph-card.prem .jr-ic { --c: var(--rk2); }
+/* Le statut de l'outil se lit sur la pastille de son icône, sans étiquette : pleine au dégradé du rang = Premium,
+   cerclée du dégradé = Freemium (gratuit, l'abonnement va plus loin), neutre = gratuit. La clé est dans le bandeau. */
+.ph-card .jr-ic, .ph-key i { border: 1.5px solid transparent; background: var(--surface-3); color: var(--dim); }
+.ph-card.prem .jr-ic, .ph-key i.prem { background: linear-gradient(135deg, var(--rk1), var(--rk2)) border-box; color: #0b0b14; }
+.ph-card.mix .jr-ic, .ph-key i.mix { background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg, var(--rk1), var(--rk2)) border-box; color: var(--rk2); }
+.ph-key { display: flex; gap: 10px; white-space: nowrap; }
+.ph-key span { display: inline-flex; align-items: center; gap: 5px; }
+.ph-key i { box-sizing: border-box; width: 9px; height: 9px; border-radius: 3px; }
 .ph-card.prem:hover, .ph-card.prem:focus-visible { border-color: color-mix(in srgb, var(--rk1) 45%, var(--line)); }
 /* Mass send : une carte sur toute la largeur, en ligne. Barrée dans le paquet publié sans lui (flags.js, MYd 7 déc.). */
 .ph-wide .ph-card { flex-direction: row; align-items: center; gap: 10px; padding: 7px 40px 7px 11px; }
-.ph-wide .ph-card > span:not(.jr-ic, .ph-tag) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ph-wide .ph-card .jr-ic { margin-bottom: 0; }
+.ph-wide .ph-card > span:not(.jr-ic) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .ph-card:disabled { opacity: .5; cursor: not-allowed; transform: none; }
 .ph-card:disabled b { text-decoration: line-through; }
 /* L'épingle : envoie l'outil sur le rail, sous l'étoile (renderPins). Hors de la carte, qui est déjà un bouton. */
@@ -414,5 +433,5 @@ html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
 .ph-pin.on .ic { fill: currentColor; }
 .ph-pin:disabled { opacity: .35; cursor: not-allowed; }
 .ph-wide .ph-pin { top: calc(50% - 11px); }
-@media (max-width: 399.98px) { .ph-pin { display: none; } .ph-top { padding-right: 0; } .ph-wide .ph-card { padding-right: 11px; } }   /* pas de rail : rien à épingler */
+@media (max-width: 399.98px) { .ph-pin { display: none; } .ph-wide .ph-card { padding-right: 11px; } }   /* pas de rail : rien à épingler */
 @media (prefers-reduced-motion: reduce) { .ph-card { transition: none; } .ph-card:hover, .ph-card:active { transform: none; } }

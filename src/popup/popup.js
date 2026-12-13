@@ -1839,8 +1839,8 @@ const premiumTools = () => [
   ['rdeals', 'percent', "Rolimon's", t('Les deals de rolimons.com'), 'mix']
 ];
 const PIN_MAX = 4;   // la grille du rail en tient quatre sans le faire défiler (popup de 600 px de haut)
-const TAG = { prem: () => `<span class="ph-tag prem">${ic('star')}Premium</span>`, mix: () => '<span class="ph-tag mix">Freemium</span>',
-  free: () => `<span class="ph-tag">${t('Gratuit')}</span>` };
+// Pas d'étiquette par carte : la pastille de l'icône dit le statut (pleine, cerclée, neutre), et le bandeau en donne la clé (neutre = gratuit, sans le dire).
+const KIND = () => ({ prem: 'Premium', mix: 'Freemium', free: t('Gratuit') });
 // Le rang de l'abonné, aux couleurs des cartes de joueur (content/profile-card.js) : Elite, Insider, Tracker.
 const tierOf = (services) => { const k = new Set((services || []).map(x => x?.key)); return k.has('bundle') ? 'elite' : k.has('discovery') ? 'insider' : k.has('tracking') ? 'tracker' : ''; };
 function premiumHub() {
@@ -1851,15 +1851,15 @@ function premiumHub() {
       title="${escapeHtml(t(on ? 'Retirer du rail' : full ? 'Quatre outils épinglés au plus' : 'Épingler sur le rail'))}">${ic('pin')}</button>`;
   };
   listEl.innerHTML = `<div class="pf-list ph">
-    <div class="ph-hero"><i class="ph-star">${ic('star')}</i><span><b>RoNote Premium</b><small>${t('Tes outils pour ton prochain trade.')}</small></span>
+    <div class="ph-hero"><i class="ph-star">${ic('star')}</i><span><b>RoNote Premium</b><small class="ph-key"><span><i class="prem"></i>Premium</span><span><i class="mix"></i>Freemium</span></small></span>
       <button class="ph-state" data-settings="s-premium" hidden></button></div>
     <div class="ph-grid">${premiumTools().map(([go, icon, name, sub, kind]) => `
       <div class="ph-cell"><button class="ph-card ${kind}" data-go-tab="${go}">
-        <span class="ph-top"><span class="jr-ic" data-tone="accent">${ic(icon)}</span>${TAG[kind]()}</span>
+        <span class="jr-ic" title="${KIND()[kind]}">${ic(icon)}</span>
         <b>${name}</b><small>${escapeHtml(sub)}</small></button>${pin(go)}</div>`).join('')}
       <div class="ph-cell ph-wide"><button class="ph-card mix" data-mm="mass"${MASS_SEND ? '' : ' disabled'}>
-        <span class="jr-ic" data-tone="accent">${ic('workflow')}</span>
-        <span><b>Mass send</b><small>${escapeHtml(MASS_SEND ? t('Un trade, plusieurs joueurs') : t('Bientôt'))}</small></span>${TAG.mix()}</button>${MASS_SEND ? pin('mass') : ''}</div></div></div>`;
+        <span class="jr-ic" title="Freemium">${ic('workflow')}</span>
+        <span><b>Mass send</b><small>${escapeHtml(MASS_SEND ? t('Un trade, plusieurs joueurs') : t('Bientôt'))}</small></span></button>${MASS_SEND ? pin('mass') : ''}</div></div></div>`;
   // L'état gardé par le worker, sans requête : la formule si on est connecté, sinon la porte d'entrée.
   send({ type: 'ronote:premium-status' }).catch(() => null).then((st) => {
     const b = listEl.querySelector('.ph-state');
@@ -1873,9 +1873,20 @@ function premiumHub() {
   });
 }
 
-/** Les outils épinglés : leur onglet (caché sinon) se montre sur le rail, sous l'étoile. */
+/** Les outils épinglés : leur onglet (caché sinon) se montre sur le rail, dans un tiroir sous l'étoile.
+ *  Le tiroir se replie par sa poignée ; replié ou non, c'est gardé sur ce navigateur (localStorage). */
+const FOLD_KEY = 'ronote.pinsFolded';
+function setFolded(folded) {
+  $('#rail-prem').classList.toggle('folded', folded);
+  $('#rail-prem .rail-fold').inert = folded;
+  $('#btn-fold').setAttribute('aria-expanded', String(!folded));
+  markActive();   // replié, l'outil ouvert n'a plus sa place : c'est l'étoile qui s'allume
+}
 function renderPins() {
   const on = new Set(data.settings?.pinnedTools || []);
+  const any = [...on].some(k => k !== 'mass' || MASS_SEND);
+  $('#rail-prem').classList.toggle('has-pins', any);
+  $('#btn-fold').hidden = !any;
   for (const el of document.querySelectorAll('#rail-pins > *')) {
     const key = el.dataset.tab || el.dataset.mm;
     const show = on.has(key) && (key !== 'mass' || MASS_SEND);
@@ -1893,7 +1904,20 @@ async function togglePin(key) {
 }
 
 /** Les onglets qu'on voit : `hidden` ou masqué par la mise en page (Journal hors du rail). */
-const shownTabs = () => [...document.querySelectorAll('.tab')].filter(el => el.offsetParent);
+const onBar = (el) => !!el.offsetParent && !el.closest('.rail-prem.folded .rail-fold');
+const shownTabs = () => [...document.querySelectorAll('.tab')].filter(onBar);
+/** Allume l'onglet ouvert ; un onglet sans place sur la barre allume son parent (Journal a la sienne sur le rail). */
+function markActive() {
+  const el = document.querySelector(`.tab[data-tab="${tab}"]`);
+  if (!el) return;
+  document.querySelectorAll('.tab').forEach(x => {
+    x.classList.remove('active');
+    x.setAttribute('aria-selected', 'false');
+  });
+  const shown = el.dataset.under && !onBar(el) ? document.querySelector(`.tab[data-tab="${el.dataset.under}"]`) || el : el;
+  shown.classList.add('active');
+  shown.setAttribute('aria-selected', 'true');
+}
 
 function selectTab(name) {
   document.querySelector(`.tab[data-tab="${name}"]`)?.click();
@@ -3717,15 +3741,8 @@ document.querySelector('#rail')?.addEventListener('keydown', (e) => {   // #rail
 
 document.querySelectorAll('.tab').forEach(el => {
   el.addEventListener('click', (e) => {
-    document.querySelectorAll('.tab').forEach(x => {
-      x.classList.remove('active');
-      x.setAttribute('aria-selected', 'false');
-    });
-    // un onglet sans place sur la barre allume son parent ; Journal a la sienne sur le rail
-    const shown = el.dataset.under && !el.offsetParent ? document.querySelector(`.tab[data-tab="${el.dataset.under}"]`) || el : el;
-    shown.classList.add('active');
-    shown.setAttribute('aria-selected', 'true');
     tab = el.dataset.tab;
+    markActive();
     moveTabIndicator();
     listEl.scrollTop = 0;
     renderList();
@@ -3733,6 +3750,12 @@ document.querySelectorAll('.tab').forEach(el => {
   });
 });
 
+$('#btn-fold').addEventListener('click', () => {
+  const folded = !$('#rail-prem').classList.contains('folded');
+  try { localStorage.setItem(FOLD_KEY, folded ? '1' : ''); } catch { /* privé : déplié à la prochaine ouverture */ }
+  setFolded(folded);
+});
+try { if (localStorage.getItem(FOLD_KEY)) setFolded(true); } catch { /* privé */ }
 $('#btn-me').addEventListener('click', () => openMeMenu('me'));
 $('#btn-menu').addEventListener('click', () => openMeMenu('menu'));
 $('#btn-more').addEventListener('click', () => openMeMenu('menu'));
