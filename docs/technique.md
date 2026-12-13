@@ -2476,18 +2476,23 @@ refaire. Tout tient dans le bloc « le rail » en fin de `neuronal.css` ; le HTM
   qu'au premier clic : un rail gardé replié s'ouvre sans rien animer. Même mémoire que le tiroir (`foldable`,
   clé `ronote.railFolded`). Sous 400 px, rien de tout cela : pas de rail, pas de bouton. Firefox anime
   `@property` depuis la 128, notre minimum ; sans lui le repli serait sec, mais juste.
+- **Plus de menu** (MYd, 13 déc. : « supprimer cette partie et placer chaque bouton de manière stratégique »). La
+  feuille « Menu / Plus » est retirée ; il ne reste que celle du compte (`openMeMenu` n'a plus de `kind`). La pause
+  (`#btn-pause`) est dans l'en-tête à côté de « Vérifier », teintée en `off` et changée en « Reprendre » quand
+  c'est en pause ; la barre latérale (`#btn-side`) est au bout de l'en-tête ; le mode anonyme et « Mes trades »
+  sont dans la feuille du compte. Sous 400 px, sans rail, Journal et Réglages ont un bouton dans l'en-tête
+  (`.no-rail`). Les boutons de l'en-tête passent par `menuAct` comme ceux du rail (`data-mm`).
 - **La barre d'état** (MYd : « un endroit stratégique, propre ») : `#status` vit dans le pied, à gauche de Discord, et
   non plus sous le bandeau. L'état passe d'abord, coupé par « … » s'il le faut (le texte entier est en infobulle) ;
   l'heure des values ne s'affiche que si elle tient : la ligne est un flex qui passe à la ligne, haut d'une seule
   ligne, et ce qui ne tient pas tombe sur une seconde ligne cachée (pas de mesure en JS). Sous 400 px, le pied a
-  deux lignes : l'état, puis Discord et les jeux favoris. « Mes trades » est une entrée de la feuille « Plus ».
+  deux lignes : l'état, puis Discord et les jeux favoris. « Mes trades » est une entrée de la feuille du compte.
 - **L'en-tête d'un outil** (`toolHead`, deals.js, ex-`discoverSwitch`) : le sélecteur des six outils en tête de
   chaque vue doublait le sommaire et les épingles ; il devient « ‹ Premium / nom », le compteur à droite.
   « Premium » est un `data-go-tab="premium"` comme un autre.
 - **Tous les outils dans le sommaire Premium** (MYd : « je ne comprends pas l'utilité du cadre en bas si on met tout
   là ») : Trade ads et Pile ou face y ont leur carte et leur onglet épinglable (`data-under="premium"`). Le bloc
-  « Outils » de l'accueil est retiré, et la feuille « Plus » ne garde que le mode anonyme, la pause et la barre
-  latérale (plus Journal et Réglages sous 400 px, où le rail n'existe pas). Huit cartes en tenant l'icône et le
+  « Outils » de l'accueil est retiré (la feuille « Plus » l'a suivi le même jour). Huit cartes en tenant l'icône et le
   nom sur une ligne, la phrase dessous : avec Mass send, le tout tient sans défiler dans les 600 px du popup.
 - **Replier le tiroir** : la poignée (`#btn-fold`) pose `.folded`, et la hauteur s'anime en CSS seul
   (`grid-template-rows: 1fr → 0fr`, le contenu en `min-height: 0; overflow: hidden`). Replié, le contenu est

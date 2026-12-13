@@ -24,8 +24,10 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
-      item("Popup : l'état de la surveillance et l'heure des values descendent dans le pied, devenu barre d'état ; « Mes trades » passe dans le menu « Plus ».",
-        "Popup: the monitoring status and the values time move down to the footer, now a status bar; “My trades” moves to the “More” menu."),
+      item("Popup : le menu « Plus » disparaît : la pause et la barre latérale sont des boutons de l'en-tête, le mode anonyme et « Mes trades » sont dans la feuille du compte.",
+        "Popup: the “More” menu is gone: pause and the side panel are header buttons, anonymous mode and “My trades” are in the account sheet."),
+      item("Popup : l'état de la surveillance et l'heure des values descendent dans le pied, devenu barre d'état.",
+        "Popup: the monitoring status and the values time move down to the footer, now a status bar."),
       item("Outils Premium : la rangée des six onglets en tête de chaque outil devient « ‹ Premium / nom de l'outil », qui ramène au sommaire.",
         "Premium tools: the row of six tabs at the top of each tool becomes “‹ Premium / tool name”, which leads back to the overview."),
       item("Popup : une poignée, tout à gauche du bandeau, s'ouvre en bouton quand on l'approche et replie le rail : ses entrées filent vers le bouton, la page glisse à sa place. Un second clic le ressort.",

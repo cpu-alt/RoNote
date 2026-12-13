@@ -79,7 +79,7 @@ button { font: inherit; color: inherit; }
   display: flex; align-items: center; justify-content: space-between;
   padding: 10px 12px 8px;
 }
-/* Le compte suivi : portrait, nom, @pseudo. Tout le bloc ouvre les comptes ; le menu a son bouton (.menu-btn). */
+/* Le compte suivi : portrait, nom, @pseudo. Tout le bloc ouvre la feuille du compte. */
 .me {
   display: flex; align-items: center; gap: 9px; min-width: 0; max-width: 250px;
   margin: -4px 0 -4px -6px; padding: 4px 8px 4px 6px;
@@ -2925,15 +2925,4 @@ span.ta-slot { cursor: default; }
    que rien ne désignait comme dépliable. */
 .top { gap: 6px; }
 .actions { flex: none; margin-left: auto; }
-.menu-btn {
-  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px 0 10px;
-  border-radius: 13px; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--fg);
-  background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
-  transition: background var(--d-fast), border-color var(--d-fast), transform var(--d-mod) var(--spring-pop);
-}
-.menu-btn .ic { width: 15px; height: 15px; color: var(--accent); }
-.menu-btn:hover, .menu-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 26%, transparent); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
-.menu-btn:active { transform: scale(.96); }
-/* Sa feuille tombe sous lui, à droite ; chaque outil dit ce qu'il fait. */
-.me-menu[data-kind="menu"] { left: auto; right: 8px; width: 304px; transform-origin: calc(100% - 40px) 0; }
 .me-menu .mm-sec:first-child { border-top: 0; padding-top: 4px; }

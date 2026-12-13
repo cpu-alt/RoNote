@@ -556,7 +556,6 @@ const EN = {
   'Au-delà, une seule notification résumé est envoyée par type d\'événement.': 'Beyond that, a single summary notification is sent per event type.',
   'Son': 'Sound',
   // 13 déc. : le bouton « Menu » de l'en-tête, chaque outil expliqué en une ligne
-  "Menu": "Menu",
   "Ton annonce, republiée toute seule": "Your ad, reposted automatically",
   "Pour trancher un trade indécis": "Settles a trade you can't decide on",
   "pseudo masqué": "username hidden",
@@ -3027,7 +3026,6 @@ const EN = {
   "Robux que tu demandes": "Robux you ask for",
   "tu touches {n} après la taxe de 30 %": "you get {n} after the 30% fee",
   "Parti": "Gone",
-  "Plus": "More",
   "Mass send": "Mass send",
   "Gratuit": "Free",
   "Les joueurs à qui proposer un trade": "Players to send a trade to",

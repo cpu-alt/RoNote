@@ -186,6 +186,15 @@ function renderHeader() {
   $('#cnt-tracked').classList.toggle('zero', !trackedCount);
 
   $('#btn-resume').hidden = !settings || !!settings.enabled;
+  // Le bouton de pause de l'en-tête, à côté de « Vérifier » : il devient « Reprendre », teinté, quand c'est en pause.
+  const paused = !!settings && !settings.enabled, pauseBtn = $('#btn-pause');
+  if (pauseBtn.classList.contains('off') !== paused || !pauseBtn.dataset.set) {
+    pauseBtn.dataset.set = '1';
+    pauseBtn.classList.toggle('off', paused);
+    pauseBtn.innerHTML = ic(paused ? 'play' : 'pause');
+    pauseBtn.title = t(paused ? 'Reprendre la surveillance' : 'Mettre en pause');
+    pauseBtn.setAttribute('aria-label', pauseBtn.title);
+  }
   document.body.classList.toggle('paused', !!settings && !settings.enabled);
 
   const dot = $('#dot'), txt = $('#status-text');
@@ -300,37 +309,24 @@ function fillMeMenu() {
         </div>`).join('')
     : '';
 
-  // Deux feuilles, un seul gabarit : « Menu » (outils et réglages du moment) et le compte (qui je suis, en changer).
-  menu.innerHTML = menu.dataset.kind === 'menu'
-    ? `${menuRow('history', 'journal', t('Journal'))}
-    ${menuRow('trades', 'external', t('Mes trades'))}
-    ${menuRow('anon', anon ? 'eye-off' : 'eye', t(anon ? 'Quitter le mode anonyme' : 'Mode anonyme'), '<kbd>H</kbd>')}
-    ${menuRow('pause', data.settings?.enabled ? 'pause' : 'play', t(data.settings?.enabled ? 'Mettre en pause' : 'Reprendre la surveillance'))}
-    ${menuRow('side', IN_PANEL ? 'popup' : 'sidebar', t(IN_PANEL ? 'Revenir au popup' : 'Ouvrir en barre latérale'))}
-    ${menuRow('options', 'settings', t('Réglages'))}`
-    : `${head}${list}
+  // 13 déc. : la feuille « Menu / Plus » est retirée, chaque action a trouvé sa place. Ce qui touche au compte est ici :
+  // en changer, le voir sur Roblox (profil, trades), et le cacher (mode anonyme).
+  menu.innerHTML = `${head}${list}
     ${menuRow('add', others.length ? 'swap' : 'plus', t(others.length ? 'Changer ou ajouter un compte' : 'Ajouter un compte'))}
     <div class="mm-hint"${hint ? '' : ' hidden'}>${escapeHtml(hint)}</div>
-    ${me ? menuRow('profile', 'external', t('Mon profil Roblox')) : ''}`;
+    ${me ? menuRow('profile', 'external', t('Mon profil Roblox')) + menuRow('trades', 'external', t('Mes trades')) : ''}
+    ${menuRow('anon', anon ? 'eye-off' : 'eye', t(anon ? 'Quitter le mode anonyme' : 'Mode anonyme'), '<kbd>H</kbd>')}`;
 }
 
-// « Menu » a deux boutons, un par mise en page : « Plus » au pied du rail, « Menu » dans l'en-tête de la rangée d'onglets.
-const menuBtn = (menu) => menu?.dataset.kind === 'menu' ? [$('#btn-more'), $('#btn-menu')].find(b => b.offsetParent) || $('#btn-menu') : $('#btn-me');
+const menuBtn = () => $('#btn-me');
 
-function openMeMenu(kind) {
-  const old = $('#me-menu');
-  if (old?.dataset.kind === kind) { closeMeMenu(); return; }
-  if (old) {   // l'autre feuille était ouverte : on passe de l'une à l'autre, sans attendre sa sortie
-    document.removeEventListener('pointerdown', outsideMeMenu, true);
-    menuBtn(old).setAttribute('aria-expanded', 'false');
-    old.remove();
-  }
+function openMeMenu() {
+  if ($('#me-menu')) { closeMeMenu(); return; }
   const menu = document.createElement('div');
   menu.id = 'me-menu';
   menu.className = 'me-menu';
-  menu.dataset.kind = kind;
   menu.setAttribute('role', 'menu');
-  menu.setAttribute('aria-label', t(kind === 'menu' ? 'Menu' : 'Changer ou ajouter un compte'));
+  menu.setAttribute('aria-label', t('Changer ou ajouter un compte'));
   document.body.append(menu);
   fillMeMenu();
   menuBtn(menu).setAttribute('aria-expanded', 'true');
@@ -357,7 +353,7 @@ function closeMeMenu({ focus = false } = {}) {
 }
 
 function outsideMeMenu(e) {
-  if (!e.target.closest('#me-menu, #btn-me, #btn-menu, #btn-more')) closeMeMenu();
+  if (!e.target.closest('#me-menu, #btn-me')) closeMeMenu();
 }
 
 const ROBLOX_HOME = 'https://www.roblox.com/home';
@@ -3738,11 +3734,10 @@ $('#btn-rail').addEventListener('click', () => {
   });
   document.documentElement.classList.add('rail-anim');
 }, true);
-$('#btn-me').addEventListener('click', () => openMeMenu('me'));
-$('#btn-menu').addEventListener('click', () => openMeMenu('menu'));
-$('#btn-more').addEventListener('click', () => openMeMenu('menu'));
+$('#btn-me').addEventListener('click', () => openMeMenu());
+if (IN_PANEL) { const b = $('#btn-side'); b.innerHTML = ic('popup'); b.title = t('Revenir au popup'); b.setAttribute('aria-label', b.title); }
 // L'entrée du rail qui n'est pas un onglet : Réglages.
-document.querySelectorAll('.rail-btn[data-mm]').forEach(b => b.addEventListener('click', () => menuAct(b.dataset.mm)));
+document.querySelectorAll('.rail-btn[data-mm], .actions [data-mm]').forEach(b => b.addEventListener('click', () => menuAct(b.dataset.mm)));
 // Les objets des cartes Neuronal et de l'onglet Profils (nwcard.js, profiles.js) : un seul écouteur
 // pour tout le popup, fiches et superpositions comprises, qui se redessinent sans le recâbler.
 // Le sélecteur Profils | Deals en tête des deux vues.

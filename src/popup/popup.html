@@ -20,11 +20,17 @@
       <i class="me-chev" data-ic="chevron" aria-hidden="true"></i>
     </button>
     <div class="actions">
+      <!-- Surveiller : vérifier maintenant, ou mettre en pause. Puis agir : envoyer un trade, le code 2FA. Enfin la fenêtre.
+           Il n'y a plus de menu : chaque action a sa place (le mode anonyme et « Mes trades » sont dans la feuille du compte). -->
       <button id="btn-refresh" class="icon" title="Vérifier maintenant (R)"><span data-ic="refresh"></span></button>
+      <button id="btn-pause" class="icon" data-mm="pause" title="Mettre en pause" aria-label="Mettre en pause"><i data-ic="pause"></i></button>
       <button id="btn-trade" class="icon" title="Envoyer un trade (T)"><i data-ic="send"></i></button>
       <button id="btn-2fa" class="icon" title="Code 2FA automatique" hidden><i data-ic="lock"></i></button>
+      <button id="btn-side" class="icon" data-mm="side" title="Ouvrir en barre latérale" aria-label="Ouvrir en barre latérale"><i data-ic="sidebar"></i></button>
+      <!-- Sans rail (moins de 400 px), le journal et les réglages n'ont pas d'autre porte. -->
+      <button class="icon no-rail" data-mm="history" title="Journal" aria-label="Journal"><i data-ic="journal"></i></button>
+      <button class="icon no-rail" data-mm="options" title="Réglages" aria-label="Réglages"><i data-ic="settings"></i></button>
     </div>
-    <button class="menu-btn" id="btn-menu" aria-haspopup="menu" aria-expanded="false"><i data-ic="list"></i>Menu</button>
   </header>
 
   <div class="upd" id="upd" hidden></div>
@@ -63,8 +69,7 @@
   <span class="rail-sep" aria-hidden="true"></span>
   <div class="qj-rail" id="quick-rail" role="group" aria-label="Jeux favoris"></div>
   <div class="rail-end">
-    <button class="rail-btn" id="btn-more" aria-haspopup="menu" aria-expanded="false"><i data-ic="grid"></i><span class="tab-l">Plus</span></button>
-    <!-- Journal : en bas du rail, entre « Plus » et Réglages ; en rangée d'onglets il reste dans le menu, et l'accueil s'allume à sa place (data-under). -->
+    <!-- Journal : au pied du rail, avant Réglages ; en rangée d'onglets il a un bouton dans l'en-tête, et l'accueil s'allume à sa place (data-under). -->
     <button class="tab rail-only" data-tab="history" data-under="home" role="tab" aria-selected="false" aria-controls="list"><i class="rail-ic" data-ic="journal"></i><span class="tab-l">Journal</span></button>
     <button class="rail-btn" data-mm="options"><i data-ic="settings"></i><span class="tab-l">Réglages</span></button>
   </div>

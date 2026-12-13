@@ -424,10 +424,8 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
   [data-ui=neuronal] .me:hover, [data-ui=neuronal] .me[aria-expanded="true"] { background: var(--surface-3); }
   .me > .me-av { width: 34px; height: 34px; }
   .foot .qj { display: none; }      /* les jeux favoris sont sur le rail (.qj-rail) */
-  #btn-menu { display: none; }      /* « Plus », au pied du rail, ouvre la même feuille */
+  .actions .no-rail { display: none; }   /* Journal et Réglages sont au pied du rail */
   .me-menu { left: calc(var(--rail-x) + 14px); top: calc(var(--band-h) - 4px); max-height: calc(100vh - var(--band-h) - 8px); }
-  .me-menu[data-kind="menu"] { top: auto; bottom: 10px; left: calc(var(--rail-x) + var(--rail-w) + 6px); max-height: calc(100vh - 24px); transform-origin: 0 100%; }
-  .me-menu :is([data-mm="history"], [data-mm="options"]) { display: none; }   /* déjà sur le rail */
   .rn-toast { left: calc(50% + (var(--rail-x) + var(--rail-w)) / 2); }
 }
 @media (max-width: 399.98px) {
