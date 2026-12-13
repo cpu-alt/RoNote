@@ -277,7 +277,7 @@ html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
   html[data-ui=neuronal] body, html.in-panel.side-open body { padding-left: calc(var(--rail-x) + var(--rail-w)); }
   #rail {
     position: fixed; z-index: 5; top: var(--band-h); bottom: 0; left: var(--rail-x); width: var(--rail-w);
-    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0 8px;
+    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0 6px;
     border-right: 1px solid var(--line); background: var(--panel);
     overflow: hidden auto; scrollbar-width: none;
   }
@@ -298,11 +298,23 @@ html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
   #rail .tab:hover, #rail .rail-btn:hover, #rail .rail-btn[aria-expanded="true"] { background: var(--surface-2); color: var(--fg); }
   #rail .tab.active { background: var(--accent-soft); color: var(--accent); font-weight: 650; }
   #rail .tab.active::before { content: ""; position: absolute; left: -4px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: currentColor; }
-  #rail .tab.disc-tab { color: #f5b94a; }
-  #rail .tab.disc-tab.active { background: #f5b94a26; }
+  #rail .tab.disc-tab { color: #f5d27a; }
+  #rail .tab.disc-tab.active { background: #f5d27a24; }
+  /* Les outils épinglés : deux par ligne sous l'étoile, en petites icônes (leur nom est en infobulle). */
+  #rail .rail-pins { display: grid; grid-template-columns: repeat(2, 30px); gap: 4px; justify-content: center; }
+  #rail .rail-pins:not(:has(> :not([hidden]))) { display: none; }
+  #rail .rail-pins > * { width: 30px; height: 30px; padding: 0; justify-content: center; border-radius: 9px; color: #f5d27a; }
+  #rail .rail-pins > [hidden] { display: none; }
+  #rail .rail-pins .ic { width: 15px; height: 15px; }
+  #rail .rail-pins .tab.active { background: #f5d27a24; color: #f5d27a; }
+  #rail .rail-pins .tab.active::before { display: none; }
+  html.in-panel #rail .rail-pins { grid-template-columns: 34px; }   /* barre latérale : le rail est étroit mais haut */
+  html.in-panel #rail .rail-pins > * { width: 34px; }
+  html.side-open #rail .rail-pins { grid-template-columns: repeat(2, 21px); gap: 3px; }
+  html.side-open #rail .rail-pins > * { width: 21px; height: 26px; }
   #rail .pill { position: absolute; top: 1px; right: 10px; margin: 0; min-width: 15px; padding: 0 4px; border-radius: 8px; line-height: 15px; font-size: 10px; background: var(--accent); color: #04101f; }
   #rail .pill.amber { background: var(--warn); }
-  #rail .rail-sep { flex: none; width: 28px; height: 1px; margin: 4px 0; background: var(--line); }
+  #rail .rail-sep { flex: none; width: 28px; height: 1px; margin: 2px 0; background: var(--line); }   /* 2 px : quatre épinglés et les jeux tiennent en 600 px */
   #rail .rail-btn:disabled { opacity: .45; cursor: not-allowed; }
   #rail .rail-btn:disabled .tab-l { text-decoration: line-through; }
   /* en icônes : fiche d'un joueur ouverte, ou barre latérale */
@@ -334,51 +346,73 @@ html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
 @media (max-width: 399.98px) {
   .me-chev { display: none; }   /* pas la place : le pseudo d'abord */
   #rail { display: contents; }
-  #rail :is(.rail-ic, .rail-sep, .rail-btn, .rail-end, .qj-rail, .tab.rail-only, .tab.home .tab-l) { display: none; }
+  #rail :is(.rail-ic, .rail-sep, .rail-btn, .rail-end, .qj-rail, .rail-pins, .tab.rail-only, .tab.home .tab-l) { display: none; }
 }
 
 /* ------------------------- le sommaire Premium (13 déc.) -------------------------
-   Six cartes, deux par ligne, puis Mass send sur toute la largeur : l'icône, le nom, une phrase. L'or est celui de la ligne « RoNote Premium » du menu. */
-.pf-list.ph { gap: 6px; }
+   Six cartes, deux par ligne, puis Mass send sur toute la largeur. Les couleurs sont celles des rangs Neuronal,
+   déjà en place sur les cartes de joueur (content/profile-card.js, search-user.js) : le dégradé du rang de
+   l'abonné (`.elite`, `.insider`, `.tracker`, posé par premiumHub), et celui d'Elite tant qu'on n'est pas abonné. */
+.pf-list.ph { gap: 6px; --rk1: #5ce1e6; --rk2: #f5d27a; }
+.ph.insider { --rk1: #ff6b9d; --rk2: #ffc1d6; }
+.ph.tracker { --rk1: #00c2a8; --rk2: #8ff5e4; }
 .ph-hero {
   display: flex; align-items: center; gap: 12px; padding: 7px 14px;
-  border-radius: var(--r-lg); border: 1px solid #f5b94a40;
-  background: linear-gradient(115deg, #f5b94a26, #f5b94a0a 55%, transparent), var(--surface);
+  border-radius: var(--r-lg); border: 1px solid transparent;
+  background: linear-gradient(115deg, color-mix(in srgb, var(--rk1) 13%, var(--surface)), var(--surface) 62%) padding-box,
+    linear-gradient(110deg, var(--rk1), var(--rk2)) border-box;
 }
-.ph-hero > .ic { flex: none; width: 26px; height: 26px; color: #f5b94a; fill: #f5b94a; }
+.ph-star { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; color: #0b0b14;
+  background: linear-gradient(135deg, var(--rk1), var(--rk2)); box-shadow: 0 0 16px color-mix(in srgb, var(--rk1) 35%, transparent); }
+.ph-star .ic { width: 17px; height: 17px; fill: currentColor; }
 .ph-hero > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.ph-hero b { font-size: 15px; font-weight: 650; letter-spacing: -.01em; color: #ffd88a; }
+.ph-hero b { align-self: flex-start; font-size: 15px; font-weight: 650; letter-spacing: -.01em;
+  background: linear-gradient(100deg, var(--rk1), var(--rk2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .ph-hero small { color: var(--dim); font-size: 11.5px; }
 .ph-state {
-  flex: none; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px; cursor: pointer;
-  border-radius: var(--r-md); border: 1px solid #f5b94a; background: #f5b94a; color: #2a1c00; font: inherit; font-size: 12px; font-weight: 650;
+  flex: none; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 12px; cursor: pointer;
+  border-radius: 99px; border: 0; background: linear-gradient(110deg, var(--rk1), var(--rk2)); color: #0b0b14;
+  font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
   transition: filter var(--d-fast);
 }
 .ph-state:hover { filter: brightness(1.08); }
-.ph-state.on { background: #f5b94a1f; border-color: #f5b94a55; color: #ffd88a; }
-.ph-state .ic { width: 13px; height: 13px; stroke-width: 2.6; }
+.ph-state .ic { width: 12px; height: 12px; stroke-width: 3; }
 .ph-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.ph-card {   /* serrées (9 px de marge, icône de 26 px) : les sept cartes tiennent sans défiler */
+.ph-cell { position: relative; display: grid; min-width: 0; }
+.ph-cell.ph-wide { grid-column: 1 / -1; }
+.ph-card {   /* serrées (7 px de marge, icône de 26 px) : les sept cartes tiennent sans défiler */
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 11px; text-align: left; cursor: pointer;
   border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit;
   transition: background var(--d-fast), border-color var(--d-fast), transform var(--d-mod) var(--spring-pop);
 }
 .ph-card:hover, .ph-card:focus-visible { background: var(--surface-2); border-color: var(--line-2); transform: translateY(-1px); }
 .ph-card:active { transform: scale(.98); }
-.ph-top { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 3px; }
+.ph-top { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: 100%; margin-bottom: 3px; padding-right: 26px; }
 .ph-card .jr-ic { width: 26px; height: 26px; border-radius: 8px; }
 .ph-card .jr-ic .ic { width: 14px; height: 14px; }
 .ph-card b { font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; }
 .ph-card small { color: var(--dim); font-size: 11.5px; line-height: 1.3; }
-.ph-tag { padding: 1px 7px; border-radius: 5px; background: rgba(63, 191, 127, .14); color: var(--win); font-size: 10.5px; font-weight: 600; }
-.ph-tag.prem { padding: 0; background: none; color: #f5b94a; }
-.ph-tag.prem .ic { display: block; width: 14px; height: 14px; fill: #f5b94a; }
-.ph-card.prem .jr-ic { --c: #f5b94a; }
-.ph-card.prem:hover, .ph-card.prem:focus-visible { border-color: #f5b94a55; }
+/* L'étiquette : Premium (le dégradé du rang), Freemium (moitié gratuit, moitié rang), Gratuit. */
+.ph-tag { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 99px; white-space: nowrap;
+  background: rgba(63, 191, 127, .14); color: var(--win); font-size: 9.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.ph-tag.prem { background: linear-gradient(110deg, var(--rk1), var(--rk2)); color: #0b0b14; }
+.ph-tag.prem .ic { width: 9px; height: 9px; fill: currentColor; }
+.ph-tag.mix { background: linear-gradient(100deg, rgba(63, 191, 127, .2) 45%, color-mix(in srgb, var(--rk2) 30%, transparent) 55%); color: var(--fg); }
+.ph-card.prem .jr-ic { --c: var(--rk2); }
+.ph-card.prem:hover, .ph-card.prem:focus-visible { border-color: color-mix(in srgb, var(--rk1) 45%, var(--line)); }
 /* Mass send : une carte sur toute la largeur, en ligne. Barrée dans le paquet publié sans lui (flags.js, MYd 7 déc.). */
-.ph-card.ph-wide { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 10px; padding: 7px 11px; }
-.ph-wide > span:not(.jr-ic) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.ph-wide .mm-go { flex: none; width: 14px; height: 14px; color: var(--faint); transform: rotate(-90deg); }
+.ph-wide .ph-card { flex-direction: row; align-items: center; gap: 10px; padding: 7px 40px 7px 11px; }
+.ph-wide .ph-card > span:not(.jr-ic, .ph-tag) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .ph-card:disabled { opacity: .5; cursor: not-allowed; transform: none; }
 .ph-card:disabled b { text-decoration: line-through; }
+/* L'épingle : envoie l'outil sur le rail, sous l'étoile (renderPins). Hors de la carte, qui est déjà un bouton. */
+.ph-pin { position: absolute; top: 9px; right: 9px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; cursor: pointer;
+  border-radius: 7px; border: 0; background: none; color: var(--faint); transition: background var(--d-fast), color var(--d-fast); }
+.ph-pin .ic { width: 13px; height: 13px; }
+.ph-pin:hover, .ph-pin:focus-visible { background: var(--surface-3); color: var(--fg); }
+.ph-pin.on { color: var(--rk2); }
+.ph-pin.on .ic { fill: currentColor; }
+.ph-pin:disabled { opacity: .35; cursor: not-allowed; }
+.ph-wide .ph-pin { top: calc(50% - 11px); }
+@media (max-width: 399.98px) { .ph-pin { display: none; } .ph-top { padding-right: 0; } .ph-wide .ph-card { padding-right: 11px; } }   /* pas de rail : rien à épingler */
 @media (prefers-reduced-motion: reduce) { .ph-card { transition: none; } .ph-card:hover, .ph-card:active { transform: none; } }

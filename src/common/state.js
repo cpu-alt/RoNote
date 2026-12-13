@@ -40,7 +40,8 @@ export function withDefaults(s) {
     favUsers: Array.isArray(stored.favUsers) ? stored.favUsers : [],
     laterUsers: Array.isArray(stored.laterUsers) ? stored.laterUsers : [],
     watchList: Array.isArray(stored.watchList) ? stored.watchList : [],
-    quickJoins: Array.isArray(stored.quickJoins) ? stored.quickJoins : []
+    quickJoins: Array.isArray(stored.quickJoins) ? stored.quickJoins : [],
+    pinnedTools: Array.isArray(stored.pinnedTools) ? stored.pinnedTools : []
   };
 }
 
@@ -60,6 +61,8 @@ export function sanitizeSettings(raw) {
         out[k] = v.filter(w => Number(w?.id) > 0).slice(0, 60).map(w => ({ id: Number(w.id), kind: w.kind === 'bundle' ? 'bundle' : 'asset',
           name: String(w.name || '').slice(0, 60), target: Math.max(0, Math.floor(Number(w.target) || 0)) }));
       }
+    } else if (k === 'pinnedTools') {
+      if (Array.isArray(v)) out[k] = v.filter(x => typeof x === 'string' && /^[a-z]{2,12}$/.test(x)).slice(0, 4);
     } else if (k === 'quickJoins') {
       if (Array.isArray(v)) {
         out[k] = v.filter(g => Number(g?.placeId) > 0).slice(0, 3).map(g => ({ placeId: Number(g.placeId), name: String(g.name || '').slice(0, 60),

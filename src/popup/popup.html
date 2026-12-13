@@ -49,12 +49,16 @@
     <!-- Les outils Neuronal : une seule entrée, « Premium », qui ouvre leur sommaire en cartes (premiumHub, popup.js).
          Chaque outil est un onglet caché dessous : on y entre par sa carte, et « Premium » reste allumé. -->
     <button class="tab disc-tab" data-tab="premium" role="tab" aria-selected="false" aria-controls="list" title="Profils, deals, values, watchlist"><i data-ic="star"></i><span class="tab-l">Premium</span></button>
-    <button class="tab coin-tab" data-tab="profiles" data-under="premium" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Profils</button>
-    <button class="tab coin-tab" data-tab="deals" data-under="premium" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Deals</button>
-    <button class="tab coin-tab" data-tab="myitems" data-under="premium" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">My items</button>
-    <button class="tab coin-tab" data-tab="rdeals" data-under="premium" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Rolimon's</button>
-    <button class="tab coin-tab" data-tab="vchanges" data-under="premium" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Values</button>
-    <button class="tab coin-tab" data-tab="watch" data-under="premium" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Watchlist</button>
+    <!-- Épinglés depuis le sommaire Premium (réglage `pinnedTools`, renderPins) : montrés sous l'étoile, en petites icônes. -->
+    <div class="rail-pins" id="rail-pins">
+      <button class="tab" data-tab="profiles" data-under="premium" role="tab" aria-selected="false" aria-controls="list" title="Profils" aria-label="Profils" hidden tabindex="-1"><i data-ic="radar"></i></button>
+      <button class="tab" data-tab="deals" data-under="premium" role="tab" aria-selected="false" aria-controls="list" title="Deals" aria-label="Deals" hidden tabindex="-1"><i data-ic="flame"></i></button>
+      <button class="tab" data-tab="myitems" data-under="premium" role="tab" aria-selected="false" aria-controls="list" title="Mes items" aria-label="Mes items" hidden tabindex="-1"><i data-ic="box"></i></button>
+      <button class="tab" data-tab="vchanges" data-under="premium" role="tab" aria-selected="false" aria-controls="list" title="Value changes" aria-label="Value changes" hidden tabindex="-1"><i data-ic="trend-up"></i></button>
+      <button class="tab" data-tab="watch" data-under="premium" role="tab" aria-selected="false" aria-controls="list" title="Watchlist" aria-label="Watchlist" hidden tabindex="-1"><i data-ic="eye"></i></button>
+      <button class="tab" data-tab="rdeals" data-under="premium" role="tab" aria-selected="false" aria-controls="list" title="Rolimon's" aria-label="Rolimon's" hidden tabindex="-1"><i data-ic="percent"></i></button>
+      <button class="rail-btn" data-mm="mass" title="Mass send" aria-label="Mass send" hidden tabindex="-1"><i data-ic="workflow"></i></button>
+    </div>
     <!-- Trade ads automatiques (tradeads.js) et Pile ou face : ouverts depuis « Plus », hors de la barre. -->
     <button class="tab coin-tab" data-tab="tradeads" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Trade ads</button>
     <button class="tab coin-tab" data-tab="coin" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Pile ou face</button>
@@ -76,7 +80,6 @@
     <a href="https://www.roblox.com/trades?tab=Inbound" target="_blank" rel="noreferrer">Mes trades <i data-ic="external"></i></a>
     <a class="join" href="https://discord.gg/neuronal" target="_blank" rel="noopener noreferrer" title="Rejoindre le Discord Neuronal" aria-label="Rejoindre le Discord Neuronal"><i data-ic="discord"></i>Discord</a>
     <div class="qj" id="quick-joins" role="group" aria-label="Jeux rapides"></div>
-    <span id="foot-meta"></span>
   </footer>
 
   <script src="../content/item-marks.js"></script>

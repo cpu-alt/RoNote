@@ -2436,6 +2436,20 @@ refaire. Tout tient dans le bloc « le rail » en fin de `neuronal.css` ; le HTM
   M1). Les six outils sont des onglets cachés dessous (`data-under="premium"`), ouverts par `data-go-tab`. La
   mémoire de la dernière vue (`ronote.discover`) est retirée : le rail ouvre toujours le sommaire. La formule
   affichée vient de `ronote:premium-status` sans `fresh` : l'état gardé par le worker, aucune requête.
+- **Les couleurs du sommaire** sont celles des rangs Neuronal, déjà posées sur les cartes de joueur
+  (`content/profile-card.js`, `search-user.js`) : `--rk1` / `--rk2`, Elite `#5ce1e6` → `#f5d27a`, Insider
+  `#ff6b9d` → `#ffc1d6`, Tracker `#00c2a8` → `#8ff5e4`. `premiumHub` pose la classe du rang sur `.ph` d'après
+  les services du jeton (`tierOf` : `bundle`, `discovery`, `tracking`, comme le worker) ; sans abonnement, le
+  dégradé Elite sert de vitrine. L'étoile du rail prend l'or de ce dégradé (`#f5d27a`).
+- **Trois étiquettes** : `prem` (il faut l'abonnement), `free`, et `mix` = « Freemium », gratuit avec une limite
+  que l'abonnement lève (Watchlist : 3 items ; Rolimon's : relu toutes les 15 min ; Mass send : modèles Elite).
+- **Les épingles** (réglage `pinnedTools`, quatre au plus : `PIN_MAX` et `sanitizeSettings`). Les sept boutons
+  existent déjà dans `#rail-pins`, cachés ; `renderPins` lève `hidden` sur ceux qui sont épinglés. Ce sont les
+  mêmes onglets `data-under="premium"` qu'avant : visible, l'onglet s'allume lui-même ; caché, c'est « Premium »
+  qui reste allumé (`selectTab`). Grille de deux colonnes de 30 px, une seule en barre latérale (le rail y est
+  étroit mais haut). Quatre épinglés, le carré des jeux et le pied du rail tiennent au pixel près dans les
+  600 px du popup : c'est ce qui fixe le maximum. Sous 400 px il n'y a pas de rail, donc pas d'épingles.
+  L'épingle est un bouton frère de la carte (`.ph-cell`), pas dedans : un bouton ne s'imbrique pas dans un autre.
 
 ## L'arrivée d'un trade dans la liste (13 déc.)
 

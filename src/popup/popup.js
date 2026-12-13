@@ -219,10 +219,7 @@ function renderHeader() {
 
   if (settings) renderQuickJoins($('#quick-joins'), () => data.settings, $('#quick-rail'));
 
-  const seeded = state?.snapshot?.at;
-  $('#foot-meta').textContent = trackedCount
-    ? plural(trackedCount, '{n} trade suivi', '{n} trades suivis')
-    : (seeded ? timeAgo(seeded) : '');
+  renderPins();
 }
 
 /* ========================== le compte, son menu ==========================
@@ -1833,33 +1830,66 @@ async function joinNeuronal(yes) {
  * à quoi elle sert. L'étoile marque ceux qu'ouvre un abonnement (le serveur tranche : lock.js), « Gratuit » les autres.
  */
 const premiumTools = () => [
-  ['profiles', 'radar', t('Profils'), t('Les joueurs à qui proposer un trade'), true],
-  ['deals', 'flame', t('Deals'), t('Les bonnes affaires du marché, en direct'), true],
-  ['myitems', 'box', t('Mes items'), t('Le meilleur prix de chacun de tes items'), true],
-  ['vchanges', 'trend-up', t('Value changes'), t('Les values qui viennent de bouger'), false],
-  ['watch', 'eye', t('Watchlist'), t('Une alerte quand un item passe sous ton prix'), false],
-  ['rdeals', 'percent', "Rolimon's", t('Les deals de rolimons.com'), false]
+  ['profiles', 'radar', t('Profils'), t('Les joueurs à qui proposer un trade'), 'prem'],
+  ['deals', 'flame', t('Deals'), t('Les bonnes affaires du marché, en direct'), 'prem'],
+  ['myitems', 'box', t('Mes items'), t('Le meilleur prix de chacun de tes items'), 'prem'],
+  ['vchanges', 'trend-up', t('Value changes'), t('Les values qui viennent de bouger'), 'free'],
+  // Freemium : gratuit avec une limite que l'abonnement lève (3 items surveillés ; deals relus toutes les 15 min).
+  ['watch', 'eye', t('Watchlist'), t('Une alerte quand un item passe sous ton prix'), 'mix'],
+  ['rdeals', 'percent', "Rolimon's", t('Les deals de rolimons.com'), 'mix']
 ];
+const PIN_MAX = 4;   // la grille du rail en tient quatre sans le faire défiler (popup de 600 px de haut)
+const TAG = { prem: () => `<span class="ph-tag prem">${ic('star')}Premium</span>`, mix: () => '<span class="ph-tag mix">Freemium</span>',
+  free: () => `<span class="ph-tag">${t('Gratuit')}</span>` };
+// Le rang de l'abonné, aux couleurs des cartes de joueur (content/profile-card.js) : Elite, Insider, Tracker.
+const tierOf = (services) => { const k = new Set((services || []).map(x => x?.key)); return k.has('bundle') ? 'elite' : k.has('discovery') ? 'insider' : k.has('tracking') ? 'tracker' : ''; };
 function premiumHub() {
+  const pinned = new Set(data.settings?.pinnedTools || []);
+  const pin = (key) => {
+    const on = pinned.has(key), full = !on && pinned.size >= PIN_MAX;
+    return `<button class="ph-pin${on ? ' on' : ''}" data-pin="${key}" aria-pressed="${on}"${full ? ' disabled' : ''}
+      title="${escapeHtml(t(on ? 'Retirer du rail' : full ? 'Quatre outils épinglés au plus' : 'Épingler sur le rail'))}">${ic('pin')}</button>`;
+  };
   listEl.innerHTML = `<div class="pf-list ph">
-    <div class="ph-hero">${ic('star')}<span><b>RoNote Premium</b><small>${t('Tes outils pour ton prochain trade.')}</small></span>
+    <div class="ph-hero"><i class="ph-star">${ic('star')}</i><span><b>RoNote Premium</b><small>${t('Tes outils pour ton prochain trade.')}</small></span>
       <button class="ph-state" data-settings="s-premium" hidden></button></div>
-    <div class="ph-grid">${premiumTools().map(([go, icon, name, sub, paid]) => `
-      <button class="ph-card${paid ? ' prem' : ''}" data-go-tab="${go}">
-        <span class="ph-top"><span class="jr-ic" data-tone="accent">${ic(icon)}</span>${paid ? `<span class="ph-tag prem" title="Premium">${ic('star')}</span>` : `<span class="ph-tag">${t('Gratuit')}</span>`}</span>
-        <b>${name}</b><small>${escapeHtml(sub)}</small></button>`).join('')}
-      <button class="ph-card ph-wide" data-mm="mass"${MASS_SEND ? '' : ' disabled'}>
+    <div class="ph-grid">${premiumTools().map(([go, icon, name, sub, kind]) => `
+      <div class="ph-cell"><button class="ph-card ${kind}" data-go-tab="${go}">
+        <span class="ph-top"><span class="jr-ic" data-tone="accent">${ic(icon)}</span>${TAG[kind]()}</span>
+        <b>${name}</b><small>${escapeHtml(sub)}</small></button>${pin(go)}</div>`).join('')}
+      <div class="ph-cell ph-wide"><button class="ph-card mix" data-mm="mass"${MASS_SEND ? '' : ' disabled'}>
         <span class="jr-ic" data-tone="accent">${ic('workflow')}</span>
-        <span><b>Mass send</b><small>${escapeHtml(MASS_SEND ? t('Un trade, plusieurs joueurs') : t('Bientôt'))}</small></span>${ic('chevron', 'mm-go')}</button></div></div>`;
+        <span><b>Mass send</b><small>${escapeHtml(MASS_SEND ? t('Un trade, plusieurs joueurs') : t('Bientôt'))}</small></span>${TAG.mix()}</button>${MASS_SEND ? pin('mass') : ''}</div></div></div>`;
   // L'état gardé par le worker, sans requête : la formule si on est connecté, sinon la porte d'entrée.
   send({ type: 'ronote:premium-status' }).catch(() => null).then((st) => {
     const b = listEl.querySelector('.ph-state');
     if (!b) return;
-    const plans = st?.signedIn ? (st.me?.services || []).map(s => s?.name).filter(Boolean).join(', ') : '';
+    const services = st?.signedIn ? st.me?.services || [] : [];
+    const plans = services.map(s => s?.name).filter(Boolean).join(', ');
+    b.closest('.ph').classList.add(tierOf(services) || 'elite');
     b.classList.toggle('on', !!plans);
     b.innerHTML = plans ? ic('check') + escapeHtml(plans) : escapeHtml(t('Débloquer'));
     b.hidden = false;
   });
+}
+
+/** Les outils épinglés : leur onglet (caché sinon) se montre sur le rail, sous l'étoile. */
+function renderPins() {
+  const on = new Set(data.settings?.pinnedTools || []);
+  for (const el of document.querySelectorAll('#rail-pins > *')) {
+    const key = el.dataset.tab || el.dataset.mm;
+    const show = on.has(key) && (key !== 'mass' || MASS_SEND);
+    el.hidden = !show;
+    el.tabIndex = show ? 0 : -1;
+  }
+}
+async function togglePin(key) {
+  const now = data.settings?.pinnedTools || [];
+  const list = now.includes(key) ? now.filter(k => k !== key) : [...now, key].slice(0, PIN_MAX);
+  const res = await send({ type: 'ronote:settings', patch: { pinnedTools: list } }).catch(() => null);
+  if (res?.settings) data.settings = res.settings;
+  renderPins();
+  if (tab === 'premium') premiumHub();
 }
 
 /** Les onglets qu'on voit : `hidden` ou masqué par la mise en page (Journal hors du rail). */
@@ -3502,6 +3532,7 @@ const LIST_ACTIONS = [
   ['[data-go]', (el) => selectTab(el.dataset.go)],
   ['[data-hseg]', (el) => { homeSeg = el.dataset.hseg; lastListSig = ''; renderList(); }],
   [':is(.h-tools, .ph) [data-mm]', (el) => menuAct(el.dataset.mm)],
+  ['[data-pin]', (el) => togglePin(el.dataset.pin)],
   ['[data-zoomid]', (el) => openZoom(Number(el.dataset.zoomid))],
   ['[data-join]', (el) => joinNeuronal(el.dataset.join === 'yes')],
   ['[data-news]', () => {
