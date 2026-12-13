@@ -121,7 +121,7 @@
 }
 [data-ui=neuronal] .pill.amber { background: rgba(227, 176, 75, .14); color: var(--warn); box-shadow: none; }
 
-[data-ui=neuronal] .list { padding-top: 10px; }
+[data-ui=neuronal] .list { padding-top: 2px; }   /* la ligne d'état a déjà 6 px dessous : 8 px jusqu'à la première carte, comme au-dessus d'elle */
 
 /* --------------------------- titres, étiquettes -------------------------
    En casse normale, plus en petites capitales espacées. */
@@ -267,17 +267,18 @@
    pastille flottante du premier jet). Fiche d'un joueur ouverte, Chrome plafonne à 800 px : le rail se réduit
    aux icônes et la fiche passe de 380 à 326 px. En barre latérale il est en icônes aussi, et sous 400 px de large il
    redevient la rangée d'onglets d'avant (avec son bouton « Menu »), faute de place pour les cartes. */
-:root { --rail-w: 74px; --rail-x: 0px; --band-h: 58px; }
-html.side-open { --side-w: 326px; --rail-w: 54px; --rail-x: var(--side-w); }
-html.in-panel { --rail-w: 54px; --rail-x: 0px; }
-[data-ui=neuronal] body { width: calc(420px + var(--rail-w)); }
-html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
+/* `--rail-w0` : la largeur du rail déplié ; `--rail-w` : celle qu'il a (14 px replié, html.rail-folded). La fenêtre du popup suit la première, pour ne pas changer de taille quand on replie. */
+:root { --rail-w0: 74px; --rail-w: var(--rail-w0); --rail-x: 0px; --band-h: 58px; }
+html.side-open { --side-w: 326px; --rail-w0: 54px; --rail-x: var(--side-w); }
+html.in-panel { --rail-w0: 54px; --rail-x: 0px; }
+[data-ui=neuronal] body { width: calc(420px + var(--rail-w0)); }
+html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
 
 @media (min-width: 400px) {
   html[data-ui=neuronal] body, html.in-panel.side-open body { padding-left: calc(var(--rail-x) + var(--rail-w)); }
   #rail {
     position: fixed; z-index: 5; top: var(--band-h); bottom: 0; left: var(--rail-x); width: var(--rail-w);
-    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0 6px;
+    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0 0;
     border-right: 1px solid var(--line); background: var(--panel);
     overflow: hidden auto; scrollbar-width: none;
   }
@@ -286,7 +287,7 @@ html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
   #rail .tab-ind, #rail .fh { display: none; }
   #rail .tab, #rail .rail-btn {
     position: relative; flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px;
-    width: calc(var(--rail-w) - 8px); padding: 6px 0 5px; border: 0; border-radius: 12px; background: none; cursor: pointer;
+    width: calc(var(--rail-w) - 8px); padding: 5px 0; border: 0; border-radius: 12px; background: none; cursor: pointer;   /* 5 px : la poignée du rail tient en 600 px */
     color: var(--dim); font-size: 9.5px; font-weight: 500; line-height: 1.25;
     transition: background var(--d-fast), color var(--d-fast);
   }
@@ -329,6 +330,22 @@ html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
   html.side-open:not(.in-panel) #rail .rail-pins { grid-template-columns: repeat(2, 21px); }
   html.side-open:not(.in-panel) #rail .rail-pins > * { width: 21px; height: 26px; }
   @media (prefers-reduced-motion: reduce) { #rail .rail-fold, #rail .rail-fold-btn .ic { transition: none; } }
+  /* Replier le rail entier : la poignée est au pied du rail ; replié, il ne reste qu'une gouttière de 14 px,
+     cliquable sur toute sa hauteur. Tout ce qui dépend de `--rail-w` (page, bandeau, menus) suit tout seul. */
+  #rail .rail-toggle { flex: none; display: grid; place-items: center; width: 100%; height: 14px; padding: 0; border: 0;
+    background: none; color: var(--faint); cursor: pointer; transition: color var(--d-fast), background var(--d-fast); }
+  #rail .rail-toggle:hover, #rail .rail-toggle:focus-visible { color: var(--fg); background: var(--surface-2); }
+  #rail .rail-toggle .ic { width: 11px; height: 11px; stroke-width: 2.6; transform: rotate(90deg); transition: transform .28s cubic-bezier(.3, .7, .2, 1); }
+  #rail > :not(.rail-toggle) { transition: opacity .2s .08s; }
+  html.rail-folded { --rail-w: 14px; }
+  html.rail-folded #rail { overflow: hidden; }
+  html.rail-folded #rail > :not(.rail-toggle) { opacity: 0; visibility: hidden; transition: opacity .12s, visibility 0s .12s; }
+  html.rail-folded #rail .rail-toggle { position: absolute; inset: 0; height: auto; place-items: end center; padding-bottom: 9px; }
+  html.rail-folded #rail .rail-toggle .ic { transform: rotate(-90deg); }
+  html.rail-anim #rail { transition: width .28s cubic-bezier(.3, .7, .2, 1); }
+  html.rail-anim body { transition: padding-left .28s cubic-bezier(.3, .7, .2, 1); }
+  html.rail-anim[data-ui=neuronal] .top { transition: margin-left .28s cubic-bezier(.3, .7, .2, 1); }
+  @media (prefers-reduced-motion: reduce) { html.rail-anim :is(#rail, body, .top), #rail .rail-toggle .ic, #rail > * { transition: none !important; } }
   #rail .pill { position: absolute; top: 1px; right: 10px; margin: 0; min-width: 15px; padding: 0 4px; border-radius: 8px; line-height: 15px; font-size: 10px; background: var(--accent); color: #04101f; }
   #rail .pill.amber { background: var(--warn); }
   #rail .rail-sep { flex: none; width: 28px; height: 1px; margin: 2px 0; background: var(--line); }   /* 2 px : quatre épinglés et les jeux tiennent en 600 px */
@@ -363,7 +380,7 @@ html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
 @media (max-width: 399.98px) {
   .me-chev { display: none; }   /* pas la place : le pseudo d'abord */
   #rail { display: contents; }
-  #rail :is(.rail-ic, .rail-sep, .rail-btn, .rail-end, .qj-rail, .rail-fold, .rail-fold-btn, .tab.rail-only, .tab.home .tab-l) { display: none; }
+  #rail :is(.rail-ic, .rail-sep, .rail-btn, .rail-end, .qj-rail, .rail-fold, .rail-fold-btn, .rail-toggle, .tab.rail-only, .tab.home .tab-l) { display: none; }
   #rail .rail-prem { display: contents; }
 }
 

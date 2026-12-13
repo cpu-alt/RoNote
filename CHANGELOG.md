@@ -5,6 +5,10 @@ l'utilisateur, pas la liste des commits.
 
 ## En préparation
 
+- **Popup : le rail se replie.** Une petite flèche au pied du rail le range en une fine gouttière sur le bord gauche, et la page prend toute la largeur ; un clic sur la gouttière le ressort, en glissant. RoNote se souvient de ton choix.
+- **Accueil : un raccourci vers le portefeuille.** Au coin de la carte de ta valeur, « Portefeuille › » ouvre l'onglet d'un clic.
+- **Pied du popup : « Rejoins le Discord ».** Le bouton Discord invite au lieu de seulement nommer : bleu plein, verbe devant.
+- **Popup : moins de vide sous la ligne d'état.** L'écart entre « Actif · vérifié… » et la première carte est ramené à celui du dessus.
 - **Premium : tes outils épinglés sur le rail.** Chaque carte du sommaire Premium a maintenant une petite épingle. Un clic, et l'outil prend place sur le rail, dans un tiroir sous l'étoile, avec la même icône que le reste du rail : tu y vas d'un clic sans repasser par le sommaire. Quatre outils au plus ; un second clic sur l'épingle le retire. La petite flèche au bas du tiroir le replie et le déplie en douceur, et RoNote s'en souvient.
 - **Premium : la page aux couleurs de ton rang.** Le sommaire reprend le dégradé des rangs Neuronal, celui qu'on voit déjà sur les cartes de joueur : turquoise et or pour Elite, rose pour Insider, vert d'eau pour Tracker. Pas d'étiquette sur les cartes : c'est la pastille de l'icône qui parle. Pleine, aux couleurs du rang : l'outil est Premium. Cerclée : Freemium, il marche sans abonnement mais va plus loin avec (Watchlist, Rolimon's). Neutre : gratuit.
 - **Mass send est marqué « Freemium ».** Sa carte du sommaire Premium porte la pastille cerclée : il s'utilise sans abonnement, et certains modèles sont réservés à Elite.

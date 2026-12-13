@@ -1875,12 +1875,20 @@ function premiumHub() {
 
 /** Les outils épinglés : leur onglet (caché sinon) se montre sur le rail, dans un tiroir sous l'étoile.
  *  Le tiroir se replie par sa poignée ; replié ou non, c'est gardé sur ce navigateur (localStorage). */
-const FOLD_KEY = 'ronote.pinsFolded';
 function setFolded(folded) {
   $('#rail-prem').classList.toggle('folded', folded);
   $('#rail-prem .rail-fold').inert = folded;
-  $('#btn-fold').setAttribute('aria-expanded', String(!folded));
   markActive();   // replié, l'outil ouvert n'a plus sa place : c'est l'étoile qui s'allume
+}
+/** Un bouton qui replie quelque chose et s'en souvient sur ce navigateur (une affaire d'écran, pas un réglage). */
+function foldable(btn, key, apply) {
+  const set = (folded) => { apply(folded); btn.setAttribute('aria-expanded', String(!folded)); };
+  btn.addEventListener('click', () => {
+    const folded = btn.getAttribute('aria-expanded') === 'true';
+    try { localStorage.setItem(key, folded ? '1' : ''); } catch { /* privé : déplié à la prochaine ouverture */ }
+    set(folded);
+  });
+  try { if (localStorage.getItem(key)) set(true); } catch { /* privé */ }
 }
 function renderPins() {
   const on = new Set(data.settings?.pinnedTools || []);
@@ -2014,7 +2022,7 @@ function renderHome(entering) {
     : lastAt && Date.now() - lastAt > 3 * 3600e3 ? `<div class="h-warn">${t('relevé {ago}', { ago: agoHtml(lastAt) })}</div>` : '';
   const hero = value
     ? `<section class="ls h-hero">
-        <div class="ls-l">${escapeHtml(dateLabel)}</div>
+        <div class="ls-l h-date"><span>${escapeHtml(dateLabel)}</span><button class="h-link" data-go="stats">${t('Portefeuille')} ${ic('chevron')}</button></div>
         <div class="h-top"><div class="h-amount">${amount(value)}</div>
           ${change ? `<span class="w-pill ${toneOf(change.delta)}">${pillText(WALLET_SERIES.v, change.delta, change.pct)}</span>` : ''}</div>
         <div class="h-sub">${[t('Ton portefeuille'), change ? t('sur 24 h') : '',
@@ -3750,12 +3758,10 @@ document.querySelectorAll('.tab').forEach(el => {
   });
 });
 
-$('#btn-fold').addEventListener('click', () => {
-  const folded = !$('#rail-prem').classList.contains('folded');
-  try { localStorage.setItem(FOLD_KEY, folded ? '1' : ''); } catch { /* privé : déplié à la prochaine ouverture */ }
-  setFolded(folded);
-});
-try { if (localStorage.getItem(FOLD_KEY)) setFolded(true); } catch { /* privé */ }
+foldable($('#btn-fold'), 'ronote.pinsFolded', setFolded);
+// Le rail entier : `rail-anim` n'arrive qu'au premier clic, pour qu'un rail gardé replié s'ouvre sans glisser.
+foldable($('#btn-rail'), 'ronote.railFolded', (folded) => document.documentElement.classList.toggle('rail-folded', folded));
+$('#btn-rail').addEventListener('click', () => document.documentElement.classList.add('rail-anim'), true);
 $('#btn-me').addEventListener('click', () => openMeMenu('me'));
 $('#btn-menu').addEventListener('click', () => openMeMenu('menu'));
 $('#btn-more').addEventListener('click', () => openMeMenu('menu'));

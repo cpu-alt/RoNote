@@ -75,13 +75,15 @@
     <button class="tab rail-only" data-tab="history" data-under="home" role="tab" aria-selected="false" aria-controls="list"><i class="rail-ic" data-ic="journal"></i><span class="tab-l">Journal</span></button>
     <button class="rail-btn" data-mm="options"><i data-ic="settings"></i><span class="tab-l">Réglages</span></button>
   </div>
+  <!-- Replie tout le rail en une fine gouttière (html.rail-folded) ; un clic sur la gouttière le ressort. -->
+  <button class="rail-toggle" id="btn-rail" type="button" aria-expanded="true" title="Barre de navigation" aria-label="Barre de navigation"><i data-ic="chevron"></i></button>
   </div>
 
   <main id="list" class="list" role="tabpanel" tabindex="0"></main>
 
   <footer class="foot">
     <a href="https://www.roblox.com/trades?tab=Inbound" target="_blank" rel="noreferrer">Mes trades <i data-ic="external"></i></a>
-    <a class="join" href="https://discord.gg/neuronal" target="_blank" rel="noopener noreferrer" title="Rejoindre le Discord Neuronal" aria-label="Rejoindre le Discord Neuronal"><i data-ic="discord"></i>Discord</a>
+    <a class="join" href="https://discord.gg/neuronal" target="_blank" rel="noopener noreferrer" title="Rejoindre le Discord Neuronal" aria-label="Rejoindre le Discord Neuronal"><i data-ic="discord"></i>Rejoins le Discord</a>
     <div class="qj" id="quick-joins" role="group" aria-label="Jeux rapides"></div>
   </footer>
 

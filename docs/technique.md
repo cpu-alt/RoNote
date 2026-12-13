@@ -2454,6 +2454,13 @@ refaire. Tout tient dans le bloc « le rail » en fin de `neuronal.css` ; le HTM
   popup, une seule en barre latérale (le rail y est étroit mais haut). Quatre épinglés, le carré des jeux et
   le pied du rail tiennent au pixel près dans les 600 px du popup : c'est ce qui fixe le maximum, et c'est
   pourquoi le séparateur sous le tiroir disparaît quand il a son cadre. Sous 400 px, pas de rail, pas d'épingles.
+- **Replier le rail entier** (`#btn-rail`, au pied du rail) : `html.rail-folded` ramène `--rail-w` à 14 px, et tout
+  ce qui en dépend (marge de la page, bandeau, menus, toast) suit sans autre règle. `--rail-w0` garde la largeur
+  dépliée : c'est elle qui fixe la largeur de la fenêtre du popup, pour qu'elle ne change pas de taille. Replié,
+  le contenu du rail est en `visibility: hidden` (ni clic ni tabulation) et la poignée couvre toute la gouttière.
+  Les transitions (`width`, `padding-left`, `margin-left`) ne sont posées qu'au premier clic (`html.rail-anim`) :
+  un rail gardé replié s'ouvre sans glisser. Même mémoire que le tiroir (`foldable`, clé `ronote.railFolded`).
+  Sous 400 px, rien de tout cela : le rail est déjà une rangée d'onglets.
 - **Replier le tiroir** : la poignée (`#btn-fold`) pose `.folded`, et la hauteur s'anime en CSS seul
   (`grid-template-rows: 1fr → 0fr`, le contenu en `min-height: 0; overflow: hidden`). Replié, le contenu est
   `inert`, et comme il garde un `offsetParent`, `onBar` le compte comme absent : l'outil ouvert allume

@@ -24,6 +24,12 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Popup : le rail se replie en une fine gouttière (la flèche à son pied) et se ressort d'un clic ; la page prend toute la largeur.",
+        "Popup: the rail folds into a thin gutter (the arrow at its foot) and comes back with one click; the page takes the full width."),
+      item("Accueil : « Portefeuille › » au coin de la carte de ta valeur ouvre l'onglet Portefeuille.",
+        "Home: “Portfolio ›” at the corner of your value card opens the Portfolio tab."),
+      item("Pied du popup : le bouton Discord devient « Rejoins le Discord », en bleu plein. Et moins de vide sous la ligne d'état.",
+        "Popup footer: the Discord button becomes “Join the Discord”, in solid blue. And less empty space under the status line."),
       item("Premium : une épingle sur chaque carte du sommaire range l'outil sur le rail, dans un tiroir sous l'étoile (quatre au plus). Une flèche replie et déplie le tiroir.",
         "Premium: a pin on each card of the overview puts the tool on the rail, in a drawer under the star (four at most). An arrow folds and unfolds the drawer."),
       item("Premium : le sommaire prend les couleurs de ton rang Neuronal (Elite, Insider, Tracker), et la pastille de chaque icône dit si l'outil est Premium (pleine), Freemium (cerclée) ou gratuit (neutre).",

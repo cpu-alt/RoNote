@@ -1429,6 +1429,8 @@ const EN = {
   'Jeux favoris': 'Favorite games',
   'Épingler sur le rail': 'Pin to the rail',
   'Outils épinglés': 'Pinned tools',
+  'Barre de navigation': 'Navigation bar',
+  'Rejoins le Discord': 'Join the Discord',
   'Retirer du rail': 'Remove from the rail',
   'Quatre outils épinglés au plus': 'Four pinned tools at most',
   'en hold ({d})': 'on hold ({d})',

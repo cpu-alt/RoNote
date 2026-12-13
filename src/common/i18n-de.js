@@ -1306,6 +1306,8 @@ export const DE = {
   "Jeux favoris": "Lieblingsspiele",
   "Épingler sur le rail": "An die Leiste heften",
   "Outils épinglés": "Angeheftete Tools",
+  "Barre de navigation": "Navigationsleiste",
+  "Rejoins le Discord": "Discord beitreten",
   "Retirer du rail": "Von der Leiste entfernen",
   "Quatre outils épinglés au plus": "Höchstens vier angeheftete Tools",
   "en hold ({d})": "im Hold ({d})",
