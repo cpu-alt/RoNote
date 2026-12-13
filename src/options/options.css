@@ -134,7 +134,7 @@ section.card {
   margin-bottom: 14px; padding: 6px 20px 10px; border-radius: 18px;
   border: 1px solid var(--line); background: var(--surface);
   scroll-margin-top: 24px;
-  animation: up .5s var(--ease) both; animation-delay: calc(var(--i, 0) * 40ms);
+  animation: up .5s var(--ease) both;
 }
 @keyframes up { from { opacity: 0; transform: translateY(10px); } }
 
@@ -603,7 +603,7 @@ label.btn { cursor: pointer; }
 
 /* --- les cartes arrivent plus près et plus vite --------------------------- */
 @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(.985); } }
-section.card { animation: rise var(--d-slow) var(--spring) both; animation-delay: calc(var(--i, 0) * 40ms); }
+section.card { animation: rise var(--d-slow) var(--spring) both; }
 
 /* --- focus clavier et barre de défilement --------------------------------- */
 a:focus-visible, .btn:focus-visible, button:focus-visible {
@@ -829,3 +829,31 @@ html { scrollbar-width: thin; scrollbar-color: #ffffff1c transparent; }
 .ac-page .ac-back { margin-top: 12px; text-decoration: none; }
 .ac-page .ac-back .ic { transform: rotate(90deg); }
 #autocode .ac-open-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ============================ alertes (13 déc.) ===========================
+   Une ligne par événement : son icône, ce qui se passe, son son, son
+   interrupteur. Ses options tiennent juste dessous, alignées sur le texte. */
+.row.ev { gap: 12px; }
+.ev-ic {
+  flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px;
+  background: var(--surface-2); color: var(--faint);
+  transition: background var(--d-fast), color var(--d-fast);
+}
+.ev-ic .ic { width: 17px; height: 17px; }
+.row.ev:has(> input:checked) .ev-ic { background: color-mix(in srgb, var(--accent) 16%, var(--surface-2)); color: var(--accent); }
+.ev-snd { flex: none; transition: opacity var(--d-fast); }
+.ev-snd select { min-width: 0; width: 150px; }
+.ev-snd.off { opacity: .42; }
+.row.off .ev-snd.off { opacity: 1; }          /* la ligne est déjà grisée en entier */
+.row.ev-sub { margin-top: -6px; padding: 0 10px 14px 56px; border-top: 0; }
+.row.ev-sub:hover { background: none; }
+.row.ev-sub > .fields { flex: 1; }
+.row.ev-sub > .ev-sub-l { flex: none; color: var(--dim); font-size: 12px; font-weight: 650; }
+.row.ev-sub > .checks { flex: 1; justify-content: flex-start; max-width: none; }
+.field input[type=number] { width: 100%; }
+.row small a, p.hint a { color: var(--accent); text-decoration: none; white-space: nowrap; }
+.row small a:hover, p.hint a:hover { text-decoration: underline; }
+@media (max-width: 900px) {
+  .row.ev-sub { padding-left: 10px; }
+  .row.ev > span:not(.btnrow) { flex-basis: 60%; }
+}

@@ -22,11 +22,10 @@
     </label>
     <nav class="nav" id="nav">
       <a href="#s-general"><i data-ic="settings"></i>Général</a>
-      <span class="nav-group">Alertes</span>
-      <a href="#s-watch"><i data-ic="eye"></i>Trades surveillés</a>
-      <a href="#s-notif"><i data-ic="bell"></i>Notifications</a>
-      <a href="#s-sound"><i data-ic="volume"></i>Son</a>
+      <span class="nav-group">Notifications</span>
+      <a href="#s-notif"><i data-ic="bell"></i>Alertes</a>
       <a href="#s-filters"><i data-ic="filter"></i>Filtres</a>
+      <a href="#s-sound"><i data-ic="volume"></i>Son et affichage</a>
       <span class="nav-group">Trading</span>
       <a href="#s-send"><i data-ic="send"></i>Envoyer des trades</a>
       <a href="#s-value"><i data-ic="chart"></i>Valeurs</a>
@@ -92,31 +91,37 @@
       </label>
     </section>
 
-    <!-- ========================= Trades surveillés ========================= -->
-    <section class="card" id="s-watch">
-      <h2><i data-ic="eye"></i>Trades surveillés</h2>
-      <p class="lead">Les onglets de Roblox que RoNote suit, et le suivi de tes envois.</p>
-      <h3>Onglets de Roblox</h3>
-      <label class="row switch"><input type="checkbox" id="watchInbound">
-        <span><b>Trades reçus</b><small>Onglet « Inbound », contre-offres comprises.</small></span></label>
-      <label class="row switch"><input type="checkbox" id="watchCompleted">
-        <span><b>Trades complétés</b><small>Onglet « Completed » : confirmation qu'un échange est passé.</small></span></label>
-      <label class="row switch"><input type="checkbox" id="watchOutbound">
-        <span><b>Mes trades envoyés</b><small>Onglet « Outbound ». Nécessaire au suivi ci-dessous et pour reconnaître les contre-offres.</small></span></label>
-      <label class="row switch" data-keys="message messages chat dm privé private"><input type="checkbox" id="notifyMessages">
-        <span><b>Messages privés</b><small>Une notification avec la photo, le nom et le texte de chaque message reçu sur le chat de Roblox.</small></span></label>
-      <label class="row switch"><input type="checkbox" id="watchRejectedError">
-        <span><b>« Rejected due to an error »</b><small>Onglet « Inactive » : trades annulés par une erreur Roblox, dans les deux sens.</small></span></label>
+    <!-- ============================== Alertes ==============================
+         Tout ce qui prévient sur une page : un événement par ligne, avec son
+         interrupteur, son son et ses options juste dessous. -->
+    <section class="card" id="s-notif">
+      <h2><i data-ic="bell"></i>Alertes</h2>
+      <p class="lead">Ce qui te prévient, et avec quel son.</p>
+      <label class="row switch"><input type="checkbox" id="desktopNotifications">
+        <span><b>Notifications bureau</b><small>Notifications système de Windows, macOS ou Linux.</small></span></label>
+      <label class="row switch"><input type="checkbox" id="sound">
+        <span><b>Son</b><small>Chaque alerte a le sien : choisis-le sur sa ligne, le bouton lecture le fait écouter.</small></span></label>
+      <label class="row" data-needs="sound" data-keys="son sound"><span><b>Volume</b></span>
+        <span class="btnrow volume"><input type="range" id="volume" min="0" max="1" step="0.05"><output id="volume-out"></output></span></label>
+      <div class="row"><span><b>Tester</b><small>Envoie une notification de trade d'exemple (avec un projected reçu) et joue sa note.</small></span>
+        <button id="btn-test" class="btn" type="button">Tester</button></div>
 
-      <h3 id="s-outbound">Suivi de mes envois</h3>
-      <p class="hint top">Un trade suivi te prévient dès qu'il change d'état. Épingle-le depuis l'onglet Envoyés du popup, ou laisse RoNote le faire.</p>
-      <label class="row switch" data-needs="watchOutbound"><input type="checkbox" id="autoTrackCounters">
-        <span><b>Suivre mes contre-offres</b><small>Quand tu contres un trade, ta proposition est suivie : tu es averti s'il la re-contre.</small></span></label>
-      <label class="row switch" data-needs="watchOutbound"><input type="checkbox" id="autoTrackOutbound">
-        <span><b>Suivre tous mes envois</b><small>Sinon, seuls les trades épinglés et tes contre-offres sont suivis.</small></span></label>
-      <label class="row switch" data-needs="watchOutbound"><input type="checkbox" id="notifyUntrackedOutbound">
-        <span><b>Alerter aussi pour les envois non suivis</b><small>Pratique si tu envoies beaucoup de trades sans les épingler un par un.</small></span></label>
-      <div class="row" data-needs="watchOutbound"><span><b>Événements à notifier</b><small>Pour le suivi automatique. Un trade épinglé à la main notifie toujours.</small></span>
+      <h3 id="s-events">Me prévenir quand…</h3>
+      <label class="row switch ev" data-keys="inbound reçu received contre-offre counter"><input type="checkbox" id="watchInbound">
+        <i class="ev-ic" data-ic="inbox"></i>
+        <span><b>Je reçois un trade</b><small>Une offre ou une contre-offre. <a href="#s-filters">Choisir lesquels</a></small></span>
+        <span class="btnrow ev-snd" data-needs="sound watchInbound"><select id="snd-inbound" aria-label="Son"></select><button class="btn" data-play="inbound" type="button" title="Écouter"><i data-ic="play"></i></button></span></label>
+
+      <label class="row switch ev" data-keys="completed complété accepté accepted"><input type="checkbox" id="watchCompleted">
+        <i class="ev-ic" data-ic="check-circle"></i>
+        <span><b>Un trade est complété</b><small>L'échange est passé : les objets ont changé de main.</small></span>
+        <span class="btnrow ev-snd" data-needs="sound watchCompleted"><select id="snd-accepted" aria-label="Son"></select><button class="btn" data-play="accepted" type="button" title="Écouter"><i data-ic="play"></i></button></span></label>
+
+      <label class="row switch ev" data-keys="outbound envoyés sent refusé declined contré countered expiré expired"><input type="checkbox" id="watchOutbound">
+        <i class="ev-ic" data-ic="send"></i>
+        <span><b>On répond à un de mes envois</b><small>Refusé, contré ou expiré : le son de cette ligne. Accepté : celui du trade complété. <a href="#s-outbound">Quels envois sont suivis</a></small></span>
+        <span class="btnrow ev-snd" data-needs="sound watchOutbound"><select id="snd-declined" aria-label="Son"></select><button class="btn" data-play="declined" type="button" title="Écouter"><i data-ic="play"></i></button></span></label>
+      <div class="row ev-sub" data-needs="watchOutbound"><span class="ev-sub-l">Me prévenir s'il est</span>
         <div class="checks">
           <label><input type="checkbox" id="no-accepted"><i data-ic="party"></i>Accepté</label>
           <label><input type="checkbox" id="no-declined"><i data-ic="x-circle"></i>Refusé</label>
@@ -125,61 +130,57 @@
           <label><input type="checkbox" id="no-error"><i data-ic="alert"></i>Erreur</label>
         </div>
       </div>
-      <label class="row" data-needs="watchOutbound"><span><b>Délai de rattachement d'une contre-offre</b><small>Temps maximum entre « il a contré » et l'arrivée de sa contre-offre pour les relier, en minutes.</small></span>
-        <input type="number" id="counterWindowMinutes" min="5" max="1440" step="5"></label>
-    </section>
 
-    <!-- ============================ Notifications ========================== -->
-    <section class="card" id="s-notif">
-      <h2><i data-ic="bell"></i>Notifications</h2>
-      <p class="lead">Comment et quand RoNote te prévient.</p>
-      <label class="row switch"><input type="checkbox" id="desktopNotifications">
-        <span><b>Notifications bureau</b><small>Notifications système de Windows, macOS ou Linux.</small></span></label>
-      <label class="row switch" data-needs="desktopNotifications"><input type="checkbox" id="showItems">
-        <span><b>Détail des objets</b><small>Ce que tu donnes et ce que tu reçois, directement dans la notification.</small></span></label>
-      <label class="row switch" data-needs="desktopNotifications"><input type="checkbox" id="requireInteraction">
-        <span><b>Notification persistante</b><small>Reste à l'écran jusqu'au clic (Chrome, Edge).</small></span></label>
-      <label class="row switch" data-needs="desktopNotifications"><input type="checkbox" id="openOnClick">
-        <span><b>Ouvrir le trade au clic</b><small>Le clic sur une notification ouvre le trade sur roblox.com.</small></span></label>
-      <label class="row" data-needs="desktopNotifications"><span><b>Notifications max par vérification</b><small>Au-delà, une seule notification résumé par type d'événement.</small></span>
-        <input type="number" id="maxNotificationsPerPoll" min="1" max="20" step="1"></label>
-      <label class="row switch"><input type="checkbox" id="badge">
-        <span><b>Compteur sur l'icône</b><small>Nombre de trades en attente sur l'icône de l'extension.</small></span></label>
-      <div class="row"><span><b>Tester</b><small>Envoie une notification de trade d'exemple (avec un projected reçu) et joue sa note.</small></span>
-        <button id="btn-test" class="btn" type="button">Tester</button></div>
+      <label class="row switch ev" data-keys="rejected error erreur inactive"><input type="checkbox" id="watchRejectedError">
+        <i class="ev-ic" data-ic="alert"></i>
+        <span><b>Roblox annule un trade</b><small>« Rejected due to an error », dans les deux sens.</small></span>
+        <span class="btnrow ev-snd" data-needs="sound watchRejectedError"><select id="snd-error" aria-label="Son"></select><button class="btn" data-play="error" type="button" title="Écouter"><i data-ic="play"></i></button></span></label>
 
-      <h3 id="s-judge" data-keys="projected petit gain small win ratio juger qualité">Ce que vaut vraiment un trade</h3>
-      <p class="hint top">Le titre d'une notification de trade donne le gain (+4,2k, +32 %), et le son dit s'il est bon. Deux corrections évitent les fausses joies.</p>
-      <label class="row" data-keys="projected rap gonflé piège trap"><span><b>Projected reçu</b><small>Un objet projected sans value Rolimon's est compté à son RAP, gonflé. Dans la notification, il ne compte que pour cette part : un trade qui n'est gagnant que grâce à lui devient « Piège projected ».</small></span>
-        <select id="projectedKeep">
-          <option value="0">Compté à 0 %</option>
-          <option value="25">Compté à 25 %</option>
-          <option value="50">Compté à 50 % (recommandé)</option>
-          <option value="75">Compté à 75 %</option>
-          <option value="100">Compté en entier (comme avant)</option>
-        </select></label>
-      <label class="row" data-keys="petit gain small win 1k son neutre"><span><b>Petit gain</b><small>Un gain sous ce montant (en value) est un « petit gain » : son neutre, pas « Bon gain ». 0 = désactivé.</small></span>
-        <input type="number" id="smallWin" min="0" step="500"></label>
+      <label class="row switch ev" data-keys="message messages chat dm privé private"><input type="checkbox" id="notifyMessages">
+        <i class="ev-ic" data-ic="reply"></i>
+        <span><b>Je reçois un message privé</b><small>La photo, le pseudo et le texte, depuis le chat de Roblox.</small></span>
+        <span class="btnrow ev-snd" data-needs="sound notifyMessages"><select id="snd-message" aria-label="Son"></select><button class="btn" data-play="message" type="button" title="Écouter"><i data-ic="play"></i></button></span></label>
 
-      <h3 id="s-sales" data-keys="vente vendu sale sold transactions robux">Ventes</h3>
-      <label class="row" data-keys="vente vendu sale sold"><span><b>Quand un de tes items est vendu</b><small>Le nom, les Robux touchés et l'acheteur, dans la minute. Lu sur ta page Transactions de Roblox, rien ne sort du navigateur.</small></span>
-        <select id="notifySales">
-          <option value="limited">Limiteds seulement</option>
-          <option value="all">Toutes mes ventes (UGC compris)</option>
-          <option value="off">Jamais</option>
-        </select></label>
+      <label class="row switch ev" id="s-sales" data-keys="vente vendu sale sold transactions robux"><input type="checkbox" id="salesOn">
+        <i class="ev-ic" data-ic="coin"></i>
+        <span><b>Un de mes items est vendu</b><small>Le nom, les Robux touchés et l'acheteur, dans la minute. Lu sur ta page Transactions de Roblox, rien ne sort du navigateur.</small></span>
+        <span class="btnrow ev-snd" data-needs="sound salesOn"><select id="snd-sale" aria-label="Son"></select><button class="btn" data-play="sale" type="button" title="Écouter"><i data-ic="play"></i></button></span></label>
+      <div class="row ev-sub" data-needs="salesOn" data-keys="vente vendu sale sold ugc limited">
+        <div class="fields">
+          <label class="field"><span>Quelles ventes</span>
+            <select id="notifySales">
+              <option value="limited">Limiteds seulement</option>
+              <option value="all">Toutes mes ventes (UGC compris)</option>
+            </select></label>
+        </div>
+      </div>
 
-      <h3 id="s-dealalerts" data-keys="deal deals rolimons snipe bon prix sous la value">Deals Rolimon's</h3>
-      <label class="row switch" data-needs="useRolimons"><input type="checkbox" id="dealAlerts">
-        <span><b>Prévenir des deals</b><small>Un limited mis en vente sous ta remise minimum. En direct avec RoNote premium (Deals) ; sinon la page de Rolimon's est relue toutes les 15 minutes, et le deal est souvent déjà parti.</small></span></label>
-      <label class="row" data-needs="useRolimons dealAlerts"><span><b>Remise minimum</b><small>En % sous la value (sous le RAP pour un item sans value).</small></span>
-        <input type="number" id="dealMinPct" min="1" max="99" step="1"></label>
-      <label class="row" data-needs="useRolimons dealAlerts"><span><b>Value minimum de l'item</b><small>Ignore les petits items.</small></span>
-        <input type="number" id="dealMinValue" min="0" step="1000"></label>
-      <label class="row" data-needs="useRolimons dealAlerts"><span><b>Prix maximum</b><small>En R$ : ce que tu peux acheter. 0 = sans plafond.</small></span>
-        <input type="number" id="dealMaxPrice" min="0" step="1000"></label>
-      <label class="row switch" data-needs="useRolimons dealAlerts"><input type="checkbox" id="dealSkipProjected">
-        <span><b>Jamais un projected</b><small>Un projected sous son RAP n'est pas une affaire : son RAP est gonflé.</small></span></label>
+      <label class="row switch ev" id="s-dealalerts" data-needs="useRolimons" data-keys="deal deals rolimons snipe bon prix sous la value"><input type="checkbox" id="dealAlerts">
+        <i class="ev-ic" data-ic="radar"></i>
+        <span><b>Un deal apparaît sur Rolimon's</b><small>Un limited mis en vente sous ta remise minimum. En direct avec RoNote premium (Deals) ; sinon la page de Rolimon's est relue toutes les 15 minutes, et le deal est souvent déjà parti.</small></span>
+        <span class="btnrow ev-snd" data-needs="useRolimons sound dealAlerts"><select id="snd-deal" aria-label="Son"></select><button class="btn" data-play="deal" type="button" title="Écouter"><i data-ic="play"></i></button></span></label>
+      <div class="row ev-sub" data-needs="useRolimons dealAlerts" data-keys="deal deals remise discount prix price projected">
+        <div class="fields">
+          <label class="field" title="En % sous la value (sous le RAP pour un item sans value)."><span>Remise minimum (%)</span>
+            <input type="number" id="dealMinPct" min="1" max="99" step="1"></label>
+          <label class="field" title="Ignore les petits items."><span>Value minimum</span>
+            <input type="number" id="dealMinValue" min="0" step="1000"></label>
+          <label class="field" title="En R$ : ce que tu peux acheter. 0 = sans plafond."><span>Prix maximum (R$)</span>
+            <input type="number" id="dealMaxPrice" min="0" step="1000"></label>
+          <label class="field check" title="Un projected sous son RAP n'est pas une affaire : son RAP est gonflé."><input type="checkbox" id="dealSkipProjected"><span>Sans projected</span></label>
+        </div>
+      </div>
+
+      <label class="row switch ev" data-needs="useRolimons trackPortfolio" data-keys="réévalué revalued value change cote"><input type="checkbox" id="revalAlerts">
+        <i class="ev-ic" data-ic="revised"></i>
+        <span><b>Un de mes objets est réévalué</b><small>Sa cote Rolimon's monte ou baisse. Demande le suivi de la valeur de ton compte. <a href="#s-value">Valeurs</a></small></span>
+        <span class="btnrow ev-snd" data-needs="useRolimons trackPortfolio sound revalAlerts"><select id="snd-revalued" aria-label="Son"></select><button class="btn" data-play="revalued" type="button" title="Écouter"><i data-ic="play"></i></button></span></label>
+      <div class="row ev-sub" data-needs="useRolimons trackPortfolio revalAlerts" data-keys="réévalué revalued seuil threshold">
+        <div class="fields">
+          <label class="field" title="Variation minimale de la cote, à la hausse comme à la baisse, en %."><span>Variation minimum (%)</span>
+            <input type="number" id="revalMinPercent" min="3" max="100" step="1"></label>
+        </div>
+      </div>
 
       <h3 id="s-quiet">Heures silencieuses</h3>
       <label class="row switch"><input type="checkbox" id="qh-enabled">
@@ -191,28 +192,60 @@
       <p class="hint">Une alerte n'apparaît pas pendant que tu joues ? Windows coupe les notifications en plein écran (Paramètres › Système › Notifications › « Ne pas déranger »). Le son de RoNote joue quand même.</p>
     </section>
 
-    <!-- ================================= Son =============================== -->
+    <!-- =============================== Filtres ============================= -->
+    <section class="card" id="s-filters">
+      <h2><i data-ic="filter"></i>Filtres</h2>
+      <p class="lead">Les trades reçus qui méritent une alerte. Un trade filtré reste visible dans le popup et le journal, et un trade aux cotes incertaines est toujours notifié.</p>
+      <label class="row switch"><input type="checkbox" id="onlyWins">
+        <span><b>Ne notifier que les trades gagnants</b><small>Gain calculé sur la base choisie dans Valeurs.</small></span></label>
+      <label class="row" data-needs="onlyWins"><span><b>Gain minimum en %</b><small>0 = tout trade gagnant.</small></span>
+        <input type="number" id="minGainPercent" min="-100" max="500" step="1"></label>
+      <label class="row" data-keys="gain minimum ratio petit trade 1k"><span><b>Gain minimum en value</b><small>Un trade qui rapporte moins n'envoie pas d'alerte, même à +40 %. 0 = désactivé.</small></span>
+        <input type="number" id="minGainValue" min="0" step="500"></label>
+      <label class="row"><span><b>Valeur minimum reçue</b><small>Ignore les offres dont le total proposé est plus bas. 0 = désactivé.</small></span>
+        <input type="number" id="minTheirValue" min="0" step="1000"></label>
+      <label class="row switch"><input type="checkbox" id="ignoreProjected">
+        <span><b>Ignorer les trades avec un objet « projected »</b><small>Objet dont le RAP a été gonflé artificiellement.</small></span></label>
+      <label class="row switch"><input type="checkbox" id="alwaysNotifyCounters">
+        <span><b>Les contre-offres passent outre les filtres</b><small>Une réponse à ton propre trade t'est toujours notifiée.</small></span></label>
+
+      <h3 id="s-judge" data-keys="projected petit gain small win ratio juger qualité">Fausses joies</h3>
+      <p class="hint top">Le verdict et le son d'une notification disent si le trade est bon. Deux corrections évitent de s'emballer pour rien ; les filtres ci-dessus en tiennent compte.</p>
+      <label class="row" data-keys="projected rap gonflé piège trap"><span><b>Projected reçu</b><small>Un objet projected sans value Rolimon's est compté à son RAP, gonflé. Dans la notification, il ne compte que pour cette part : un trade qui n'est gagnant que grâce à lui devient « Piège projected ».</small></span>
+        <select id="projectedKeep">
+          <option value="0">Compté à 0 %</option>
+          <option value="25">Compté à 25 %</option>
+          <option value="50">Compté à 50 % (recommandé)</option>
+          <option value="75">Compté à 75 %</option>
+          <option value="100">Compté en entier (comme avant)</option>
+        </select></label>
+      <label class="row" data-keys="petit gain small win 1k son neutre"><span><b>Petit gain</b><small>Un gain sous ce montant (en value) est un « petit gain » : son neutre, pas « Bon gain ». 0 = désactivé.</small></span>
+        <input type="number" id="smallWin" min="0" step="500"></label>
+
+      <h3 id="s-ignored">Utilisateurs ignorés</h3>
+      <div class="row"><span><b>Ignorer un joueur</b><small>Pseudo ou identifiant Roblox. Ses trades n'envoient plus d'alerte.</small></span>
+        <span class="btnrow"><input type="text" id="mute-name" placeholder="Pseudo ou ID" autocomplete="off" spellcheck="false"><button class="btn" id="btn-mute" type="button">Ignorer</button></span></div>
+      <small class="mute-msg" id="mute-msg"></small>
+      <div id="ignored" class="chips"></div>
+    </section>
+
+    <!-- ========================== Son et affichage ========================= -->
     <section class="card" id="s-sound">
-      <h2><i data-ic="volume"></i>Son</h2>
-      <p class="lead">Un son par type d’événement, ou les tiens.</p>
-      <label class="row switch"><input type="checkbox" id="sound">
-        <span><b>Jouer un son</b><small>Un son par type d'événement. Le bouton lecture fait écouter celui choisi.</small></span></label>
-      <div class="row" data-needs="sound"><span><b>Trade reçu, contre-offre</b></span>
-        <span class="btnrow"><select id="snd-inbound"></select><button class="btn" data-play="inbound" type="button" title="Écouter"><i data-ic="play"></i></button></span></div>
-      <div class="row" data-needs="sound"><span><b>Trade accepté ou complété</b></span>
-        <span class="btnrow"><select id="snd-accepted"></select><button class="btn" data-play="accepted" type="button" title="Écouter"><i data-ic="play"></i></button></span></div>
-      <div class="row" data-needs="sound"><span><b>Item vendu</b></span>
-        <span class="btnrow"><select id="snd-sale"></select><button class="btn" data-play="sale" type="button" title="Écouter"><i data-ic="play"></i></button></span></div>
-      <div class="row" data-needs="sound"><span><b>Deal Rolimon's</b></span>
-        <span class="btnrow"><select id="snd-deal"></select><button class="btn" data-play="deal" type="button" title="Écouter"><i data-ic="play"></i></button></span></div>
-      <div class="row" data-needs="sound"><span><b>Refusé, contré, expiré</b></span>
-        <span class="btnrow"><select id="snd-declined"></select><button class="btn" data-play="declined" type="button" title="Écouter"><i data-ic="play"></i></button></span></div>
-      <div class="row" data-needs="sound"><span><b>Erreur Roblox</b></span>
-        <span class="btnrow"><select id="snd-error"></select><button class="btn" data-play="error" type="button" title="Écouter"><i data-ic="play"></i></button></span></div>
-      <div class="row" data-needs="sound"><span><b>Objet réévalué</b></span>
-        <span class="btnrow"><select id="snd-revalued"></select><button class="btn" data-play="revalued" type="button" title="Écouter"><i data-ic="play"></i></button></span></div>
-      <div class="row" data-needs="sound"><span><b>Message privé</b></span>
-        <span class="btnrow"><select id="snd-message"></select><button class="btn" data-play="message" type="button" title="Écouter"><i data-ic="play"></i></button></span></div>
+      <h2><i data-ic="volume"></i>Son et affichage</h2>
+      <p class="lead">À quoi ressemble une alerte, et ce qu'on entend.</p>
+      <h3>Dans la notification</h3>
+      <label class="row switch" data-needs="desktopNotifications"><input type="checkbox" id="showItems">
+        <span><b>Détail des objets</b><small>Ce que tu donnes et ce que tu reçois, directement dans la notification.</small></span></label>
+      <label class="row switch" data-needs="desktopNotifications"><input type="checkbox" id="requireInteraction">
+        <span><b>Notification persistante</b><small>Reste à l'écran jusqu'au clic (Chrome, Edge).</small></span></label>
+      <label class="row switch" data-needs="desktopNotifications"><input type="checkbox" id="openOnClick">
+        <span><b>Ouvrir le trade au clic</b><small>Le clic sur une notification ouvre le trade sur roblox.com.</small></span></label>
+      <label class="row" data-needs="desktopNotifications"><span><b>Notifications max par vérification</b><small>Au-delà, une seule notification résumé par type d'événement.</small></span>
+        <input type="number" id="maxNotificationsPerPoll" min="1" max="20" step="1"></label>
+      <label class="row switch"><input type="checkbox" id="badge">
+        <span><b>Compteur sur l'icône</b><small>Nombre de trades en attente sur l'icône de l'extension.</small></span></label>
+
+      <h3>Le son d'un trade</h3>
       <label class="row switch" data-needs="sound" data-keys="son sound qualité quality bon mauvais good bad note"><input type="checkbox" id="soundByQuality">
         <span><b>Le son dit si le trade est bon</b><small>Trade reçu ou conclu : une note de très mauvais à très bon, à la place du son choisi. Un trade sans cote garde son son.</small></span></label>
       <div class="row grades" data-needs="sound soundByQuality" data-keys="son sound qualité quality écouter"><span><b>Écouter les cinq notes</b></span>
@@ -223,40 +256,13 @@
           <button class="btn grade" data-grade="4" type="button" title="Bon"><i data-ic="play"></i>Bon</button>
           <button class="btn grade" data-grade="5" type="button" title="Très bon"><i data-ic="play"></i>Très bon</button>
         </span></div>
-      <label class="row" data-needs="sound" data-keys="son sound"><span><b>Volume</b></span>
-        <span class="btnrow volume"><input type="range" id="volume" min="0" max="1" step="0.05"><output id="volume-out"></output></span></label>
 
       <h3>Tes sons</h3>
-      <div class="row" data-needs="sound" data-keys="son sound audio mp3 importer import perso custom"><span><b>Importer un son</b><small>MP3, WAV, OGG ou M4A, 1 Mo maximum. Il apparaît dans chaque liste ci-dessus, et s'arrête après 8 secondes.</small></span>
+      <div class="row" data-needs="sound" data-keys="son sound audio mp3 importer import perso custom"><span><b>Importer un son</b><small>MP3, WAV, OGG ou M4A, 1 Mo maximum. Il apparaît dans la liste de chaque alerte, et s'arrête après 8 secondes.</small></span>
         <span class="btnrow"><label class="btn" for="snd-file" tabindex="0"><i data-ic="upload"></i>Importer</label>
           <input type="file" id="snd-file" accept="audio/mpeg,audio/wav,audio/x-wav,audio/ogg,audio/mp4,audio/x-m4a,audio/aac,audio/webm" hidden></span></div>
       <small class="proj-msg" id="snd-msg"></small>
       <div id="custom-sounds" class="snd-list"></div>
-    </section>
-
-    <!-- =============================== Filtres ============================= -->
-    <section class="card" id="s-filters">
-      <h2><i data-ic="filter"></i>Filtres</h2>
-      <p class="lead">Les trades reçus qui ne méritent pas d’alerte. Ils restent visibles dans le popup.</p>
-      <p class="hint top">Un trade filtré n'envoie pas d'alerte, mais reste visible dans le popup et le journal. Un trade aux cotes incertaines est toujours notifié.</p>
-      <label class="row switch"><input type="checkbox" id="onlyWins">
-        <span><b>Ne notifier que les trades gagnants</b><small>Gain calculé sur la base choisie dans Valeurs.</small></span></label>
-      <label class="row" data-needs="onlyWins"><span><b>Gain minimum</b><small>En %. 0 = tout trade gagnant.</small></span>
-        <input type="number" id="minGainPercent" min="-100" max="500" step="1"></label>
-      <label class="row"><span><b>Valeur minimum reçue</b><small>Ignore les offres dont le total proposé est plus bas. 0 = désactivé.</small></span>
-        <input type="number" id="minTheirValue" min="0" step="1000"></label>
-      <label class="row" data-keys="gain minimum ratio petit trade 1k"><span><b>Gain minimum</b><small>En value : un trade qui rapporte moins n'envoie pas d'alerte, même à +40 %. Un projected reçu y compte comme réglé dans Notifications. 0 = désactivé.</small></span>
-        <input type="number" id="minGainValue" min="0" step="500"></label>
-      <label class="row switch"><input type="checkbox" id="ignoreProjected">
-        <span><b>Ignorer les trades avec un objet « projected »</b><small>Objet dont le RAP a été gonflé artificiellement.</small></span></label>
-      <label class="row switch"><input type="checkbox" id="alwaysNotifyCounters">
-        <span><b>Les contre-offres passent outre les filtres</b><small>Une réponse à ton propre trade t'est toujours notifiée.</small></span></label>
-
-      <h3 id="s-ignored">Utilisateurs ignorés</h3>
-      <div class="row"><span><b>Ignorer un joueur</b><small>Pseudo ou identifiant Roblox. Ses trades n'envoient plus d'alerte.</small></span>
-        <span class="btnrow"><input type="text" id="mute-name" placeholder="Pseudo ou ID" autocomplete="off" spellcheck="false"><button class="btn" id="btn-mute" type="button">Ignorer</button></span></div>
-      <small class="mute-msg" id="mute-msg"></small>
-      <div id="ignored" class="chips"></div>
     </section>
 
     <!-- ========================== Envoyer des trades ======================= -->
@@ -268,6 +274,18 @@
 
       <label class="row switch" data-keys="historique history envoi sent envoyes objets items insider elite premium"><input type="checkbox" id="sentHistory">
         <span><b>Envoi rapide : mes objets récents</b><small>RoNote premium Insider ou Elite : sous « Trade with … », les objets que tu as mis récemment de ton côté ; un clic les remet dans ton offre. Gardé seulement sur cet ordinateur ; le couper efface l'historique.</small></span></label>
+
+      <h3 id="s-outbound">Suivi de mes envois</h3>
+      <p class="hint top">Un trade suivi te prévient dès qu'il change d'état. Épingle-le depuis l'onglet Envoyés du popup, ou laisse RoNote le faire.</p>
+      <label class="row switch" data-needs="watchOutbound"><input type="checkbox" id="autoTrackCounters">
+        <span><b>Suivre mes contre-offres</b><small>Quand tu contres un trade, ta proposition est suivie : tu es averti s'il la re-contre.</small></span></label>
+      <label class="row switch" data-needs="watchOutbound"><input type="checkbox" id="autoTrackOutbound">
+        <span><b>Suivre tous mes envois</b><small>Sinon, seuls les trades épinglés et tes contre-offres sont suivis.</small></span></label>
+      <label class="row switch" data-needs="watchOutbound"><input type="checkbox" id="notifyUntrackedOutbound">
+        <span><b>Alerter aussi pour les envois non suivis</b><small>Pratique si tu envoies beaucoup de trades sans les épingler un par un.</small></span></label>
+      <label class="row" data-needs="watchOutbound"><span><b>Délai de rattachement d'une contre-offre</b><small>Temps maximum entre « il a contré » et l'arrivée de sa contre-offre pour les relier, en minutes.</small></span>
+        <input type="number" id="counterWindowMinutes" min="5" max="1440" step="5"></label>
+      <p class="hint">Grisé ? Le suivi demande l'alerte « On répond à un de mes envois ». <a href="#s-events">Alertes</a></p>
 
       <h3 id="s-autocode" data-keys="2fa 2sv authentificateur authenticator code totp mot de passe password verification">Code 2FA automatique</h3>
       <p class="hint top">Quand Roblox demande le code 2FA dans RoNote, tu tapes ton mot de passe RoNote au lieu de sortir ton téléphone. La clé reste chiffrée sur tes PC, n'est envoyée nulle part, et ton mot de passe n'est gardé nulle part.</p>
@@ -304,11 +322,7 @@
 
       <h3>Mon compte</h3>
       <label class="row switch" data-needs="useRolimons"><input type="checkbox" id="trackPortfolio">
-        <span><b>Suivre la valeur de mon compte</b><small>Relève la value et le RAP de ton profil Rolimon's pour l'onglet Portefeuille du popup.</small></span></label>
-      <label class="row switch" data-needs="useRolimons trackPortfolio"><input type="checkbox" id="revalAlerts">
-        <span><b>Alerter quand un objet que je possède est réévalué</b><small>À chaque nouvelle table Rolimon's, RoNote compare les cotes des objets de ton inventaire.</small></span></label>
-      <label class="row" data-needs="useRolimons trackPortfolio revalAlerts"><span><b>Seuil de réévaluation</b><small>Variation minimale de la cote, à la hausse comme à la baisse, en %.</small></span>
-        <input type="number" id="revalMinPercent" min="3" max="100" step="1"></label>
+        <span><b>Suivre la valeur de mon compte</b><small>Relève la value et le RAP de ton profil Rolimon's pour l'onglet Portefeuille du popup, et permet l'alerte quand un de tes objets est réévalué.</small></span></label>
       <p class="hint">Quel que soit le réglage, la value et le RAP restent tous deux affichés. Un objet sans cote n'est jamais compté comme 0 : il est exclu des totaux et signalé.</p>
     </section>
 

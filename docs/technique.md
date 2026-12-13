@@ -2328,3 +2328,23 @@ pour 24 pouls). `stableJson` (utils.js) trie les clés avant de comparer ; il se
 sans ça, le test passait à tort.
 
 Tests : `tools/test-away.mjs pulse | cache | present`.
+
+## Les réglages par pages, et la page Alertes (13 déc.)
+
+MYd trouvait les réglages « pas intuitifs ni propres à voir », surtout la partie notifications : douze sections à la
+file, et ce qui prévient éparpillé sur cinq d'entre elles (Trades surveillés, Notifications, Son, Filtres, Valeurs).
+
+- **Une page à la fois** (`showPage` dans `options.js`) : le menu n'est plus un sommaire qui suit le défilement, il
+  ouvre une rubrique et cache les autres (`section.hidden`). L'état de l'extension (`.hero`) ne reste que sur Général.
+  La recherche montre toutes les rubriques qui répondent, puis rend la page en cours quand on la vide. Tout lien
+  `a[href^="#s-"]` de la page passe par `goToSection` : un sous-titre (`#s-outbound`, `#s-autocode`, `#s-neuronal`)
+  ouvre la page qui le contient et s'arrête dessus. Les ancres ouvertes depuis l'extérieur (`#s-premium`, `#s-news`,
+  `#s-autocode`, `#s-neuronal`) n'ont pas bougé ; `#s-watch` n'existe plus.
+- **Alertes = une ligne par événement** (`label.row.switch.ev`) : interrupteur, son (`.ev-snd`) et, dessous, ses
+  options (`.row.ev-sub`). La case est le premier champ du `label` : c'est elle que le clic sur la ligne bascule, pas
+  la liste des sons. La liste des sons porte son propre `data-needs` (`sound` + l'interrupteur de la ligne) ; une
+  ligne ne peut pas dépendre de sa propre case, elle se désactiverait.
+- **Aucune clé de réglage n'a changé** : seuls les champs ont changé de place (ils sont câblés par `id`). Seule
+  exception d'affichage, les ventes : `notifySales` (`off | limited | all`) est montré comme un interrupteur
+  (`#salesOn`, qui n'est pas un réglage) et une liste « Quelles ventes » ; rallumé, il reprend le choix resté affiché.
+

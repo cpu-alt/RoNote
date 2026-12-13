@@ -28,7 +28,7 @@ const BOOLS = ['enabled', 'watchInbound', 'watchCompleted', 'notifyMessages', 'w
   'onlyWins', 'ignoreProjected', 'alwaysNotifyCounters', 'dealAlerts', 'dealSkipProjected',
   'showRare', 'showLuckyCat', 'pageDelta', 'pageItemValues', 'itemPageValue', 'profileCard', 'profileHeader', 'profilePanel', 'profileChart', 'profileTrades', 'sentHistory', 'bannerPct', 'listBadges', 'gamePlayButton', 'composeInPopup', 'listLabels', 'sidePanel', 'syncDevices',
   'anonShowValues', 'anonShowRobux'];
-const SELECTS = ['lang', 'uiTheme', 'valueBasis', 'notifySales', 'bannerShow', 'bannerFormat', 'bannerStyle', 'bannerSize',
+const SELECTS = ['lang', 'uiTheme', 'valueBasis', 'bannerShow', 'bannerFormat', 'bannerStyle', 'bannerSize',
   'listShow', 'listFormat', 'listStyle', 'listSize', 'projectedSize', 'projectedShape', 'projectedCorner', 'demandIcon', 'proofMask', 'proofScope'];
 const NUM_SELECTS = ['pollSeconds', 'historyLimit', 'pageBgDim', 'pageBgBlur', 'projectedKeep'];
 // [min, max, décimales] : une saisie hors bornes est ramenée dedans.
@@ -59,7 +59,7 @@ mountAutoCode(() => state);
  * actifs. Sinon elle est grisée et ses champs désactivés : on voit pourquoi
  * un réglage est sans effet au lieu de le chercher.
  */
-const flag = (k) => (k === 'qh-enabled' ? settings.quietHours?.enabled : settings[k]);
+const flag = (k) => (k === 'qh-enabled' ? settings.quietHours?.enabled : k === 'salesOn' ? settings.notifySales !== 'off' : settings[k]);
 function applyNeeds() {
   for (const row of document.querySelectorAll('[data-needs]')) {
     const off = row.dataset.needs.split(' ').some(k => !flag(k));
@@ -461,6 +461,9 @@ function fill() {
   for (const k of Object.keys(NUMS)) { const el = $('#' + k); if (el) el.value = settings[k] ?? DEFAULTS[k]; }
   for (const k of OUTCOME_KEYS) { const el = $('#no-' + k); if (el) el.checked = !!settings.notifyOutbound?.[k]; }
   for (const k of SOUND_KEYS) $('#snd-' + k).value = settings.sounds?.[k] || 'none';
+  // Les ventes : un interrupteur comme les autres alertes, et « lesquelles » dessous (notifySales : off | limited | all).
+  $('#salesOn').checked = settings.notifySales !== 'off';
+  if (settings.notifySales !== 'off') $('#notifySales').value = settings.notifySales;
   $('#volume').value = settings.volume;
   showVolume(settings.volume);
   $('#qh-enabled').checked = !!settings.quietHours.enabled;
@@ -614,8 +617,8 @@ function runSearch() {
   // Un lien masqué sous le pointeur n'envoie pas de `pointerout` : la pastille
   // du survol resterait seule dans le vide.
   document.querySelector('#nav > .fh')?.classList.remove('on');
+  if (!q) showPage(page);   // fin de la recherche : retour à la page en cours
   placeNavInd();
-  spyNav();          // la section allumée a pu disparaître du filtre
 }
 
 /* ------------------------------ sauvegarde ---------------------------- */
@@ -725,6 +728,9 @@ function wire() {
   for (const k of OUTCOME_KEYS) {
     $('#no-' + k)?.addEventListener('change', e => save({ notifyOutbound: { [k]: e.target.checked } }));
   }
+  // Coupées puis rallumées, les ventes reprennent le choix resté affiché dans la liste.
+  $('#salesOn').addEventListener('change', e => set({ notifySales: e.target.checked ? $('#notifySales').value : 'off' }));
+  $('#notifySales').addEventListener('change', e => set({ notifySales: e.target.value }));
 
   // --- apparence ---------------------------------------------------------
   wireSwatches($('#proj-swatches'), renderProjected);
@@ -875,7 +881,7 @@ function wire() {
       customSounds = [...customSounds, snd];
       await B.storage.local.set({ customSounds });
       fillSounds();
-      message('#snd-msg', t('« {name} » ajouté : choisis-le dans une des listes ci-dessus.', { name: snd.name }));
+      message('#snd-msg', t('« {name} » ajouté : choisis-le sur la ligne d\'une alerte.', { name: snd.name }));
       flashSaved();
     } catch (err) {
       message('#snd-msg', err?.message || t('Ce fichier audio est illisible.'), true);
@@ -1100,71 +1106,53 @@ function wire() {
 /* -------------------------------- menu -------------------------------- */
 
 /**
- * Le menu suit la lecture : la section à l'écran est surlignée. Les cartes
- * arrivent en cascade au chargement, pas à chaque relecture des réglages.
+ * Une page à la fois : la rubrique choisie dans le menu est seule à l'écran, au lieu de douze sections à la
+ * file (13 déc.). L'état de l'extension reste sur Général. La recherche, elle, montre toutes les rubriques
+ * qui répondent.
  */
+let page = 's-general';
+let setNavOn = () => {};
+const narrow = matchMedia('(max-width: 900px)');
+function showPage(id) {
+  page = id;
+  for (const s of document.querySelectorAll('main section.card')) s.hidden = s.id !== id;
+  $('.hero').hidden = id !== 's-general';
+  setNavOn('#' + id);
+}
+
 function wireNav() {
   const links = [...document.querySelectorAll('#nav a')];
-  const sections = [...document.querySelectorAll('main section[id]')];
-  sections.forEach((s, i) => s.style.setProperty('--i', i));
-  links[0]?.classList.add('on');   // en haut de page, avant tout défilement
   setNavOn = (href) => { links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === href)); placeNavInd(); };
-  // La section lue : la dernière dont le haut a passé la ligne de lecture (sous la barre collante en fenêtre
-  // étroite) ; tout en bas de la page, la dernière visible, sinon une courte section finale ne s'allumerait jamais.
-  spyNav = () => {
-    if (navLock) return;
-    const shown = sections.filter(s => !s.hidden);
-    const line = (narrow.matches ? $('.side').getBoundingClientRect().bottom : 0) + 110;
-    const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
-    let cur = shown[0];
-    for (const s of shown) {
-      const top = s.getBoundingClientRect().top;
-      if (top <= line || (atEnd && top < innerHeight - 80)) cur = s;
-    }
-    if (cur) setNavOn('#' + cur.id);
-  };
-  let raf = 0;
-  addEventListener('scroll', () => { if (!navLock && !raf) raf = requestAnimationFrame(() => { raf = 0; spyNav(); }); }, { passive: true });
-  // Le défilement lancé par un clic est fini (ou repris en main) : la section choisie reste allumée
-  // jusqu'au prochain défilement de l'utilisateur.
-  const unlock = () => { navLock = false; clearTimeout(lockTimer); };
-  addEventListener('scrollend', unlock);
-  for (const ev of ['wheel', 'touchstart', 'keydown']) addEventListener(ev, unlock, { passive: true });
-  $('#nav').addEventListener('click', (e) => {
-    const a = e.target.closest('a[href^="#"]');
+  // Le menu, et les liens d'une page vers une autre (« Choisir lesquels » → Filtres).
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest?.('a[href^="#s-"]');
     if (!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
     goToSection(a.getAttribute('href'));
   });
-  // La pastille de la section lue glisse d'un lien à l'autre, et le survol a
+  // La pastille de la page ouverte glisse d'un lien à l'autre, et le survol a
   // la sienne, plus discrète (common/fluid.js).
   $('#nav').insertAdjacentHTML('afterbegin', '<span class="nav-ind" aria-hidden="true"></span>');
   fluidHover($('#nav'), 'a');
   addEventListener('resize', placeNavInd);
   document.fonts?.ready?.then(placeNavInd);
-  placeNavInd();
+  showPage(page);
   // La version vient du manifeste : le pied de page ne peut plus prendre de retard.
   $('#version').textContent = 'RoNote v' + (B.runtime.getManifest?.().version || '');
 }
 
-let navLock = false, lockTimer = 0, setNavOn = () => {}, spyNav = () => {};
-const narrow = matchMedia('(max-width: 900px)');
-
 /**
- * Va à une section (ou à un sous-titre, `#s-quiet`) : son lien s'allume tout de suite et le reste pendant le
- * défilement, au lieu que la pastille glisse sur chaque section traversée. L'adresse suit sans ajouter
- * d'entrée à l'historique.
+ * Ouvre la page d'une rubrique, ou d'un sous-titre (`#s-quiet`, `#s-autocode`) en s'arrêtant dessus.
+ * L'adresse suit sans ajouter d'entrée à l'historique.
  */
-function goToSection(hash, smooth = true) {
+function goToSection(hash) {
   const el = document.getElementById(decodeURIComponent(String(hash).slice(1)));
   const sec = el?.closest('section[id]');
-  if (!sec || sec.hidden) return;
-  setNavOn('#' + sec.id);
-  navLock = true;
-  clearTimeout(lockTimer);
-  lockTimer = setTimeout(() => { navLock = false; }, 2500);   // filet : pas de `scrollend` si rien n'a défilé
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  el.scrollIntoView({ behavior: smooth && !still ? 'smooth' : 'instant', block: 'start' });
+  if (!sec) return;
+  if ($('#search').value) { $('#search').value = ''; runSearch(); }
+  showPage(sec.id);
+  if (el === sec) scrollTo({ top: 0, behavior: 'instant' });
+  else el.scrollIntoView({ behavior: 'instant', block: 'start' });
   history.replaceState(null, '', hash);
   // Le clavier repart de là (Tab), comme avec un lien d'ancre natif.
   el.setAttribute('tabindex', '-1');
@@ -1202,7 +1190,7 @@ async function load() {
   // n'existe qu'une fois rendue, le défilement natif est donc passé trop tôt.
   if (!hashDone && location.hash) {
     hashDone = true;
-    requestAnimationFrame(() => goToSection(location.hash, false));
+    requestAnimationFrame(() => goToSection(location.hash));
   }
 }
 

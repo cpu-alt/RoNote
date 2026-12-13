@@ -108,11 +108,13 @@ doc.open();
 doc.write(html);
 doc.close();
 
-// `?section=s-news` : défile jusqu'à cette section.
+// `?section=s-news` : ouvre cette page des réglages (ou ce sous-titre), par le même chemin qu'un lien du menu.
 if (q.get('section')) {
   await new Promise(r => setTimeout(r, 900));
-  frame.contentDocument.documentElement.style.scrollBehavior = 'auto';
-  frame.contentDocument.getElementById(q.get('section'))?.scrollIntoView();
+  const a = Object.assign(frame.contentDocument.createElement('a'), { href: '#' + q.get('section'), hidden: true });
+  frame.contentDocument.body.append(a);
+  a.click();
+  a.remove();
 }
 
 if (q.get('scroll')) {
