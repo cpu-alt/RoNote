@@ -284,6 +284,8 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
     clip-path: inset(0 calc(var(--rail-w0) - var(--rail-w)) 0 0);   /* replié : découpé par la droite, sans rien écraser dedans */
     overflow: hidden auto; scrollbar-width: none;
   }
+  /* La fenêtre des jeux favoris s'ouvre À CÔTÉ du rail : la découpe la cachait en entier (13 déc.). Ouverte, pas de découpe. */
+  #rail:has(.qj-box) { clip-path: none; }
   #rail .tabs, #rail .rail-end { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0; padding: 0; border: 0; background: none; overflow: visible; }
   #rail .rail-end { margin-top: auto; }
   #rail .tab-ind, #rail .fh { display: none; }
