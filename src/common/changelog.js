@@ -24,8 +24,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
-      item("Popup : un bouton au coin du bandeau replie le rail : ses entrées filent vers le bouton, la page glisse à sa place. Un second clic le ressort.",
-        "Popup: a button at the corner of the band folds the rail: its entries fly to the button and the page slides into its place. A second click brings it back."),
+      item("Popup : une poignée, tout à gauche du bandeau, s'ouvre en bouton quand on l'approche et replie le rail : ses entrées filent vers le bouton, la page glisse à sa place. Un second clic le ressort.",
+        "Popup: a handle at the far left of the band opens into a button as you approach and folds the rail: its entries fly to the button and the page slides into its place. A second click brings it back."),
       item("Popup : le bandeau et le rail forment un seul cadre en L autour de la page, avec un coin arrondi.",
         "Popup: the band and the rail form a single L-shaped frame around the page, with a rounded corner."),
       item("Trade ads et Pile ou face rejoignent le sommaire Premium (épinglables comme les autres) ; le bloc « Outils » de l'accueil disparaît.",

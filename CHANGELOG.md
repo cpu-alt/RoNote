@@ -5,8 +5,8 @@ l'utilisateur, pas la liste des commits.
 
 ## En préparation
 
-- **Popup : le rail se replie, d'un vrai bouton.** Au coin du bandeau, juste au-dessus du rail, un bouton bien visible le range : ses entrées filent vers le bouton l'une après l'autre, le rail se referme, la page glisse à sa place et le coin du cadre se redresse. Un second clic et tout ressort, avec un léger rebond. RoNote se souvient de ton choix.
-- **Popup : le bandeau et le rail ne font qu'un.** Ils forment un seul cadre en L autour de la page, d'un même trait, avec un coin arrondi à leur rencontre. Ton compte, dans sa capsule, s'aligne sur les cartes.
+- **Popup : le rail se replie, d'un vrai bouton.** Tout à gauche du bandeau, une poignée s'ouvre en vrai bouton dès que tu l'approches, en poussant doucement ton compte vers la droite. Un clic range le rail : ses entrées filent vers le bouton l'une après l'autre, le rail se referme, la page glisse à sa place et le coin du cadre se redresse. Un second clic et tout ressort, avec un léger rebond. RoNote se souvient de ton choix.
+- **Popup : le bandeau et le rail ne font qu'un.** Ils forment un seul cadre en L autour de la page, d'un même trait, avec un coin arrondi à leur rencontre. Ton compte reste tout à gauche.
 - **Trade ads et Pile ou face rejoignent Premium.** Le sommaire Premium réunit maintenant tous les outils : huit cartes, puis Mass send. Tu peux les épingler sur le rail comme les autres. Du coup le bloc « Outils » de l'accueil disparaît, et « Plus » ne garde que le mode anonyme, la pause et la barre latérale.
 - **Accueil : un raccourci vers le portefeuille.** Au coin de la carte de ta valeur, « Portefeuille › » ouvre l'onglet d'un clic.
 - **Pied du popup : « Rejoins le Discord ».** Le bouton Discord invite au lieu de seulement nommer : bleu plein, verbe devant.

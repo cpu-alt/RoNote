@@ -2459,8 +2459,12 @@ refaire. Tout tient dans le bloc « le rail » en fin de `neuronal.css` ; le HTM
   fait de bordures : ce sont les deux pseudo-éléments de `.top` (le trait sous le bandeau ; le coin en dégradé
   radial puis le trait le long du rail), placés d'après `--rail-w` et `--rail-r = min(14px, --rail-w)`. Ainsi le
   coin se redresse et le trait s'allonge tout seuls quand le rail se replie.
-- **Replier le rail entier** (`#btn-rail`, un bouton de 38 px au coin du bandeau, au-dessus du rail ; la première
-  poignée, une flèche de 11 px au pied du rail, était trop discrète et dure à viser). `html.rail-folded` met
+- **Replier le rail entier** (`#btn-rail`, tout à gauche du bandeau). Trois essais le même jour : une flèche de
+  11 px au pied du rail (trop discrète, dure à viser), puis un bouton fixe de 38 px au coin (il chassait le
+  compte de sa place, tout à gauche, que MYd aimait), enfin une poignée : au repos une barre de 5 px, dont la zone
+  de survol fait 18 px sur toute la hauteur du bandeau. Au survol, au clavier, ou tant que le rail est replié,
+  elle s'ouvre en bouton de 38 px et pousse le compte à droite (transition de `width`) ; elle se referme 250 ms
+  après qu'on l'a quittée, pour ne pas fuir sous le curseur. `html.rail-folded` met
   `--rail-w` à 0. La variable est déclarée en `@property` (une longueur) pour être animable : la marge de la
   page, le bandeau, le coin et la découpe du rail en dépendent et bougent d'un seul mouvement, sans une
   transition par propriété. Le rail lui-même garde sa largeur (`--rail-w0`, qui fixe aussi celle de la fenêtre
