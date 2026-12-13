@@ -28,9 +28,10 @@ import { ic } from '../common/icons.js';
 import { fmtNum, timeAgo, escapeHtml } from '../common/utils.js';
 import { send } from '../common/ui.js';
 import { nwTradeLine, nwTilesHtml } from './nwcard.js';
-import { toolHead, filterToggle, prepTrade, loadPartners, knownBadge, acts, autoFillRow, toggleAutoFill } from './deals.js';
+import { toolHead, prepTrade, loadPartners, knownBadge, acts, autoFillRow, toggleAutoFill } from './deals.js';
+import { filterToggle, filterPanel, switchRow, activeChip, activeRow, swap } from './filterpanel.js';
 import { lockHtml } from './lock.js';
-import { itemFilterHtml, itemChipsHtml, itemFilterCount, itemMatcher, bindItemFilter, pullWatch } from './itemfilter.js';
+import { itemFilterHtml, itemChipsHtml, itemFilterCount, itemMatcher, bindItemFilter, clearItemFilter, pullWatch } from './itemfilter.js';
 
 const KEY = 'ronote.profiles';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
@@ -64,8 +65,7 @@ function pick() {
     // plusieurs paliers à la fois (5 novembre) ; l'ancien choix unique `tier` est repris
     tiers: (Array.isArray(p.tiers) ? p.tiers : p.tier ? [p.tier] : []).filter(k => TIERS.includes(k)),
     min: MINS.includes(p.min) ? p.min : 0,
-    noStorage: p.noStorage === true,           // 25 nov. : cacher les comptes de stockage (skin de base + transfert, vus par Neuronal)
-    open: p.open === true                       // les filtres dépliés (repliés d'office : la liste d'abord)
+    noStorage: p.noStorage === true            // 25 nov. : cacher les comptes de stockage (skin de base + transfert, vus par Neuronal)
   };
 }
 
@@ -96,21 +96,23 @@ const chip = (attr, value, label, on, cls = '', role = 'radio') =>
   `<button role="${role}" aria-checked="${on}" ${attr}="${escapeHtml(String(value))}"${cls ? ` class="${cls}"` : ''}>${label}</button>`;
 
 function toolbarHtml(p, count) {
+  const active = p.tiers.length + (p.min ? 1 : 0) + (p.noStorage ? 1 : 0) + itemFilterCount('profiles');
   const live = `<span class="pf-count${count === null ? '' : ' pf-live'}" title="${escapeHtml(t('En direct : les nouveaux profils arrivent tout seuls'))}">${count === null ? '' : count}</span>`;
   return `<div class="pf-head">${toolHead('profiles', live)}
     <div class="pf-bar"><div class="pf-seg" role="radiogroup" aria-label="${escapeHtml(t('Liste'))}">${SOURCES.map(([k, label]) =>
       chip('data-pf-src', k, t(label), k === p.src)).join('')}</div>
-      ${filterToggle('data-pf-ftog', p.open, p.tiers.length + (p.min ? 1 : 0) + (p.noStorage ? 1 : 0) + itemFilterCount('profiles'))}</div>
-    ${itemChipsHtml('profiles')}
-    ${p.open ? '<div class="pf-fp">' + autoFillRow() + itemFilterHtml('profiles') : ''}
-    ${p.open ? `<div class="pf-row" role="group" aria-label="${escapeHtml(t('Paliers'))}">
+      ${filterToggle(active)}</div>
+    ${filterPanel('profiles', count === null ? '' : t(count === 1 ? '{n} profil' : '{n} profils', { n: count }), active, 'data-pf-reset', `${itemFilterHtml('profiles')}
+    <div class="pf-row" role="group" aria-label="${escapeHtml(t('Paliers'))}">
       <span class="pf-lbl">${t('Paliers')}</span>${chip('data-pf-tier', '', t('Tous'), !p.tiers.length, '', 'checkbox')}${TIERS.filter(k => k !== 'ghost' || p.src !== 'classic').map(k =>
         chip('data-pf-tier', k, escapeHtml(k), p.tiers.includes(k), 't-' + k, 'checkbox')).join('')}</div>
     <div class="pf-row pf-min" role="radiogroup" aria-label="${escapeHtml(t('Inventaire minimum'))}">
       <span class="pf-lbl">${t('Inventaire minimum')}</span>${MINS.map(v =>
         chip('data-pf-min', v, v ? fmtNum(v) + '+' : t('Tout'), v === p.min)).join('')}</div>
-    <div class="pf-row" role="group" aria-label="${escapeHtml(t('Comptes de stockage'))}">
-      <span class="pf-lbl" title="${escapeHtml(t('Skin Roblox de base et vu dans un transfert : un compte qui sert à stocker ou déplacer des items'))}">${t('Comptes de stockage')}</span>${chip('data-pf-stk', '0', t('Montrer'), !p.noStorage)}${chip('data-pf-stk', '1', t('Exclure'), p.noStorage)}</div></div>` : ''}
+    <div class="fp-sws">${switchRow(`data-pf-stk="${p.noStorage ? 0 : 1}"`, p.noStorage, t('Exclure les comptes de stockage'), t("Ceux qui ne servent qu'à stocker des items"),
+      t('Skin Roblox de base et vu dans un transfert : un compte qui sert à stocker ou déplacer des items'))}${autoFillRow()}</div>`)}
+    ${activeRow(itemChipsHtml('profiles') + p.tiers.map(k => activeChip('data-pf-tier', k, k, 't-' + k)).join('')
+      + (p.min ? activeChip('data-pf-min', 0, fmtNum(p.min) + '+') : '') + (p.noStorage ? activeChip('data-pf-stk', 0, t('Sans stockage')) : ''), 'data-pf-reset')}
   </div>`;
 }
 
@@ -242,18 +244,18 @@ function live(root) {
 function paint(root, p, results) {
   observer?.disconnect();
   if (!results) {
-    root.innerHTML = toolbarHtml(p, null) + `<div class="pf-list">${'<div class="pf-skel"></div>'.repeat(4)}</div>`;
+    swap(root, toolbarHtml(p, null) + `<div class="pf-list">${'<div class="pf-skel"></div>'.repeat(4)}</div>`);
     return;
   }
   const ok = results.filter(r => r.res.data);
-  if (!ok.length) { root.innerHTML = toolbarHtml(p, null) + stateHtml(results[0].res); return; }
+  if (!ok.length) { swap(root, toolbarHtml(p, null) + stateHtml(results[0].res)); return; }
   shown = merge(p, ok);
   seen = new Set(shown.map(keyOf));
   fresh = 0;
   drawn = 0;
-  root.innerHTML = toolbarHtml(p, shown.length) + (shown.length
+  swap(root, toolbarHtml(p, shown.length) + (shown.length
     ? '<div class="pf-list"></div><div class="pf-end" aria-hidden="true"></div>'
-    : empty('Aucun profil', 'Rien ne correspond à ces filtres ces 7 derniers jours.'));
+    : empty('Aucun profil', 'Rien ne correspond à ces filtres ces 7 derniers jours.')));
   drawMore(root);
   const end = root.querySelector('.pf-end');
   if (end && 'IntersectionObserver' in globalThis) {
@@ -290,7 +292,7 @@ export function renderProfiles(listEl, openOptions) {
         return;
       }
       if (e.target.closest('[data-autofill]')) { e.preventDefault(); toggleAutoFill(); load(listEl); return; }
-      if (e.target.closest('[data-pf-ftog]')) { const p = pick(); p.open = !p.open; delete p.tier; write(p); load(listEl); return; }
+      if (e.target.closest('[data-pf-reset]')) { write({ ...pick(), tiers: [], min: 0, noStorage: false }); clearItemFilter('profiles'); load(listEl); listEl.scrollTop = 0; return; }
       const el = e.target.closest('[data-pf-src], [data-pf-tier], [data-pf-min], [data-pf-stk]');
       if (!el) return;
       const p = pick();

@@ -2454,12 +2454,6 @@ span.ta-slot { cursor: default; }
 /* ==================== Profils et Deals, version compacte (18 nov.) ===================
    « moins d'infos par carte, plus propre » : filtres repliés derrière un bouton, une ligne
    d'en-tête avec les actions en petits boutons, une ligne d'objets, plus de pied de carte. */
-.pf-ftog { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px; border-radius: var(--r-md);
-  border: 1px solid var(--line-soft); background: var(--surface); color: var(--dim); font: inherit; font-size: 11px; font-weight: 650; cursor: pointer; }
-.pf-ftog:hover { color: var(--fg); border-color: var(--line); }
-.pf-ftog .ic { width: 12px; height: 12px; }
-.pf-ftog[aria-expanded="true"] { color: var(--fg); background: var(--surface-3); }
-.pf-ftog i { font-style: normal; min-width: 15px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 9.5px; font-weight: 800; text-align: center; }
 .pf-bar.dl-search input { flex: 1; min-width: 0; height: 28px; padding: 0 10px; border-radius: var(--r-md); border: 1px solid var(--line-soft);
   background: var(--surface); color: var(--fg); font: inherit; font-size: 11.5px; }
 .pf-bar.dl-search input:focus { outline: none; border-color: var(--accent); }
@@ -2517,8 +2511,6 @@ span.ta-slot { cursor: default; }
 .if-chip:hover b { opacity: 1; color: var(--loss); }
 .if-ph { display: inline-grid; place-items: center; font-size: 8.5px; font-weight: 800; color: var(--dim); }
 .if-side-tag { flex: none; padding: 0 7px; height: 20px; display: inline-flex; align-items: center; border-radius: 10px; background: var(--surface-3); color: var(--dim); font-size: 10px; font-weight: 700; }
-.if-clear { flex: none; margin-left: 2px; padding: 0 4px; border: 0; background: none; color: var(--faint); font: inherit; font-size: 10.5px; cursor: pointer; }
-.if-clear:hover { color: var(--fg); text-decoration: underline; }
 
 .if-row { overflow: visible; flex-wrap: wrap; row-gap: 5px; }
 .if-add { position: relative; flex: 1 1 140px; min-width: 120px; }
@@ -2592,36 +2584,13 @@ span.ta-slot { cursor: default; }
 .dl-why { padding: 0 10px 9px 12px; background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }
 .dl-rb { padding: 8px 10px 10px 12px; border-top: 1px solid var(--line-soft); }
 
-/* la case « Remplissage auto », en tête des filtres */
-.pf-af { display: flex; align-items: center; gap: 9px; padding: 7px 9px; border-radius: var(--r-md); border: 1px solid var(--line-soft); background: var(--surface); cursor: pointer; }
-.pf-af:hover { border-color: var(--line); }
-.pf-af input { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--accent); color-scheme: dark; cursor: pointer; }
-.pf-af span { display: grid; gap: 1px; min-width: 0; }
-.pf-af b { font-size: 11.5px; font-weight: 700; }
-.pf-af small { color: var(--faint); font-size: 10px; }
 .dl-ln .ncl-s > b { display: flex; align-items: baseline; gap: 5px; }
 .dl-ln .ncl-s > b small { color: var(--faint); font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; }
-
-/* ===== Le panneau Filtres déplié (18 nov., v2) : une carte, une section par ligne, titre au-dessus,
-   puces qui passent à la ligne (plus de défilement horizontal ni de bouts coupés). ===== */
-.pf-fp { display: grid; gap: 12px; padding: 10px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line-soft); }
-.pf-fp .pf-row { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; gap: 5px; }
-.pf-fp .pf-lbl { flex: 0 0 100%; margin: 0 0 1px; color: var(--faint); font-size: 9.5px; font-weight: 750; text-transform: uppercase; letter-spacing: .4px; }
-.pf-fp .pf-row button { padding: 4px 10px; font-size: 11px; }
-.pf-fp .pf-af { padding: 0 0 11px; border: 0; border-bottom: 1px solid var(--line-soft); border-radius: 0; background: none; }
-.pf-fp .if-row { row-gap: 6px; }
-.pf-fp .if-add { flex: 1 1 100%; }
-.pf-fp .if-add input { height: 30px; border-radius: var(--r-md); background: var(--surface-2); }
-.pf-fp .if-sides { flex: 1; }
-.pf-fp .if-sides button { flex: 1; padding: 4px 8px; font-size: 11px; }
-.pf-fp .if-sync { height: 24px; border-radius: 12px; }
-.pf-fp .if-sides { background: var(--surface-2); }
 
 /* L'accès à Profils et Deals (18 nov.) : un onglet nommé « Deals », comme les autres, au lieu d'une
    petite icône seule au bout de la barre. */
 .tabs .tab.disc-tab { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 4px 7px 6px; }
 .tab.disc-tab .ic { width: 13px; height: 13px; }
-.pf-fp .pf-row button:not([class*="t-"]), .pf-fp .if-sides button { text-transform: none; }
 
 /* La liste de suggestions vide restait affichée (display: grid passait outre [hidden]) : une case de 10 px
    par-dessus « Les deux / Possède / Cherche ». */
@@ -2642,13 +2611,13 @@ span.ta-slot { cursor: default; }
 .tc:hover, .pf-card:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 #ffffff0a, 0 8px 22px #0006; }
 
 /* pressions : tout ce qui se clique s'enfonce un peu, puis revient avec un léger rebond */
-.pf-ib, .pf-seg button, .pf-row button, .if-sides button, .pf-ftog, .dc-back, .nc-it, .if-chip, .pf-opt, .pm-btn {
+.pf-ib, .pf-seg button, .pf-row button, .if-sides button, .fp-tog, .dc-back, .nc-it, .if-chip, .pf-opt, .pm-btn {
   transition: transform var(--d-mod) var(--spring-pop), background var(--d-fast), color var(--d-fast), border-color var(--d-fast);
 }
-.pf-ib:active, .pf-seg button:active, .pf-row button:active, .if-sides button:active, .pf-ftog:active,
+.pf-ib:active, .pf-seg button:active, .pf-row button:active, .if-sides button:active, .fp-tog:active,
 
 /* focus clavier : le même anneau partout */
-.pf-ib:focus-visible, .pf-seg button:focus-visible, .pf-row button:focus-visible, .pf-ftog:focus-visible,
+.pf-ib:focus-visible, .pf-seg button:focus-visible, .pf-row button:focus-visible, .fp-tog:focus-visible,
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
 
@@ -2659,11 +2628,9 @@ span.ta-slot { cursor: default; }
 .pf-send:hover .ic, .tc-btn:hover [class*="send"] { transform: translate(2px, -2px); }
 .pf-ib:hover .ic, .pf-ib.pf-roli:hover img { transform: scale(1.12); }
 .pf-ib.pf-roli img { transition: transform var(--d-mod) var(--spring-pop); }
-.pf-ftog:hover .ic { transform: translateY(1px) scaleY(.9); }
 .tc-btn:hover .ic { transform: scale(1.12); }
 .nc-it img { transition: transform var(--d-mod) var(--spring-pop); }
 .nc-it:hover img { transform: translateY(-1px) scale(1.08); }
-.pf-af input:checked { animation: rn-pop .3s var(--spring-pop); }
 @keyframes rn-pop { 50% { transform: scale(1.2); } }
 
 /* entrée en cascade à chaque changement d'onglet (popup.js ajoute .tab-in un instant) */
@@ -2677,7 +2644,7 @@ span.ta-slot { cursor: default; }
 
 @media (prefers-reduced-motion: reduce) {
   .ic, .tc, .pf-card, .nc-it img { transition: none !important; transform: none !important; }
-  #list.tab-in .pf-list > *, #list.tab-in > .empty, #list.tab-in > .pm-lock, .pf-af input:checked { animation: none !important; }
+  #list.tab-in .pf-list > *, #list.tab-in > .empty, #list.tab-in > .pm-lock { animation: none !important; }
 }
 
 /* 24 nov. : fiches Profils, tous les items visibles (retour à la ligne) et vignettes plus grandes ; badge Verified Rolimon's */
@@ -2809,7 +2776,7 @@ span.ta-slot { cursor: default; }
 .mi-tot b { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .mi-tot b.win { color: var(--win); }
 .mi-all { flex: none; height: 28px; padding: 0 10px; border-radius: var(--r-md); border: 1px solid var(--line-soft); background: none; color: var(--dim); font: inherit; font-size: 11px; cursor: pointer; }
-.mi-all[aria-checked="true"] { border-color: var(--accent); color: var(--text); background: var(--surface-3); }
+.mi-all[aria-checked="true"] { border-color: color-mix(in srgb, var(--accent) 50%, transparent); color: #8dbbff; background: color-mix(in srgb, var(--accent) 16%, transparent); }   /* la même teinte qu'une puce cochée des filtres */
 .mi-ratio.solo { color: var(--dim); font-size: 10.5px; }
 .mi-sep { margin: 6px 2px 0; color: var(--faint); font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; }
 
@@ -2926,3 +2893,93 @@ span.ta-slot { cursor: default; }
 .top { gap: 6px; }
 .actions { flex: none; margin-left: auto; }
 .me-menu .mm-sec:first-child { border-top: 0; padding-top: 4px; }
+
+/* ===== Les filtres de Profils et de Deals (refonte du 13 déc.) =====
+   Le bouton de la barre ouvre une feuille qui FLOTTE sous elle (la liste ne bouge plus, elle s'estompe) ;
+   la feuille se déplie depuis le bouton, ses sections arrivent l'une après l'autre. Dedans : puces pleines
+   sans contour, curseur qui glisse, interrupteurs. Sous la barre, les filtres actifs, retirables d'un clic. */
+.fp-tog { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 7px 0 10px; border-radius: var(--r-md);
+  border: 1px solid var(--line-soft); background: var(--surface); color: var(--dim); font: inherit; font-size: 11.5px; font-weight: 650; cursor: pointer;
+  transition: color var(--d-fast), background var(--d-fast), border-color var(--d-fast), transform var(--d-mod) var(--spring-pop); }
+.fp-tog:hover { color: var(--fg); border-color: var(--line); }
+.fp-tog:active { transform: scale(.95); }
+.fp-tog .ic { width: 13px; height: 13px; }
+.fp-tog .ic:last-child { width: 12px; height: 12px; opacity: .55; transition: transform .3s cubic-bezier(.32,.72,0,1); }
+.fp-tog[aria-expanded="true"] .ic:last-child { transform: rotate(180deg); }
+.fp-tog.on, .fp-tog[aria-expanded="true"] { color: var(--fg); border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 13%, var(--surface)); }
+.fp-tog i { font-style: normal; min-width: 16px; padding: 1px 4px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 9.5px; font-weight: 800; text-align: center; }
+
+/* L'ancre : une ligne sans hauteur sous la barre. La rangée des filtres actifs, dessous, ne déplace donc pas la feuille. */
+.fp-anchor { position: relative; z-index: 3; height: 0; margin-top: -6px; }
+.fp { position: absolute; top: 6px; left: 0; right: 0; display: grid; gap: 11px; padding: 11px 12px 12px; max-height: 340px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  border-radius: 14px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 18px 50px #000a, 0 2px 8px #0006;
+  transform-origin: calc(100% - 46px) 0; visibility: hidden; opacity: 0; transform: translateY(-8px) scale(.95);
+  transition: opacity .15s ease, transform .18s cubic-bezier(.4,0,1,1), visibility 0s .18s; }
+.fp.open { visibility: visible; opacity: 1; transform: none; transition: opacity .16s ease, transform .36s var(--spring-pop), visibility 0s; }
+.fp > * { opacity: 0; transform: translateY(-7px); transition: opacity .1s, transform .1s; }
+.fp.open > * { opacity: 1; transform: none; transition: opacity .24s ease calc(50ms + var(--i, 0) * 34ms), transform .42s cubic-bezier(.32,.72,0,1) calc(50ms + var(--i, 0) * 34ms); }
+.fp > :nth-child(2) { --i: 1; } .fp > :nth-child(3) { --i: 2; } .fp > :nth-child(4) { --i: 3; } .fp > :nth-child(5) { --i: 4; } .fp > :nth-child(6) { --i: 5; }
+/* La liste s'efface derrière la feuille ; un clic dessus ferme, sans rien déclencher sur une fiche. */
+.pf-head ~ * { transition: opacity .22s ease; }
+.pf-head:has(.fp.open) ~ * { opacity: .38; pointer-events: none; }
+
+.fp-top { display: flex; align-items: baseline; gap: 8px; }
+.fp-top b { font-size: 13px; font-weight: 750; }
+.fp-n { color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
+.fp-reset, .fp-clear { flex: none; padding: 2px 4px; border: 0; border-radius: 6px; background: none; color: var(--dim); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; transition: color var(--d-fast), opacity .2s; }
+.fp-reset { margin-left: auto; color: var(--accent); }
+.fp-reset:hover, .fp-clear:hover { color: var(--fg); }
+.fp-reset:disabled { opacity: 0; pointer-events: none; }
+
+.fp .pf-row { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; gap: 5px; }
+.fp .pf-lbl { flex: 0 0 100%; margin: 0 0 1px; color: var(--faint); font-size: 9.5px; font-weight: 750; text-transform: uppercase; letter-spacing: .45px; }
+.fp .pf-row button { padding: 5px 8px; border: 0; border-radius: 9px; background: var(--surface-2); color: var(--dim); font-size: 11px; font-weight: 600; text-transform: none;
+  transition: background .18s, color .18s, box-shadow .18s, transform var(--d-mod) var(--spring-pop); }
+.fp .pf-row button[class*="t-"] { text-transform: capitalize; }
+.fp .pf-row button:hover { background: var(--surface-3); }
+.fp .pf-row button:active { transform: scale(.92); }
+.fp .pf-row button[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); color: #8dbbff; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent); }
+/* Un palier coché garde sa couleur : c'est elle qui teinte la puce. */
+.fp .pf-row button.g-S[aria-checked="true"] { color: #f5d34f; }
+.fp .pf-row button.g-A[aria-checked="true"] { color: var(--win); }
+.fp .pf-row button:is([class*="t-"], .g-S, .g-A)[aria-checked="true"] { background: color-mix(in srgb, currentColor 15%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 48%, transparent); }
+
+.fp .if-row { row-gap: 7px; }
+.fp .if-add { flex: 1 1 100%; }
+.fp .if-add input { height: 30px; padding: 0 11px; border: 1px solid transparent; border-radius: 10px; background: var(--surface-2); font-size: 11.5px; transition: border-color var(--d-fast), background var(--d-fast); }
+.fp .if-add input:focus { border-color: var(--accent); background: var(--surface); }
+.fp .if-sync { height: 26px; border-radius: 9px; }
+/* Le côté : trois cases égales, un curseur glisse sous celle qui est choisie. */
+.fp .if-sides { position: relative; flex: 1; gap: 0; padding: 2px; border: 0; border-radius: 10px; background: var(--surface-2); }
+.fp .if-sides::before { content: ''; position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / 3); border-radius: 8px;
+  background: var(--surface-3); box-shadow: 0 1px 3px #0006, inset 0 1px 0 #ffffff10; transition: transform .34s cubic-bezier(.32,.72,0,1); }
+.fp .if-sides:has(:nth-child(2)[aria-checked="true"])::before { transform: translateX(100%); }
+.fp .if-sides:has(:nth-child(3)[aria-checked="true"])::before { transform: translateX(200%); }
+.fp .if-sides button, .fp .if-sides button:hover, .fp .if-sides button[aria-checked="true"] { position: relative; flex: 1; padding: 4px 8px; border-radius: 8px; background: none; box-shadow: none; }
+.fp .if-sides button[aria-checked="true"] { color: var(--fg); }
+
+.fp-sws { display: grid; gap: 9px; padding-top: 11px; border-top: 1px solid var(--line-soft); }
+.fp-sw { display: flex; align-items: center; gap: 12px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fp-sw span { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.fp-sw b { font-size: 12px; font-weight: 650; }
+.fp-sw small { color: var(--faint); font-size: 10.5px; }
+.fp-sw i { flex: none; position: relative; width: 34px; height: 20px; border-radius: 10px; background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--line-soft); transition: background .22s, box-shadow .22s; }
+.fp-sw i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--dim); transition: transform .32s var(--spring-pop), background .22s; }
+.fp-sw:hover i::after { background: var(--fg); }
+.fp-sw[aria-checked="true"] i { background: var(--accent); box-shadow: none; }
+.fp-sw[aria-checked="true"] i::after { transform: translateX(14px); background: #fff; }
+.fp-sw:focus-visible { outline: none; }
+.fp-sw:focus-visible i { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Les filtres actifs, sous la barre : les objets d'abord (avec leur vignette), puis les autres. */
+.fp-on { display: flex; align-items: center; gap: 5px; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 1px 12px; }
+.fp-on::-webkit-scrollbar { display: none; }
+.fp-on .if-chips { display: contents; }
+.fp-on { transition: opacity .2s ease; }
+.pf-head:has(.fp.open) .fp-on { opacity: 0; }   /* la feuille dit déjà tout : la rangée ne dépasse pas derrière elle */
+.fp-chip { padding: 0 7px 0 10px; transition: background var(--d-fast), transform var(--d-mod) var(--spring-pop); }
+.if-chip:active { transform: scale(.94); }
+.fp-chip[class*="t-"] { text-transform: capitalize; border-color: color-mix(in srgb, currentColor 45%, transparent); background: color-mix(in srgb, currentColor 13%, transparent); }
+@media (prefers-reduced-motion: reduce) {
+  .fp, .fp > *, .fp.open, .fp.open > *, .fp-tog .ic, .fp .if-sides::before, .fp-sw i::after, .pf-head ~ * { transition: none !important; }
+}

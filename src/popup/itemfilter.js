@@ -92,6 +92,9 @@ const syncHtml = () => {
   return '<span data-if-sync hidden></span>';
 };
 
+/** Retire tous les objets du filtre (« Réinitialiser ») ; le côté choisi reste. */
+export const clearItemFilter = (view) => { if (itemFilter(view).items.length) save(view, { ...itemFilter(view), items: [] }); };
+
 /** Le nombre de filtres « objet » actifs (pour la pastille du bouton Filtres). */
 export const itemFilterCount = (view) => (itemFilter(view).items.length ? 1 : 0);
 
@@ -122,8 +125,7 @@ export function itemChipsHtml(view) {
   const side = SIDES[view]?.find(([k]) => k === f.side);
   return `<div class="if-chips" data-if-view="${view}">${f.items.map((i, k) =>
     `<button class="if-chip" data-if-del="${k}" title="${escapeHtml(t('Retirer {name}', { name: i.name }))}">${thumb(i)}<span>${escapeHtml(i.acronym || i.name)}</span><b aria-hidden="true">×</b></button>`).join('')}
-    ${side && f.side !== 'any' ? `<span class="if-side-tag">${escapeHtml(t(side[1]))}</span>` : ''}
-    <button class="if-clear" data-if-clear>${t('Effacer')}</button></div>`;
+    ${side && f.side !== 'any' ? `<span class="if-side-tag">${escapeHtml(t(side[1]))}</span>` : ''}</div>`;
 }
 
 /** Le champ d'ajout et le côté : dans le panneau Filtres. */
@@ -206,7 +208,6 @@ export function bindItemFilter(root, view, isActive, repaint) {
     if (pick) { add(found[Number(pick.dataset.ifPick)]); return; }
     const del = e.target.closest(`.if-chips[data-if-view="${view}"] [data-if-del]`);
     if (del) { const f = itemFilter(view); f.items.splice(Number(del.dataset.ifDel), 1); save(view, f); repaint(); return; }
-    if (e.target.closest(`.if-chips[data-if-view="${view}"] [data-if-clear]`)) { save(view, { ...itemFilter(view), items: [] }); repaint(); return; }
     const side = e.target.closest(`.if-row[data-if-view="${view}"] [data-if-side]`);
     if (side) { save(view, { ...itemFilter(view), side: side.dataset.ifSide }); repaint(); return; }
     if (!e.target.closest('.if-add')) close();

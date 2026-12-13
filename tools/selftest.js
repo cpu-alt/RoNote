@@ -899,6 +899,24 @@ try {
     await import('../src/popup/tradeads.js');
     await import('../src/popup/nwcard.js');
     await import('../src/popup/itemfilter.js');
+    {
+      // Le panneau des filtres survit au redessin : même élément, état recopié sur place ; forme changée = remplacé, mais resté ouvert.
+      const fp = await import('../src/popup/filterpanel.js');
+      const view = (on, extra = '') => `<div class="pf-head"><div class="pf-bar">${fp.filterToggle(on ? 1 : 0)}</div>` +
+        fp.filterPanel('t', '3', on ? 1 : 0, 'data-x-reset', `<button aria-checked="${on}">a</button>${extra}`) + '</div><div class="pf-list"></div>';
+      const box = document.createElement('div');
+      document.body.append(box);
+      box.innerHTML = view(false);
+      box.querySelector('.fp-tog').click();
+      const first = box.querySelector('.fp'), chip = first.querySelector('[aria-checked]');
+      fp.swap(box, view(true));
+      const kept = box.querySelector('.fp') === first && chip.isConnected;
+      fp.swap(box, view(true, '<i></i>'));
+      check('filtres : la feuille ouverte survit au redessin', [first.classList.contains('open'), kept, chip.getAttribute('aria-checked'), first.querySelector('.fp-reset').disabled,
+        box.querySelector('.fp') !== first, box.querySelector('.fp').classList.contains('open'), box.querySelector('.fp-tog').getAttribute('aria-expanded')],
+        [true, true, 'true', false, true, true, 'true']);
+      box.remove();
+    }
     await import('../src/popup/lock.js');
     await import('../src/options/premium.js');
     await import('../src/popup/overlay.js');

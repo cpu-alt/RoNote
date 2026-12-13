@@ -25,7 +25,8 @@ import { nwTilesHtml } from './nwcard.js';
 import { lockHtml } from './lock.js';
 import { ic } from '../common/icons.js';
 import { B } from '../common/shim.js';
-import { itemFilterHtml, itemChipsHtml, itemFilterCount, itemMatcher, bindItemFilter } from './itemfilter.js';
+import { itemFilterHtml, itemChipsHtml, itemFilterCount, itemMatcher, bindItemFilter, clearItemFilter } from './itemfilter.js';
+import { filterToggle, filterPanel, switchRow, activeChip, activeRow, swap } from './filterpanel.js';
 
 const KEY = 'ronote.deals';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
@@ -64,8 +65,7 @@ function pick() {
     grades: (Array.isArray(p.grades) ? p.grades : []).filter(g => GRADES.includes(g)),
     sizes: (Array.isArray(p.sizes) ? p.sizes : []).filter(k => SIZES.some(([s]) => s === k)),
     sort: SORTS.some(([k]) => k === p.sort) ? p.sort : 'best',
-    since: SINCE.some(([k]) => k === p.since) ? p.since : 0,
-    open: p.open === true                       // les filtres dépliés (repliés d'office)
+    since: SINCE.some(([k]) => k === p.since) ? p.since : 0
   };
 }
 
@@ -112,12 +112,10 @@ const list = (data, kind) => (kind === 'robux' ? data?.robux : data?.deals) || [
 const valueOf = (x, kind) => (kind === 'robux' ? x.value : x.get_value) || 0;
 const sizeOf = (x, kind) => (SIZES.find(([, , lo, hi]) => valueOf(x, kind) >= lo && valueOf(x, kind) < hi) || SIZES[0])[0];
 
-// Le bouton qui déplie les filtres de Profils et de Deals, avec le nombre de filtres actifs (18 nov. : 3 à 5
-// lignes de puces passaient avant la première fiche ; repliées d'office, la liste commence tout de suite).
-export const filterToggle = (attr, open, active) => `<button class="pf-ftog${active ? ' on' : ''}" ${attr} aria-expanded="${open}">${ic('filter')}<span>${t('Filtres')}</span>${active ? `<i>${active}</i>` : ''}</button>`;
-
 function toolbarHtml(p, count, counts) {
   const n = (k) => (counts ? `<i class="dl-kn">${counts[k]}</i>` : '');
+  const grades = p.kind === 'deals' ? p.grades : [];
+  const active = grades.length + p.sizes.length + (p.since ? 1 : 0) + itemFilterCount(p.kind);
   const live = count === null ? '' : countHtml(count, p.kind === 'robux' ? t('{n} annonces', { n: count }) : t('{n} deals', { n: count }),
     t('En direct : les nouvelles annonces arrivent toutes seules'));
   return `<div class="pf-head">${toolHead('deals', live)}
@@ -127,17 +125,20 @@ function toolbarHtml(p, count, counts) {
         chip('data-dl-sort', k, t(l), k === p.sort, '', 'radio')).join('')}</div></div>
     <div class="pf-bar dl-search"><input type="search" data-dl-search placeholder="${escapeHtml(t('Chercher un item (nom, initiales ou id)'))}"
       value="${escapeHtml(query)}" aria-label="${escapeHtml(t('Chercher un item'))}" autocomplete="off" spellcheck="false">
-      ${filterToggle('data-dl-ftog', p.open, (p.kind === 'deals' ? p.grades.length : 0) + p.sizes.length + (p.since ? 1 : 0) + itemFilterCount(p.kind))}</div>
-    ${itemChipsHtml(p.kind)}
-    ${p.open ? '<div class="pf-fp">' + autoFillRow() + itemFilterHtml(p.kind) : ''}
-    ${!p.open ? '' : p.kind === 'deals' ? `<div class="pf-row" role="group" aria-label="${escapeHtml(t('Paliers'))}">
+      ${filterToggle(active)}</div>
+    ${filterPanel(p.kind, count === null ? '' : t(p.kind === 'robux' ? (count === 1 ? '{n} annonce' : '{n} annonces') : count === 1 ? '{n} deal' : '{n} deals', { n: count }), active, 'data-dl-reset', `${itemFilterHtml(p.kind)}
+    ${p.kind === 'deals' ? `<div class="pf-row" role="group" aria-label="${escapeHtml(t('Paliers'))}">
       <span class="pf-lbl">${t('Palier')}</span>${chip('data-dl-grade', '', t('Tous'), !p.grades.length)}${GRADES.map(g =>
         chip('data-dl-grade', g, g, p.grades.includes(g), 'dl-g g-' + g)).join('')}</div>` : ''}
-    ${p.open ? `<div class="pf-row" role="radiogroup" aria-label="${escapeHtml(t('Depuis'))}">
+    <div class="pf-row" role="radiogroup" aria-label="${escapeHtml(t('Depuis'))}">
       <span class="pf-lbl">${t('Depuis')}</span>${SINCE.map(([k, l]) => chip('data-dl-since', k, t(l), k === p.since, '', 'radio')).join('')}</div>
     <div class="pf-row" role="group" aria-label="${escapeHtml(t('Taille'))}">
       <span class="pf-lbl">${t('Taille')}</span>${chip('data-dl-size', '', t('Toutes'), !p.sizes.length)}${SIZES.map(([k, l]) =>
-        chip('data-dl-size', k, l, p.sizes.includes(k))).join('')}</div></div>` : ''}
+        chip('data-dl-size', k, l, p.sizes.includes(k))).join('')}</div>
+    <div class="fp-sws">${autoFillRow()}</div>`)}
+    ${activeRow(itemChipsHtml(p.kind) + grades.map(g => activeChip('data-dl-grade', g, g)).join('')
+      + (p.since ? activeChip('data-dl-since', 0, t(SINCE.find(([k]) => k === p.since)[1])) : '')
+      + p.sizes.map(k => activeChip('data-dl-size', k, SIZES.find(([s]) => s === k)[1])).join(''), 'data-dl-reset')}
   </div>`;
 }
 
@@ -168,8 +169,7 @@ export const toggleAutoFill = () => {
   s.tradeAutoFill = !s.tradeAutoFill;           // la case suit tout de suite ; le service worker l'enregistre
   send({ type: 'ronote:settings', patch: { tradeAutoFill: s.tradeAutoFill } }).catch(() => {});
 };
-export const autoFillRow = () => `<label class="pf-af" data-autofill><input type="checkbox"${autoFill() ? ' checked' : ''}><span>
-  <b>${t('Remplissage auto')}</b><small>${t("L'envoi remplit le trade avec les items de l'annonce")}</small></span></label>`;
+export const autoFillRow = () => switchRow('data-autofill', autoFill(), t('Remplissage auto'), t("L'envoi remplit le trade avec les items de l'annonce"));
 
 // Les actions : Rolimon's (son logo), Roblox, et l'envoi, en tête de carte.
 export const acts = (uid, prepKey = '') => {
@@ -272,19 +272,19 @@ function paint(root) {
 function draw(root) {
   const p = pick();
   if (!last) {
-    root.innerHTML = toolbarHtml(p, null, null) + `<div class="pf-list">${'<div class="pf-skel"></div>'.repeat(3)}</div>`;
+    swap(root, toolbarHtml(p, null, null) + `<div class="pf-list">${'<div class="pf-skel"></div>'.repeat(3)}</div>`);
     return;
   }
-  if (!last.data) { root.innerHTML = toolbarHtml(p, null, null) + stateHtml(last); return; }
+  if (!last.data) { swap(root, toolbarHtml(p, null, null) + stateHtml(last)); return; }
   const shown = filtered(p, last.data);
   const counts = { deals: list(last.data, 'deals').length, robux: list(last.data, 'robux').length };
   seen = new Set([...list(last.data, 'deals').map(x => idOf(x, 'deals')), ...list(last.data, 'robux').map(x => idOf(x, 'robux'))]);
   const card = p.kind === 'robux' ? robuxHtml : dealHtml;
-  root.innerHTML = toolbarHtml(p, shown.length, counts) + (shown.length
+  swap(root, toolbarHtml(p, shown.length, counts) + (shown.length
     ? `<div class="pf-list">${shown.map(x => card(x, false)).join('')}</div>`
     : empty(p.kind === 'robux' ? 'Aucune vente contre des Robux' : 'Aucun deal', p.grades.length || p.sizes.length || query.trim() || itemFilterCount(p.kind)
       ? 'Rien ne correspond à ces filtres pour le moment.'
-      : p.kind === 'robux' ? 'Personne ne vend contre des Robux ces 10 dernières minutes.' : 'Aucune annonce assez bonne ces 15 dernières minutes.'));
+      : p.kind === 'robux' ? 'Personne ne vend contre des Robux ces 10 dernières minutes.' : 'Aucune annonce assez bonne ces 15 dernières minutes.')));
 }
 
 const visible = (root) => root.isConnected && root.dataset.tab === 'deals' && document.visibilityState === 'visible';
@@ -322,7 +322,13 @@ export function renderDeals(listEl, openOptions) {
       if (listEl.dataset.tab !== 'deals') return;
       if (e.target.closest('[data-dl-options]')) { openOptions(); return; }
       if (e.target.closest('[data-autofill]')) { e.preventDefault(); toggleAutoFill(); paint(listEl); return; }
-      if (e.target.closest('[data-dl-ftog]')) { const q = pick(); q.open = !q.open; write(q); paint(listEl); return; }
+      if (e.target.closest('[data-dl-reset]')) {   // tout retirer ; « Depuis » change la liste demandée
+        const q = pick(), since = q.since;
+        write({ ...q, grades: [], sizes: [], since: 0 }); clearItemFilter(q.kind);
+        if (since) { last = null; paint(listEl); load(listEl); } else paint(listEl);
+        listEl.scrollTop = 0;
+        return;
+      }
       const prep = e.target.closest('[data-prep]');
       if (prep && last?.data) {                    // le lien s'ouvre ensuite par l'écouteur commun (data-open)
         const k = prep.dataset.prep, id = Number(k.slice(1));

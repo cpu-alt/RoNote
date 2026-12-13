@@ -2404,6 +2404,32 @@ pas d'onglet. `tools()` (popup.js) ne liste plus que Trade ads, Journal et Pile 
 « Marché » ; l'en-tête garde Vérifier, Envoyer un trade et le code 2FA. La barre latérale est une ligne du menu
 (`toggleSide`, appelé sans `await` avant lui : `sidePanel.open` exige le geste de l'utilisateur).
 
+## Popup : le panneau des filtres (13 déc.)
+
+MYd : « refonte complète du déploiement des filtres, tellement plus smooth et plus clean ». Avant, « Filtres »
+redessinait toute la vue avec un bloc de 350 à 400 px dans l'en-tête collant : la liste sautait, et dans les 600 px
+du popup l'en-tête dépassait l'écran. Maintenant (`src/popup/filterpanel.js`, partagé par Profils et Deals) :
+
+- **Une feuille flottante.** `.fp` est en `position: absolute` dans une ancre sans hauteur (`.fp-anchor`) placée
+  sous la barre, avant la rangée des filtres actifs : ni la feuille ni cette rangée ne déplacent l'autre. La
+  liste s'estompe (`.pf-head:has(.fp.open) ~ *`) et ne reçoit plus les clics : un clic dehors ferme, sans rien
+  déclencher sur une fiche. `max-height` est calculée à l'ouverture (ce qui reste de la liste) ; au-delà, la
+  feuille défile. Dans le popup de 494 px, Profils et Deals tiennent sans défiler (les dix paliers sur deux lignes).
+- **Elle survit aux redessins.** Les vues redessinent tout (`innerHTML`) à chaque filtre et chaque minute. `swap()`
+  remplace cet `innerHTML` : la feuille ouverte est remise en place (le même élément), son état d'avant est calculé
+  une fois (`offsetHeight`), puis `sync()` recopie attributs et textes du nouveau HTML sur l'ancien. Les
+  transitions jouent donc (puce qui se colore, curseur du côté, interrupteur), le défilement, le focus et ce
+  qu'on tape dans « Ajouter un item » restent. Forme différente (Deals ↔ Robux, suggestions ouvertes) : la
+  feuille est remplacée, mais reste ouverte. L'ouverture n'est plus enregistrée (`open` sorti des préférences).
+- **Ouverture en CSS seul** : la classe `.open` fait les transitions (feuille puis sections décalées par `--i`) ;
+  pas de `@keyframes`, sinon l'entrée rejouerait à chaque remplacement. Un seul écouteur de clic et un d'Échap
+  pour toutes les vues, dans le module.
+- **Les filtres actifs** (`activeRow`, `activeChip`) portent le même attribut que la puce de la feuille
+  (`data-pf-tier`, `data-dl-size`…) : le clic qui coche est celui qui retire, sans code en plus dans les vues.
+  « Réinitialiser » / « Effacer » : `data-pf-reset`, `data-dl-reset` (les objets aussi, donc le filtre Discord
+  de Profils).
+- Le curseur du côté (`.if-sides::before`) suppose trois cases égales ; Robux n'a pas de côté.
+
 ## Popup : le rail (13 déc.)
 
 MYd a choisi sur maquettes (artefact « RoNote : dispositions du popup », planche L1) : la navigation debout à gauche,

@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Filtres de Profils et de Deals refaits : une feuille flottante qui s'ouvre en douceur, des interrupteurs, et une puce par filtre actif (un clic le retire).",
+        "Profiles and Deals filters redone: a floating sheet that opens smoothly, switches, and one chip per active filter (one click removes it)."),
       item("Popup : le menu « Plus » disparaît : la pause et la barre latérale sont des boutons de l'en-tête, le mode anonyme et « Mes trades » sont dans la feuille du compte.",
         "Popup: the “More” menu is gone: pause and the side panel are header buttons, anonymous mode and “My trades” are in the account sheet."),
       item("Popup : l'état de la surveillance et l'heure des values descendent dans le pied, devenu barre d'état.",
