@@ -470,6 +470,10 @@ button.icon.spin span { animation: spin .8s linear infinite; }
 .tc-tile.hold  { border-color: var(--warn); border-style: dashed; }
 .tc-tw .ctr-hold { top: auto; bottom: -4px; right: -4px; width: 14px; height: 14px; pointer-events: none; }
 .z-marks + .ctr-hold { top: 22px; }
+/* Parti de l'inventaire (13 déc.) : les pointillés rouges de l'éditeur de trade, sur la vignette et dans le zoom. */
+.ctr-hold.gone { color: var(--loss); }
+.tc-tile.gone, .z-tile.gone { outline: 1.5px dashed var(--loss); outline-offset: -1.5px; }
+.z-tile.gone img { filter: grayscale(1); }
 
 /* Objet « projected » : un petit triangle ambré. Dans le coin de la vignette
    d'une carte, devant le nom dans les listes. */

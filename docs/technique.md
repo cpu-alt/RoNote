@@ -1414,6 +1414,22 @@ et si Roblox refuse déjà une écriture sans `x-bound-auth-token`.
   dans son groupe du manifeste (c'est déjà la condition de `RoNoteDom`).
 - `play-button` et `nav-players` restent sur tout le site (jeux et barre partout), mais groupent déjà leur travail.
 
+## Objets partis de l'inventaire : la carte et le zoom du popup (13 déc.)
+
+L'éditeur de contre-offre (`counter-match.js`, `adopt`) et la page de trade Roblox (`ronote:trade-gone`,
+`goneItems`) savaient dire qu'un objet n'est plus chez son propriétaire ; la carte du popup, non. Elle réutilise
+`ronote:trade-gone` (`askGone` dans popup.js) :
+
+- une demande par trade **ouvert** (Reçus, Envoyés) et par ouverture du popup (`goneSeen`), l'une après l'autre
+  (`goneChain`), et seulement quand la carte est évaluée, donc à l'écran ou presque (l'évaluation suit déjà le
+  défilement). Le worker garde les inventaires 1 à 3 min (`collectiblesOf`) : le mien est presque toujours déjà là,
+  il reste une lecture par partenaire ;
+- la réponse pose `gone` sur les objets de l'analyse (`markGone`, par position), et tout ce qui les dessine suit :
+  `itemClasses`, `tilesHtml` (carte), `zoomTile` (zoom), `itemTitle` (infobulle) ;
+- le message porte `popup: true` : le réglage `pageDelta` ne coupe que la page Roblox ;
+- inventaire privé ou incomplet : rien n'est marqué. Le bouton Accepter n'est pas grisé : un inventaire vieux de
+  3 min peut se tromper, et Roblox refuse de toute façon un trade mort.
+
 ## Les compteurs de l'accueil (1er déc., revus le 13 déc.)
 
 **13 déc. : trois compteurs sur 24 h glissantes, qui choisissent le bloc dessous.** Reçus, Envoyés, Terminés

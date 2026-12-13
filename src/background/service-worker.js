@@ -1752,7 +1752,7 @@ async function handleMessage(msg, sender = null) {
     // inventaires de la contre-offre, gardés 1 à 3 min : revoir le trade ne relit rien. Privé ou incomplet : rien.
     case 'ronote:trade-gone': {
       const [settings, state] = await Promise.all([getSettings(), getState()]);
-      if (settings.pageDelta === false) return { gone: [] };
+      if (settings.pageDelta === false && !msg.popup) return { gone: [] };   // le réglage ne coupe que la page Roblox, pas les cartes du popup
       const sides = (Array.isArray(msg.sides) ? msg.sides : []).slice(0, 2);
       // Un trade lu en v1 ne porte pas l'exemplaire v2 : on le demande une fois, pour comparer la copie exacte.
       const exact = sides.some(s => (s?.items || []).some(i => !api.isInstanceId(i?.uaid))) ? await tradeInstances(msg.tradeId) : null;

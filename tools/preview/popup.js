@@ -280,6 +280,9 @@ const mockRuntime = {
           status: c === OLDER_COMPLETED[3] ? 'RejectedDueToError' : c.status }));
         return { cards: found, failed: [], links: {}, tracked: STATE.tracked };
       }
+      // Démo : dans le premier trade reçu, le deuxième objet demandé n'est plus dans l'inventaire du partenaire.
+      case 'ronote:trade-gone':
+        return { gone: msg.tradeId === CARDS.inbound[0].tradeId ? [[], [false, true]] : [[], []] };
       case 'ronote:list-more': {
         // Pages de 50, la première recouvrant le relevé, comme l'API Roblox.
         await new Promise(r => setTimeout(r, 400));

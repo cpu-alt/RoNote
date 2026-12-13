@@ -1425,6 +1425,7 @@ const EN = {
   '{n} autres items : personne ne les vend en ce moment.': '{n} other items: nobody is selling them right now.',
   'en hold': 'on hold',
   'plus dans son inventaire': 'no longer in their inventory',
+  "plus dans l'inventaire": 'no longer in the inventory',
   'en hold ({d})': 'on hold ({d})',
   "Badge Verified sur son profil Rolimon's": "Verified badge on their Rolimon's profile",
   "Pas de badge Verified sur son profil Rolimon's": "No Verified badge on their Rolimon's profile",

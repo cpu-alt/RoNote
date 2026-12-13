@@ -468,18 +468,54 @@ function itemTitle(i) {
   }
   if (i.projected) bits.push(t('PROJECTED : RAP gonflé artificiellement'));
   if (i.onHold) bits.push(t('en attente (hold Roblox)'));
+  if (i.gone) bits.push(t("plus dans l'inventaire"));
   return bits.join(' · ');
 }
 
 const itemClasses = (i) => [
   i.unknown ? 'unk' : '',
-  i.speculative ? 'spec' : '', i.projected ? 'proj' : '', i.moved ? 'moved' : '', i.onHold ? 'hold' : ''
+  i.speculative ? 'spec' : '', i.projected ? 'proj' : '', i.moved ? 'moved' : '', i.onHold ? 'hold' : '', i.gone ? 'gone' : ''
 ].filter(Boolean).join(' ');
 
 // Un objet en hold, d'un côté ou de l'autre : Roblox refuse l'acceptation, le bouton se grise.
 const heldIn = (a) => !!a && [...(a.give?.items || []), ...(a.get?.items || [])].some(i => i.onHold);
 // La même horloge que l'éditeur de trade (counter.js).
 const holdMark = () => `<i class="ctr-hold" title="${escapeHtml(t('En hold : pas échangeable pour le moment'))}">${ic('clock')}</i>`;
+
+// L'interdit rouge de l'éditeur de trade : l'objet n'est plus dans l'inventaire de son propriétaire.
+const goneMark = () => `<i class="ctr-hold gone" title="${escapeHtml(t("plus dans l'inventaire"))}">${ic('ban')}</i>`;
+
+/**
+ * 13 déc. : un objet parti de l'inventaire ne se voyait que dans l'éditeur de contre-offre. La carte et le zoom
+ * le marquent aussi. Le worker compare aux inventaires (`ronote:trade-gone`, gardés 1 à 3 min) : une demande par
+ * trade ouvert et par ouverture du popup, un trade à la fois, et seulement pour les cartes évaluées (celles
+ * qu'on voit). Inventaire privé ou incomplet : rien n'est marqué.
+ */
+const goneSeen = new Map();   // tradeId → [[bool…] ce que je donne, [bool…] ce que je reçois] ; null = demandé
+let goneChain = Promise.resolve();
+const goneSides = (c) => [[Number(data.state?.userId), c.analysis.give?.items || []], [Number(c.partner?.id), c.analysis.get?.items || []]];
+function markGone(c) {
+  const got = c?.analysis && goneSeen.get(c.tradeId);
+  if (got) goneSides(c).forEach(([, items], s) => items.forEach((i, n) => { i.gone = !!got[s]?.[n]; }));
+  return c;
+}
+function askGone(kind, c) {
+  const open = !c?.status || ['Open', 'Unknown', 'Pending'].includes(c.status);
+  if (!c?.analysis || !open || (kind !== 'inbound' && kind !== 'outbound') || goneSeen.has(c.tradeId)) return;
+  goneSeen.set(c.tradeId, null);
+  goneChain = goneChain.then(async () => {
+    const sides = goneSides(c).map(([owner, items]) => ({ owner,
+      items: items.map(i => ({ assetId: i.assetId || 0, bundleId: i.bundleId || 0, uaid: i.uaid ?? null, serial: i.serial || null })) }));
+    const res = await send({ type: 'ronote:trade-gone', popup: true, tradeId: c.tradeId, sides }).catch(() => null);
+    if (!Array.isArray(res?.gone)) return;
+    goneSeen.set(c.tradeId, res.gone);
+    if (!res.gone.some(s => (s || []).some(Boolean))) return;
+    markGone(cards[kind].get(c.tradeId));
+    if (zoomed) return;   // le zoom se relit à sa prochaine ouverture (zoomHtml repasse par markGone)
+    lastListSig = '';
+    renderList();
+  });
+}
 
 const itemIcon = (i) => (i.unknown ? 'help' : 'box');
 
@@ -551,8 +587,8 @@ function tilesHtml(side) {
       ? `<img class="tc-tile ${cls}" src="${escapeHtml(i.thumb)}" alt="" title="${title}" data-icon="${itemIcon(i)}"${ti ? ` data-ti="${ti}"` : ''} loading="lazy" decoding="async">`
       : `<div class="tc-tile ph ${cls}" title="${title}"${ti ? ` data-ti="${ti}"` : ''}>${ic(itemIcon(i))}</div>`;
     const marks = marksHtml(i);
-    return i.projected || marks || i.onHold
-      ? `<span class="tc-tw">${tile}${i.projected ? projBadge() : ''}${marks ? `<span class="tc-mk">${marks}</span>` : ''}${i.onHold ? holdMark() : ''}</span>`
+    return i.projected || marks || i.onHold || i.gone
+      ? `<span class="tc-tw">${tile}${i.projected ? projBadge() : ''}${marks ? `<span class="tc-mk">${marks}</span>` : ''}${i.gone ? goneMark() : i.onHold ? holdMark() : ''}</span>`
       : tile;
   }).join('');
   const rest = side.items.slice(cut);
@@ -907,11 +943,11 @@ function outcomeHtml(c) {
 /** 1er déc. : un objet du zoom en tuile, comme dans l'éditeur de trade (counter.js) ; le clic ouvre sa fiche (data-ti). */
 function zoomTile(i) {
   const ti = tiKey(i);
-  const val = i.unknown || i.noValue ? `<b class="novalue">N/A</b>` : `<b>${fmtNum(i.value)}</b>`;
-  return `<a class="z-tile" href="${escapeHtml(itemUrl(i))}" target="_blank" rel="noreferrer" title="${escapeHtml([itemTitle(i), itemTags(i), i.ru ? `RoUtility ${fmtNum(i.ru)}` : ''].filter(Boolean).join(' · '))}"${ti ? ` data-ti="${ti}"` : ''}>
+  const val = i.gone ? `<b class="loss">${t('Parti')}</b>` : i.unknown || i.noValue ? `<b class="novalue">N/A</b>` : `<b>${fmtNum(i.value)}</b>`;
+  return `<a class="z-tile${i.gone ? ' gone' : ''}" href="${escapeHtml(itemUrl(i))}" target="_blank" rel="noreferrer" title="${escapeHtml([itemTitle(i), itemTags(i), i.ru ? `RoUtility ${fmtNum(i.ru)}` : ''].filter(Boolean).join(' · '))}"${ti ? ` data-ti="${ti}"` : ''}>
     ${i.thumb ? `<img src="${escapeHtml(i.thumb)}" alt="" loading="lazy">` : `<span class="ph">${ic(itemIcon(i))}</span>`}
     ${i.serial ? `<i class="ctr-serial">#${escapeHtml(String(i.serial))}</i>` : ''}
-    ${marksHtml(i) ? `<i class="z-marks">${marksHtml(i)}</i>` : ''}${i.onHold ? holdMark() : ''}
+    ${marksHtml(i) ? `<i class="z-marks">${marksHtml(i)}</i>` : ''}${i.gone ? goneMark() : i.onHold ? holdMark() : ''}
     <span class="z-tile-n">${i.projected ? projBadge() : ''}${escapeHtml(i.acronym || i.name || '?')}</span>
     ${val}<small>${i.unknown ? t('sans cote') : `RAP ${fmtNum(i.rap)}`}</small>
   </a>`;
@@ -935,7 +971,7 @@ function zoomSideHtml(title, side, a, incoming) {
 }
 
 function zoomHtml(c, kind) {
-  const a = c.analysis;
+  const a = markGone(c).analysis;
   const outbound = kind === 'outbound';
   const tone = cardTone(a);
   const expires = c.expiration ? timeUntil(c.expiration) : '';
@@ -3311,7 +3347,7 @@ async function pumpHydrate(kind) {
       if (!res) {
         for (const id of ids) failures[kind].set(id, t('réponse vide'));
       } else {
-        for (const c of res.cards || []) cards[kind].set(c.tradeId, c);
+        for (const c of res.cards || []) { cards[kind].set(c.tradeId, markGone(c)); askGone(kind, c); }
         for (const f of res.failed || []) failures[kind].set(f.tradeId, f.error);
         if (res.links) data.state.links = res.links;
         if (res.tracked) data.state.tracked = res.tracked;

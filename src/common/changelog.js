@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Un objet qui n'est plus dans l'inventaire de son propriétaire est marqué sur la carte du trade (pointillés rouges) et dans le zoom (« Parti »), plus seulement dans la contre-offre.",
+        "An item that is no longer in its owner's inventory is marked on the trade card (red dashes) and in the zoom (“Gone”), not only in the counter-offer."),
       item("Accueil : trois compteurs sur les dernières 24 h (Reçus, Envoyés, Terminés). Celui que tu touches choisit le bloc dessous : l'offre à traiter, la limite d'envois et tes trades suivis, ou les derniers trades conclus.",
         "Home: three counters over the last 24 h (Inbound, Outbound, Completed). The one you tap picks the block below: the offer to handle, the send limit and your tracked trades, or the latest completed trades."),
       item("Mass send se range dans Premium, sous les six outils : il quitte le rail et le menu.",
