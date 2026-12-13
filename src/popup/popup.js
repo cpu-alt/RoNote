@@ -1834,11 +1834,11 @@ function selectTab(name) {
 
 /**
  * Ce qui change l'accueil. Pas l'heure : les durées avancent seules (voir la
- * fin du fichier). Le jour, si : les tuiles comptent « aujourd'hui ».
+ * fin du fichier). Le jour, si : la date est écrite en tête.
  */
 function homeSignature() {
   return JSON.stringify(['home', new Date().toDateString(), data.history?.length || 0, data.history?.[0]?.at || 0,
-    data.state?.inboundCount, Object.keys(data.state?.tracked || {}), cards.inbound.size,
+    data.state?.inboundCount, Object.keys(data.state?.tracked || {}), cards.inbound.size, sentWindow(data.state).length,
     (data.state?.snapshot?.inbound || []).map(x => x.tradeId),
     data.state?.portfolioLast?.v, data.state?.portfolioLast?.at, data.settings?.trackPortfolio,
     data.settings?.favUsers, data.settings?.laterUsers,
@@ -1889,16 +1889,17 @@ function renderHome(entering) {
   const st = data.state || {};
   const hist = data.history || [];
   const now = new Date();
-  const since = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const today = hist.filter(h => h.at >= since);
+  // 13 déc. : tous les compteurs de l'accueil portent sur 24 h glissantes (avant : depuis minuit).
+  const last = hist.filter(h => h.at >= Date.now() - 864e5);
 
-  const received = today.filter(isReceived);
+  const received = last.filter(isReceived);
   const wins = received.filter(h => h.pct != null && toneOf(h.pct, 3) === 'win').length;
-  const done = today.filter(isDone);
+  const done = last.filter(isDone).sort((a, b) => b.at - a.at);
   const doneRated = done.filter(isRated);
   const net = netOf(doneRated);
-  const muted = today.filter(isMuted).length;
-  const revals = today.filter(h => h.kind === 'revalued');
+  const muted = last.filter(isMuted).length;
+  const revals = last.filter(h => h.kind === 'revalued');
+  const sent = sentWindow(st);
   const revalEffect = revals.reduce((s, h) => s + (h.delta || 0), 0);
 
   // Aucun relevé encore (installation toute fraîche, compte changé) : le calcul part tout de suite, une fois,
@@ -1963,16 +1964,25 @@ function renderHome(entering) {
       </button>`
     : '';
 
+  // Les trois compteurs : celui qu'on touche choisit le bloc affiché dessous (`homeSeg`).
+  const sendLeft = Math.max(0, SEND_LIMIT - sent.length);
+  const segs = [
+    ['inbound', t('Reçus'), received.length, wins ? plural(wins, '{n} gagnant', '{n} gagnants') : ''],
+    ['outbound', t('Envoyés'), sent.length, sendLeft ? plural(sendLeft, '{n} restant', '{n} restants') : t('Limite atteinte')],
+    ['completed', t('Terminés'), done.length, doneRated.length ? `<em class="${toneOf(net)}">${t('bilan {v}', { v: amountSigned(net) })}</em>` : '']
+  ];
+  const segsHtml = `<section class="h-segs" role="group" aria-label="${escapeHtml(t('Dernières 24 h'))}">
+    <div class="h-segs-l">${t('Dernières 24 h')}</div>
+    ${segs.map(([k, label, n, sub]) => `<button class="h-seg${homeSeg === k ? ' on' : ''}" data-hseg="${k}" aria-pressed="${homeSeg === k}">
+      <span>${label}</span><b>${n}</b><small>${sub}</small></button>`).join('')}
+  </section>`;
+
   const tiles = `<section class="w-facts h-tiles">
-    ${factHtml(t("Reçus aujourd'hui"), received.length, wins ? plural(wins, '{n} gagnant', '{n} gagnants') : '')}
-    ${factHtml(t("Conclus aujourd'hui"), done.length,
-      doneRated.length ? `<em class="${toneOf(net)}">${t('bilan {v}', { v: amountSigned(net) })}</em>` : '')}
     ${factHtml(t('Alertes filtrées'), muted)}
     ${factHtml(t('Réévaluations'), revals.length,
       revals.length ? `<em class="${toneOf(revalEffect)}">${t('effet {v}', { v: amountSigned(revalEffect) })}</em>` : '')}
   </section>`;
-  // Juste sous le portefeuille : visible sans faire défiler (sous les tuiles, on ne le voyait pas).
-  const quota = `<section class="w-facts h-tiles">${quotaHtml(sentWindow(st))}</section>`;
+  const quota = `<section class="w-facts h-tiles">${quotaHtml(sent)}</section>`;
 
   // Ce qui attend une action : un clic y mène.
   const inbound = (st.snapshot?.inbound || []).map(x => ({ x, c: cards.inbound.get(x.tradeId) })).filter(e => e.c);
@@ -2005,7 +2015,7 @@ function renderHome(entering) {
         ${go}
       </button>` : ''
   ];
-  const todo = todoRows.filter(Boolean).join('');
+  const todo = todoRows.slice(0, 2).filter(Boolean).join('');
   // 13 déc. : ce qui attend une réponse passe juste sous le portefeuille, la meilleure offre en vraie carte
   // (on l'accepte, la contre ou la refuse d'ici). Avant : une ligne « 3 trades en attente », en 5e position.
   const todoHtml = best
@@ -2013,7 +2023,7 @@ function renderHome(entering) {
         <div class="panel-h"><span>${t('À traiter')}</span>
           <button class="h-link" data-go="inbound">${plural(st.inboundCount || inbound.length, '{n} trade en attente', '{n} trades en attente')} ${ic('chevron')}</button></div>
         ${cardHtml(best)}
-        ${todoRows.slice(1).filter(Boolean).join('')}
+        ${todoRows[1]}
       </section>`
     : `<section class="panel h-panel">
     <div class="panel-h"><span>${t('À traiter')}</span></div>
@@ -2055,8 +2065,23 @@ function renderHome(entering) {
       </section>`
     : '';
 
+  // Le bloc du compteur choisi : Reçus = ce qui attend une réponse, Envoyés = la limite de Roblox et les
+  // trades suivis, Terminés = ceux des dernières 24 h.
+  const segPanel = (title, goTab, body) => `<section class="panel h-panel">
+      <div class="panel-h"><span>${title}</span>
+        <button class="h-link" data-go="${goTab}">${t('Voir la liste')} ${ic('chevron')}</button></div>
+      ${body}
+    </section>`;
+  const segHtml = homeSeg === 'outbound'
+    ? quota + (todoRows[2] ? `<section class="panel h-panel">${todoRows[2]}</section>` : '')
+    : homeSeg === 'completed'
+      ? segPanel(t('Terminés'), 'completed', done.length
+        ? `<div class="h-events">${done.slice(0, 4).map(journalRow).join('')}</div>`
+        : `<div class="h-none">${t('Aucun trade terminé sur 24 h.')}</div>`)
+      : todoHtml;
+
   const typed = document.getElementById('h-uq')?.value || '';   // un redessin ne vide pas la saisie
-  listEl.innerHTML = hero + join + todoHtml + toolsHtml() + quota + recentHtml + usersHtml + tiles + news;
+  listEl.innerHTML = hero + join + segsHtml + segHtml + recentHtml + toolsHtml() + usersHtml + tiles + news;
   if (!entering && !REDUCED_MOTION && best && homeBest !== undefined && best.tradeId !== homeBest) listEl.querySelector('.h-best .tc')?.classList.add('tc-new');
   homeBest = best?.tradeId ?? null;
   if (typed) document.getElementById('h-uq').value = typed;
@@ -3041,6 +3066,7 @@ function slideRows(view, entering, draw) {
   }
 }
 
+let homeSeg = 'inbound';   // le compteur choisi sur l'accueil (Reçus à chaque ouverture) : il décide du bloc dessous
 let homeBest;   // la meilleure offre montrée sur l'accueil : une autre qui la remplace entre comme un trade qui arrive
 let tabInTimer = 0;
 function renderList() {
@@ -3437,6 +3463,7 @@ const LIST_ACTIONS = [
   ['button[data-more]', (el) => loadMore(el.dataset.more)],
   ['[data-settings]', (el) => B.tabs.create({ url: B.runtime.getURL(`options/options.html#${el.dataset.settings}`) })],
   ['[data-go]', (el) => selectTab(el.dataset.go)],
+  ['[data-hseg]', (el) => { homeSeg = el.dataset.hseg; lastListSig = ''; renderList(); }],
   ['.h-tools [data-mm]', (el) => menuAct(el.dataset.mm)],
   ['[data-zoomid]', (el) => openZoom(Number(el.dataset.zoomid))],
   ['[data-join]', (el) => joinNeuronal(el.dataset.join === 'yes')],

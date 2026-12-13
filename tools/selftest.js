@@ -1088,7 +1088,7 @@ try {
     const now = new Date(2026, 11, 1, 18, 0);
     const today = Array.from({ length: 150 }, (_, i) => ({ at: now.getTime() - i * 60e3 }));
     const old = Array.from({ length: 200 }, (_, i) => ({ at: new Date(2026, 10, 30, 12).getTime() - i * 60e3 }));
-    check("journal : les 150 événements d'aujourd'hui gardés malgré 100", keepWithToday([...today, ...old], 100, now).length, 150);
+    check("journal : les 150 événements des dernières 24 h gardés malgré 100", keepWithToday([...today, ...old], 100, now).length, 150);
     check('journal : sinon la limite', keepWithToday(old, 100, now).length, 100);
     const { placeIdOf } = await import('../src/popup/quickjoin.js');
     check('jeu : lien', placeIdOf('https://www.roblox.com/games/920587237/Adopt-Me'), 920587237);

@@ -1366,8 +1366,28 @@ button.h-warn b { text-decoration: underline; }
 .h-user-x:hover { color: #fff; }
 .h-user-x .ic { width: 11px; height: 11px; }
 .z-foot .p-list.on { color: var(--warn); border-color: #5a4520; background: #2a2010; }
-.h-hero .w-plot { height: 86px; margin: 6px -13px -4px; }
-.h-hero .w-ext { display: none; }   /* une semaine en 86 px : le plus haut et le plus bas n'y apprennent rien */
+.h-hero .w-plot { height: 56px; margin: 6px -13px -4px; }   /* 13 déc. : 86 → 56, l'offre à traiter tient sans défiler */
+.h-hero .w-ext { display: none; }   /* une semaine en 56 px : le plus haut et le plus bas n'y apprennent rien */
+
+/* Les trois compteurs de l'accueil (13 déc.) : celui qui est choisi décide du bloc affiché dessous. */
+.h-segs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.h-segs-l { grid-column: 1 / -1; margin: 0 3px -1px; font-size: 11.5px; font-weight: 500; color: var(--faint); }
+.h-seg {
+  display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 9px 11px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+  transition: background var(--d-fast), border-color var(--d-fast);
+}
+.h-seg[data-hseg="inbound"] { --c: var(--accent); }
+.h-seg[data-hseg="outbound"] { --c: var(--warn); }
+.h-seg[data-hseg="completed"] { --c: var(--win); }
+.h-seg:hover { border-color: var(--line-2); }
+.h-seg.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 11%, var(--surface)); }
+.h-seg span { font-size: 11.5px; font-weight: 600; color: var(--dim); }
+.h-seg.on span { color: var(--c); }
+.h-seg b { font-size: 21px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.h-seg small { min-height: 14px; font-size: 10.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h-seg em { font-style: normal; font-weight: 650; }
 
 .h-tiles { margin-top: 0; }
 .h-tiles .w-fact { padding: 9px 11px; border: 1px solid var(--line); background: var(--surface); border-radius: 14px; }

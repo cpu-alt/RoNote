@@ -1414,9 +1414,17 @@ et si Roblox refuse déjà une écriture sans `x-bound-auth-token`.
   dans son groupe du manifeste (c'est déjà la condition de `RoNoteDom`).
 - `play-button` et `nav-players` restent sur tout le site (jeux et barre partout), mais groupent déjà leur travail.
 
-## Les compteurs du jour (accueil, 1er déc.)
+## Les compteurs de l'accueil (1er déc., revus le 13 déc.)
 
-« Reçus / Conclus aujourd'hui » se comptent dans le journal (`history`), de minuit à minuit en heure locale.
+**13 déc. : trois compteurs sur 24 h glissantes, qui choisissent le bloc dessous.** Reçus, Envoyés, Terminés
+(`.h-segs`, `renderHome`) : Reçus et Terminés se comptent dans le journal, Envoyés avec `sentWindow` (la même
+fenêtre que la limite de Roblox, donc sans les contre-offres). `homeSeg` (variable du popup, remise à Reçus à
+chaque ouverture, pas enregistrée) dit lequel est choisi : Reçus → « À traiter », Envoyés → la jauge et les
+trades suivis, Terminés → les trades conclus sur 24 h. `keepWithToday` garde donc 24 h glissantes et plus
+« depuis minuit » ; « Alertes filtrées » et « Réévaluations » suivent la même fenêtre. Ce qui suit date du
+1er déc. et reste vrai, à la fenêtre près.
+
+« Reçus / Conclus aujourd'hui » se comptaient dans le journal (`history`), de minuit à minuit en heure locale.
 Deux coupes leur faisaient perdre des trades : le popup ne recevait que les 100 derniers événements
 (`uiData`), et `pushHistory` coupait le journal à `historyLimit`. Les trades filtrés et les réévaluations
 y prennent aussi de la place. `keepWithToday` (`common/state.js`) garde toujours tous les événements du

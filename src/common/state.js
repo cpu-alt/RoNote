@@ -315,12 +315,13 @@ export async function getHistory() {
 }
 
 /**
- * 1er déc. : les événements d'aujourd'hui (le journal est du plus récent au plus ancien) ne sont jamais
- * coupés : les tuiles « Reçus / Conclus aujourd'hui » les comptent. Avant, un journal de 100 ou 300
+ * 1er déc. : les événements des dernières 24 h (le journal est du plus récent au plus ancien) ne sont jamais
+ * coupés : les compteurs de l'accueil les comptent. Avant, un journal de 100 ou 300
  * événements (trades filtrés et réévaluations compris) perdait les trades du matin dès l'après-midi.
  */
 export function keepWithToday(hist, limit, now = new Date()) {
-  const since = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  // 13 déc. : 24 h glissantes, plus « depuis minuit » : les compteurs de l'accueil portent sur 24 h.
+  const since = now.getTime() - DAY_MS;
   let n = 0;
   while (n < hist.length && hist[n]?.at >= since) n++;
   return hist.slice(0, Math.max(limit, n));
