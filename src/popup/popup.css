@@ -1756,6 +1756,12 @@ button.icon:active, button.jr:active, .tab:active { transition-duration: 70ms; t
   animation-delay: calc(var(--i, 0) * 40ms);
 }
 .tc-enter { animation: w-rise var(--d-slow) var(--spring) both; }
+/* Un trade arrive pendant que la liste est ouverte (popup.js, slideRows) : il entre par le haut, un halo le
+   désigne une seconde et demie. `transform`, `opacity` et une ombre sur une seule carte : rien de coûteux. */
+@keyframes tc-new { from { opacity: 0; transform: translateY(-14px) scale(.97); } }
+@keyframes tc-glow { from { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 30%, transparent); } }
+.tc-new { animation: tc-new .42s var(--spring) both, tc-glow 1.5s ease-out both; }
+.tc-lit { animation: w-rise var(--d-slow) var(--spring) both, tc-glow 1.5s ease-out both; }   /* la carte qui remplace la silhouette arrivée */
 
 /* --- focus clavier : un anneau net, jamais pour la souris ----------------- */
 button:focus-visible, a:focus-visible, [tabindex]:focus-visible {

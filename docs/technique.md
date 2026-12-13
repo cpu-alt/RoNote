@@ -2380,3 +2380,12 @@ pas d'onglet. `tools()` (popup.js) ne liste plus que Trade ads, Journal et Pile 
 « Marché » ; l'en-tête garde Vérifier, Envoyer un trade et le code 2FA. La barre latérale est une ligne du menu
 (`toggleSide`, appelé sans `await` avant lui : `sidePanel.open` exige le geste de l'utilisateur).
 
+## L'arrivée d'un trade dans la liste (13 déc.)
+
+MYd : « il spawn comme ça ». La liste est réécrite en entier (`innerHTML`) quand sa signature change : un trade neuf
+poussait tout d'un coup. `slideRows` (popup.js) mesure les lignes avant et après le rendu, seulement si c'est la même
+vue (onglet et filtre) : les lignes connues repartent de leur ancienne place (FLIP, `transform` seul, Web Animations),
+celles du haut qui n'existaient pas prennent `.tc-new` (entrée + halo). Une carte porte `data-tc`, sa silhouette
+`data-id` : le halo passe de l'une à l'autre (`.tc-lit`, `patchRows`). Coût : une dizaine de `getBoundingClientRect`
+par arrivée, aucune animation permanente.
+

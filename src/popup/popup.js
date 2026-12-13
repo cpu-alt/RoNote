@@ -734,12 +734,12 @@ function cardHtml(c, { outbound = false, enter = false } = {}) {
            <button class="err-retry" data-retry="${c.tradeId}">${t('Réessayer')}</button>
          </div>`
       : '';
-    return `<article class="${cls}" data-tone="${tracked ? 'tracked' : 'even'}">
+    return `<article class="${cls}" data-tc="${c.tradeId}" data-tone="${tracked ? 'tracked' : 'even'}">
       <div class="tc-body" data-zoom="${c.tradeId}">${head}${counter}${why}</div>
     </article>`;
   }
 
-  return `<article class="${cls}" data-tone="${tracked ? 'tracked' : tone}">
+  return `<article class="${cls}" data-tc="${c.tradeId}" data-tone="${tracked ? 'tracked' : tone}">
     <div class="tc-body" data-zoom="${c.tradeId}">
       ${head}
       ${counter}
@@ -2023,6 +2023,8 @@ function renderHome(entering) {
 
   const typed = document.getElementById('h-uq')?.value || '';   // un redessin ne vide pas la saisie
   listEl.innerHTML = hero + join + todoHtml + toolsHtml() + quota + recentHtml + usersHtml + tiles + news;
+  if (!entering && !REDUCED_MOTION && best && homeBest !== undefined && best.tradeId !== homeBest) listEl.querySelector('.h-best .tc')?.classList.add('tc-new');
+  homeBest = best?.tradeId ?? null;
   if (typed) document.getElementById('h-uq').value = typed;
   fillUserThumbs();
   fillUserPresence();
@@ -2976,6 +2978,36 @@ function rowHtml(kind, item, { entering = false } = {}) {
   return skeletonHtml(item.tradeId);
 }
 
+/**
+ * 13 déc. (MYd : « il spawn comme ça ») : un trade qui arrive pendant que la liste est ouverte y glisse au lieu
+ * d'y apparaître d'un coup. Les lignes déjà là descendent à leur place (FLIP : `transform` seul, aucune mise en
+ * page recalculée par image), la nouvelle entre par le haut avec un halo bref (.tc-new, popup.css). Ne joue que
+ * si c'est la même vue qu'au rendu d'avant (onglet et filtre) : une dizaine de mesures, une fois par arrivée.
+ */
+let rowsView = '';
+const rowKey = (el) => el.dataset.tc || el.dataset.id;
+function slideRows(view, entering, draw) {
+  const rows = () => listEl.querySelectorAll('.tc[data-tc], .tc-skel[data-id]');
+  const before = !REDUCED_MOTION && !entering && view === rowsView
+    ? new Map([...rows()].map(el => [rowKey(el), el.getBoundingClientRect().top])) : null;
+  rowsView = view;
+  draw();
+  if (!before) return;
+  const bottom = listEl.getBoundingClientRect().bottom;
+  let fresh = true;                                   // tant qu'on n'a pas croisé une ligne déjà connue
+  for (const el of rows()) {
+    const top = el.getBoundingClientRect().top;
+    if (top > bottom) break;                          // sous le bas de la liste : personne ne le voit
+    const was = before.get(rowKey(el));
+    if (was === undefined) { if (fresh) el.classList.add('tc-new'); continue; }
+    fresh = false;
+    if (Math.abs(was - top) > 1) {
+      el.animate([{ transform: `translateY(${was - top}px)` }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    }
+  }
+}
+
+let homeBest;   // la meilleure offre montrée sur l'accueil : une autre qui la remplace entre comme un trade qui arrive
 let tabInTimer = 0;
 function renderList() {
   if (pressing) { renderAfterPress = true; return; }      // un bouton enfoncé : voir releasePress
@@ -3020,8 +3052,10 @@ function renderList() {
   lastListSig = sig;
 
   if (tab === 'history') { keepScroll(() => renderJournal(entering)); return; }
+  const view = `${tab}:${listFilter[tab]}`;
   if (!snap.length) {
     listEl.innerHTML = emptyHtml(tab);
+    rowsView = view;                                  // le premier trade d'une liste vide arrive lui aussi en glissant
     if (entering) cascade(listEl.children);
     return;
   }
@@ -3033,11 +3067,13 @@ function renderList() {
   const top = listEl.scrollTop;
   const rows = snap.filter(item => matchesFilter(tab, item)).map(item => rowHtml(tab, item, { entering }));
 
-  listEl.innerHTML = summaryHtml(tab, snap) + chipsHtml(tab, snap)
-    + (rows.length ? rows.join('') : `<div class="ls-none">${t('Aucun trade dans cette catégorie.')}</div>`)
-    + moreHtml(tab)
-    + (tab === 'outbound' ? ghostHtml(ghostTracked()) : '');
-  if (top) listEl.scrollTop = top;
+  slideRows(view, entering, () => {
+    listEl.innerHTML = summaryHtml(tab, snap) + chipsHtml(tab, snap)
+      + (rows.length ? rows.join('') : `<div class="ls-none">${t('Aucun trade dans cette catégorie.')}</div>`)
+      + moreHtml(tab)
+      + (tab === 'outbound' ? ghostHtml(ghostTracked()) : '');
+    if (top) listEl.scrollTop = top;
+  });
   if (entering) cascade(listEl.children, 8);
   watchList();
 }
@@ -3150,6 +3186,7 @@ function patchRows(kind, ids) {
     tpl.innerHTML = rowHtml(kind, item);
     const node = tpl.content.firstElementChild;
     if (!node || node.classList.contains('tc-skel')) continue;   // toujours pas evalue
+    if (slot.classList.contains('tc-new')) node.classList.add('tc-lit');   // le halo de l'arrivée passe à la carte
     slot.replaceWith(node);
   }
 

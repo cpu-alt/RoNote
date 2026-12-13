@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Un trade qui arrive pendant que le popup est ouvert glisse dans la liste avec un halo, au lieu d'apparaître d'un coup.",
+        "A trade that arrives while the popup is open slides into the list with a glow, instead of popping in."),
       item("Popup rangé : le menu ne garde que ce qui n'a pas d'onglet (Outils, puis RoNote avec Réglages et la barre latérale) ; Profils, Deals et Values sont dans l'onglet « Marché » ; l'en-tête n'a plus que Vérifier et Envoyer un trade.",
         "Tidier popup: the menu only keeps what has no tab (Tools, then RoNote with Settings and the sidebar); Profiles, Deals and Values live in the “Market” tab; the header only has Check now and Send a trade."),
       item("Contre-offre : chaque côté dans son cadre, avec ses Robux en pied et ce que tu touches après la taxe. Un objet parti est repéré par son exemplaire exact : marqué en rouge même si le joueur en garde d'autres copies.",
