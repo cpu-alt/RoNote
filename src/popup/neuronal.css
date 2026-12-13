@@ -267,7 +267,7 @@
    pastille flottante du premier jet). Fiche d'un joueur ouverte, Chrome plafonne à 800 px : le rail se réduit
    aux icônes et la fiche passe de 380 à 326 px. En barre latérale il est en icônes aussi, et sous 400 px de large il
    redevient la rangée d'onglets d'avant (avec son bouton « Menu »), faute de place pour les cartes. */
-:root { --rail-w: 74px; --rail-x: 0px; }
+:root { --rail-w: 74px; --rail-x: 0px; --band-h: 58px; }
 html.side-open { --side-w: 326px; --rail-w: 54px; --rail-x: var(--side-w); }
 html.in-panel { --rail-w: 54px; --rail-x: 0px; }
 [data-ui=neuronal] body { width: calc(420px + var(--rail-w)); }
@@ -276,8 +276,8 @@ html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
 @media (min-width: 400px) {
   html[data-ui=neuronal] body, html.in-panel.side-open body { padding-left: calc(var(--rail-x) + var(--rail-w)); }
   #rail {
-    position: fixed; z-index: 5; top: 0; bottom: 0; left: var(--rail-x); width: var(--rail-w);
-    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 56px 0 8px;
+    position: fixed; z-index: 5; top: var(--band-h); bottom: 0; left: var(--rail-x); width: var(--rail-w);
+    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0 8px;
     border-right: 1px solid var(--line); background: var(--panel);
     overflow: hidden auto; scrollbar-width: none;
   }
@@ -310,25 +310,38 @@ html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
   html.side-open #rail :is(.tab, .rail-btn), html.in-panel #rail :is(.tab, .rail-btn) { padding: 10px 0; }
   html.side-open #rail .pill, html.in-panel #rail .pill { top: 4px; right: 3px; }
 
-  /* Le portrait du compte coiffe le rail ; il reste le bouton des comptes (#btn-me), posé ailleurs. */
-  .me > .me-av { position: fixed; z-index: 6; top: 12px; left: calc(var(--rail-x) + (var(--rail-w) - 32px) / 2); }
-  .me:active { transform: none; }   /* une transformation ferait du bouton le repère du portrait, qui sauterait */
+  /* Le bandeau (13 déc., maquette N1) : l'en-tête coiffe le rail ET la page, et le compte (portrait, pseudo,
+     chevron) y tient dans une capsule. Le rail commence dessous (`--band-h`). */
+  [data-ui=neuronal] .top {
+    position: relative; z-index: 6; box-sizing: border-box; height: var(--band-h);
+    margin-left: calc(-1 * var(--rail-w)); padding: 0 12px 0 8px;
+    border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  [data-ui=neuronal] .me {
+    height: 44px; max-width: 270px; margin: 0; padding: 0 10px 0 5px; gap: 10px;
+    border: 1px solid var(--line-2); border-radius: 15px; background: var(--surface-2);
+  }
+  [data-ui=neuronal] .me:hover, [data-ui=neuronal] .me[aria-expanded="true"] { background: var(--surface-3); }
+  .me > .me-av { width: 34px; height: 34px; }
+  [data-ui=neuronal] .status { padding-top: 7px; }
+  .foot .qj { display: none; }      /* les jeux favoris sont sur le rail (.qj-rail) */
   #btn-menu { display: none; }      /* « Plus », au pied du rail, ouvre la même feuille */
-  .me-menu { left: calc(var(--rail-x) + var(--rail-w) + 8px); }
+  .me-menu { left: calc(var(--rail-x) + 8px); top: calc(var(--band-h) - 4px); max-height: calc(100vh - var(--band-h) - 8px); }
   .me-menu[data-kind="menu"] { top: auto; bottom: 10px; left: calc(var(--rail-x) + var(--rail-w) + 6px); max-height: calc(100vh - 24px); transform-origin: 0 100%; }
   .me-menu :is([data-mm="history"], [data-mm="options"]) { display: none; }   /* déjà sur le rail */
   .rn-toast { left: calc(50% + (var(--rail-x) + var(--rail-w)) / 2); }
 }
 @media (max-width: 399.98px) {
+  .me-chev { display: none; }   /* pas la place : le pseudo d'abord */
   #rail { display: contents; }
-  #rail :is(.rail-ic, .rail-sep, .rail-btn, .rail-end, .tab.rail-only, .tab.home .tab-l) { display: none; }
+  #rail :is(.rail-ic, .rail-sep, .rail-btn, .rail-end, .qj-rail, .tab.rail-only, .tab.home .tab-l) { display: none; }
 }
 
 /* ------------------------- le sommaire Premium (13 déc.) -------------------------
    Six cartes, deux par ligne, puis Mass send sur toute la largeur : l'icône, le nom, une phrase. L'or est celui de la ligne « RoNote Premium » du menu. */
 .pf-list.ph { gap: 6px; }
 .ph-hero {
-  display: flex; align-items: center; gap: 12px; padding: 9px 14px;
+  display: flex; align-items: center; gap: 12px; padding: 7px 14px;
   border-radius: var(--r-lg); border: 1px solid #f5b94a40;
   background: linear-gradient(115deg, #f5b94a26, #f5b94a0a 55%, transparent), var(--surface);
 }
@@ -346,7 +359,7 @@ html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
 .ph-state .ic { width: 13px; height: 13px; stroke-width: 2.6; }
 .ph-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .ph-card {   /* serrées (9 px de marge, icône de 26 px) : les sept cartes tiennent sans défiler */
-  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 9px 11px; text-align: left; cursor: pointer;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 11px; text-align: left; cursor: pointer;
   border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit;
   transition: background var(--d-fast), border-color var(--d-fast), transform var(--d-mod) var(--spring-pop);
 }
@@ -363,7 +376,7 @@ html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
 .ph-card.prem .jr-ic { --c: #f5b94a; }
 .ph-card.prem:hover, .ph-card.prem:focus-visible { border-color: #f5b94a55; }
 /* Mass send : une carte sur toute la largeur, en ligne. Barrée dans le paquet publié sans lui (flags.js, MYd 7 déc.). */
-.ph-card.ph-wide { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 10px; padding: 8px 11px; }
+.ph-card.ph-wide { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 10px; padding: 7px 11px; }
 .ph-wide > span:not(.jr-ic) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .ph-wide .mm-go { flex: none; width: 14px; height: 14px; color: var(--faint); transform: rotate(-90deg); }
 .ph-card:disabled { opacity: .5; cursor: not-allowed; transform: none; }

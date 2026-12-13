@@ -1426,6 +1426,7 @@ const EN = {
   'en hold': 'on hold',
   'plus dans son inventaire': 'no longer in their inventory',
   "plus dans l'inventaire": 'no longer in the inventory',
+  'Jeux favoris': 'Favorite games',
   'en hold ({d})': 'on hold ({d})',
   "Badge Verified sur son profil Rolimon's": "Verified badge on their Rolimon's profile",
   "Pas de badge Verified sur son profil Rolimon's": "No Verified badge on their Rolimon's profile",

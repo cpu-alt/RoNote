@@ -217,7 +217,7 @@ function renderHeader() {
     cotes.textContent = '';
   }
 
-  if (settings) renderQuickJoins($('#quick-joins'), () => data.settings);
+  if (settings) renderQuickJoins($('#quick-joins'), () => data.settings, $('#quick-rail'));
 
   const seeded = state?.snapshot?.at;
   $('#foot-meta').textContent = trackedCount

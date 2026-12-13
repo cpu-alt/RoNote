@@ -1303,6 +1303,7 @@ export const DE = {
   "en hold": "im Hold",
   "plus dans son inventaire": "nicht mehr in seinem Inventar",
   "plus dans l'inventaire": "nicht mehr im Inventar",
+  "Jeux favoris": "Lieblingsspiele",
   "en hold ({d})": "im Hold ({d})",
   "Badge Verified sur son profil Rolimon's": "Verified-Badge auf seinem Rolimon's-Profil",
   "Pas de badge Verified sur son profil Rolimon's": "Kein Verified-Badge auf seinem Rolimon's-Profil",

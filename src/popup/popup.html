@@ -15,6 +15,7 @@
         <span class="me-name" id="me-name">RoNote</span>
         <span class="acct" id="acct">Chargement…</span>
       </span>
+      <i class="me-chev" data-ic="chevron" aria-hidden="true"></i>
     </button>
     <div class="actions">
       <button id="btn-refresh" class="icon" title="Vérifier maintenant (R)"><span data-ic="refresh"></span></button>
@@ -58,6 +59,9 @@
     <button class="tab coin-tab" data-tab="tradeads" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Trade ads</button>
     <button class="tab coin-tab" data-tab="coin" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Pile ou face</button>
   </nav>
+  <!-- Jeux favoris (quickjoin.js) : un jeu = sa vignette, plusieurs = un carré qui s'ouvre à côté du rail. -->
+  <span class="rail-sep" aria-hidden="true"></span>
+  <div class="qj-rail" id="quick-rail" role="group" aria-label="Jeux favoris"></div>
   <div class="rail-end">
     <button class="rail-btn" id="btn-more" aria-haspopup="menu" aria-expanded="false"><i data-ic="grid"></i><span class="tab-l">Plus</span></button>
     <!-- Journal : en bas du rail, entre « Plus » et Réglages ; en rangée d'onglets il reste dans le menu, et l'accueil s'allume à sa place (data-under). -->

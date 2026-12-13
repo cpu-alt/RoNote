@@ -2421,8 +2421,14 @@ refaire. Tout tient dans le bloc « le rail » en fin de `neuronal.css` ; le HTM
 - **Journal** est un vrai onglet (`rail-only`), posé en bas du rail entre « Plus » et Réglages, donc dans
   `.rail-end` et hors de `nav.tabs` : les flèches du clavier s'écoutent sur `#rail`. En rangée il reste caché et
   allume l'accueil (`data-under`). `shownTabs()` remplace `.tab:not([hidden])` : un onglet peut être masqué par la mise en page.
-- **Le portrait** reste dans `#btn-me` (un seul élément rempli par `renderHeader`) et se pose sur le rail en
-  `position: fixed`. `.me:active` ne doit donc plus porter de `transform` : il deviendrait son repère.
+- **Le bandeau** (maquette N1) : `header.top` coiffe le rail et la page (`margin-left: -rail-w`, hauteur
+  `--band-h`), et `#btn-me` y devient une capsule (portrait, pseudo, chevron `.me-chev`). Le rail commence
+  dessous (`top: var(--band-h)`). Le portrait n'est plus posé sur le rail en `position: fixed`. La ligne d'état
+  reste sous le bandeau : à côté de la capsule, elle n'aurait pas tenu avec un long pseudo.
+- **Jeux favoris** (maquette N4) : `#quick-rail`, rempli par `quickjoin.js` en plus du pied (`renderRail`). Un jeu =
+  sa vignette (`.qj-solo`) et un petit « + » (`.qj-more`) ; plusieurs = `.qj-folder`. Les deux ouvrent `.qj-box`,
+  en `position: fixed` à côté du rail (le rail défile, il la couperait sinon). Le champ « lien ou ID » s'y loge.
+  Le pied (`.foot .qj`) est masqué tant que le rail est là, et revient sous 400 px.
 - Le menu « Plus » masque en CSS les lignes déjà sur le rail (Journal, Réglages).
 - **Mass send** n'est plus sur le rail ni dans le menu : c'est la septième carte du sommaire Premium, sur toute
   la largeur. Dans le paquet publié sans lui (`flags.js`), elle reste visible, barrée, en bouton `disabled`.

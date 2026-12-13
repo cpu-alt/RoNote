@@ -24,7 +24,9 @@ export function placeIdOf(text) {
   return m ? Number(m[1]) : 0;
 }
 
-let box = null, getSettings = null, lastSig = '';
+let box = null, rail = null, getSettings = null, lastSig = '', railOpen = false;
+const listNow = () => (getSettings()?.quickJoins || []).slice(0, QUICK_MAX);
+const thumbOf = (g) => (g.thumb ? `<img src="${escapeHtml(g.thumb)}" alt="">` : `<b>${escapeHtml(String(g.name || '#' + g.placeId).slice(0, 2))}</b>`);
 
 function slotHtml(g, n) {
   if (!g) return `<button class="qj-slot add" data-qj-add="${n}" title="${escapeHtml(t('Ajouter un jeu à rejoindre en un clic'))}">${ic('plus')}</button>`;
@@ -34,15 +36,54 @@ function slotHtml(g, n) {
     <button class="qj-del" data-qj-del="${n}" title="${escapeHtml(t('Retirer {name}', { name: g.name || '#' + g.placeId }))}">${ic('x')}</button></span>`;
 }
 
+/**
+ * 13 déc. : les mêmes jeux sur le rail (`railEl`, maquette N4). Aucun : un « + ». Un seul : sa vignette, un clic le
+ * lance. Plusieurs : un carré de mini-vignettes. Le carré (ou le « + » du jeu seul) ouvre à côté du rail une
+ * fenêtre où l'on choisit, ajoute ou retire. Le pied garde ses emplacements quand le rail n'est pas là (< 400 px).
+ */
+function cellHtml(g, n) {
+  const name = g.name || '#' + g.placeId;
+  return `<span class="qj-wrap qj-cell"><button class="qj-slot" data-qj-play="${Number(g.placeId)}" title="${escapeHtml(t('Rejoindre {name}', { name }))}">${thumbOf(g)}</button>
+    <small>${escapeHtml(name)}</small><button class="qj-del" data-qj-del="${n}" title="${escapeHtml(t('Retirer {name}', { name }))}">${ic('x')}</button></span>`;
+}
+function renderRail(list) {
+  if (!rail) return;
+  const label = escapeHtml(t('Jeux favoris')), addTip = escapeHtml(t('Ajouter un jeu à rejoindre en un clic'));
+  const opener = (cls, inner) => `<button class="${cls}" data-qj-open title="${label}" aria-label="${label}" aria-expanded="${railOpen}">${inner}</button>`;
+  const head = !list.length
+    ? `<button class="qj-slot add qj-solo" data-qj-add="0" title="${addTip}">${ic('plus')}</button>`
+    : list.length === 1
+      ? `<span class="qj-wrap"><button class="qj-slot qj-solo" data-qj-play="${Number(list[0].placeId)}" title="${escapeHtml(t('Rejoindre {name}', { name: list[0].name || '#' + list[0].placeId }))}">${thumbOf(list[0])}</button>${opener('qj-more', ic('plus'))}</span>`
+      : opener('qj-folder', list.map(g => `<i>${thumbOf(g)}</i>`).join(''));
+  rail.innerHTML = head + (railOpen ? `<div class="qj-box" role="dialog" aria-label="${label}"><div class="qj-box-h">${label}</div><div class="qj-grid">
+      ${list.map(cellHtml).join('')}
+      ${list.length < QUICK_MAX ? `<span class="qj-cell"><button class="qj-slot add" data-qj-add="${list.length}" title="${addTip}">${ic('plus')}</button><small>${t('Ajouter')}</small></span>` : ''}
+    </div></div>` : '');
+  const pane = rail.querySelector('.qj-box');
+  // À hauteur du carré, sans sortir de la fenêtre.
+  if (pane) pane.style.top = Math.max(8, Math.min(rail.getBoundingClientRect().top - 16, innerHeight - pane.offsetHeight - 8)) + 'px';
+}
+const railOutside = (e) => { if (!rail.contains(e.target)) setRailOpen(false); };
+const railEscape = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setRailOpen(false); } };
+function setRailOpen(on) {
+  if (railOpen === on) return;
+  railOpen = on;
+  renderRail(listNow());
+  const act = on ? 'addEventListener' : 'removeEventListener';
+  document[act]('pointerdown', railOutside);
+  document[act]('keydown', railEscape, true);
+}
+
 /** Redessine les emplacements si la liste a changé. `settingsOf()` rend les réglages à jour. */
-export function renderQuickJoins(el, settingsOf) {
-  box = el; getSettings = settingsOf;
+export function renderQuickJoins(el, settingsOf, railEl = null) {
+  box = el; getSettings = settingsOf; rail = railEl || rail;
   const list = (settingsOf()?.quickJoins || []).slice(0, QUICK_MAX);
   const sig = JSON.stringify(list);
   if (sig === lastSig && el.childElementCount) return;
   lastSig = sig;
   el.innerHTML = Array.from({ length: QUICK_MAX }, (_, n) => slotHtml(list[n], n)).join('');
-  if (!el.dataset.bound) { el.dataset.bound = '1'; el.addEventListener('click', onClick); }
+  renderRail(list);
+  for (const host of [el, rail]) if (host && !host.dataset.bound) { host.dataset.bound = '1'; host.addEventListener('click', onClick); }
 }
 
 async function save(list) {
@@ -59,14 +100,16 @@ async function add(placeId, slot) {
   await save(list.slice(0, QUICK_MAX));
 }
 
-/** Le petit champ « lien ou ID », au-dessus du pied. */
+/** Le petit champ « lien ou ID » : dans la fenêtre des jeux quand le rail est là, sinon au-dessus du pied. */
 function ask(slot) {
-  box.parentElement.querySelector('.qj-pop')?.remove();
+  if (rail?.offsetParent) setRailOpen(true);
+  const host = rail?.querySelector('.qj-box') || box.parentElement;
+  host.querySelector('.qj-pop')?.remove();
   const pop = document.createElement('form');
   pop.className = 'qj-pop';
   pop.innerHTML = `<input type="text" placeholder="${escapeHtml(t('Lien du jeu ou ID de place'))}" aria-label="${escapeHtml(t('Lien du jeu ou ID de place'))}" autocomplete="off" spellcheck="false">
     <button type="submit">${t('Ajouter')}</button><span class="qj-err" role="alert"></span>`;
-  box.parentElement.appendChild(pop);
+  host.appendChild(pop);
   const input = pop.querySelector('input');
   input.focus();
   pop.addEventListener('submit', async (e) => {
@@ -87,7 +130,8 @@ async function onClick(e) {
   const el = e.target.closest('button');
   if (!el) return;
   // Par le service worker : la page du jeu, lancée une seule fois (jamais /games/start, qu'un rechargement relancerait).
-  if (el.dataset.qjPlay) { send({ type: 'ronote:play-game', placeId: Number(el.dataset.qjPlay) }).catch(() => {}); return; }
+  if (el.dataset.qjOpen !== undefined) { setRailOpen(!railOpen); return; }
+  if (el.dataset.qjPlay) { send({ type: 'ronote:play-game', placeId: Number(el.dataset.qjPlay) }).catch(() => {}); setRailOpen(false); return; }
   if (el.dataset.qjDel) {
     const list = [...(getSettings()?.quickJoins || [])];
     list.splice(Number(el.dataset.qjDel), 1);

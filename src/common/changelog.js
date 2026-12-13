@@ -24,6 +24,10 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Popup : un bandeau en haut sur toute la largeur, avec ton compte (portrait, pseudo) dans une capsule qui ouvre les comptes.",
+        "Popup: a full-width band at the top, with your account (portrait, username) in a capsule that opens the accounts."),
+      item("Jeux favoris sur le rail : un jeu montre sa vignette, plusieurs se groupent dans un carré qui s'ouvre pour choisir, ajouter ou retirer.",
+        "Favorite games on the rail: one game shows its thumbnail, several group into a square that opens to pick, add or remove."),
       item("Un objet qui n'est plus dans l'inventaire de son propriétaire est marqué sur la carte du trade (pointillés rouges) et dans le zoom (« Parti »), plus seulement dans la contre-offre.",
         "An item that is no longer in its owner's inventory is marked on the trade card (red dashes) and in the zoom (“Gone”), not only in the counter-offer."),
       item("Accueil : trois compteurs sur les dernières 24 h (Reçus, Envoyés, Terminés). Celui que tu touches choisit le bloc dessous : l'offre à traiter, la limite d'envois et tes trades suivis, ou les derniers trades conclus.",
