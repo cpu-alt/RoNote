@@ -9,6 +9,8 @@
 </head>
 <body>
   <header class="top">
+    <!-- Au coin du bandeau et du rail : replie le rail (html.rail-folded), qui se range dessous. -->
+    <button class="rail-toggle" id="btn-rail" type="button" aria-expanded="true" aria-controls="rail" title="Barre de navigation" aria-label="Barre de navigation"><i data-ic="panel-left"></i></button>
     <button class="me" id="btn-me" aria-haspopup="menu" aria-expanded="false" title="Changer ou ajouter un compte">
       <span class="me-av" id="me-av" aria-hidden="true"></span>
       <span class="me-txt">
@@ -58,13 +60,12 @@
       <button class="tab" data-tab="vchanges" data-under="premium" role="tab" aria-selected="false" aria-controls="list" title="Value changes" aria-label="Value changes" hidden tabindex="-1"><i data-ic="trend-up"></i></button>
       <button class="tab" data-tab="watch" data-under="premium" role="tab" aria-selected="false" aria-controls="list" title="Watchlist" aria-label="Watchlist" hidden tabindex="-1"><i data-ic="eye"></i></button>
       <button class="tab" data-tab="rdeals" data-under="premium" role="tab" aria-selected="false" aria-controls="list" title="Rolimon's" aria-label="Rolimon's" hidden tabindex="-1"><i data-ic="percent"></i></button>
+      <button class="tab" data-tab="tradeads" data-under="premium" role="tab" aria-selected="false" aria-controls="list" title="Trade ads" aria-label="Trade ads" hidden tabindex="-1"><i data-ic="megaphone"></i></button>
+      <button class="tab" data-tab="coin" data-under="premium" role="tab" aria-selected="false" aria-controls="list" title="Pile ou face" aria-label="Pile ou face" hidden tabindex="-1"><i data-ic="coin"></i></button>
       <button class="rail-btn" data-mm="mass" title="Mass send" aria-label="Mass send" hidden tabindex="-1"><i data-ic="workflow"></i></button>
     </div></div>
     <button class="rail-fold-btn" id="btn-fold" type="button" aria-expanded="true" aria-controls="rail-pins" title="Outils épinglés" aria-label="Outils épinglés" hidden><i data-ic="chevron"></i></button>
     </div>
-    <!-- Trade ads automatiques (tradeads.js) et Pile ou face : ouverts depuis « Plus », hors de la barre. -->
-    <button class="tab coin-tab" data-tab="tradeads" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Trade ads</button>
-    <button class="tab coin-tab" data-tab="coin" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Pile ou face</button>
   </nav>
   <!-- Jeux favoris (quickjoin.js) : un jeu = sa vignette, plusieurs = un carré qui s'ouvre à côté du rail. -->
   <span class="rail-sep" aria-hidden="true"></span>
@@ -75,8 +76,6 @@
     <button class="tab rail-only" data-tab="history" data-under="home" role="tab" aria-selected="false" aria-controls="list"><i class="rail-ic" data-ic="journal"></i><span class="tab-l">Journal</span></button>
     <button class="rail-btn" data-mm="options"><i data-ic="settings"></i><span class="tab-l">Réglages</span></button>
   </div>
-  <!-- Replie tout le rail en une fine gouttière (html.rail-folded) ; un clic sur la gouttière le ressort. -->
-  <button class="rail-toggle" id="btn-rail" type="button" aria-expanded="true" title="Barre de navigation" aria-label="Barre de navigation"><i data-ic="chevron"></i></button>
   </div>
 
   <main id="list" class="list" role="tabpanel" tabindex="0"></main>

@@ -267,8 +267,12 @@
    pastille flottante du premier jet). Fiche d'un joueur ouverte, Chrome plafonne à 800 px : le rail se réduit
    aux icônes et la fiche passe de 380 à 326 px. En barre latérale il est en icônes aussi, et sous 400 px de large il
    redevient la rangée d'onglets d'avant (avec son bouton « Menu »), faute de place pour les cartes. */
-/* `--rail-w0` : la largeur du rail déplié ; `--rail-w` : celle qu'il a (14 px replié, html.rail-folded). La fenêtre du popup suit la première, pour ne pas changer de taille quand on replie. */
-:root { --rail-w0: 74px; --rail-w: var(--rail-w0); --rail-x: 0px; --band-h: 58px; }
+/* `--rail-w0` : la largeur du rail déplié ; `--rail-w` : la place qu'il prend (0 replié, html.rail-folded). La fenêtre
+   du popup suit la première, pour ne pas changer de taille quand on replie. `--rail-w` est déclarée comme une
+   longueur (@property) pour pouvoir s'animer : la page, le bandeau, le coin et la découpe du rail en dépendent tous
+   et bougent donc ensemble, d'un seul mouvement. Sans @property (vieux navigateur), le repli est sec, rien de plus. */
+@property --rail-w { syntax: '<length>'; inherits: true; initial-value: 74px; }
+:root { --rail-w0: 74px; --rail-w: var(--rail-w0); --rail-x: 0px; --band-h: 58px; --rail-r: min(14px, var(--rail-w)); }
 html.side-open { --side-w: 326px; --rail-w0: 54px; --rail-x: var(--side-w); }
 html.in-panel { --rail-w0: 54px; --rail-x: 0px; }
 [data-ui=neuronal] body { width: calc(420px + var(--rail-w0)); }
@@ -277,9 +281,10 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
 @media (min-width: 400px) {
   html[data-ui=neuronal] body, html.in-panel.side-open body { padding-left: calc(var(--rail-x) + var(--rail-w)); }
   #rail {
-    position: fixed; z-index: 5; top: var(--band-h); bottom: 0; left: var(--rail-x); width: var(--rail-w);
-    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0 0;
-    border-right: 1px solid var(--line); background: var(--panel);
+    position: fixed; z-index: 5; top: var(--band-h); bottom: 0; left: var(--rail-x); width: var(--rail-w0);
+    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0 6px;
+    background: var(--panel);   /* pas de bord : le trait du cadre est dessiné par le bandeau (.top::after) */
+    clip-path: inset(0 calc(var(--rail-w0) - var(--rail-w)) 0 0);   /* replié : découpé par la droite, sans rien écraser dedans */
     overflow: hidden auto; scrollbar-width: none;
   }
   #rail .tabs, #rail .rail-end { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0; padding: 0; border: 0; background: none; overflow: visible; }
@@ -287,7 +292,7 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
   #rail .tab-ind, #rail .fh { display: none; }
   #rail .tab, #rail .rail-btn {
     position: relative; flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px;
-    width: calc(var(--rail-w) - 8px); padding: 5px 0; border: 0; border-radius: 12px; background: none; cursor: pointer;   /* 5 px : la poignée du rail tient en 600 px */
+    width: calc(var(--rail-w0) - 8px); padding: 6px 0 5px; border: 0; border-radius: 12px; background: none; cursor: pointer;
     color: var(--dim); font-size: 9.5px; font-weight: 500; line-height: 1.25;
     transition: background var(--d-fast), color var(--d-fast);
   }
@@ -303,7 +308,7 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
   #rail .tab.disc-tab.active { background: #f5d27a24; }
   /* Le tiroir Premium : l'étoile, puis les outils épinglés (les mêmes boutons que le reste du rail, leur nom en
      infobulle), puis une poignée qui les replie. Sans épinglé, pas de cadre ni de poignée : l'étoile seule. */
-  #rail .rail-prem { display: flex; flex-direction: column; align-items: center; box-sizing: border-box; width: calc(var(--rail-w) - 6px);
+  #rail .rail-prem { display: flex; flex-direction: column; align-items: center; box-sizing: border-box; width: calc(var(--rail-w0) - 6px);
     border: 1px solid transparent; border-radius: 13px; transition: border-color var(--d-mod), background var(--d-mod); }
   #rail .rail-prem.has-pins { border-color: var(--line); background: var(--surface); }
   #rail:has(.rail-prem.has-pins) > .rail-sep { display: none; }   /* le cadre du tiroir sépare déjà : 7 px rendus au rail du popup */
@@ -330,22 +335,34 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
   html.side-open:not(.in-panel) #rail .rail-pins { grid-template-columns: repeat(2, 21px); }
   html.side-open:not(.in-panel) #rail .rail-pins > * { width: 21px; height: 26px; }
   @media (prefers-reduced-motion: reduce) { #rail .rail-fold, #rail .rail-fold-btn .ic { transition: none; } }
-  /* Replier le rail entier : la poignée est au pied du rail ; replié, il ne reste qu'une gouttière de 14 px,
-     cliquable sur toute sa hauteur. Tout ce qui dépend de `--rail-w` (page, bandeau, menus) suit tout seul. */
-  #rail .rail-toggle { flex: none; display: grid; place-items: center; width: 100%; height: 14px; padding: 0; border: 0;
-    background: none; color: var(--faint); cursor: pointer; transition: color var(--d-fast), background var(--d-fast); }
-  #rail .rail-toggle:hover, #rail .rail-toggle:focus-visible { color: var(--fg); background: var(--surface-2); }
-  #rail .rail-toggle .ic { width: 11px; height: 11px; stroke-width: 2.6; transform: rotate(90deg); transition: transform .28s cubic-bezier(.3, .7, .2, 1); }
-  #rail > :not(.rail-toggle) { transition: opacity .2s .08s; }
-  html.rail-folded { --rail-w: 14px; }
-  html.rail-folded #rail { overflow: hidden; }
-  html.rail-folded #rail > :not(.rail-toggle) { opacity: 0; visibility: hidden; transition: opacity .12s, visibility 0s .12s; }
-  html.rail-folded #rail .rail-toggle { position: absolute; inset: 0; height: auto; place-items: end center; padding-bottom: 9px; }
-  html.rail-folded #rail .rail-toggle .ic { transform: rotate(-90deg); }
-  html.rail-anim #rail { transition: width .28s cubic-bezier(.3, .7, .2, 1); }
-  html.rail-anim body { transition: padding-left .28s cubic-bezier(.3, .7, .2, 1); }
-  html.rail-anim[data-ui=neuronal] .top { transition: margin-left .28s cubic-bezier(.3, .7, .2, 1); }
-  @media (prefers-reduced-motion: reduce) { html.rail-anim :is(#rail, body, .top), #rail .rail-toggle .ic, #rail > * { transition: none !important; } }
+  /* Replier le rail entier (#btn-rail, au coin du bandeau). Trois temps qui se chevauchent :
+     1. chaque entrée du rail est aspirée vers le bouton, l'une après l'autre en partant du haut : popup.js a mesuré
+        sa distance jusqu'à lui (`--fy`) et son rang (`--fi`) ; elle glisse sous le bandeau en rétrécissant ;
+     2. `--rail-w` tombe à 0 : le rail est découpé par la droite, la page glisse à sa place, le coin arrondi du
+        cadre se redresse (`--rail-r`) et le trait du bandeau s'allonge jusqu'au bord ;
+     3. le bouton « avale » (rail-gulp) et sa flèche se retourne.
+     Déplier rejoue le tout à l'envers : la place d'abord, puis les entrées qui ressortent avec un léger rebond. */
+  html.rail-folded { --rail-w: 0px; }
+  html.rail-folded #rail { visibility: hidden; transition: visibility 0s .75s; }   /* ni clic ni tabulation une fois rangé */
+  html.rail-folded #rail :is(.tabs > *, .rail-end > *), html.rail-folded #rail > :is(.rail-sep, .qj-rail) {
+    transform: translateY(var(--fy, -80px)) scale(.3); opacity: 0;
+  }
+  html.rail-anim { transition: --rail-w .44s cubic-bezier(.32, .72, 0, 1); }   /* déplier : la place s'ouvre vite, les entrées y retombent */
+  html.rail-anim.rail-folded { transition: --rail-w .5s cubic-bezier(.65, 0, .35, 1) .16s; }   /* replier : départ lent, le temps que les entrées s'envolent */
+  html.rail-anim #rail :is(.tabs > *, .rail-end > *), html.rail-anim #rail > :is(.rail-sep, .qj-rail) {   /* la sortie */
+    transition: transform .42s cubic-bezier(.2, 1.25, .4, 1) calc(110ms + var(--fi, 0) * 28ms), opacity .2s ease-out calc(110ms + var(--fi, 0) * 28ms),
+      background var(--d-fast), color var(--d-fast);
+  }
+  html.rail-anim.rail-folded #rail :is(.tabs > *, .rail-end > *), html.rail-anim.rail-folded #rail > :is(.rail-sep, .qj-rail) {   /* l'entrée */
+    transition: transform .32s cubic-bezier(.55, 0, .85, .45) calc(var(--fi, 0) * 14ms), opacity .18s ease-in calc(80ms + var(--fi, 0) * 14ms);
+  }
+  @keyframes rail-gulp { 0%, 100% { transform: none; } 45% { transform: scale(1.16); } 70% { transform: scale(.95); } }
+  @keyframes rail-pop { 0% { transform: scale(.9); } 55% { transform: scale(1.08); } 100% { transform: none; } }
+  html.rail-anim.rail-folded .rail-toggle { animation: rail-gulp .5s .22s; }
+  html.rail-anim:not(.rail-folded) .rail-toggle { animation: rail-pop .4s; }
+  @media (prefers-reduced-motion: reduce) {
+    html.rail-anim, html.rail-anim #rail *, html.rail-anim .rail-toggle, .rail-toggle .pl-arrow { transition: none !important; animation: none !important; }
+  }
   #rail .pill { position: absolute; top: 1px; right: 10px; margin: 0; min-width: 15px; padding: 0 4px; border-radius: 8px; line-height: 15px; font-size: 10px; background: var(--accent); color: #04101f; }
   #rail .pill.amber { background: var(--warn); }
   #rail .rail-sep { flex: none; width: 28px; height: 1px; margin: 2px 0; background: var(--line); }   /* 2 px : quatre épinglés et les jeux tiennent en 600 px */
@@ -356,15 +373,36 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
   html.side-open #rail :is(.tab, .rail-btn), html.in-panel #rail :is(.tab, .rail-btn) { padding: 10px 0; }
   html.side-open #rail .pill, html.in-panel #rail .pill { top: 4px; right: 3px; }
 
-  /* Le bandeau (13 déc., maquette N1) : l'en-tête coiffe le rail ET la page, et le compte (portrait, pseudo,
-     chevron) y tient dans une capsule. Le rail commence dessous (`--band-h`). */
+  /* Le bandeau (13 déc., maquette N1) et le rail ne font qu'un : un cadre en L, de la même couleur, autour de la
+     page. Le trait qui le borde est continu, avec un coin arrondi à leur rencontre ; il est dessiné par le
+     bandeau (ses deux pseudo-éléments), pas par des bordures, pour suivre `--rail-w` quand le rail se replie.
+     Dans le coin, au-dessus du rail : le bouton qui le replie. Puis le compte dans sa capsule, aligné sur les cartes. */
   [data-ui=neuronal] .top {
     position: relative; z-index: 6; box-sizing: border-box; height: var(--band-h);
-    margin-left: calc(-1 * var(--rail-w)); padding: 0 12px 0 8px;
-    border-bottom: 1px solid var(--line); background: var(--panel);
+    margin-left: calc(-1 * var(--rail-w)); padding: 0 12px 0 0; gap: 0; background: var(--panel);
   }
+  [data-ui=neuronal] .top::before {   /* le trait sous le bandeau, à droite du coin */
+    content: ""; position: absolute; left: calc(var(--rail-w) + var(--rail-r)); right: 0; top: 100%; height: 1px; background: var(--line); pointer-events: none;
+  }
+  [data-ui=neuronal] .top::after {    /* le coin arrondi (rempli de la couleur du cadre à l'extérieur de l'arc), puis le trait le long du rail */
+    content: ""; position: absolute; left: var(--rail-w); top: 100%; width: var(--rail-r); height: calc(100vh - var(--band-h)); pointer-events: none;
+    background:
+      radial-gradient(farthest-side circle at 100% 100%, transparent calc(100% - 1px), var(--line) calc(100% - 1px), var(--line) 100%, var(--panel) 100%) 0 0 / var(--rail-r) var(--rail-r) no-repeat,
+      linear-gradient(var(--line), var(--line)) 0 var(--rail-r) / 1px 100% no-repeat;
+  }
+  .rail-toggle {
+    flex: none; display: grid; place-items: center; width: 38px; height: 38px; margin: 0 calc((var(--rail-w0) - 38px) / 2); padding: 0; cursor: pointer;
+    border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface-2); color: var(--dim);   /* un vrai bouton, visible au repos : la première poignée, au pied du rail, était trop discrète */
+    transition: background var(--d-fast), color var(--d-fast), border-color var(--d-fast);
+  }
+  .rail-toggle:hover, .rail-toggle:focus-visible { background: var(--surface-3); color: var(--fg); }
+  .rail-toggle:active { background: var(--sel); }
+  html.rail-folded .rail-toggle { color: var(--accent); }
+  .rail-toggle .ic { width: 19px; height: 19px; }
+  .rail-toggle .pl-arrow { transform-box: fill-box; transform-origin: center; transition: transform .4s cubic-bezier(.3, 1.3, .5, 1); }
+  html.rail-folded .rail-toggle .pl-arrow { transform: translateX(1px) scaleX(-1); }
   [data-ui=neuronal] .me {
-    height: 44px; max-width: 270px; margin: 0; padding: 0 10px 0 5px; gap: 10px;
+    height: 44px; max-width: 270px; margin: 0 6px 0 10px; padding: 0 10px 0 5px; gap: 10px;
     border: 1px solid var(--line-2); border-radius: 15px; background: var(--surface-2);
   }
   [data-ui=neuronal] .me:hover, [data-ui=neuronal] .me[aria-expanded="true"] { background: var(--surface-3); }
@@ -372,23 +410,23 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
   [data-ui=neuronal] .status { padding-top: 7px; }
   .foot .qj { display: none; }      /* les jeux favoris sont sur le rail (.qj-rail) */
   #btn-menu { display: none; }      /* « Plus », au pied du rail, ouvre la même feuille */
-  .me-menu { left: calc(var(--rail-x) + 8px); top: calc(var(--band-h) - 4px); max-height: calc(100vh - var(--band-h) - 8px); }
+  .me-menu { left: calc(var(--rail-x) + var(--rail-w0) + 10px); top: calc(var(--band-h) - 4px); max-height: calc(100vh - var(--band-h) - 8px); }
   .me-menu[data-kind="menu"] { top: auto; bottom: 10px; left: calc(var(--rail-x) + var(--rail-w) + 6px); max-height: calc(100vh - 24px); transform-origin: 0 100%; }
   .me-menu :is([data-mm="history"], [data-mm="options"]) { display: none; }   /* déjà sur le rail */
   .rn-toast { left: calc(50% + (var(--rail-x) + var(--rail-w)) / 2); }
 }
 @media (max-width: 399.98px) {
-  .me-chev { display: none; }   /* pas la place : le pseudo d'abord */
+  .me-chev, .rail-toggle { display: none; }   /* pas la place : le pseudo d'abord ; et pas de rail à replier */
   #rail { display: contents; }
-  #rail :is(.rail-ic, .rail-sep, .rail-btn, .rail-end, .qj-rail, .rail-fold, .rail-fold-btn, .rail-toggle, .tab.rail-only, .tab.home .tab-l) { display: none; }
+  #rail :is(.rail-ic, .rail-sep, .rail-btn, .rail-end, .qj-rail, .rail-fold, .rail-fold-btn, .tab.rail-only, .tab.home .tab-l) { display: none; }
   #rail .rail-prem { display: contents; }
 }
 
 /* ------------------------- le sommaire Premium (13 déc.) -------------------------
-   Six cartes, deux par ligne, puis Mass send sur toute la largeur. Les couleurs sont celles des rangs Neuronal,
+   Huit cartes, deux par ligne (icône et nom sur une ligne, la phrase dessous), puis Mass send sur toute la largeur. Les couleurs sont celles des rangs Neuronal,
    déjà en place sur les cartes de joueur (content/profile-card.js, search-user.js) : le dégradé du rang de
    l'abonné (`.elite`, `.insider`, `.tracker`, posé par premiumHub), et celui d'Elite tant qu'on n'est pas abonné. */
-.pf-list.ph { gap: 6px; --rk1: #5ce1e6; --rk2: #f5d27a; }
+.pf-list.ph { gap: 6px; padding-bottom: 8px; --rk1: #5ce1e6; --rk2: #f5d27a; }
 .ph.insider { --rk1: #ff6b9d; --rk2: #ffc1d6; }
 .ph.tracker { --rk1: #00c2a8; --rk2: #8ff5e4; }
 .ph-hero {
@@ -415,14 +453,16 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
 .ph-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .ph-cell { position: relative; display: grid; min-width: 0; }
 .ph-cell.ph-wide { grid-column: 1 / -1; }
-.ph-card {   /* serrées (7 px de marge, icône de 26 px) : les sept cartes tiennent sans défiler */
-  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 11px; text-align: left; cursor: pointer;
+.ph-card {   /* serrées (7 px de marge, icône de 26 px) : les neuf cartes tiennent sans défiler */
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 11px; text-align: left; cursor: pointer;
   border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit;
   transition: background var(--d-fast), border-color var(--d-fast), transform var(--d-mod) var(--spring-pop);
 }
 .ph-card:hover, .ph-card:focus-visible { background: var(--surface-2); border-color: var(--line-2); transform: translateY(-1px); }
 .ph-card:active { transform: scale(.98); }
-.ph-card .jr-ic { box-sizing: border-box; width: 26px; height: 26px; margin-bottom: 3px; border-radius: 8px; }
+.ph-top { display: flex; align-items: center; gap: 9px; width: 100%; min-width: 0; margin-bottom: 4px; padding-right: 24px; }
+.ph-top b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-card .jr-ic { flex: none; box-sizing: border-box; width: 26px; height: 26px; border-radius: 8px; }
 .ph-card .jr-ic .ic { width: 14px; height: 14px; }
 .ph-card b { font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; }
 .ph-card small { color: var(--dim); font-size: 11.5px; line-height: 1.3; }
@@ -437,7 +477,6 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
 .ph-card.prem:hover, .ph-card.prem:focus-visible { border-color: color-mix(in srgb, var(--rk1) 45%, var(--line)); }
 /* Mass send : une carte sur toute la largeur, en ligne. Barrée dans le paquet publié sans lui (flags.js, MYd 7 déc.). */
 .ph-wide .ph-card { flex-direction: row; align-items: center; gap: 10px; padding: 7px 40px 7px 11px; }
-.ph-wide .ph-card .jr-ic { margin-bottom: 0; }
 .ph-wide .ph-card > span:not(.jr-ic) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .ph-card:disabled { opacity: .5; cursor: not-allowed; transform: none; }
 .ph-card:disabled b { text-decoration: line-through; }
@@ -450,5 +489,5 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
 .ph-pin.on .ic { fill: currentColor; }
 .ph-pin:disabled { opacity: .35; cursor: not-allowed; }
 .ph-wide .ph-pin { top: calc(50% - 11px); }
-@media (max-width: 399.98px) { .ph-pin { display: none; } .ph-wide .ph-card { padding-right: 11px; } }   /* pas de rail : rien à épingler */
+@media (max-width: 399.98px) { .ph-pin { display: none; } .ph-top { padding-right: 0; } .ph-wide .ph-card { padding-right: 11px; } }   /* pas de rail : rien à épingler */
 @media (prefers-reduced-motion: reduce) { .ph-card { transition: none; } .ph-card:hover, .ph-card:active { transform: none; } }

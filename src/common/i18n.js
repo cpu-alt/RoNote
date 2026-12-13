@@ -557,7 +557,6 @@ const EN = {
   'Son': 'Sound',
   // 13 déc. : le bouton « Menu » de l'en-tête, chaque outil expliqué en une ligne
   "Menu": "Menu",
-  "Tout ce que RoNote a vu passer": "Everything RoNote has seen",
   "Ton annonce, republiée toute seule": "Your ad, reposted automatically",
   "Pour trancher un trade indécis": "Settles a trade you can't decide on",
   "pseudo masqué": "username hidden",
@@ -2324,7 +2323,6 @@ const EN = {
   "Annuler (Ctrl+Z)": "Undo (Ctrl+Z)",
   "Rétablir (Ctrl+Y)": "Redo (Ctrl+Y)",
   "Un trade, plusieurs joueurs": "One trade, many players",
-  "Best price, vrai prix, trades des joueurs": "Best price, true price, player trades",
   "{n} j": "{n}d",
   "en ligne < {d}": "online < {d}",
   "copie < {d}": "copy < {d}",

@@ -155,28 +155,7 @@ body.paused .me > .me-av { box-shadow: 0 0 0 1.5px var(--warn); }
 .mm-hint { margin: 2px 8px 6px; padding: 8px 10px; border-radius: 9px; background: var(--accent-soft, #4d9fff1f); color: var(--fg); font-size: 11.5px; line-height: 1.45; }
 .mm-sep { height: 1px; margin: 4px 6px; background: var(--line-soft); }
 /* 1er déc. : les vues du menu en tuiles, trois par ligne. */
-.mm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 2px 2px 4px; }
-.mm-row.mm-tile {
-  flex-direction: column; justify-content: center; gap: 5px; min-height: 58px; padding: 8px 4px;
-  border: 1px solid var(--line-soft); border-radius: 11px; background: var(--surface-2); text-align: center; font-size: 11px; font-weight: 600;
-  transition: background var(--d-fast), border-color var(--d-fast), transform var(--d-mod) var(--spring-pop);
-}
-.mm-row.mm-tile > .ic { width: 18px; height: 18px; color: var(--accent); }
-.mm-row.mm-tile > span { flex: none; line-height: 1.2; }
-.mm-row.mm-tile:hover, .mm-row.mm-tile:focus-visible { border-color: var(--line); background: var(--surface-3); }
-.mm-row.mm-tile:active { transform: scale(.95); }
 /* 5 déc. : Mass send et Premium, une ligne avec sous-titre. Premium en doré, sans crier. */
-.mm-row.mm-wide { gap: 10px; margin: 2px 2px 4px; width: calc(100% - 4px); padding: 9px 10px; border: 1px solid var(--line-soft); border-radius: 11px; background: var(--surface-2); }
-.mm-row.mm-wide > .ic:first-child { width: 18px; height: 18px; color: var(--accent); }
-.mm-row.mm-wide > span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.mm-row.mm-wide b { font-size: 12.5px; font-weight: 650; }
-.mm-row.mm-wide small { color: var(--faint); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mm-row.mm-wide .mm-go, .mm-row.mm-tool .mm-go { flex: none; width: 14px; height: 14px; color: var(--faint); transform: rotate(-90deg); }
-.mm-row.mm-wide:hover, .mm-row.mm-wide:focus-visible { border-color: var(--line); background: var(--surface-3); }
-.mm-row.mm-prem { border-color: #f5b94a55; background: linear-gradient(100deg, #f5b94a1f, #f5b94a08 70%); }
-.mm-row.mm-prem > .ic:first-child { color: #f5b94a; fill: #f5b94a; }
-.mm-row.mm-prem b { color: #ffd88a; }
-.mm-row.mm-prem:hover, .mm-row.mm-prem:focus-visible { border-color: #f5b94a99; background: linear-gradient(100deg, #f5b94a2e, #f5b94a10 70%); }
 
 /* Surveillance en pause : la reprise est sur la ligne d'état, là où on le lit. */
 .st-resume {
@@ -1505,8 +1484,6 @@ button.icon .ic { width: 16px; height: 16px; }
 /* ============================== pile ou face ============================ */
 /* Onglet icône, comme l'accueil. La scène reprend la carte du Portefeuille :
    verre bleu nuit, halo bleu, et un jeton aux couleurs de RoNote. */
-.tabs .tab.coin-tab { flex: 0 0 30px; padding: 7px 0; }
-.tab.coin-tab .ic { width: 15px; height: 15px; vertical-align: -3px; }
 
 .cf { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; }
 
@@ -2941,9 +2918,6 @@ span.ta-slot { cursor: default; }
 
 /* Accueil : la meilleure offre en vraie carte dans « À traiter », et les outils du menu posés à plat. */
 .h-best .tc { margin: 2px 0 4px; background: var(--surface-2); }
-.h-tools .mm-grid { padding: 0 0 4px; }
-.h-tools .mm-row.mm-wide { margin: 0 0 4px; width: 100%; }
-.h-tools .mm-row.mm-wide:last-child { margin-bottom: 0; }
 
 /* 13 déc. : le menu a son bouton, écrit en toutes lettres. Avant, il se cachait derrière le nom du compte,
    que rien ne désignait comme dépliable. */
@@ -2961,5 +2935,3 @@ span.ta-slot { cursor: default; }
 /* Sa feuille tombe sous lui, à droite ; chaque outil dit ce qu'il fait. */
 .me-menu[data-kind="menu"] { left: auto; right: 8px; width: 304px; transform-origin: calc(100% - 40px) 0; }
 .me-menu .mm-sec:first-child { border-top: 0; padding-top: 4px; }
-.mm-row.mm-tool { padding: 5px 8px 5px 6px; }
-.mm-row.mm-tool > .jr-ic { flex: none; width: 30px; height: 30px; border-radius: 10px; }

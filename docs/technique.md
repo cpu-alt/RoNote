@@ -2454,13 +2454,29 @@ refaire. Tout tient dans le bloc « le rail » en fin de `neuronal.css` ; le HTM
   popup, une seule en barre latérale (le rail y est étroit mais haut). Quatre épinglés, le carré des jeux et
   le pied du rail tiennent au pixel près dans les 600 px du popup : c'est ce qui fixe le maximum, et c'est
   pourquoi le séparateur sous le tiroir disparaît quand il a son cadre. Sous 400 px, pas de rail, pas d'épingles.
-- **Replier le rail entier** (`#btn-rail`, au pied du rail) : `html.rail-folded` ramène `--rail-w` à 14 px, et tout
-  ce qui en dépend (marge de la page, bandeau, menus, toast) suit sans autre règle. `--rail-w0` garde la largeur
-  dépliée : c'est elle qui fixe la largeur de la fenêtre du popup, pour qu'elle ne change pas de taille. Replié,
-  le contenu du rail est en `visibility: hidden` (ni clic ni tabulation) et la poignée couvre toute la gouttière.
-  Les transitions (`width`, `padding-left`, `margin-left`) ne sont posées qu'au premier clic (`html.rail-anim`) :
-  un rail gardé replié s'ouvre sans glisser. Même mémoire que le tiroir (`foldable`, clé `ronote.railFolded`).
-  Sous 400 px, rien de tout cela : le rail est déjà une rangée d'onglets.
+- **Le cadre en L** (MYd : « j'aimais bien la barre continue, fusionnée avec la barre du haut ») : le bandeau et le
+  rail ont la même couleur et un seul trait les borde, avec un coin arrondi à leur rencontre. Ce trait n'est pas
+  fait de bordures : ce sont les deux pseudo-éléments de `.top` (le trait sous le bandeau ; le coin en dégradé
+  radial puis le trait le long du rail), placés d'après `--rail-w` et `--rail-r = min(14px, --rail-w)`. Ainsi le
+  coin se redresse et le trait s'allonge tout seuls quand le rail se replie.
+- **Replier le rail entier** (`#btn-rail`, un bouton de 38 px au coin du bandeau, au-dessus du rail ; la première
+  poignée, une flèche de 11 px au pied du rail, était trop discrète et dure à viser). `html.rail-folded` met
+  `--rail-w` à 0. La variable est déclarée en `@property` (une longueur) pour être animable : la marge de la
+  page, le bandeau, le coin et la découpe du rail en dépendent et bougent d'un seul mouvement, sans une
+  transition par propriété. Le rail lui-même garde sa largeur (`--rail-w0`, qui fixe aussi celle de la fenêtre
+  du popup) et est découpé par la droite (`clip-path`) : rien ne s'écrase dedans pendant le mouvement.
+  L'animation : au clic, popup.js mesure pour chaque entrée sa distance jusqu'au bouton (`--fy`, par `offsetTop`,
+  que les transformations ne faussent pas) et son rang (`--fi`) ; le CSS les y aspire en décalé (ou les en fait
+  ressortir avec un rebond), pendant que `--rail-w` suit avec un léger retard, et le bouton « avale »
+  (`rail-gulp`). Replié, le rail est en `visibility: hidden` (ni clic ni tabulation). `html.rail-anim` n'est posé
+  qu'au premier clic : un rail gardé replié s'ouvre sans rien animer. Même mémoire que le tiroir (`foldable`,
+  clé `ronote.railFolded`). Sous 400 px, rien de tout cela : pas de rail, pas de bouton. Firefox anime
+  `@property` depuis la 128, notre minimum ; sans lui le repli serait sec, mais juste.
+- **Tous les outils dans le sommaire Premium** (MYd : « je ne comprends pas l'utilité du cadre en bas si on met tout
+  là ») : Trade ads et Pile ou face y ont leur carte et leur onglet épinglable (`data-under="premium"`). Le bloc
+  « Outils » de l'accueil est retiré, et la feuille « Plus » ne garde que le mode anonyme, la pause et la barre
+  latérale (plus Journal et Réglages sous 400 px, où le rail n'existe pas). Huit cartes en tenant l'icône et le
+  nom sur une ligne, la phrase dessous : avec Mass send, le tout tient sans défiler dans les 600 px du popup.
 - **Replier le tiroir** : la poignée (`#btn-fold`) pose `.folded`, et la hauteur s'anime en CSS seul
   (`grid-template-rows: 1fr → 0fr`, le contenu en `min-height: 0; overflow: hidden`). Replié, le contenu est
   `inert`, et comme il garde un `offsetParent`, `onBar` le compte comme absent : l'outil ouvert allume

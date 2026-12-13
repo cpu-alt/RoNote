@@ -267,44 +267,6 @@ function renderMe() {
 
 const menuRow = (act, icon, label, extra = '') =>
   `<button class="mm-row" role="menuitem" data-mm="${act}">${ic(icon)}<span>${label}</span>${extra}</button>`;
-// 1er déc. : les vues en tuiles (trois par ligne), les réglages du moment en lignes dessous.
-const menuTile = (act, icon, label) =>
-  `<button class="mm-row mm-tile" role="menuitem" data-mm="${act}">${ic(icon)}<span>${label}</span></button>`;
-
-// 5 déc. : une ligne mise en avant, titre et sous-titre (Mass send en tête des outils, Premium dessous).
-const menuWide = (act, icon, title, sub, cls = '') =>
-  `<button class="mm-row mm-wide ${cls}" role="menuitem" data-mm="${act}">${ic(icon)}<span><b>${title}</b><small>${escapeHtml(sub)}</small></span>${ic('chevron', 'mm-go')}</button>`;
-
-/**
- * Les outils de RoNote, dits une fois : le menu les explique en une ligne, l'accueil les pose en tuiles.
- * 13 déc., « une réorganisation complète » : UN OUTIL, UN ENDROIT. Profils, Deals et Value changes étaient ici, dans
- * l'onglet « Deals » et sur l'accueil : ils ne vivent plus que dans leur onglet, « Premium » sur le rail (il s'ouvrait
- * sur Profils). Le menu ne porte que ce qui n'a pas d'onglet ; Réglages et la barre latérale y ont quitté l'en-tête.
- */
-const tools = () => [
-  ['tradeads', 'send', t('Trade ads'), t('Ton annonce, republiée toute seule')],
-  ['history', 'journal', t('Journal'), t('Tout ce que RoNote a vu passer')],
-  ['coin', 'coin', t('Pile ou face'), t('Pour trancher un trade indécis')]
-];
-// Une ligne du menu, dans le vocabulaire de l'accueil (« À traiter ») : icône, nom, ce que ça fait.
-const menuTool = ([act, icon, label, sub]) =>
-  `<button class="mm-row mm-tool" role="menuitem" data-mm="${act}"><span class="jr-ic" data-tone="accent">${ic(icon)}</span><span class="jr-m"><span class="jr-t">${label}</span><span class="jr-s">${escapeHtml(sub)}</span></span>${ic('chevron', 'mm-go')}</button>`;
-
-// 13 déc. : Mass send n'est plus ici ni sur le rail, il est dans le sommaire Premium (premiumHub).
-const toolsRows = (described = false) => `
-    ${described ? tools().map(menuTool).join('') : `<div class="mm-grid">${tools().map(([act, icon, label]) => menuTile(act, icon, label)).join('')}</div>`}
-    ${menuWide('premium', 'star', 'RoNote Premium', t('Best price, vrai prix, trades des joueurs'), 'mm-prem')}`;
-
-/**
- * 13 déc. : beaucoup d'utilisateurs ne trouvaient pas ces outils, rangés derrière le nom du compte (rien ne dit
- * qu'il se déplie). Ils sont maintenant posés sur l'accueil, sans rien à déplier, et le menu a son propre bouton,
- * écrit « Menu » (#btn-menu). Le nom du compte n'ouvre plus que les comptes.
- */
-const toolsHtml = () => `<section class="panel h-panel h-tools">
-    <div class="panel-h"><span>${t('Outils')}</span></div>
-    ${toolsRows()}
-  </section>`;
-
 function fillMeMenu() {
   const menu = $('#me-menu');
   if (!menu) return;
@@ -339,9 +301,7 @@ function fillMeMenu() {
 
   // Deux feuilles, un seul gabarit : « Menu » (outils et réglages du moment) et le compte (qui je suis, en changer).
   menu.innerHTML = menu.dataset.kind === 'menu'
-    ? `<div class="mm-sec">${t('Outils')}</div>
-    ${toolsRows(true)}
-    <div class="mm-sec">RoNote</div>
+    ? `${menuRow('history', 'journal', t('Journal'))}
     ${menuRow('anon', anon ? 'eye-off' : 'eye', t(anon ? 'Quitter le mode anonyme' : 'Mode anonyme'), '<kbd>H</kbd>')}
     ${menuRow('pause', data.settings?.enabled ? 'pause' : 'play', t(data.settings?.enabled ? 'Mettre en pause' : 'Reprendre la surveillance'))}
     ${menuRow('side', IN_PANEL ? 'popup' : 'sidebar', t(IN_PANEL ? 'Revenir au popup' : 'Ouvrir en barre latérale'))}
@@ -1833,10 +1793,12 @@ const premiumTools = () => [
   ['profiles', 'radar', t('Profils'), t('Les joueurs à qui proposer un trade'), 'prem'],
   ['deals', 'flame', t('Deals'), t('Les bonnes affaires du marché, en direct'), 'prem'],
   ['myitems', 'box', t('Mes items'), t('Le meilleur prix de chacun de tes items'), 'prem'],
+  ['tradeads', 'megaphone', t('Trade ads'), t('Ton annonce, republiée toute seule'), 'prem'],
   ['vchanges', 'trend-up', t('Value changes'), t('Les values qui viennent de bouger'), 'free'],
   // Freemium : gratuit avec une limite que l'abonnement lève (3 items surveillés ; deals relus toutes les 15 min).
   ['watch', 'eye', t('Watchlist'), t('Une alerte quand un item passe sous ton prix'), 'mix'],
-  ['rdeals', 'percent', "Rolimon's", t('Les deals de rolimons.com'), 'mix']
+  ['rdeals', 'percent', "Rolimon's", t('Les deals de rolimons.com'), 'mix'],
+  ['coin', 'coin', t('Pile ou face'), t('Pour trancher un trade indécis'), 'free']
 ];
 const PIN_MAX = 4;   // la grille du rail en tient quatre sans le faire défiler (popup de 600 px de haut)
 // Pas d'étiquette par carte : la pastille de l'icône dit le statut (pleine, cerclée, neutre), et le bandeau en donne la clé (neutre = gratuit, sans le dire).
@@ -1855,8 +1817,8 @@ function premiumHub() {
       <button class="ph-state" data-settings="s-premium" hidden></button></div>
     <div class="ph-grid">${premiumTools().map(([go, icon, name, sub, kind]) => `
       <div class="ph-cell"><button class="ph-card ${kind}" data-go-tab="${go}">
-        <span class="jr-ic" title="${KIND()[kind]}">${ic(icon)}</span>
-        <b>${name}</b><small>${escapeHtml(sub)}</small></button>${pin(go)}</div>`).join('')}
+        <span class="ph-top"><span class="jr-ic" title="${KIND()[kind]}">${ic(icon)}</span><b>${name}</b></span>
+        <small>${escapeHtml(sub)}</small></button>${pin(go)}</div>`).join('')}
       <div class="ph-cell ph-wide"><button class="ph-card mix" data-mm="mass"${MASS_SEND ? '' : ' disabled'}>
         <span class="jr-ic" title="Freemium">${ic('workflow')}</span>
         <span><b>Mass send</b><small>${escapeHtml(MASS_SEND ? t('Un trade, plusieurs joueurs') : t('Bientôt'))}</small></span></button>${MASS_SEND ? pin('mass') : ''}</div></div></div>`;
@@ -2180,7 +2142,7 @@ function renderHome(entering) {
       : todoHtml;
 
   const typed = document.getElementById('h-uq')?.value || '';   // un redessin ne vide pas la saisie
-  listEl.innerHTML = hero + join + segsHtml + segHtml + recentHtml + toolsHtml() + usersHtml + tiles + news;
+  listEl.innerHTML = hero + join + segsHtml + segHtml + recentHtml + usersHtml + tiles + news;
   if (!entering && !REDUCED_MOTION && best && homeBest !== undefined && best.tradeId !== homeBest) listEl.querySelector('.h-best .tc')?.classList.add('tc-new');
   homeBest = best?.tradeId ?? null;
   if (typed) document.getElementById('h-uq').value = typed;
@@ -3563,7 +3525,7 @@ const LIST_ACTIONS = [
   ['[data-settings]', (el) => B.tabs.create({ url: B.runtime.getURL(`options/options.html#${el.dataset.settings}`) })],
   ['[data-go]', (el) => selectTab(el.dataset.go)],
   ['[data-hseg]', (el) => { homeSeg = el.dataset.hseg; lastListSig = ''; renderList(); }],
-  [':is(.h-tools, .ph) [data-mm]', (el) => menuAct(el.dataset.mm)],
+  ['.ph [data-mm]', (el) => menuAct(el.dataset.mm)],
   ['[data-pin]', (el) => togglePin(el.dataset.pin)],
   ['[data-zoomid]', (el) => openZoom(Number(el.dataset.zoomid))],
   ['[data-join]', (el) => joinNeuronal(el.dataset.join === 'yes')],
@@ -3759,9 +3721,20 @@ document.querySelectorAll('.tab').forEach(el => {
 });
 
 foldable($('#btn-fold'), 'ronote.pinsFolded', setFolded);
-// Le rail entier : `rail-anim` n'arrive qu'au premier clic, pour qu'un rail gardé replié s'ouvre sans glisser.
+// Le rail entier. Avant chaque repli ou dépli, on mesure pour chaque entrée la distance jusqu'au bouton du bandeau
+// (`--fy`) et son rang (`--fi`) : le CSS les y aspire, ou les en fait sortir, l'une après l'autre. `rail-anim`
+// n'arrive qu'au premier clic, pour qu'un rail gardé replié s'ouvre sans rien animer.
 foldable($('#btn-rail'), 'ronote.railFolded', (folded) => document.documentElement.classList.toggle('rail-folded', folded));
-$('#btn-rail').addEventListener('click', () => document.documentElement.classList.add('rail-anim'), true);
+$('#btn-rail').addEventListener('click', () => {
+  const rail = $('#rail');
+  const target = -$('.top').offsetHeight / 2;   // le centre du bouton, compté depuis le haut du rail
+  const topIn = (el) => { let y = 0; for (let n = el; n && n !== rail; n = n.offsetParent) y += n.offsetTop; return y; };   // offsetTop ignore les transformations : juste même replié
+  [...rail.querySelectorAll('.tabs > *, :scope > .rail-sep, :scope > .qj-rail, .rail-end > *')].filter(el => el.offsetHeight).forEach((el, i) => {
+    el.style.setProperty('--fy', `${Math.round(target - (topIn(el) - rail.scrollTop) - el.offsetHeight / 2)}px`);
+    el.style.setProperty('--fi', i);
+  });
+  document.documentElement.classList.add('rail-anim');
+}, true);
 $('#btn-me').addEventListener('click', () => openMeMenu('me'));
 $('#btn-menu').addEventListener('click', () => openMeMenu('menu'));
 $('#btn-more').addEventListener('click', () => openMeMenu('menu'));
