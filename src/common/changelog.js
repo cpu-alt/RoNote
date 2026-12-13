@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Outils Premium : en défilant, les fiches ne passent plus au-dessus ni à travers l'en-tête de la liste.",
+        "Premium tools: while scrolling, cards no longer show above or through the list header."),
       item("Filtres de Profils et de Deals refaits : une feuille flottante qui s'ouvre en douceur, des interrupteurs, et une puce par filtre actif (un clic le retire).",
         "Profiles and Deals filters redone: a floating sheet that opens smoothly, switches, and one chip per active filter (one click removes it)."),
       item("Popup : le menu « Plus » disparaît : la pause et la barre latérale sont des boutons de l'en-tête, le mode anonyme et « Mes trades » sont dans la feuille du compte.",
