@@ -705,10 +705,11 @@ doc.open();
 doc.write(html);
 doc.close();
 
-// La fiche d'un joueur élargit le popup : le cadre suit, comme le fait Chrome.
+// Le popup fixe sa largeur (rail compris, et la fiche d'un joueur l'élargit) : le cadre suit, comme le fait Chrome.
 {
   const fit = () => {
-    const w = doc.documentElement.classList.contains('side-open') ? Math.max(420, doc.body?.offsetWidth || 0) : 420;
+    if (doc.documentElement.classList.contains('in-panel')) return;   // barre latérale : la largeur est celle qu'on lui donne
+    const w = doc.body?.offsetWidth || 498;   // 420 + le rail, 800 fiche ouverte
     frame.style.width = frame.parentElement.style.width = w + 'px';
   };
   new frame.contentWindow.MutationObserver(fit).observe(doc.documentElement, { attributes: true, attributeFilter: ['class'] });

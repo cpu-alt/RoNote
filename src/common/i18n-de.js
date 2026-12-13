@@ -2843,6 +2843,7 @@ export const DE = {
   "Robux que tu demandes": "Robux, die du verlangst",
   "tu touches {n} après la taxe de 30 %": "du bekommst {n} nach 30 % Gebühr",
   "Parti": "Weg",
-  "Marché": "Markt",
+  "Plus": "Mehr",
+  "Mass send": "Mass send",
   "Profils, deals, values, watchlist": "Profile, Deals, Values, Watchlist",
 };

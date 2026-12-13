@@ -281,7 +281,7 @@ const menuWide = (act, icon, title, sub, cls = '') =>
 /**
  * Les outils de RoNote, dits une fois : le menu les explique en une ligne, l'accueil les pose en tuiles.
  * 13 déc., « une réorganisation complète » : UN OUTIL, UN ENDROIT. Profils, Deals et Value changes étaient ici, dans
- * l'onglet « Deals » et sur l'accueil : ils ne vivent plus que dans leur onglet, renommé « Marché » (il s'ouvrait
+ * l'onglet « Deals » et sur l'accueil : ils ne vivent plus que dans leur onglet, « Premium » sur le rail (il s'ouvrait
  * sur Profils). Le menu ne porte que ce qui n'a pas d'onglet ; Réglages et la barre latérale y ont quitté l'en-tête.
  */
 const tools = () => [
@@ -357,8 +357,8 @@ function fillMeMenu() {
     ${me ? menuRow('profile', 'external', t('Mon profil Roblox')) : ''}`;
 }
 
-const MENU_BTN = { me: '#btn-me', menu: '#btn-menu' };
-const menuBtn = (menu) => $(MENU_BTN[menu?.dataset.kind] || MENU_BTN.me);
+// « Menu » a deux boutons, un par mise en page : « Plus » au pied du rail, « Menu » dans l'en-tête de la rangée d'onglets.
+const menuBtn = (menu) => menu?.dataset.kind === 'menu' ? [$('#btn-more'), $('#btn-menu')].find(b => b.offsetParent) || $('#btn-menu') : $('#btn-me');
 
 function openMeMenu(kind) {
   const old = $('#me-menu');
@@ -400,7 +400,7 @@ function closeMeMenu({ focus = false } = {}) {
 }
 
 function outsideMeMenu(e) {
-  if (!e.target.closest('#me-menu, #btn-me, #btn-menu')) closeMeMenu();
+  if (!e.target.closest('#me-menu, #btn-me, #btn-menu, #btn-more')) closeMeMenu();
 }
 
 const ROBLOX_HOME = 'https://www.roblox.com/home';
@@ -994,7 +994,7 @@ document.addEventListener('keydown', (e) => {
   const key = e.key.toLowerCase();
   if (plain && key === 'h') { e.preventDefault(); toggleAnon(); return; }
   if (plain && !zoom && !side) {
-    const to = /^[1-9]$/.test(e.key) && document.querySelectorAll('.tab:not([hidden])')[Number(e.key) - 1];
+    const to = /^[1-9]$/.test(e.key) && shownTabs()[Number(e.key) - 1];
     if (to) { e.preventDefault(); to.click(); return; }
     if (key === 'r') { e.preventDefault(); $('#btn-refresh').click(); return; }
     if (key === 't') { e.preventDefault(); $('#btn-trade').click(); return; }
@@ -1794,6 +1794,9 @@ async function joinNeuronal(yes) {
 }
 
 /** Change d'onglet comme un clic sur la barre. */
+/** Les onglets qu'on voit : `hidden` ou masqué par la mise en page (Journal hors du rail). */
+const shownTabs = () => [...document.querySelectorAll('.tab')].filter(el => el.offsetParent);
+
 function selectTab(name) {
   document.querySelector(`.tab[data-tab="${name}"]`)?.click();
 }
@@ -3574,9 +3577,9 @@ document.fonts?.ready?.then(moveTabIndicator);
  * annonce et ce que le clavier attend d'un `role="tablist"`.
  */
 document.querySelector('.tabs')?.addEventListener('keydown', (e) => {
-  const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+  const step = ['ArrowRight', 'ArrowDown'].includes(e.key) ? 1 : ['ArrowLeft', 'ArrowUp'].includes(e.key) ? -1 : 0;   // le rail est vertical
   if (!step) return;
-  const tabs = [...document.querySelectorAll('.tab:not([hidden])')];
+  const tabs = shownTabs();
   const at = tabs.indexOf(document.activeElement);
   if (at < 0) return;
   e.preventDefault();
@@ -3598,7 +3601,8 @@ document.querySelectorAll('.tab').forEach(el => {
       x.classList.remove('active');
       x.setAttribute('aria-selected', 'false');
     });
-    const shown = el.dataset.under ? document.querySelector(`.tab[data-tab="${el.dataset.under}"]`) || el : el;
+    // un onglet sans place sur la barre allume son parent ; Journal a la sienne sur le rail
+    const shown = el.dataset.under && !el.offsetParent ? document.querySelector(`.tab[data-tab="${el.dataset.under}"]`) || el : el;
     shown.classList.add('active');
     shown.setAttribute('aria-selected', 'true');
     tab = el.dataset.tab;
@@ -3611,6 +3615,10 @@ document.querySelectorAll('.tab').forEach(el => {
 
 $('#btn-me').addEventListener('click', () => openMeMenu('me'));
 $('#btn-menu').addEventListener('click', () => openMeMenu('menu'));
+$('#btn-more').addEventListener('click', () => openMeMenu('menu'));
+// Les entrées du rail qui ne sont pas des onglets : Mass send (barré dans le paquet publié sans lui) et Réglages.
+document.querySelectorAll('.rail-btn[data-mm]').forEach(b => b.addEventListener('click', () => menuAct(b.dataset.mm)));
+if (!MASS_SEND) { const b = $('.rail-btn[data-mm="mass"]'); b.disabled = true; b.title = t('Bientôt'); }
 // Les objets des cartes Neuronal et de l'onglet Profils (nwcard.js, profiles.js) : un seul écouteur
 // pour tout le popup, fiches et superpositions comprises, qui se redessinent sans le recâbler.
 // Le sélecteur Profils | Deals en tête des deux vues.

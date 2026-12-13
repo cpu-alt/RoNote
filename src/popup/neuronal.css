@@ -260,3 +260,65 @@
 [data-ui=neuronal] .z-foot .z-accept { border: 0; background: rgba(63, 191, 127, .14); color: #bdf0d4; }
 [data-ui=neuronal] .z-foot .z-accept:hover { background: rgba(63, 191, 127, .22); }
 [data-ui=neuronal] .z-foot .z-accept.armed { background: var(--win); color: #062012; }
+
+/* ------------------------------- le rail (13 déc.) -------------------------------
+   La navigation tient debout à gauche, dans une largeur AJOUTÉE au popup : la page garde ses 420 px, aucune
+   carte n'a été resserrée. Fiche d'un joueur ouverte, Chrome plafonne à 800 px : le rail se réduit aux icônes
+   et la fiche passe de 380 à 322 px. En barre latérale il est en icônes aussi, et sous 400 px de large il
+   redevient la rangée d'onglets d'avant (avec son bouton « Menu »), faute de place pour les cartes. */
+:root { --rail-w: 78px; --rail-x: 0px; }
+html.side-open { --side-w: 322px; --rail-w: 58px; --rail-x: var(--side-w); }
+html.in-panel { --rail-w: 58px; --rail-x: 0px; }
+[data-ui=neuronal] body { width: calc(420px + var(--rail-w)); }
+html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
+
+@media (min-width: 400px) {
+  html[data-ui=neuronal] body, html.in-panel.side-open body { padding-left: calc(var(--rail-x) + var(--rail-w)); }
+  #rail {
+    position: fixed; z-index: 5; top: 10px; bottom: 10px; left: calc(var(--rail-x) + 10px); width: calc(var(--rail-w) - 10px);
+    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 50px 0 6px;
+    border: 1px solid var(--line); border-radius: 20px; background: transparent;   /* pas de fond : le rail se pose sur celui du popup */
+    overflow: hidden auto; scrollbar-width: none;
+  }
+  #rail .tabs, #rail .rail-end { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0; padding: 0; border: 0; background: none; overflow: visible; }
+  #rail .rail-end { margin-top: auto; }
+  #rail .tab-ind, #rail .fh { display: none; }
+  #rail .tab, #rail .rail-btn {
+    position: relative; flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    width: calc(var(--rail-w) - 12px); padding: 5px 0; border: 0; border-radius: 12px; background: none; cursor: pointer;
+    color: var(--dim); font-size: 9.5px; font-weight: 500; line-height: 1.25;
+    transition: background var(--d-fast), color var(--d-fast);
+  }
+  #rail .tab[hidden] { display: none; }
+  #rail i[data-ic] { display: grid; }
+  #rail .tab .ic, #rail .rail-btn .ic { width: 18px; height: 18px; }
+  #rail .tab-l { max-width: 100%; letter-spacing: -.03em;   /* « Abgeschlossen » tient tout juste */
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #rail .tab:hover, #rail .rail-btn:hover, #rail .rail-btn[aria-expanded="true"] { background: var(--surface-2); color: var(--fg); }
+  #rail .tab.active { background: var(--accent-soft); color: var(--accent); font-weight: 650; }
+  #rail .tab.active::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: currentColor; }
+  #rail .tab.disc-tab { color: #f5b94a; }
+  #rail .tab.disc-tab.active { background: #f5b94a26; }
+  #rail .pill { position: absolute; top: 0; right: 8px; margin: 0; min-width: 15px; padding: 0 4px; border-radius: 8px; line-height: 15px; font-size: 10px; background: var(--accent); color: #04101f; }
+  #rail .pill.amber { background: var(--warn); }
+  #rail .rail-sep { flex: none; width: 28px; height: 1px; margin: 4px 0; background: var(--line); }
+  #rail .rail-btn:disabled { opacity: .45; cursor: not-allowed; }
+  #rail .rail-btn:disabled .tab-l { text-decoration: line-through; }
+  /* en icônes : fiche d'un joueur ouverte, ou barre latérale */
+  html.side-open #rail .tab-l, html.in-panel #rail .tab-l { display: none; }
+  html.side-open #rail :is(.tab, .rail-btn), html.in-panel #rail :is(.tab, .rail-btn) { padding: 10px 0; }
+  html.side-open #rail .pill, html.in-panel #rail .pill { right: 2px; }
+
+  /* Le portrait du compte coiffe le rail ; il reste le bouton des comptes (#btn-me), posé ailleurs. */
+  .me > .me-av { position: fixed; z-index: 6; top: 20px; left: calc(var(--rail-x) + 10px + (var(--rail-w) - 42px) / 2); }
+  .me:active { transform: none; }   /* une transformation ferait du bouton le repère du portrait, qui sauterait */
+  #btn-menu { display: none; }      /* « Plus », au pied du rail, ouvre la même feuille */
+  .me-menu { left: calc(var(--rail-x) + var(--rail-w) + 8px); }
+  .me-menu[data-kind="menu"] { top: auto; bottom: 12px; left: calc(var(--rail-x) + var(--rail-w) + 2px); max-height: calc(100vh - 24px); transform-origin: 0 100%; }
+  .me-menu :is([data-mm="mass"], [data-mm="history"], [data-mm="options"], .mm-off) { display: none; }   /* déjà sur le rail */
+  .rn-toast { left: calc(50% + (var(--rail-x) + var(--rail-w)) / 2); }
+}
+@media (max-width: 399.98px) {
+  #rail { display: contents; }
+  #rail :is(.rail-ic, .rail-sep, .rail-btn, .rail-end, .tab.rail-only, .tab.home .tab-l) { display: none; }
+}

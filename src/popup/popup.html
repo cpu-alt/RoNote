@@ -34,29 +34,39 @@
 
   <div class="upd" id="upd" hidden></div>
 
+  <!-- Le rail (13 déc.) : la navigation tient debout à gauche de la page, dans une largeur ajoutée au popup
+       (498 px au lieu de 420). Dans une barre latérale de moins de 400 px, il redevient la rangée d'onglets. -->
+  <div class="rail" id="rail">
   <nav class="tabs" role="tablist" aria-label="Onglets">
     <span class="tab-ind" aria-hidden="true"></span>
-    <button class="tab home active" data-tab="home" role="tab" aria-selected="true" aria-controls="list" title="Accueil" aria-label="Accueil"><i data-ic="home"></i></button>
-    <button class="tab" data-tab="inbound" role="tab" aria-selected="false" aria-controls="list">Reçus <span class="pill" id="cnt-inbound"></span></button>
-    <button class="tab" data-tab="outbound" role="tab" aria-selected="false" aria-controls="list">Envoyés <span class="pill amber" id="cnt-tracked"></span></button>
-    <button class="tab" data-tab="completed" role="tab" aria-selected="false" aria-controls="list">Terminés</button>
-    <button class="tab" data-tab="stats" role="tab" aria-selected="false" aria-controls="list">Portefeuille</button>
-    <!-- Journal : déplacé dans le menu du compte (5 novembre) ; on y arrive aussi par « Tout le journal » de l'accueil. -->
-    <button class="tab coin-tab" data-tab="history" data-under="home" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Journal</button>
-    <!-- Profils : le Profile discovery de Neuronal (profiles.js), aussi dans le menu du compte. -->
-    <button class="tab disc-tab" data-tab="profiles" role="tab" aria-selected="false" aria-controls="list" title="Profils, deals, values, watchlist"><i data-ic="radar"></i><span>Marché</span></button>
+    <button class="tab home active" data-tab="home" role="tab" aria-selected="true" aria-controls="list" title="Accueil" aria-label="Accueil"><i data-ic="home"></i><span class="tab-l">Accueil</span></button>
+    <button class="tab" data-tab="inbound" role="tab" aria-selected="false" aria-controls="list"><i class="rail-ic" data-ic="inbox"></i><span class="tab-l">Reçus</span> <span class="pill" id="cnt-inbound"></span></button>
+    <button class="tab" data-tab="outbound" role="tab" aria-selected="false" aria-controls="list"><i class="rail-ic" data-ic="send"></i><span class="tab-l">Envoyés</span> <span class="pill amber" id="cnt-tracked"></span></button>
+    <button class="tab" data-tab="completed" role="tab" aria-selected="false" aria-controls="list"><i class="rail-ic" data-ic="check-circle"></i><span class="tab-l">Terminés</span></button>
+    <span class="rail-sep" aria-hidden="true"></span>
+    <button class="tab" data-tab="stats" role="tab" aria-selected="false" aria-controls="list"><i class="rail-ic" data-ic="chart"></i><span class="tab-l">Portefeuille</span></button>
+    <!-- Les outils Neuronal (Profils, Deals, Mes items, Watchlist, Rolimon's, Values) : une seule entrée, « Premium ». -->
+    <button class="tab disc-tab" data-tab="profiles" role="tab" aria-selected="false" aria-controls="list" title="Profils, deals, values, watchlist"><i data-ic="star"></i><span class="tab-l">Premium</span></button>
     <!-- Deals : le Deal Sniper de Neuronal (deals.js). Hors de la barre : on y passe par le
-         sélecteur Profils | Deals en tête de l'onglet, et l'icône Profils reste allumée. -->
+         sélecteur Profils | Deals en tête de l'onglet, et l'entrée Premium reste allumée. -->
     <button class="tab coin-tab" data-tab="deals" data-under="profiles" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Deals</button>
     <button class="tab coin-tab" data-tab="myitems" data-under="profiles" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">My items</button>
     <button class="tab coin-tab" data-tab="rdeals" data-under="profiles" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Rolimon's</button>
     <button class="tab coin-tab" data-tab="vchanges" data-under="profiles" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Values</button>
     <button class="tab coin-tab" data-tab="watch" data-under="profiles" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Watchlist</button>
-    <!-- Trade ads automatiques (tradeads.js) : ouvert depuis le menu du compte, hors de la barre. -->
+    <span class="rail-sep" aria-hidden="true"></span>
+    <!-- Journal : sur le rail ; en rangée d'onglets il reste dans le menu, et l'accueil s'allume à sa place (data-under). -->
+    <button class="tab rail-only" data-tab="history" data-under="home" role="tab" aria-selected="false" aria-controls="list"><i class="rail-ic" data-ic="journal"></i><span class="tab-l">Journal</span></button>
+    <!-- Trade ads automatiques (tradeads.js) et Pile ou face : ouverts depuis « Plus », hors de la barre. -->
     <button class="tab coin-tab" data-tab="tradeads" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Trade ads</button>
-    <!-- Pile ou face : ouvert depuis le menu du compte, hors de la barre. -->
     <button class="tab coin-tab" data-tab="coin" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Pile ou face</button>
   </nav>
+  <button class="rail-btn" data-mm="mass"><i data-ic="workflow"></i><span class="tab-l">Mass send</span></button>
+  <div class="rail-end">
+    <button class="rail-btn" id="btn-more" aria-haspopup="menu" aria-expanded="false"><i data-ic="grid"></i><span class="tab-l">Plus</span></button>
+    <button class="rail-btn" data-mm="options"><i data-ic="settings"></i><span class="tab-l">Réglages</span></button>
+  </div>
+  </div>
 
   <main id="list" class="list" role="tabpanel" tabindex="0"></main>
 

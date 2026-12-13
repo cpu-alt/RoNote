@@ -2380,6 +2380,25 @@ pas d'onglet. `tools()` (popup.js) ne liste plus que Trade ads, Journal et Pile 
 « Marché » ; l'en-tête garde Vérifier, Envoyer un trade et le code 2FA. La barre latérale est une ligne du menu
 (`toggleSide`, appelé sans `await` avant lui : `sidePanel.open` exige le geste de l'utilisateur).
 
+## Popup : le rail (13 déc.)
+
+MYd a choisi sur maquettes (artefact « RoNote : dispositions du popup », planche L1) : la navigation debout à gauche,
+le cadenas en haut à droite, la roue pour Réglages, pas de fond au rail. Le rail est une largeur AJOUTÉE (`--rail-w`,
+78 px : le popup fait 498 px), pas prise sur la page : aucune carte n'a été resserrée, et c'est ce qui évite de tout
+refaire. Tout tient dans le bloc « le rail » en fin de `neuronal.css` ; le HTML est le même `nav.tabs` qu'avant, dans
+`#rail`, avec une icône et un libellé (`.tab-l`) par onglet.
+
+- **Fiche d'un joueur** : Chrome plafonne un popup à 800 px, déjà atteints (420 + 380). Le rail passe en icônes
+  (58 px) et la fiche à 322 px (`html.side-open`).
+- **Barre latérale** : rail en icônes ; sous 400 px de large (`@media`), `#rail` devient `display: contents` et la
+  rangée d'onglets d'avant revient telle quelle, avec le bouton « Menu ». D'où deux boutons pour la même feuille
+  (`#btn-more` au pied du rail, `#btn-menu` dans l'en-tête) : `menuBtn()` prend celui qu'on voit.
+- **Journal** est un vrai onglet sur le rail (`rail-only`) ; en rangée il reste caché et allume l'accueil
+  (`data-under`). `shownTabs()` remplace `.tab:not([hidden])` : un onglet peut être masqué par la mise en page.
+- **Le portrait** reste dans `#btn-me` (un seul élément rempli par `renderHeader`) et se pose sur le rail en
+  `position: fixed`. `.me:active` ne doit donc plus porter de `transform` : il deviendrait son repère.
+- Le menu « Plus » masque en CSS les lignes déjà sur le rail (Mass send, Journal, Réglages).
+
 ## L'arrivée d'un trade dans la liste (13 déc.)
 
 MYd : « il spawn comme ça ». La liste est réécrite en entier (`innerHTML`) quand sa signature change : un trade neuf

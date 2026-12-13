@@ -3020,7 +3020,8 @@ const EN = {
   "Robux que tu demandes": "Robux you ask for",
   "tu touches {n} après la taxe de 30 %": "you get {n} after the 30% fee",
   "Parti": "Gone",
-  "Marché": "Market",
+  "Plus": "More",
+  "Mass send": "Mass send",
   "Profils, deals, values, watchlist": "Profiles, deals, values, watchlist",
 };
 
