@@ -2402,11 +2402,14 @@ refaire. Tout tient dans le bloc « le rail » en fin de `neuronal.css` ; le HTM
 - **Barre latérale** : rail en icônes ; sous 400 px de large (`@media`), `#rail` devient `display: contents` et la
   rangée d'onglets d'avant revient telle quelle, avec le bouton « Menu ». D'où deux boutons pour la même feuille
   (`#btn-more` au pied du rail, `#btn-menu` dans l'en-tête) : `menuBtn()` prend celui qu'on voit.
-- **Journal** est un vrai onglet sur le rail (`rail-only`) ; en rangée il reste caché et allume l'accueil
-  (`data-under`). `shownTabs()` remplace `.tab:not([hidden])` : un onglet peut être masqué par la mise en page.
+- **Journal** est un vrai onglet (`rail-only`), posé en bas du rail entre « Plus » et Réglages, donc dans
+  `.rail-end` et hors de `nav.tabs` : les flèches du clavier s'écoutent sur `#rail`. En rangée il reste caché et
+  allume l'accueil (`data-under`). `shownTabs()` remplace `.tab:not([hidden])` : un onglet peut être masqué par la mise en page.
 - **Le portrait** reste dans `#btn-me` (un seul élément rempli par `renderHeader`) et se pose sur le rail en
   `position: fixed`. `.me:active` ne doit donc plus porter de `transform` : il deviendrait son repère.
-- Le menu « Plus » masque en CSS les lignes déjà sur le rail (Mass send, Journal, Réglages).
+- Le menu « Plus » masque en CSS les lignes déjà sur le rail (Journal, Réglages).
+- **Mass send** n'est plus sur le rail ni dans le menu : c'est la septième carte du sommaire Premium, sur toute
+  la largeur. Dans le paquet publié sans lui (`flags.js`), elle reste visible, barrée, en bouton `disabled`.
 - **« Premium »** est un onglet à lui (`premium`, `premiumHub` dans popup.js) : le sommaire en six cartes (maquette
   M1). Les six outils sont des onglets cachés dessous (`data-under="premium"`), ouverts par `data-go-tab`. La
   mémoire de la dernière vue (`ronote.discover`) est retirée : le rail ouvre toujours le sommaire. La formule

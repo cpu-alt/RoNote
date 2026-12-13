@@ -293,10 +293,8 @@ const tools = () => [
 const menuTool = ([act, icon, label, sub]) =>
   `<button class="mm-row mm-tool" role="menuitem" data-mm="${act}"><span class="jr-ic" data-tone="accent">${ic(icon)}</span><span class="jr-m"><span class="jr-t">${label}</span><span class="jr-s">${escapeHtml(sub)}</span></span>${ic('chevron', 'mm-go')}</button>`;
 
-const toolsRows = (described = false) => `${MASS_SEND && described ? menuTool(['mass', 'workflow', 'Mass send', t('Un trade, plusieurs joueurs')])
-      : MASS_SEND ? menuWide('mass', 'workflow', 'Mass send', t('Un trade, plusieurs joueurs'))
-      // Paquet publié sans Mass send (flags.js) : l'entrée reste visible, barrée, sans action possible (MYd, 7 déc.).
-      : `<div class="mm-row mm-wide mm-off" aria-disabled="true">${ic('workflow')}<span><b>Mass send</b><small>${escapeHtml(t('Bientôt'))}</small></span></div>`}
+// 13 déc. : Mass send n'est plus ici ni sur le rail, il est dans le sommaire Premium (premiumHub).
+const toolsRows = (described = false) => `
     ${described ? tools().map(menuTool).join('') : `<div class="mm-grid">${tools().map(([act, icon, label]) => menuTile(act, icon, label)).join('')}</div>`}
     ${menuWide('premium', 'star', 'RoNote Premium', t('Best price, vrai prix, trades des joueurs'), 'mm-prem')}`;
 
@@ -1808,12 +1806,15 @@ const premiumTools = () => [
 ];
 function premiumHub() {
   listEl.innerHTML = `<div class="pf-list ph">
-    <div class="ph-hero">${ic('star')}<span><b>RoNote Premium</b><small>${t('Six outils pour ton prochain trade.')}</small></span>
+    <div class="ph-hero">${ic('star')}<span><b>RoNote Premium</b><small>${t('Tes outils pour ton prochain trade.')}</small></span>
       <button class="ph-state" data-settings="s-premium" hidden></button></div>
     <div class="ph-grid">${premiumTools().map(([go, icon, name, sub, paid]) => `
       <button class="ph-card${paid ? ' prem' : ''}" data-go-tab="${go}">
         <span class="ph-top"><span class="jr-ic" data-tone="accent">${ic(icon)}</span>${paid ? `<span class="ph-tag prem" title="Premium">${ic('star')}</span>` : `<span class="ph-tag">${t('Gratuit')}</span>`}</span>
-        <b>${name}</b><small>${escapeHtml(sub)}</small></button>`).join('')}</div></div>`;
+        <b>${name}</b><small>${escapeHtml(sub)}</small></button>`).join('')}
+      <button class="ph-card ph-wide" data-mm="mass"${MASS_SEND ? '' : ' disabled'}>
+        <span class="jr-ic" data-tone="accent">${ic('workflow')}</span>
+        <span><b>Mass send</b><small>${escapeHtml(MASS_SEND ? t('Un trade, plusieurs joueurs') : t('Bientôt'))}</small></span>${ic('chevron', 'mm-go')}</button></div></div>`;
   // L'état gardé par le worker, sans requête : la formule si on est connecté, sinon la porte d'entrée.
   send({ type: 'ronote:premium-status' }).catch(() => null).then((st) => {
     const b = listEl.querySelector('.ph-state');
@@ -3464,7 +3465,7 @@ const LIST_ACTIONS = [
   ['[data-settings]', (el) => B.tabs.create({ url: B.runtime.getURL(`options/options.html#${el.dataset.settings}`) })],
   ['[data-go]', (el) => selectTab(el.dataset.go)],
   ['[data-hseg]', (el) => { homeSeg = el.dataset.hseg; lastListSig = ''; renderList(); }],
-  ['.h-tools [data-mm]', (el) => menuAct(el.dataset.mm)],
+  [':is(.h-tools, .ph) [data-mm]', (el) => menuAct(el.dataset.mm)],
   ['[data-zoomid]', (el) => openZoom(Number(el.dataset.zoomid))],
   ['[data-join]', (el) => joinNeuronal(el.dataset.join === 'yes')],
   ['[data-news]', () => {
@@ -3635,7 +3636,7 @@ document.fonts?.ready?.then(moveTabIndicator);
  * Les fleches parcourent la barre d'onglets : c'est ce qu'un lecteur d'ecran
  * annonce et ce que le clavier attend d'un `role="tablist"`.
  */
-document.querySelector('.tabs')?.addEventListener('keydown', (e) => {
+document.querySelector('#rail')?.addEventListener('keydown', (e) => {   // #rail et pas .tabs : Journal est en bas du rail, hors de la liste
   const step = ['ArrowRight', 'ArrowDown'].includes(e.key) ? 1 : ['ArrowLeft', 'ArrowUp'].includes(e.key) ? -1 : 0;   // le rail est vertical
   if (!step) return;
   const tabs = shownTabs();
@@ -3668,9 +3669,8 @@ document.querySelectorAll('.tab').forEach(el => {
 $('#btn-me').addEventListener('click', () => openMeMenu('me'));
 $('#btn-menu').addEventListener('click', () => openMeMenu('menu'));
 $('#btn-more').addEventListener('click', () => openMeMenu('menu'));
-// Les entrées du rail qui ne sont pas des onglets : Mass send (barré dans le paquet publié sans lui) et Réglages.
+// L'entrée du rail qui n'est pas un onglet : Réglages.
 document.querySelectorAll('.rail-btn[data-mm]').forEach(b => b.addEventListener('click', () => menuAct(b.dataset.mm)));
-if (!MASS_SEND) { const b = $('.rail-btn[data-mm="mass"]'); b.disabled = true; b.title = t('Bientôt'); }
 // Les objets des cartes Neuronal et de l'onglet Profils (nwcard.js, profiles.js) : un seul écouteur
 // pour tout le popup, fiches et superpositions comprises, qui se redessinent sans le recâbler.
 // Le sélecteur Profils | Deals en tête des deux vues.

@@ -37,8 +37,8 @@ check('flags.js : Mass send présent ici, absent dans la coquille',
   /MASS_SEND = true/.test(readFileSync(join(src, 'common/flags.js'), 'utf8')) && /MASS_SEND = false/.test(readFileSync(join(root, 'tools/release-sans-mass/common/flags.js'), 'utf8')));
 
 const popup = readFileSync(join(src, 'popup/popup.js'), 'utf8');
-check('sans le drapeau, l\'entrée Mass send du menu est barrée et sans action (aucun data-mm)', /MASS_SEND \? menuWide\('mass'/.test(popup) && /act === 'mass' && MASS_SEND/.test(popup)
-  && /mm-off" aria-disabled="true">/.test(popup) && !/mm-off[^`]*data-mm/.test(popup));
+check('sans le drapeau, la carte Mass send du sommaire Premium est barrée et sans action (bouton `disabled`)', /act === 'mass' && MASS_SEND/.test(popup)
+  && /data-mm="mass"\$\{MASS_SEND \? '' : ' disabled'\}/.test(popup));
 const sw = readFileSync(join(src, 'background/service-worker.js'), 'utf8');
 check('le worker refuse `ronote:mass` sans le drapeau', /case 'ronote:mass': return MASS_SEND \?/.test(sw));
 

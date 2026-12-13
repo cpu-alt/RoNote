@@ -3030,7 +3030,7 @@ const EN = {
   "Les values qui viennent de bouger": "Values that just moved",
   "Une alerte quand un item passe sous ton prix": "An alert when an item drops below your price",
   "Les deals de rolimons.com": "Deals from rolimons.com",
-  "Six outils pour ton prochain trade.": "Six tools for your next trade.",
+  "Tes outils pour ton prochain trade.": "Your tools for your next trade.",
   "Profils, deals, values, watchlist": "Profiles, deals, values, watchlist",
 };
 

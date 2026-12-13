@@ -2853,6 +2853,6 @@ export const DE = {
   "Les values qui viennent de bouger": "Values, die sich gerade bewegt haben",
   "Une alerte quand un item passe sous ton prix": "Ein Alarm, wenn ein Item unter deinen Preis fällt",
   "Les deals de rolimons.com": "Deals von rolimons.com",
-  "Six outils pour ton prochain trade.": "Sechs Tools für deinen nächsten Trade.",
+  "Tes outils pour ton prochain trade.": "Deine Tools für deinen nächsten Trade.",
   "Profils, deals, values, watchlist": "Profile, Deals, Values, Watchlist",
 };

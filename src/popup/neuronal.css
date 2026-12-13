@@ -316,7 +316,7 @@ html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
   #btn-menu { display: none; }      /* « Plus », au pied du rail, ouvre la même feuille */
   .me-menu { left: calc(var(--rail-x) + var(--rail-w) + 8px); }
   .me-menu[data-kind="menu"] { top: auto; bottom: 10px; left: calc(var(--rail-x) + var(--rail-w) + 6px); max-height: calc(100vh - 24px); transform-origin: 0 100%; }
-  .me-menu :is([data-mm="mass"], [data-mm="history"], [data-mm="options"], .mm-off) { display: none; }   /* déjà sur le rail */
+  .me-menu :is([data-mm="history"], [data-mm="options"]) { display: none; }   /* déjà sur le rail */
   .rn-toast { left: calc(50% + (var(--rail-x) + var(--rail-w)) / 2); }
 }
 @media (max-width: 399.98px) {
@@ -325,10 +325,10 @@ html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
 }
 
 /* ------------------------- le sommaire Premium (13 déc.) -------------------------
-   Six cartes, deux par ligne : l'icône, le nom, une phrase. L'or est celui de la ligne « RoNote Premium » du menu. */
-.pf-list.ph { gap: 8px; }
+   Six cartes, deux par ligne, puis Mass send sur toute la largeur : l'icône, le nom, une phrase. L'or est celui de la ligne « RoNote Premium » du menu. */
+.pf-list.ph { gap: 6px; }
 .ph-hero {
-  display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+  display: flex; align-items: center; gap: 12px; padding: 9px 14px;
   border-radius: var(--r-lg); border: 1px solid #f5b94a40;
   background: linear-gradient(115deg, #f5b94a26, #f5b94a0a 55%, transparent), var(--surface);
 }
@@ -344,20 +344,28 @@ html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
 .ph-state:hover { filter: brightness(1.08); }
 .ph-state.on { background: #f5b94a1f; border-color: #f5b94a55; color: #ffd88a; }
 .ph-state .ic { width: 13px; height: 13px; stroke-width: 2.6; }
-.ph-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.ph-card {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 11px 12px; text-align: left; cursor: pointer;
+.ph-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.ph-card {   /* serrées (9 px de marge, icône de 26 px) : les sept cartes tiennent sans défiler */
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 9px 11px; text-align: left; cursor: pointer;
   border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit;
   transition: background var(--d-fast), border-color var(--d-fast), transform var(--d-mod) var(--spring-pop);
 }
 .ph-card:hover, .ph-card:focus-visible { background: var(--surface-2); border-color: var(--line-2); transform: translateY(-1px); }
 .ph-card:active { transform: scale(.98); }
-.ph-top { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 4px; }
+.ph-top { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 3px; }
+.ph-card .jr-ic { width: 26px; height: 26px; border-radius: 8px; }
+.ph-card .jr-ic .ic { width: 14px; height: 14px; }
 .ph-card b { font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; }
-.ph-card small { color: var(--dim); font-size: 11.5px; line-height: 1.35; }
+.ph-card small { color: var(--dim); font-size: 11.5px; line-height: 1.3; }
 .ph-tag { padding: 1px 7px; border-radius: 5px; background: rgba(63, 191, 127, .14); color: var(--win); font-size: 10.5px; font-weight: 600; }
 .ph-tag.prem { padding: 0; background: none; color: #f5b94a; }
 .ph-tag.prem .ic { display: block; width: 14px; height: 14px; fill: #f5b94a; }
 .ph-card.prem .jr-ic { --c: #f5b94a; }
 .ph-card.prem:hover, .ph-card.prem:focus-visible { border-color: #f5b94a55; }
+/* Mass send : une carte sur toute la largeur, en ligne. Barrée dans le paquet publié sans lui (flags.js, MYd 7 déc.). */
+.ph-card.ph-wide { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 10px; padding: 8px 11px; }
+.ph-wide > span:not(.jr-ic) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ph-wide .mm-go { flex: none; width: 14px; height: 14px; color: var(--faint); transform: rotate(-90deg); }
+.ph-card:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+.ph-card:disabled b { text-decoration: line-through; }
 @media (prefers-reduced-motion: reduce) { .ph-card { transition: none; } .ph-card:hover, .ph-card:active { transform: none; } }
