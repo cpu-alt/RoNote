@@ -1,4 +1,4 @@
-// Rallumage après une absence (12 déc.) : un récap au lieu d'une rafale de notifications. Le vrai service worker
+// Rallumage après une absence : chaque trade garde sa notification (le récap du 12 déc. a été retiré le 13). Le vrai service worker
 // dans un faux navigateur, un processus par cas (un worker resté en vie fausserait le suivant).
 // Usage : node tools/test-away.mjs absent | present
 const store = new Map();
@@ -143,14 +143,12 @@ console.log(`\nRallumage : ${CASE}`);
     return m ? json(detail(Number(m[1]))) : null;
   };
   await import(SW);
-  await waitFor(() => shown.length >= (CASE === 'absent' ? 2 : 4), 20000);
+  await waitFor(() => shown.length >= 4, 20000);
   await sleep(300);
   const away = shown.filter(id => id.startsWith('ronote:away:')).length;
   const each = shown.filter(id => id.startsWith('ronote:inbound:'));
   check('les 4 trades sont au journal, notifiés', (store.get('history') || []).filter(h => h.kind === 'inbound' && h.notified).length === 4);
-  if (CASE === 'absent') check('absent 3 h : une notification récap, plus le meilleur trade (+400 %) à part, rien d\'autre',
-    away === 1 && each.length === 1 && each[0] === 'ronote:inbound:302');
-  else check('présent : les 4 trades notifiés un par un, pas de récap', away === 0 && each.length === 4);
+  check(`${CASE} : les 4 trades notifiés un par un, pas de récap`, away === 0 && each.length === 4);
   // Puis un passage sans nouveauté : rien que le pouls.
   const written = [];
   const set = chrome.storage.local.set;

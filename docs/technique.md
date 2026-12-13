@@ -2290,11 +2290,9 @@ Cette route a un quota bien plus serré que le reste de Roblox (mesuré le 12 d�
 pendant quelques minutes, les trades passaient toujours). D'où `apiGet(..., { ownQuota: true })` : son 429 ne ferme
 pas la porte de tout Roblox et ne divise pas sa cadence, et `checkSales` la laisse 5 minutes.
 
-**Rallumage** (`emit`, `notifyAway`) : si le dernier passage réussi (`lastOkAt`) date de plus de 10 min et qu'au
-moins 3 événements tombent d'un coup, c'est un rattrapage (navigateur fermé, PC en veille) : un récap par famille,
-le meilleur trade reçu gagnant (hors petit gain) notifié à part, un seul son. Mesuré le 12 déc. dans Brave : 21 trades
-reçus à 09:37, ~25 événements à 20:27, tous vieux de plusieurs heures. Test : `tools/test-away.mjs`, un processus
-par cas (les workers des autres scénarios de test-worker restent en vie et écrivent dans le même faux stockage).
+**Rallumage** : le récap « Pendant ton absence » (`notifyAway`, 12 déc.) a été retiré le 13 déc. : MYd préférait les
+notifications d'avant. Un rattrapage est notifié comme un passage ordinaire : une notification par trade, et au-delà
+de `maxNotificationsPerPoll` un résumé par type. `tools/test-away.mjs absent | present` le garantit.
 
 **Deals en fond** : les mêmes données que la vue Rolimon's (`roliDeals`). Un service worker réveillé à froid
 relisait la page de 730 Ko : elle est gardée dans `storage.session` (mémoire du navigateur, pas le disque).

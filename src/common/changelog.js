@@ -32,8 +32,6 @@ const ALL_RELEASES = [
         "Home: the best pending offer as a real card under your portfolio, and a Tools section (Mass send, Journal, Profiles, Deals, Trade ads…) with nothing to unfold. A Menu button at the top right explains each tool in one line."),
       item("Notifications : un projected reçu ne compte plus à son RAP gonflé (« Piège projected ») ; un petit gain sonne neutre ; filtre Gain minimum ; une alerte quand un de tes items est vendu ; les deals Rolimon's sous tes critères en notification.",
         "Notifications: a projected received no longer counts at its inflated RAP (“Projected trap”); a small win sounds neutral; a Minimum gain filter; an alert when one of your items sells; Rolimon's deals matching your criteria as notifications."),
-      item("Plus de rafale de notifications au rallumage du navigateur : un seul récap « Pendant ton absence », avec le meilleur trade reçu à part.",
-        "No more burst of notifications when the browser starts again: a single “While you were away” recap, with the best trade received on its own."),
       item("Plus léger : un passage sans nouveauté n'écrit presque plus rien, un nouveau trade n'écrit que sa fiche ; avec la synchro, une vente ou un deal déjà montré sur l'autre PC ne sonne plus deux fois.",
         "Lighter: a check with nothing new writes almost nothing, a new trade writes only its own card; with sync on, a sale or deal already shown on your other PC no longer rings twice."),
       item("Portefeuille calculé depuis ton inventaire Roblox : un limited que Rolimon's ne cote pas compte maintenant au RAP. Moins de requêtes quand Rolimon's ne connaît pas ton compte.",
