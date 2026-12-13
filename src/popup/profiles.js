@@ -28,7 +28,7 @@ import { ic } from '../common/icons.js';
 import { fmtNum, timeAgo, escapeHtml } from '../common/utils.js';
 import { send } from '../common/ui.js';
 import { nwTradeLine, nwTilesHtml } from './nwcard.js';
-import { discoverSwitch, filterToggle, prepTrade, loadPartners, knownBadge, acts, autoFillRow, toggleAutoFill } from './deals.js';
+import { toolHead, filterToggle, prepTrade, loadPartners, knownBadge, acts, autoFillRow, toggleAutoFill } from './deals.js';
 import { lockHtml } from './lock.js';
 import { itemFilterHtml, itemChipsHtml, itemFilterCount, itemMatcher, bindItemFilter, pullWatch } from './itemfilter.js';
 
@@ -97,7 +97,7 @@ const chip = (attr, value, label, on, cls = '', role = 'radio') =>
 
 function toolbarHtml(p, count) {
   const live = `<span class="pf-count${count === null ? '' : ' pf-live'}" title="${escapeHtml(t('En direct : les nouveaux profils arrivent tout seuls'))}">${count === null ? '' : count}</span>`;
-  return `<div class="pf-head">${discoverSwitch('profiles', live)}
+  return `<div class="pf-head">${toolHead('profiles', live)}
     <div class="pf-bar"><div class="pf-seg" role="radiogroup" aria-label="${escapeHtml(t('Liste'))}">${SOURCES.map(([k, label]) =>
       chip('data-pf-src', k, t(label), k === p.src)).join('')}</div>
       ${filterToggle('data-pf-ftog', p.open, p.tiers.length + (p.min ? 1 : 0) + (p.noStorage ? 1 : 0) + itemFilterCount('profiles'))}</div>

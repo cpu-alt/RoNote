@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Outils Premium : la rangée des six onglets en tête de chaque outil devient « ‹ Premium / nom de l'outil », qui ramène au sommaire.",
+        "Premium tools: the row of six tabs at the top of each tool becomes “‹ Premium / tool name”, which leads back to the overview."),
       item("Popup : une poignée, tout à gauche du bandeau, s'ouvre en bouton quand on l'approche et replie le rail : ses entrées filent vers le bouton, la page glisse à sa place. Un second clic le ressort.",
         "Popup: a handle at the far left of the band opens into a button as you approach and folds the rail: its entries fly to the button and the page slides into its place. A second click brings it back."),
       item("Popup : le bandeau et le rail forment un seul cadre en L autour de la page, avec un coin arrondi.",

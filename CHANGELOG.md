@@ -5,6 +5,7 @@ l'utilisateur, pas la liste des commits.
 
 ## En préparation
 
+- **Outils Premium : un en-tête simple à la place des six onglets.** En haut de Profils, Deals, Mes items, Watchlist, Rolimon's et Value changes, la rangée qui listait les six outils faisait doublon avec le sommaire et les épingles du rail. Elle laisse la place à « ‹ Premium / nom de l'outil » : un clic sur « Premium » ramène au sommaire, et le compteur reste à droite.
 - **Popup : le rail se replie, d'un vrai bouton.** Tout à gauche du bandeau, une poignée s'ouvre en vrai bouton dès que tu l'approches, en poussant doucement ton compte vers la droite. Un clic range le rail : ses entrées filent vers le bouton l'une après l'autre, le rail se referme, la page glisse à sa place et le coin du cadre se redresse. Un second clic et tout ressort, avec un léger rebond. RoNote se souvient de ton choix.
 - **Popup : le bandeau et le rail ne font qu'un.** Ils forment un seul cadre en L autour de la page, d'un même trait, avec un coin arrondi à leur rencontre. Ton compte reste tout à gauche.
 - **Trade ads et Pile ou face rejoignent Premium.** Le sommaire Premium réunit maintenant tous les outils : huit cartes, puis Mass send. Tu peux les épingler sur le rail comme les autres. Du coup le bloc « Outils » de l'accueil disparaît, et « Plus » ne garde que le mode anonyme, la pause et la barre latérale.

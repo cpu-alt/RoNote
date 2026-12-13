@@ -12,7 +12,7 @@
 import { t, locale } from '../common/i18n.js';
 import { fmtNum, escapeHtml, timeAgo } from '../common/utils.js';
 import { send } from '../common/ui.js';
-import { discoverSwitch } from './deals.js';
+import { toolHead } from './deals.js';
 
 const KEY = 'ronote.vchanges';
 const SOURCES = [['rolimons', "Rolimon's"], ['routility', 'RoUtility']];
@@ -93,7 +93,7 @@ function paint(root) {
   const box = root.querySelector('[data-vc-q]');
   const typing = box && document.activeElement === box ? box.selectionStart : null;
   const mine = res?.items?.filter(x => x.owned).length || 0;
-  root.innerHTML = `<div class="pf-head">${discoverSwitch('vchanges')}
+  root.innerHTML = `<div class="pf-head">${toolHead('vchanges')}
     <div class="pf-bar"><div class="pf-seg vc-src" role="radiogroup" aria-label="${escapeHtml(t('Source'))}">${SOURCES.map(([k, l]) => chip('data-vc-src', k, l, k === p.source)).join('')}</div></div>
     <div class="pf-bar"><div class="pf-seg" role="radiogroup" aria-label="${escapeHtml(t('Filtre'))}">${KINDS.map(([k, l]) =>
       chip('data-vc-kind', k, t(l) + (k === 'mine' && mine ? ` <i class="dl-kn">${mine}</i>` : ''), k === p.kind)).join('')}</div></div>

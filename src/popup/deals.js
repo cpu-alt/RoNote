@@ -93,11 +93,15 @@ export function knownBadge(uid) {
     : `<span class="pf-known" title="${escapeHtml(title)}">${t('Contacté')} ×${contact}</span>`;
 }
 
-/** Le sélecteur en tête des vues Profils et Deals (une seule icône dans la barre d'onglets). */
-export const discoverSwitch = (active, extra = '') => `<div class="dc-switch" role="tablist" aria-label="Neuronal">${[['profiles', t('Profils')], ['deals', t('Deals')], ['myitems', t('Mes items')], ['watch', t('Watchlist')], ['rdeals', "Rolimon's"], ['vchanges', 'Values']]
-  .map(([k, l]) => `<button role="tab" data-go-tab="${k}" aria-selected="${k === active}">${l}</button>`).join('')}${extra}</div>`;
+/**
+ * L'en-tête d'un outil Premium : le retour au sommaire, le nom de l'outil, son compteur. Jusqu'au 13 déc. c'était un
+ * sélecteur des six outils ; le sommaire en cartes et les épingles du rail font ce travail, il ne restait qu'un doublon.
+ */
+const toolNames = () => ({ profiles: t('Profils'), deals: t('Deals'), myitems: t('Mes items'), watch: t('Watchlist'), rdeals: "Rolimon's", vchanges: t('Value changes') });
+export const toolHead = (active, extra = '') =>
+  `<div class="dc-head"><button class="dc-back" data-go-tab="premium">${ic('chevron')}Premium</button><b>${toolNames()[active]}</b>${extra}</div>`;
 
-/** Le compteur au bout du sélecteur : le nombre seul (six onglets ne laissent plus la place au libellé), le reste en infobulle. */
+/** Le compteur au bout de l'en-tête : le nombre seul, le reste en infobulle. */
 export const countHtml = (n, label, live = '') =>
   `<span class="pf-count${live ? ' pf-live' : ''}" title="${escapeHtml(live ? `${label} · ${live}` : label)}">${n}</span>`;
 
@@ -116,7 +120,7 @@ function toolbarHtml(p, count, counts) {
   const n = (k) => (counts ? `<i class="dl-kn">${counts[k]}</i>` : '');
   const live = count === null ? '' : countHtml(count, p.kind === 'robux' ? t('{n} annonces', { n: count }) : t('{n} deals', { n: count }),
     t('En direct : les nouvelles annonces arrivent toutes seules'));
-  return `<div class="pf-head">${discoverSwitch('deals', live)}
+  return `<div class="pf-head">${toolHead('deals', live)}
     <div class="pf-bar"><div class="pf-seg dl-kinds" role="radiogroup" aria-label="${escapeHtml(t('Liste'))}">${KINDS.map(([k, l]) =>
       `<button role="radio" aria-checked="${k === p.kind}" data-dl-kind="${k}">${t(l)}${n(k)}</button>`).join('')}</div>
       <div class="pf-seg dl-sorts" role="radiogroup" aria-label="${escapeHtml(t('Tri'))}">${SORTS.map(([k, l]) =>

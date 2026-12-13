@@ -2476,6 +2476,9 @@ refaire. Tout tient dans le bloc « le rail » en fin de `neuronal.css` ; le HTM
   qu'au premier clic : un rail gardé replié s'ouvre sans rien animer. Même mémoire que le tiroir (`foldable`,
   clé `ronote.railFolded`). Sous 400 px, rien de tout cela : pas de rail, pas de bouton. Firefox anime
   `@property` depuis la 128, notre minimum ; sans lui le repli serait sec, mais juste.
+- **L'en-tête d'un outil** (`toolHead`, deals.js, ex-`discoverSwitch`) : le sélecteur des six outils en tête de
+  chaque vue doublait le sommaire et les épingles ; il devient « ‹ Premium / nom », le compteur à droite.
+  « Premium » est un `data-go-tab="premium"` comme un autre.
 - **Tous les outils dans le sommaire Premium** (MYd : « je ne comprends pas l'utilité du cadre en bas si on met tout
   là ») : Trade ads et Pile ou face y ont leur carte et leur onglet épinglable (`data-under="premium"`). Le bloc
   « Outils » de l'accueil est retiré, et la feuille « Plus » ne garde que le mode anonyme, la pause et la barre

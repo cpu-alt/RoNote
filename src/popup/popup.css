@@ -2195,14 +2195,17 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .dl-why .win { background: #2fd0701a; color: var(--win); }
 .dl-why .loss { background: #ff5f661a; color: var(--loss); }
 .dl-why .n { background: var(--surface-3, #232a3a); color: var(--dim); }
-.dc-switch .pf-count { align-self: center; padding-bottom: 5px; }
+/* L'en-tête d'un outil Premium (deals.js toolHead) : « ‹ Premium » ramène au sommaire, puis le nom, puis le compteur à droite. */
+.dc-head { display: flex; align-items: center; gap: 6px; margin: -2px 0 2px; padding-bottom: 6px; border-bottom: 1px solid var(--line-soft); }
+.dc-head b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 650; letter-spacing: -.01em; }
+.dc-head .pf-count { margin-left: auto; min-width: 0; }
+.dc-back { flex: none; display: inline-flex; align-items: center; gap: 2px; margin-left: -4px; padding: 3px 8px 3px 3px; border: 0; border-radius: 8px;
+  background: none; color: var(--dim); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; transition: background .15s, color .15s; }
+.dc-back:hover, .dc-back:focus-visible { background: var(--surface-2, #ffffff10); color: var(--fg); }
+.dc-back .ic { width: 13px; height: 13px; transform: rotate(90deg); }
+.dc-head b::before { content: '/'; margin-right: 8px; color: var(--faint); font-weight: 400; }
 .dl-card .pf-acts { margin-left: 2px; }
 /* Le sélecteur Profils | Deals : souligné, comme les onglets du haut. */
-.dc-switch { display: flex; margin: -2px 0 2px; border-bottom: 1px solid var(--line-soft); }
-.dc-switch button { position: relative; padding: 2px 0 7px; border: 0; background: none; color: var(--dim); font: inherit; font-weight: 700; cursor: pointer; transition: color .15s; }
-.dc-switch button:hover { color: var(--fg); }
-.dc-switch button[aria-selected="true"] { color: var(--fg); }
-.dc-switch button[aria-selected="true"]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
 
 /* ------------------------------ premium (lock.js) ------------------------ */
 .pm-lock { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 12px; padding: 14px; border-radius: 12px;
@@ -2452,7 +2455,6 @@ span.ta-slot { cursor: default; }
 .pf-bar.dl-search input { flex: 1; min-width: 0; height: 28px; padding: 0 10px; border-radius: var(--r-md); border: 1px solid var(--line-soft);
   background: var(--surface); color: var(--fg); font: inherit; font-size: 11.5px; }
 .pf-bar.dl-search input:focus { outline: none; border-color: var(--accent); }
-.dc-switch .pf-count { margin-left: auto; }
 
 .pf-list { padding: 6px 10px 12px; }
 .pf-nl { gap: 5px; }
@@ -2632,15 +2634,13 @@ span.ta-slot { cursor: default; }
 .tc:hover, .pf-card:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 #ffffff0a, 0 8px 22px #0006; }
 
 /* pressions : tout ce qui se clique s'enfonce un peu, puis revient avec un léger rebond */
-.pf-ib, .pf-seg button, .pf-row button, .if-sides button, .pf-ftog, .dc-switch button, .nc-it, .if-chip, .pf-opt, .pm-btn {
+.pf-ib, .pf-seg button, .pf-row button, .if-sides button, .pf-ftog, .dc-back, .nc-it, .if-chip, .pf-opt, .pm-btn {
   transition: transform var(--d-mod) var(--spring-pop), background var(--d-fast), color var(--d-fast), border-color var(--d-fast);
 }
 .pf-ib:active, .pf-seg button:active, .pf-row button:active, .if-sides button:active, .pf-ftog:active,
-.dc-switch button:active, .nc-it:active, .if-chip:active, .pf-opt:active, .pm-btn:active { transform: scale(.93); transition-duration: 70ms; transition-timing-function: var(--exit); }
 
 /* focus clavier : le même anneau partout */
 .pf-ib:focus-visible, .pf-seg button:focus-visible, .pf-row button:focus-visible, .pf-ftog:focus-visible,
-.dc-switch button:focus-visible, .nc-it:focus-visible, .tc-btn:focus-visible, .pm-btn:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
 
@@ -2830,12 +2830,8 @@ span.ta-slot { cursor: default; }
 .rd-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .rd-proj { font-style: normal; font-size: 9.5px; font-weight: 700; color: var(--warn); text-transform: uppercase; }
 /* Cinq vues sous Profils (26 nov.) : le sélecteur tient sur une ligne, défile s'il le faut. */
-.dc-switch { gap: 9px; }
-.dc-switch::-webkit-scrollbar { display: none; }
-.dc-switch button { white-space: nowrap; font-size: 12px; }
 /* 12 déc. : six vues dans le sélecteur, le compteur sortait du cadre (« 3 dea »). Il reste collé à droite, par-dessus
    les onglets s'ils débordent (langue plus longue). */
-.dc-switch .pf-count { flex: none; white-space: nowrap; position: sticky; right: 0; min-width: 0; padding-left: 8px; background: var(--bg); }
 
 /* Bandeau « Trade envoyé » (popup.js : sentToast) */
 .rn-toast { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 8px;
@@ -2860,8 +2856,6 @@ span.ta-slot { cursor: default; }
 .ru-ico { display: inline-block; width: .9em; height: .9em; margin-right: 3px; vertical-align: -1px; }
 
 /* ================= Value changes (vchanges.js, 1er déc.) ================= */
-.dc-switch { overflow-x: auto; scrollbar-width: none; }
-.dc-switch button { flex: none; }
 .vc-src button { min-width: 90px; }
 .vc-day { position: sticky; top: -1px; z-index: 1; padding: 8px 2px 6px; background: var(--bg, #0c1018); color: var(--faint);
   font-size: 10px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
