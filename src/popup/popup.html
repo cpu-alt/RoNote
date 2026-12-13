@@ -27,14 +27,6 @@
     <button class="menu-btn" id="btn-menu" aria-haspopup="menu" aria-expanded="false"><i data-ic="list"></i>Menu</button>
   </header>
 
-  <div class="status" id="status">
-    <span class="dot" id="dot"></span>
-    <span id="status-text">Initialisation…</span>
-    <button id="btn-resume" class="st-resume" hidden>Reprendre</button>
-    <span class="grow"></span>
-    <span id="status-cotes" class="cotes"></span>
-  </div>
-
   <div class="upd" id="upd" hidden></div>
 
   <!-- Le rail (13 déc.) : la navigation tient debout à gauche de la page, dans une largeur ajoutée au popup
@@ -80,8 +72,13 @@
 
   <main id="list" class="list" role="tabpanel" tabindex="0"></main>
 
+  <!-- Le pied est la barre d'état : où en est la surveillance, de quand datent les values, puis Discord. -->
   <footer class="foot">
-    <a href="https://www.roblox.com/trades?tab=Inbound" target="_blank" rel="noreferrer">Mes trades <i data-ic="external"></i></a>
+    <div class="status" id="status">
+      <span class="st-main"><span class="dot" id="dot"></span><span id="status-text">Initialisation…</span></span>
+      <button id="btn-resume" class="st-resume" hidden>Reprendre</button>
+      <span id="status-cotes" class="cotes"></span>
+    </div>
     <a class="join" href="https://discord.gg/neuronal" target="_blank" rel="noopener noreferrer" title="Rejoindre le Discord Neuronal" aria-label="Rejoindre le Discord Neuronal"><i data-ic="discord"></i>Rejoins le Discord</a>
     <div class="qj" id="quick-joins" role="group" aria-label="Jeux rapides"></div>
   </footer>

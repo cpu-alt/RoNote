@@ -2476,6 +2476,11 @@ refaire. Tout tient dans le bloc « le rail » en fin de `neuronal.css` ; le HTM
   qu'au premier clic : un rail gardé replié s'ouvre sans rien animer. Même mémoire que le tiroir (`foldable`,
   clé `ronote.railFolded`). Sous 400 px, rien de tout cela : pas de rail, pas de bouton. Firefox anime
   `@property` depuis la 128, notre minimum ; sans lui le repli serait sec, mais juste.
+- **La barre d'état** (MYd : « un endroit stratégique, propre ») : `#status` vit dans le pied, à gauche de Discord, et
+  non plus sous le bandeau. L'état passe d'abord, coupé par « … » s'il le faut (le texte entier est en infobulle) ;
+  l'heure des values ne s'affiche que si elle tient : la ligne est un flex qui passe à la ligne, haut d'une seule
+  ligne, et ce qui ne tient pas tombe sur une seconde ligne cachée (pas de mesure en JS). Sous 400 px, le pied a
+  deux lignes : l'état, puis Discord et les jeux favoris. « Mes trades » est une entrée de la feuille « Plus ».
 - **L'en-tête d'un outil** (`toolHead`, deals.js, ex-`discoverSwitch`) : le sélecteur des six outils en tête de
   chaque vue doublait le sommaire et les épingles ; il devient « ‹ Premium / nom », le compteur à droite.
   « Premium » est un `data-go-tab="premium"` comme un autre.

@@ -188,8 +188,16 @@ button.icon.spin span { animation: spin .8s linear infinite; }
   font-size: 11px; color: var(--dim);
 }
 #status-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.status .grow { flex: 1; }
-.status .cotes { color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.status .cotes { margin-left: auto; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 13 déc. : la ligne d'état vit dans le pied, qui devient la barre d'état. Elle prend la place libre ; l'état passe
+   d'abord (coupé par « … » s'il le faut). L'heure des values ne s'affiche que si elle tient : la ligne est un flex
+   qui passe à la ligne, haut d'une seule ligne, donc ce qui ne tient pas tombe sur une seconde ligne, cachée. */
+.foot { gap: 10px; }
+.foot .status { flex: 1; min-width: 0; flex-wrap: wrap; align-content: flex-start; height: 22px; overflow: hidden; margin: 0 0 0 -4px; padding: 0 0 0 6px; border: 0; border-radius: 0; background: none; }   /* 6 px à gauche : le halo du point n'est pas rogné */
+.foot .status > * { height: 22px; }
+.st-main { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; }
+.foot .status .cotes { line-height: 22px; }
+.foot .st-resume { height: 20px; }
 .dot { position: relative; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
 .dot.ok   { background: var(--win); }
 .dot.err  { background: var(--loss); box-shadow: 0 0 8px #ff5f6699; }
@@ -1425,7 +1433,7 @@ button.h-warn b { text-decoration: underline; }
 
 .foot {
   display: flex; justify-content: space-between; align-items: center;
-  padding: 7px 14px 9px; border-top: 1px solid #ffffff0a;
+  padding: 7px 12px 9px; border-top: 1px solid #ffffff0a;
   font-size: 10.5px; color: var(--faint);
 }
 .foot a { color: var(--accent); text-decoration: none; font-weight: 650; }

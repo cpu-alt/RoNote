@@ -85,10 +85,7 @@
 [data-ui=neuronal] .actions button.icon.off { color: var(--warn); background: rgba(227, 176, 75, .12); border-color: transparent; }
 
 /* L'état : une ligne de texte, pas une pilule. */
-[data-ui=neuronal] .status {
-  margin: 0 12px; padding: 2px 2px 6px; border: 0; border-radius: 0; background: none;
-  font-size: 11.5px; color: var(--faint);
-}
+[data-ui=neuronal] .status { font-size: 11.5px; color: var(--faint); }
 [data-ui=neuronal] #status-text { color: var(--dim); }
 [data-ui=neuronal] .dot { width: 6px; height: 6px; }
 [data-ui=neuronal] .dot.ok { background: var(--win); }
@@ -121,7 +118,7 @@
 }
 [data-ui=neuronal] .pill.amber { background: rgba(227, 176, 75, .14); color: var(--warn); box-shadow: none; }
 
-[data-ui=neuronal] .list { padding-top: 2px; }   /* la ligne d'état a déjà 6 px dessous : 8 px jusqu'à la première carte, comme au-dessus d'elle */
+[data-ui=neuronal] .list { padding-top: 10px; }
 
 /* --------------------------- titres, étiquettes -------------------------
    En casse normale, plus en petites capitales espacées. */
@@ -426,7 +423,6 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
   }
   [data-ui=neuronal] .me:hover, [data-ui=neuronal] .me[aria-expanded="true"] { background: var(--surface-3); }
   .me > .me-av { width: 34px; height: 34px; }
-  [data-ui=neuronal] .status { padding-top: 7px; }
   .foot .qj { display: none; }      /* les jeux favoris sont sur le rail (.qj-rail) */
   #btn-menu { display: none; }      /* « Plus », au pied du rail, ouvre la même feuille */
   .me-menu { left: calc(var(--rail-x) + 14px); top: calc(var(--band-h) - 4px); max-height: calc(100vh - var(--band-h) - 8px); }
@@ -435,6 +431,8 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
   .rn-toast { left: calc(50% + (var(--rail-x) + var(--rail-w)) / 2); }
 }
 @media (max-width: 399.98px) {
+  .foot { flex-wrap: wrap; row-gap: 5px; }
+  .foot .status { flex-basis: 100%; }   /* pas la place sur une ligne avec les jeux favoris : l'état au-dessus, les liens dessous */
   .me-chev, .rail-toggle { display: none; }   /* pas la place : le pseudo d'abord ; et pas de rail à replier */
   #rail { display: contents; }
   #rail :is(.rail-ic, .rail-sep, .rail-btn, .rail-end, .qj-rail, .rail-fold, .rail-fold-btn, .tab.rail-only, .tab.home .tab-l) { display: none; }

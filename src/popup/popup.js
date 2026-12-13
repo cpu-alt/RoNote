@@ -202,6 +202,7 @@ function renderHeader() {
   } else {
     txt.textContent = t('Première vérification en cours…');
   }
+  txt.title = txt.textContent;   // dans le pied, un long message d'erreur est coupé : il reste lisible au survol
 
   // Etat des cotes : combien d'objets connus, et depuis quand. Une table
   // perimee change la lecture de tous les chiffres affiches, ca se dit.
@@ -302,6 +303,7 @@ function fillMeMenu() {
   // Deux feuilles, un seul gabarit : « Menu » (outils et réglages du moment) et le compte (qui je suis, en changer).
   menu.innerHTML = menu.dataset.kind === 'menu'
     ? `${menuRow('history', 'journal', t('Journal'))}
+    ${menuRow('trades', 'external', t('Mes trades'))}
     ${menuRow('anon', anon ? 'eye-off' : 'eye', t(anon ? 'Quitter le mode anonyme' : 'Mode anonyme'), '<kbd>H</kbd>')}
     ${menuRow('pause', data.settings?.enabled ? 'pause' : 'play', t(data.settings?.enabled ? 'Mettre en pause' : 'Reprendre la surveillance'))}
     ${menuRow('side', IN_PANEL ? 'popup' : 'sidebar', t(IN_PANEL ? 'Revenir au popup' : 'Ouvrir en barre latérale'))}
@@ -398,6 +400,7 @@ async function menuAct(act) {
   else if (act === 'mass' && MASS_SEND) { B.tabs.create({ url: B.runtime.getURL('mass/mass.html') }); if (!IN_PANEL) window.close(); }
   else if (act === 'premium') B.tabs.create({ url: B.runtime.getURL('options/options.html#s-premium') });
   else if (act === 'history') selectTab('history');
+  else if (act === 'trades') B.tabs.create({ url: 'https://www.roblox.com/trades?tab=Inbound' });
   else if (act === 'options') B.runtime.openOptionsPage();
   else if (act === 'profile') B.tabs.create({ url: `https://www.roblox.com/users/${Number(data.state?.userId)}/profile` });
 }
