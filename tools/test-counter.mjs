@@ -1,6 +1,6 @@
 // Contre-offre : un objet du trade n'est déclaré « plus là » que si c'est sûr.
 // Usage : node tools/test-counter.mjs
-import { adopt, adoptTradable } from '../src/common/counter-match.js';
+import { adopt, adoptTradable, pinInstances } from '../src/common/counter-match.js';
 
 let passed = 0, failed = 0;
 const check = (label, ok) => { if (ok) { passed++; console.log('  ✓ ' + label); } else { failed++; console.error('  ✗ ' + label); } };
@@ -50,6 +50,22 @@ console.log('\nRetrouver le trade dans l\'inventaire');
 
   const again = adopt(adopt([{ uaid: 99, assetId: 300 }], { items: inv }), { items: [...inv, { uaid: 99, assetId: 300 }] });
   check('rechargé : l\'état « non vérifié » s\'efface', again[0].uaid === 99 && !again[0].unsure);
+}
+
+// 13 déc. : l'exemplaire EXACT. Trois copies du même objet : celle du trade est partie, les deux autres ne la remplacent pas.
+{
+  const A = 'aaaaaaaa-0000-4000-8000-000000000001', B = 'aaaaaaaa-0000-4000-8000-000000000002', C = 'aaaaaaaa-0000-4000-8000-000000000003';
+  const inv = { complete: true, items: [{ uaid: B, assetId: 500 }, { uaid: C, assetId: 500 }] };
+  const pinned = pinInstances([{ uaid: 77, assetId: 500 }], [{ id: A, assetId: 500, serialNumber: null }]);
+  check('le trade lu en v1 reçoit son exemplaire v2', pinned[0].uaid === A);
+  check('exemplaire exact parti, doublons présents : marqué parti', adopt(pinned, inv)[0].gone === true);
+  check('exemplaire exact présent : gardé tel quel', adopt(pinned, { complete: true, items: [{ uaid: A, assetId: 500 }, ...inv.items] })[0].uaid === A);
+  check('inventaire tronqué : non vérifié, pas parti', adopt(pinned, { complete: false, items: inv.items })[0].unsure === true);
+  check('sans exemplaire connu (v1 seul) : un doublon fait encore l’affaire', adopt([{ uaid: 77, assetId: 500 }], inv)[0].uaid === B);
+  const serials = pinInstances([{ uaid: 1, assetId: 500 }, { uaid: 2, assetId: 500, serial: 9 }],
+    [{ id: A, assetId: 500, serialNumber: 9 }, { id: B, assetId: 500, serialNumber: 4 }]);
+  check('la série choisit son exemplaire avant un objet sans série', serials[1].uaid === A && serials[0].uaid === B);
+  check('sans détail v2, rien ne change', pinInstances([{ uaid: 77, assetId: 500 }], null)[0].uaid === 77);
 }
 
 console.log(`\n${passed} ok, ${failed} échec(s)`);

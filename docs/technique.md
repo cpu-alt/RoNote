@@ -2347,4 +2347,29 @@ file, et ce qui prévient éparpillé sur cinq d'entre elles (Trades surveillés
 - **Aucune clé de réglage n'a changé** : seuls les champs ont changé de place (ils sont câblés par `id`). Seule
   exception d'affichage, les ventes : `notifySales` (`off | limited | all`) est montré comme un interrupteur
   (`#salesOn`, qui n'est pas un réglage) et une liste « Quelles ventes » ; rallumé, il reprend le choix resté affiché.
+- **Une carte par groupe** (`groupCards`) : au chargement, les lignes entre deux `h3` sont rangées dans un
+  `div.group` ; la section elle-même n'a plus ni fond ni bordure. Le gabarit reste une suite plate de lignes.
+
+## Objet parti : l'exemplaire exact (13 déc.)
+
+MYd : le repère rouge « ça fait pas par rapport à l'item exact […] si on en a plusieurs, c'est buggé ». Cause : un
+trade lu en v1 ne porte qu'un `userAssetId` numérique, que l'inventaire échangeable (`tradableItems`, v2, UUID) ne
+connaît pas. `goneItems` (page Roblox) et `adopt` (éditeur de contre-offre) se rabattaient donc sur « même objet,
+même série, sinon assez d'exemplaires » : avec trois copies, le trade dont la copie était partie passait pour bon,
+et l'éditeur la remplaçait en silence par un doublon.
+
+- `api.getTradeInstances(id)` lit `GET /v2/trades/{id}` (une requête, sans relais) et rend, par joueur, les
+  `collectibleItemInstanceId` du trade. `tradeInstances` (service worker) les garde en mémoire : les objets d'un
+  trade ne changent jamais. Si la v2 ne répond pas, `null` : on retombe sur l'ancienne comparaison.
+- `pinInstances(items, exact)` (`common/counter-match.js`) donne à chaque objet du trade son UUID (même objet et
+  même série d'abord). `goneItems(items, inv, exact)` compare alors l'UUID ; `adopt` ne remplace plus un objet à
+  UUID connu par un doublon : absent d'un inventaire complet, il est `gone` ; d'un inventaire tronqué, `unsure`.
+- Rien n'est demandé si les objets portent déjà un UUID (trade lu en v2, visages). Non vérifié sur un vrai compte :
+  que `/v2/trades/{id}` réponde bien pour un trade sans bundle (c'est le schéma officiel ; sinon, repli silencieux).
+
+## Contre-offre : les Robux au pied de leur côté (13 déc.)
+
+La case « R$ » suivait les tuiles sans cadre : celle de « Tu donnes » touchait le titre « Tu demandes ». Chaque
+`.ctr-side` est un cadre, ses Robux en pied (`.ctr-rbx` : libellé à gauche, champ aligné à droite). Le champ garde
+le focus pendant la frappe : seuls le net de taxe (`[data-net]`) et l'en-tête du côté (`sideHeadHtml`) sont redessinés.
 

@@ -24,7 +24,7 @@ import { ic } from '../common/icons.js';
 import { send } from '../common/ui.js';
 import { openOverlay, releaseFocus } from './overlay.js';
 import { autoCodeReady, tsvInput, tsvCode, failText } from './twostep.js';
-import { adopt, adoptTradable } from '../common/counter-match.js';
+import { adopt, adoptTradable, pinInstances } from '../common/counter-match.js';
 
 const INSTANCE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -89,8 +89,12 @@ function load(card, fresh = false) {
     if (ed.noRobux.get) ed.getRobux = 0;
     // Ce qui est compose est garde (rechargement) ; la reference reste le
     // trade d'origine, retrouve dans les memes inventaires.
-    const cur = { give: ed.give, get: ed.get };
-    ed.give = adopt(a?.give?.items, res.me); ed.get = adopt(a?.get?.items, res.them);
+    // Chaque objet du trade reçoit son exemplaire exact (détail v2 du trade) : parti, il est marqué en rouge
+    // même si son propriétaire en a d'autres copies.
+    const pin = (l, k) => pinInstances(l, res.exact?.[k]);
+    ed.orig = { give: pin(a?.give?.items, 'give'), get: pin(a?.get?.items, 'get') };
+    const cur = { give: pin(ed.give, 'give'), get: pin(ed.get, 'get') };
+    ed.give = adopt(ed.orig.give, res.me); ed.get = adopt(ed.orig.get, res.them);
     ed.original = signature();
     ed.give = adopt(cur.give, res.me); ed.get = adopt(cur.get, res.them);
     if (ed.prefill) {                             // nouveau trade : seulement ce qu'on retrouve vraiment
@@ -215,7 +219,7 @@ const priceText = (i) => (i.unknown ? t('sans cote') : fmtNum(i[basisField()] ??
 
 function chipHtml(i, sideKey) {
   const state = i.gone ? 'gone' : i.onHold ? 'hold' : i.unsure ? 'unsure' : '';
-  const tip = i.gone ? t("Plus dans l'inventaire : retire-le")
+  const tip = i.gone ? t("Cet exemplaire n'est plus dans l'inventaire : retire-le")
     : i.onHold ? t('En hold : pas échangeable pour le moment')
       : i.unsure ? t("Pas retrouvé dans l'inventaire chargé : Roblox vérifiera à l'envoi")
         : t('Retirer {name}', { name: i.name });
@@ -225,12 +229,13 @@ function chipHtml(i, sideKey) {
     ${serialHtml(i)}
     ${state ? `<i class="ctr-flag">${ic(i.gone ? 'ban' : i.onHold ? 'clock' : 'help')}</i>` : ''}
     ${nameHtml(i, 'ctr-chip-n')}
-    <b>${priceText(i)}</b>
+    <b>${i.gone ? t('Parti') : priceText(i)}</b>
     <i class="ctr-x">${ic('x')}</i>
   </button>`;
 }
 
-function sideHtml(sideKey) {
+/** L'en-tête d'un côté : son titre, son total. Redessiné seul à chaque frappe dans le champ Robux. */
+function sideHeadHtml(sideKey) {
   const give = sideKey === 'give';
   const items = give ? ed.give : ed.get;
   const robux = give ? ed.giveRobux : ed.getRobux;
@@ -238,18 +243,29 @@ function sideHtml(sideKey) {
   const total = give ? sim.mainGive : sim.mainGet;
   // Les Robux comptes dans le total : nets de la taxe du cote recu.
   const counted = give || ed.deps.settings?.robuxTax === false ? robux : Math.floor(robux * (1 - ROBUX_TAX));
-  const empty = Array.from({ length: Math.max(0, MAX_ITEMS - items.length) },
-    () => `<button class="ctr-chip empty" data-goshelf="${give ? 'me' : 'them'}" title="${escapeHtml(t('Ajouter un objet'))}">${ic('plus')}</button>`).join('');
   return `<div class="ctr-side-h">
       <span>${t(give ? 'Tu donnes' : 'Tu demandes')} <small>${items.length}/${MAX_ITEMS}</small></span>
       <b>${fmtFull(total)}${counted ? ` <small>${t('dont {n} R$', { n: fmtNum(counted) })}</small>` : ''}</b>
-    </div>
+    </div>`;
+}
+
+function sideHtml(sideKey) {
+  const give = sideKey === 'give';
+  const items = give ? ed.give : ed.get;
+  const robux = give ? ed.giveRobux : ed.getRobux;
+  const empty = Array.from({ length: Math.max(0, MAX_ITEMS - items.length) },
+    () => `<button class="ctr-chip empty" data-goshelf="${give ? 'me' : 'them'}" title="${escapeHtml(t('Ajouter un objet'))}">${ic('plus')}</button>`).join('');
+  return `${sideHeadHtml(sideKey)}
     <div class="ctr-chips">${items.map(i => chipHtml(i, sideKey)).join('')}${empty}</div>
     ${ed.noRobux?.[sideKey]
     ? `<p class="ctr-rbx-no">${ic('lock')}<span>${t(give ? 'Impossible d’ajouter des Robux : tu n’as pas Roblox Premium.' : 'Impossible d’ajouter des Robux : ce joueur n’a pas Roblox Premium.')}</span></p>`
-    : `<label class="ctr-rbx"><span>R$</span><input type="number" min="0" step="1" inputmode="numeric" data-robux="${sideKey}" value="${robux || ''}" placeholder="0">
-      ${!give && robux ? `<small>${t('{n} nets', { n: fmtNum(Math.floor(robux * (1 - ROBUX_TAX))) })}</small>` : ''}</label>`}`;
+    : `<label class="ctr-rbx"><span class="ctr-rbx-l">${ic('coin')}<span>${t(give ? 'Robux que tu ajoutes' : 'Robux que tu demandes')}</span>
+        <small data-net>${netText(give, robux)}</small></span>
+      <span class="ctr-rbx-f"><input type="number" min="0" step="1" inputmode="numeric" data-robux="${sideKey}" value="${robux || ''}" placeholder="0" aria-label="Robux"><i>R$</i></span></label>`}`;
 }
+
+// Ce que les Robux demandés rapportent vraiment : Roblox en garde 30 %.
+const netText = (give, robux) => (!give && robux ? t('tu touches {n} après la taxe de 30 %', { n: fmtNum(Math.floor(robux * (1 - ROBUX_TAX))) }) : '');
 
 function shelfHtml() {
   const inv = ed.shelf === 'me' ? ed.me : ed.them;
@@ -373,8 +389,8 @@ function bind(w) {
     }
     if ('reset' in el.dataset) {
       const a = ed.card.analysis;
-      ed.give = adopt(a?.give?.items, ed.me);
-      ed.get = adopt(a?.get?.items, ed.them);
+      ed.give = adopt(ed.orig?.give || a?.give?.items, ed.me);
+      ed.get = adopt(ed.orig?.get || a?.get?.items, ed.them);
       ed.giveRobux = a?.give?.robux || 0; ed.getRobux = a?.get?.robux || 0;
       disarm(); paint();
       return;
@@ -406,6 +422,9 @@ function bind(w) {
     if (!key || ed.busy) return;
     const n = Math.max(0, Math.floor(Number(e.target.value) || 0));
     if (key === 'give') ed.giveRobux = n; else ed.getRobux = n;
+    // En direct, sans attendre la sortie du champ (qui garde le focus) : le net de taxe et le total du côté.
+    e.target.closest('.ctr-rbx').querySelector('[data-net]').textContent = netText(key === 'give', n);
+    w.querySelector(`[data-part="${key}"] .ctr-side-h`).outerHTML = sideHeadHtml(key);
     disarm();
     // Le champ garde le focus : on ne redessine que la simulation et le bouton.
     const sim = simulate();

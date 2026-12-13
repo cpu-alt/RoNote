@@ -80,8 +80,8 @@
 
 /* ------------------------------- sections -------------------------------- */
 
-[data-ui=neuronal] section.card { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-[data-ui=neuronal] section.card h2 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; text-transform: none; }
+[data-ui=neuronal] .group { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+[data-ui=neuronal] section.card h2 { font-size: 20px; font-weight: 650; letter-spacing: -.02em; text-transform: none; }
 [data-ui=neuronal] section.card h2 > i { width: 28px; height: 28px; border: 0; border-radius: 7px; background: var(--surface-2); color: var(--dim); }
 [data-ui=neuronal] section.card h3 { letter-spacing: 0; text-transform: none; font-size: 13px; font-weight: 600; color: var(--dim); border-top-color: var(--line); }
 [data-ui=neuronal] .row { border-top-color: var(--line-soft); border-radius: 8px; }

@@ -1,5 +1,6 @@
 import { analyze, netRobux } from './analysis.js';
 import { flatName, NAME } from './roli.js';
+import { pinInstances } from './counter-match.js';
 
 // nom aplati -> { assetId } | { bundleId }, refait quand la table change.
 let nameIndex = null, nameIndexTs = -1;
@@ -124,8 +125,15 @@ export function capturedForPage(page, captured, myId) {
  * [true si parti], dans l'ordre. Un serial connu doit s'y retrouver tel quel ; sans serial, il en faut assez
  * d'exemplaires. Un objet sans identifiant (lu par son nom) n'est jamais dit parti.
  */
-export function goneItems(items, inv) {
-  const left = (inv || []).map(i => ({ a: Number(i.assetId) || 0, b: Number(i.bundleId) || 0, s: String(i.serialNumber ?? '') }));
+export function goneItems(items, inv, exact = null) {
+  // L'exemplaire exact d'abord (`exact` : ceux de ce côté dans le détail v2 du trade) : avec trois copies du même
+  // objet, c'est celle du trade qui doit être là, pas « une des trois ».
+  items = pinInstances(items, exact);
+  const pinned = (it) => /^[0-9a-f]{8}-/i.test(String(it.uaid || ''));
+  const here = new Set((inv || []).map(i => String(i.id)));
+  const reserved = new Set(items.filter(pinned).map(it => String(it.uaid)));
+  const left = (inv || []).filter(i => !reserved.has(String(i.id)))
+    .map(i => ({ a: Number(i.assetId) || 0, b: Number(i.bundleId) || 0, s: String(i.serialNumber ?? '') }));
   const take = (it, bySerial) => {
     const k = left.findIndex(x => x.a === (Number(it.assetId) || 0) && x.b === (Number(it.bundleId) || 0)
       && (!bySerial || x.s === String(it.serial)));
@@ -134,7 +142,7 @@ export function goneItems(items, inv) {
   };
   const named = (it) => !(Number(it.assetId) || Number(it.bundleId));
   // Les serials connus d'abord : chacun réserve son exemplaire avant qu'un objet sans serial ne le prenne.
-  const out = items.map(it => (named(it) ? false : it.serial ? !take(it, true) : null));
+  const out = items.map(it => (pinned(it) ? !here.has(String(it.uaid)) : named(it) ? false : it.serial ? !take(it, true) : null));
   return out.map((v, k) => v ?? !take(items[k], false));
 }
 
@@ -268,6 +276,7 @@ export function analyzePage(page, detail, cat, captured = null, { extra = null, 
   // Trade ouvert (reçu ou envoyé) : à qui est chaque côté, pour marquer un objet qui n'y est plus (goneItems).
   a.pageOwners = !page.composer && samePageOffers(detail, captured) && captured.status === 'Open'
     ? detail.offers.map(o => o.user.id) : null;
+  a.pageTradeId = a.pageOwners ? Number(captured.id) || 0 : 0;   // pour retrouver les exemplaires exacts (trade-gone)
   a.pageTotals = page.sides.map((side, index) => index === detail.mine ? a.give.value : a.get.value);
   a.pageTotalsRu = a.showRu ? page.sides.map((side, index) => index === detail.mine ? a.give.ru : a.get.ru) : null;
   a.pageDemand = a.pageItems.flat().some(p => p.demand) ? page.sides.map((side, index) => {

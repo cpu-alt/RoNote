@@ -1926,18 +1926,32 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .ctr-x .ic { width: 10px; height: 10px; }
 .ctr-chip:hover { border-color: var(--loss); }
 .ctr-chip:hover .ctr-x { opacity: 1; color: var(--loss); }
-.ctr-chip.gone { border-color: var(--loss); opacity: .7; }
+.ctr-chip.gone { border: 1px dashed var(--loss); background: color-mix(in srgb, var(--loss) 8%, var(--surface-2)); }   /* les pointillés rouges de la page Roblox */
+.ctr-chip.gone b { color: var(--loss); }
 .ctr-chip.empty { justify-content: center; min-height: 76px; border-style: dashed; background: none; color: var(--faint); }
 .ctr-chip.empty:hover { border-color: var(--accent); color: var(--accent); }
 .ctr-chip.empty .ic { width: 16px; height: 16px; }
-.ctr-rbx { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 11.5px; color: var(--dim); }
-.ctr-rbx input {
-  width: 110px; height: 26px; padding: 0 8px; border-radius: var(--r-sm);
-  background: var(--surface-2); border: 1px solid var(--line); color: var(--fg); font: inherit; font-variant-numeric: tabular-nums;
+/* 13 déc. : chaque côté est un cadre (objets, puis ses Robux en pied) : la case R$ flottait entre les deux
+   côtés sans dire auquel elle appartenait. */
+.ctr-side { padding: 10px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.ctr-rbx, .ctr-rbx-no { margin: 9px 0 0; padding-top: 9px; border-top: 1px solid var(--line-soft); }
+.ctr-rbx { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: text; }
+.ctr-rbx-l { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 6px; min-width: 0; font-size: 12px; font-weight: 600; color: var(--fg); }
+.ctr-rbx-l .ic { flex: none; width: 14px; height: 14px; color: var(--warn); }
+.ctr-rbx-l small { flex-basis: 100%; font-size: 11px; font-weight: 500; color: var(--faint); font-variant-numeric: tabular-nums; }
+.ctr-rbx-l small:empty { display: none; }
+.ctr-rbx-f {
+  flex: none; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: var(--r-sm);
+  background: var(--surface-2); border: 1px solid var(--line); transition: border-color var(--d-fast);
 }
-.ctr-rbx input:focus { outline: none; border-color: var(--accent); }
-.ctr-rbx small { color: var(--faint); }
-.ctr-rbx-no { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 11.5px; line-height: 1.35; color: var(--dim); }
+.ctr-rbx-f:focus-within { border-color: var(--accent); }
+.ctr-rbx-f i { color: var(--faint); font-size: 11px; font-style: normal; font-weight: 650; }
+.ctr-rbx input {
+  width: 92px; padding: 0; border: 0; background: none; color: var(--fg); font: inherit; font-size: 13px; font-weight: 650;
+  text-align: right; font-variant-numeric: tabular-nums; outline: none; appearance: textfield; -moz-appearance: textfield;
+}
+.ctr-rbx input::-webkit-outer-spin-button, .ctr-rbx input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.ctr-rbx-no { display: flex; align-items: center; gap: 6px; font-size: 11.5px; line-height: 1.35; color: var(--dim); }
 .ctr-rbx-no svg { flex: none; width: 12px; height: 12px; color: var(--faint); }
 
 .ctr-shelf { border-top: 1px solid var(--line-soft); padding-top: 10px; }

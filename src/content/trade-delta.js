@@ -2227,10 +2227,10 @@
     if (goneShown?.sig === sig) { paintGone(page, goneShown.gone); return; }   // une fois par trade affiché
     const sides = page.sides.map((side, s) => ({ owner: owners[s], items: side.items.map((item, i) => {
       const info = analysis.pageItems?.[s]?.[i];
-      return { assetId: item.assetId || info?.assetId || 0, bundleId: item.bundleId || info?.bundleId || 0,
+      return { assetId: item.assetId || info?.assetId || 0, bundleId: item.bundleId || info?.bundleId || 0, uaid: info?.uaid ?? null,
         serial: info?.serial || (item.card?.querySelectorAll ? serialOf(item.card) : '') || null };
     }) }));
-    const res = await B.runtime.sendMessage({ type: 'ronote:trade-gone', sides }).catch(() => null);
+    const res = await B.runtime.sendMessage({ type: 'ronote:trade-gone', sides, tradeId: analysis.pageTradeId || 0 }).catch(() => null);
     if (current !== generation || !host?.isConnected || !res) return;
     goneShown = { sig, gone: res.gone };
     paintGone(page, res.gone);

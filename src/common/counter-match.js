@@ -35,6 +35,29 @@ const sameItem = (x, y) => {
   return itemKeys(y).some(k => kx.includes(k));
 };
 
+const isUuid = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || ''));
+
+/**
+ * Donne à chaque objet d'un trade son exemplaire exact : `exact` = les exemplaires de ce côté lus dans le détail
+ * v2 du trade ([{ id (UUID), assetId, bundleId, serialNumber }]). Même objet et même série d'abord ; entre deux
+ * doublons sans série, n'importe lequel (c'est l'ensemble qui compte). Sans `exact`, rien ne change.
+ */
+export function pinInstances(items, exact) {
+  const list = items || [];
+  if (!exact?.length) return list;
+  const mine = new Set(list.filter(c => isUuid(c.uaid)).map(c => String(c.uaid)));
+  const left = exact.filter(x => !mine.has(String(x.id)));
+  const take = (c, bySerial) => {
+    const k = left.findIndex(x => sameItem(x, c) && (!bySerial || num(x.serialNumber) === num(c.serial)));
+    return k < 0 ? null : left.splice(k, 1)[0];
+  };
+  const bySerial = list.map(c => (!isUuid(c.uaid) && num(c.serial) ? take(c, true) : null));
+  return list.map((c, n) => {
+    const hit = isUuid(c.uaid) ? null : bySerial[n] || take(c, false);
+    return hit ? { ...c, uaid: hit.id } : c;
+  });
+}
+
 /**
  * @param chosen  objets du trade d'origine (uaid peut etre un id v2)
  * @param side    { items, complete, absent: [cle d'objet], checked: [cle] } ou un tableau
@@ -55,6 +78,11 @@ export function adopt(chosen, side) {
   });
   return list.map((c, n) => {
     if (exact[n]) return exact[n];
+    const sure = itemKeys(c).some(k => absent.has(k)) || !!s.complete;
+    const { gone, unsure, ...rest } = c;
+    // L'exemplaire exact est connu (UUID) et n'est plus là : un doublon du même objet ne le remplace pas en
+    // silence, le trade d'origine est mort et ça doit se voir (13 déc. : « si on en a plusieurs, c'est buggé »).
+    if (isUuid(c.uaid)) return sure ? { ...rest, gone: true } : { ...rest, unsure: true };
     const free = (i) => !used.has(i.uaid) && sameItem(i, c);
     const serial = num(c.serial);
     const pick = (ok) => (serial && inventory.find(i => ok(i) && num(i.serial) === serial)) || inventory.find(ok);
@@ -63,8 +91,6 @@ export function adopt(chosen, side) {
     // Si tous sont en hold, on le garde quand meme : l'editeur le signale et bloque l'envoi.
     const hit = pick(i => free(i) && !i.onHold) || pick(free);
     if (hit) { used.add(hit.uaid); return hit; }
-    const sure = itemKeys(c).some(k => absent.has(k)) || !!s.complete;
-    const { gone, unsure, ...rest } = c;
     return sure ? { ...rest, gone: true } : { ...rest, unsure: true };
   });
 }

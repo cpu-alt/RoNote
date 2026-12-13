@@ -592,7 +592,7 @@ const EN = {
   "Chercher un objet": "Search an item",
   "Sur Roblox": "On Roblox",
   "Rétablir": "Reset",
-  "Plus dans l'inventaire : retire-le": "No longer in the inventory: remove it",
+  "Cet exemplaire n'est plus dans l'inventaire : retire-le": "This exact copy is no longer in the inventory: remove it",
   "Retirer {name}": "Remove {name}",
   "Ajouter un objet": "Add an item",
   "Tu donnes": "You give",
@@ -3036,6 +3036,10 @@ const EN = {
   "MP3, WAV, OGG ou M4A, 1 Mo maximum. Il apparaît dans la liste de chaque alerte, et s'arrête après 8 secondes.": "MP3, WAV, OGG or M4A, 1 MB at most. It shows up in each alert's list, and stops after 8 seconds.",
   "Grisé ? Le suivi demande l'alerte « On répond à un de mes envois ».": "Greyed out? Tracking needs the \"Someone answers a trade I sent\" alert.",
   "Relève la value et le RAP de ton profil Rolimon's pour l'onglet Portefeuille du popup, et permet l'alerte quand un de tes objets est réévalué.": "Reads the value and RAP of your Rolimon's profile for the popup's Portfolio tab, and enables the alert when one of your items is revalued.",
+  "Robux que tu ajoutes": "Robux you add",
+  "Robux que tu demandes": "Robux you ask for",
+  "tu touches {n} après la taxe de 30 %": "you get {n} after the 30% fee",
+  "Parti": "Gone",
 };
 
 // L'allemand (2 déc. 2026) : une phrase pas encore traduite retombe sur l'anglais, pas sur le français.

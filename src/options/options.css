@@ -857,3 +857,17 @@ html { scrollbar-width: thin; scrollbar-color: #ffffff1c transparent; }
   .row.ev-sub { padding-left: 10px; }
   .row.ev > span:not(.btnrow) { flex-basis: 60%; }
 }
+
+/* ================= pages : un titre, une carte par groupe (13 déc.) =================
+   Comme les réglages de Chrome ou d'iOS : la page n'est plus une seule grande carte coupée de filets, chaque
+   groupe (posé par groupCards) a la sienne, son sous-titre en légende au-dessus. */
+section.card { padding: 0; border: 0; background: none; }
+section.card h2 { margin: 2px 2px 4px; font-size: 20px; font-weight: 750; letter-spacing: -.2px; text-transform: none; }
+.card > .lead { margin: 0 2px 16px; font-size: 13px; }
+section.card h3, section.card h2 + h3 { margin: 22px 2px 8px; padding: 0; border: 0; }
+.group { margin-bottom: 14px; padding: 4px 20px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); }
+.group > .row:first-child { border-top-color: transparent; }
+.group > p.hint:first-child { margin-top: 10px; }
+.group > p.hint:last-child { margin-bottom: 10px; }
+.group > .news, .group > .premium { padding-top: 10px; padding-bottom: 10px; }
+.main.searching .group:not(:has(.row:not(.miss))) { display: none; }   /* recherche : pas de carte vide */

@@ -1103,6 +1103,23 @@ function wire() {
   });
 }
 
+/**
+ * Chaque groupe d'une page (un sous-titre et ses lignes) devient sa propre carte, comme dans les réglages de
+ * Chrome ou d'iOS : le titre de la page au-dessus, chaque sous-titre en légende de sa carte. Le gabarit reste
+ * une simple suite de lignes ; les champs sont câblés par `id`, les déplacer ne casse rien.
+ */
+function groupCards() {
+  for (const sec of document.querySelectorAll('main section.card')) {
+    let box = null;
+    for (const el of [...sec.children]) {
+      if (el.matches('h2, .lead')) continue;
+      if (el.matches('h3')) { box = null; continue; }
+      if (!box) { box = document.createElement('div'); box.className = 'group'; el.before(box); }
+      box.append(el);
+    }
+  }
+}
+
 /* -------------------------------- menu -------------------------------- */
 
 /**
@@ -1194,6 +1211,7 @@ async function load() {
   }
 }
 
+groupCards();
 fillIcons(document);
 fillSounds();
 if (globalThis.RoNoteMarks) document.head.append(Object.assign(document.createElement('style'), { textContent: globalThis.RoNoteMarks.INLINE_CSS }));

@@ -10,6 +10,13 @@ import { pageDetail, samePageOffers, analyzePage, addKnownInstances, demandOf, d
   assert.deepEqual(goneItems([{ assetId: 2 }, { assetId: 2 }], inv), [false, true], 'without serial, enough copies are needed');
   assert.deepEqual(goneItems([{ bundleId: 9 }, { assetId: 3 }, { name: 'X' }], inv), [false, true, false], 'bundles count, an item read by name is never gone');
   assert.deepEqual(goneItems([{ assetId: 1 }, { assetId: 1, serial: '12' }], inv), [true, false], 'serials reserve their copy first');
+  // 13 déc. : l'exemplaire exact (détail v2 du trade). Le propriétaire garde deux autres copies : le trade est mort quand même.
+  const A = 'aaaaaaaa-0000-4000-8000-000000000001', B = 'aaaaaaaa-0000-4000-8000-000000000002', C = 'aaaaaaaa-0000-4000-8000-000000000003';
+  const copies = [{ id: B, assetId: 5 }, { id: C, assetId: 5 }];
+  assert.deepEqual(goneItems([{ assetId: 5 }], copies), [false], 'without the exact copy, any copy counts (old behaviour)');
+  assert.deepEqual(goneItems([{ assetId: 5 }], copies, [{ id: A, assetId: 5 }]), [true], 'the exact copy left: gone, whatever the other copies');
+  assert.deepEqual(goneItems([{ assetId: 5 }, { assetId: 5 }], copies, [{ id: A, assetId: 5 }, { id: B, assetId: 5 }]).filter(Boolean).length, 1, 'two copies in the trade, one left');
+  assert.deepEqual(goneItems([{ assetId: 5, uaid: B }, { assetId: 5 }], copies), [false, false], 'a pinned copy reserves its inventory entry, the other still finds C');
 }
 
 import { analyze, netRobux } from '../src/common/analysis.js';

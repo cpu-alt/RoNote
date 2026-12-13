@@ -511,7 +511,7 @@ export const DE = {
   "Chercher un objet": "Item suchen",
   "Sur Roblox": "Auf Roblox",
   "Rétablir": "Zurücksetzen",
-  "Plus dans l'inventaire : retire-le": "Nicht mehr im Inventar: entferne es",
+  "Cet exemplaire n'est plus dans l'inventaire : retire-le": "Genau dieses Exemplar ist nicht mehr im Inventar: entferne es",
   "Retirer {name}": "{name} entfernen",
   "Ajouter un objet": "Item hinzufügen",
   "Tu donnes": "Du gibst",
@@ -2859,4 +2859,8 @@ export const DE = {
   "MP3, WAV, OGG ou M4A, 1 Mo maximum. Il apparaît dans la liste de chaque alerte, et s'arrête après 8 secondes.": "MP3, WAV, OGG oder M4A, höchstens 1 MB. Er erscheint in der Liste jeder Benachrichtigung und stoppt nach 8 Sekunden.",
   "Grisé ? Le suivi demande l'alerte « On répond à un de mes envois ».": "Ausgegraut? Die Verfolgung braucht die Benachrichtigung „jemand auf einen meiner gesendeten Trades antwortet“.",
   "Relève la value et le RAP de ton profil Rolimon's pour l'onglet Portefeuille du popup, et permet l'alerte quand un de tes objets est réévalué.": "Liest Value und RAP deines Rolimon's-Profils für den Portfolio-Tab des Popups und ermöglicht die Benachrichtigung, wenn eines deiner Items neu bewertet wird.",
+  "Robux que tu ajoutes": "Robux, die du dazugibst",
+  "Robux que tu demandes": "Robux, die du verlangst",
+  "tu touches {n} après la taxe de 30 %": "du bekommst {n} nach 30 % Gebühr",
+  "Parti": "Weg",
 };

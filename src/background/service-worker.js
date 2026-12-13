@@ -1781,11 +1781,14 @@ async function handleMessage(msg, sender = null) {
     case 'ronote:trade-gone': {
       const [settings, state] = await Promise.all([getSettings(), getState()]);
       if (settings.pageDelta === false) return { gone: [] };
-      const gone = await Promise.all((Array.isArray(msg.sides) ? msg.sides : []).slice(0, 2).map(async (side) => {
+      const sides = (Array.isArray(msg.sides) ? msg.sides : []).slice(0, 2);
+      // Un trade lu en v1 ne porte pas l'exemplaire v2 : on le demande une fois, pour comparer la copie exacte.
+      const exact = sides.some(s => (s?.items || []).some(i => !api.isInstanceId(i?.uaid))) ? await tradeInstances(msg.tradeId) : null;
+      const gone = await Promise.all(sides.map(async (side) => {
         const owner = Number(side?.owner), items = (Array.isArray(side?.items) ? side.items : []).slice(0, 8);
         if (!Number.isSafeInteger(owner) || owner <= 0 || !items.length) return [];
         const inv = await collectiblesOf(owner, false, owner === Number(state.userId)).catch(() => null);
-        return inv && !inv.private && inv.complete ? goneItems(items, inv.items) : [];
+        return inv && !inv.private && inv.complete ? goneItems(items, inv.items, exact?.[owner]) : [];
       }));
       return { gone };
     }
@@ -2473,11 +2476,14 @@ async function handleMessage(msg, sender = null) {
       if (!state.userId) return { error: 'non connecté' };
       if (!partnerId) return { error: 'partenaire inconnu' };
       // 1er déc. : un NOUVEAU trade demande d'abord à Roblox si ce joueur accepte les trades (réglages, compte limité).
-      const [settings, inv, can, myPremium, partnerPremium] = await Promise.all([
+      const pinned = (l) => (Array.isArray(l) ? l : []).every(i => api.isInstanceId(i?.uaid));
+      const [settings, inv, can, myPremium, partnerPremium, exact] = await Promise.all([
         getSettings(),
         Promise.allSettled([collectiblesOf(state.userId, msg.fresh, true), collectiblesOf(partnerId, msg.fresh)]),
         msg.tradeId ? null : api.canTradeWith(partnerId),
-        api.hasPremium(state.userId), api.hasPremium(partnerId)
+        api.hasPremium(state.userId), api.hasPremium(partnerId),
+        // Contre-offre : les exemplaires exacts du trade d'origine, pour marquer « parti » la bonne copie.
+        msg.tradeId && !(pinned(msg.give) && pinned(msg.get)) ? tradeInstances(msg.tradeId) : null
       ]);
       const cat = await getCatalog(settings);
       // Les objets echangeables de Roblox (v2) : visages, UGC et doublons compris. Un objet du trade
@@ -2499,6 +2505,7 @@ async function handleMessage(msg, sender = null) {
       them.items = them.items.map((i, n) => lite(i, n + me.items.length));
       await flushThumbs();
       return { me, them, myId: state.userId, blocked: can?.canTrade === false ? can.status || 'unknown' : null,
+        exact: exact ? { give: exact[state.userId] || null, get: exact[partnerId] || null } : null,
         noRobux: { give: myPremium === false, get: partnerPremium === false } };
     }
 
@@ -2870,6 +2877,21 @@ function collectiblesOf(userId, fresh = false, mine = false) {
   p.then((v) => { if (!v?.complete && !v?.private) collectiblesCache.delete(uid); },
     () => collectiblesCache.delete(uid));
   return p;
+}
+
+/**
+ * Les exemplaires exacts d'un trade (api.getTradeInstances), gardés en mémoire : les objets d'un trade ne changent
+ * jamais, une requête par trade ouvert suffit. `null` si la v2 ne répond pas (on retombe sur objet + série), sans le garder.
+ */
+const instancesCache = new Map();
+function tradeInstances(tradeId) {
+  const id = Number(tradeId);
+  if (!id) return Promise.resolve(null);
+  if (!instancesCache.has(id)) {
+    if (instancesCache.size >= 40) instancesCache.delete(instancesCache.keys().next().value);
+    instancesCache.set(id, api.getTradeInstances(id).catch(() => { instancesCache.delete(id); return null; }));
+  }
+  return instancesCache.get(id);
 }
 
 function dropCollectibles(...ids) {

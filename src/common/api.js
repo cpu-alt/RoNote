@@ -419,7 +419,9 @@ function normalizeItem(it) {
     originalPrice: Number(it.originalPrice) || 0,
     stock: Number(it.assetStock) || 0,
     serialNumber: it.serialNumber ?? it.serial ?? it.collectibleSerialNumber ?? null,
-    onHold: !!it.isOnHold
+    onHold: !!it.isOnHold,
+    // L'exemplaire exact (UUID v2), même quand `id` est le userAssetId de la v1 : c'est lui que l'inventaire échangeable connaît.
+    instanceId: isInstanceId(it.collectibleItemInstanceId) ? String(it.collectibleItemInstanceId) : null
   };
 }
 
@@ -516,6 +518,21 @@ export async function getTrade(id, hint = null) {
   if (v1Result) return v1Result;     // v2 muet : on rend ce que v1 a donne
   const first = errors.get(TRADES) || errors.get(TRADES_V2);
   throw relayNote ? new ApiError(`${first.message} : ${relayNote}`, first.status, first.retryAfter) : first;
+}
+
+/**
+ * Les exemplaires exacts d'un trade, par joueur : { [userId]: [{ id (UUID v2), assetId, bundleId, serialNumber }] }.
+ * Le détail v1 ne donne qu'un userAssetId, que l'inventaire échangeable (v2) ne connaît pas : sans ça, on ne peut
+ * dire « parti » que pour l'objet, pas pour CET exemplaire (13 déc.). Une requête, sans relais par un onglet.
+ */
+export async function getTradeInstances(id) {
+  const d = normalizeTradeDetail(await apiGet(`${TRADES_V2}/trades/${Number(id)}`, { allowRelay: false }));
+  const out = {};
+  for (const o of d?.offers || []) {
+    out[o.user.id] = o.userAssets.filter(i => i.instanceId)
+      .map(i => ({ id: i.instanceId, assetId: i.assetId, bundleId: i.bundleId, serialNumber: i.serialNumber }));
+  }
+  return out;
 }
 
 /**

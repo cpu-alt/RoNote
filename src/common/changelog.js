@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Contre-offre : chaque côté dans son cadre, avec ses Robux en pied et ce que tu touches après la taxe. Un objet parti est repéré par son exemplaire exact : marqué en rouge même si le joueur en garde d'autres copies.",
+        "Counter-offer: each side in its own frame, with its Robux at the bottom and what you get after the fee. A gone item is spotted by its exact copy: marked red even when the player still holds other copies."),
       item("Réglages : une page par rubrique au lieu d'un long défilement, et toutes les alertes sur une seule page : une ligne par événement, avec son interrupteur, son son et ses options juste dessous.",
         "Settings: one page per section instead of one long scroll, and every alert on a single page: one line per event, with its switch, its sound and its options right below."),
       item("Accueil : la meilleure offre en attente en vraie carte sous le portefeuille, et une section Outils (Mass send, Journal, Profils, Deals, Trade ads…) sans rien à déplier. Un bouton Menu en haut à droite explique chaque outil en une ligne.",
