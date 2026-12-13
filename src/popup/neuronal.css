@@ -263,21 +263,22 @@
 
 /* ------------------------------- le rail (13 déc.) -------------------------------
    La navigation tient debout à gauche, dans une largeur AJOUTÉE au popup : la page garde ses 420 px, aucune
-   carte n'a été resserrée. Fiche d'un joueur ouverte, Chrome plafonne à 800 px : le rail se réduit aux icônes
-   et la fiche passe de 380 à 322 px. En barre latérale il est en icônes aussi, et sous 400 px de large il
+   carte n'a été resserrée. Le rail prend toute la hauteur, collé au bord (MYd : « comme la C2 et la C5 », pas la
+   pastille flottante du premier jet). Fiche d'un joueur ouverte, Chrome plafonne à 800 px : le rail se réduit
+   aux icônes et la fiche passe de 380 à 326 px. En barre latérale il est en icônes aussi, et sous 400 px de large il
    redevient la rangée d'onglets d'avant (avec son bouton « Menu »), faute de place pour les cartes. */
-:root { --rail-w: 78px; --rail-x: 0px; }
-html.side-open { --side-w: 322px; --rail-w: 58px; --rail-x: var(--side-w); }
-html.in-panel { --rail-w: 58px; --rail-x: 0px; }
+:root { --rail-w: 74px; --rail-x: 0px; }
+html.side-open { --side-w: 326px; --rail-w: 54px; --rail-x: var(--side-w); }
+html.in-panel { --rail-w: 54px; --rail-x: 0px; }
 [data-ui=neuronal] body { width: calc(420px + var(--rail-w)); }
 html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
 
 @media (min-width: 400px) {
   html[data-ui=neuronal] body, html.in-panel.side-open body { padding-left: calc(var(--rail-x) + var(--rail-w)); }
   #rail {
-    position: fixed; z-index: 5; top: 10px; bottom: 10px; left: calc(var(--rail-x) + 10px); width: calc(var(--rail-w) - 10px);
-    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 50px 0 6px;
-    border: 1px solid var(--line); border-radius: 20px; background: transparent;   /* pas de fond : le rail se pose sur celui du popup */
+    position: fixed; z-index: 5; top: 0; bottom: 0; left: var(--rail-x); width: var(--rail-w);
+    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 56px 0 8px;
+    border-right: 1px solid var(--line); background: var(--panel);
     overflow: hidden auto; scrollbar-width: none;
   }
   #rail .tabs, #rail .rail-end { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0; padding: 0; border: 0; background: none; overflow: visible; }
@@ -285,7 +286,7 @@ html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
   #rail .tab-ind, #rail .fh { display: none; }
   #rail .tab, #rail .rail-btn {
     position: relative; flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px;
-    width: calc(var(--rail-w) - 12px); padding: 5px 0; border: 0; border-radius: 12px; background: none; cursor: pointer;
+    width: calc(var(--rail-w) - 8px); padding: 6px 0 5px; border: 0; border-radius: 12px; background: none; cursor: pointer;
     color: var(--dim); font-size: 9.5px; font-weight: 500; line-height: 1.25;
     transition: background var(--d-fast), color var(--d-fast);
   }
@@ -296,10 +297,10 @@ html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #rail .tab:hover, #rail .rail-btn:hover, #rail .rail-btn[aria-expanded="true"] { background: var(--surface-2); color: var(--fg); }
   #rail .tab.active { background: var(--accent-soft); color: var(--accent); font-weight: 650; }
-  #rail .tab.active::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: currentColor; }
+  #rail .tab.active::before { content: ""; position: absolute; left: -4px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: currentColor; }
   #rail .tab.disc-tab { color: #f5b94a; }
   #rail .tab.disc-tab.active { background: #f5b94a26; }
-  #rail .pill { position: absolute; top: 0; right: 8px; margin: 0; min-width: 15px; padding: 0 4px; border-radius: 8px; line-height: 15px; font-size: 10px; background: var(--accent); color: #04101f; }
+  #rail .pill { position: absolute; top: 1px; right: 10px; margin: 0; min-width: 15px; padding: 0 4px; border-radius: 8px; line-height: 15px; font-size: 10px; background: var(--accent); color: #04101f; }
   #rail .pill.amber { background: var(--warn); }
   #rail .rail-sep { flex: none; width: 28px; height: 1px; margin: 4px 0; background: var(--line); }
   #rail .rail-btn:disabled { opacity: .45; cursor: not-allowed; }
@@ -307,14 +308,14 @@ html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
   /* en icônes : fiche d'un joueur ouverte, ou barre latérale */
   html.side-open #rail .tab-l, html.in-panel #rail .tab-l { display: none; }
   html.side-open #rail :is(.tab, .rail-btn), html.in-panel #rail :is(.tab, .rail-btn) { padding: 10px 0; }
-  html.side-open #rail .pill, html.in-panel #rail .pill { right: 2px; }
+  html.side-open #rail .pill, html.in-panel #rail .pill { top: 4px; right: 3px; }
 
   /* Le portrait du compte coiffe le rail ; il reste le bouton des comptes (#btn-me), posé ailleurs. */
-  .me > .me-av { position: fixed; z-index: 6; top: 20px; left: calc(var(--rail-x) + 10px + (var(--rail-w) - 42px) / 2); }
+  .me > .me-av { position: fixed; z-index: 6; top: 12px; left: calc(var(--rail-x) + (var(--rail-w) - 32px) / 2); }
   .me:active { transform: none; }   /* une transformation ferait du bouton le repère du portrait, qui sauterait */
   #btn-menu { display: none; }      /* « Plus », au pied du rail, ouvre la même feuille */
   .me-menu { left: calc(var(--rail-x) + var(--rail-w) + 8px); }
-  .me-menu[data-kind="menu"] { top: auto; bottom: 12px; left: calc(var(--rail-x) + var(--rail-w) + 2px); max-height: calc(100vh - 24px); transform-origin: 0 100%; }
+  .me-menu[data-kind="menu"] { top: auto; bottom: 10px; left: calc(var(--rail-x) + var(--rail-w) + 6px); max-height: calc(100vh - 24px); transform-origin: 0 100%; }
   .me-menu :is([data-mm="mass"], [data-mm="history"], [data-mm="options"], .mm-off) { display: none; }   /* déjà sur le rail */
   .rn-toast { left: calc(50% + (var(--rail-x) + var(--rail-w)) / 2); }
 }
@@ -322,3 +323,41 @@ html.side-open body { width: calc(420px + var(--rail-w) + var(--side-w)); }
   #rail { display: contents; }
   #rail :is(.rail-ic, .rail-sep, .rail-btn, .rail-end, .tab.rail-only, .tab.home .tab-l) { display: none; }
 }
+
+/* ------------------------- le sommaire Premium (13 déc.) -------------------------
+   Six cartes, deux par ligne : l'icône, le nom, une phrase. L'or est celui de la ligne « RoNote Premium » du menu. */
+.pf-list.ph { gap: 8px; }
+.ph-hero {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+  border-radius: var(--r-lg); border: 1px solid #f5b94a40;
+  background: linear-gradient(115deg, #f5b94a26, #f5b94a0a 55%, transparent), var(--surface);
+}
+.ph-hero > .ic { flex: none; width: 26px; height: 26px; color: #f5b94a; fill: #f5b94a; }
+.ph-hero > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ph-hero b { font-size: 15px; font-weight: 650; letter-spacing: -.01em; color: #ffd88a; }
+.ph-hero small { color: var(--dim); font-size: 11.5px; }
+.ph-state {
+  flex: none; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px; cursor: pointer;
+  border-radius: var(--r-md); border: 1px solid #f5b94a; background: #f5b94a; color: #2a1c00; font: inherit; font-size: 12px; font-weight: 650;
+  transition: filter var(--d-fast);
+}
+.ph-state:hover { filter: brightness(1.08); }
+.ph-state.on { background: #f5b94a1f; border-color: #f5b94a55; color: #ffd88a; }
+.ph-state .ic { width: 13px; height: 13px; stroke-width: 2.6; }
+.ph-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ph-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 11px 12px; text-align: left; cursor: pointer;
+  border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit;
+  transition: background var(--d-fast), border-color var(--d-fast), transform var(--d-mod) var(--spring-pop);
+}
+.ph-card:hover, .ph-card:focus-visible { background: var(--surface-2); border-color: var(--line-2); transform: translateY(-1px); }
+.ph-card:active { transform: scale(.98); }
+.ph-top { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 4px; }
+.ph-card b { font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; }
+.ph-card small { color: var(--dim); font-size: 11.5px; line-height: 1.35; }
+.ph-tag { padding: 1px 7px; border-radius: 5px; background: rgba(63, 191, 127, .14); color: var(--win); font-size: 10.5px; font-weight: 600; }
+.ph-tag.prem { padding: 0; background: none; color: #f5b94a; }
+.ph-tag.prem .ic { display: block; width: 14px; height: 14px; fill: #f5b94a; }
+.ph-card.prem .jr-ic { --c: #f5b94a; }
+.ph-card.prem:hover, .ph-card.prem:focus-visible { border-color: #f5b94a55; }
+@media (prefers-reduced-motion: reduce) { .ph-card { transition: none; } .ph-card:hover, .ph-card:active { transform: none; } }

@@ -1794,6 +1794,37 @@ async function joinNeuronal(yes) {
 }
 
 /** Change d'onglet comme un clic sur la barre. */
+/**
+ * Le sommaire « Premium » (13 déc., maquette M1 choisie par MYd) : les six outils Neuronal en cartes, chacune dit
+ * à quoi elle sert. L'étoile marque ceux qu'ouvre un abonnement (le serveur tranche : lock.js), « Gratuit » les autres.
+ */
+const premiumTools = () => [
+  ['profiles', 'radar', t('Profils'), t('Les joueurs à qui proposer un trade'), true],
+  ['deals', 'flame', t('Deals'), t('Les bonnes affaires du marché, en direct'), true],
+  ['myitems', 'box', t('Mes items'), t('Le meilleur prix de chacun de tes items'), true],
+  ['vchanges', 'trend-up', t('Value changes'), t('Les values qui viennent de bouger'), false],
+  ['watch', 'eye', t('Watchlist'), t('Une alerte quand un item passe sous ton prix'), false],
+  ['rdeals', 'percent', "Rolimon's", t('Les deals de rolimons.com'), false]
+];
+function premiumHub() {
+  listEl.innerHTML = `<div class="pf-list ph">
+    <div class="ph-hero">${ic('star')}<span><b>RoNote Premium</b><small>${t('Six outils pour ton prochain trade.')}</small></span>
+      <button class="ph-state" data-settings="s-premium" hidden></button></div>
+    <div class="ph-grid">${premiumTools().map(([go, icon, name, sub, paid]) => `
+      <button class="ph-card${paid ? ' prem' : ''}" data-go-tab="${go}">
+        <span class="ph-top"><span class="jr-ic" data-tone="accent">${ic(icon)}</span>${paid ? `<span class="ph-tag prem" title="Premium">${ic('star')}</span>` : `<span class="ph-tag">${t('Gratuit')}</span>`}</span>
+        <b>${name}</b><small>${escapeHtml(sub)}</small></button>`).join('')}</div></div>`;
+  // L'état gardé par le worker, sans requête : la formule si on est connecté, sinon la porte d'entrée.
+  send({ type: 'ronote:premium-status' }).catch(() => null).then((st) => {
+    const b = listEl.querySelector('.ph-state');
+    if (!b) return;
+    const plans = st?.signedIn ? (st.me?.services || []).map(s => s?.name).filter(Boolean).join(', ') : '';
+    b.classList.toggle('on', !!plans);
+    b.innerHTML = plans ? ic('check') + escapeHtml(plans) : escapeHtml(t('Débloquer'));
+    b.hidden = false;
+  });
+}
+
 /** Les onglets qu'on voit : `hidden` ou masqué par la mise en page (Journal hors du rail). */
 const shownTabs = () => [...document.querySelectorAll('.tab')].filter(el => el.offsetParent);
 
@@ -3025,6 +3056,7 @@ function renderList() {
   // La pièce ne se redessine qu'en arrivant sur l'onglet : un rafraîchissement
   // de fond couperait un lancer en plein vol.
   if (tab === 'coin') { lastListSig = ''; if (entering) coinMod().then(({ renderCoin }) => { if (tab === 'coin') renderCoin(listEl); }); return; }
+  if (tab === 'premium') { lastListSig = ''; if (entering) premiumHub(); return; }
   // Les profils se relisent en arrivant sur l'onglet seulement (gardés 2 min par le worker).
   if (tab === 'profiles') { lastListSig = ''; if (entering) renderProfiles(listEl, () => B.runtime.openOptionsPage()); return; }
   // Le Deal Sniper : relu en arrivant, puis chaque minute tant que l'onglet est affiché (deals.js).
@@ -3588,15 +3620,8 @@ document.querySelector('.tabs')?.addEventListener('keydown', (e) => {
   next.click();
 });
 
-// Profils et Deals partagent l'icône Profils : elle rouvre la vue choisie en dernier.
-const DISCOVER_KEY = 'ronote.discover';
-const DISCOVER_VIEWS = ['profiles', 'deals', 'myitems', 'watch', 'rdeals', 'vchanges'];
-const discoverView = () => { try { const v = localStorage.getItem(DISCOVER_KEY); return DISCOVER_VIEWS.includes(v) ? v : 'profiles'; } catch { return 'profiles'; } };
 document.querySelectorAll('.tab').forEach(el => {
   el.addEventListener('click', (e) => {
-    // un clic de l'utilisateur sur l'icône (pas selectTab) : la dernière vue, Profils ou Deals
-    if (el.dataset.tab === 'profiles' && e.isTrusted && discoverView() !== 'profiles' && tab !== 'profiles') { selectTab(discoverView()); return; }
-    if (DISCOVER_VIEWS.includes(el.dataset.tab)) { try { localStorage.setItem(DISCOVER_KEY, el.dataset.tab); } catch { /* privé */ } }
     document.querySelectorAll('.tab').forEach(x => {
       x.classList.remove('active');
       x.setAttribute('aria-selected', 'false');

@@ -2845,5 +2845,13 @@ export const DE = {
   "Parti": "Weg",
   "Plus": "Mehr",
   "Mass send": "Mass send",
+  "Gratuit": "Kostenlos",
+  "Les joueurs à qui proposer un trade": "Spieler, denen du einen Trade anbieten kannst",
+  "Les bonnes affaires du marché, en direct": "Die besten Schnäppchen des Markts, live",
+  "Le meilleur prix de chacun de tes items": "Der beste Preis für jedes deiner Items",
+  "Les values qui viennent de bouger": "Values, die sich gerade bewegt haben",
+  "Une alerte quand un item passe sous ton prix": "Ein Alarm, wenn ein Item unter deinen Preis fällt",
+  "Les deals de rolimons.com": "Deals von rolimons.com",
+  "Six outils pour ton prochain trade.": "Sechs Tools für deinen nächsten Trade.",
   "Profils, deals, values, watchlist": "Profile, Deals, Values, Watchlist",
 };

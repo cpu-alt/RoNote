@@ -709,7 +709,7 @@ doc.close();
 {
   const fit = () => {
     if (doc.documentElement.classList.contains('in-panel')) return;   // barre latérale : la largeur est celle qu'on lui donne
-    const w = doc.body?.offsetWidth || 498;   // 420 + le rail, 800 fiche ouverte
+    const w = doc.body?.offsetWidth || 494;   // 420 + le rail, 800 fiche ouverte
     frame.style.width = frame.parentElement.style.width = w + 'px';
   };
   new frame.contentWindow.MutationObserver(fit).observe(doc.documentElement, { attributes: true, attributeFilter: ['class'] });

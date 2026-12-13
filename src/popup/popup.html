@@ -45,15 +45,15 @@
     <button class="tab" data-tab="completed" role="tab" aria-selected="false" aria-controls="list"><i class="rail-ic" data-ic="check-circle"></i><span class="tab-l">Terminés</span></button>
     <span class="rail-sep" aria-hidden="true"></span>
     <button class="tab" data-tab="stats" role="tab" aria-selected="false" aria-controls="list"><i class="rail-ic" data-ic="chart"></i><span class="tab-l">Portefeuille</span></button>
-    <!-- Les outils Neuronal (Profils, Deals, Mes items, Watchlist, Rolimon's, Values) : une seule entrée, « Premium ». -->
-    <button class="tab disc-tab" data-tab="profiles" role="tab" aria-selected="false" aria-controls="list" title="Profils, deals, values, watchlist"><i data-ic="star"></i><span class="tab-l">Premium</span></button>
-    <!-- Deals : le Deal Sniper de Neuronal (deals.js). Hors de la barre : on y passe par le
-         sélecteur Profils | Deals en tête de l'onglet, et l'entrée Premium reste allumée. -->
-    <button class="tab coin-tab" data-tab="deals" data-under="profiles" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Deals</button>
-    <button class="tab coin-tab" data-tab="myitems" data-under="profiles" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">My items</button>
-    <button class="tab coin-tab" data-tab="rdeals" data-under="profiles" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Rolimon's</button>
-    <button class="tab coin-tab" data-tab="vchanges" data-under="profiles" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Values</button>
-    <button class="tab coin-tab" data-tab="watch" data-under="profiles" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Watchlist</button>
+    <!-- Les outils Neuronal : une seule entrée, « Premium », qui ouvre leur sommaire en cartes (premiumHub, popup.js).
+         Chaque outil est un onglet caché dessous : on y entre par sa carte, et « Premium » reste allumé. -->
+    <button class="tab disc-tab" data-tab="premium" role="tab" aria-selected="false" aria-controls="list" title="Profils, deals, values, watchlist"><i data-ic="star"></i><span class="tab-l">Premium</span></button>
+    <button class="tab coin-tab" data-tab="profiles" data-under="premium" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Profils</button>
+    <button class="tab coin-tab" data-tab="deals" data-under="premium" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Deals</button>
+    <button class="tab coin-tab" data-tab="myitems" data-under="premium" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">My items</button>
+    <button class="tab coin-tab" data-tab="rdeals" data-under="premium" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Rolimon's</button>
+    <button class="tab coin-tab" data-tab="vchanges" data-under="premium" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Values</button>
+    <button class="tab coin-tab" data-tab="watch" data-under="premium" role="tab" aria-selected="false" aria-controls="list" hidden tabindex="-1">Watchlist</button>
     <span class="rail-sep" aria-hidden="true"></span>
     <!-- Journal : sur le rail ; en rangée d'onglets il reste dans le menu, et l'accueil s'allume à sa place (data-under). -->
     <button class="tab rail-only" data-tab="history" data-under="home" role="tab" aria-selected="false" aria-controls="list"><i class="rail-ic" data-ic="journal"></i><span class="tab-l">Journal</span></button>

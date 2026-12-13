@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: null,
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Premium : un sommaire en six cartes (Profils, Deals, Mes items, Value changes, Watchlist, Rolimon's), avec une phrase par outil, une étoile pour ceux des abonnés et « Gratuit » pour les autres.",
+        "Premium: a six-card overview (Profiles, Deals, My items, Value changes, Watchlist, Rolimon's), one line per tool, a star for subscriber tools and “Free” for the others."),
       item("Popup : la navigation passe sur un rail à gauche (Accueil, Reçus, Envoyés, Terminés, Portefeuille, Premium, Journal, Mass send, puis Plus et Réglages). Le popup s'élargit pour lui, les pages gardent leur largeur.",
         "Popup: navigation moves to a rail on the left (Home, Inbound, Outbound, Completed, Portfolio, Premium, Journal, Mass send, then More and Settings). The popup widens for it, pages keep their width."),
       item("Un trade qui arrive pendant que le popup est ouvert glisse dans la liste avec un halo, au lieu d'apparaître d'un coup.",

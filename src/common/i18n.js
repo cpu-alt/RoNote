@@ -3022,6 +3022,14 @@ const EN = {
   "Parti": "Gone",
   "Plus": "More",
   "Mass send": "Mass send",
+  "Gratuit": "Free",
+  "Les joueurs à qui proposer un trade": "Players to send a trade to",
+  "Les bonnes affaires du marché, en direct": "The market's best bargains, live",
+  "Le meilleur prix de chacun de tes items": "The best price of each of your items",
+  "Les values qui viennent de bouger": "Values that just moved",
+  "Une alerte quand un item passe sous ton prix": "An alert when an item drops below your price",
+  "Les deals de rolimons.com": "Deals from rolimons.com",
+  "Six outils pour ton prochain trade.": "Six tools for your next trade.",
   "Profils, deals, values, watchlist": "Profiles, deals, values, watchlist",
 };
 
