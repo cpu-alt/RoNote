@@ -278,20 +278,23 @@ const menuTile = (act, icon, label) =>
 const menuWide = (act, icon, title, sub, cls = '') =>
   `<button class="mm-row mm-wide ${cls}" role="menuitem" data-mm="${act}">${ic(icon)}<span><b>${title}</b><small>${escapeHtml(sub)}</small></span>${ic('chevron', 'mm-go')}</button>`;
 
-/** Les outils de RoNote, dits une fois : le menu les explique en une ligne, l'accueil les pose en tuiles. */
+/**
+ * Les outils de RoNote, dits une fois : le menu les explique en une ligne, l'accueil les pose en tuiles.
+ * 13 déc., « une réorganisation complète » : UN OUTIL, UN ENDROIT. Profils, Deals et Value changes étaient ici, dans
+ * l'onglet « Deals » et sur l'accueil : ils ne vivent plus que dans leur onglet, renommé « Marché » (il s'ouvrait
+ * sur Profils). Le menu ne porte que ce qui n'a pas d'onglet ; Réglages et la barre latérale y ont quitté l'en-tête.
+ */
 const tools = () => [
-  ['history', 'journal', t('Journal'), t('Tout ce que RoNote a vu passer')],
-  ['profiles', 'radar', t('Profils'), t('Les joueurs à qui proposer un trade')],
-  ['deals', 'flame', t('Deals'), t('Les bonnes affaires, en direct')],
-  ['vchanges', 'chart', t('Value changes'), t('Les values qui viennent de bouger')],
   ['tradeads', 'send', t('Trade ads'), t('Ton annonce, republiée toute seule')],
+  ['history', 'journal', t('Journal'), t('Tout ce que RoNote a vu passer')],
   ['coin', 'coin', t('Pile ou face'), t('Pour trancher un trade indécis')]
 ];
 // Une ligne du menu, dans le vocabulaire de l'accueil (« À traiter ») : icône, nom, ce que ça fait.
 const menuTool = ([act, icon, label, sub]) =>
   `<button class="mm-row mm-tool" role="menuitem" data-mm="${act}"><span class="jr-ic" data-tone="accent">${ic(icon)}</span><span class="jr-m"><span class="jr-t">${label}</span><span class="jr-s">${escapeHtml(sub)}</span></span>${ic('chevron', 'mm-go')}</button>`;
 
-const toolsRows = (described = false) => `${MASS_SEND ? menuWide('mass', 'workflow', 'Mass send', t('Un trade, plusieurs joueurs'))
+const toolsRows = (described = false) => `${MASS_SEND && described ? menuTool(['mass', 'workflow', 'Mass send', t('Un trade, plusieurs joueurs')])
+      : MASS_SEND ? menuWide('mass', 'workflow', 'Mass send', t('Un trade, plusieurs joueurs'))
       // Paquet publié sans Mass send (flags.js) : l'entrée reste visible, barrée, sans action possible (MYd, 7 déc.).
       : `<div class="mm-row mm-wide mm-off" aria-disabled="true">${ic('workflow')}<span><b>Mass send</b><small>${escapeHtml(t('Bientôt'))}</small></span></div>`}
     ${described ? tools().map(menuTool).join('') : `<div class="mm-grid">${tools().map(([act, icon, label]) => menuTile(act, icon, label)).join('')}</div>`}
@@ -343,9 +346,10 @@ function fillMeMenu() {
   menu.innerHTML = menu.dataset.kind === 'menu'
     ? `<div class="mm-sec">${t('Outils')}</div>
     ${toolsRows(true)}
-    <div class="mm-sep"></div>
+    <div class="mm-sec">RoNote</div>
     ${menuRow('anon', anon ? 'eye-off' : 'eye', t(anon ? 'Quitter le mode anonyme' : 'Mode anonyme'), '<kbd>H</kbd>')}
     ${menuRow('pause', data.settings?.enabled ? 'pause' : 'play', t(data.settings?.enabled ? 'Mettre en pause' : 'Reprendre la surveillance'))}
+    ${menuRow('side', IN_PANEL ? 'popup' : 'sidebar', t(IN_PANEL ? 'Revenir au popup' : 'Ouvrir en barre latérale'))}
     ${menuRow('options', 'settings', t('Réglages'))}`
     : `${head}${list}
     ${menuRow('add', others.length ? 'swap' : 'plus', t(others.length ? 'Changer ou ajouter un compte' : 'Ajouter un compte'))}
@@ -434,9 +438,7 @@ async function menuAct(act) {
     data.settings = res.settings;
     renderHeader();
   } else if (act === 'coin') selectTab('coin');
-  else if (act === 'profiles') selectTab('profiles');
-  else if (act === 'deals') selectTab('deals');
-  else if (act === 'vchanges') selectTab('vchanges');
+  else if (act === 'side') toggleSide();
   else if (act === 'tradeads') selectTab('tradeads');
   else if (act === 'mass' && MASS_SEND) { B.tabs.create({ url: B.runtime.getURL('mass/mass.html') }); if (!IN_PANEL) window.close(); }
   else if (act === 'premium') B.tabs.create({ url: B.runtime.getURL('options/options.html#s-premium') });
@@ -3604,7 +3606,6 @@ $('#btn-resume').addEventListener('click', async () => {
   renderHeader();
 });
 
-$('#btn-options').addEventListener('click', () => B.runtime.openOptionsPage());
 /* 4 déc. : « Envoyer un trade » depuis l'en-tête. Un pseudo (ou un ID), et l'éditeur de RoNote s'ouvre
    avec ce joueur ; si l'éditeur est coupé dans les réglages, la page d'échange de Roblox. */
 $('#btn-trade').addEventListener('click', () => {
@@ -3661,32 +3662,23 @@ async function renderUpdate(op = 'check') {
 renderUpdate();
 onStoredChange(['updateInfo'], 200, () => renderUpdate('get'));
 
-// Bouton a la Phantom : du popup vers la barre laterale, et retour. Le choix
-// reste (reglage `sidePanel`) : l'icone de RoNote rouvre ensuite le meme mode.
-// L'ouverture et la fermeture se font avant tout await, geste oblige. Son
-// icone bascule (fondu flou) vers celle du mode d'arrivee : la barre s'ouvre
-// en montrant deja le bouton du retour.
-const sideBtn = $('#btn-side');
-const sideTitle = (on) => { sideBtn.title = t(on ? 'Revenir au popup' : 'Ouvrir en barre latérale'); };
-const sideFlip = (on) => { sideBtn.classList.toggle('on', on); sideBtn.setAttribute('aria-pressed', String(on)); sideTitle(on); };
-const pause = (ms) => new Promise(r => setTimeout(r, ms));
-if (IN_PANEL) requestAnimationFrame(() => requestAnimationFrame(() => sideFlip(true)));
-sideBtn.addEventListener('click', async () => {
+// Du popup vers la barre laterale, et retour (ligne du menu). Le choix reste (reglage `sidePanel`) : l'icone de
+// RoNote rouvre ensuite le meme mode. L'ouverture et la fermeture se font avant tout await, geste oblige.
+async function toggleSide() {
   const saved = send({ type: 'ronote:settings', patch: { sidePanel: !IN_PANEL } });
-  sideFlip(!IN_PANEL);
   if (!IN_PANEL) {
     if (B.sidebarAction) B.sidebarAction.open();
     else if (windowId != null) chrome.sidePanel?.open({ windowId });
-    await Promise.all([saved, pause(180)]);   // le temps de voir l'icone changer
+    await saved;
     window.close();
   } else if (B.sidebarAction) {
     B.sidebarAction.close();
   } else {
-    await Promise.all([saved, pause(180)]);
+    await saved;
     if (chrome.sidePanel?.close && windowId != null) chrome.sidePanel.close({ windowId });
     else window.close();
   }
-});
+}
 
 // Une pastille qui glisse d'un bouton a l'autre (common/fluid.js).
 fluidHover($('.actions'), 'button.icon');

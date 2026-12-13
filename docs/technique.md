@@ -2371,3 +2371,12 @@ La case « R$ » suivait les tuiles sans cadre : celle de « Tu donnes » toucha
 `.ctr-side` est un cadre, ses Robux en pied (`.ctr-rbx` : libellé à gauche, champ aligné à droite). Le champ garde
 le focus pendant la frappe : seuls le net de taxe (`[data-net]`) et l'en-tête du côté (`sideHeadHtml`) sont redessinés.
 
+## Popup : un outil, un endroit (13 déc.)
+
+MYd, « très mitigé par rapport au menu, une réorganisation complète ». Le même outil se trouvait à trois endroits :
+Profils, Deals et Value changes dans le menu, sur l'accueil et dans l'onglet « Deals » (qui s'ouvrait sur Profils) ;
+Réglages en icône et en ligne de menu. Règle depuis : les onglets sont ce qu'on regarde, le menu porte ce qui n'a
+pas d'onglet. `tools()` (popup.js) ne liste plus que Trade ads, Journal et Pile ou face ; l'onglet s'appelle
+« Marché » ; l'en-tête garde Vérifier, Envoyer un trade et le code 2FA. La barre latérale est une ligne du menu
+(`toggleSide`, appelé sans `await` avant lui : `sidePanel.open` exige le geste de l'utilisateur).
+

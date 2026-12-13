@@ -83,7 +83,6 @@
 [data-ui=neuronal] .actions .fh { background: var(--surface-3); box-shadow: none; }
 [data-ui=neuronal] .actions button.icon:hover { color: var(--fg); }
 [data-ui=neuronal] .actions button.icon.off { color: var(--warn); background: rgba(227, 176, 75, .12); border-color: transparent; }
-[data-ui=neuronal] button.icon.swap.on { color: var(--accent); }
 
 /* L'état : une ligne de texte, pas une pilule. */
 [data-ui=neuronal] .status {

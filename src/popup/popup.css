@@ -1748,17 +1748,6 @@ button.icon:active, button.jr:active, .tab:active { transition-duration: 70ms; t
 .tab:active { transform: scale(.94); }
 .tab { transition: color var(--d-fast), transform var(--d-mod) var(--spring-pop); }
 
-/* --- deux icônes dans une même case : fondu flou à la bascule ------------- */
-button.icon.swap { display: inline-grid; place-items: center; }
-button.icon.swap > i { grid-area: 1 / 1; transition: opacity 120ms var(--spring), transform var(--d-mod) var(--spring-pop), filter 120ms var(--spring); }
-/* La sortie est plus brève que l'entrée, et sans rebond. */
-button.icon.swap > .sw-b,
-button.icon.swap.on > .sw-a {
-  opacity: 0; transform: scale(.6) rotate(-8deg); filter: blur(4px);
-  transition: opacity 70ms var(--exit), transform 70ms var(--exit), filter 70ms var(--exit);
-}
-button.icon.swap.on > .sw-b { opacity: 1; transform: none; filter: none; }
-button.icon.swap.on { color: var(--accent); }
 
 /* --- les entrées de contenu : plus courtes, plus proches ------------------ */
 @keyframes w-rise { from { opacity: 0; transform: translateY(8px) scale(.98); } }
@@ -1787,7 +1776,6 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
   .fh { transition: opacity var(--d-fast) !important; }
   .w-in { animation-name: w-fade; }
   .tab:active, button.icon:active { transform: none; }
-  button.icon.swap > i { transform: none !important; filter: none !important; }
 }
 
 /* ======================== invitation Discord ============================
@@ -2616,7 +2604,6 @@ span.ta-slot { cursor: default; }
 /* les icônes réagissent : chacune à sa façon */
 .ic { transition: transform var(--d-mod) var(--spring-pop); }
 #btn-refresh:hover .ic { transform: rotate(120deg); transition-duration: .45s; }
-#btn-options:hover .ic { transform: rotate(60deg); transition-duration: .45s; }
 .tab:hover .ic { transform: scale(1.12); }
 .pf-send:hover .ic, .tc-btn:hover [class*="send"] { transform: translate(2px, -2px); }
 .pf-ib:hover .ic, .pf-ib.pf-roli:hover img { transform: scale(1.12); }
