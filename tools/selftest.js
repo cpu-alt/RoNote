@@ -343,6 +343,9 @@ try {
   check('watchlist : baisse nette, alerte avec le %', wl.movesOf(wlist, { a5: 600 }, { a5: { ref: 900 } }, { a5: 1000 }).map(m => [m.id, m.ref, m.pct]), [[5, 900, -33]]);
   check('watchlist : hausse nette aussi', wl.movesOf(wlist, { a5: 1200 }, { a5: { ref: 900 } }, { a5: 1000 }).length, 1);
   check('watchlist : personne en vente, silencieux', wl.movesOf(wlist, { a5: 0 }, { a5: { ref: 900 } }, { a5: 1000 }).length, 0);
+  check('watchlist : seuil réglé à 10 %, le petit écart sonne', wl.movesOf(wlist, { a5: 800 }, { a5: { ref: 900 } }, { a5: 1000 }, 0.1).length, 1);
+  check('watchlist : une vente déduite du RAP', wl.salesOf(wlist, { a5: 1050 }, { a5: { rap: 1000 } }).map(s => [s.id, s.price]), [[5, 1500]]);
+  check('watchlist : RAP inchangé ou première lecture, pas de vente', wl.salesOf(wlist, { a5: 1000, b6: 40 }, { a5: { rap: 1000 } }).length, 0);
   check('watchlist : sans RAP, jugé sur le prix d’avant', wl.movesOf(wlist, { b6: 30 }, { b6: { ref: 50 } }).length, 1);
   const msg = await import('../src/background/messages.js');
   const conv = (id, mid, from, unread) => ({ id, type: 'one_to_one', unread_message_count: unread,

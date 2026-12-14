@@ -8,6 +8,11 @@
  *  au RAP, doit atteindre 0,25 (MOVE_MIN, `ratio_min_delta` côté Discord). Il est
  *  mesuré depuis le prix de la dernière alerte (`ref`), pas depuis la lecture
  *  d'avant : une lente dérive finit par sonner, un yoyo de quelques Robux jamais.
+ *  Le seuil se règle (`watchMoveMin`, en % du RAP).
+ *  Et chaque VENTE de l'item : le RAP du catalogue Rolimon's (déjà en cache) a
+ *  bougé. Roblox le recalcule à chaque vente, RAP' = RAP + (prix − RAP) / 10 :
+ *  le prix de la vente s'en déduit, ≈ RAP + 10 × (RAP' − RAP). Deux réglages,
+ *  `watchPriceAlerts` et `watchSaleAlerts`.
  *  Aucun serveur : le
  *  meilleur prix vient du catalogue Roblox (`catalog/items/details`, UNE
  *  requête pour toute la liste, 120 items au plus), lu au plus toutes les
@@ -31,7 +36,7 @@ import { resolveItem } from '../common/analysis.js';
 export const WATCH_MAX = 60;
 export const WATCH_FREE = 3;                 // 26 nov. : au-delà, Insider ou Elite (premiumHas('watchlist'))
 const EVERY = 2 * 60 * 1000;
-const MOVE_MIN = 0.25;                  // écart minimal, en RAP (comme `ratio_min_delta` sur Discord)
+const MOVE_MIN = 0.25;                  // écart minimal par défaut, en RAP (comme `ratio_min_delta` sur Discord)
 const KEY = 'watchPrices';
 
 export const watchKey = (w) => `${w.kind === 'bundle' ? 'b' : 'a'}${w.id}`;
@@ -53,13 +58,13 @@ export function pricesOf(data) {
  * alerte (`ref`). Sans RAP connu, l'écart est rapporté à `ref` lui-même. Personne
  * en vente (0) ne sonne pas et garde la référence. Exposé pour les tests.
  */
-export function movesOf(list, prices, prev, raps = {}) {
+export function movesOf(list, prices, prev, raps = {}, min = MOVE_MIN) {
   const moves = [];
   for (const w of list) {
     const k = watchKey(w), bp = prices[k], ref = prev[k]?.ref || 0;
     if (!(bp > 0) || !(ref > 0) || bp === ref) continue;
     const base = raps[k] > 0 ? raps[k] : ref;
-    if (Math.abs(bp - ref) / base < MOVE_MIN) continue;
+    if (Math.abs(bp - ref) / base < min) continue;
     moves.push({ ...w, bp, ref, pct: Math.round((bp / ref - 1) * 100) });
   }
   return moves;
@@ -68,6 +73,20 @@ export function movesOf(list, prices, prev, raps = {}) {
 export async function readWatchPrices() {
   const { [KEY]: s } = await B.storage.local.get(KEY);
   return s && typeof s === 'object' ? { checkedAt: s.checkedAt || 0, items: s.items || {} } : { checkedAt: 0, items: {} };
+}
+
+/**
+ * Les ventes depuis la lecture d'avant : le RAP a bougé. `price` = le prix déduit de la
+ * formule de Roblox (une seule vente supposée). Rien à la première lecture. Exposé pour les tests.
+ */
+export function salesOf(list, raps, prev) {
+  const sales = [];
+  for (const w of list) {
+    const k = watchKey(w), now = raps[k] || 0, before = prev[k]?.rap || 0;
+    if (!(now > 0) || !(before > 0) || now === before) continue;
+    sales.push({ ...w, rap: now, rapBefore: before, price: Math.max(1, Math.round(before + 10 * (now - before))) });
+  }
+  return sales;
 }
 
 let running = null;
@@ -86,12 +105,14 @@ export function checkWatchlist(settings, { force = false, full } = {}) {
       const cat = await safe(() => getCatalog(settings), null);   // déjà en cache : aucune requête de plus
       const raps = {};
       if (cat) for (const w of list) raps[watchKey(w)] = resolveItem(w.kind === 'bundle' ? { bundleId: w.id } : { assetId: w.id }, cat)?.rap || 0;
-      const moves = movesOf(list, prices, stored.items, raps);
+      const min = Math.min(1, Math.max(0.05, (Number(settings.watchMoveMin) || 25) / 100));
+      const moves = settings.watchPriceAlerts === false ? [] : movesOf(list, prices, stored.items, raps, min);
+      const sales = settings.watchSaleAlerts === false ? [] : salesOf(list, raps, stored.items);
       const items = {};
       for (const w of list) {
         const k = watchKey(w), p = stored.items[k] || {}, bp = prices[k] ?? p.bp ?? 0;
         const moved = moves.some(m => watchKey(m) === k);
-        items[k] = { bp, at: now, ref: moved || !(p.ref > 0) ? (bp || p.ref || 0) : p.ref };
+        items[k] = { bp, at: now, ref: moved || !(p.ref > 0) ? (bp || p.ref || 0) : p.ref, rap: raps[k] || p.rap || 0 };
       }
       const next = { checkedAt: now, items };
       await B.storage.local.set({ [KEY]: next });
@@ -102,6 +123,10 @@ export function checkWatchlist(settings, { force = false, full } = {}) {
           await safe(() => notifyWatch(t('{name} : {a} → {n} R$', { name: m.name, a: m.ref.toLocaleString('en-US'), n: m.bp.toLocaleString('en-US') }),
             m.bp < m.ref ? t('Best price en baisse de {p} % : clique pour l\'ouvrir sur Roblox.', { p: -m.pct })
               : t('Best price en hausse de {p} % : clique pour l\'ouvrir sur Roblox.', { p: m.pct }), watchUrl(m)));
+        }
+        for (const s of sales) {
+          await safe(() => notifyWatch(t('{name} vendu ≈ {n} R$', { name: s.name, n: s.price.toLocaleString('en-US') }),
+            t('RAP {a} → {b} : clique pour l\'ouvrir sur Roblox.', { a: s.rapBefore.toLocaleString('en-US'), b: s.rap.toLocaleString('en-US') }), watchUrl(s)));
         }
       }
       return next;

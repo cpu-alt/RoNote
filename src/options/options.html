@@ -171,6 +171,20 @@
         </div>
       </div>
 
+      <label class="row switch ev" id="s-watchlist" data-keys="watchlist best price prix bouge moved"><input type="checkbox" id="watchPriceAlerts">
+        <i class="ev-ic" data-ic="radar"></i>
+        <span><b>Le best price d'un item de ma watchlist bouge</b><small>À la hausse comme à la baisse, comme sur Discord. Mesuré depuis la dernière alerte : un yoyo de quelques Robux ne sonne pas.</small></span></label>
+      <div class="row ev-sub" data-needs="watchPriceAlerts" data-keys="watchlist seuil threshold">
+        <div class="fields">
+          <label class="field" title="Écart minimal du best price, en % du RAP de l'item. 25 = comme Discord."><span>Écart minimum (% du RAP)</span>
+            <input type="number" id="watchMoveMin" min="5" max="100" step="1"></label>
+        </div>
+      </div>
+
+      <label class="row switch ev" data-needs="useRolimons" data-keys="watchlist vente vendu sale sold rap"><input type="checkbox" id="watchSaleAlerts">
+        <i class="ev-ic" data-ic="coin"></i>
+        <span><b>Un item de ma watchlist est vendu</b><small>Son RAP Rolimon's a bougé : le prix de la vente s'en déduit. Aucune requête de plus.</small></span></label>
+
       <label class="row switch ev" data-needs="useRolimons trackPortfolio" data-keys="réévalué revalued value change cote"><input type="checkbox" id="revalAlerts">
         <i class="ev-ic" data-ic="revised"></i>
         <span><b>Un de mes objets est réévalué</b><small>Sa cote Rolimon's monte ou baisse. Demande le suivi de la valeur de ton compte. <a href="#s-value">Valeurs</a></small></span>

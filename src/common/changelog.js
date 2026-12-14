@@ -24,8 +24,8 @@ const ALL_RELEASES = [
     version: '2.19.13',
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
-      item("Watchlist : comme sur Discord, plus de prix cible. Une notification part quand le best price d'un item bouge nettement, à la hausse comme à la baisse.",
-        "Watchlist: like on Discord, no more target price. You get a notification when an item's best price moves clearly, up or down."),
+      item("Watchlist : comme sur Discord, plus de prix cible. Une notification part quand le best price d'un item bouge nettement, à la hausse comme à la baisse, et à chaque vente de l'item. Les deux se règlent dans les réglages.",
+        "Watchlist: like on Discord, no more target price. You get a notification when an item's best price moves clearly, up or down, and on every sale of the item. Both can be set in the settings."),
       item("Contribution Neuronal : un trade refusé ne fait plus perdre son lot, les trades sans détail partent aussi, l'envoi reprend vite après une coupure, et les meilleurs prix déjà lus sont partagés (item et prix seulement).",
         "Neuronal contribution: a rejected trade no longer loses its whole batch, trades without a detail are sent too, sending resumes quickly after an outage, and the lowest prices already read are shared (item and price only)."),
       item("Outils Premium : en défilant, les fiches ne passent plus au-dessus ni à travers l'en-tête de la liste.",
