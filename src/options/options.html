@@ -26,7 +26,7 @@
       <span class="nav-group">Notifications</span>
       <a href="#s-notif"><i data-ic="bell"></i>Alertes</a>
       <a href="#s-filters"><i data-ic="filter"></i>Filtres</a>
-      <a href="#s-sound"><i data-ic="volume"></i>Son et affichage</a>
+      <a href="#s-sound"><i data-ic="eye"></i>Apparence des alertes</a>
       <span class="nav-group">Trading</span>
       <a href="#s-send"><i data-ic="send"></i>Envoyer des trades</a>
       <a href="#s-value"><i data-ic="chart"></i>Valeurs</a>
@@ -119,21 +119,30 @@
          interrupteur, son son et ses options juste dessous. -->
     <section class="card" id="s-notif">
       <h2><i data-ic="bell"></i>Alertes</h2>
-      <p class="lead">Ce qui te prévient, et avec quel son.</p>
+      <p class="lead">Ce qui te prévient, et avec quel son : chaque alerte a son interrupteur et son son, sur sa ligne.</p>
       <label class="row switch"><input type="checkbox" id="desktopNotifications">
-        <span><b>Notifications bureau</b><small>Notifications système de Windows, macOS ou Linux.</small></span></label>
-      <label class="row switch"><input type="checkbox" id="sound">
-        <span><b>Son</b><small>Chaque alerte a le sien : choisis-le sur sa ligne, le bouton lecture le fait écouter.</small></span></label>
-      <label class="row" data-needs="sound" data-keys="son sound"><span><b>Volume</b></span>
-        <span class="btnrow volume"><input type="range" id="volume" min="0" max="1" step="0.05"><output id="volume-out"></output></span></label>
-      <div class="row"><span><b>Tester</b><small>Envoie une notification de trade d'exemple (avec un projected reçu) et joue sa note.</small></span>
-        <button id="btn-test" class="btn" type="button">Tester</button></div>
-
+        <span><b>Notifications bureau</b><small>Notifications système de Windows, macOS ou Linux. <a href="#s-sound">Leur apparence</a></small></span></label>
+      <div class="row snd-master" data-keys="son sound volume muet mute tester test">
+        <span><b>Son</b><small>Le volume de toutes les alertes. Coupé, plus aucun son ; « Aucun » sur une ligne la rend muette seule.</small></span>
+        <span class="btnrow">
+          <span class="volume" data-needs="sound"><input type="range" id="volume" min="0" max="1" step="0.05" aria-label="Volume"><output id="volume-out"></output></span>
+          <button id="btn-test" class="btn" type="button" title="Envoie une notification de trade d'exemple et joue sa note.">Tester</button>
+          <label class="switch-only" title="Son activé"><input type="checkbox" id="sound" aria-label="Son activé"></label>
+        </span></div>
       <h3 id="s-events">Me prévenir quand…</h3>
       <label class="row switch ev" data-keys="inbound reçu received contre-offre counter"><input type="checkbox" id="watchInbound">
         <i class="ev-ic" data-ic="inbox"></i>
         <span><b>Je reçois un trade</b><small>Une offre ou une contre-offre. <a href="#s-filters">Choisir lesquels</a></small></span>
         <span class="btnrow ev-snd" data-needs="sound watchInbound"><select id="snd-inbound" aria-label="Son"></select><button class="btn" data-play="inbound" type="button" title="Écouter"><i data-ic="play"></i></button></span></label>
+      <div class="row ev-sub" data-needs="sound" data-keys="son sound qualité quality bon mauvais good bad note">
+        <label class="check-line"><input type="checkbox" id="soundByQuality"><span>Le son dit si le trade est bon<small>Trade reçu ou complété : une note de très mauvais à très bon remplace le son choisi. Un trade sans cote garde le sien.</small></span></label>
+        <span class="btnrow grade-row" data-needs="sound soundByQuality">
+          <button class="btn grade" data-grade="1" type="button" title="Très mauvais"><i data-ic="play"></i>1</button>
+          <button class="btn grade" data-grade="2" type="button" title="Mauvais"><i data-ic="play"></i>2</button>
+          <button class="btn grade" data-grade="3" type="button" title="Équilibré"><i data-ic="play"></i>3</button>
+          <button class="btn grade" data-grade="4" type="button" title="Bon"><i data-ic="play"></i>4</button>
+          <button class="btn grade" data-grade="5" type="button" title="Très bon"><i data-ic="play"></i>5</button>
+        </span></div>
 
       <label class="row switch ev" data-keys="completed complété accepté accepted"><input type="checkbox" id="watchCompleted">
         <i class="ev-ic" data-ic="check-circle"></i>
@@ -196,7 +205,8 @@
 
       <label class="row switch ev" id="s-watchlist" data-keys="watchlist best price prix bouge moved"><input type="checkbox" id="watchPriceAlerts">
         <i class="ev-ic" data-ic="radar"></i>
-        <span><b>Le best price d'un item de ma watchlist bouge</b><small>À la hausse comme à la baisse, comme sur Discord. Mesuré depuis la dernière alerte : un yoyo de quelques Robux ne sonne pas.</small></span></label>
+        <span><b>Le best price d'un item de ma watchlist bouge</b><small>À la hausse comme à la baisse, comme sur Discord. Mesuré depuis la dernière alerte : un yoyo de quelques Robux ne sonne pas.</small></span>
+        <span class="btnrow ev-snd" data-needs="sound"><select id="snd-watch" aria-label="Son"></select><button class="btn" data-play="watch" type="button" title="Écouter"><i data-ic="play"></i></button></span></label>
       <div class="row ev-sub" data-needs="watchPriceAlerts" data-keys="watchlist seuil threshold">
         <div class="fields">
           <label class="field" title="Écart minimal du best price, en % du RAP de l'item. 25 = comme Discord."><span>Écart minimum (% du RAP)</span>
@@ -206,7 +216,7 @@
 
       <label class="row switch ev" data-needs="useRolimons" data-keys="watchlist vente vendu sale sold rap"><input type="checkbox" id="watchSaleAlerts">
         <i class="ev-ic" data-ic="coin"></i>
-        <span><b>Un item de ma watchlist est vendu</b><small>Son RAP Rolimon's a bougé : le prix de la vente s'en déduit. Aucune requête de plus.</small></span></label>
+        <span><b>Un item de ma watchlist est vendu</b><small>Son RAP Rolimon's a bougé : le prix de la vente s'en déduit. Aucune requête de plus. Même son que la ligne du dessus.</small></span></label>
 
       <label class="row switch ev" data-needs="useRolimons trackPortfolio" data-keys="réévalué revalued value change cote"><input type="checkbox" id="revalAlerts">
         <i class="ev-ic" data-ic="revised"></i>
@@ -218,6 +228,13 @@
             <input type="number" id="revalMinPercent" min="3" max="100" step="1"></label>
         </div>
       </div>
+
+      <h3 id="s-mysounds">Tes sons</h3>
+      <div class="row" data-keys="son sound audio mp3 importer import perso custom"><span><b>Importer un son</b><small>MP3, WAV, OGG ou M4A, 1 Mo maximum. Il apparaît dans la liste de chaque alerte, et s'arrête après 8 secondes.</small></span>
+        <span class="btnrow"><label class="btn" for="snd-file" tabindex="0"><i data-ic="upload"></i>Importer</label>
+          <input type="file" id="snd-file" accept="audio/mpeg,audio/wav,audio/x-wav,audio/ogg,audio/mp4,audio/x-m4a,audio/aac,audio/webm" hidden></span></div>
+      <small class="proj-msg" id="snd-msg"></small>
+      <div id="custom-sounds" class="snd-list"></div>
 
       <h3 id="s-quiet">Heures silencieuses</h3>
       <label class="row switch"><input type="checkbox" id="qh-enabled">
@@ -268,8 +285,8 @@
 
     <!-- ========================== Son et affichage ========================= -->
     <section class="card" id="s-sound">
-      <h2><i data-ic="volume"></i>Son et affichage</h2>
-      <p class="lead">À quoi ressemble une alerte, et ce qu'on entend.</p>
+      <h2><i data-ic="bell"></i>Apparence des alertes</h2>
+      <p class="lead">À quoi ressemble une notification. Les sons sont dans <a href="#s-notif">Alertes</a>.</p>
       <h3>Dans la notification</h3>
       <label class="row switch" data-needs="desktopNotifications"><input type="checkbox" id="showItems">
         <span><b>Détail des objets</b><small>Ce que tu donnes et ce que tu reçois, directement dans la notification.</small></span></label>
@@ -282,24 +299,9 @@
       <label class="row switch"><input type="checkbox" id="badge">
         <span><b>Compteur sur l'icône</b><small>Nombre de trades en attente sur l'icône de l'extension.</small></span></label>
 
-      <h3>Le son d'un trade</h3>
-      <label class="row switch" data-needs="sound" data-keys="son sound qualité quality bon mauvais good bad note"><input type="checkbox" id="soundByQuality">
-        <span><b>Le son dit si le trade est bon</b><small>Trade reçu ou conclu : une note de très mauvais à très bon, à la place du son choisi. Un trade sans cote garde son son.</small></span></label>
-      <div class="row grades" data-needs="sound soundByQuality" data-keys="son sound qualité quality écouter"><span><b>Écouter les cinq notes</b></span>
-        <span class="btnrow grade-row">
-          <button class="btn grade" data-grade="1" type="button" title="Très mauvais"><i data-ic="play"></i>Très mauvais</button>
-          <button class="btn grade" data-grade="2" type="button" title="Mauvais"><i data-ic="play"></i>Mauvais</button>
-          <button class="btn grade" data-grade="3" type="button" title="Équilibré"><i data-ic="play"></i>Équilibré</button>
-          <button class="btn grade" data-grade="4" type="button" title="Bon"><i data-ic="play"></i>Bon</button>
-          <button class="btn grade" data-grade="5" type="button" title="Très bon"><i data-ic="play"></i>Très bon</button>
-        </span></div>
 
-      <h3>Tes sons</h3>
-      <div class="row" data-needs="sound" data-keys="son sound audio mp3 importer import perso custom"><span><b>Importer un son</b><small>MP3, WAV, OGG ou M4A, 1 Mo maximum. Il apparaît dans la liste de chaque alerte, et s'arrête après 8 secondes.</small></span>
-        <span class="btnrow"><label class="btn" for="snd-file" tabindex="0"><i data-ic="upload"></i>Importer</label>
-          <input type="file" id="snd-file" accept="audio/mpeg,audio/wav,audio/x-wav,audio/ogg,audio/mp4,audio/x-m4a,audio/aac,audio/webm" hidden></span></div>
-      <small class="proj-msg" id="snd-msg"></small>
-      <div id="custom-sounds" class="snd-list"></div>
+
+
     </section>
 
     <!-- ========================== Envoyer des trades ======================= -->

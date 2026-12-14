@@ -25,7 +25,7 @@
  */
 import { B, safe } from '../common/shim.js';
 import { getCatalogDetails } from '../common/api.js';
-import { notifyWatch } from './notifier.js';
+import { notifyWatch, playSoundsFor } from './notifier.js';
 import { premiumHas } from './premium.js';
 import { notePrices } from './neuronal.js';
 import { t } from '../common/i18n.js';
@@ -118,6 +118,8 @@ export function checkWatchlist(settings, { force = false, full } = {}) {
       await B.storage.local.set({ [KEY]: next });
       // Heures silencieuses : comme les trades et les messages (« notifier quand même » les laisse passer).
       const quiet = inQuietHours(settings.quietHours) && !settings.quietHours?.stillNotify;
+      // Le son de la ligne « watchlist » (Réglages › Alertes), une fois par passage ; jamais pendant les heures silencieuses.
+      if ((moves.length || sales.length) && !inQuietHours(settings.quietHours)) await safe(() => playSoundsFor([{ kind: 'watch' }], settings));
       if (settings.desktopNotifications !== false && !quiet) {
         for (const m of moves) {
           await safe(() => notifyWatch(t('{name} : {a} → {n} R$', { name: m.name, a: m.ref.toLocaleString('en-US'), n: m.bp.toLocaleString('en-US') }),

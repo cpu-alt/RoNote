@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: '2.19.13',
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Réglages › Alertes : chaque alerte a son son sur sa ligne, une seule ligne Son en haut (volume, Tester, tout couper), et la watchlist a maintenant son son.",
+        "Settings › Alerts: each alert has its sound on its own line, a single Sound line at the top (volume, Test, mute all), and the watchlist now has its own sound."),
       item("Vérification toutes les 5 secondes : les trades reçus sont lus à chaque fois, le reste toutes les 15 s, pour autant de requêtes qu'à 10 s.",
         "Check every 5 seconds: received trades are read every time, the rest every 15 s, for as many requests as at 10 s."),
       item("Réglages : une section Synchronisation, où l'on choisit ce qui voyage entre tes PC (réglages, joueurs et watchlist, notifications, authentificateur). Une mise à jour garde tout comme avant.",

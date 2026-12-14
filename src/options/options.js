@@ -388,7 +388,7 @@ async function toPageBg(file) {
 }
 const validIcon = (v) => typeof v === 'string' && /^data:image\/(png|jpeg|gif|webp);base64,/.test(v) && v.length < 2e6;
 
-const SOUND_KEYS = ['inbound', 'accepted', 'sale', 'deal', 'declined', 'error', 'revalued', 'message'];
+const SOUND_KEYS = ['inbound', 'accepted', 'sale', 'deal', 'watch', 'declined', 'error', 'revalued', 'message'];
 
 /* Les sons importés (clé `customSounds`) : [{ id, name, data }], joués par
    le service worker sous le nom « custom:<id> ». */

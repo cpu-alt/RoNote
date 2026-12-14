@@ -64,7 +64,8 @@ export const DEFAULTS = {
     revalued: 'coins',        // objet possede reevalue par Rolimon's
     message:  'ping',         // message prive Roblox
     sale:     'coins',        // un de mes items vendu
-    deal:     'ping'          // deal Rolimon's sous mes criteres
+    deal:     'ping',         // deal Rolimon's sous mes criteres
+    watch:    'ping'          // watchlist : best price qui bouge, item vendu (14 déc.)
   },
   volume: 0.6,
   // Trade recu ou conclu : le son dit sa qualite (5 notes, du tres mauvais au
@@ -178,10 +179,10 @@ export const SOUNDS = {
 };
 
 /** Familles de son, dans l'ordre ou elles sont jouees quand plusieurs tombent ensemble. */
-export const SOUND_GROUPS = ['inbound', 'accepted', 'sale', 'deal', 'error', 'declined', 'revalued', 'message'];
+export const SOUND_GROUPS = ['inbound', 'accepted', 'sale', 'deal', 'watch', 'error', 'declined', 'revalued', 'message'];
 
 const GROUP_OF = {
-  sale: 'sale', deal: 'deal',
+  sale: 'sale', deal: 'deal', watch: 'watch',
   inbound: 'inbound', counter: 'inbound',
   completed: 'accepted', outbound_accepted: 'accepted',
   outbound_declined: 'declined', outbound_countered: 'declined', outbound_expired: 'declined',

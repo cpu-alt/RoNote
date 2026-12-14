@@ -93,10 +93,10 @@
 
 /* ------------------------------ interrupteurs ---------------------------- */
 
-[data-ui=neuronal] .row.switch > input[type=checkbox] { background: var(--sel); border: 0; }
-[data-ui=neuronal] .row.switch > input[type=checkbox]::before { top: 3px; left: 3px; background: #c9ccd3; box-shadow: none; }
-[data-ui=neuronal] .row.switch > input:checked { background: var(--accent); border: 0; box-shadow: none; }
-[data-ui=neuronal] .row.switch > input:checked::before { background: #fff; }
+[data-ui=neuronal] :is(.row.switch, .switch-only) > input[type=checkbox] { background: var(--sel); border: 0; }
+[data-ui=neuronal] :is(.row.switch, .switch-only) > input[type=checkbox]::before { top: 3px; left: 3px; background: #c9ccd3; box-shadow: none; }
+[data-ui=neuronal] :is(.row.switch, .switch-only) > input:checked { background: var(--accent); border: 0; box-shadow: none; }
+[data-ui=neuronal] :is(.row.switch, .switch-only) > input:checked::before { background: #fff; }
 
 /* -------------------------------- champs --------------------------------- */
 
