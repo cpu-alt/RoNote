@@ -13,10 +13,12 @@ export const CUSTOM_MAX_MS = 8000;
  * Joue un son importe (data: URL). Meme contrainte que playToneInPage : elle
  * est injectee telle quelle dans un onglet sous Firefox, donc autonome.
  */
-export function playAudioInPage(data, volume, maxMs) {
+export function playAudioInPage(data, volume, maxMs, rate) {
   try {
     const a = new Audio(data);
     a.volume = Math.max(0, Math.min(1, Number(volume) || 0.6));
+    // Note d'un son importe : plus lent = plus grave, plus rapide = plus aigu.
+    if (rate && rate !== 1) { a.preservesPitch = false; a.mozPreservesPitch = false; a.playbackRate = rate; }
     const p = a.play();
     if (p && p.catch) p.catch(() => {});
     setTimeout(() => { try { a.pause(); } catch (_) { /* ignore */ } }, Number(maxMs) || 8000);
@@ -36,8 +38,15 @@ export const TONE_NAMES = ['chime', 'ping', 'coins', 'alert', 'success', 'down']
  * bon, tres bon.
  */
 export const GRADE_STYLES = ['transpose', 'mood', 'grow'];
-/** Nom du son d'une note (1 a 5) dans une famille : Carillon transpose (defaut), mineur / majeur, qui grandit. */
-export const gradeTone = (n, style) => (style === 'mood' || style === 'grow') ? `grade-${style}-${n}` : `grade-${n}`;
+/**
+ * Le son d'une note (1 a 5) : une variante du son choisi sur la ligne (`base`,
+ * integre ou « custom:<id> »), dans une famille : transpose (plus grave / plus
+ * aigu), mood (retombe / brille), grow (moins / plus de notes). 3 = le son tel quel.
+ */
+export const gradeTone = (n, style, base = 'chime') =>
+  `grade:${GRADE_STYLES.includes(style) ? style : 'transpose'}:${n}:${base}`;
+/** Son importe : la famille ne change que sa hauteur (vitesse de lecture), 1 = tel quel. */
+export const GRADE_RATES = [0.5, 0.75, 1, 1.33, 2];
 export const GRADE_LABELS = ['Très mauvais', 'Mauvais', 'Équilibré', 'Bon', 'Très bon'];
 
 /** 1 (tres mauvais) a 5 (tres bon), ou 0 quand le trade n'est pas chiffrable. */
@@ -61,68 +70,78 @@ export function playToneInPage(name, volume) {
     if (ctx.state === 'suspended') { try { ctx.resume(); } catch (_) { /* ignore */ } }
     const vol = Math.max(0, Math.min(1, Number(volume) || 0.6));
 
-    const beep = (freq, start, dur, type, gain) => {
+    // `glide` : demi-tons dont la note glisse pendant qu'elle sonne (negatif = elle retombe).
+    const beep = (freq, start, dur, type, gain, glide) => {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
+      const t0 = ctx.currentTime + start;
       o.type = type || 'sine';
-      o.frequency.setValueAtTime(freq, ctx.currentTime + start);
-      g.gain.setValueAtTime(0.0001, ctx.currentTime + start);
-      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * (gain ?? 1)), ctx.currentTime + start + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + start + dur);
+      o.frequency.setValueAtTime(freq, t0);
+      if (glide) o.frequency.exponentialRampToValueAtTime(freq * 2 ** (glide / 12), t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * (gain ?? 1)), t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       o.connect(g); g.connect(ctx.destination);
-      o.start(ctx.currentTime + start);
-      o.stop(ctx.currentTime + start + dur + 0.02);
+      o.start(t0);
+      o.stop(t0 + dur + 0.02);
     };
 
-    // Le Carillon (La, Re, Sol qui montent), decale de `semi` demi-tons ; `down` le joue a l'envers.
-    const CH = [[880, 0.42, 0.7], [1174.66, 0.42, 0.6], [1567.98, 0.55, 0.5]];
-    const chimeAt = (semi, { down = false, step = 0.10, extra = [] } = {}) => {
-      const k = 2 ** (semi / 12);
-      const notes = CH.map(n => n[0]);
-      if (down) notes.reverse();
-      notes.forEach((f, i) => beep(f * k, i * step, CH[i][1] + (down ? 0.1 : 0), 'triangle', CH[i][2]));
-      extra.forEach(([f, t, d, w, g]) => beep(f * k, t, d, w, g));
-    };
-
-    const patterns = {
-      chime: () => chimeAt(0),
-      ping:  () => { beep(1318.5, 0, 0.16, 'sine', 0.8); beep(1975.5, 0.09, 0.22, 'sine', 0.45); },
-      coins: () => { [1046, 1318, 1568, 2093].forEach((f, i) => beep(f, i * 0.055, 0.13, 'square', 0.28)); },
-      alert: () => { beep(740, 0, 0.16, 'square', 0.5); beep(740, 0.22, 0.16, 'square', 0.5); beep(988, 0.44, 0.26, 'square', 0.45); },
+    // Chaque son : des notes [frequence, depart, duree, onde, volume].
+    const tri = 'triangle', sq = 'square', sin = 'sine';
+    const SONGS = {
+      chime: [[880, 0, 0.42, tri, 0.7], [1174.66, 0.10, 0.42, tri, 0.6], [1567.98, 0.20, 0.55, tri, 0.5]],
+      ping:  [[1318.5, 0, 0.16, sin, 0.8], [1975.5, 0.09, 0.22, sin, 0.45]],
+      coins: [1046, 1318, 1568, 2093].map((f, i) => [f, i * 0.055, 0.13, sq, 0.28]),
+      alert: [[740, 0, 0.16, sq, 0.5], [740, 0.22, 0.16, sq, 0.5], [988, 0.44, 0.26, sq, 0.45]],
       // « Trade accepte » : arpege majeur ascendant, derniere note tenue.
-      success: () => {
-        beep(523.25, 0, 0.18, 'triangle', 0.6);
-        beep(659.25, 0.12, 0.18, 'triangle', 0.6);
-        beep(783.99, 0.24, 0.18, 'triangle', 0.6);
-        beep(1046.5, 0.36, 0.7, 'triangle', 0.7);
-        beep(1318.5, 0.36, 0.7, 'sine', 0.25);
-      },
+      success: [[523.25, 0, 0.18, tri, 0.6], [659.25, 0.12, 0.18, tri, 0.6], [783.99, 0.24, 0.18, tri, 0.6],
+        [1046.5, 0.36, 0.7, tri, 0.7], [1318.5, 0.36, 0.7, sin, 0.25]],
       // Refus / erreur : deux notes qui descendent, sans etre agressives.
-      down: () => { beep(659.25, 0, 0.22, 'triangle', 0.6); beep(440, 0.24, 0.45, 'triangle', 0.55); },
-      // Qualite d'un trade, de 1 (tres mauvais) a 5 (tres bon) : trois familles
-      // tirees du Carillon, la note 3 etant le Carillon tel quel (14 dec.).
-      'grade-1': () => chimeAt(-12, { down: true, step: 0.14 }),
-      'grade-2': () => chimeAt(-5, { down: true }),
-      'grade-3': () => chimeAt(0),
-      'grade-4': () => chimeAt(5),
-      'grade-5': () => chimeAt(12, { step: 0.08 }),
-      // Mineur / majeur : meme timbre, triste et descendant en bas, lumineux en haut.
-      'grade-mood-1': () => [659.25, 523.25, 440].forEach((f, i) => beep(f, i * 0.15, 0.55, 'triangle', 0.65)),
-      'grade-mood-2': () => [880, 698.46, 587.33].forEach((f, i) => beep(f, i * 0.11, 0.45, 'triangle', 0.6)),
-      'grade-mood-3': () => chimeAt(0),
-      'grade-mood-4': () => [880, 1108.73, 1318.51].forEach((f, i) => beep(f, i * 0.10, 0.45, 'triangle', 0.62)),
-      'grade-mood-5': () => {
-        [880, 1108.73, 1318.51, 1760].forEach((f, i) => beep(f, i * 0.085, 0.5, 'triangle', 0.6));
-        beep(2217.46, 0.34, 0.7, 'sine', 0.3); beep(2637, 0.42, 0.6, 'sine', 0.2);
-      },
-      // Qui grandit : plus le trade est bon, plus il y a de notes et plus ca monte.
-      'grade-grow-1': () => beep(440, 0, 0.6, 'triangle', 0.7),
-      'grade-grow-2': () => { beep(659.25, 0, 0.4, 'triangle', 0.65); beep(587.33, 0.14, 0.5, 'triangle', 0.6); },
-      'grade-grow-3': () => chimeAt(0),
-      'grade-grow-4': () => chimeAt(0, { extra: [[2093, 0.30, 0.55, 'triangle', 0.45]] }),
-      'grade-grow-5': () => chimeAt(0, { step: 0.08, extra: [[2093, 0.24, 0.5, 'triangle', 0.45], [2637, 0.32, 0.6, 'sine', 0.3], [3135.96, 0.40, 0.7, 'sine', 0.2]] })
+      down: [[659.25, 0, 0.22, tri, 0.6], [440, 0.24, 0.45, tri, 0.55]]
     };
-    (patterns[name] || patterns.chime)();
+
+    // Note n (1 a 5) d'un son, dans une famille. 3 = le son tel quel.
+    const variant = (song, style, n) => {
+      if (n === 3) return song;
+      const st = (f, semi) => f * 2 ** (semi / 12);
+      const slow = (notes, k) => notes.map(([f, t, d, w, g, gl]) => [f, t * k, d * Math.max(1, k), w, g, gl]);
+      const top = Math.max(...song.map(x => x[0]));
+      const last = Math.max(...song.map(x => x[1]));
+      const step = song.length > 1 ? (last / (song.length - 1)) || 0.1 : 0.1;
+      if (style === 'mood') {
+        // Retombe (chaque note glisse vers le bas, plus lent) ou brille (doublee a l'octave, plus vif).
+        if (n < 3) return slow(song.map(([f, t, d, w, g]) => [f, t, d + 0.08, w, g, n === 1 ? -5 : -2]), n === 1 ? 1.35 : 1.15);
+        const bright = slow(song, n === 5 ? 0.8 : 0.9);
+        const out = [...bright, ...bright.map(([f, t, d, , g]) => [f * 2, t, d, sin, g * 0.3])];
+        const end = Math.max(...bright.map(x => x[1])) + 0.1;
+        if (n === 5) out.push([top * 2, end, 0.6, sin, 0.3], [st(top * 2, 4), end + 0.08, 0.6, sin, 0.2]);
+        return out;
+      }
+      if (style === 'grow') {
+        // Moins de notes quand c'est mauvais, une cascade de plus quand c'est bon.
+        if (n === 1) return [[st(song[0][0], -5), 0, 0.6, song[0][3], song[0][4]]];
+        if (n === 2) {
+          const two = song.slice(0, 2);
+          const fs = two.map(x => st(x[0], -2)).sort((a, b) => b - a);
+          return two.map((x, i) => [fs[i], i * Math.max(step, 0.12), x[2] + 0.15, x[3], x[4]]);
+        }
+        const up = n === 4 ? [5] : [5, 9, 12];
+        return [...song, ...up.map((semi, i) => [st(top, semi), last + step * (i + 1), 0.5, i ? sin : song.at(-1)[3], i ? 0.3 : 0.45])];
+      }
+      // transpose : plus grave et a l'envers quand c'est mauvais, plus aigu quand c'est bon.
+      const semi = [-12, -5, 0, 5, 12][n - 1];
+      let out = song.map(([f, t, d, w, g]) => [st(f, semi), t, d, w, g]);
+      if (n < 3) {
+        const fs = out.map(x => x[0]).reverse();
+        out = slow(out.map((x, i) => [fs[i], x[1], x[2] + 0.1, x[3], x[4]]), n === 1 ? 1.3 : 1);
+      }
+      return out;
+    };
+
+    // « grade:<famille>:<n>:<son> » : une note de qualite ; sinon un son tel quel.
+    const m = /^grade:(\w+):([1-5]):(.*)$/.exec(String(name));
+    const song = SONGS[m ? m[3] : name] || SONGS.chime;
+    (m ? variant(song, m[1], Number(m[2])) : song).forEach(([f, t, d, w, g, gl]) => beep(f, t, d, w, g, gl));
     setTimeout(() => { try { ctx.close(); } catch (_) { /* ignore */ } }, 2000);
     return true;
   } catch (_) { return false; }

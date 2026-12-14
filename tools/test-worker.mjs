@@ -234,25 +234,26 @@ console.log('\nLe son dit la qualité du trade');
   const { soundFor } = await import(new URL('../src/background/notifier.js', import.meta.url).href);
   const S = { soundByQuality: true, sounds: { inbound: 'chime', accepted: 'success', error: 'alert' } };
   const ev = (kind, pctMain, extra = {}) => ({ kind, analysis: { pctMain, ...extra } });
-  check('très bon trade reçu : la note la plus claire', soundFor('inbound', [ev('inbound', 40)], S) === 'grade-5');
-  check('très mauvais : la plus sombre', soundFor('inbound', [ev('inbound', -60)], S) === 'grade-1');
-  check('équilibré : la note du milieu', soundFor('inbound', [ev('counter', 1)], S) === 'grade-3');
-  check('plusieurs reçus dans le passage : le meilleur l\'emporte', soundFor('inbound', [ev('inbound', -12), ev('inbound', 8)], S) === 'grade-4');
-  check('trade conclu : noté aussi', soundFor('accepted', [ev('completed', -10)], S) === 'grade-2');
+  check('très bon trade reçu : la note la plus claire', soundFor('inbound', [ev('inbound', 40)], S) === 'grade:transpose:5:chime');
+  check('très mauvais : la plus sombre', soundFor('inbound', [ev('inbound', -60)], S) === 'grade:transpose:1:chime');
+  check('équilibré : la note du milieu', soundFor('inbound', [ev('counter', 1)], S) === 'grade:transpose:3:chime');
+  check('plusieurs reçus dans le passage : le meilleur l\'emporte', soundFor('inbound', [ev('inbound', -12), ev('inbound', 8)], S) === 'grade:transpose:4:chime');
+  check('trade conclu : noté aussi', soundFor('accepted', [ev('completed', -10)], S) === 'grade:transpose:2:success');
   check('sans cote : le son choisi', soundFor('inbound', [ev('inbound', 0, { incomplete: true })], S) === 'chime');
   check('une erreur Roblox garde son son', soundFor('error', [ev('trade_error', 50)], S) === 'alert');
-  check('sons « mineur / majeur » : leur note', soundFor('inbound', [ev('inbound', 40)], { ...S, gradeSound: 'mood' }) === 'grade-mood-5');
-  check('sons « qui grandit » : leur note', soundFor('inbound', [ev('inbound', -60)], { ...S, gradeSound: 'grow' }) === 'grade-grow-1');
+  check('sons « retombe / brille » : leur note', soundFor('inbound', [ev('inbound', 40)], { ...S, gradeSound: 'mood' }) === 'grade:mood:5:chime');
+  check('sons « qui grandit » : leur note', soundFor('inbound', [ev('inbound', -60)], { ...S, gradeSound: 'grow' }) === 'grade:grow:1:chime');
+  check('la note part du son de la ligne', soundFor('inbound', [ev('inbound', 40)], { ...S, sounds: { inbound: 'coins' } }) === 'grade:transpose:5:coins');
   check('option coupée : le son choisi', soundFor('inbound', [ev('inbound', 40)], { ...S, soundByQuality: false }) === 'chime');
   check('famille muette : reste muette', soundFor('inbound', [ev('inbound', 40)], { ...S, sounds: { inbound: 'none' } }) === 'none');
   // 12 déc. : +40 % sur un trade de 2 000, c'est +800 : un petit gain, la note du milieu.
   check('petit gain (sous smallWin) : la note du milieu',
-    soundFor('inbound', [ev('inbound', 40, { mainGet: 2800, mainGive: 2000, deltaMain: 800 })], { ...S, smallWin: 1000 }) === 'grade-3');
+    soundFor('inbound', [ev('inbound', 40, { mainGet: 2800, mainGive: 2000, deltaMain: 800 })], { ...S, smallWin: 1000 }) === 'grade:transpose:3:chime');
   // Gagnant seulement grâce à un projected sans value : il ne sonne plus « très bon ».
   const trap = { pctMain: 40, mainGet: 14000, mainGive: 10000, deltaMain: 4000, basis: 'value', basisField: 'value',
     get: { items: [{ name: 'P', value: 10000, projected: true, noValue: true }, { name: 'V', value: 4000 }] } };
-  check('projected reçu compté à moitié : piège, note sombre', soundFor('inbound', [{ kind: 'inbound', analysis: trap }], { ...S, projectedKeep: 50 }) === 'grade-2');
-  check('projected compté en entier : comme avant', soundFor('inbound', [{ kind: 'inbound', analysis: trap }], { ...S, projectedKeep: 100 }) === 'grade-5');
+  check('projected reçu compté à moitié : piège, note sombre', soundFor('inbound', [{ kind: 'inbound', analysis: trap }], { ...S, projectedKeep: 50 }) === 'grade:transpose:2:chime');
+  check('projected compté en entier : comme avant', soundFor('inbound', [{ kind: 'inbound', analysis: trap }], { ...S, projectedKeep: 100 }) === 'grade:transpose:5:chime');
 }
 
 console.log('\nNotifications refaites (12 déc.) : filtres, ventes, deals');
@@ -555,6 +556,25 @@ console.log('\nPortefeuille : installation fraîche, compte que Rolimon\'s n\'a 
   check('page d\'historique injoignable : le délai double à chaque échec',
     r1?.state?.historyFails === 1 && wait(r1.state) === 5 && r2?.state?.historyFails === 2 && wait(r2.state) === 10);
   route = null;
+}
+
+console.log('\nLes notes jouent vraiment, pour chaque son et chaque famille');
+{
+  const { playToneInPage, gradeTone, GRADE_STYLES, TONE_NAMES } = await import(new URL('../src/common/tones.js', import.meta.url).href);
+  // Un faux WebAudio : on compte les notes et on vérifie leurs fréquences.
+  let notes = [], bad = 0;
+  const param = () => ({ setValueAtTime: (v) => { if (!(v > 0) || !isFinite(v)) bad++; }, exponentialRampToValueAtTime: (v) => { if (!(v > 0) || !isFinite(v)) bad++; } });
+  globalThis.window = { AudioContext: class { constructor() { this.currentTime = 0; this.state = 'running'; this.destination = {}; }
+    createOscillator() { const o = { frequency: param(), connect() {}, start() {}, stop() {} }; notes.push(o); return o; }
+    createGain() { return { gain: param(), connect() {} }; } close() {} } };
+  const count = (name) => { notes = []; return playToneInPage(name, 0.6) ? notes.length : -1; };
+  let ok = true;
+  for (const base of TONE_NAMES) for (const style of GRADE_STYLES) for (let n = 1; n <= 5; n++) if (count(gradeTone(n, style, base)) < 1) ok = false;
+  check('chaque son × famille × note joue au moins une note', ok);
+  check('aucune fréquence ni volume invalide', bad === 0);
+  check('note 3 = le son tel quel', count(gradeTone(3, 'grow', 'coins')) === count('coins'));
+  check('qui grandit : très bon a plus de notes que très mauvais', count(gradeTone(5, 'grow', 'ping')) > count(gradeTone(1, 'grow', 'ping')));
+  delete globalThis.window;
 }
 
 console.log(`\n${passed} réussis, ${failed} échoués.`);

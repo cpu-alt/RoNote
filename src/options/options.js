@@ -956,7 +956,7 @@ function wire() {
   // Les cinq notes de la qualite d'un trade, a ecouter une a une.
   document.querySelectorAll('button[data-grade]').forEach(b => b.addEventListener('click', async () => {
     b.classList.add('busy');
-    await send({ type: 'ronote:play', sound: gradeTone(b.dataset.grade, $('#gradeSound').value) }).catch(() => null);
+    await send({ type: 'ronote:play', sound: gradeTone(b.dataset.grade, $('#gradeSound').value, $('#snd-inbound').value) }).catch(() => null);
     b.classList.remove('busy');
   }));
   $('#volume').addEventListener('input', e => showVolume(e.target.value));

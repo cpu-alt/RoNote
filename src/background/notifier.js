@@ -1,5 +1,5 @@
 import { B, HAS_OFFSCREEN, IS_FIREFOX, safe } from '../common/shim.js';
-import { playToneInPage, playAudioInPage, CUSTOM_MAX_MS, gradeTone } from '../common/tones.js';
+import { playToneInPage, playAudioInPage, CUSTOM_MAX_MS, gradeTone, GRADE_RATES } from '../common/tones.js';
 import { SOUND_GROUPS, soundGroupOf } from '../common/defaults.js';
 import { fmtNum, fmtFull, fmtPct, fmtSigned, inQuietHours, sleep, serialQueue } from '../common/utils.js';
 import { tradeScore } from '../common/notif-score.js';
@@ -93,8 +93,8 @@ async function ensureOffscreen({ recreate = false } = {}) {
   return creating;
 }
 
-async function playOffscreen(sound, volume, data = null) {
-  const msg = { type: 'ronote:play-sound', sound, volume, data };
+async function playOffscreen(sound, volume, data = null, rate = 1) {
+  const msg = { type: 'ronote:play-sound', sound, volume, data, rate };
   for (let attempt = 0; attempt < 3; attempt++) {
     // Dernier essai : on repart d'un document neuf, au cas ou l'existant
     // serait la sans ecouter (script pas charge, page en erreur).
@@ -108,7 +108,7 @@ async function playOffscreen(sound, volume, data = null) {
 }
 
 /** Repli quand offscreen n'existe pas (Firefox) : on joue le son dans un onglet. */
-async function playViaTab(sound, volume, data = null) {
+async function playViaTab(sound, volume, data = null, rate = 1) {
   if (!B.tabs?.query || !B.scripting?.executeScript) return false;
   const tabs = await safe(() => B.tabs.query({ url: ['*://*.roblox.com/*', 'http://*/*', 'https://*/*'] }), []);
   const candidates = (tabs || []).filter(t => t.id && !t.discarded).sort((a, b) => {
@@ -118,7 +118,7 @@ async function playViaTab(sound, volume, data = null) {
   });
   for (const t of candidates.slice(0, 3)) {
     const r = await safe(() => B.scripting.executeScript(data
-      ? { target: { tabId: t.id }, args: [data, volume, CUSTOM_MAX_MS], func: playAudioInPage }
+      ? { target: { tabId: t.id }, args: [data, volume, CUSTOM_MAX_MS, rate], func: playAudioInPage }
       : { target: { tabId: t.id }, args: [sound, volume], func: playToneInPage }
     ), null);
     if (r?.[0]?.result) return true;
@@ -139,12 +139,15 @@ export async function playSound(settings, name = null, { force = false } = {}) {
   // Un son importe (Reglages > Son) : « custom:<id> ». Supprime ou illisible,
   // on joue le carillon plutot que rien.
   let data = null;
-  const custom = /^custom:([a-z0-9]+)$/i.exec(sound);
+  // Une note de qualite tiree d'un son importe (« grade:<famille>:<n>:custom:<id> ») : le son, a sa hauteur.
+  const graded = /^grade:\w+:([1-5]):(custom:.+)$/.exec(sound);
+  const rate = graded ? GRADE_RATES[graded[1] - 1] : 1;
+  const custom = /^custom:([a-z0-9]+)$/i.exec(graded ? graded[2] : sound);
   if (custom) {
     const got = await safe(() => B.storage.local.get('customSounds'), {});
     data = (got?.customSounds || []).find(x => x.id === custom[1])?.data || null;
-    sound = 'chime';
-    if (data && (await playOffscreen(sound, vol, data) || await playViaTab(sound, vol, data))) return true;
+    sound = graded ? sound.replace(/custom:.+$/, 'chime') : 'chime';
+    if (data && (await playOffscreen(sound, vol, data, rate) || await playViaTab(sound, vol, data, rate))) return true;
   }
   if (await playOffscreen(sound, vol)) return true;
   return playViaTab(sound, vol);
@@ -164,7 +167,7 @@ export function soundFor(group, events, settings) {
   if (chosen === 'none' || !settings.soundByQuality || !GRADED.has(group)) return chosen;
   // La note du trade jugé comme la notification (projected ramené à sa place, petit gain neutre).
   const best = Math.max(0, ...events.filter(e => soundGroupOf(e.kind) === group).map(e => tradeScore(e.analysis, settings)?.grade || 0));
-  return best ? gradeTone(best, settings.gradeSound) : chosen;
+  return best ? gradeTone(best, settings.gradeSound, chosen) : chosen;
 }
 
 /**

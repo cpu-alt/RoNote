@@ -71,7 +71,7 @@ export const DEFAULTS = {
   // Trade recu ou conclu : le son dit sa qualite (5 notes, du tres mauvais au
   // tres bon) a la place du son choisi. Un trade sans cote garde le sien.
   soundByQuality: true,
-  gradeSound: 'transpose',   // ... avec quels sons : transpose | mood (mineur / majeur) | grow (qui grandit), common/tones.js
+  gradeSound: 'transpose',   // ... avec quels sons : variantes du son de la ligne : transpose | mood (retombe / brille) | grow (moins / plus de notes), common/tones.js
 
   // --- Valeurs / analyse -------------------------------------------------
   useRolimons: true,          // cotes Rolimon's (repli RAP si indispo)
