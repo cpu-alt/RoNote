@@ -6,7 +6,7 @@ const area = (name) => ({ mem: {}, async get(k) { if (k === null) return structu
   async remove(k) { for (const x of [k].flat()) delete this.mem[x]; } });
 globalThis.chrome = { storage: { local: area('local'), sync: area('sync'), session: area('session') } };
 const { parseSecret, totp, seal, unseal, secondsLeft, vaultOf, saveVault, dropVault, codeFromPassword, secretFromPassword, otpauthUrl,
-  keepChoice, setKeepChoice, openSecret, openUntil, lockAll } = await import('../src/common/totp.js');
+  keepChoice, setKeepChoice, openSecret, openUntil, lockAll, listVaults, placeVaults } = await import('../src/common/totp.js');
 const { local, sync } = globalThis.chrome.storage;
 
 let ok = 0, ko = 0;
@@ -57,6 +57,11 @@ sync.mem[K(7)] = { box: await seal(RFC, 'mot de passe du PC B'), name: 'moi', at
 eq('les deux ont un coffre : le plus récent gagne', (await vaultOf(7)).synced, true);
 eq('… le mot de passe de l’autre PC marche', await codeFromPassword(7, 'mot de passe du PC B'), await totp(RFC));
 eq('… celui d’ici aussi (sa copie locale)', await codeFromPassword(7, 'un mot de passe solide'), await totp(RFC));
+// 14 déc. : Réglages › Synchronisation range tous les coffres d'un coup, tels quels (toujours chiffrés).
+eq('la liste des coffres : un par compte, la copie la plus récente', (await listVaults()).map(v => [v.userId, v.synced]).sort(), [[7, true], [8, false]]);
+eq('tous sur ce PC : 1 déplacé', await placeVaults(false), 1);
+eq('… plus rien dans la synchro, le coffre récent gardé', [Object.keys(sync.mem).filter(k => k.startsWith('autoCode:')).length, await codeFromPassword(7, 'mot de passe du PC B')], [0, await totp(RFC)]);
+eq('tous sur tous mes PC : 2 déplacés, lisibles', [await placeVaults(true), (await listVaults()).every(v => v.synced)], [2, true]);
 // Garder déverrouillé : le bon mot de passe ouvre la clé en mémoire de session, selon le choix.
 const { session } = globalThis.chrome.storage;
 eq('déverrouillé : par défaut jusqu’à la fermeture du navigateur', [await keepChoice(), await openSecret(7), await openUntil(7)], ['session', RFC, 0]);

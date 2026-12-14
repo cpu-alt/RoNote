@@ -9,6 +9,7 @@ import { THEMES, THEME_KEYS, matchTheme, paintBackground, themeFromFile } from '
 import { fluidHover } from '../common/fluid.js';
 import { mountPremium, repaintPremium } from './premium.js';
 import { mountAutoCode, renderAutoCode } from './autocode.js';
+import { listVaults, placeVaults } from '../common/totp.js';
 
 /** Le bandeau de diagnostic sert aussi a annoncer qu'on n'a pas pu repondre. */
 function showUnreachable() {
@@ -26,7 +27,7 @@ const BOOLS = ['enabled', 'watchInbound', 'watchCompleted', 'notifyMessages', 'w
   'desktopNotifications', 'showItems', 'requireInteraction', 'openOnClick', 'badge',
   'sound', 'soundByQuality', 'useRolimons', 'rolimonsProfit', 'rolimonsAdFree', 'trackPortfolio', 'robuxTax', 'revalAlerts',
   'onlyWins', 'ignoreProjected', 'alwaysNotifyCounters', 'dealAlerts', 'dealSkipProjected', 'watchPriceAlerts', 'watchSaleAlerts',
-  'showRare', 'showLuckyCat', 'pageDelta', 'pageItemValues', 'itemPageValue', 'profileCard', 'profileHeader', 'profilePanel', 'profileChart', 'profileTrades', 'sentHistory', 'bannerPct', 'listBadges', 'gamePlayButton', 'composeInPopup', 'listLabels', 'sidePanel', 'syncDevices',
+  'showRare', 'showLuckyCat', 'pageDelta', 'pageItemValues', 'itemPageValue', 'profileCard', 'profileHeader', 'profilePanel', 'profileChart', 'profileTrades', 'sentHistory', 'bannerPct', 'listBadges', 'gamePlayButton', 'composeInPopup', 'listLabels', 'sidePanel', 'syncDevices', 'syncSettings', 'syncLists', 'syncNotifs',
   'anonShowValues', 'anonShowRobux'];
 const SELECTS = ['lang', 'uiTheme', 'valueBasis', 'bannerShow', 'bannerFormat', 'bannerStyle', 'bannerSize',
   'listShow', 'listFormat', 'listStyle', 'listSize', 'projectedSize', 'projectedShape', 'projectedCorner', 'demandIcon', 'proofMask', 'proofScope'];
@@ -475,7 +476,34 @@ function fill() {
   renderNews();
   renderLooks();
   renderAutoCode();
+  renderSyncVaults();
   applyNeeds();
+}
+
+/**
+ * Synchronisation › Authentificateur : où sont les coffres 2FA (common/totp.js). Le même choix que
+ * « Sur tous mes PC » dans Code 2FA automatique, pour tous les comptes d'un coup ; les coffres sont
+ * déplacés tels quels, toujours chiffrés. Sans coffre, la ligne dit comment en créer un.
+ */
+async function renderSyncVaults() {
+  const box = $('#syncVaults'), note = $('#sync-vaults');
+  if (!box) return;
+  const vaults = await listVaults().catch(() => []);
+  const here = vaults.filter(v => !v.synced).length;
+  box.disabled = !vaults.length;
+  box.value = vaults.length && here === vaults.length ? 'here' : 'all';
+  note.textContent = !vaults.length ? t('Aucun code 2FA enregistré : ajoute-le dans Envoyer des trades › Code 2FA automatique.')
+    : here && here < vaults.length ? t('{a} compte(s) sur tous tes PC, {b} sur ce PC seulement. Chiffré par ton mot de passe RoNote.', { a: vaults.length - here, b: here })
+    : t('{n} compte(s). Chiffré par ton mot de passe RoNote avant de voyager.', { n: vaults.length });
+  if (!box.dataset.bound) {
+    box.dataset.bound = '1';
+    box.addEventListener('change', async () => {
+      box.disabled = true;
+      await placeVaults(box.value === 'all');
+      await renderSyncVaults();
+      renderAutoCode();
+    });
+  }
 }
 
 

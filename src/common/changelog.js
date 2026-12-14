@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: '2.19.13',
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Réglages : une section Synchronisation, où l'on choisit ce qui voyage entre tes PC (réglages, joueurs et watchlist, notifications, authentificateur). Une mise à jour garde tout comme avant.",
+        "Settings: a Sync section, where you choose what travels between your PCs (settings, players and watchlist, notifications, authenticator). Updating keeps everything as before."),
       item("Réglages : l'état de RoNote en haut de la page est plus lisible, avec une ligne d'état, quatre chiffres et les détails techniques repliés.",
         "Settings: RoNote's status at the top of the page is easier to read, with a status line, four numbers and the technical details folded away."),
       item("Watchlist : comme sur Discord, plus de prix cible. Une notification part quand le best price d'un item bouge nettement, à la hausse comme à la baisse, et à chaque vente de l'item. Les deux se règlent dans les réglages.",

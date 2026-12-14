@@ -2579,7 +2579,7 @@ async function handleMessage(msg, sender = null) {
       // L'historique d'envoi coupe : ce qui avait ete garde s'efface avec lui.
       if (msg.patch?.sentHistory === false) await clearSent();
       if (msg.patch?.syncDevices === false) await leaveSync();
-      if (msg.patch?.syncDevices === true) await safe(syncFromCloud);
+      if (msg.patch?.syncDevices === true || msg.patch?.syncSettings === true || msg.patch?.syncLists === true) await safe(syncFromCloud);
       await configureAlarm(settings);
       await applySidePanel(settings);
       await safe(() => syncAdFree(settings));

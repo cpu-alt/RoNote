@@ -29,9 +29,16 @@ import { B, safe } from './shim.js';
  *
  * Restent propres à chaque appareil : le consentement Neuronal (la permission
  * est donnée navigateur par navigateur) et l'option de synchro elle-même.
+ *
+ * 14 déc. : ce qui voyage se choisit, appareil par appareil (`syncSettings`,
+ * `syncLists`, `syncNotifs`, vrais par défaut : un appareil mis à jour garde
+ * exactement l'ancien comportement). Rien ne change dans le format : une
+ * catégorie coupée n'est simplement ni envoyée ni adoptée ici, et un PC resté en
+ * ancienne version continue d'écrire et de lire les mêmes clés `cfg:`.
  */
 
-export const LOCAL_ONLY = ['syncDevices', 'neuronalLookup', 'neuronalShare', 'neuronalAsked', 'neuronalJoinAt'];
+export const LOCAL_ONLY = ['syncDevices', 'syncSettings', 'syncLists', 'syncNotifs',
+  'neuronalLookup', 'neuronalShare', 'neuronalAsked', 'neuronalJoinAt'];
 const USER_LISTS = ['ignoredUsers', 'favUsers', 'laterUsers'];
 export const FIELD = 'cfg:';
 const NOTIF = 'notif:';
@@ -61,8 +68,10 @@ function myDevice() {
 /** La part des réglages qui voyage : sans les clés locales ni les vignettes. */
 export function syncablePart(settings) {
   const out = {};
+  const lists = settings?.syncLists !== false, plain = settings?.syncSettings !== false;
   for (const [k, v] of Object.entries(settings || {})) {
     if (LOCAL_ONLY.includes(k)) continue;
+    if (k in LISTS ? !lists : !plain) continue;
     out[k] = USER_LISTS.includes(k) && Array.isArray(v)
       ? v.map(u => ({ id: u.id, name: u.name, ...(u.at ? { at: u.at } : {}) }))
       : v;
@@ -367,7 +376,7 @@ async function readAllNotifs() {
 
 /** Les ids de notification déjà montrés par un AUTRE appareil. */
 export async function notifiedElsewhere(settings) {
-  if (!settings?.syncDevices) return new Set();
+  if (!settings?.syncDevices || settings.syncNotifs === false) return new Set();
   const all = await safe(readAllNotifs, {});
   const me = await myDevice(), now = Date.now(), out = new Set();
   for (const [dev, map] of Object.entries(all)) {
@@ -387,7 +396,7 @@ export function shareNotifs(ids, settings, done = false) {
 }
 async function writeNotifs(ids, settings, done) {
   const s = area();
-  if (!s || !settings?.syncDevices || !ids.length) return;
+  if (!s || !settings?.syncDevices || settings.syncNotifs === false || !ids.length) return;
   const key = await myNotifKey();
   const { [key]: mine } = await s.get(key);
   const map = mine && typeof mine === 'object' ? mine : {};

@@ -122,6 +122,33 @@ export async function saveVault(userId, name, box, onAllPcs = true) {
   return false;
 }
 
+/** Tous les coffres, d'ici et de la synchro : [{ userId, name, synced }] (la copie la plus récente de chacun). */
+export async function listVaults() {
+  const pick = async (area) => { try { return Object.entries(await area.get(null)).filter(([k, v]) => k.startsWith(VAULT_PREFIX) && v?.box); } catch { return []; } };
+  const all = [...(await pick(B.storage.local)).map(e => [...e, false]), ...(sync() ? (await pick(sync())).map(e => [...e, true]) : [])];
+  const best = new Map();
+  for (const [k, v, synced] of all) if (!best.has(k) || v.at > best.get(k).at) best.set(k, { userId: Number(k.slice(VAULT_PREFIX.length)), name: v.name || '', at: v.at, synced, v });
+  return [...best.values()];
+}
+
+/** Range TOUS les coffres sur tous les PC (true) ou sur ce PC (false). Ils restent chiffrés : aucun mot de
+ *  passe n'est demandé, le coffre est déplacé tel quel. Rend le nombre de coffres qui ont bougé. */
+export async function placeVaults(onAllPcs) {
+  let moved = 0;
+  for (const x of await listVaults()) {
+    if (x.synced === !!onAllPcs) continue;
+    const k = keyOf(x.userId), entry = { box: x.v.box, name: x.v.name, at: x.v.at };
+    if (onAllPcs && sync()) {
+      try { await sync().set({ [k]: entry }); await B.storage.local.remove(k); moved++; } catch { /* quota : reste ici */ }
+    } else {
+      await B.storage.local.set({ [k]: entry });
+      if (sync()) await sync().remove(k).catch(() => {});
+      moved++;
+    }
+  }
+  return moved;
+}
+
 /** Efface le coffre de ce PC et de la synchro (et le referme). */
 export async function dropVault(userId) {
   const k = keyOf(userId);

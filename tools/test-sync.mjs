@@ -226,6 +226,31 @@ void head;
   eq('… la clé d’un PC parti est nettoyée', 'notif:vieuxpc' in cloud.mem, false);
 }
 
+/* ------- 14 déc. : ce qui voyage se choisit, et un PC en ancienne version suit toujours ------- */
+{
+  const pcC = area('C'), pcD = area('D');
+  for (const k of Object.keys(cloud.mem)) delete cloud.mem[k];
+  // C : à jour, coupe la synchro des listes. D : « ancienne version » = tout synchronisé (les défauts).
+  await onPc(pcC, async () => { await saveSettings({ syncDevices: true, syncLists: false, lang: 'en', favUsers: [{ id: 1, name: 'c' }] }); await syncNow(); });
+  eq('liste coupée : la liste de C ne part pas, ses réglages oui', ['cfg:favUsers' in cloud.mem, cloud.mem['cfg:lang']?.v], [false, 'en']);
+  eq('les nouveaux interrupteurs ne partent jamais', ['cfg:syncLists', 'cfg:syncSettings', 'cfg:syncNotifs'].filter(k => k in cloud.mem), []);
+  await onPc(pcD, async () => { await saveSettings({ syncDevices: true, favUsers: [{ id: 2, name: 'd' }] }); await syncNow(); });
+  await onPc(pcC, syncNow);
+  const c = await onPc(pcC, getSettings), d = await onPc(pcD, getSettings);
+  eq('… la liste de D n’est pas adoptée par C, les réglages de C le sont par D', [c.favUsers.map(u => u.id), d.lang], [[1], 'en']);
+  // C rallume la liste : il rejoint ce que la synchro a, sans rien perdre.
+  await onPc(pcC, async () => { await saveSettings({ syncLists: true }); await syncNow(); });
+  await onPc(pcD, syncNow);
+  const c2 = await onPc(pcC, getSettings);
+  eq('liste rallumée : C reçoit celle de D', c2.favUsers.map(u => u.id).includes(2), true);
+  // Notifications coupées sur C : il n'écrit rien et ignore les autres.
+  const offN = { syncDevices: true, syncNotifs: false };
+  await onPc(pcD, () => sync.shareNotifs(['ronote:inbound:42'], { syncDevices: true }));
+  const seen = await onPc(pcC, () => sync.notifiedElsewhere(offN));
+  await onPc(pcC, () => sync.shareNotifs(['ronote:inbound:43'], offN));
+  eq('notifications coupées : rien lu, rien écrit', [seen.size, Object.values(cloud.mem).some(m => m && typeof m === 'object' && 'ronote:inbound:43' in m)], [0, false]);
+}
+
 Date.now = realNow;
 console.log(`\n${ok} réussis, ${ko} échoués.`);
 if (ko) process.exit(1);

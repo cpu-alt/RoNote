@@ -3,6 +3,9 @@ export const DEFAULTS = {
   lang: 'auto',               // auto (langue du navigateur) | fr | en
   sidePanel: false,           // l'icone ouvre une barre laterale au lieu du popup
   uiTheme: 'neuronal',        // style du popup et des reglages : neuronal | classic
+  syncSettings: true,         // synchro : les réglages (propre à chaque appareil, common/sync.js)
+  syncLists: true,            // synchro : joueurs favoris, ignorés, plus tard, et la watchlist
+  syncNotifs: true,           // synchro : une alerte montrée ou fermée sur un PC ne ressonne pas ailleurs
   syncDevices: false,         // (a activer sur chaque appareil) reglages et notifications partages entre mes appareils (stockage synchronise du navigateur, common/sync.js)
   neuronalLookup: false,      // fiches joueur / objet : ce que Neuronal en sait (permission optionnelle)
   neuronalShare: false,       // contribuer au reseau : presence du compte + trades termines (meme permission)

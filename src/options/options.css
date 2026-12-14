@@ -855,6 +855,8 @@ html { scrollbar-width: thin; scrollbar-color: #ffffff1c transparent; }
 .ev-snd select { min-width: 0; width: 150px; }
 .ev-snd.off { opacity: .42; }
 .row.off .ev-snd.off { opacity: 1; }          /* la ligne est déjà grisée en entier */
+.row.switch.sub { padding-left: 34px; }
+.row.switch.sub b { font-size: 13px; }
 .row.ev-sub { margin-top: -6px; padding: 0 10px 14px 56px; border-top: 0; }
 .row.ev-sub:hover { background: none; }
 .row.ev-sub > .fields { flex: 1; }

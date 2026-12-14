@@ -22,6 +22,7 @@
     </label>
     <nav class="nav" id="nav">
       <a href="#s-general"><i data-ic="settings"></i>Général</a>
+      <a href="#s-sync"><i data-ic="refresh"></i>Synchronisation</a>
       <span class="nav-group">Notifications</span>
       <a href="#s-notif"><i data-ic="bell"></i>Alertes</a>
       <a href="#s-filters"><i data-ic="filter"></i>Filtres</a>
@@ -53,11 +54,22 @@
     <!-- ============================== Général ============================== -->
     <section class="card" id="s-general">
       <h2><i data-ic="settings"></i>Général</h2>
-      <p class="lead">L'essentiel : surveillance, langue, cadence et synchronisation entre tes appareils.</p>
+      <p class="lead">L'essentiel : surveillance, cadence, langue et fenêtre.</p>
       <label class="row switch"><input type="checkbox" id="enabled">
-        <span><b>Surveillance active</b><small>Décoché, RoNote ne vérifie plus rien et n'envoie aucune alerte.</small></span></label>
+        <span><b>Surveillance active</b><small>Coupée, RoNote ne vérifie rien et n'envoie aucune alerte.</small></span></label>
+      <label class="row" data-needs="enabled">
+        <span><b>Vérifier toutes les</b><small>Le navigateur garantit 30 s ; en dessous, c'est au mieux.</small></span>
+        <select id="pollSeconds">
+          <option value="10">10 secondes (au mieux)</option>
+          <option value="15">15 secondes (au mieux)</option>
+          <option value="30">30 secondes (recommandé)</option>
+          <option value="60">1 minute</option>
+          <option value="120">2 minutes</option>
+          <option value="300">5 minutes</option>
+        </select>
+      </label>
       <label class="row">
-        <span><b>Langue</b><small>Popup, réglages, notifications et textes ajoutés sur Roblox.</small></span>
+        <span><b>Langue</b><small>Popup, réglages, notifications et textes sur Roblox.</small></span>
         <select id="lang">
           <option value="auto">Automatique (langue du navigateur)</option>
           <option value="fr">Français</option>
@@ -66,22 +78,9 @@
         </select>
       </label>
       <label class="row switch" data-keys="sidebar side panel barre latérale popup fenêtre"><input type="checkbox" id="sidePanel">
-        <span><b>Barre latérale</b><small>L'icône de RoNote ouvre une barre sur le côté du navigateur, qui reste ouverte pendant que tu navigues, au lieu du popup.</small></span></label>
-      <label class="row switch" data-keys="sync synchro synchroniser appareils devices pc ordinateurs"><input type="checkbox" id="syncDevices">
-        <span><b>Synchroniser mes appareils</b><small>Réglages, joueurs suivis et notifications partagés entre tes PC connectés au même compte du navigateur (Google, Microsoft ou Firefox). Un trade notifié sur un PC ne sonne pas sur l'autre, et une alerte fermée disparaît partout. Le choix Neuronal reste propre à chaque appareil.</small></span></label>
-      <label class="row" data-needs="enabled">
-        <span><b>Intervalle de vérification</b><small>30 s est le minimum garanti par le navigateur. En dessous, la cadence est « au mieux ».</small></span>
-        <select id="pollSeconds">
-          <option value="10">10 secondes (best effort)</option>
-          <option value="15">15 secondes (best effort)</option>
-          <option value="30">30 secondes (recommandé)</option>
-          <option value="60">1 minute</option>
-          <option value="120">2 minutes</option>
-          <option value="300">5 minutes</option>
-        </select>
-      </label>
+        <span><b>Barre latérale</b><small>L'icône ouvre une barre qui reste sur le côté pendant que tu navigues, à la place du popup.</small></span></label>
       <label class="row">
-        <span><b>Taille du journal</b><small>Nombre d'événements gardés pour le popup et l'export CSV. Les plus anciens sont effacés.</small></span>
+        <span><b>Taille du journal</b><small>Événements gardés pour le popup et l'export CSV.</small></span>
         <select id="historyLimit">
           <option value="100">100 événements</option>
           <option value="300">300 événements</option>
@@ -89,6 +88,29 @@
           <option value="1000">1 000 événements</option>
         </select>
       </label>
+    </section>
+
+    <!-- =========================== Synchronisation ===========================
+         14 déc. : tout ce qui voyage entre les PC, au même endroit (common/sync.js, common/totp.js). -->
+    <section class="card" id="s-sync">
+      <h2><i data-ic="refresh"></i>Synchronisation</h2>
+      <p class="lead">Entre tes PC connectés au même compte du navigateur (Google, Microsoft ou Firefox). Aucun serveur de RoNote ni de Neuronal.</p>
+      <label class="row switch" data-keys="sync synchro synchroniser appareils devices pc ordinateurs"><input type="checkbox" id="syncDevices">
+        <span><b>Synchroniser mes appareils</b><small>À activer sur chaque PC. Un PC resté sur une ancienne version de RoNote continue de se synchroniser.</small></span></label>
+      <label class="row switch sub" data-needs="syncDevices" data-keys="sync réglages settings"><input type="checkbox" id="syncSettings">
+        <span><b>Réglages</b><small>Alertes, filtres, apparence…</small></span></label>
+      <label class="row switch sub" data-needs="syncDevices" data-keys="sync joueurs favoris ignorés watchlist lists"><input type="checkbox" id="syncLists">
+        <span><b>Joueurs et watchlist</b><small>Favoris, ignorés, « plus tard » et les items de ta watchlist. Un ajout sur un PC et un autre ailleurs restent tous les deux.</small></span></label>
+      <label class="row switch sub" data-needs="syncDevices" data-keys="sync notifications alertes"><input type="checkbox" id="syncNotifs">
+        <span><b>Notifications</b><small>Un trade notifié sur un PC ne sonne pas sur l'autre, et une alerte fermée disparaît partout.</small></span></label>
+      <label class="row" data-keys="sync 2fa authentificateur authenticator coffre vault">
+        <span><b>Authentificateur (code 2FA)</b><small id="sync-vaults">Chiffré par ton mot de passe RoNote avant de voyager.</small></span>
+        <select id="syncVaults">
+          <option value="all">Sur tous mes PC</option>
+          <option value="here">Sur ce PC seulement</option>
+        </select>
+      </label>
+      <p class="hint">Restent propres à chaque PC : le choix Neuronal et ces interrupteurs.</p>
     </section>
 
     <!-- ============================== Alertes ==============================
