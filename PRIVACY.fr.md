@@ -77,15 +77,19 @@ avec. Couper l'option rend la permission.
 
 **Option Contribuer au réseau Neuronal (coupée par défaut).** Si tu l'actives
 (Réglages › Valeurs), avec la même permission sur `neuronal.live`, RoNote envoie
-à `neuronal.live/ext/v1/` deux choses, et seulement elles : **la présence de ton
+à `neuronal.live/ext/v1/` trois choses, et seulement elles : **la présence de ton
 compte** (identifiant Roblox, pseudo, nom affiché, version de l'extension et
 valeur de ton inventaire si le suivi du portefeuille est actif), au plus toutes
 les 6 heures, pour que le réseau te montre sur sa carte comme utilisateur
 RoNote ; et **tes trades terminés**, chacun une seule fois, tels que Roblox les
 a rendus : les objets de chaque côté (identifiants, exemplaires, numéros de
 série), les **Robux** de chaque côté, et l'identifiant et le pseudo Roblox de
-ton partenaire. Seuls les trades dont RoNote a déjà lu le détail partent :
-l'option n'ajoute aucune requête vers Roblox. Ni cookie, ni jeton, rien de ta
+ton partenaire ; et **les meilleurs prix en vente que RoNote a déjà lus** (ta
+watchlist, la fiche d'un objet) : seulement l'identifiant de l'item, son prix
+et l'heure de lecture, regroupés au plus toutes les 10 minutes, sans rien de
+ton compte ni des vendeurs. Les trades dont RoNote a déjà lu le détail partent
+tels quels ; s'il en manque un, RoNote le relit une fois (2 par vérification
+au plus), puis plus jamais. Les prix n'ajoutent aucune requête vers Roblox. Ni cookie, ni jeton, rien de ta
 navigation. Couper l'option arrête tout de suite les envois.
 
 **La page neuronal.live voit RoNote.** Sur `neuronal.live` (et nulle part

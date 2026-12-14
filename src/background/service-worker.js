@@ -22,7 +22,7 @@ import { passesFilters } from '../common/filters.js';
 import { historyFor, thinSeries, playerFaces, partnerTimeline, partnerStats } from '../common/player.js';
 import { eachLimit, inQuietHours, newestEntries, serialQueue } from '../common/utils.js';
 import { pollStream, markSeen, directionOf } from './streams.js';
-import { neuronalPlayerTrades, neuronalLookup, neuronalProfiles, neuronalDeals, neuronalBots, neuronalBestPrices, neuronalProjected, neuronalDemand, shareWithNeuronal, neuronalExternal, syncHelloScript, neuronalForget, neuronalWatch, neuronalRoop } from './neuronal.js';
+import { neuronalPlayerTrades, neuronalLookup, neuronalProfiles, neuronalDeals, neuronalBots, neuronalBestPrices, neuronalProjected, neuronalDemand, shareWithNeuronal, sharePrices, notePrices, neuronalExternal, syncHelloScript, neuronalForget, neuronalWatch, neuronalRoop } from './neuronal.js';
 import { premiumStatus, premiumConnect, premiumKey, premiumLink, premiumVerify, premiumRobloxOAuth, premiumCancel, premiumLogout, premiumShowcase, premiumGet, premiumHeaders, premiumHas, premiumTrial, premiumElite } from './premium.js';
 import { proofPrepare, proofShare, proofSave } from './proof.js';
 import { recordSent, sentHistory, clearSent, markHeld } from './sent.js';
@@ -955,8 +955,10 @@ async function tick(reason = 'manual') {
       await safe(() => shareWithNeuronal({
         // Inventaire prive : son total (calcule ici depuis l'inventaire Roblox) ne sort pas du navigateur.
         settings, me, portfolio: state.portfolioPrivate ? null : state.portfolioLast, detailOf: cachedDetail,
+        fetchDetail: (id) => api.getTrade(id),   // 2 par passage au plus, une fois par trade
         completed: (state.snapshot?.completed || []).map(t => t.tradeId)
       }));
+      await safe(() => sharePrices({ settings }));   // best prices déjà lus : toutes les 10 min au plus
     }
     await flushThumbs({ force: true });
     await refreshLuckyCat(settings);
@@ -1952,6 +1954,7 @@ async function handleMessage(msg, sender = null) {
         : { e: null }) : Promise.resolve(null);
       const [sale, est] = await Promise.all([api.getResellers(kind, id).catch(e => ({ error: e?.status === 429 ? 'busy' : 'network' })), estimate]);
       const out = { ...sale };
+      if (sale.best > 0) notePrices({ [(kind === 'bundle' ? 'b' : 'a') + id]: sale.best }).catch(() => {});
       if (est?.locked) out.locked = true;
       else if (est) out.estimate = capToBest(est.e, sale.best);
       return out;

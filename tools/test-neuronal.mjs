@@ -28,10 +28,11 @@ let posts = [];
 let status = 200;
 globalThis.fetch = async (url, init = {}) => {
   posts.push({ url: String(url), body: JSON.parse(init.body || 'null'), headers: init.headers, credentials: init.credentials });
-  return new Response('{}', { status });
+  return new Response('{}', { status: responder ? responder(posts.at(-1)) : status });
 };
+let responder = null;
 
-const { tradeReport, shareWithNeuronal, neuronalLookup, neuronalExternal } = await import('../src/background/neuronal.js');
+const { tradeReport, shareWithNeuronal, neuronalLookup, neuronalExternal, holdFor, notePrices, sharePrices } = await import('../src/background/neuronal.js');
 
 let passed = 0, failed = 0;
 const check = (label, ok) => { if (ok) { passed++; console.log('  ✓ ' + label); } else { failed++; console.error('  ✗ ' + label); } };
@@ -165,6 +166,62 @@ console.log('\nRoute absente, option ou permission coupée');
   ratePause({ headers: { get: () => '600' } }, t0);
   check('après un 429 : rien avant la fin du Retry-After', !rateBudget(false, t0 + 599e3) && rateBudget(false, t0 + 600e3));
   rateReset();
+}
+
+console.log('\nLot refusé, trades sans détail, pannes');
+{
+  store.clear(); session.clear(); posts = []; status = 200;
+  // Le trade 705 est mal formé : le site refuse tout lot qui le contient.
+  responder = (p) => p.url.endsWith('/trades') && p.body.trades.some(t => t.id === 705) ? 422 : 200;
+  const ids = [701, 702, 703, 704, 705, 706, 707, 708];
+  const r = await shareWithNeuronal({ settings, me, completed: ids, detailOf: (id) => detail(id) });
+  const sentIds = store.get('neuronalShare').sent['1'];
+  check('lot refusé : les 7 bons trades partent quand même', r.n === 7 && r.dropped === 1);
+  check('le trade refusé seul est abandonné (pas renvoyé)', sentIds.includes(705) && sentIds.length === 8);
+  check('découpe bornée (10 requêtes trades au plus)', posts.filter(p => p.url.endsWith('/trades')).length <= 10);
+  responder = null;
+
+  store.clear(); posts = [];
+  let reads = 0;
+  const fetchDetail = async (id) => { reads++; return detail(id); };
+  await shareWithNeuronal({ settings, me, completed: [801, 802, 803, 804], detailOf: () => null, fetchDetail });
+  check('sans détail en cache : 2 relus par passage', reads === 2 && store.get('neuronalShare').sent['1'].length === 2);
+  await shareWithNeuronal({ settings, me, completed: [801, 802, 803, 804], detailOf: () => null, fetchDetail });
+  check('passage suivant : les 2 autres, aucun relu deux fois', reads === 4 && store.get('neuronalShare').sent['1'].length === 4);
+
+  store.clear(); posts = [];
+  const many = Array.from({ length: 60 }, (_, i) => 900 + i);
+  await shareWithNeuronal({ settings, me, completed: many, detailOf: (id) => detail(id) });
+  check('retard : 2 lots de 25 dans le même passage', store.get('neuronalShare').sent['1'].length === 50 && posts.filter(p => p.url.endsWith('/trades')).length === 2);
+
+  check('panne : 1 min, puis 2, 5, 10', [1, 2, 3, 4, 9].map(f => holdFor({ hold: 600e3 }, f) / 60e3).join() === '1,2,5,10,10');
+  check('429 : toujours 10 min', holdFor({ hold: 600e3, why: 'limited' }, 1) === 600e3);
+  check('route absente : 6 h', holdFor({ hold: 6 * 3600e3 }, 1) === 6 * 3600e3);
+}
+
+console.log('\nBest prices déjà lus');
+{
+  store.clear(); session.clear(); posts = []; status = 200;
+  const now = Date.UTC(2026, 11, 14);
+  await notePrices({ a1365767: 4500, b5: 900, x9: 1, a2: 0 }, now);
+  await sharePrices({ settings: { neuronalShare: false }, now });
+  check('option coupée : rien', posts.length === 0);
+  const r = await sharePrices({ settings, now });
+  const body = posts[0]?.body?.prices || [];
+  check('un seul envoi, regroupé, sans compte ni vendeur', r.n === 2 && posts.length === 1 && posts[0].url.endsWith('/prices')
+    && JSON.stringify(body[0]) === JSON.stringify({ assetId: 1365767, bundleId: 0, best: 4500, at: now / 1000 }) && !('reporter' in posts[0].body));
+  await notePrices({ a7: 100 }, now + 60e3);
+  posts = [];
+  await sharePrices({ settings, now: now + 60e3 });
+  check('pas plus d\'un envoi toutes les 10 min', posts.length === 0);
+  await sharePrices({ settings, now: now + 11 * 60e3 });
+  check('10 min plus tard : seulement le nouveau', posts.length === 1 && posts[0].body.prices.length === 1);
+  status = 404; posts = [];
+  await notePrices({ a8: 50 }, now + 22 * 60e3);
+  await sharePrices({ settings, now: now + 22 * 60e3 });
+  await sharePrices({ settings, now: now + 40 * 60e3 });
+  check('route absente : une requête puis 6 h de pause, prix gardés', posts.length === 1 && Object.keys(session.get('neuronalPrices')).length === 1);
+  status = 200;
 }
 
 console.log(`\n${passed} réussis, ${failed} échoués`);

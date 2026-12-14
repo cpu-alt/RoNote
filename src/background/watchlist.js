@@ -16,6 +16,7 @@ import { B, safe } from '../common/shim.js';
 import { getCatalogDetails } from '../common/api.js';
 import { notifyWatch } from './notifier.js';
 import { premiumHas } from './premium.js';
+import { notePrices } from './neuronal.js';
 import { t } from '../common/i18n.js';
 import { inQuietHours } from '../common/utils.js';
 
@@ -69,6 +70,7 @@ export function checkWatchlist(settings, { force = false, full } = {}) {
       if (!force && Date.now() - stored.checkedAt < EVERY) return stored;
       const prices = pricesOf(await getCatalogDetails(list.map(w => ({ itemType: w.kind === 'bundle' ? 'Bundle' : 'Asset', id: Number(w.id) }))));
       const now = Date.now();
+      notePrices(prices, now).catch(() => {});   // contribution Neuronal : envoyés plus tard, regroupés
       const hits = hitsOf(list, prices, stored.items, now);
       const items = {};
       for (const w of list) {

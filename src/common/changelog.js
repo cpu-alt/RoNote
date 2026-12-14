@@ -21,9 +21,11 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
-    version: null,
+    version: '2.19.13',
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Contribution Neuronal : un trade refusé ne fait plus perdre son lot, les trades sans détail partent aussi, l'envoi reprend vite après une coupure, et les meilleurs prix déjà lus sont partagés (item et prix seulement).",
+        "Neuronal contribution: a rejected trade no longer loses its whole batch, trades without a detail are sent too, sending resumes quickly after an outage, and the lowest prices already read are shared (item and price only)."),
       item("Outils Premium : en défilant, les fiches ne passent plus au-dessus ni à travers l'en-tête de la liste.",
         "Premium tools: while scrolling, cards no longer show above or through the list header."),
       item("Filtres de Profils et de Deals refaits : une feuille flottante qui s'ouvre en douceur, des interrupteurs, et une puce par filtre actif (un clic le retire).",

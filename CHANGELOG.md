@@ -3,8 +3,9 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
-## En préparation
+## v2.19.13 : le compteur des trades envoyés, et le Studio Flex
 
+- **Contribution Neuronal plus fiable et plus complète.** Un trade refusé par le site ne fait plus perdre tout son lot : le lot est coupé en deux et renvoyé, seul le trade fautif est écarté. Un trade terminé dont le détail manquait part aussi (relu une fois, 2 par vérification au plus). Après une coupure, l'envoi reprend au bout d'1 min, puis 2, 5, 10 au lieu de 10 d'office, et un retard se rattrape par 2 lots à la fois. Nouveau : les meilleurs prix en vente déjà lus par RoNote (watchlist, fiche d'un objet) partent aussi, regroupés toutes les 10 min, sans rien du compte.
 - **Outils Premium : l'en-tête des listes est net quand on défile.** Les fiches ne se voient plus dans la marge au-dessus de l'en-tête, ni en transparence à travers lui (Profils, Deals, Mes items, Value changes, Watchlist, Rolimon's).
 - **Filtres de Profils et de Deals refaits.** Le bouton « Filtres » ouvre une feuille qui flotte sous la barre : la liste ne saute plus, elle s'estompe derrière. La feuille se déplie en douceur, ses puces changent d'état sur place, et elle dit combien de résultats il reste. Les comptes de stockage et le remplissage auto sont des interrupteurs. Sous la barre, chaque filtre actif a sa puce : un clic le retire, « Effacer » retire tout.
 - **Popup : plus de menu « Plus », chaque action a sa place.** La pause est un bouton de l'en-tête, à côté de « Vérifier maintenant » (il se teinte et devient « Reprendre » quand c'est en pause). La barre latérale a le sien aussi, au bout de l'en-tête. Le mode anonyme et « Mes trades » sont dans la feuille de ton compte, avec ton profil Roblox. Sur le rail, il ne reste en bas que Journal et Réglages.

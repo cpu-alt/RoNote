@@ -76,14 +76,18 @@ gives the permission back.
 
 **Contribute to the Neuronal network option (off by default).** If you turn it
 on (Settings › Values), with the same `neuronal.live` permission, RoNote sends
-`neuronal.live/ext/v1/` two things, and only these: **your account's presence**
+`neuronal.live/ext/v1/` three things, and only these: **your account's presence**
 (Roblox user ID, username, display name, extension version and the value of
 your inventory if portfolio tracking is on), at most every 6 hours, so the
 network can show you on its map as a RoNote user; and **your completed trades**,
 each sent once, exactly as Roblox returned them: the items on each side (item
 IDs, copy IDs, serial numbers), the **Robux** on each side, and your trade
-partner's Roblox user ID and username. Only trades whose detail RoNote has
-already read are sent: this option never adds a request to Roblox. No cookie,
+partner's Roblox user ID and username; and **the lowest prices on sale RoNote
+has already read** (your watchlist, an item's sheet): only the item ID, its
+price and when it was read, grouped at most every 10 minutes, with nothing
+about your account or the sellers. Trades whose detail RoNote has already read
+are sent as they are; when one is missing, RoNote reads it once (at most 2 per
+check) and never again. Prices add no request to Roblox. No cookie,
 no token, nothing from your browsing. Turning the option off stops it at once.
 
 **The neuronal.live page can see RoNote.** On `neuronal.live` (and nowhere

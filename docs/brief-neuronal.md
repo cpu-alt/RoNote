@@ -84,13 +84,28 @@ par lots de 25 max, tels que l'API Roblox les a rendus.
 | Code | Ce que fait l'extension |
 |---|---|
 | `2xx` | OK, trades marqués comme envoyés |
-| `400` / `422` / autre `4xx` | Lot refusé, **pas renvoyé** (marqué envoyé) |
+| `400` / `422` / autre `4xx` | Lot refusé : coupé en deux et renvoyé ; seul un trade refusé **tout seul** est abandonné |
 | `404` / `503` | Route absente ou coupée : pause de 6 h |
 | `429` | Pause de 10 min |
-| `5xx` / réseau | Pause de 10 min, réessai |
+| `5xx` / réseau | Pause de 1, 2, 5 puis 10 min, réessai |
 
 Le corps de la réponse n'est pas lu (renvoie `{ "ok": true, "accepted": n }`
 si tu veux, pour le debug).
+
+### `POST /ext/v1/prices` (2.19.13, à créer côté Neuronal)
+
+Les meilleurs prix en vente que l'extension a **déjà lus** (watchlist, fiche d'un
+objet) : aucune requête de plus vers Roblox. Au plus un envoi toutes les 10 min,
+200 items, **sans compte** (ni `reporter`, ni vendeurs) :
+
+```json
+{ "prices": [ { "assetId": 1365767, "bundleId": 0, "best": 4500, "at": 1765670400 } ] }
+```
+
+- `assetId` OU `bundleId` (l'autre à 0), `best` en Robux, `at` = lecture (secondes Unix).
+- Mêmes codes que `trades` ; tant que la route rend 404, l'extension garde ses prix et réessaie dans 6 h.
+- Anti-abus : un prix isolé est une déclaration. Le garder s'il concorde avec d'autres
+  lectures (ou avec le scan du serveur), et le plus récent gagne.
 
 ---
 

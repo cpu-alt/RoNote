@@ -374,8 +374,9 @@ export async function neuronalDemand(settings) {
  *     (userAssetId, série) et Robux de chaque côté. Le réseau les déduit sinon
  *     des inventaires, sans jamais voir les Robux, et se trompe parfois.
  *
- *  AUCUNE REQUÊTE DE PLUS VERS ROBLOX : seuls les trades dont le détail est
- *  déjà en cache (lu pour la notification ou le popup) sont envoyés. Au repos,
+ *  PRESQUE AUCUNE REQUÊTE DE PLUS VERS ROBLOX : les trades dont le détail est
+ *  déjà en cache (lu pour la notification ou le popup) partent tels quels ; il
+ *  en manque un, il est relu, 2 par passage au plus, puis plus jamais. Au repos,
  *  rien ne part : la présence toutes les 6 h, les trades une fois chacun.
  * ==========================================================================
  */
@@ -444,11 +445,23 @@ export async function shareStatus() {
   return got?.[SHARE_KEY] || {};
 }
 
+const MAX_FETCH = 2;                  // trades terminés relus chez Roblox par passage, faute de détail en cache
+const MAX_BATCHES = 2;                // lots de 25 par passage quand du retard s'est accumulé
+const MAX_POSTS = 10;                 // requêtes vers Neuronal par passage, découpe des lots refusés comprise
+const BACKOFF = [60e3, 2 * 60e3, 5 * 60e3, HOLD_FAIL];   // panne : 1, 2, 5 puis 10 min
+
+/** La pause après un échec : progressive pour une panne, longue pour une route absente. Exposé pour les tests. */
+export function holdFor(r, fails) {
+  if (r.hold === HOLD_FAIL && r.why !== 'limited') return BACKOFF[Math.min(Math.max(0, fails - 1), BACKOFF.length - 1)];
+  return r.hold;
+}
+
 /**
  * Appelé à la fin de chaque vérification. `completed` : les trades terminés
- * de la liste (ids), `detailOf(id)` : leur détail s'il est déjà en cache.
+ * de la liste (ids), `detailOf(id)` : leur détail s'il est déjà en cache,
+ * `fetchDetail(id)` (facultatif) : le relire chez Roblox, MAX_FETCH par passage au plus.
  */
-export async function shareWithNeuronal({ settings, me, completed = [], detailOf, portfolio = null, now = Date.now() }) {
+export async function shareWithNeuronal({ settings, me, completed = [], detailOf, fetchDetail = null, portfolio = null, now = Date.now() }) {
   if (!settings?.neuronalShare || !(Number(me?.id) > 0)) return { off: true };
   const granted = await B.permissions?.contains({ origins: NEURONAL.origins }).catch(() => false);
   if (!granted) return { off: true, permission: false };
@@ -462,7 +475,11 @@ export async function shareWithNeuronal({ settings, me, completed = [], detailOf
     meta.sent = { [uid]: [...sent].slice(-SENT_CAP) };   // l'ancien compte n'a plus rien à envoyer
     await B.storage.local.set({ [SHARE_KEY]: meta }).catch(() => {});
   };
-  const fail = (r) => { if (r.hold) meta.holdUntil = now + r.hold; return save({ ok: false, why: r.why }); };
+  const fail = (r) => {
+    meta.fails = (meta.fails || 0) + 1;
+    if (r.hold) meta.holdUntil = now + holdFor(r, meta.fails);
+    return save({ ok: false, why: r.why, total: sent.size });
+  };
 
   if (!(meta.presence?.[uid] > now - PRESENCE_EVERY)) {
     const r = await post('presence', {
@@ -474,27 +491,108 @@ export async function shareWithNeuronal({ settings, me, completed = [], detailOf
     meta.presence = { [uid]: now };
   }
 
+  // Les trades à envoyer : d'abord ceux déjà en cache (aucune requête), puis
+  // quelques-uns relus chez Roblox. Un trade sans rapport possible (partenaire
+  // inconnu) est noté une fois pour toutes : il ne sera plus jamais relu.
   const reports = [];
-  for (const id of completed) {
-    if (sent.has(Number(id)) || reports.length >= SHARE_BATCH) continue;
-    const rep = tradeReport(detailOf(id), me.id, now);
-    if (rep) reports.push(rep);
+  const cap = SHARE_BATCH * MAX_BATCHES;
+  let fetched = 0, skipped = 0;
+  for (const raw of completed) {
+    const id = Number(raw);
+    if (!(id > 0) || sent.has(id) || reports.length >= cap) continue;
+    let d = detailOf(id);
+    if (!d && fetchDetail && fetched < MAX_FETCH) { fetched++; d = await fetchDetail(id).catch(() => null); if (!d) continue; }
+    if (!d) continue;
+    const rep = tradeReport(d, me.id, now);
+    if (rep) reports.push(rep); else { sent.add(id); skipped++; }
   }
   if (!reports.length) {
     // Rien de neuf : pas de réécriture (jusqu'à 500 ids, diffusés à chaque onglet) à chaque passage, au plus toutes les 10 min.
-    const same = meta.last?.ok && meta.last.total === sent.size && meta.presence?.[uid] !== now && now - (meta.last.at || 0) < 10 * 60e3;
-    if (!same) await save({ ok: true, n: 0, total: sent.size });
+    const same = !skipped && meta.last?.ok && meta.last.total === sent.size && meta.presence?.[uid] !== now && now - (meta.last.at || 0) < 10 * 60e3;
+    if (!same) { meta.fails = 0; await save({ ok: true, n: 0, total: sent.size }); }
     return { ok: true, n: 0 };
   }
 
-  const r = await post('trades', { reporter: Number(me.id), trades: reports });
-  if (!r.ok && !r.rejected) { await fail(r); return r; }
-  for (const rep of reports) sent.add(rep.id);
+  // Lots de 25. Un lot refusé (400/422) est coupé en deux et renvoyé : un seul
+  // trade mal formé ne fait plus perdre les 24 autres. Seul un trade refusé
+  // tout seul est abandonné ; ce qui n'a pas pu partir reste pour le passage suivant.
+  let posts = 0, accepted = 0, dropped = 0, failure = null;
+  const accept = (list) => { for (const rep of list) sent.add(rep.id); };
+  async function send(list) {
+    if (failure || posts >= MAX_POSTS) return;
+    posts++;
+    const r = await post('trades', { reporter: Number(me.id), trades: list });
+    if (r.ok) { accept(list); accepted += list.length; return; }
+    if (!r.rejected) { failure = r; return; }
+    if (list.length === 1) { accept(list); dropped++; return; }
+    const half = Math.ceil(list.length / 2);
+    await send(list.slice(0, half));
+    await send(list.slice(half));
+  }
+  for (let i = 0; i < reports.length && !failure && posts < MAX_POSTS; i += SHARE_BATCH) await send(reports.slice(i, i + SHARE_BATCH));
+
   // Le site vide sa fiche des deux joueurs à l'arrivée d'un trade : la copie
   // gardée ici (10 min) suit, sinon la fiche ouverte juste après restait l'ancienne.
-  if (r.ok) await forget(['player:' + me.id, ...reports.map(rep => 'player:' + rep.partner.id)]);
-  await save({ ok: !r.rejected, n: reports.length, total: sent.size, why: r.why });
-  return { ok: !r.rejected, n: reports.length };
+  const done = reports.filter(rep => sent.has(rep.id));
+  if (accepted) await forget(['player:' + me.id, ...done.map(rep => 'player:' + rep.partner.id)]);
+  if (failure && !accepted && !dropped) { await fail(failure); return failure; }
+  if (failure) { meta.fails = (meta.fails || 0) + 1; if (failure.hold) meta.holdUntil = now + holdFor(failure, meta.fails); }
+  else meta.fails = 0;
+  await save({ ok: !dropped && !failure, n: accepted, dropped, total: sent.size, why: failure?.why || (dropped ? 'rejected' : undefined) });
+  return { ok: !failure && !dropped, n: accepted, dropped };
+}
+
+/* ==========================================================================
+ *  LES MEILLEURS PRIX DÉJÀ LUS (best prices)
+ * --------------------------------------------------------------------------
+ *  RoNote lit déjà le prix le plus bas en vente de certains items : la
+ *  watchlist (une requête catalogue toutes les 2 min) et la fiche d'un objet
+ *  (vendeurs). Avec la contribution activée, ces prix partent aussi vers
+ *  Neuronal, regroupés : un envoi toutes les 10 min au plus, 200 items, sans
+ *  AUCUNE requête de plus vers Roblox. Rien d'autre que l'item, son prix et
+ *  l'heure de la lecture : ni le compte, ni les vendeurs.
+ * ==========================================================================
+ */
+const PRICES_KEY = 'neuronalPrices';           // storage.session : le tampon
+const PRICES_META = 'neuronalPricesMeta';      // storage.local : pause, dernier envoi
+const PRICES_EVERY = 10 * 60e3;
+const PRICES_MAX = 200;
+
+/** Note des prix lus : `{ a123: 4500, b77: 900 }` (a = asset, b = bundle). */
+export async function notePrices(map, now = Date.now()) {
+  const fresh = Object.entries(map || {}).filter(([k, p]) => /^[ab][1-9]\d*$/.test(k) && Number(p) > 0);
+  if (!fresh.length) return;
+  const got = await B.storage.session?.get(PRICES_KEY).catch(() => null);
+  const buf = got?.[PRICES_KEY] || {};
+  for (const [k, p] of fresh) { delete buf[k]; buf[k] = { p: Math.floor(Number(p)), at: Math.floor(now / 1000) }; }
+  const keys = Object.keys(buf);
+  for (const k of keys.slice(0, Math.max(0, keys.length - PRICES_MAX))) delete buf[k];   // les plus anciens partent
+  await B.storage.session?.set({ [PRICES_KEY]: buf }).catch(() => {});
+}
+
+export async function sharePrices({ settings, now = Date.now() }) {
+  if (!settings?.neuronalShare) return { off: true };
+  const granted = await B.permissions?.contains({ origins: NEURONAL.origins }).catch(() => false);
+  if (!granted) return { off: true, permission: false };
+  const meta = (await B.storage.local.get(PRICES_META).catch(() => null))?.[PRICES_META] || {};
+  if (meta.holdUntil > now || now - (meta.at || 0) < PRICES_EVERY) return { held: true };
+  const buf = (await B.storage.session?.get(PRICES_KEY).catch(() => null))?.[PRICES_KEY] || {};
+  const keys = Object.keys(buf);
+  if (!keys.length) return { ok: true, n: 0 };
+  const prices = keys.map(k => ({
+    assetId: k[0] === 'a' ? Number(k.slice(1)) : 0, bundleId: k[0] === 'b' ? Number(k.slice(1)) : 0,
+    best: buf[k].p, at: buf[k].at
+  }));
+  const r = await post('prices', { prices });
+  if (r.ok || r.rejected) {
+    const left = (await B.storage.session?.get(PRICES_KEY).catch(() => null))?.[PRICES_KEY] || {};
+    for (const k of keys) if (left[k]?.at === buf[k].at) delete left[k];   // un prix relu entre-temps reste
+    await B.storage.session?.set({ [PRICES_KEY]: left }).catch(() => {});
+    await B.storage.local.set({ [PRICES_META]: { at: now } }).catch(() => {});
+    return { ok: !!r.ok, n: prices.length };
+  }
+  await B.storage.local.set({ [PRICES_META]: { at: meta.at || 0, holdUntil: now + r.hold } }).catch(() => {});
+  return r;
 }
 
 /* ==========================================================================
