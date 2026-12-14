@@ -16,7 +16,7 @@ globalThis.chrome = {
       async set(obj) { for (const [k, v] of Object.entries(obj)) store.set(k, clone(v)); }
     },
     session: {
-      async get(k) { return session.has(k) ? { [k]: clone(session.get(k)) } : {}; },
+      async get(k) { return Object.fromEntries([k].flat().filter(x => session.has(x)).map(x => [x, clone(session.get(x))])); },
       async set(obj) { for (const [k, v] of Object.entries(obj)) session.set(k, clone(v)); }
     }
   },
@@ -221,6 +221,15 @@ console.log('\nBest prices déjà lus');
   await sharePrices({ settings, now: now + 22 * 60e3 });
   await sharePrices({ settings, now: now + 40 * 60e3 });
   check('route absente : une requête puis 6 h de pause, prix gardés', posts.length === 1 && Object.keys(session.get('neuronalPrices')).length === 1);
+  // 14 déc. : le même prix relu (watchlist, toutes les 2 min) n'est pas renvoyé avant 30 min ; un prix changé, si
+  session.delete('neuronalPrices');
+  await notePrices({ a7: 100 }, now + 12 * 60e3);
+  check('prix inchangé envoyé il y a moins de 30 min : pas noté', !session.get('neuronalPrices')?.a7);
+  await notePrices({ a7: 120 }, now + 12 * 60e3);
+  check('prix changé : noté', session.get('neuronalPrices')?.a7?.p === 120);
+  session.delete('neuronalPrices');
+  await notePrices({ a9: 10 }, now, false);
+  check('contribution coupée : rien n\'est noté', !session.get('neuronalPrices'));
   status = 200;
 }
 

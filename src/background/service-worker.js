@@ -1954,7 +1954,7 @@ async function handleMessage(msg, sender = null) {
         : { e: null }) : Promise.resolve(null);
       const [sale, est] = await Promise.all([api.getResellers(kind, id).catch(e => ({ error: e?.status === 429 ? 'busy' : 'network' })), estimate]);
       const out = { ...sale };
-      if (sale.best > 0) notePrices({ [(kind === 'bundle' ? 'b' : 'a') + id]: sale.best }).catch(() => {});
+      if (sale.best > 0) getSettings().then(s => notePrices({ [(kind === 'bundle' ? 'b' : 'a') + id]: sale.best }, Date.now(), !!s.neuronalShare)).catch(() => {});
       if (est?.locked) out.locked = true;
       else if (est) out.estimate = capToBest(est.e, sale.best);
       return out;

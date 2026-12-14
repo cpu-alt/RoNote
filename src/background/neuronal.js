@@ -555,16 +555,30 @@ export async function shareWithNeuronal({ settings, me, completed = [], detailOf
  */
 const PRICES_KEY = 'neuronalPrices';           // storage.session : le tampon
 const PRICES_META = 'neuronalPricesMeta';      // storage.local : pause, dernier envoi
+const PRICES_SENT = 'neuronalPricesSent';     // storage.session : le dernier prix envoyé de chaque item
 const PRICES_EVERY = 10 * 60e3;
 const PRICES_MAX = 200;
+const PRICES_SAME_S = 30 * 60;                 // le même prix déjà envoyé : pas renvoyé avant 30 min (le site le garde 2 h)
 
-/** Note des prix lus : `{ a123: 4500, b77: 900 }` (a = asset, b = bundle). */
-export async function notePrices(map, now = Date.now()) {
+/**
+ * Note des prix lus : `{ a123: 4500, b77: 900 }` (a = asset, b = bundle). Rien sans la
+ * contribution (`share` faux). Un prix identique au dernier envoyé il y a moins de
+ * 30 min n'est pas noté : la watchlist relit les mêmes prix toutes les 2 min.
+ */
+export async function notePrices(map, now = Date.now(), share = true) {
+  if (!share) return;
   const fresh = Object.entries(map || {}).filter(([k, p]) => /^[ab][1-9]\d*$/.test(k) && Number(p) > 0);
   if (!fresh.length) return;
-  const got = await B.storage.session?.get(PRICES_KEY).catch(() => null);
-  const buf = got?.[PRICES_KEY] || {};
-  for (const [k, p] of fresh) { delete buf[k]; buf[k] = { p: Math.floor(Number(p)), at: Math.floor(now / 1000) }; }
+  const got = await B.storage.session?.get([PRICES_KEY, PRICES_SENT]).catch(() => null);
+  const buf = got?.[PRICES_KEY] || {}, last = got?.[PRICES_SENT] || {};
+  const at = Math.floor(now / 1000);
+  let changed = false;
+  for (const [k, raw] of fresh) {
+    const p = Math.floor(Number(raw));
+    if (!buf[k] && last[k]?.p === p && at - last[k].at < PRICES_SAME_S) continue;
+    delete buf[k]; buf[k] = { p, at }; changed = true;
+  }
+  if (!changed) return;
   const keys = Object.keys(buf);
   for (const k of keys.slice(0, Math.max(0, keys.length - PRICES_MAX))) delete buf[k];   // les plus anciens partent
   await B.storage.session?.set({ [PRICES_KEY]: buf }).catch(() => {});
@@ -587,7 +601,10 @@ export async function sharePrices({ settings, now = Date.now() }) {
   if (r.ok || r.rejected) {
     const left = (await B.storage.session?.get(PRICES_KEY).catch(() => null))?.[PRICES_KEY] || {};
     for (const k of keys) if (left[k]?.at === buf[k].at) delete left[k];   // un prix relu entre-temps reste
-    await B.storage.session?.set({ [PRICES_KEY]: left }).catch(() => {});
+    const sentNow = (await B.storage.session?.get(PRICES_SENT).catch(() => null))?.[PRICES_SENT] || {};
+    for (const k of keys) sentNow[k] = buf[k];
+    for (const k of Object.keys(sentNow)) if (Math.floor(now / 1000) - sentNow[k].at >= PRICES_SAME_S) delete sentNow[k];
+    await B.storage.session?.set({ [PRICES_KEY]: left, [PRICES_SENT]: sentNow }).catch(() => {});
     await B.storage.local.set({ [PRICES_META]: { at: now } }).catch(() => {});
     return { ok: !!r.ok, n: prices.length };
   }

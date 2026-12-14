@@ -70,7 +70,7 @@ export function checkWatchlist(settings, { force = false, full } = {}) {
       if (!force && Date.now() - stored.checkedAt < EVERY) return stored;
       const prices = pricesOf(await getCatalogDetails(list.map(w => ({ itemType: w.kind === 'bundle' ? 'Bundle' : 'Asset', id: Number(w.id) }))));
       const now = Date.now();
-      notePrices(prices, now).catch(() => {});   // contribution Neuronal : envoyés plus tard, regroupés
+      notePrices(prices, now, !!settings.neuronalShare).catch(() => {});   // contribution Neuronal : envoyés plus tard, regroupés
       const hits = hitsOf(list, prices, stored.items, now);
       const items = {};
       for (const w of list) {
