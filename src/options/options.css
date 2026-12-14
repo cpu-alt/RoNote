@@ -650,6 +650,8 @@ html { scrollbar-width: thin; scrollbar-color: #ffffff1c transparent; }
 }
 .join:hover { background: rgba(88, 101, 242, .26); color: #e4e7ff; text-decoration: none; }
 .join:active { transform: scale(.95); transition-duration: 70ms; }
+/* Le logo dans son <i> : centré sur la hauteur du bouton, pas posé sur la ligne de base du texte. */
+.join > i { display: inline-flex; }
 /* En haut à droite de l'en-tête, comme dans celui du site. */
 .hero-join { position: absolute; top: 18px; right: 20px; z-index: 1; height: 34px; padding: 0 12px 0 10px; font-size: 13px; }
 .hero-join .ic { width: 18px; height: 18px; }
