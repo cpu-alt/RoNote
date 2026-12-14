@@ -2,7 +2,13 @@
  * ==========================================================================
  *  WATCHLIST : LES ITEMS QUE JE VEUX (26 novembre)
  * --------------------------------------------------------------------------
- *  Des items que je ne possède pas, avec un prix cible. Aucun serveur : le
+ *  Des items que je suis. 14 déc. (MYd : « fais juste comme Discord ») : plus de
+ *  prix cible. Une alerte part quand le best price BOUGE nettement, à la hausse
+ *  comme à la baisse, comme les salons de suivi de Neuronal : l'écart, rapporté
+ *  au RAP, doit atteindre 0,25 (MOVE_MIN, `ratio_min_delta` côté Discord). Il est
+ *  mesuré depuis le prix de la dernière alerte (`ref`), pas depuis la lecture
+ *  d'avant : une lente dérive finit par sonner, un yoyo de quelques Robux jamais.
+ *  Aucun serveur : le
  *  meilleur prix vient du catalogue Roblox (`catalog/items/details`, UNE
  *  requête pour toute la liste, 120 items au plus), lu au plus toutes les
  *  2 minutes, et seulement quand la liste n'est pas vide. Value et RAP
@@ -19,11 +25,13 @@ import { premiumHas } from './premium.js';
 import { notePrices } from './neuronal.js';
 import { t } from '../common/i18n.js';
 import { inQuietHours } from '../common/utils.js';
+import { getCatalog } from '../common/roli.js';
+import { resolveItem } from '../common/analysis.js';
 
 export const WATCH_MAX = 60;
 export const WATCH_FREE = 3;                 // 26 nov. : au-delà, Insider ou Elite (premiumHas('watchlist'))
 const EVERY = 2 * 60 * 1000;
-const RENOTIFY = 6 * 60 * 60 * 1000;   // même prix toujours sous la cible : une alerte toutes les 6 h au plus
+const MOVE_MIN = 0.25;                  // écart minimal, en RAP (comme `ratio_min_delta` sur Discord)
 const KEY = 'watchPrices';
 
 export const watchKey = (w) => `${w.kind === 'bundle' ? 'b' : 'a'}${w.id}`;
@@ -40,17 +48,21 @@ export function pricesOf(data) {
   return out;
 }
 
-/** Les items passés sous leur cible et qui méritent une alerte. Exposé pour les tests. */
-export function hitsOf(list, prices, prev, now = Date.now()) {
-  const hits = [];
+/**
+ * Les items dont le best price a bougé d'au moins MOVE_MIN × RAP depuis la dernière
+ * alerte (`ref`). Sans RAP connu, l'écart est rapporté à `ref` lui-même. Personne
+ * en vente (0) ne sonne pas et garde la référence. Exposé pour les tests.
+ */
+export function movesOf(list, prices, prev, raps = {}) {
+  const moves = [];
   for (const w of list) {
-    const k = watchKey(w), bp = prices[k], p = prev[k] || {};
-    if (!(w.target > 0) || !(bp > 0) || bp > w.target) continue;
-    if (p.hitAt && p.hitBp === bp && now - p.hitAt < RENOTIFY) continue;
-    if (p.hitAt && p.hitBp && bp >= p.hitBp && now - p.hitAt < RENOTIFY) continue;   // pas moins cher qu'à la dernière alerte
-    hits.push({ ...w, bp });
+    const k = watchKey(w), bp = prices[k], ref = prev[k]?.ref || 0;
+    if (!(bp > 0) || !(ref > 0) || bp === ref) continue;
+    const base = raps[k] > 0 ? raps[k] : ref;
+    if (Math.abs(bp - ref) / base < MOVE_MIN) continue;
+    moves.push({ ...w, bp, ref, pct: Math.round((bp / ref - 1) * 100) });
   }
-  return hits;
+  return moves;
 }
 
 export async function readWatchPrices() {
@@ -59,7 +71,7 @@ export async function readWatchPrices() {
 }
 
 let running = null;
-/** Relit les prix si c'est l'heure (ou `force`), et alerte sous la cible. */
+/** Relit les prix si c'est l'heure (ou `force`), et alerte quand un best price a nettement bougé. */
 export function checkWatchlist(settings, { force = false, full } = {}) {
   if (!(settings?.watchList || []).length) return readWatchPrices();
   running = running || (async () => {
@@ -71,22 +83,25 @@ export function checkWatchlist(settings, { force = false, full } = {}) {
       const prices = pricesOf(await getCatalogDetails(list.map(w => ({ itemType: w.kind === 'bundle' ? 'Bundle' : 'Asset', id: Number(w.id) }))));
       const now = Date.now();
       notePrices(prices, now, !!settings.neuronalShare).catch(() => {});   // contribution Neuronal : envoyés plus tard, regroupés
-      const hits = hitsOf(list, prices, stored.items, now);
+      const cat = await safe(() => getCatalog(settings), null);   // déjà en cache : aucune requête de plus
+      const raps = {};
+      if (cat) for (const w of list) raps[watchKey(w)] = resolveItem(w.kind === 'bundle' ? { bundleId: w.id } : { assetId: w.id }, cat)?.rap || 0;
+      const moves = movesOf(list, prices, stored.items, raps);
       const items = {};
       for (const w of list) {
-        const k = watchKey(w), p = stored.items[k] || {};
-        const hit = hits.find(h => watchKey(h) === k);
-        items[k] = { bp: prices[k] ?? p.bp ?? 0, at: now,
-          ...(hit ? { hitAt: now, hitBp: hit.bp } : p.hitAt && prices[k] <= w.target ? { hitAt: p.hitAt, hitBp: p.hitBp } : {}) };
+        const k = watchKey(w), p = stored.items[k] || {}, bp = prices[k] ?? p.bp ?? 0;
+        const moved = moves.some(m => watchKey(m) === k);
+        items[k] = { bp, at: now, ref: moved || !(p.ref > 0) ? (bp || p.ref || 0) : p.ref };
       }
       const next = { checkedAt: now, items };
       await B.storage.local.set({ [KEY]: next });
       // Heures silencieuses : comme les trades et les messages (« notifier quand même » les laisse passer).
       const quiet = inQuietHours(settings.quietHours) && !settings.quietHours?.stillNotify;
       if (settings.desktopNotifications !== false && !quiet) {
-        for (const h of hits) {
-          await safe(() => notifyWatch(t('{name} à {n} R$', { name: h.name, n: h.bp.toLocaleString('en-US') }),
-            t('Sous ta cible de {n} R$ : clique pour l\'acheter avant les autres.', { n: Number(h.target).toLocaleString('en-US') }), watchUrl(h)));
+        for (const m of moves) {
+          await safe(() => notifyWatch(t('{name} : {a} → {n} R$', { name: m.name, a: m.ref.toLocaleString('en-US'), n: m.bp.toLocaleString('en-US') }),
+            m.bp < m.ref ? t('Best price en baisse de {p} % : clique pour l\'ouvrir sur Roblox.', { p: -m.pct })
+              : t('Best price en hausse de {p} % : clique pour l\'ouvrir sur Roblox.', { p: m.pct }), watchUrl(m)));
         }
       }
       return next;

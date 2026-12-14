@@ -436,7 +436,7 @@ export async function notifyMessage(m, settings) {
   await rememberNotif(id, { url: 'https://www.roblox.com/home' });
 }
 
-/** Un item de la watchlist sous sa cible : un clic ouvre sa page Roblox. */
+/** Un best price de la watchlist qui a nettement bougé : un clic ouvre la page Roblox. */
 export async function notifyWatch(title, message, url) {
   const id = `ronote:watch:${Date.now()}`;
   await create(id, { title, message, iconUrl: FALLBACK_ICON, priority: 2, requireInteraction: false });

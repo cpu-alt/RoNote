@@ -337,9 +337,13 @@ try {
   const wl = await import('../src/background/watchlist.js');
   const wp = wl.pricesOf([{ id: 5, itemType: 'Asset', lowestResalePrice: 900 }, { id: 6, itemType: 'Bundle', lowestPrice: 50 }]);
   check('watchlist : prix par clé', wp, { a5: 900, b6: 50 });
-  const wlist = [{ id: 5, kind: 'asset', name: 'x', target: 1000 }, { id: 6, kind: 'bundle', name: 'y', target: 10 }];
-  check('watchlist : alerte sous la cible seulement', wl.hitsOf(wlist, wp, {}).map(h => h.id), [5]);
-  check('watchlist : même prix, pas de 2e alerte', wl.hitsOf(wlist, wp, { a5: { hitAt: Date.now(), hitBp: 900 } }).length, 0);
+  const wlist = [{ id: 5, kind: 'asset', name: 'x' }, { id: 6, kind: 'bundle', name: 'y' }];
+  check('watchlist : première lecture, pas d’alerte', wl.movesOf(wlist, wp, {}).length, 0);
+  check('watchlist : petit écart (moins d’un quart du RAP), silencieux', wl.movesOf(wlist, { a5: 850 }, { a5: { ref: 900 } }, { a5: 1000 }).length, 0);
+  check('watchlist : baisse nette, alerte avec le %', wl.movesOf(wlist, { a5: 600 }, { a5: { ref: 900 } }, { a5: 1000 }).map(m => [m.id, m.ref, m.pct]), [[5, 900, -33]]);
+  check('watchlist : hausse nette aussi', wl.movesOf(wlist, { a5: 1200 }, { a5: { ref: 900 } }, { a5: 1000 }).length, 1);
+  check('watchlist : personne en vente, silencieux', wl.movesOf(wlist, { a5: 0 }, { a5: { ref: 900 } }, { a5: 1000 }).length, 0);
+  check('watchlist : sans RAP, jugé sur le prix d’avant', wl.movesOf(wlist, { b6: 30 }, { b6: { ref: 50 } }).length, 1);
   const msg = await import('../src/background/messages.js');
   const conv = (id, mid, from, unread) => ({ id, type: 'one_to_one', unread_message_count: unread,
     user_data: { [from]: { combined_name: 'Bob (@bob)' } }, preview_message: { id: mid, sender_user_id: from, content: 'yo' } });
@@ -352,8 +356,7 @@ try {
   check('messages : écrit avant que RoNote surveille, pas d’alerte', msg.unreadMessages([old], {}, 1, Date.now() - 864e5).length, 0);
   check('messages : reçu PC éteint, alerte au rallumage', msg.unreadMessages([old], {}, 1, Date.now() - 100 * 864e5).length, 1);
   const wlPopup = await import('../src/popup/watchlist.js');
-  check('watchlist : états sous / proche / loin', [{ bp: 90, target: 100 }, { bp: 105, target: 100 }, { bp: 200, target: 100 }].map(wlPopup.stateOf), ['hit', 'near', '']);
-  check('watchlist : moins cher encore, nouvelle alerte', wl.hitsOf(wlist, { a5: 800 }, { a5: { hitAt: Date.now(), hitBp: 900 } }).length, 1);
+  check('watchlist : le popup se charge', typeof wlPopup.renderWatchlist, 'function');
 
   group("Deals Rolimon's");
   const rd = await import('../src/background/roli-deals.js');
