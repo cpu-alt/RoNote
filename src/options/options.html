@@ -135,21 +135,22 @@
         <span><b>Je reçois un trade</b><small>Une offre ou une contre-offre. <a href="#s-filters">Choisir lesquels</a></small></span>
         <span class="btnrow ev-snd" data-needs="sound watchInbound"><select id="snd-inbound" aria-label="Son"></select><button class="btn" data-play="inbound" type="button" title="Écouter"><i data-ic="play"></i></button></span></label>
       <div class="row ev-sub" data-needs="sound" data-keys="son sound qualité quality bon mauvais good bad note">
-        <label class="check-line"><input type="checkbox" id="soundByQuality"><span>Le son dit si le trade est bon<small>Trade reçu ou complété : une note de très mauvais à très bon remplace le son choisi. Un trade sans cote garde le sien.</small></span></label>
-        <span class="btnrow grade-gauge" data-needs="sound soundByQuality">
-          <select id="gradeSound" aria-label="Sons des notes">
-            <option value="transpose">Plus grave / plus aigu</option>
-            <option value="mood">Retombe / brille</option>
-            <option value="grow">Moins / plus de notes</option>
-          </select>
-          <span class="gauge"><span class="bar">
-            <button class="grade g1" data-grade="1" type="button" title="Très mauvais" aria-label="Très mauvais"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21l-6-6h12z"/><path d="M12 13l-6-6h12z"/></svg></button>
-            <button class="grade g2" data-grade="2" type="button" title="Mauvais" aria-label="Mauvais"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 17l-7-8h14z"/></svg></button>
-            <button class="grade g3" data-grade="3" type="button" title="Équilibré" aria-label="Équilibré"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.5" width="14" height="3" rx="1.5"/></svg></button>
-            <button class="grade g4" data-grade="4" type="button" title="Bon" aria-label="Bon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 7l-7 8h14z"/></svg></button>
-            <button class="grade g5" data-grade="5" type="button" title="Très bon" aria-label="Très bon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l-6 6h12z"/><path d="M12 11l-6 6h12z"/></svg></button>
-          </span><span class="ends"><span>Très mauvais</span><span>Équilibré</span><span>Très bon</span></span></span>
-        </span></div>
+        <label class="check-line"><input type="checkbox" id="soundByQuality"><span>Le son dit si le trade est bon<small>Trade reçu ou complété : une variante du son choisi, plus sombre si le trade est mauvais, plus claire s'il est bon. Un trade sans cote garde le son tel quel.</small></span></label>
+        <div class="grade-pick" data-needs="sound soundByQuality">
+          <div class="grade-gauge">
+          <button class="grade g1" data-grade="1" type="button" title="Écouter"><span class="k"><svg viewBox="0 0 24 24"><path d="m7 6 5 5 5-5M7 13l5 5 5-5"/></svg></span>Très mauvais</button>
+          <button class="grade g2" data-grade="2" type="button" title="Écouter"><span class="k"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>Mauvais</button>
+          <button class="grade g3" data-grade="3" type="button" title="Écouter"><span class="k"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></span>Équilibré</button>
+          <button class="grade g4" data-grade="4" type="button" title="Écouter"><span class="k"><svg viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg></span>Bon</button>
+          <button class="grade g5" data-grade="5" type="button" title="Écouter"><span class="k"><svg viewBox="0 0 24 24"><path d="m17 11-5-5-5 5M17 18l-5-5-5 5"/></svg></span>Très bon</button>
+          </div>
+          <div class="grade-fam"><span>Variante</span>
+            <div class="seg" role="radiogroup" aria-label="Sons des notes">
+            <label><input type="radio" name="gradeSound" value="transpose"><span>Plus grave / plus aigu</span></label>
+            <label><input type="radio" name="gradeSound" value="mood"><span>Retombe / brille</span></label>
+            <label><input type="radio" name="gradeSound" value="grow"><span>Moins / plus de notes</span></label>
+            </div></div>
+        </div></div>
 
       <label class="row switch ev" data-keys="completed complété accepté accepted"><input type="checkbox" id="watchCompleted">
         <i class="ev-ic" data-ic="check-circle"></i>

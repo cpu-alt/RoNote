@@ -3044,6 +3044,8 @@ const EN = {
   "Retombe / brille": "Falls / sparkles",
   "Moins / plus de notes": "Fewer / more notes",
   "Sons des notes": "Rating sounds",
+  "Variante": "Variant",
+  "Trade reçu ou complété : une variante du son choisi, plus sombre si le trade est mauvais, plus claire s'il est bon. Un trade sans cote garde le son tel quel.": "Received or completed trade: a variant of the chosen sound, darker if the trade is bad, brighter if it's good. A trade without values keeps the sound as is.",
   "Ce qui te prévient, et avec quel son : chaque alerte a son interrupteur et son son, sur sa ligne.": "What alerts you, and with which sound: each alert has its own switch and sound, on its line.",
   "Leur apparence": "How they look",
   "Le volume de toutes les alertes. Coupé, plus aucun son ; « Aucun » sur une ligne la rend muette seule.": "The volume of every alert. Off, no sound at all; “None” on a line mutes just that one.",

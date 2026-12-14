@@ -570,6 +570,8 @@ export const DE = {
   "Retombe / brille": "Fällt / funkelt",
   "Moins / plus de notes": "Weniger / mehr Töne",
   "Sons des notes": "Töne der Bewertungen",
+  "Variante": "Variante",
+  "Trade reçu ou complété : une variante du son choisi, plus sombre si le trade est mauvais, plus claire s'il est bon. Un trade sans cote garde le son tel quel.": "Erhaltener oder abgeschlossener Trade: eine Variante des gewählten Tons, dunkler bei einem schlechten Trade, heller bei einem guten. Ein Trade ohne Values behält den Ton unverändert.",
   "Pièces": "Münzen",
   "Alerte": "Alarm",
   "Fanfare": "Fanfare",

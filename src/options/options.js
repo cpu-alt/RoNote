@@ -31,7 +31,7 @@ const BOOLS = ['enabled', 'watchInbound', 'watchCompleted', 'notifyMessages', 'w
   'showRare', 'showLuckyCat', 'pageDelta', 'pageItemValues', 'itemPageValue', 'profileCard', 'profileHeader', 'profilePanel', 'profileChart', 'profileTrades', 'sentHistory', 'bannerPct', 'listBadges', 'gamePlayButton', 'composeInPopup', 'listLabels', 'sidePanel', 'syncDevices', 'syncSettings', 'syncLists', 'syncNotifs',
   'anonShowValues', 'anonShowRobux'];
 const SELECTS = ['lang', 'uiTheme', 'valueBasis', 'bannerShow', 'bannerFormat', 'bannerStyle', 'bannerSize',
-  'listShow', 'listFormat', 'listStyle', 'listSize', 'projectedSize', 'projectedShape', 'projectedCorner', 'demandIcon', 'proofMask', 'proofScope', 'gradeSound'];
+  'listShow', 'listFormat', 'listStyle', 'listSize', 'projectedSize', 'projectedShape', 'projectedCorner', 'demandIcon', 'proofMask', 'proofScope'];
 const NUM_SELECTS = ['pollSeconds', 'historyLimit', 'pageBgDim', 'pageBgBlur', 'projectedKeep'];
 // [min, max, décimales] : une saisie hors bornes est ramenée dedans.
 const NUMS = {
@@ -459,6 +459,7 @@ function fill() {
   for (const k of BOOLS) { const el = $('#' + k); if (el) el.checked = !!settings[k]; }
   for (const k of SELECTS) { const el = $('#' + k); if (el) el.value = String(settings[k] ?? DEFAULTS[k]); }
   for (const r of document.querySelectorAll('input[name="valueSource"]')) r.checked = r.value === (settings.valueSource || DEFAULTS.valueSource);
+  for (const r of document.querySelectorAll('input[name="gradeSound"]')) r.checked = r.value === (settings.gradeSound || DEFAULTS.gradeSound);
   for (const k of NUM_SELECTS) { const el = $('#' + k); if (el) el.value = String(settings[k] ?? DEFAULTS[k]); }
   for (const k of Object.keys(NUMS)) { const el = $('#' + k); if (el) el.value = settings[k] ?? DEFAULTS[k]; }
   for (const k of OUTCOME_KEYS) { const el = $('#no-' + k); if (el) el.checked = !!settings.notifyOutbound?.[k]; }
@@ -737,6 +738,7 @@ function wire() {
   for (const k of BOOLS) $('#' + k)?.addEventListener('change', e => set({ [k]: e.target.checked }));
   for (const k of SELECTS) $('#' + k)?.addEventListener('change', e => set({ [k]: e.target.value }));
   for (const r of document.querySelectorAll('input[name="valueSource"]')) r.addEventListener('change', () => set({ valueSource: r.value }));
+  for (const r of document.querySelectorAll('input[name="gradeSound"]')) r.addEventListener('change', () => set({ gradeSound: r.value }));
   // Neuronal : la permission sur neuronal.live n'est demandée qu'ici, au moment
   // d'activer (le navigateur exige que la demande parte du geste, avant tout
   // await). Refusée, l'option reste décochée ; coupée, la permission est rendue.
@@ -956,7 +958,7 @@ function wire() {
   // Les cinq notes de la qualite d'un trade, a ecouter une a une.
   document.querySelectorAll('button[data-grade]').forEach(b => b.addEventListener('click', async () => {
     b.classList.add('busy');
-    await send({ type: 'ronote:play', sound: gradeTone(b.dataset.grade, $('#gradeSound').value, $('#snd-inbound').value) }).catch(() => null);
+    await send({ type: 'ronote:play', sound: gradeTone(b.dataset.grade, $('input[name="gradeSound"]:checked')?.value, $('#snd-inbound').value) }).catch(() => null);
     b.classList.remove('busy');
   }));
   $('#volume').addEventListener('input', e => showVolume(e.target.value));
