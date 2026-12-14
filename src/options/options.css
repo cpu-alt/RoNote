@@ -225,8 +225,6 @@ input[type=checkbox] { accent-color: var(--accent); cursor: pointer; }
 .row.ev-sub .check-line input { margin-top: 3px; }
 .row.ev-sub .check-line span { display: grid; gap: 2px; font-size: 13px; font-weight: 600; }
 .row.ev-sub .check-line small { font-weight: 400; color: var(--dim); font-size: 12px; }
-.row.ev-sub .grade-row { flex-wrap: nowrap; gap: 4px; }
-.row.ev-sub .grade-row .btn.grade { min-width: 0; padding: 0 9px; }
 .row.switch > input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Les événements à notifier : des pastilles qui s'allument. */
@@ -660,10 +658,17 @@ html { scrollbar-width: thin; scrollbar-color: #ffffff1c transparent; }
 /* Le logo de neuronal.live devant le titre de sa section. */
 .nw-mark { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; object-fit: contain; }
 
-/* Les cinq notes de la qualité d'un trade : une rangée qui passe à la ligne. */
-.grade-row { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.btn.grade { height: 30px; padding: 0 10px 0 8px; font-size: 12px; }
-.btn.grade .ic { width: 12px; height: 12px; }
+/* Les cinq notes de la qualité d'un trade : une jauge du rouge au vert, une flèche par note (clic = écouter). */
+.grade-gauge { flex-wrap: wrap; justify-content: flex-end; align-items: flex-start; gap: 10px; }
+.grade-gauge .gauge { display: grid; gap: 3px; width: 240px; max-width: 100%; }
+.grade-gauge .bar { display: flex; gap: 2px; height: 30px; border-radius: 8px; overflow: hidden; }
+.grade-gauge .grade { flex: 1; display: grid; place-items: center; padding: 0; border: 0; border-radius: 0;
+  background: var(--g); color: #0f1012; opacity: .82; cursor: pointer; transition: opacity var(--d-fast); }
+.grade-gauge .grade:hover, .grade-gauge .grade.busy { opacity: 1; }
+.grade-gauge .grade:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.grade-gauge .grade svg { width: 18px; height: 18px; }
+.grade.g1 { --g: var(--loss); } .grade.g2 { --g: #f08a56; } .grade.g3 { --g: var(--dim); } .grade.g4 { --g: #6fcf8f; } .grade.g5 { --g: var(--win); }
+.grade-gauge .ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); }
 
 /* Contribution Neuronal : l'état du dernier envoi et le lien vers la page RoNote du site. */
 .nw-share-state { display: block; margin-top: 4px; opacity: .8; }

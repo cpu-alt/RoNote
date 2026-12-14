@@ -1,5 +1,5 @@
 import { B, HAS_OFFSCREEN, IS_FIREFOX, safe } from '../common/shim.js';
-import { playToneInPage, playAudioInPage, CUSTOM_MAX_MS, GRADE_TONES } from '../common/tones.js';
+import { playToneInPage, playAudioInPage, CUSTOM_MAX_MS, gradeTone } from '../common/tones.js';
 import { SOUND_GROUPS, soundGroupOf } from '../common/defaults.js';
 import { fmtNum, fmtFull, fmtPct, fmtSigned, inQuietHours, sleep, serialQueue } from '../common/utils.js';
 import { tradeScore } from '../common/notif-score.js';
@@ -164,7 +164,7 @@ export function soundFor(group, events, settings) {
   if (chosen === 'none' || !settings.soundByQuality || !GRADED.has(group)) return chosen;
   // La note du trade jugé comme la notification (projected ramené à sa place, petit gain neutre).
   const best = Math.max(0, ...events.filter(e => soundGroupOf(e.kind) === group).map(e => tradeScore(e.analysis, settings)?.grade || 0));
-  return best ? GRADE_TONES[best - 1] : chosen;
+  return best ? gradeTone(best, settings.gradeSound) : chosen;
 }
 
 /**

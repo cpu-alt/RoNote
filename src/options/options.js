@@ -10,6 +10,7 @@ import { fluidHover } from '../common/fluid.js';
 import { mountPremium, repaintPremium } from './premium.js';
 import { mountAutoCode, renderAutoCode } from './autocode.js';
 import { listVaults, placeVaults } from '../common/totp.js';
+import { gradeTone } from '../common/tones.js';
 
 /** Le bandeau de diagnostic sert aussi a annoncer qu'on n'a pas pu repondre. */
 function showUnreachable() {
@@ -30,7 +31,7 @@ const BOOLS = ['enabled', 'watchInbound', 'watchCompleted', 'notifyMessages', 'w
   'showRare', 'showLuckyCat', 'pageDelta', 'pageItemValues', 'itemPageValue', 'profileCard', 'profileHeader', 'profilePanel', 'profileChart', 'profileTrades', 'sentHistory', 'bannerPct', 'listBadges', 'gamePlayButton', 'composeInPopup', 'listLabels', 'sidePanel', 'syncDevices', 'syncSettings', 'syncLists', 'syncNotifs',
   'anonShowValues', 'anonShowRobux'];
 const SELECTS = ['lang', 'uiTheme', 'valueBasis', 'bannerShow', 'bannerFormat', 'bannerStyle', 'bannerSize',
-  'listShow', 'listFormat', 'listStyle', 'listSize', 'projectedSize', 'projectedShape', 'projectedCorner', 'demandIcon', 'proofMask', 'proofScope'];
+  'listShow', 'listFormat', 'listStyle', 'listSize', 'projectedSize', 'projectedShape', 'projectedCorner', 'demandIcon', 'proofMask', 'proofScope', 'gradeSound'];
 const NUM_SELECTS = ['pollSeconds', 'historyLimit', 'pageBgDim', 'pageBgBlur', 'projectedKeep'];
 // [min, max, décimales] : une saisie hors bornes est ramenée dedans.
 const NUMS = {
@@ -955,7 +956,7 @@ function wire() {
   // Les cinq notes de la qualite d'un trade, a ecouter une a une.
   document.querySelectorAll('button[data-grade]').forEach(b => b.addEventListener('click', async () => {
     b.classList.add('busy');
-    await send({ type: 'ronote:play', sound: 'grade-' + b.dataset.grade }).catch(() => null);
+    await send({ type: 'ronote:play', sound: gradeTone(b.dataset.grade, $('#gradeSound').value) }).catch(() => null);
     b.classList.remove('busy');
   }));
   $('#volume').addEventListener('input', e => showVolume(e.target.value));

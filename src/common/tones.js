@@ -35,7 +35,9 @@ export const TONE_NAMES = ['chime', 'ping', 'coins', 'alert', 'success', 'down']
  * suivent ceux du verdict (analysis.js) : tres mauvais, mauvais, equilibre,
  * bon, tres bon.
  */
-export const GRADE_TONES = ['grade-1', 'grade-2', 'grade-3', 'grade-4', 'grade-5'];
+export const GRADE_STYLES = ['transpose', 'mood', 'grow'];
+/** Nom du son d'une note (1 a 5) dans une famille : Carillon transpose (defaut), mineur / majeur, qui grandit. */
+export const gradeTone = (n, style) => (style === 'mood' || style === 'grow') ? `grade-${style}-${n}` : `grade-${n}`;
 export const GRADE_LABELS = ['Très mauvais', 'Mauvais', 'Équilibré', 'Bon', 'Très bon'];
 
 /** 1 (tres mauvais) a 5 (tres bon), ou 0 quand le trade n'est pas chiffrable. */
@@ -72,8 +74,18 @@ export function playToneInPage(name, volume) {
       o.stop(ctx.currentTime + start + dur + 0.02);
     };
 
+    // Le Carillon (La, Re, Sol qui montent), decale de `semi` demi-tons ; `down` le joue a l'envers.
+    const CH = [[880, 0.42, 0.7], [1174.66, 0.42, 0.6], [1567.98, 0.55, 0.5]];
+    const chimeAt = (semi, { down = false, step = 0.10, extra = [] } = {}) => {
+      const k = 2 ** (semi / 12);
+      const notes = CH.map(n => n[0]);
+      if (down) notes.reverse();
+      notes.forEach((f, i) => beep(f * k, i * step, CH[i][1] + (down ? 0.1 : 0), 'triangle', CH[i][2]));
+      extra.forEach(([f, t, d, w, g]) => beep(f * k, t, d, w, g));
+    };
+
     const patterns = {
-      chime: () => { beep(880, 0, 0.42, 'triangle', 0.7); beep(1174.66, 0.10, 0.42, 'triangle', 0.6); beep(1567.98, 0.20, 0.55, 'triangle', 0.5); },
+      chime: () => chimeAt(0),
       ping:  () => { beep(1318.5, 0, 0.16, 'sine', 0.8); beep(1975.5, 0.09, 0.22, 'sine', 0.45); },
       coins: () => { [1046, 1318, 1568, 2093].forEach((f, i) => beep(f, i * 0.055, 0.13, 'square', 0.28)); },
       alert: () => { beep(740, 0, 0.16, 'square', 0.5); beep(740, 0.22, 0.16, 'square', 0.5); beep(988, 0.44, 0.26, 'square', 0.45); },
@@ -87,22 +99,28 @@ export function playToneInPage(name, volume) {
       },
       // Refus / erreur : deux notes qui descendent, sans etre agressives.
       down: () => { beep(659.25, 0, 0.22, 'triangle', 0.6); beep(440, 0.24, 0.45, 'triangle', 0.55); },
-      // Qualite d'un trade, de 1 (tres mauvais) a 5 (tres bon) : plus c'est
-      // bon, plus ca monte et plus c'est clair.
-      'grade-1': () => {
-        beep(392, 0, 0.2, 'sawtooth', 0.22); beep(311.13, 0.18, 0.22, 'sawtooth', 0.22);
-        beep(233.08, 0.38, 0.55, 'triangle', 0.65);
+      // Qualite d'un trade, de 1 (tres mauvais) a 5 (tres bon) : trois familles
+      // tirees du Carillon, la note 3 etant le Carillon tel quel (14 dec.).
+      'grade-1': () => chimeAt(-12, { down: true, step: 0.14 }),
+      'grade-2': () => chimeAt(-5, { down: true }),
+      'grade-3': () => chimeAt(0),
+      'grade-4': () => chimeAt(5),
+      'grade-5': () => chimeAt(12, { step: 0.08 }),
+      // Mineur / majeur : meme timbre, triste et descendant en bas, lumineux en haut.
+      'grade-mood-1': () => [659.25, 523.25, 440].forEach((f, i) => beep(f, i * 0.15, 0.55, 'triangle', 0.65)),
+      'grade-mood-2': () => [880, 698.46, 587.33].forEach((f, i) => beep(f, i * 0.11, 0.45, 'triangle', 0.6)),
+      'grade-mood-3': () => chimeAt(0),
+      'grade-mood-4': () => [880, 1108.73, 1318.51].forEach((f, i) => beep(f, i * 0.10, 0.45, 'triangle', 0.62)),
+      'grade-mood-5': () => {
+        [880, 1108.73, 1318.51, 1760].forEach((f, i) => beep(f, i * 0.085, 0.5, 'triangle', 0.6));
+        beep(2217.46, 0.34, 0.7, 'sine', 0.3); beep(2637, 0.42, 0.6, 'sine', 0.2);
       },
-      'grade-2': () => { beep(659.25, 0, 0.2, 'triangle', 0.55); beep(523.25, 0.2, 0.38, 'triangle', 0.55); },
-      'grade-3': () => { beep(880, 0, 0.16, 'sine', 0.6); beep(880, 0.2, 0.24, 'sine', 0.45); },
-      'grade-4': () => {
-        beep(783.99, 0, 0.16, 'triangle', 0.6); beep(987.77, 0.11, 0.16, 'triangle', 0.6);
-        beep(1174.66, 0.22, 0.4, 'triangle', 0.6);
-      },
-      'grade-5': () => {
-        [1046.5, 1318.5, 1568, 2093].forEach((f, i) => beep(f, i * 0.085, 0.2, 'triangle', 0.6));
-        beep(2093, 0.34, 0.7, 'sine', 0.35); beep(2637, 0.42, 0.6, 'sine', 0.22);
-      }
+      // Qui grandit : plus le trade est bon, plus il y a de notes et plus ca monte.
+      'grade-grow-1': () => beep(440, 0, 0.6, 'triangle', 0.7),
+      'grade-grow-2': () => { beep(659.25, 0, 0.4, 'triangle', 0.65); beep(587.33, 0.14, 0.5, 'triangle', 0.6); },
+      'grade-grow-3': () => chimeAt(0),
+      'grade-grow-4': () => chimeAt(0, { extra: [[2093, 0.30, 0.55, 'triangle', 0.45]] }),
+      'grade-grow-5': () => chimeAt(0, { step: 0.08, extra: [[2093, 0.24, 0.5, 'triangle', 0.45], [2637, 0.32, 0.6, 'sine', 0.3], [3135.96, 0.40, 0.7, 'sine', 0.2]] })
     };
     (patterns[name] || patterns.chime)();
     setTimeout(() => { try { ctx.close(); } catch (_) { /* ignore */ } }, 2000);

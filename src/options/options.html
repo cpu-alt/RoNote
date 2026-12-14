@@ -136,12 +136,19 @@
         <span class="btnrow ev-snd" data-needs="sound watchInbound"><select id="snd-inbound" aria-label="Son"></select><button class="btn" data-play="inbound" type="button" title="Écouter"><i data-ic="play"></i></button></span></label>
       <div class="row ev-sub" data-needs="sound" data-keys="son sound qualité quality bon mauvais good bad note">
         <label class="check-line"><input type="checkbox" id="soundByQuality"><span>Le son dit si le trade est bon<small>Trade reçu ou complété : une note de très mauvais à très bon remplace le son choisi. Un trade sans cote garde le sien.</small></span></label>
-        <span class="btnrow grade-row" data-needs="sound soundByQuality">
-          <button class="btn grade" data-grade="1" type="button" title="Très mauvais"><i data-ic="play"></i>1</button>
-          <button class="btn grade" data-grade="2" type="button" title="Mauvais"><i data-ic="play"></i>2</button>
-          <button class="btn grade" data-grade="3" type="button" title="Équilibré"><i data-ic="play"></i>3</button>
-          <button class="btn grade" data-grade="4" type="button" title="Bon"><i data-ic="play"></i>4</button>
-          <button class="btn grade" data-grade="5" type="button" title="Très bon"><i data-ic="play"></i>5</button>
+        <span class="btnrow grade-gauge" data-needs="sound soundByQuality">
+          <select id="gradeSound" aria-label="Sons des notes">
+            <option value="transpose">Carillon transposé</option>
+            <option value="mood">Carillon mineur / majeur</option>
+            <option value="grow">Carillon qui grandit</option>
+          </select>
+          <span class="gauge"><span class="bar">
+            <button class="grade g1" data-grade="1" type="button" title="Très mauvais" aria-label="Très mauvais"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21l-6-6h12z"/><path d="M12 13l-6-6h12z"/></svg></button>
+            <button class="grade g2" data-grade="2" type="button" title="Mauvais" aria-label="Mauvais"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 17l-7-8h14z"/></svg></button>
+            <button class="grade g3" data-grade="3" type="button" title="Équilibré" aria-label="Équilibré"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.5" width="14" height="3" rx="1.5"/></svg></button>
+            <button class="grade g4" data-grade="4" type="button" title="Bon" aria-label="Bon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 7l-7 8h14z"/></svg></button>
+            <button class="grade g5" data-grade="5" type="button" title="Très bon" aria-label="Très bon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l-6 6h12z"/><path d="M12 11l-6 6h12z"/></svg></button>
+          </span><span class="ends"><span>Très mauvais</span><span>Équilibré</span><span>Très bon</span></span></span>
         </span></div>
 
       <label class="row switch ev" data-keys="completed complété accepté accepted"><input type="checkbox" id="watchCompleted">

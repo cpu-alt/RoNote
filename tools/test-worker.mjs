@@ -241,6 +241,8 @@ console.log('\nLe son dit la qualité du trade');
   check('trade conclu : noté aussi', soundFor('accepted', [ev('completed', -10)], S) === 'grade-2');
   check('sans cote : le son choisi', soundFor('inbound', [ev('inbound', 0, { incomplete: true })], S) === 'chime');
   check('une erreur Roblox garde son son', soundFor('error', [ev('trade_error', 50)], S) === 'alert');
+  check('sons « mineur / majeur » : leur note', soundFor('inbound', [ev('inbound', 40)], { ...S, gradeSound: 'mood' }) === 'grade-mood-5');
+  check('sons « qui grandit » : leur note', soundFor('inbound', [ev('inbound', -60)], { ...S, gradeSound: 'grow' }) === 'grade-grow-1');
   check('option coupée : le son choisi', soundFor('inbound', [ev('inbound', 40)], { ...S, soundByQuality: false }) === 'chime');
   check('famille muette : reste muette', soundFor('inbound', [ev('inbound', 40)], { ...S, sounds: { inbound: 'none' } }) === 'none');
   // 12 déc. : +40 % sur un trade de 2 000, c'est +800 : un petit gain, la note du milieu.
