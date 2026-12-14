@@ -2861,6 +2861,8 @@ export const DE = {
   "Aucun code 2FA enregistré : ajoute-le dans Envoyer des trades › Code 2FA automatique.": "Kein 2FA-Code gespeichert: füge ihn unter Trades senden › Automatischer 2FA-Code hinzu.",
   "{a} compte(s) sur tous tes PC, {b} sur ce PC seulement. Chiffré par ton mot de passe RoNote.": "{a} Konto/Konten auf allen PCs, {b} nur auf diesem PC. Mit deinem RoNote-Passwort verschlüsselt.",
   "{n} compte(s). Chiffré par ton mot de passe RoNote avant de voyager.": "{n} Konto/Konten. Vor der Übertragung mit deinem RoNote-Passwort verschlüsselt.",
+  "Le navigateur garantit 30 s ; en dessous, c'est au mieux. À 5 s, seuls les trades reçus sont lus à chaque fois, le reste toutes les 15 s.": "Der Browser garantiert 30 s; darunter nach Möglichkeit. Bei 5 s werden nur empfangene Trades jedes Mal gelesen, der Rest alle 15 s.",
+  "5 secondes (rapide)": "5 Sekunden (schnell)",
   "Remise minimum (%)": "Mindestrabatt (%)",
   "Value minimum": "Mindest-Value",
   "Prix maximum (R$)": "Höchstpreis (R$)",

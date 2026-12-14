@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: '2.19.13',
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Vérification toutes les 5 secondes : les trades reçus sont lus à chaque fois, le reste toutes les 15 s, pour autant de requêtes qu'à 10 s.",
+        "Check every 5 seconds: received trades are read every time, the rest every 15 s, for as many requests as at 10 s."),
       item("Réglages : une section Synchronisation, où l'on choisit ce qui voyage entre tes PC (réglages, joueurs et watchlist, notifications, authentificateur). Une mise à jour garde tout comme avant.",
         "Settings: a Sync section, where you choose what travels between your PCs (settings, players and watchlist, notifications, authenticator). Updating keeps everything as before."),
       item("Réglages : l'état de RoNote en haut de la page est plus lisible, avec une ligne d'état, quatre chiffres et les détails techniques repliés.",

@@ -58,8 +58,9 @@
       <label class="row switch"><input type="checkbox" id="enabled">
         <span><b>Surveillance active</b><small>Coupée, RoNote ne vérifie rien et n'envoie aucune alerte.</small></span></label>
       <label class="row" data-needs="enabled">
-        <span><b>Vérifier toutes les</b><small>Le navigateur garantit 30 s ; en dessous, c'est au mieux.</small></span>
+        <span><b>Vérifier toutes les</b><small>Le navigateur garantit 30 s ; en dessous, c'est au mieux. À 5 s, seuls les trades reçus sont lus à chaque fois, le reste toutes les 15 s.</small></span>
         <select id="pollSeconds">
+          <option value="5">5 secondes (rapide)</option>
           <option value="10">10 secondes (au mieux)</option>
           <option value="15">15 secondes (au mieux)</option>
           <option value="30">30 secondes (recommandé)</option>

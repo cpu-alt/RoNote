@@ -72,11 +72,14 @@
   color: var(--fg); -webkit-text-fill-color: currentColor;
   font-size: 26px; font-weight: 650; letter-spacing: -.02em;
 }
-/* L'état : des chiffres posés sur une seule surface, séparés d'un filet. */
-[data-ui=neuronal] .diag { gap: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
-[data-ui=neuronal] .diag > div { border: 0; border-radius: 0; background: none; box-shadow: inset -1px -1px 0 var(--line); }
-[data-ui=neuronal] .diag .k { letter-spacing: 0; text-transform: none; font-weight: 500; font-size: 12px; color: var(--faint); }
-[data-ui=neuronal] .diag .v { font-weight: 650; }
+/* L'état (options.js, renderDiag) : la ligne d'état à plat, les chiffres en tuiles sobres, les détails dessous. */
+[data-ui=neuronal] .dg-tile, [data-ui=neuronal] .diag-more { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: none; }
+[data-ui=neuronal] .dg-tile { padding: 11px 13px; gap: 4px; }
+[data-ui=neuronal] .dg-tile .k { letter-spacing: 0; text-transform: none; font-weight: 500; font-size: 12px; color: var(--faint); }
+[data-ui=neuronal] .dg-tile .v { font-weight: 650; font-size: 20px; line-height: 1.15; }
+[data-ui=neuronal] .dg-state { padding: 0 2px; }
+[data-ui=neuronal] .diag-more summary { padding: 9px 13px; font-weight: 600; }
+[data-ui=neuronal] .dg-line { border-top-color: var(--line); }
 
 /* ------------------------------- sections -------------------------------- */
 

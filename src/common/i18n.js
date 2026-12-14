@@ -3038,6 +3038,8 @@ const EN = {
   "Aucun code 2FA enregistré : ajoute-le dans Envoyer des trades › Code 2FA automatique.": "No 2FA code saved: add it in Send trades › Automatic 2FA code.",
   "{a} compte(s) sur tous tes PC, {b} sur ce PC seulement. Chiffré par ton mot de passe RoNote.": "{a} account(s) on all your PCs, {b} on this PC only. Encrypted with your RoNote password.",
   "{n} compte(s). Chiffré par ton mot de passe RoNote avant de voyager.": "{n} account(s). Encrypted with your RoNote password before it travels.",
+  "Le navigateur garantit 30 s ; en dessous, c'est au mieux. À 5 s, seuls les trades reçus sont lus à chaque fois, le reste toutes les 15 s.": "The browser guarantees 30 s; below that, it's best effort. At 5 s, only received trades are read every time, the rest every 15 s.",
+  "5 secondes (rapide)": "5 seconds (fast)",
   "Remise minimum (%)": "Minimum discount (%)",
   "Value minimum": "Minimum value",
   "Prix maximum (R$)": "Maximum price (R$)",

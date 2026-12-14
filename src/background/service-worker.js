@@ -291,6 +291,10 @@ async function postTradeAds(force = false) {
   return runTradeAds({ inputs: tradeAdsInputs, force });   // lus seulement si un site est dû
 }
 
+const FAST_OTHERS_MS = 15e3;          // mode 5 s : sortants, terminés, inactifs et messages lus toutes les 15 s
+let lastMessagesAt = 0;
+const stepAt = {};                    // dernière lecture de chaque liste (en mémoire : pas une écriture d'état par passage)
+
 async function configureAlarm(settings) {
   await safe(() => B.alarms.clear(ALARM));
   if (!settings.enabled) { clearTimeout(softTimer); return; }
@@ -871,8 +875,13 @@ async function tick(reason = 'manual') {
       [settings.watchInbound, stepInbound, 'inbound'],
       [settings.watchCompleted, stepCompleted, 'completed']
     ];
+    // 14 déc. : à 5 s (« rapide »), seuls les trades REÇUS sont lus à chaque passage ; les autres listes
+    // toutes les 15 s, comme à 15 s. Autant de requêtes vers Roblox qu'à 10 s, et l'offre reçue arrive 2× plus vite.
+    const fast = (Number(settings.pollSeconds) || 30) < 10 && reason !== 'manual';
     for (const [enabled, step, kind] of steps) {
       if (!enabled) continue;
+      if (fast && kind !== 'inbound' && Date.now() - (stepAt[kind] || 0) < FAST_OTHERS_MS) continue;
+      stepAt[kind] = Date.now();
       // Si l'etape echoue APRES avoir lu sa page, les trades qu'elle venait de
       // decouvrir etaient deja marques « vus » : jamais notifies, sans un mot.
       // On remet le flux dans l'etat d'avant et on oublie ce que l'etape avait
@@ -963,7 +972,11 @@ async function tick(reason = 'manual') {
     await flushThumbs({ force: true });
     await refreshLuckyCat(settings);
     await safe(() => checkWatchlist(settings));     // watchlist : une requête catalogue toutes les 2 min au plus
-    await safe(() => checkMessages(settings, me.id)); // messages privés Roblox : une requête par passage
+    // Messages privés Roblox : une requête par passage, toutes les 15 s au plus en mode rapide.
+    if ((Number(settings.pollSeconds) || 30) >= 10 || Date.now() - lastMessagesAt >= FAST_OTHERS_MS) {
+      lastMessagesAt = Date.now();
+      await safe(() => checkMessages(settings, me.id));
+    }
     // Ventes : une requête par minute au plus. Un item parti n'est plus à proposer dans l'éditeur.
     if (await safe(() => checkSales(settings, me.id, ctx.cat), false)) dropCollectibles(me.id);
     // Deals Rolimon's sous mes critères (option) : en direct avec RoNote premium Deals.
