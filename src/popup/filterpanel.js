@@ -79,6 +79,8 @@ export function swap(root, html) {
 }
 
 // Un seul écouteur pour toutes les vues : le bouton ouvre et ferme, un clic ailleurs ferme.
+// Sans page (tests sous Node qui importent profiles.js ou deals.js), rien à écouter.
+if (typeof document !== 'undefined') {
 document.addEventListener('click', (e) => {
   const tog = e.target.closest?.('.fp-tog');
   if (tog) { setOpen(tog.closest('.pf-head'), tog.getAttribute('aria-expanded') !== 'true'); return; }
@@ -92,3 +94,4 @@ document.addEventListener('keydown', (e) => {
   setOpen(fp.closest('.pf-head'), false);
   fp.closest('.pf-head').querySelector('.fp-tog')?.focus();
 }, true);
+}
