@@ -540,40 +540,50 @@ function renderIgnored() {
   ).join('');
 }
 
+/**
+ * L'état de l'extension, en tête des réglages (refait le 14 déc.) : une ligne
+ * d'état (connecté, compte, dernière vérification), quatre chiffres qui servent,
+ * et le reste (IDs mémorisés, trades suivis un par un) replié dans « Détails ».
+ */
 function renderDiag() {
   const conn = state?.lastError
     ? { v: t('Erreur'), cls: 'err', sub: state.lastError.message }
     : state?.lastOkAt ? { v: t('Connecté'), cls: 'ok', sub: '@' + (state.userName || '?') }
     : { v: t('En attente'), cls: 'warn', sub: t('aucune vérification réussie') };
-
   const tracked = Object.keys(state?.tracked || {});
-  const cell = (k, v, cls = '', sub = '') =>
-    `<div><div class="k">${k}</div><div class="v ${cls}">${escapeHtml(v)}</div>${sub ? `<div class="k">${escapeHtml(sub)}</div>` : ''}</div>`;
+  const remembered = Object.values(counts).reduce((a, b) => a + b, 0);
+  const open = $('#diag .diag-more')?.open;
 
-  $('#diag').innerHTML = [
-    cell(t('État'), conn.v, conn.cls, conn.sub),
-    cell(t('Dernière vérif.'), state?.lastOkAt ? timeAgo(state.lastOkAt) : 'N/A'),
-    cell(t('Trades en attente'), String(state?.inboundCount ?? 0)),
-    cell(t('Trades suivis'), String(tracked.length), tracked.length ? 'warn' : '',
-      tracked.length ? '#' + tracked.slice(0, 4).join(', #') : t('aucun')),
-    cell(t('IDs mémorisés'), String(Object.values(counts).reduce((a, b) => a + b, 0)), '',
-      t('reçus {a} · envoyés {b} · finis {c} · inactifs {d}', {
-        a: counts.inbound || 0, b: counts.outbound || 0,
-        c: counts.completed || 0, d: counts.inactive || 0
-      })),
-    cell(t("Cotes Rolimon's"),
-      state?.valueCount ? String(state.valueCount) : t(settings.useRolimons ? 'aucune' : 'désactivé'),
+  const tile = (k, v, cls = '', sub = '') =>
+    `<div class="dg-tile"><span class="k">${escapeHtml(k)}</span><b class="v ${cls}">${escapeHtml(v)}</b>${sub ? `<span class="s">${escapeHtml(sub)}</span>` : ''}</div>`;
+  const ru = settings.valueSource === 'routility' || settings.valueSource === 'both';
+  const tiles = [
+    tile(t('Trades en attente'), String(state?.inboundCount ?? 0)),
+    tile(t('Trades suivis'), String(tracked.length), tracked.length ? 'warn' : ''),
+    tile(t('Dernier trade reçu'), newest.inbound ? timeAgo(newest.inbound) : '—'),
+    tile(t("Cotes Rolimon's"),
+      state?.valueCount ? state.valueCount.toLocaleString('en-US') : t(settings.useRolimons ? 'aucune' : 'désactivé'),
       settings.useRolimons && !state?.valueCount ? 'err' : (state?.valueStale ? 'warn' : ''),
-      state?.valueStale ? t('table non actualisée')
-        : state?.valueTs ? t('à jour {ago}', { ago: timeAgo(state.valueTs) }) : ''),
-    settings.valueSource === 'routility' || settings.valueSource === 'both'
-      ? cell(t('Cotes RoUtility'), state?.ruCount ? String(state.ruCount) : t('aucune'),
-        state?.ruCount ? (state?.ruError ? 'warn' : '') : 'err',
-        state?.ruError ? t('routility.io injoignable : {e}', { e: state.ruError }) : '') : '',
-    cell(t('Dernier trade reçu'), newest.inbound ? timeAgo(newest.inbound) : 'N/A',
-      belowMark.inbound ? 'warn' : '',
-      belowMark.inbound ? t('{n} trade(s) plus ancien(s) que le suivi, jamais notifié(s)', { n: belowMark.inbound }) : '')
+      state?.valueStale ? t('table non actualisée') : state?.valueTs ? t('à jour {ago}', { ago: timeAgo(state.valueTs) }) : ''),
+    ru ? tile(t('Cotes RoUtility'), state?.ruCount ? state.ruCount.toLocaleString('en-US') : t('aucune'),
+      state?.ruCount ? (state?.ruError ? 'warn' : '') : 'err',
+      state?.ruError ? t('routility.io injoignable : {e}', { e: state.ruError }) : '') : ''
   ].join('');
+
+  const more = [
+    `<div class="dg-line"><span>${escapeHtml(t('IDs mémorisés'))}</span><b>${remembered.toLocaleString('en-US')}</b>
+      <small>${escapeHtml(t('reçus {a} · envoyés {b} · finis {c} · inactifs {d}', {
+        a: counts.inbound || 0, b: counts.outbound || 0, c: counts.completed || 0, d: counts.inactive || 0 }))}</small></div>`,
+    tracked.length ? `<div class="dg-line"><span>${escapeHtml(t('Trades suivis'))}</span><b>${tracked.length}</b>
+      <small class="dg-ids">${tracked.slice(0, 12).map(id => `<code>#${escapeHtml(id)}</code>`).join('')}${tracked.length > 12 ? `<i>+${tracked.length - 12}</i>` : ''}</small></div>` : '',
+    belowMark.inbound ? `<div class="dg-line"><span>${escapeHtml(t('Trades reçus avant le suivi'))}</span><b>${belowMark.inbound}</b>
+      <small>${escapeHtml(t('Plus anciens que le début du suivi : jamais notifiés.'))}</small></div>` : ''
+  ].join('');
+
+  $('#diag').innerHTML = `<div class="dg-state ${conn.cls}"><i class="dg-dot"></i><b>${escapeHtml(conn.v)}</b>
+      <span>${escapeHtml(conn.sub)}</span>${state?.lastOkAt ? `<span class="dg-ago">${escapeHtml(t('vérifié {ago}', { ago: timeAgo(state.lastOkAt) }))}</span>` : ''}</div>
+    <div class="dg-tiles">${tiles}</div>
+    <details class="diag-more"${open ? ' open' : ''}><summary>${escapeHtml(t('Détails'))}<i class="rel-chev">${ic('chevron')}</i></summary>${more}</details>`;
 }
 
 /* ------------------------------ recherche ----------------------------- */

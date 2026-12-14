@@ -109,24 +109,34 @@ body {
 }
 .hero p { margin: 2px 0 0; color: var(--dim); font-size: 13px; }
 
-/* L'état de l'extension, en tuiles. */
-.diag { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 16px; }
-.diag > div {
-  min-width: 0; padding: 10px 12px; border-radius: 13px;
-  background: #0a0e1a99; border: 1px solid #ffffff10;
-}
-.diag .k {
-  font-size: 10.5px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--faint);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.diag .v { margin-top: 2px; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.diag .v + .k {
-  margin-top: 2px; font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none;
-  white-space: normal; color: var(--dim);
-}
-.diag .v.ok   { color: var(--win); }
-.diag .v.err  { color: var(--loss); }
-.diag .v.warn { color: var(--warn); }
+/* L'état de l'extension (options.js, renderDiag) : une ligne d'état, des tuiles, les détails repliés. */
+.diag { margin-top: 16px; display: grid; gap: 10px; }
+.dg-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; color: var(--dim); }
+.dg-state b { color: var(--fg); font-size: 14px; }
+.dg-state.ok b { color: var(--win); } .dg-state.err b { color: var(--loss); } .dg-state.warn b { color: var(--warn); }
+.dg-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+.dg-state.ok .dg-dot { background: var(--win); box-shadow: 0 0 0 4px #2fd07022; }
+.dg-state.err .dg-dot { background: var(--loss); box-shadow: 0 0 0 4px #ff5f6622; }
+.dg-state.warn .dg-dot { background: var(--warn); box-shadow: 0 0 0 4px #ffb02e22; }
+.dg-ago { margin-left: auto; font-size: 12px; color: var(--faint); }
+.dg-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.dg-tile { display: grid; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: 13px; background: #0a0e1a99; border: 1px solid #ffffff10; }
+.dg-tile .k { font-size: 10.5px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dg-tile .v { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.dg-tile .s { font-size: 11px; color: var(--dim); }
+.dg-tile .v.ok { color: var(--win); } .dg-tile .v.err { color: var(--loss); } .dg-tile .v.warn { color: var(--warn); }
+.diag-more { border-radius: 12px; border: 1px solid #ffffff0c; background: #0a0e1a55; }
+.diag-more summary { display: flex; align-items: center; justify-content: space-between; padding: 7px 12px; list-style: none; cursor: pointer; font-size: 12px; font-weight: 700; color: var(--dim); }
+.diag-more summary::-webkit-details-marker { display: none; }
+.diag-more summary .rel-chev { display: inline-flex; transition: transform var(--d-mod) var(--ease); }
+.diag-more[open] summary .rel-chev { transform: rotate(180deg); }
+.dg-line { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 8px 12px; border-top: 1px solid #ffffff0a; font-size: 12.5px; }
+.dg-line span { color: var(--dim); }
+.dg-line b { font-variant-numeric: tabular-nums; }
+.dg-line small { grid-column: 1 / -1; color: var(--faint); font-size: 11px; }
+.dg-ids { display: flex; flex-wrap: wrap; gap: 4px; }
+.dg-ids code { padding: 1px 6px; border-radius: 6px; background: var(--surface-2); font-size: 10.5px; color: var(--dim); }
+.dg-ids i { font-style: normal; align-self: center; }
 
 /* =============================== sections =============================== */
 
