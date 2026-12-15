@@ -17,7 +17,8 @@
     "build:canvas": "vite build --config mass-canvas/vite.config.js",
     "mass-sim": "node tools/mass-sim.mjs",
     "mass-sim-2": "node tools/mass-sim.mjs serie=2",
-    "mass-sim-cartes": "node tools/mass-sim-cards.mjs"
+    "mass-sim-cartes": "node tools/mass-sim-cards.mjs",
+    "mass-sim-hasard": "node tools/mass-sim.mjs serie=hasard"
   },
   "devDependencies": {
     "@radix-ui/react-slider": "1.6.3",

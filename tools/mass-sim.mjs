@@ -425,7 +425,8 @@ function audit(e, cfg0, ctx) {
     if ((cfg.give.except || []).includes(String(i.uaid))) bad.push(`« ${i.name} » est dans les exclusions`);
     if (!M.inGroup(i, cfg.give.group)) bad.push(`« ${i.name} » hors du groupe ${cfg.give.group}`);
   }
-  if (cfg.strategy === 'projected' && cfg.give.mode !== 'fixed' && G.some(i => !i.projected)) bad.push('Projected mass : un item donné non projected');
+  // L'habillage (choisi par le joueur) ajoute des items non projected à son projected : seul le reste doit l'être.
+  if (cfg.strategy === 'projected' && cfg.give.mode !== 'fixed' && G.some(i => !i.projected && !(cfg.give.fill && String(i.uaid) !== cfg.give.must))) bad.push('Projected mass : un item donné non projected');
   if (cfg.strategy === 'freeup' && (G.some(i => !i.noValue) || G.length < cfg.minGive)) bad.push('Free upgrade : items donnés pas tous RAP, ou trop peu');
   if (cfg.strategy === 'upgrade' && !(T.length === 1 && G.length >= 2)) bad.push(`Upgrade : ${G.length} contre ${T.length}`);
   if (cfg.strategy === 'downgrade' && !(G.length === 1 && T.length >= 2)) bad.push(`Downgrade : ${G.length} contre ${T.length}`);
@@ -775,6 +776,89 @@ dry('Délai · après 8 jours, on peut recontacter', dflow('D2', { pace: { maxTr
   } });
 dry('Longue durée · 25 trades à 60 s, values relues', dflow('L1', { pace: { maxTrades: 25 } }), { quiet: true });
 
+
+/* ============================ série 4 : réglages au hasard ============================
+ * Des milliers de scénarios tirés au hasard (graine fixe : un échec se rejoue à l'identique), chacun appliqué à un
+ * vrai joueur : le planificateur (planOffer) puis le garde-fou d'avant envoi (guardPlan), comme processTarget.
+ * Chaque offre qui passerait est recontrôlée par le vérificateur indépendant. */
+async function runFuzz(N, seed0) {
+  let seed = seed0 >>> 0;
+  const rnd = () => { seed = (seed + 0x6D2B79F5) >>> 0; let x = seed; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  const pickOne = (a) => a[Math.floor(rnd() * a.length)];
+  const chance = (p) => rnd() < p;
+  const int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+  const people = PEOPLE.filter(p => THEIRS.get(p.id)?.items?.length);
+  const stats = { cases: 0, invalid: 0, offers: 0, guarded: {}, skips: {}, bad: 0, byStrategy: {} };
+  const fails = [];
+  for (let k = 0; k < N; k++) {
+    const caseSeed = seed;
+    const strategy = pickOne(['standard', 'standard', 'upgrade', 'downgrade', 'projected', 'freeup', 'flip']);
+    const basis = pickOne(['value', 'rap', 'both']);
+    const gm = strategy === 'projected' || strategy === 'flip' ? pickOne(['pool', 'proj', 'fixed']) : pickOne(['all', 'pool', 'fixed', 'proj']);
+    const give = { mode: gm, max: int(1, 4), group: pickOne(Object.keys(M.ITEM_GROUPS)), except: [] };
+    const source = gm === 'proj' ? projs : strategy === 'freeup' ? rapOnly : tradable;
+    if (gm === 'pool') give.items = poolOf(source.slice().sort(() => rnd() - 0.5).slice(0, int(1, 12)));
+    if (gm === 'fixed') give.items = poolOf(source.slice().sort(() => rnd() - 0.5).slice(0, int(1, 3)));
+    if (gm === 'proj') { give.items = projs.slice(0, int(1, projs.length)).map(i => ({ ...ref(i), aim: pickOne(['loss', 'equal', 'gain', 'smart']), on: pickOne(['value', 'rap', 'both']), amt: pickOne([0, 500, 2000, 10000]) })); give.dress = chance(0.4); give.fillMax = int(1, 3); }
+    if (gm === 'all' && chance(0.3)) give.except = tradable.slice(0, int(1, 20)).map(i => String(i.uaid));
+    const unit = chance(0.25) ? 'abs' : 'pct';
+    const lo = unit === 'abs' ? pickOne([-20000, -5000, -1000, 0, 500, 2000]) : pickOne([-89, -50, -20, -5, 0, 0, 3, 10, 50, 200]);
+    const span = unit === 'abs' ? pickOne([500, 2000, 10000, 50000]) : pickOne([1, 5, 15, 30, 100]);
+    const margin = { unit, min: lo, max: lo + span, theirMin: pickOne([0, 0, 5, -10]), cancel: chance(0.5) };
+    const request = { mode: 'best', max: int(1, 4), demand: pickOne([-1, -1, 1, 2, 3, 4]), vmin: pickOne([0, 0, 1000, 10000]), vmax: pickOne([0, 0, 50000, 500000]),
+      noProjected: chance(0.5), noRare: chance(0.4), noFalling: chance(0.3) };
+    const blocks = [B('list', { users: [{ id: 1, name: 'x' }] }), B('account'), B('give', give)];
+    if (strategy !== 'standard' || basis !== 'value') blocks.push(B('strategy', { kind: strategy, basis, minGive: int(1, 3) }));
+    blocks.push(B('request', request), B('margin', margin), pace(5));
+    const flow = flowOf('fuzz', blocks);
+    stats.cases++;
+    if (!M.isRunnable(flow)) { stats.invalid++; continue; }
+    let cfg;
+    try { cfg = M.compileFlow(flow); } catch (e) { fails.push({ k, caseSeed, why: `compileFlow plante : ${e.message}`, flow }); continue; }
+    const p = pickOne(people), theirs = THEIRS.get(p.id).items;
+    // Mon inventaire, avec une part d'items passés en hold.
+    const holdRate = pickOne([0, 0, 0.1, 0.3]);
+    const mine = evaluate(MINE_RAW).map(i => (rnd() < holdRate ? { ...i, onHold: true } : i));
+    let plan;
+    try { plan = M.planOffer(mine, theirs, cfg); } catch (e) { fails.push({ k, caseSeed, why: `planOffer plante : ${e.message}`, flow }); continue; }
+    if (plan.skip) { stats.skips[plan.skip] = (stats.skips[plan.skip] || 0) + 1; continue; }
+    const no = M.guardPlan(plan, mine, theirs, cfg);
+    if (no) {
+      stats.guarded[no] = (stats.guarded[no] || 0) + 1;
+      if (process.argv.includes('detail')) {
+        const c = M.pricedOf(cfg, plan.give), sum = (l) => l.reduce((a, i) => a + (Number(i.value) || 0), 0);
+        console.log(`\n  bloqué (${no}) cas ${k} · donné ${sum(plan.give)} → reçu ${sum(plan.get)} · gap ${plan.gap} · marge ${JSON.stringify(c.margin)} · base ${c.basis}\n  donne ${plan.give.map(i => `${i.name} v${i.value} r${i.rap}${i.noValue ? ' (sans value)' : ''}`).join(' + ')}\n  reçoit ${plan.get.map(i => `${i.name} v${i.value} r${i.rap}`).join(' + ')}\n${describe(flow).replace(/\*\*/g, '')}`);
+      }
+      continue;
+    }
+    stats.offers++; stats.byStrategy[strategy] = (stats.byStrategy[strategy] || 0) + 1;
+    const side = (l) => l.map(i => ({ n: i.name || '?', v: Number(i.value) || 0, r: Number(i.rap) || Number(i.value) || 0, p: i.projected ? 1 : undefined, u: String(i.uaid) }));
+    const e = { uid: p.id, name: p.name, at: now, items: { give: side(plan.give), get: side(plan.get) } };
+    const bad = audit(e, cfg, { freshMine: mine, injected: {}, wanted: null });
+    if (bad.length) { stats.bad++; fails.push({ k, caseSeed, why: bad.join(' ; '), flow, e }); }
+    if ((k + 1) % 2000 === 0) process.stdout.write(`\r  ${k + 1}/${N} · ${stats.offers} offres · ${fails.length} échec(s)`);
+  }
+  console.log('');
+  return { stats, fails };
+}
+
+if (SERIE === 'hasard') {
+  const N = Number(arg('cas', 20000)), SEED = Number(arg('graine', 2026));
+  console.log(`Série 4 : ${N} réglages au hasard, graine ${SEED}.`);
+  const { stats, fails } = await runFuzz(N, SEED);
+  const why = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${k}`).join(', ') || '—';
+  const head = `${fails.length ? `⚠️ ${fails.length} échec(s)` : '✅ Aucune offre fautive'} · ${stats.cases} réglages tirés · ${stats.invalid} refusés par la page · ${stats.offers} offres recontrôlées`;
+  const body = [head, `Offres par stratégie : ${why(stats.byStrategy)}`, `Pas d'offre : ${why(stats.skips)}`, `Bloquées au dernier contrôle : ${why(stats.guarded)}`].join('\n');
+  console.log(body);
+  for (const f of fails.slice(0, 15)) console.log(`\n✗ cas ${f.k} (graine ${f.caseSeed}) : ${f.why}\n${describe(f.flow).replace(/\*\*/g, '')}`);
+  await discord({ username: 'RoNote', allowed_mentions: { parse: [] }, embeds: [{ title: '🧪 Banc du Mass send · série 4 : réglages au hasard', color: fails.length ? 0xf0565e : 0x3fbf7f, description: body.slice(0, 4000), timestamp: new Date().toISOString() }] });
+  for (const f of fails.slice(0, 10)) {
+    await discord({ username: 'RoNote', allowed_mentions: { parse: [] }, embeds: [{ title: `❌ Cas ${f.k} · ${f.why}`.slice(0, 256), color: 0xf0565e, description: `**Config**\n${describe(f.flow)}`.slice(0, 4000) }] });
+    if (f.e) await discord(simMessage(f.e, `série 4 · cas ${f.k}`));
+  }
+  writeFileSync(new URL('report-hasard.json', CACHE), JSON.stringify({ stats, fails: fails.slice(0, 200) }, null, 1));
+  process.exit(fails.length || VIOL.length ? 1 : 0);
+}
 
 /* ------------------------------ lancement ------------------------------ */
 const todo = (SERIE === '2' ? S2 : S).filter(s => s.flow && (!ONLY || s.name.toLowerCase().includes(ONLY.toLowerCase())));

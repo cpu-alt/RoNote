@@ -468,6 +468,16 @@ console.log('\nGarde-fous : contrôle avant envoi, values, trades envoyés surve
   await reset(d11);
 }
 
+{
+  // Base RAP, perte voulue : −89,97 % au RAP mais −90,7 % en value. Le planificateur ne la propose plus (le contrôle
+  // d'avant envoi l'aurait bloquée et le joueur était perdu) ; il prend l'offre qui reste sous le plafond.
+  const mine = [item('g1', 1, 7000, { rap: 6651 }), item('g2', 2, 7000, { rap: 6338 })];
+  const theirs = [item('t1', 100, 1302), item('t2', 101, 1500)];
+  const cfg = cfgOf({ give: ['g1', 'g2'], margin: { unit: 'abs', min: -20000, max: -5000 }, extra: [['strategy', { kind: 'standard', basis: 'rap' }]] });
+  const p = M.planOffer(mine, theirs, cfg);
+  check('plafond de −90 % : le planificateur le respecte aussi en value', p.skip || !M.guardPlan(p, mine, theirs, cfg));
+}
+
 console.log('\nFlip : écouler un item avec une perte fixée en R$');
 {
   const tpl = M.fromTemplate('flip');

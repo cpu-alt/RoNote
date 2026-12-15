@@ -909,7 +909,8 @@ export function planOffer(mine, theirs, cfg, wanted = null) {
   const ok = (g, r) => {
     const m = gapOf(cfg, g[primary], r[primary]);
     if (!(m >= min - 1e-9 && m <= max + 1e-9)) return null;
-    if (pct(g[primary], r[primary]) <= LOSS_CAP) return null;
+    // Le plafond de perte vaut sur la base choisie ET en value, comme au contrôle d'avant envoi (guardPlan).
+    if (pct(g[primary], r[primary]) <= LOSS_CAP || pct(g.value, r.value) <= LOSS_CAP) return null;
     if (cfg.basis === 'both') {
       const mr = gapOf(cfg, g.rap, r.rap);
       if (!(mr >= min - 1e-9 && mr <= max + 1e-9)) return null;
