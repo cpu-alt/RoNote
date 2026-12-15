@@ -87,9 +87,9 @@ function log(job, entry, now) {
   if (job.log.length > LOG_CAP) job.log.length = LOG_CAP;
 }
 
-function newJob(flow, cfg, now, preview = false, test = false) {
+function newJob(flow, cfg, now, preview = false, test = false, confirm = false) {
   return {
-    id: `j${now.toString(36)}`, flowId: flow.id, name: flow.name, cfg, preview, test,
+    id: `j${now.toString(36)}`, flowId: flow.id, name: flow.name, cfg, preview, test, confirm,
     status: 'running', reason: null, startedAt: now, endedAt: null, nextAt: now, pauseUntil: 0,
     queue: [], seen: {}, src: cfg.targets.map(t => ({ ...t, at: 0, cursor: '', done: false })),
     stats: { sent: 0, skipped: 0, examined: 0, errors: 0, cancelled: 0, why: {} }, streak: 0, limits: 0, sentAt: [], log: [], fails: {}, bad: {}
@@ -166,6 +166,14 @@ function skipBroken(job) {
 }
 
 const names = (list) => list.map(i => i.name || '?');
+/** Un tirage fixe par clé (mulberry32 sur un hachage de la clé) : seeded(k)() rend chaque fois la même suite. */
+const seeded = (key) => () => {
+  let h = 2166136261;
+  for (const c of key) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+};
+/** Ce que l'utilisateur a validé (mode confirmation) : ce joueur, ces items-là exactement, des deux côtés. */
+const sigOf = (uid, plan) => [uid, plan.give.map(i => i.uaid).sort().join(','), plan.get.map(i => i.uaid).sort().join(',')].join('|');
 
 /**
  * Une cible : lire son inventaire, monter l'offre, l'envoyer (sauf aperçu).
@@ -188,7 +196,10 @@ async function processTarget(job, tgt, ctx) {
     return e?.status === 429 ? { kind: 'limited', msg: String(e?.message || e) } : { kind: 'skip', reason: 'error', msg: String(e?.message || e) };
   }
   if (inv?.private) return { kind: 'skip', reason: 'private' };
-  const plan = planOffer(mine, inv?.items || [], job.cfg, tgt.wanted);
+  // Mode confirmation : le tirage de « tout mon inventaire » est fixe pour un joueur, sinon le trade validé
+  // ne reviendrait jamais à l'identique au tour suivant.
+  const rand = () => (job.confirm ? seeded(`${job.id}:${tgt.id}`)() : Math.random);
+  const plan = planOffer(mine, inv?.items || [], job.cfg, tgt.wanted, rand());
   if (plan.skip) return { kind: 'skip', reason: plan.skip };
   if (job.preview) return { kind: 'offer', plan };
   // Garde-fou : mon inventaire relu à l'instant (un item parti ou passé en hold depuis le cache),
@@ -200,7 +211,7 @@ async function processTarget(job, tgt, ctx) {
   ctx.mine = fresh;
   const usable = fresh.filter(i => !bad[i.uaid]);
   let theirs = inv?.items || [];
-  let final = planOffer(usable, theirs, job.cfg, tgt.wanted);
+  let final = planOffer(usable, theirs, job.cfg, tgt.wanted, rand());
   if (final.skip) return { kind: 'skip', reason: final.skip };
   let no = guardPlan(final, fresh, theirs, job.cfg);
   if (no) return { kind: 'skip', reason: no, plan: final };
@@ -208,6 +219,8 @@ async function processTarget(job, tgt, ctx) {
   if (await ctx.overruled?.()) return { kind: 'halt' };
   // Mode test : tout le chemin d'un vrai envoi (inventaires relus, contrôles), sauf l'envoi.
   if (job.test) return { kind: 'sim', plan: final };
+  // Mode confirmation : rien ne part tant que l'utilisateur n'a pas validé CE trade (même joueur, mêmes items).
+  if (job.confirm && job.approved !== sigOf(tgt.id, final)) return { kind: 'ask', plan: final };
   let res = await deps.send({ partnerId: tgt.id, partner: tgt.name, plan: final });
   // Refusé parce qu'un de ses items est parti entre-temps : son inventaire relu, l'offre est remontée
   // dessus et repart UNE fois (au lieu de perdre ce joueur). Pas d'autre essai : on reste sobre.
@@ -216,9 +229,11 @@ async function processTarget(job, tgt, ctx) {
     const again = await safe(() => deps.theirItems(tgt.id, true), null);
     if (again && guardPlan(final, fresh, again.items || [], job.cfg) === 'their-gone') {
       theirs = again.items || [];
-      const next = planOffer(usable, theirs, job.cfg, tgt.wanted);
+      const next = planOffer(usable, theirs, job.cfg, tgt.wanted, rand());
       no = next.skip ? 'their-gone' : guardPlan(next, fresh, theirs, job.cfg);
       if (no) return { kind: 'skip', reason: 'their-gone', plan: final };
+      // L'offre remontée n'est pas celle qu'il a validée : elle lui est montrée à son tour.
+      if (job.confirm) return { kind: 'ask', plan: next };
       final = next; retried = true;
       res = await deps.send({ partnerId: tgt.id, partner: tgt.name, plan: final });
     }
@@ -301,10 +316,10 @@ function entryOf(tgt, r) {
     });
   }
   // Un trade simulé : chaque item avec sa value et son RAP, pour le juger dans la page.
-  if (r.kind === 'sim') {
+  if (r.kind === 'sim' || r.kind === 'ask') {
     const side = (list) => list.map(i => ({ n: i.name || '?', v: Number(i.value) || 0, r: Number(i.rap) || Number(i.value) || 0, p: i.projected ? 1 : undefined, u: i.uaid != null ? String(i.uaid) : undefined,
       a: Number(i.assetId) || undefined, b: Number(i.bundleId) || undefined, l: Number(i.legacyAssetId) || undefined }));
-    return { ...base, kind: 'sim', items: { give: side(r.plan.give), get: side(r.plan.get) }, gap: r.plan.gap };
+    return { ...base, kind: r.kind, items: { give: side(r.plan.give), get: side(r.plan.get) }, gap: r.plan.gap };
   }
   if (r.kind === 'skip') return { ...base, kind: 'skip', reason: r.reason };
   if (r.kind === 'sent') return { ...base, kind: 'sent', tradeId: r.tradeId, retried: r.retried || undefined };
@@ -346,7 +361,7 @@ export function massTick(deps, clock = Date.now, rnd = Math.random) {
 async function adopt(job) {
   const cur = await getJob();
   if (!cur || cur.id !== job.id) return false;
-  if ((cur.ctl || 0) !== (job.ctl || 0)) for (const k of ['status', 'reason', 'endedAt', 'hooked', 'ctl', 'pauseUntil', 'streak']) job[k] = cur[k];
+  if ((cur.ctl || 0) !== (job.ctl || 0)) for (const k of ['status', 'reason', 'endedAt', 'hooked', 'ctl', 'pauseUntil', 'streak', 'ask', 'approved']) job[k] = cur[k];
   return true;
 }
 
@@ -388,7 +403,15 @@ async function tickOnce(deps, clock, rnd) {
     ctx.now = clock();
     const r = await processTarget(job, tgt, ctx);
     if (r.kind === 'halt') { job.queue.unshift(tgt); examined--; job.stats.examined--; break; }
+    if (r.kind !== 'ask') job.approved = null;             // une validation ne sert qu'une fois
     const entry = entryOf(tgt, r);
+    // Mode confirmation : l'envoi s'arrête sur ce trade, montré dans la page, jusqu'à « Envoyer » ou « Passer ».
+    if (r.kind === 'ask') {
+      job.queue.unshift(tgt); examined--; job.stats.examined--;
+      job.ask = { ...entry, at: clock(), sig: sigOf(tgt.id, r.plan) };
+      finish(job, 'paused', 'confirm', clock());
+      break;
+    }
     log(job, entry, clock());
     if (r.kind === 'skip') { job.stats.skipped++; job.stats.why ||= {}; job.stats.why[r.reason] = (job.stats.why[r.reason] || 0) + 1; continue; }
     // Un trade simulé compte comme envoyé pour le nombre et le rythme, sans rien laisser derrière lui :
@@ -436,11 +459,11 @@ async function testEnded(job, deps) {
 }
 
 /** Lance un scénario. Refusé s'il est mal assemblé ou si un autre tourne. */
-export async function startJob(flow, deps, clock = Date.now, { test = false } = {}) {
+export async function startJob(flow, deps, clock = Date.now, { test = false, confirm = false } = {}) {
   if (!isRunnable(flow)) return { error: 'invalid', problems: validateFlow(flow) };
   const cur = await getJob();
   if (cur && cur.status === 'running') return { error: 'busy' };
-  const job = newJob(flow, compileFlow(flow), clock(), false, !!test);
+  const job = newJob(flow, compileFlow(flow), clock(), false, !!test, !!confirm && !test);
   await saveJob(job);
   massTick(deps, clock).catch(() => {});
   return { ok: true, job };
@@ -457,6 +480,18 @@ async function controlNow(action, deps, clock) {
   if (!job) return null;
   if (action === 'stop' && job.status !== 'done') finish(job, 'stopped', 'user', clock());
   if (action === 'pause' && job.status === 'running') finish(job, 'paused', 'user', clock());
+  // Mode confirmation : « Envoyer » valide le trade montré (il repart au tour suivant, recontrôlé) ; « Passer » saute ce joueur.
+  if ((action === 'approve' || action === 'reject') && job.status === 'paused' && job.reason === 'confirm' && job.ask) {
+    if (action === 'approve') job.approved = job.ask.sig;
+    else {
+      const { sig, items, ...e } = job.ask;
+      log(job, { ...e, kind: 'skip', reason: 'refused' }, clock());
+      job.stats.skipped++; job.stats.why ||= {}; job.stats.why.refused = (job.stats.why.refused || 0) + 1;
+      if (job.queue[0]?.id === job.ask.uid) job.queue.shift();
+    }
+    job.ask = null;
+    action = 'resume';
+  }
   if (action === 'resume' && job.status === 'paused') { job.status = 'running'; job.reason = null; job.endedAt = null; job.streak = 0; job.pauseUntil = 0; }
   if (action === 'clear' && job.status !== 'running') { await B.storage.local.remove(JOB); await safe(() => B.alarms.clear(ALARM)); return null; }
   job.ctl = (job.ctl || 0) + 1;            // un tour en cours le verra (tickOnce) et ne réécrira pas par-dessus

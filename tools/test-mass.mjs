@@ -801,5 +801,48 @@ console.log('\nRoNote Elite');
     blocks: [...build([['list'], ['account'], ['give'], ['request'], ['pace']]).blocks, { ...M.newBlock('strategy'), id: 'loose', kind: 'freeup' }] }));
 }
 
+console.log('\nMode confirmation (développeur)');
+{
+  let now = 3e12;
+  const clock = () => now;
+  const tick = () => R.massTick(d, clock, () => 0.5);
+  store.clear();
+  let theirs = (uid) => ({ items: [item('t' + uid, 100, 1150)] });
+  const d = deps({ theirItems: async (uid) => theirs(uid), sendLog: [] });
+  const sendOrig = d.send;
+  d.send = async (o) => { d.sendLog.push(o.plan.get.map(i => i.uaid).join()); return sendOrig(o); };
+  const r = await R.startJob(ready(), d, clock, { confirm: true });
+  await new Promise(res => setTimeout(res, 10));
+  let job = await R.getJob();
+  check('le premier trade s’arrête avant l’envoi, en pause « à confirmer »', r.ok && d.sent.length === 0 && job.status === 'paused' && job.reason === 'confirm');
+  check('… le trade montré : le joueur et chaque item, avec value et RAP', job.ask?.uid === 11 && job.ask.items.give.length > 0 && job.ask.items.get[0].u === 't11');
+  check('… « Reprendre » sans valider ne l’envoie pas : il revient à confirmer', (await R.controlJob('resume', d, clock), await new Promise(res => setTimeout(res, 10)), d.sent.length === 0 && (await R.getJob()).reason === 'confirm'));
+  await R.controlJob('approve', d, clock); await new Promise(res => setTimeout(res, 10));
+  job = await R.getJob();
+  check('« Envoyer » : ce trade-là part, l’envoi reprend son rythme', d.sent.join() === '11' && d.sendLog[0] === 't11' && job.status === 'running' && !job.ask);
+  now += 120e3; await tick();
+  job = await R.getJob();
+  check('… et le trade suivant attend à son tour', d.sent.length === 1 && job.reason === 'confirm' && job.ask?.uid === 12);
+  // Son inventaire change entre l'affichage et la validation : l'offre remontée lui est remontrée, rien ne part.
+  theirs = (uid) => ({ items: [item('n' + uid, 100, 1150)] });
+  await R.controlJob('approve', d, clock); await new Promise(res => setTimeout(res, 10));
+  job = await R.getJob();
+  check('validé, mais l’offre a changé entre-temps : rien ne part, la nouvelle est montrée', d.sent.join() === '11' && job.reason === 'confirm' && job.ask?.uid === 12 && job.ask.items.get[0].u === 'n12');
+  await R.controlJob('reject', d, clock); await new Promise(res => setTimeout(res, 10));
+  job = await R.getJob();
+  check('« Passer » : ce joueur est sauté (noté), on passe au suivant', d.sent.join() === '11' && job.log.some(e => e.uid === 12 && e.reason === 'refused') && job.ask?.uid !== 12);
+  check('… une validation ne vaut que pour son trade : aucun envoi sans clic', d.sent.length === 1);
+  check('« Envoyer » hors pause à confirmer ne fait rien', (await R.controlJob('stop', d, clock), await R.controlJob('approve', d, clock), (await R.getJob()).status === 'stopped' && d.sent.length === 1));
+  // « Tout mon inventaire » se mélange : en mode confirmation, le même joueur donne le même trade, sinon rien ne partirait jamais.
+  store.clear(); d.sent.length = 0;
+  theirs = (uid) => ({ items: [item('t' + uid, 100, 1150)] });
+  const many = Array.from({ length: 40 }, (_, k) => item('m' + k, 10 + k, 900 + k * 7));
+  d.myItems = async () => many;
+  await R.startJob(build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'], ['give', { mode: 'all', max: 1 }], ['request'], ['margin', { min: 0, max: 30 }], ['pace', { maxTrades: 1 }]]), d, clock, { confirm: true });
+  await new Promise(res => setTimeout(res, 10));
+  await R.controlJob('approve', d, clock); await new Promise(res => setTimeout(res, 10));
+  check('« Tout mon inventaire » : le trade validé repart à l’identique', d.sent.length === 1 && (await R.getJob()).status === 'done');
+}
+
 console.log(`\n${passed} réussis, ${failed} échoué(s)`);
 if (failed) process.exit(1);

@@ -35,7 +35,7 @@ import { vaultOf, openSecret, massSecret, holdForMass, releaseMass, secretFromPa
 import { pwField } from '../common/pwfield.js';
 import { openSetupBeside } from '../common/autocode-beside.js';
 import { GUIDE_SECTIONS, INTRO, START, HOW, BLOCK_DOC, WORDS } from './guide.js';
-import { MASS_HOOK, isWebhook, postHook, hookHello, simsOf, simNums, simText, sgn, sgnPct } from '../common/mass-sims.js';
+import { simNums, sgn, sgnPct } from '../common/mass-sims.js';
 
 const S = {
   flows: [], flow: null, sel: null, selLink: null, me: null, meName: '', job: null, mine: null, mineErr: null,
@@ -1425,12 +1425,12 @@ const closeGuide = () => { $('#guide-sheet').hidden = true; };
 
 function onKey(ev) {
   const typing = ev.target.closest?.('input, textarea, select, [contenteditable]');
-  const guide = !$('#guide-sheet').hidden || !$('#hook-sheet').hidden, fiche = $('#inspector').classList.contains('open');
+  const guide = !$('#guide-sheet').hidden, fiche = $('#inspector').classList.contains('open');
   const modal = !$('#preview-sheet').hidden || guide || fiche;
   const k = ev.key.toLowerCase();
   if (ev.key === 'Escape') {
     // Une chose à la fois : la fenêtre du dessus, puis la fiche (le bloc reste choisi), puis la sélection.
-    if (!$('#preview-sheet').hidden || guide || S.quick) { $('#preview-sheet').hidden = true; $('#hook-sheet').hidden = true; closeGuide(); closeQuick(); return; }
+    if (!$('#preview-sheet').hidden || guide || S.quick) { $('#preview-sheet').hidden = true; closeGuide(); closeQuick(); return; }
     if (fiche) { S.open = false; renderCanvas(); renderInspector(); return; }
     if (!typing) canvasHandlers.clear();
     return;
@@ -1485,7 +1485,8 @@ const WHY = {
   'no-targets': 'Plus personne à contacter.',
   max: 'Nombre de trades atteint.',
   values: "Les values Rolimon's ne sont pas à jour : rien ne part sur des chiffres faux. Reprends quand elles reviennent.",
-  user: ''
+  user: '',
+  confirm: ''
 };
 
 function logRow(e) {
@@ -1526,10 +1527,11 @@ function renderRun() {
   const max = j.cfg?.pace?.maxTrades || 1;
   const wait = j.status === 'running' ? Math.max(0, Math.round(((j.pauseUntil || j.nextAt || 0) - Date.now()) / 1000)) : 0;
   const pace = runPace(j), why = skipWhy(j);
+  const asking = j.status === 'paused' && j.reason === 'confirm' && j.ask;
   el.innerHTML = `
     <div class="run-top">
-      <span class="run-st ${esc(j.status)}">${j.test ? `<em class="test-t">${esc(tt('Test'))}</em>` : ''}${esc(tt(STATUS[j.status] || j.status))} · ${esc(j.name || '')}</span>
-      <span class="kv">${esc(tt(j.test ? 'Trades simulés' : 'Trades envoyés'))} <b>${j.stats.sent}/${max}</b></span>
+      <span class="run-st ${esc(j.status)}">${j.confirm ? `<em class="dev-t">${esc(tt('Dev'))}</em>` : ''}${esc(tt(asking ? 'À confirmer' : STATUS[j.status] || j.status))} · ${esc(j.name || '')}</span>
+      <span class="kv">${esc(tt('Trades envoyés'))} <b>${j.stats.sent}/${max}</b></span>
       <span class="bar-p"><i style="width:${Math.min(100, (j.stats.sent / max) * 100)}%"></i></span>
       <span class="kv">${esc(tt('Regardés'))} <b>${j.stats.examined}</b></span>
       <span class="kv">${esc(tt('Sautés'))} <b>${j.stats.skipped}</b></span>
@@ -1539,7 +1541,7 @@ function renderRun() {
       ${j.status === 'running' ? `<span class="kv" id="run-wait">${esc(j.pauseUntil ? tt('Roblox freine : reprise dans {s} s', { s: wait }) : tt('Prochain dans {s} s', { s: wait }))}</span>` : ''}
       <span class="grow"></span>
       ${j.status === 'running' ? `<button class="btn" data-ctl="pause">${ic('pause')}<span>${esc(tt('Pause'))}</span></button>` : ''}
-      ${j.status === 'paused' ? `<button class="btn" data-ctl="resume">${ic('play')}<span>${esc(tt('Reprendre'))}</span></button>` : ''}
+      ${j.status === 'paused' && !asking ? `<button class="btn" data-ctl="resume">${ic('play')}<span>${esc(tt('Reprendre'))}</span></button>` : ''}
       ${j.status === 'running' || j.status === 'paused' ? `<button class="btn danger" data-ctl="stop">${ic('x')}<span>${esc(tt('Arrêter'))}</span></button>`
         : `<button class="btn ghost" data-ctl="clear">${esc(tt('Effacer'))}</button>`}
     </div>
@@ -1548,18 +1550,17 @@ function renderRun() {
       : 'Roblox demande le code 2FA, et la clé n’est plus liée (navigateur relancé, ou verrouillée) : lie-la pour reprendre.'))}
       ${!S.auth.held && S.auth.vault ? authLink('resume') : ''}</div>`
     : WHY[j.reason] ? `<div class="run-why">${esc(tt(WHY[j.reason]))}</div>` : ''}
-    ${j.test ? `<div class="run-test">${ic('pulse')}<span>${esc(tt('Mode test : rien n’est envoyé à personne. Chaque trade qui serait parti est gardé ici, avec ses chiffres.'))}</span>
-      <span class="grow"></span>${S.hook ? `<span class="hook-on">${ic('discord')}${esc(tt('Sur ton Discord'))}</span>` : `<button class="btn" data-hook>${ic('discord')}<span>${esc(tt('Recevoir sur Discord'))}</span></button>`}
-      <button class="btn primary" data-sims ${simsOf(j).length ? '' : 'disabled'}>${ic('eye')}<span>${esc(tt('Voir les trades simulés ({n})', { n: simsOf(j).length }))}</span></button></div>` : ''}
+    ${asking ? `<div class="run-ask"><div class="run-ask-h">${ic('check')}<b>${esc(tt('Ce trade attend ton accord'))}</b>
+      <span class="muted">${esc(tt('Rien n’est parti. « Envoyer » le fait partir tel quel, après un dernier contrôle ; s’il a changé entre-temps, le nouveau t’est montré.'))}</span></div>
+      ${simCard(j.ask)}
+      <div class="run-ask-f"><button class="btn" data-ctl="reject">${ic('x')}<span>${esc(tt('Passer ce joueur'))}</span></button>
+        <button class="btn primary" data-ctl="approve">${ic('send')}<span>${esc(tt('Envoyer ce trade'))}</span></button></div></div>` : ''}
     ${why ? `<div class="run-skip muted">${esc(tt('Sautés :'))} ${esc(why)}</div>` : ''}
     <div class="log">${j.log.length ? `<table><tr><th>${esc(tt('Heure'))}</th><th>${esc(tt('Joueur'))}</th><th>${esc(tt('Tu donnes → tu reçois'))}</th><th>${esc(tt('Marge'))}</th><th>${esc(tt('Résultat'))}</th></tr>
       ${j.log.slice(0, 120).map(logRow).join('')}</table>` : `<p class="muted" style="padding:8px 10px">${esc(tt('Premier tour en cours…'))}</p>`}</div>`;
 }
 
-/* ------------------------------- mode test -------------------------------
-   « Tester » lance un vrai envoi qui s'arrête juste avant d'envoyer (background/mass.js, job.test) : les
-   trades simulés arrivent dans le journal, avec chaque item, sa value et son RAP. Ici : les voir en cartes,
-   et les copier en texte pour les coller sur Discord. */
+/* La carte d'un trade (mode confirmation) : chaque item avec sa value et son RAP, et le bilan des deux côtés. */
 const simSide = (list, tag) => `<div class="sim-s"><small>${esc(tt(tag))}</small>${list.map(i =>
   `<div class="sim-i"><b>${esc(i.n)}</b>${i.p ? `<em class="pj-tag">${esc(tt('projected'))}</em>` : ''}<span class="num">${esc(tt('Value {v} · RAP {r}', { v: fmtFull(i.v), r: fmtFull(i.r) }))}</span></div>`).join('')}</div>`;
 function simCard(e) {
@@ -1574,47 +1575,6 @@ function simCard(e) {
       <span>${esc(tt('Total reçu : value {v} · RAP {r}', { v: fmtFull(n.tv), r: fmtFull(n.tr) }))}</span>
       <span class="${n.theirRap >= 0 ? 'up' : 'down'}">${esc(tt('Lui, au RAP : {p}', { p: sgnPct(n.theirRap) }))}</span></footer></article>`;
 }
-/* ------------------------ les tests sur Discord ------------------------
-   Un webhook de salon Discord (l'utilisateur le crée et colle son URL) : le service worker y poste chaque
-   trade simulé. L'accès à discord.com est demandé à ce moment-là (permission facultative du manifeste). */
-const HOOK_ORIGINS = ['https://discord.com/*', 'https://discordapp.com/*', 'https://ptb.discord.com/*', 'https://canary.discord.com/*'];
-async function refreshHook() {
-  S.hook = (await B.storage.local.get(MASS_HOOK))[MASS_HOOK] || '';
-  $('#hook').classList.toggle('on', !!S.hook);
-}
-function openHook() {
-  $('#hook-q').value = S.hook || '';
-  $('#hook-state').innerHTML = S.hook ? `<span class="up">${ic('check')}${esc(tt('Branché : chaque trade simulé arrive dans ton salon.'))}</span>` : '';
-  $('#hook-off').hidden = !S.hook;
-  $('#hook-sheet').hidden = false;
-  setTimeout(() => $('#hook-q').focus(), 50);
-}
-async function saveHook() {
-  const url = $('#hook-q').value.trim();
-  if (!isWebhook(url)) { $('#hook-state').innerHTML = `<span class="down">${esc(tt('Ce n’est pas une URL de webhook Discord (elle commence par https://discord.com/api/webhooks/).'))}</span>`; return; }
-  const ok = await B.permissions.request({ origins: HOOK_ORIGINS }).catch(() => false);
-  if (!ok) { $('#hook-state').innerHTML = `<span class="down">${esc(tt('Sans l’accès à discord.com, RoNote ne peut rien y poster.'))}</span>`; return; }
-  $('#hook-state').textContent = tt('Envoi d’un message d’essai…');
-  const sent = await postHook(url, hookHello()).catch(() => false);
-  if (!sent) { $('#hook-state').innerHTML = `<span class="down">${esc(tt('Discord a refusé : vérifie l’URL (webhook supprimé ?).'))}</span>`; return; }
-  await B.storage.local.set({ [MASS_HOOK]: url });
-  await refreshHook();
-  $('#hook-sheet').hidden = true;
-  toast(tt('Branché : regarde ton salon Discord, un message d’essai vient d’arriver.'), 'ok');
-}
-
-function showSims() {
-  const j = S.job, list = simsOf(j);
-  S.simsN = list.length;
-  $('#pv-title').textContent = tt('Trades simulés : rien n’est parti');
-  const tot = list.reduce((a, e) => a + simNums(e).dv, 0);
-  $('#pv-body').innerHTML = list.length ? `<div class="sim-top"><p class="pv-sum">${esc(tt('{n} trades simulés · au total, toi : {d} de value', { n: list.length, d: sgn(tot) }))}</p>
-      <span class="grow"></span><button class="btn" data-sims-copy>${ic('discord')}<span>${esc(tt('Copier pour Discord'))}</span></button></div>
-    <div class="sims">${list.map(simCard).join('')}</div>` : `<p class="muted">${esc(tt('Pas encore de trade simulé : le premier tour regarde les cibles…'))}</p>`;
-  $('#preview-sheet').hidden = false;
-  S.simsOpen = true;
-}
-
 // Les modèles Elite (projecteds à leur prix, Free upgrade) se montent et se règlent librement ; ils ne partent qu'avec Elite.
 const eliteTag = () => `<em class="elite-t">${esc(tt('Elite'))}</em>`;
 const eliteLocked = () => !S.elite && eliteUses(S.flow);
@@ -1622,11 +1582,11 @@ const ELITE_MSG = 'Réservé à RoNote Elite : Projected flip et Free upgrade. T
 function renderButtons() {
   const running = S.job?.status === 'running' || S.job?.status === 'paused';
   const locked = eliteLocked();
-  $('#test').disabled = !isRunnable(S.flow) || running || !S.me || locked;
+  $('#dev').disabled = !isRunnable(S.flow) || running || !S.me || locked;
   $('#start').disabled = !isRunnable(S.flow) || running || !S.me || locked;
   $('#preview').disabled = !isRunnable(S.flow) || !S.me || locked;
   $('#start').title = running ? tt('Un envoi tourne déjà') : !S.me ? tt('Pas connecté à Roblox') : locked ? tt(ELITE_MSG) : isRunnable(S.flow) ? '' : tt('Règle d’abord ce qui est signalé');
-  $('#test').title = locked ? tt(ELITE_MSG) : '';
+  $('#dev').title = locked ? tt(ELITE_MSG) : tt('Mode développeur : un vrai envoi, mais chaque trade attend ton accord avant de partir');
   $('#preview').title = locked ? tt(ELITE_MSG) : '';
 }
 
@@ -1635,7 +1595,7 @@ function renderAll() { renderSide(); renderCanvas(); renderInspector(); renderRu
 /* --------------------------------- aperçu --------------------------------- */
 async function preview() {
   const box = $('#pv-body');
-  S.simsOpen = false; $('#pv-title').textContent = tt('Aperçu : ce qui partirait');
+  $('#pv-title').textContent = tt('Aperçu : ce qui partirait');
   box.innerHTML = `<p class="muted">${esc(tt('RoNote lit les premières cibles et monte les offres, sans rien envoyer…'))}</p>`;
   $('#preview-sheet').hidden = false;
   const r = await send('preview', { flow: S.flow });
@@ -1645,6 +1605,23 @@ async function preview() {
       ${r.more || r.queued ? esc(tt('Il reste d’autres cibles.')) : ''}</p>
     <div class="log" style="max-height:60vh"><table><tr><th>${esc(tt('Heure'))}</th><th>${esc(tt('Joueur'))}</th><th>${esc(tt('Tu donnes → tu reçois'))}</th><th>${esc(tt('Marge'))}</th><th>${esc(tt('Résultat'))}</th></tr>
     ${r.log.map(logRow).join('')}</table></div>`;
+}
+
+/**
+ * Lancer. `confirmEach` (mode développeur) : le même envoi, mais chaque trade s'arrête avant de partir et attend
+ * « Envoyer » ou « Passer » dans le panneau de l'envoi (background/mass.js, job.confirm).
+ */
+async function launch(confirmEach) {
+  const n = activeBlocks(S.flow).find(b => b.type === 'pace')?.maxTrades ?? 25;
+  if (!(await authReady(S.flow))) return;
+  if (!confirm(tt(confirmEach ? 'Lancer en confirmant chaque trade ? Rien ne part sans ton clic sur « Envoyer », jusqu’à {n} trades.'
+    : 'Lancer l’envoi ? Jusqu’à {n} trades partiront de ton compte, un par un.', { n }))) return;
+  clearTimeout(saveTimer); await send('save', { flow: S.flow });
+  const r = await send('start', { flow: S.flow, confirm: confirmEach });
+  if (r?.error === 'busy') alert(tt('Un envoi tourne déjà.'));
+  else if (r?.error === 'elite') { S.elite = false; renderButtons(); alert(tt(ELITE_MSG)); }
+  else if (r?.error) alert(tt('Impossible de lancer : {e}', { e: r.error }));
+  if (r?.job) { S.job = r.job; renderRun(); renderButtons(); }
 }
 
 /* -------------------------------- événements -------------------------------- */
@@ -1674,37 +1651,8 @@ function bind() {
   });
   $('#flow-name').addEventListener('input', (ev) => { S.flow.name = ev.target.value.trim() || tt('Mon mass send'); touch({ canvas: false, merge: true }); });
   $('#preview').addEventListener('click', preview);
-  $('#hook').addEventListener('click', openHook);
-  $('#hook-save').addEventListener('click', saveHook);
-  $('#hook-q').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); saveHook(); } });
-  $('#hook-off').addEventListener('click', async () => { await B.storage.local.remove(MASS_HOOK); await refreshHook(); $('#hook-sheet').hidden = true; toast(tt('Débranché : plus rien ne part sur Discord.'), 'ok'); });
-  $('#hook-sheet').addEventListener('click', (ev) => { if (ev.target === ev.currentTarget || ev.target.closest('[data-close]')) $('#hook-sheet').hidden = true; });
-  $('#test').addEventListener('click', async () => {
-    clearTimeout(saveTimer); await send('save', { flow: S.flow });
-    const r = await send('start', { flow: S.flow, test: true });
-    if (r?.error === 'busy') alert(tt('Un envoi tourne déjà.'));
-    else if (r?.error === 'elite') { S.elite = false; renderButtons(); alert(tt(ELITE_MSG)); }
-    else if (r?.error) alert(tt('Impossible de lancer : {e}', { e: r.error }));
-    if (r?.job) { S.job = r.job; renderRun(); renderButtons(); toast(tt(S.hook ? 'Test lancé : rien ne part vers les joueurs, chaque trade simulé arrive sur ton Discord.' : 'Test lancé : rien ne part, les trades simulés s’affichent au fil de l’eau.'), 'ok'); }
-  });
-  document.addEventListener('click', async (ev) => {
-    if (ev.target.closest('[data-sims]')) { showSims(); return; }
-    if (ev.target.closest('[data-hook]')) { openHook(); return; }
-    if (ev.target.closest('[data-sims-copy]')) {
-      await navigator.clipboard.writeText(simText(S.job)).then(() => toast(tt('Copié : colle-le sur Discord.'), 'ok'), () => toast(tt('Copie impossible')));
-    }
-  });
-  $('#start').addEventListener('click', async () => {
-    const n = activeBlocks(S.flow).find(b => b.type === 'pace')?.maxTrades ?? 25;
-    if (!(await authReady(S.flow))) return;
-    if (!confirm(tt('Lancer l’envoi ? Jusqu’à {n} trades partiront de ton compte, un par un.', { n }))) return;
-    clearTimeout(saveTimer); await send('save', { flow: S.flow });
-    const r = await send('start', { flow: S.flow });
-    if (r?.error === 'busy') alert(tt('Un envoi tourne déjà.'));
-    else if (r?.error === 'elite') { S.elite = false; renderButtons(); alert(tt(ELITE_MSG)); }
-    else if (r?.error) alert(tt('Impossible de lancer : {e}', { e: r.error }));
-    if (r?.job) { S.job = r.job; renderRun(); renderButtons(); }
-  });
+  $('#dev').addEventListener('click', () => launch(true));
+  $('#start').addEventListener('click', () => launch(false));
   // Le bloc Authentificateur : dans l'inspecteur, ou sous un envoi en pause (« Lier et reprendre »).
   document.addEventListener('click', async (ev) => {
     const b = ev.target.closest('[data-auth-link], [data-auth-unlink], [data-auth-setup]');
@@ -2045,10 +1993,8 @@ async function boot() {
     const top = $('#run .log')?.scrollTop || 0;
     S.job = v.massJob ?? null; renderRun(); renderButtons();
     const log = $('#run .log'); if (log) log.scrollTop = top;
-    if (S.simsOpen && !$('#preview-sheet').hidden && S.job?.test && simsOf(S.job).length !== S.simsN) showSims(); // les nouveaux trades simulés arrivent en direct
   });
   refreshAuth();
-  refreshHook();
   B.storage?.onChanged?.addListener((c, area) => { if (Object.keys(c).some(k => k.startsWith('autoCode'))) refreshAuth(); });
   onStoredChange(['settings'], 250, (v) => { S.neuronal = !!v.settings?.neuronalLookup; if (block()?.type === 'discovery') renderInspector(); });
   // Le compte à rebours seul : redessiner tout le panneau chaque seconde ferait sauter le défilement du journal.

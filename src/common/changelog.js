@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: '2.19.13',
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Mass send : « Lancer en confirmant » (mode développeur). Chaque trade attend ton clic sur « Envoyer » ou « Passer » avant de partir. Le bouton Tester est retiré.",
+        "Mass send: “Launch with confirmation” (developer mode). Every trade waits for you to click “Send” or “Skip” before it goes out. The Test button is gone."),
       item("Mass send : la source « Derniers owners actifs » et son réglage « vus en ligne depuis moins de N jours » sont visibles d'emblée.",
         "Mass send: the “Latest active owners” source and its “seen online within N days” setting are visible right away."),
       item("Zoom d'un trade : « Copier l'image » pour le coller dans Discord, « Vous donnez » au-dessus, et plus d'expiration sur un trade terminé.",

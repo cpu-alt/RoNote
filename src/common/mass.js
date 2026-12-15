@@ -886,9 +886,9 @@ const pack = (items) => ({ items, value: sum(items, i => num(i.value)), rap: sum
  *   no-candidates rien chez lui ne passe les règles
  *   no-match      rien ne tombe dans la fourchette de profit
  */
-export function planOffer(mine, theirs, cfg, wanted = null) {
+export function planOffer(mine, theirs, cfg, wanted = null, rand = Math.random) {
   if (cfg.give.prices) return planPriced(mine, theirs, cfg, wanted);
-  const gp = givePool(mine, cfg);
+  const gp = givePool(mine, cfg, rand);
   if (!gp.length || (cfg.give.mode === 'fixed' && gp.length < cfg.give.items.length)) return { skip: 'no-give' };
   const tp = getPool(theirs, cfg, wanted);
   if (!tp.length) return { skip: 'no-candidates' };
@@ -1028,5 +1028,6 @@ export const SKIP_LABEL = {
   'no-value': "un de ses items n'a pas de value Rolimon's",
   'value-loss': 'le trade perdrait de la value',
   'bad-size': 'offre mal formée',
-  verify: "ton inventaire n'a pas pu être relu : rien n'est parti"
+  verify: "ton inventaire n'a pas pu être relu : rien n'est parti",
+  refused: 'passé par toi (mode confirmation)'
 };
