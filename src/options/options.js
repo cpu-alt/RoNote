@@ -1151,11 +1151,13 @@ function wire() {
  */
 function groupCards() {
   for (const sec of document.querySelectorAll('main section.card')) {
-    let box = null;
+    // Chaque groupe et son sous-titre tiennent dans un bloc (.gblock) : sur grand écran les blocs se rangent en colonnes.
+    let block = null, box = null;
     for (const el of [...sec.children]) {
       if (el.matches('h2, .lead')) continue;
-      if (el.matches('h3')) { box = null; continue; }
-      if (!box) { box = document.createElement('div'); box.className = 'group'; el.before(box); }
+      if (el.matches('h3') || !block) { block = document.createElement('div'); block.className = 'gblock'; el.before(block); box = null; }
+      if (el.matches('h3')) { block.append(el); continue; }
+      if (!box) { box = document.createElement('div'); box.className = 'group'; block.append(box); }
       box.append(el);
     }
   }

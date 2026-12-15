@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: '2.19.13',
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Réglages sur toute la largeur : le menu collé à gauche, les cartes sur deux colonnes quand l'écran le permet, et des lignes qui s'adaptent à l'écran, au zoom et au panneau latéral.",
+        "Settings use the full width: the menu sticks to the left, cards sit in two columns when the screen allows, and lines adapt to the screen, the zoom and the side panel."),
       item("Réglages › Alertes : chaque alerte a son son sur sa ligne, une seule ligne Son en haut (volume, Tester, tout couper), et la watchlist a maintenant son son.",
         "Settings › Alerts: each alert has its sound on its own line, a single Sound line at the top (volume, Test, mute all), and the watchlist now has its own sound."),
       item("Les cinq notes d'un trade : une jauge du rouge au vert à la place de 1 à 5, et des notes tirées du son choisi pour l'alerte, en trois familles au choix.",

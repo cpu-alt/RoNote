@@ -51,13 +51,14 @@ body {
 }
 
 .shell {
-  display: grid; grid-template-columns: 230px minmax(0, 780px); gap: 28px;
-  justify-content: center; padding: 28px 24px 60px;
+  display: grid; grid-template-columns: clamp(200px, 16vw, 250px) minmax(0, 1fr); gap: clamp(18px, 2.4vw, 40px);
+  max-width: 1720px; margin: 0 auto; padding: 28px clamp(14px, 2.5vw, 44px) 60px;
 }
 
 /* ================================= menu ================================= */
 
-.side { position: sticky; top: 28px; align-self: start; }
+/* Le menu suit la page ; plus haut que la fenêtre (gros zoom, petit écran), il défile lui-même. */
+.side { position: sticky; top: 28px; align-self: start; max-height: calc(100vh - 40px); overflow-y: auto; scrollbar-width: none; }
 .brand { display: flex; align-items: center; gap: 11px; padding: 4px 8px 18px; }
 .brand-ic {
   display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px;
@@ -367,8 +368,6 @@ footer b { color: var(--dim); }
   .nav { flex-direction: row; gap: 4px; overflow-x: auto; scrollbar-width: none; }
   .nav a { white-space: nowrap; padding: 5px 10px 5px 6px; }
   .nav a > i { width: 22px; height: 22px; }
-  .row { flex-wrap: wrap; }
-  .checks { justify-content: flex-start; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -892,16 +891,12 @@ html { scrollbar-width: thin; scrollbar-color: #ffffff1c transparent; }
 .row.switch.sub b { font-size: 13px; }
 .row.ev-sub { margin-top: -6px; padding: 0 10px 14px 56px; border-top: 0; }
 .row.ev-sub:hover { background: none; }
-.row.ev-sub > .fields { flex: 1; }
+.row.ev-sub > .fields { flex: 1; grid-template-columns: repeat(auto-fit, minmax(150px, 240px)); }   /* un seul champ n'est pas tronqué */
 .row.ev-sub > .ev-sub-l { flex: none; color: var(--dim); font-size: 12px; font-weight: 650; }
 .row.ev-sub > .checks { flex: 1; justify-content: flex-start; max-width: none; }
 .field input[type=number] { width: 100%; }
 .row small a, p.hint a { color: var(--accent); text-decoration: none; white-space: nowrap; }
 .row small a:hover, p.hint a:hover { text-decoration: underline; }
-@media (max-width: 900px) {
-  .row.ev-sub { padding-left: 10px; }
-  .row.ev > span:not(.btnrow) { flex-basis: 60%; }
-}
 
 /* ================= pages : un titre, une carte par groupe (13 déc.) =================
    Comme les réglages de Chrome ou d'iOS : la page n'est plus une seule grande carte coupée de filets, chaque
@@ -916,3 +911,23 @@ section.card h3, section.card h2 + h3 { margin: 22px 2px 8px; padding: 0; border
 .group > p.hint:last-child { margin-bottom: 10px; }
 .group > .news, .group > .premium { padding-top: 10px; padding-bottom: 10px; }
 .main.searching .group:not(:has(.row:not(.miss))) { display: none; }   /* recherche : pas de carte vide */
+
+/* ============ toute la largeur (15 déc.) ============
+   Le contenu prend la largeur de la fenêtre au lieu d'une colonne de 780 px. Dès qu'il y a la place pour deux
+   blocs de 520 px, les groupes se rangent sur deux colonnes (trois sur très grand écran) ; un bloc n'est jamais
+   coupé. Les lignes se replient selon la largeur de LEUR carte (container query), pas celle de la fenêtre :
+   même rendu quel que soit l'écran, le zoom ou le panneau latéral ouvert. */
+section.card:not([hidden]) { columns: 3 520px; column-gap: 18px; }
+section.card > h2, section.card > .lead { column-span: all; }
+.gblock { break-inside: avoid; display: flow-root; }
+.gblock > h3:first-child { margin-top: 0; }
+section.card > .lead + .gblock > h3:first-child, section.card > h2 + .gblock > h3:first-child { margin-top: 4px; }
+.group { container-type: inline-size; }
+@container (max-width: 640px) { .ev-snd select { width: 124px; } }
+@container (max-width: 470px) {
+  .row { flex-wrap: wrap; }
+  .row.ev > span:not(.btnrow) { flex-basis: calc(100% - 110px); }
+  .row.ev-sub { padding-left: 10px; }
+  .checks { justify-content: flex-start; max-width: none; }
+}
+.main.searching section.card, section.card:not(:has(> .gblock ~ .gblock)) { columns: auto; }   /* un seul bloc : toute la largeur */
