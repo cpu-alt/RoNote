@@ -449,6 +449,23 @@ console.log('\nGarde-fous : contrôle avant envoi, values, trades envoyés surve
   const j9 = await R.getJob();
   check('429 de suite : pause de 10 min, puis de 20', p1 === 10 * 60e3 && j9.pauseUntil - now === 20 * 60e3 && j9.limits === 2);
   await reset(d9);
+
+  // Arrêté pendant un tour (lecture d'inventaire lente) : rien ne part, et la fin du tour ne relance pas le job.
+  let stopped = false;
+  const d10 = deps({ theirItems: async (uid) => { if (!stopped) { stopped = true; await R.controlJob('stop', d10, clock); } return { items: [item('t' + uid, 100, 1150)] }; } });
+  await R.startJob(one(), d10, clock);
+  await new Promise(res => setTimeout(res, 10));
+  const j10 = await R.getJob();
+  check('arrêté pendant un tour : rien n\'est envoyé et le job reste arrêté', d10.sent.length === 0 && j10.status === 'stopped');
+  await reset(d10);
+  let paused = false;
+  const d11 = deps({ theirItems: async (uid) => { if (!paused) { paused = true; await R.controlJob('pause', d11, clock); } return { items: [item('t' + uid, 100, 1150)] }; } });
+  await R.startJob(one(), d11, clock);
+  await new Promise(res => setTimeout(res, 10));
+  check('mis en pause pendant un tour : rien n\'est envoyé, le joueur attend la reprise', d11.sent.length === 0 && (await R.getJob()).status === 'paused');
+  await R.controlJob('resume', d11, clock); await R.massTick(d11, clock);
+  check('… et part à la reprise', d11.sent.length === 1);
+  await reset(d11);
 }
 
 console.log('\nFlip : écouler un item avec une perte fixée en R$');

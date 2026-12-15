@@ -202,6 +202,8 @@ async function processTarget(job, tgt, ctx) {
   if (no) return { kind: 'skip', reason: no, plan: final };
   // Mode test : tout le chemin d'un vrai envoi (inventaires relus, contrôles), sauf l'envoi.
   if (job.test) return { kind: 'sim', plan: final };
+  // Arrêté ou mis en pause pendant ce tour (contrôles relus juste avant) : rien ne part.
+  if (await ctx.overruled?.()) return { kind: 'halt' };
   let res = await deps.send({ partnerId: tgt.id, partner: tgt.name, plan: final });
   // Refusé parce qu'un de ses items est parti entre-temps : son inventaire relu, l'offre est remontée
   // dessus et repart UNE fois (au lieu de perdre ce joueur). Pas d'autre essai : on reste sobre.
@@ -296,7 +298,7 @@ function entryOf(tgt, r) {
   }
   // Un trade simulé : chaque item avec sa value et son RAP, pour le juger dans la page.
   if (r.kind === 'sim') {
-    const side = (list) => list.map(i => ({ n: i.name || '?', v: Number(i.value) || 0, r: Number(i.rap) || Number(i.value) || 0, p: i.projected ? 1 : undefined,
+    const side = (list) => list.map(i => ({ n: i.name || '?', v: Number(i.value) || 0, r: Number(i.rap) || Number(i.value) || 0, p: i.projected ? 1 : undefined, u: i.uaid != null ? String(i.uaid) : undefined,
       a: Number(i.assetId) || undefined, b: Number(i.bundleId) || undefined, l: Number(i.legacyAssetId) || undefined }));
     return { ...base, kind: 'sim', items: { give: side(r.plan.give), get: side(r.plan.get) }, gap: r.plan.gap };
   }
@@ -333,25 +335,41 @@ export function massTick(deps, clock = Date.now, rnd = Math.random) {
   return busy;
 }
 
+/**
+ * Un contrôle (pause, reprise, arrêt) passé pendant un tour, sur une autre copie du job : sa décision l'emporte,
+ * le travail du tour (journal, compteurs, file) est gardé. false : le job a été effacé ou remplacé, rien à réécrire.
+ */
+async function adopt(job) {
+  const cur = await getJob();
+  if (!cur || cur.id !== job.id) return false;
+  if ((cur.ctl || 0) !== (job.ctl || 0)) for (const k of ['status', 'reason', 'endedAt', 'hooked', 'ctl', 'pauseUntil', 'streak']) job[k] = cur[k];
+  return true;
+}
+
 async function tickOnce(deps, clock, rnd) {
   const job = await getJob();
   if (!job || job.status !== 'running') return job;
   if (job.pauseUntil > clock()) { await schedule(job, job.pauseUntil); await saveJob(job); return job; }
   job.pauseUntil = 0;
   const me = Number(await deps.me()) || 0;
-  if (!me) { finish(job, 'paused', 'not-logged', clock()); await saveJob(job); return job; }
-  if (!(await valuesOk(job, deps, clock()))) { finish(job, 'paused', 'values', clock()); await saveJob(job); return job; }
+  if (!me) { if (await adopt(job) && job.status === 'running') finish(job, 'paused', 'not-logged', clock()); await saveJob(job); return job; }
+  if (!(await valuesOk(job, deps, clock()))) { if (await adopt(job) && job.status === 'running') finish(job, 'paused', 'values', clock()); await saveJob(job); return job; }
   let mine;
   try { mine = await deps.myItems(); } catch (e) {
+    if (!(await adopt(job))) return getJob();
     log(job, { kind: 'error', msg: String(e?.message || e) }, clock());
     await schedule(job, clock() + 60_000); await saveJob(job); return job;
   }
   const sentMap = await get(SENT, {});
   const pending = await pendingSet(deps);
-  const ctx = { deps, mine, me, sentMap, pending, now: 0 };
+  // Pause, reprise ou arrêt pendant ce tour (controlJob, sur une autre copie du job) : relu avant chaque joueur
+  // et juste avant chaque envoi ; sans ça, la fin du tour réécrivait « en cours » par-dessus l'arrêt.
+  const overruled = async () => { const cur = await getJob(); return !cur || cur.id !== job.id || (cur.ctl || 0) !== (job.ctl || 0); };
+  const ctx = { deps, mine, me, sentMap, pending, now: 0, overruled };
   const t0 = clock();
   let sent = false, examined = 0;
   while (!sent && examined < TICK_TARGETS && clock() - t0 < TICK_BUDGET && job.status === 'running') {
+    if (await overruled()) break;
     let tgt;
     try { tgt = await nextTarget(job, deps); } catch (e) {
       if (e?.status === 429) { limitPause(job, clock()); log(job, { kind: 'limited', msg: 'liste des cibles' }, clock()); break; }
@@ -363,6 +381,7 @@ async function tickOnce(deps, clock, rnd) {
     examined++; job.stats.examined++;
     ctx.now = clock();
     const r = await processTarget(job, tgt, ctx);
+    if (r.kind === 'halt') { job.queue.unshift(tgt); examined--; job.stats.examined--; break; }
     const entry = entryOf(tgt, r);
     log(job, entry, clock());
     if (r.kind === 'skip') { job.stats.skipped++; job.stats.why ||= {}; job.stats.why[r.reason] = (job.stats.why[r.reason] || 0) + 1; continue; }
@@ -390,6 +409,7 @@ async function tickOnce(deps, clock, rnd) {
   }
   for (const [k, v] of Object.entries(sentMap)) if (clock() - v > SENT_KEEP) delete sentMap[k];
   if (sent) await put(SENT, sentMap);
+  if (!(await adopt(job))) return getJob();
   await testEnded(job, deps);
   const delay = job.cfg.pace.delay * 1000 * (0.8 + 0.4 * rnd());
   await schedule(job, job.pauseUntil || clock() + (sent ? delay : 30_000));
@@ -423,6 +443,7 @@ export async function controlJob(action, deps, clock = Date.now) {
   if (action === 'pause' && job.status === 'running') finish(job, 'paused', 'user', clock());
   if (action === 'resume' && job.status === 'paused') { job.status = 'running'; job.reason = null; job.endedAt = null; job.streak = 0; job.pauseUntil = 0; }
   if (action === 'clear' && job.status !== 'running') { await B.storage.local.remove(JOB); await safe(() => B.alarms.clear(ALARM)); return null; }
+  job.ctl = (job.ctl || 0) + 1;            // un tour en cours le verra (tickOnce) et ne réécrira pas par-dessus
   await testEnded(job, deps);
   await saveJob(job);
   if (job.status === 'running') massTick(deps, clock).catch(() => {});

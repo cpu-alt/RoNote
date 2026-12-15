@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: '2.19.13',
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Mass send : Stop et Pause obéissent tout de suite, même au milieu d'un tour : plus aucun trade ne part après Stop.",
+        "Mass send: Stop and Pause take effect at once, even mid-round: no trade goes out after Stop anymore."),
       item("Réglages : les nombres se règlent avec − et +, avec leur unité ; l'interface se choisit en deux boutons ; Sauvegarde rangée en trois blocs.",
         "Settings: numbers are set with − and +, with their unit; the interface is picked with two buttons; Backup sorted into three blocks."),
       item("Réglages › Valeurs refait : la base de calcul en trois cartes et le seuil spéculatif au curseur.",
