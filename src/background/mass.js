@@ -77,6 +77,10 @@ export async function deleteFlow(id) {
 
 export async function getJob() { return get(JOB, null); }
 const saveJob = (job) => put(JOB, job);
+// Les lecture-écriture du job (contrôles, fin d'un tour) passent l'une après l'autre : sinon un Stop qui a lu le job
+// avant la fin d'un tour réécrit sa vieille copie par-dessus, et le trade de ce tour sort du journal et du compteur.
+let jobLock = Promise.resolve();
+const locked = (fn) => { const p = jobLock.then(fn, fn); jobLock = p.catch(() => {}); return p; };
 
 function log(job, entry, now) {
   job.log.unshift({ at: now, ...entry });
@@ -200,10 +204,10 @@ async function processTarget(job, tgt, ctx) {
   if (final.skip) return { kind: 'skip', reason: final.skip };
   let no = guardPlan(final, fresh, theirs, job.cfg);
   if (no) return { kind: 'skip', reason: no, plan: final };
+  // Arrêté ou mis en pause pendant ce tour (contrôles relus juste avant) : rien ne part, même en test.
+  if (await ctx.overruled?.()) return { kind: 'halt' };
   // Mode test : tout le chemin d'un vrai envoi (inventaires relus, contrôles), sauf l'envoi.
   if (job.test) return { kind: 'sim', plan: final };
-  // Arrêté ou mis en pause pendant ce tour (contrôles relus juste avant) : rien ne part.
-  if (await ctx.overruled?.()) return { kind: 'halt' };
   let res = await deps.send({ partnerId: tgt.id, partner: tgt.name, plan: final });
   // Refusé parce qu'un de ses items est parti entre-temps : son inventaire relu, l'offre est remontée
   // dessus et repart UNE fois (au lieu de perdre ce joueur). Pas d'autre essai : on reste sobre.
@@ -352,13 +356,15 @@ async function tickOnce(deps, clock, rnd) {
   if (job.pauseUntil > clock()) { await schedule(job, job.pauseUntil); await saveJob(job); return job; }
   job.pauseUntil = 0;
   const me = Number(await deps.me()) || 0;
-  if (!me) { if (await adopt(job) && job.status === 'running') finish(job, 'paused', 'not-logged', clock()); await saveJob(job); return job; }
-  if (!(await valuesOk(job, deps, clock()))) { if (await adopt(job) && job.status === 'running') finish(job, 'paused', 'values', clock()); await saveJob(job); return job; }
+  if (!me) return locked(async () => { if (!(await adopt(job))) return getJob(); if (job.status === 'running') finish(job, 'paused', 'not-logged', clock()); await saveJob(job); return job; });
+  if (!(await valuesOk(job, deps, clock()))) return locked(async () => { if (!(await adopt(job))) return getJob(); if (job.status === 'running') finish(job, 'paused', 'values', clock()); await saveJob(job); return job; });
   let mine;
   try { mine = await deps.myItems(); } catch (e) {
-    if (!(await adopt(job))) return getJob();
-    log(job, { kind: 'error', msg: String(e?.message || e) }, clock());
-    await schedule(job, clock() + 60_000); await saveJob(job); return job;
+    return locked(async () => {
+      if (!(await adopt(job))) return getJob();
+      log(job, { kind: 'error', msg: String(e?.message || e) }, clock());
+      await schedule(job, clock() + 60_000); await saveJob(job); return job;
+    });
   }
   const sentMap = await get(SENT, {});
   const pending = await pendingSet(deps);
@@ -409,11 +415,15 @@ async function tickOnce(deps, clock, rnd) {
   }
   for (const [k, v] of Object.entries(sentMap)) if (clock() - v > SENT_KEEP) delete sentMap[k];
   if (sent) await put(SENT, sentMap);
-  if (!(await adopt(job))) return getJob();
-  await testEnded(job, deps);
-  const delay = job.cfg.pace.delay * 1000 * (0.8 + 0.4 * rnd());
-  await schedule(job, job.pauseUntil || clock() + (sent ? delay : 30_000));
-  await saveJob(job);
+  const kept = await locked(async () => {
+    if (!(await adopt(job))) return false;
+    await testEnded(job, deps);
+    const delay = job.cfg.pace.delay * 1000 * (0.8 + 0.4 * rnd());
+    await schedule(job, job.pauseUntil || clock() + (sent ? delay : 30_000));
+    await saveJob(job);
+    return true;
+  });
+  if (!kept) return getJob();
   await safe(() => massWatch(deps, clock));
   return (await getJob()) || job;
 }
@@ -437,6 +447,12 @@ export async function startJob(flow, deps, clock = Date.now, { test = false } = 
 }
 
 export async function controlJob(action, deps, clock = Date.now) {
+  const job = await locked(() => controlNow(action, deps, clock));
+  if (job?.status === 'running') massTick(deps, clock).catch(() => {});
+  return job;
+}
+
+async function controlNow(action, deps, clock) {
   const job = await getJob();
   if (!job) return null;
   if (action === 'stop' && job.status !== 'done') finish(job, 'stopped', 'user', clock());
@@ -446,8 +462,7 @@ export async function controlJob(action, deps, clock = Date.now) {
   job.ctl = (job.ctl || 0) + 1;            // un tour en cours le verra (tickOnce) et ne réécrira pas par-dessus
   await testEnded(job, deps);
   await saveJob(job);
-  if (job.status === 'running') massTick(deps, clock).catch(() => {});
-  else await safe(() => B.alarms.clear(ALARM));
+  if (job.status !== 'running') await safe(() => B.alarms.clear(ALARM));
   return job;
 }
 

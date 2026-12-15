@@ -22,3 +22,4 @@ src/assets/flex/sounds/perso/
 # test stratégique du Mass send : mon userId et l'URL du webhook Discord (tools/strat-test.mjs)
 .strat-test.env
 !tools/fixtures/*.zip
+.mass-sim-cache/

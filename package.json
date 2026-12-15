@@ -14,7 +14,8 @@
     "strat": "node tools/strat-test.mjs",
     "serve": "python tools/serve.py",
     "icons": "powershell -ExecutionPolicy Bypass -File tools/make-icons.ps1",
-    "build:canvas": "vite build --config mass-canvas/vite.config.js"
+    "build:canvas": "vite build --config mass-canvas/vite.config.js",
+    "mass-sim": "node tools/mass-sim.mjs"
   },
   "devDependencies": {
     "@radix-ui/react-slider": "1.6.3",
