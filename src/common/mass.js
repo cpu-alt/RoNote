@@ -983,7 +983,10 @@ function planPriced(mine, theirs, cfg, wanted) {
     const got = c.basis === 'both' ? Math.min(plan.gap, plan.marginRap) : plan.gap;
     const score = Math.abs(got - (c.margin.greedy ? c.margin.max : c.margin.min + w * AIM)) / w
       - (c.margin.spread ? SPREAD * (plan.give.length + plan.get.length - 2) : 0);
-    if (!best || score < best.score) best = { plan, score };
+    // Le moins envoyé d'abord (cfg.used, tenu par l'envoi), puis celui dont le prix tombe le mieux : sinon le même
+    // projected partait à presque tout le monde et les autres jamais.
+    const n = num(cfg.used?.[id]);
+    if (!best || n < best.n || (n === best.n && score < best.score)) best = { plan, score, n };
   }
   return best ? best.plan : { skip };
 }

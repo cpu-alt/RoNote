@@ -166,6 +166,8 @@ function skipBroken(job) {
 }
 
 const names = (list) => list.map(i => i.name || '?');
+/** Combien de fois chaque item est parti pendant cet envoi (planPriced fait tourner les projecteds). */
+const useItems = (job, plan) => { job.used ||= {}; for (const i of plan.give) job.used[i.uaid] = (job.used[i.uaid] || 0) + 1; };
 /** Un tirage fixe par clé (mulberry32 sur un hachage de la clé) : seeded(k)() rend chaque fois la même suite. */
 const seeded = (key) => () => {
   let h = 2166136261;
@@ -199,7 +201,9 @@ async function processTarget(job, tgt, ctx) {
   // Mode confirmation : le tirage de « tout mon inventaire » est fixe pour un joueur, sinon le trade validé
   // ne reviendrait jamais à l'identique au tour suivant.
   const rand = () => (job.confirm ? seeded(`${job.id}:${tgt.id}`)() : Math.random);
-  const plan = planOffer(mine, inv?.items || [], job.cfg, tgt.wanted, rand());
+  // Les items déjà envoyés pendant cet envoi : un projected à son prix tourne avec les autres (common/mass.js planPriced).
+  const cfg = job.used ? { ...job.cfg, used: job.used } : job.cfg;
+  const plan = planOffer(mine, inv?.items || [], cfg, tgt.wanted, rand());
   if (plan.skip) return { kind: 'skip', reason: plan.skip };
   if (job.preview) return { kind: 'offer', plan };
   // Garde-fou : mon inventaire relu à l'instant (un item parti ou passé en hold depuis le cache),
@@ -211,7 +215,7 @@ async function processTarget(job, tgt, ctx) {
   ctx.mine = fresh;
   const usable = fresh.filter(i => !bad[i.uaid]);
   let theirs = inv?.items || [];
-  let final = planOffer(usable, theirs, job.cfg, tgt.wanted, rand());
+  let final = planOffer(usable, theirs, cfg, tgt.wanted, rand());
   if (final.skip) return { kind: 'skip', reason: final.skip };
   let no = guardPlan(final, fresh, theirs, job.cfg);
   if (no) return { kind: 'skip', reason: no, plan: final };
@@ -229,7 +233,7 @@ async function processTarget(job, tgt, ctx) {
     const again = await safe(() => deps.theirItems(tgt.id, true), null);
     if (again && guardPlan(final, fresh, again.items || [], job.cfg) === 'their-gone') {
       theirs = again.items || [];
-      const next = planOffer(usable, theirs, job.cfg, tgt.wanted, rand());
+      const next = planOffer(usable, theirs, cfg, tgt.wanted, rand());
       no = next.skip ? 'their-gone' : guardPlan(next, fresh, theirs, job.cfg);
       if (no) return { kind: 'skip', reason: 'their-gone', plan: final };
       // L'offre remontée n'est pas celle qu'il a validée : elle lui est montrée à son tour.
@@ -418,12 +422,14 @@ async function tickOnce(deps, clock, rnd) {
     // pas de « déjà contacté », pas de surveillance. Le tour continue, pour en voir plus vite.
     if (r.kind === 'sim') {
       if (deps.simHook) await safe(() => deps.simHook(job.log[0], job)); // sur Discord, si un webhook est branché
+      useItems(job, r.plan);
       job.stats.sent++; job.streak = 0; job.limits = 0;
       job.sentAt = [...(job.sentAt || []), clock()].filter(t => clock() - t < RATE_WINDOW).slice(-200);
       if (job.stats.sent >= job.cfg.pace.maxTrades) finish(job, 'done', 'max', clock());
       continue;
     }
     if (r.kind === 'sent') {
+      useItems(job, r.plan);
       sent = true; job.stats.sent++; job.streak = 0; job.limits = 0; sentMap[tgt.id] = clock();
       pending.add(tgt.id);
       job.sentAt = [...(job.sentAt || []), clock()].filter(t => clock() - t < RATE_WINDOW).slice(-200);

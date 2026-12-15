@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: '2.19.13',
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Mass send : tes projecteds tournent. Parmi ceux qui collent à ton prix, RoNote envoie celui qu'il a le moins envoyé, au lieu du même à tout le monde.",
+        "Mass send: your projecteds take turns. Among those that fit your price, RoNote sends the one it has sent least, instead of the same one to everyone."),
       item("Mass send : « Le même prix pour tous mes projecteds », un seul réglage pour tous (coché d'office) ; décoché, chacun a le sien.",
         "Mass send: “Same price for all my projecteds”, one setting for all of them (on by default); untick it to price each one."),
       item("Mass send : « Lancer en confirmant » (mode développeur). Chaque trade attend ton clic sur « Envoyer » ou « Passer » avant de partir. Le bouton Tester est retiré.",

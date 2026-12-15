@@ -801,6 +801,33 @@ console.log('\nRoNote Elite');
     blocks: [...build([['list'], ['account'], ['give'], ['request'], ['pace']]).blocks, { ...M.newBlock('strategy'), id: 'loose', kind: 'freeup' }] }));
 }
 
+console.log('\nProjecteds à leur prix : ils tournent');
+{
+  // Deux projecteds au même prix ; p1 tombe toujours mieux. Sans rotation, p1 partait à tout le monde.
+  const mine = [item('p1', 1, 10000, { rap: 15000, projected: true }), item('p2', 2, 10000, { rap: 15000, projected: true })];
+  const flow = build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'],
+    ['give', { mode: 'proj', items: [{ uaid: 'p1', aim: 'equal', on: 'value' }, { uaid: 'p2', aim: 'equal', on: 'value' }] }],
+    ['strategy', { kind: 'flip' }], ['request', { max: 1 }], ['pace', { maxTrades: 4 }]]);
+  const cfg = M.compileFlow(flow);
+  const theirs = [item('t', 100, 10000)];
+  const first = M.planOffer(mine, theirs, cfg).give[0].uaid;
+  check('à égalité d’envois : celui dont le prix tombe le mieux', !!first);
+  check('… puis celui qui est le moins parti', M.planOffer(mine, theirs, { ...cfg, used: { [first]: 1 } }).give[0].uaid !== first);
+  const three = M.compileFlow(build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'],
+    ['give', { mode: 'proj', items: ['p1', 'p2', 'p3'].map(u => ({ uaid: u, aim: 'equal', on: 'value' })) }], ['strategy', { kind: 'flip' }], ['request', { max: 1 }], ['pace']]));
+  check('… sans jamais sortir du prix : un projected qui ne colle pas n’est pas pris, même moins envoyé',
+    M.planOffer([...mine, item('p3', 3, 30000, { projected: true })], theirs, { ...three, used: { p1: 3, p2: 3 } }).give[0].uaid !== 'p3');
+  let now = 4e12;
+  const clock = () => now;
+  store.clear();
+  const d = deps({ myItems: async () => mine, theirItems: async (uid) => (uid === 13 ? { private: true, items: [] } : { items: [item('t' + uid, 100, 10000)] }),
+    owners: async () => ({ owners: [11, 12, 14, 15, 16, 17].map(id => ({ id })), next: '' }) });
+  await R.startJob(flow, d, clock, { test: true });
+  await new Promise(res => setTimeout(res, 10));
+  const sims = (await R.getJob()).log.filter(e => e.kind === 'sim').map(e => e.items.give[0].u);
+  check('sur un envoi : les deux projecteds partent tour à tour', sims.length === 4 && sims.filter(u => u === 'p1').length === 2 && sims.filter(u => u === 'p2').length === 2);
+}
+
 console.log('\nMode confirmation (développeur)');
 {
   let now = 3e12;

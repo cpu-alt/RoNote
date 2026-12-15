@@ -5,6 +5,7 @@ l'utilisateur, pas la liste des commits.
 
 ## v2.19.13 : le compteur des trades envoyés, et le Studio Flex
 
+- **Mass send : tes projecteds tournent.** Avec « Mes projecteds, chacun à son prix », RoNote prenait pour chaque joueur celui dont le prix tombait le mieux : souvent le même, à tout le monde. Il prend maintenant, parmi ceux qui collent à ton prix, celui qu'il a le moins envoyé pendant l'envoi.
 - **Mass send : le même prix pour tous tes projecteds.** Dans « Mes projecteds, chacun à son prix », une case « Le même prix pour tous mes projecteds » (cochée d'office) : un seul réglage (perte, égal, overpay ou Smart ; value ou RAP) vaut pour tous, chaque projected garde son résumé en clair. Décochée, chacun retrouve ses propres boutons.
 - **Mass send : « Lancer en confirmant » (mode développeur).** Un vrai envoi, mais chaque trade s'arrête juste avant de partir et s'affiche dans le panneau de l'envoi : « Envoyer ce trade » le fait partir tel quel (après un dernier contrôle ; s'il a changé entre-temps, le nouveau est montré), « Passer ce joueur » le saute. Le bouton Tester et l'envoi des trades simulés sur Discord sont retirés de la page.
 - **Mass send : « Derniers owners actifs » se voit.** La source qui envoie aux propriétaires d'un item vus en ligne le plus récemment (d'après Rolimon's) porte ce nom partout, et son réglage « Vus en ligne depuis moins de N jours » n'est plus replié dans les réglages avancés.
