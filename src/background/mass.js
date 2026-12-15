@@ -191,8 +191,15 @@ async function processTarget(job, tgt, ctx) {
   // Un trade de moi attend déjà sa réponse (envoyé d'ici ou à la main) : un second ne ferait que l'agacer.
   if (ctx.pending?.has(tgt.id)) return { kind: 'skip', reason: 'pending' };
   // Avant l'inventaire (plusieurs pages) : une petite requête, gardée 5 min, écarte ceux qui ont fermé leurs trades.
-  const can = await safe(() => deps.canTrade(tgt.id), null);
-  if (can === false) return { kind: 'skip', reason: 'cannot-trade' };
+  // Rien ne part sans le « oui » de Roblox : sans réponse, une seconde demande ; toujours rien, ce joueur est sauté.
+  let can = await safe(() => deps.canTrade(tgt.id), null);
+  if (can == null) can = await safe(() => deps.canTrade(tgt.id), null);
+  if (can?.limited) return { kind: 'limited', msg: 'can-trade-with' };
+  if (can == null) return { kind: 'skip', reason: 'cannot-check' };
+  if ((typeof can === 'object' ? can.canTrade : can) === false) {
+    // Le refus vient de mon compte (restriction, réglages de trade) : tous les joueurs suivants échoueraient aussi.
+    return /^Sender/i.test(String(can.status || '')) ? { kind: 'me-blocked', msg: String(can.status) } : { kind: 'skip', reason: 'cannot-trade' };
+  }
   let inv;
   try { inv = await deps.theirItems(tgt.id); } catch (e) {
     return e?.status === 429 ? { kind: 'limited', msg: String(e?.message || e) } : { kind: 'skip', reason: 'error', msg: String(e?.message || e) };
@@ -438,6 +445,7 @@ async function tickOnce(deps, clock, rnd) {
       continue;
     }
     if (r.kind === 'challenge') { job.queue.unshift(tgt); finish(job, 'paused', '2sv', clock()); break; }
+    if (r.kind === 'me-blocked') { job.queue.unshift(tgt); finish(job, 'paused', 'me-blocked', clock()); break; }
     if (r.kind === 'limited') { job.queue.unshift(tgt); limitPause(job, clock()); break; }
     job.stats.errors++; job.streak++;
     if (job.streak >= ERRORS_MAX) { finish(job, 'paused', 'errors', clock()); break; }

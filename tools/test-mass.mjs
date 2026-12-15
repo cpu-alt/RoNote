@@ -828,6 +828,31 @@ console.log('\nProjecteds à leur prix : ils tournent');
   check('sur un envoi : les deux projecteds partent tour à tour', sims.length === 4 && sims.filter(u => u === 'p1').length === 2 && sims.filter(u => u === 'p2').length === 2);
 }
 
+console.log('\nAvant chaque envoi : Roblox dit oui');
+{
+  let now = 5e12;
+  const clock = () => now;
+  const run = async (canTrade) => {
+    store.clear();
+    let asked = 0;
+    const d = deps({ canTrade: async (uid) => { asked++; return canTrade(uid); } });
+    await R.startJob(ready(), d, clock);
+    await new Promise(res => setTimeout(res, 10));
+    return { d, job: await R.getJob(), asked };
+  };
+  let r = await run(() => null);
+  check('Roblox ne répond pas (deux fois) : rien ne part, le joueur est sauté', r.d.sent.length === 0 && r.job.stats.why['cannot-check'] > 0 && r.asked >= 2);
+  let calls = 0;
+  r = await run(() => (++calls % 2 ? null : { canTrade: true, status: 'CanTrade' }));
+  check('… pas de réponse puis « oui » : le trade part', r.d.sent.length === 1);
+  r = await run(() => ({ canTrade: false, status: 'SenderCannotTrade' }));
+  check('le refus vient de mon compte : pause, rien ne part, le joueur reste en tête de file', r.d.sent.length === 0 && r.job.status === 'paused' && r.job.reason === 'me-blocked' && r.job.queue[0]?.id === 11);
+  r = await run(() => ({ canTrade: false, status: 'ReceiverPrivacySettingsTooRestrictive' }));
+  check('le refus vient du joueur : sauté, l’envoi continue', r.d.sent.length === 0 && r.job.status !== 'paused' && r.job.stats.why['cannot-trade'] >= 4);
+  r = await run(() => ({ limited: true }));
+  check('vérification freinée par Roblox (429) : pause, pas d’envoi à l’aveugle', r.d.sent.length === 0 && r.job.pauseUntil > now);
+}
+
 console.log('\nMode confirmation (développeur)');
 {
   let now = 3e12;

@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: '2.19.13',
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Mass send : rien ne part sans le « oui » de Roblox. Un joueur que Roblox ne confirme pas est sauté ; un refus qui vient de ton compte met l'envoi en pause, avec l'explication.",
+        "Mass send: nothing goes out without Roblox's OK. A player Roblox doesn't confirm is skipped; a refusal that comes from your own account pauses the run, with the reason."),
       item("Mass send : tes projecteds tournent. Parmi ceux qui collent à ton prix, RoNote envoie celui qu'il a le moins envoyé, au lieu du même à tout le monde.",
         "Mass send: your projecteds take turns. Among those that fit your price, RoNote sends the one it has sent least, instead of the same one to everyone."),
       item("Mass send : « Le même prix pour tous mes projecteds », un seul réglage pour tous (coché d'office) ; décoché, chacun a le sien.",

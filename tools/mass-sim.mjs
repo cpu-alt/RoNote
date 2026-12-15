@@ -239,7 +239,7 @@ function makeDeps(sc) {
     },
     decline: async () => { VIOL.push('decline appelé'); throw new Error('BLOQUÉ (decline)'); },
     pendingWith: async () => (f.pending || []),
-    canTrade: async (uid) => { count('canTrade'); return (f.cannot || []).includes(uid) ? false : null; },
+    canTrade: async (uid) => { count('canTrade'); return (f.cannot || []).includes(uid) ? { canTrade: false, status: 'ReceiverCannotTrade' } : { canTrade: true, status: 'CanTrade' }; },
     owners: async (itemId, cursor) => {
       count('owners');
       const users = ownersOf.get(Number(itemId))?.users || [];

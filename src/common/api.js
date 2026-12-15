@@ -962,7 +962,7 @@ export async function canTradeWith(userId) {
     const v = { canTrade: j?.canTrade !== false, status: String(j?.status || '') };
     capSet(canTradeCache, uid, { at: Date.now(), v });
     return v;
-  } catch { return null; }
+  } catch (e) { return e?.status === 429 ? { limited: true } : null; }   // freiné : le mass send fait une pause au lieu d'envoyer à l'aveugle
 }
 
 /**
