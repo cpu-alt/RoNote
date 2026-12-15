@@ -10,7 +10,7 @@
 //
 // Usage : npm run mass-sim [-- joueurs=40] [-- seul=motif] [-- sans-discord]
 // Réglages : `.strat-test.env` (ignoré par git) : RONOTE_TEST_USER, RONOTE_TEST_WEBHOOK.
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
 
 /* ------------------------------ réglages ------------------------------ */
 try {
@@ -843,6 +843,232 @@ async function runFuzz(N, seed0) {
   }
   console.log('');
   return { stats, fails };
+}
+
+/* ============================ série 5 : la grille ============================
+ * Chaque réglage de chaque bloc, toutes ses valeurs (ou ses valeurs limites pour un nombre libre).
+ *  A. Les sources : produit complet de leurs réglages, chaque liste de cibles recontrôlée contre les données brutes.
+ *  B. Les bornes : chaque champ numérique avec des valeurs folles (négatif, énorme, texte, vide) → resté dans ses bornes.
+ *  C. L'échange : une grille « 3 à 3 » (chaque triplet de valeurs de 3 réglages différents apparaît au moins une fois),
+ *     chaque config appliquée aux 40 vrais joueurs, chaque offre recontrôlée.
+ *  D. Le rythme : délai × nombre de trades × délai de recontact, sur le moteur en envoi à blanc. */
+async function runGrid() {
+  const P = [];                                   // problèmes
+  const say = (m) => { P.push(m); };
+  const count = { sources: 0, bornes: 0, configs: 0, plans: 0, offers: 0, rythme: 0 };
+  const nowMs = Date.now();
+
+  // ---------- A. les sources ----------
+  const copiesBy = [];
+  for (const f of readdirSync(CACHE).filter(f => f.startsWith('item-')).slice(0, 3)) copiesBy.push(parseItemCopies(JSON.parse(readFileSync(new URL(f, CACHE), 'utf8')).v || ''));
+  for (const copies of copiesBy) for (const days of [1, 2, 3, 7, 14, 30, 90, 365]) for (const held of [0, 1, 7, 30, 365, 3650]) for (const max of [1, 5, 50, 100, 500]) {
+    count.sources++;
+    const src = M.compileSource({ type: 'rolimons', items: [{ id: 1, name: 'x' }], days, held, max });
+    const out = M.pickRecentOwners(copies, src, nowMs);
+    const ok = new Map();
+    for (const c of copies) if (c.id > 1 && c.online >= nowMs - days * 864e5 && (!held || c.at >= nowMs - held * 864e5)) ok.set(c.id, Math.max(ok.get(c.id) || 0, c.online));
+    const tag = `owners actifs days=${days} held=${held} max=${max}`;
+    if (out.length !== Math.min(max, ok.size)) say(`${tag} : ${out.length} joueurs, attendu ${Math.min(max, ok.size)}`);
+    if (new Set(out.map(u => u.id)).size !== out.length) say(`${tag} : un joueur deux fois`);
+    for (const u of out) if (!ok.has(u.id)) { say(`${tag} : ${u.name} ne passe pas les filtres`); break; }
+    const tops = [...ok.values()].sort((a, b) => b - a);
+    if (out.length && Math.min(...out.map(u => ok.get(u.id))) < tops[out.length - 1]) say(`${tag} : pas les plus récemment en ligne`);
+  }
+  const tierSets = [[], ...M.TIERS.map(t => [t]), ['regular', 'active', 'experienced'], M.TIERS.slice()];
+  for (const tiers of tierSets) for (const min of [0, 1000, 50e3, 1e6]) for (const noStorage of [true, false]) for (const max of [1, 10, 100, 500]) {
+    count.sources++;
+    const src = M.compileSource({ type: 'discovery', kind: 'both', tiers, min, noStorage, max });
+    const out = M.pickProfiles(PROFILES, src);
+    const ok = PROFILES.filter(x => (!tiers.length || tiers.includes(x.tier)) && (!min || x.value >= min) && !(noStorage && x.storage));
+    const tag = `discovery tiers=${tiers.join('+') || 'tous'} min=${min} noStorage=${noStorage} max=${max}`;
+    if (out.length !== Math.min(max, ok.length)) say(`${tag} : ${out.length} profils, attendu ${Math.min(max, ok.length)}`);
+    if (out.some(u => !ok.some(x => x.id === u.id))) say(`${tag} : un profil hors filtres`);
+  }
+  const offerIds = [...new Set(DEALS.deals.flatMap(d => d.get.map(i => i.id)))].slice(0, 2), wantIds = [...new Set(DEALS.deals.flatMap(d => d.give.map(i => i.id)))].slice(0, 2);
+  for (const grades of [[], ['S'], ['A'], ['B'], ['S', 'A'], ['S', 'B'], ['A', 'B'], ['S', 'A', 'B']]) for (const robux of [false, true]) for (const min of [0, 1000, 10000])
+    for (const offers of [[], offerIds.slice(0, 1)]) for (const wants of [[], wantIds.slice(0, 1)]) for (const max of [1, 10, 100]) for (const since of M.DEAL_SINCE) {
+      count.sources++;
+      const src = M.compileSource({ type: 'deals', since, grades, min, robux, offers: offers.map(id => ({ id })), wants: wants.map(id => ({ id })), max });
+      const out = M.pickDeals(DEALS, src);
+      const tag = `deals grades=${grades.join('') || 'toutes'} robux=${robux} min=${min} offers=${offers.length} wants=${wants.length} max=${max}`;
+      if (out.length > max) say(`${tag} : ${out.length} > max`);
+      if (new Set(out.map(u => u.id)).size !== out.length) say(`${tag} : un joueur deux fois`);
+      for (const u of out) {
+        const ads = [...DEALS.deals.filter(d => d.user.id === u.id && (!grades.length || grades.includes(d.grade))).map(d => ({ d, v: d.get_value })), ...(robux ? DEALS.robux.filter(d => d.user.id === u.id).map(d => ({ d, v: d.value })) : [])]
+          .filter(({ d, v }) => (!min || v >= min) && (!offers.length || (d.get || []).some(i => offers.includes(i.id))) && (!wants.length || (d.give || []).some(i => wants.includes(i.id))));
+        if (!ads.length) { say(`${tag} : ${u.name} ne passe pas les filtres`); break; }
+        if (offers.length && u.wanted.some(k => !offers.map(id => 'a' + id).includes(k))) { say(`${tag} : on demande à ${u.name} autre chose que l'item filtré`); break; }
+      }
+    }
+  const kindSets = [['done'], ['in'], ['out'], ['done', 'in'], ['done', 'out'], ['in', 'out'], ['done', 'in', 'out']];
+  for (const days of [1, 7, 30, 365]) for (const kinds of kindSets) for (const minTrades of [1, 2, 3, 50]) for (const sort of ['recent', 'often']) for (const max of [1, 5, 500]) {
+    count.sources++;
+    const src = M.compileSource({ type: 'partners', days, kinds, minTrades, sort, max });
+    const out = M.pickPartners(PARTNERS, src, nowMs);
+    const n = (p) => p.trades.filter(t => t.at >= nowMs - days * 864e5 && ((kinds.includes('done') && t.done) || kinds.includes(t.dir))).length;
+    const ok = PARTNERS.filter(p => n(p) >= minTrades);
+    const tag = `partenaires days=${days} kinds=${kinds.join('+')} min=${minTrades} sort=${sort} max=${max}`;
+    if (out.length !== Math.min(max, ok.length)) say(`${tag} : ${out.length} joueurs, attendu ${Math.min(max, ok.length)}`);
+    if (sort === 'often' && out.some((u, k) => k && out[k - 1].n < u.n)) say(`${tag} : pas trié par fréquence`);
+  }
+
+  // ---------- B. les bornes ----------
+  const crazy = [-1e9, -1, 0, 0.5, 1e9, 'abc', '', null, undefined, NaN, Infinity];
+  const bounds = { rolimons: { days: [1, 365], held: [0, 3650], max: [1, M.SOURCE_CAP] }, discovery: { min: [0, Infinity], max: [1, M.SOURCE_CAP] },
+    deals: { min: [0, Infinity], max: [1, M.SOURCE_CAP] }, partners: { days: [1, 365], minTrades: [1, 50], max: [1, M.SOURCE_CAP] } };
+  for (const [type, fields] of Object.entries(bounds)) for (const [f, [lo, hi]] of Object.entries(fields)) for (const v of crazy) {
+    count.bornes++;
+    const c = M.compileSource({ type, ...M.BLOCKS[type].defaults, [f]: v });
+    if (!(Number.isFinite(c[f]) && c[f] >= lo && c[f] <= hi)) say(`borne ${type}.${f}=${String(v)} → ${c[f]}`);
+  }
+  for (const [path, lo, hi] of [['give.max', 1, 4], ['give.fillMax', 1, 3], ['request.max', 1, 4], ['request.demand', -1, 5], ['strategy.minGive', 1, 4],
+    ['pace.delay', M.MIN_DELAY, 3600], ['pace.maxTrades', 1, M.MAX_TRADES], ['pace.skipDays', 0, 90], ['request.vmin', 0, Infinity], ['request.vmax', 0, Infinity]]) for (const v of crazy) {
+    count.bornes++;
+    const [bt, f] = path.split('.');
+    const blocks = [B('list', { users: [{ id: 5 }] }), B('account'), B('give', { mode: 'proj', items: projs.slice(0, 1).map(ref), dress: true, ...(bt === 'give' ? { [f]: v } : {}) }),
+      B('strategy', { kind: 'freeup', ...(bt === 'strategy' ? { [f]: v } : {}) }), B('request', bt === 'request' ? { [f]: v } : {}), B('margin'), B('pace', bt === 'pace' ? { [f]: v } : {})];
+    if (bt === 'give' && f === 'max') blocks[2] = B('give', { mode: 'pool', items: poolOf(valued.slice(0, 2)), max: v });
+    const cfg = M.compileFlow(flowOf('borne', blocks));
+    const got = path === 'give.fillMax' ? cfg.give.dress?.max : path === 'strategy.minGive' ? cfg.minGive : path === 'request.demand' ? cfg.filters.minDemand
+      : path === 'request.vmin' ? cfg.filters.minValue : path === 'request.vmax' ? cfg.filters.maxValue : path.split('.').reduce((o, k) => o?.[k], cfg);
+    if (!(Number.isFinite(got) && got >= lo && got <= hi)) say(`borne ${path}=${String(v)} → ${got}`);
+  }
+  // La marge : des nombres fous dans le bloc → la page doit refuser, jamais un moteur qui tourne avec NaN.
+  for (const v of crazy) for (const f of ['min', 'max']) {
+    count.bornes++;
+    const flow = flowOf('borne marge', [B('list', { users: [{ id: 5 }] }), B('account'), B('give', { mode: 'pool', items: poolOf(valued.slice(0, 2)) }), B('request'), B('margin', { [f]: v }), pace(3)]);
+    if (!M.isRunnable(flow)) continue;
+    const c = M.compileFlow(flow).margin;
+    if (!Number.isFinite(c.min) || !Number.isFinite(c.max) || c.min > c.max) say(`marge ${f}=${String(v)} acceptée : min ${c.min}, max ${c.max}`);
+  }
+
+  // ---------- C. l'échange, grille 3 à 3 ----------
+  const DOM = {
+    strategy: ['standard', 'upgrade', 'downgrade', 'projected', 'freeup', 'flip'],
+    basis: ['value', 'rap', 'both'],
+    giveMode: ['all', 'pool', 'fixed', 'proj'],
+    group: Object.keys(M.ITEM_GROUPS),
+    giveMax: [1, 2, 3, 4],
+    dress: [false, true],
+    fillMax: [1, 2, 3],
+    aim: ['loss', 'equal', 'gain', 'smart'],
+    on: ['value', 'rap', 'both'],
+    amt: [0, 500, 2000, 20000],
+    margin: ['p:-89:-60', 'p:-20:0', 'p:-5:5', 'p:0:15', 'p:5:30', 'p:50:200', 'a:-20000:-5000', 'a:-2000:0', 'a:0:1000', 'a:500:5000'],
+    theirMin: [-10, 0, 5],
+    reqMax: [1, 2, 3, 4],
+    demand: [-1, 1, 2, 3, 4],
+    vmin: [0, 1000, 10000],
+    vmax: [0, 50000, 500000],
+    noProjected: [false, true], noRare: [false, true], noFalling: [false, true],
+    hold: [0, 0.1, 0.3],
+    minGive: [1, 2, 3],
+    reqMode: ['best', 'owned']
+  };
+  const keys = Object.keys(DOM);
+  let seed = 99;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const triples = new Set();
+  const tkey = (cfg, a, b, c) => `${a}=${cfg[a]}|${b}=${cfg[b]}|${c}=${cfg[c]}`;
+  const all = (cfg, fn) => { for (let a = 0; a < keys.length; a++) for (let b = a + 1; b < keys.length; b++) for (let c = b + 1; c < keys.length; c++) fn(tkey(cfg, keys[a], keys[b], keys[c])); };
+  let need = 1;
+  for (let a = 0; a < keys.length; a++) for (let b = a + 1; b < keys.length; b++) for (let c = b + 1; c < keys.length; c++) need += DOM[keys[a]].length * DOM[keys[b]].length * DOM[keys[c]].length;
+  need--;
+  const configs = [];
+  const randomCfg = () => Object.fromEntries(keys.map(k => [k, DOM[k][Math.floor(rnd() * DOM[k].length)]]));
+  while (triples.size < need && configs.length < 6000) {
+    let best = null, gain = -1;
+    for (let k = 0; k < 40; k++) {
+      const c = randomCfg();
+      let g = 0; all(c, (t) => { if (!triples.has(t)) g++; });
+      if (g > gain) { gain = g; best = c; }
+    }
+    if (gain <= 0) break;
+    all(best, (t) => triples.add(t));
+    configs.push(best);
+    if (configs.length % 200 === 0) process.stdout.write(`\r  grille : ${configs.length} configs, ${Math.round(triples.size / need * 100)} % des triplets`);
+  }
+  console.log(`\n  grille : ${configs.length} configs couvrent ${triples.size}/${need} triplets de valeurs`);
+  const people = PEOPLE.filter(p => THEIRS.get(p.id)?.items?.length);
+  const allMine = evaluate(MINE_RAW);
+  const fails = [];
+  const stats = { refused: 0, skips: {}, guarded: {}, byStrategy: {} };
+  for (const [ci, g] of configs.entries()) {
+    const [u, lo, hi] = g.margin.split(':');
+    const src = g.giveMode === 'proj' ? projs : g.strategy === 'freeup' ? rapOnly : tradable;
+    const give = { mode: g.giveMode, max: g.giveMax, group: g.group, except: [] };
+    if (g.giveMode === 'pool') give.items = poolOf(src.slice(0, 10));
+    if (g.giveMode === 'fixed') give.items = poolOf(src.slice(0, Math.min(g.giveMax, 3)));
+    if (g.giveMode === 'proj') { give.items = projs.slice(0, 6).map(i => ({ ...ref(i), aim: g.aim, on: g.on, amt: g.amt })); give.dress = g.dress; give.fillMax = g.fillMax; }
+    const blocks = [g.reqMode === 'owned' ? B('deals', { max: 100 }) : B('list', { users: [{ id: 1, name: 'x' }] }), B('account'), B('give', give),
+      B('strategy', { kind: g.strategy, basis: g.basis, minGive: g.minGive }),
+      B('request', { mode: g.reqMode, max: g.reqMax, demand: g.demand, vmin: g.vmin, vmax: g.vmax, noProjected: g.noProjected, noRare: g.noRare, noFalling: g.noFalling }),
+      B('margin', { unit: u === 'a' ? 'abs' : 'pct', min: Number(lo), max: Number(hi), theirMin: g.theirMin }), pace(5)];
+    const flow = flowOf(`grille ${ci}`, blocks);
+    count.configs++;
+    if (!M.isRunnable(flow)) { stats.refused++; continue; }
+    const cfg = M.compileFlow(flow);
+    let h = ci * 7919;
+    const mine = allMine.map(i => { h = (h * 48271) % 2147483647; return (h / 2147483647) < g.hold ? { ...i, onHold: true } : i; });
+    for (const p of people) {
+      count.plans++;
+      const theirs = THEIRS.get(p.id).items;
+      const wanted = g.reqMode === 'owned' ? DEALS.deals.find(d => d.user.id === p.id)?.get.map(i => 'a' + i.id) || [] : null;
+      let plan;
+      try { plan = M.planOffer(mine, theirs, cfg, wanted); } catch (e) { fails.push({ ci, g, why: `planOffer plante : ${e.message}`, flow }); break; }
+      if (plan.skip) { stats.skips[plan.skip] = (stats.skips[plan.skip] || 0) + 1; continue; }
+      const no = M.guardPlan(plan, mine, theirs, cfg);
+      if (no) { stats.guarded[no] = (stats.guarded[no] || 0) + 1; fails.push({ ci, g, why: `le dernier contrôle bloque une offre du planificateur (${no})`, flow }); continue; }
+      count.offers++; stats.byStrategy[g.strategy] = (stats.byStrategy[g.strategy] || 0) + 1;
+      const side = (l) => l.map(i => ({ n: i.name || '?', v: Number(i.value) || 0, r: Number(i.rap) || Number(i.value) || 0, p: i.projected ? 1 : undefined, u: String(i.uaid), a: Number(i.assetId) || undefined, b: Number(i.bundleId) || undefined, l: Number(i.legacyAssetId) || undefined }));
+      const e = { uid: p.id, name: p.name, at: now, items: { give: side(plan.give), get: side(plan.get) } };
+      const bad = audit(e, cfg, { freshMine: mine, injected: {}, wanted: wanted ? new Set(wanted) : null });
+      if (bad.length) fails.push({ ci, g, why: bad.join(' ; '), flow, e });
+    }
+    if ((ci + 1) % 100 === 0) process.stdout.write(`\r  échange : ${ci + 1}/${configs.length} configs · ${count.offers} offres · ${fails.length} échec(s)`);
+  }
+  console.log('');
+
+  // ---------- D. le rythme, sur le moteur ----------
+  for (const delay of [30, 60, 300, 3600]) for (const maxTrades of [1, 3, 10]) for (const skipDays of [0, 1, 7, 90]) {
+    count.rythme++;
+    const sc = { name: `rythme ${delay}s ${maxTrades} trades skip ${skipDays} j`, quiet: true, flow: dflow('R', { pace: { delay, maxTrades, skipDays } }),
+      sentBefore: users(PLAYERS).slice(0, 6).map(u => u.id) };
+    const before = users(PLAYERS).slice(0, 6).map(u => u.id);
+    sc.after = async (job) => {
+      const p = [];
+      if (FAKE.sent.length > maxTrades) p.push(`${FAKE.sent.length} > ${maxTrades} trades`);
+      const again = FAKE.sent.filter(e => before.includes(e.uid)).length;
+      if (skipDays >= 7 && again) p.push(`${again} joueur(s) contacté(s) il y a 3 jours relancé(s) malgré ${skipDays} j`);
+      if (skipDays <= 1 && !again && FAKE.sent.length >= maxTrades && maxTrades >= 10) p.push('les joueurs contactés il y a 3 jours sont exclus alors que le délai est plus court');
+      return p;
+    };
+    sc.before = async () => { await chrome.storage.local.set({ massSent: Object.fromEntries(before.map(id => [id, now - 3 * 86400e3])) }); };
+    const r = await runDry(sc);
+    for (const m of r.problems) say(`${sc.name} : ${m}`);
+  }
+  return { P, count, stats, fails, configs: configs.length, triples: triples.size, need };
+}
+
+if (SERIE === 'grille') {
+  console.log('Série 5 : la grille.');
+  const { P, count, stats, fails, configs, triples, need } = await runGrid();
+  const why = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${k}`).join(', ') || '—';
+  const bad = P.length + fails.length;
+  const body = [`${bad ? `⚠️ ${bad} problème(s)` : '✅ Tout est conforme'} · 0 trade envoyé`,
+    `A · sources : ${count.sources} combinaisons de réglages (owners actifs, discovery, trade ads, partenaires)`,
+    `B · bornes : ${count.bornes} valeurs folles dans les champs`,
+    `C · échange : ${configs} configs (${triples}/${need} triplets de valeurs), ${stats.refused} refusées par la page, ${count.plans} essais sur 40 vrais joueurs, ${count.offers} offres recontrôlées`,
+    `   offres par stratégie : ${why(stats.byStrategy)} · pas d'offre : ${why(stats.skips)}`,
+    `D · rythme : ${count.rythme} combinaisons délai × trades × recontact (envoi à blanc)`].join('\n');
+  console.log(body);
+  for (const m of P.slice(0, 30)) console.log('✗ ' + m);
+  for (const f of fails.slice(0, 15)) console.log(`\n✗ config ${f.ci} : ${f.why}\n${describe(f.flow).replace(/\*\*/g, '')}`);
+  await discord({ username: 'RoNote', allowed_mentions: { parse: [] }, embeds: [{ title: '🧪 Banc du Mass send · série 5 : la grille', color: bad ? 0xf0565e : 0x3fbf7f, description: body.slice(0, 4000), timestamp: new Date().toISOString() }] });
+  if (P.length) await discord({ username: 'RoNote', allowed_mentions: { parse: [] }, embeds: [{ title: '❌ Sources, bornes, rythme', color: 0xf0565e, description: P.slice(0, 40).join('\n').slice(0, 4000) }] });
+  for (const f of fails.slice(0, 8)) await discord({ username: 'RoNote', allowed_mentions: { parse: [] }, embeds: [{ title: `❌ Config ${f.ci} · ${f.why}`.slice(0, 256), color: 0xf0565e, description: `**Config**\n${describe(f.flow)}`.slice(0, 4000) }] });
+  writeFileSync(new URL('report-grille.json', CACHE), JSON.stringify({ P, count, stats, fails: fails.slice(0, 300).map(f => ({ ci: f.ci, g: f.g, why: f.why })) }, null, 1));
+  process.exit(bad || VIOL.length ? 1 : 0);
 }
 
 if (SERIE === 'hasard') {
