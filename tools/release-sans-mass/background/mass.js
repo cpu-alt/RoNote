@@ -14,3 +14,5 @@ export const listFlows = async () => [];
 export const saveFlow = async () => null;
 export const deleteFlow = async () => {};
 export const needsElite = () => false;
+export const getJobs = async () => [null, null];
+export const alarmSlot = () => -1;
