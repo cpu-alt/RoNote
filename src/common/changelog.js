@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: '2.19.13',
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Mass send : « Le même prix pour tous mes projecteds », un seul réglage pour tous (coché d'office) ; décoché, chacun a le sien.",
+        "Mass send: “Same price for all my projecteds”, one setting for all of them (on by default); untick it to price each one."),
       item("Mass send : « Lancer en confirmant » (mode développeur). Chaque trade attend ton clic sur « Envoyer » ou « Passer » avant de partir. Le bouton Tester est retiré.",
         "Mass send: “Launch with confirmation” (developer mode). Every trade waits for you to click “Send” or “Skip” before it goes out. The Test button is gone."),
       item("Mass send : la source « Derniers owners actifs » et son réglage « vus en ligne depuis moins de N jours » sont visibles d'emblée.",

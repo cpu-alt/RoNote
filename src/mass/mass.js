@@ -122,7 +122,7 @@ function summary(b) {
       if (b.mode === 'smart') return tt('Bientôt disponible');
       if (b.mode === 'proj') {
         const n = (b.items || []).length;
-        const say = n ? tt(n > 1 ? '{n} projecteds, chacun à son prix' : '1 projected, à son prix', { n }) : tt('Aucun projected choisi');
+        const say = n ? tt(n > 1 ? (samePrice(b) ? '{n} projecteds, au même prix' : '{n} projecteds, chacun à son prix') : '1 projected, à son prix', { n }) : tt('Aucun projected choisi');
         return b.dress ? `${say} · ${tt('offre habillée')}` : say;
       }
       if (b.mode === 'all') {
@@ -819,33 +819,41 @@ function priceSay(i, p) {
   const at = (m) => Math.round(r.unit === 'abs' ? w + m : w * (1 + m / 100));
   return esc(tt('Tu reçois de {lo} à {hi} en {b}', { lo: fmtFull(at(r.min)), hi: fmtFull(at(r.max)), b: tt(BASES[r.basis]) }));
 }
-function projRow(i, p) {
+/** Les boutons d'un prix (perte, égal, overpay, Smart ; value, RAP). `id` « * » : le prix commun à tous les projecteds cochés. */
+function ruleHtml(p, id) {
+  const aim = PRICE_AIMS[p.aim] ? p.aim : 'equal', on = p.on === 'rap' ? 'rap' : 'value';
+  return `<div class="seg pj-aim">${Object.entries(PRICE_AIMS).map(([k, [n, h]]) =>
+      `<button class="a-${k}${aim === k ? ' on' : ''}" data-pjaim="${k}" data-pj="${id}" title="${esc(tt(h))}">${esc(tt(n))}</button>`).join('')}</div>
+    ${aim === 'equal' || aim === 'smart' ? '' : `<label class="unit pj-amt"><input class="inp" type="number" min="0" step="100" value="${Number(p.amt) || 0}" data-pjamt="${id}"
+      aria-label="${esc(tt(aim === 'loss' ? 'Perte acceptée, au plus' : 'Overpay voulu, au moins'))}"><span>R$</span></label>`}
+    <div class="seg pj-on"${aim === 'smart' ? ` title="${esc(tt('Ce que tu gagnes'))}"` : ''}>${(aim === 'smart' ? ['value', 'rap', 'both'] : ['value', 'rap']).map(k =>
+      `<button class="${(aim === 'smart' && p.on === 'both' ? 'both' : on) === k ? 'on' : ''}" data-pjon="${k}" data-pj="${id}">${esc(tt(BASES[k]))}</button>`).join('')}</div>`;
+}
+function projRow(i, p, shared = false) {
   const id = esc(String(i.uaid));
   const tag = i.gone ? tt('plus dans ton inventaire') : i.onHold ? tt('en hold') : '';
-  let rule = '';
-  if (p) {
-    const aim = PRICE_AIMS[p.aim] ? p.aim : 'equal', on = p.on === 'rap' ? 'rap' : 'value';
-    rule = `<div class="pj-rule">
-      <div class="seg pj-aim">${Object.entries(PRICE_AIMS).map(([k, [n, h]]) =>
-        `<button class="a-${k}${aim === k ? ' on' : ''}" data-pjaim="${k}" data-pj="${id}" title="${esc(tt(h))}">${esc(tt(n))}</button>`).join('')}</div>
-      ${aim === 'equal' || aim === 'smart' ? '' : `<label class="unit pj-amt"><input class="inp" type="number" min="0" step="100" value="${Number(p.amt) || 0}" data-pjamt="${id}"
-        aria-label="${esc(tt(aim === 'loss' ? 'Perte acceptée, au plus' : 'Overpay voulu, au moins'))}"><span>R$</span></label>`}
-      <div class="seg pj-on"${aim === 'smart' ? ` title="${esc(tt('Ce que tu gagnes'))}"` : ''}>${(aim === 'smart' ? ['value', 'rap', 'both'] : ['value', 'rap']).map(k =>
-        `<button class="${(aim === 'smart' && p.on === 'both' ? 'both' : on) === k ? 'on' : ''}" data-pjon="${k}" data-pj="${id}">${esc(tt(BASES[k]))}</button>`).join('')}</div>
-      <p class="pj-say" data-pjsay="${id}">${priceSay(i, p)}</p></div>`;
-  }
+  const say = p ? `<p class="pj-say" data-pjsay="${id}">${priceSay(i, p)}</p>` : '';
+  const rule = !p ? '' : shared ? `<div class="pj-rule">${say}</div>` : `<div class="pj-rule">${ruleHtml(p, id)}${say}</div>`;
   return `<div class="pj${p ? ' on' : ''}${i.gone ? ' gone' : ''}">
     <label class="pj-top"><input type="checkbox" data-pjpick="${id}" ${p ? 'checked' : ''}>${thumb(i.thumb)}
       <span class="pj-n"><b>${esc(i.name || '?')}</b><small class="num">${esc(tt('Value {v} · RAP {r}', { v: fmtNum(Number(i.value) || 0), r: fmtNum(Number(i.rap) || 0) }))}</small></span>
       ${tag ? `<em class="pj-tag">${esc(tag)}</em>` : ''}</label>${rule}</div>`;
 }
+/** Le prix de chaque projected, rangé sur son entrée : `aim`, `on`, `amt`. */
+const PRICE_KEYS = ['aim', 'on', 'amt'];
+/** Le même prix pour tous : coché par l'utilisateur, ou d'office tant que tous les prix sont égaux (le cas courant). */
+const samePrice = (b) => b.same ?? (b.items || []).every(i => PRICE_KEYS.every(k => i[k] === b.items[0][k]));
+const copyPrice = (from, to) => { for (const k of PRICE_KEYS) to[k] = from[k]; return to; };
 function projList(b) {
   if (!S.mine) return `<p class="muted">${esc(S.mineErr || tt('Chargement de ton inventaire…'))}</p>`;
   const chosen = new Map((b.items || []).map(i => [String(i.uaid), i]));
   const mine = S.mine.filter(i => i.projected && !i.unknown).sort((x, y) => (Number(y.value) || 0) - (Number(x.value) || 0));
   const here = new Set(mine.map(i => String(i.uaid)));
   const rows = [...mine, ...(b.items || []).filter(i => !here.has(String(i.uaid))).map(i => ({ ...i, gone: true }))];
-  return rows.length ? `<div class="pj-list">${rows.map(i => projRow(i, chosen.get(String(i.uaid)))).join('')}</div>`
+  const shared = samePrice(b), first = (b.items || [])[0];
+  const head = rows.length ? `<label class="check pj-same"><input type="checkbox" data-pjsame ${shared ? 'checked' : ''}> ${esc(tt('Le même prix pour tous mes projecteds'))}</label>
+    ${shared && first ? `<div class="pj-all"><div class="pj-rule">${ruleHtml(first, '*')}</div></div>` : ''}` : '';
+  return rows.length ? `${head}<div class="pj-list">${rows.map(i => projRow(i, chosen.get(String(i.uaid)), shared)).join('')}</div>`
     : `<p class="muted sel-empty">${esc(tt('Aucun projected dans ton inventaire pour l’instant.'))}</p>`;
 }
 /** Un projected coché : au prix « égal en value » d'office. */
@@ -1759,11 +1767,15 @@ function bind() {
     if (k && $('#insp-sum')) $('#insp-sum').textContent = summary(b);
     if (k && b.type === 'partners' && $('#pt-prev')) $('#pt-prev').innerHTML = partnersPreview(b);
     if (ev.target.dataset.catq) searchCatalog(ev.target.dataset.catq, ev.target.value);
-    const amt = ev.target.dataset.pjamt, entry = amt && (b.items || []).find(i => String(i.uaid) === amt);
-    if (entry) {
-      entry.amt = Math.max(0, Number(ev.target.value) || 0); touch({ merge: true });
-      const say = insp.querySelector(`[data-pjsay="${CSS.escape(amt)}"]`);
-      if (say) say.innerHTML = priceSay(entry, entry);
+    const amt = ev.target.dataset.pjamt;
+    const hit = amt && (amt === '*' ? (b.items || []) : (b.items || []).filter(i => String(i.uaid) === amt));
+    if (hit?.length) {
+      for (const e of hit) {
+        e.amt = Math.max(0, Number(ev.target.value) || 0);
+        const say = insp.querySelector(`[data-pjsay="${CSS.escape(String(e.uaid))}"]`);
+        if (say) say.innerHTML = priceSay(e, e);
+      }
+      touch({ merge: true });
       $('#insp-sum').textContent = summary(b);
     }
   });
@@ -1778,7 +1790,14 @@ function bind() {
     const pick = ev.target.dataset.pjpick;
     if (b && pick) {
       const had = (b.items || []).some(i => String(i.uaid) === pick), it = (S.mine || []).find(i => String(i.uaid) === pick);
-      b.items = had ? b.items.filter(i => String(i.uaid) !== pick) : it ? [...(b.items || []), projEntry(it)] : b.items;
+      const base = samePrice(b) && (b.items || [])[0];
+      b.items = had ? b.items.filter(i => String(i.uaid) !== pick) : it ? [...(b.items || []), base ? copyPrice(base, projEntry(it)) : projEntry(it)] : b.items;
+      touch(); renderInspector(); return;
+    }
+    if (b && ev.target.matches('[data-pjsame]')) {
+      // Coché : le prix du premier projected devient celui de tous.
+      b.same = ev.target.checked;
+      if (b.same && b.items?.length) b.items.forEach(i => copyPrice(b.items[0], i));
       touch(); renderInspector(); return;
     }
     if (b && k) { b[k] = ev.target.checked; touch(); if (k === 'dress') { renderInspector(); return; } if ($('#insp-sum')) $('#insp-sum').textContent = summary(b); }
@@ -1808,18 +1827,21 @@ function bind() {
       inp.dispatchEvent(new Event('input', { bubbles: true }));
       return;
     }
-    const pj = ev.target.closest('[data-pj]'), entry = pj && (b.items || []).find(i => String(i.uaid) === pj.dataset.pj);
+    const pj = ev.target.closest('[data-pj]'), all = pj?.dataset.pj === '*';
+    const entry = pj && (all ? (b.items || [])[0] : (b.items || []).find(i => String(i.uaid) === pj.dataset.pj));
     if (entry) {
       if (pj.dataset.pjaim) {
         entry.aim = pj.dataset.pjaim;
         // Une perte ou un overpay sans montant : 10 % de l'item, arrondi, pour partir de quelque chose.
         if ((entry.aim === 'loss' || entry.aim === 'gain') && !(Number(entry.amt) > 0)) entry.amt = Math.max(100, Math.round(worthIn(entry, entry.on) / 1000) * 100);
       } else if (pj.dataset.pjon) entry.on = pj.dataset.pjon;
+      if (all) b.items.forEach(i => copyPrice(entry, i));
       touch(); renderInspector(); return;
     }
     const pall = ev.target.closest('[data-pjall]');
     if (pall) {
-      b.items = pall.dataset.pjall === '1' ? (S.mine || []).filter(i => i.projected && !i.unknown).map(projEntry) : [];
+      const base = samePrice(b) && (b.items || [])[0];
+      b.items = pall.dataset.pjall === '1' ? (S.mine || []).filter(i => i.projected && !i.unknown).map(i => (base ? copyPrice(base, projEntry(i)) : projEntry(i))) : [];
       touch(); renderInspector(); return;
     }
     const s = ev.target.closest('[data-seg]');

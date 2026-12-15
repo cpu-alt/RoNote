@@ -605,6 +605,10 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 7px; border-radius: 6
 .pj-top .ph { display: block; background: var(--surface-3); }
 .pj-aim .a-smart.on { background: var(--accent-soft); color: var(--accent); }
 .pj-rule .pj-aim { grid-column: 1; }
+.pj-same { margin: 0 0 8px; }
+.pj-all { margin-bottom: 10px; padding: 11px 0 0; border: 1px solid color-mix(in srgb, var(--sc) 45%, var(--line)); border-radius: 12px;
+  background: color-mix(in srgb, var(--sc) 5%, var(--surface)); }
+.pj-all .pj-rule { padding-left: 12px; }
 
 /* ---------- Mode confirmation (développeur) : le trade qui attend « Envoyer » ou « Passer » ---------- */
 .dev-t { font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #f0b44c;
