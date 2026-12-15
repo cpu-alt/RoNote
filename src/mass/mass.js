@@ -309,7 +309,7 @@ function renderStatic() {
 const PALETTE = [
   ['À qui envoyer ?', [
     ['list', 'Des joueurs précis', 'Pseudos ou IDs collés'],
-    ['rolimons', 'Qui a reçu un item', 'Owners récents (Rolimons)'],
+    ['rolimons', 'Derniers owners actifs', 'Vus en ligne récemment (Rolimons)'],
     ['discovery', 'Des profils filtrés', 'Profile discovery (Neuronal)'],
     ['deals', 'Qui vient de poster', 'Trade ads (Deals)'],
     ['owners', 'Qui possède un item', 'Inventaires publics (Roblox)'],
@@ -1067,11 +1067,12 @@ function renderInspector() {
       body = card(tt('Item'), itemPicker(b, tt('Seuls les inventaires publics donnent leur propriétaire. Les visages (bundles) ne se listent pas.')), 'box');
       break;
     case 'rolimons':
+      // L'activité d'abord, sans la replier : c'est ce qui fait de cette source des owners qui répondent.
       body = card(tt('Item'), itemPicker(b, tt("Sur les très gros items, Rolimon's ne publie que les copies des comptes Premium.")), 'box')
-        + more(b, card(tt('Filtres'), numField('days', tt('Vus en ligne depuis moins de'), b.days, { min: 1, max: 365, unit: tt('j') })
-          + numField('held', tt('Ont reçu leur copie depuis moins de'), b.held, { min: 0, max: 3650, unit: tt('j'), help: tt('0 = peu importe') }), 'filter')
-        + card(tt('Limite'), numField('max', tt('Joueurs contactés par item, au plus'), b.max, { min: 1, max: SOURCE_CAP, inc: 10, help: tt('Les owners vus en ligne le plus récemment d’abord.') }), 'flag'),
-          Number(b.held) > 0 ? 1 : 0);
+        + card(tt('Actifs'), numField('days', tt('Vus en ligne depuis moins de'), b.days, { min: 1, max: 365, unit: tt('j'), help: tt('Les owners vus en ligne le plus récemment d’abord.') }), 'clock')
+        + more(b, card(tt('Filtres'), numField('held', tt('Ont reçu leur copie depuis moins de'), b.held, { min: 0, max: 3650, unit: tt('j'), help: tt('0 = peu importe') }), 'filter')
+        + card(tt('Limite'), numField('max', tt('Joueurs contactés par item, au plus'), b.max, { min: 1, max: SOURCE_CAP, inc: 10 }), 'flag'),
+          (Number(b.held) > 0 ? 1 : 0) + (Number(b.max) !== 100 ? 1 : 0));
       break;
     case 'discovery':
       body = (S.neuronal ? '' : `<p class="warn-t">${esc(tt('Active « Fiches Neuronal » dans Réglages › Valeurs : Profile discovery passe par Neuronal (Premium).'))}</p>`)

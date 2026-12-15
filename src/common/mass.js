@@ -431,7 +431,7 @@ export function starterFlow(name = 'Mon mass send') {
 /** Modèles prêts à l'emploi : le même assemblage, déjà réglé et relié. */
 export const TEMPLATES = {
   owners: {
-    name: 'Derniers owners d’un item', hint: "Tu choisis l'item que tu veux : RoNote l'envoie à ceux qui l'ont reçu récemment.",
+    name: 'Derniers owners actifs', hint: "Tu choisis l'item que tu veux : RoNote l'envoie à ses propriétaires vus en ligne le plus récemment.",
     blocks: [['rolimons'], ['account'], ['give'], ['request', { mode: 'owned', max: 1 }], ['margin', { min: 0, max: 20 }], ['pace']]
   },
   pflip: {
