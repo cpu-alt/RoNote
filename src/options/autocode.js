@@ -8,7 +8,7 @@ import { t, locale } from '../common/i18n.js';
 import { ic } from '../common/icons.js';
 import { $ } from '../common/ui.js';
 import { parseSecret, seal, totp, secondsLeft, vaultOf, saveVault, dropVault, secretFromPassword, otpauthUrl, MIN_PASSWORD, VAULT_PREFIX,
-  keepChoice, setKeepChoice, keepOpen, openUntil, lockAll, canKeepOpen, OPEN_PREFIX } from '../common/totp.js';
+  keepChoice, setKeepChoice, keepSlide, setKeepSlide, keepOpen, openUntil, lockAll, canKeepOpen, OPEN_PREFIX } from '../common/totp.js';
 import { qrSvg } from '../common/qr.js';
 import { pwField } from '../common/pwfield.js';
 import { openSetupBeside, ROBLOX_SECURITY } from '../common/autocode-beside.js';
@@ -53,13 +53,19 @@ document.addEventListener('click', async (e) => {
 
 /* « Remplir le code tout seul » : ouvert ou fermé en ce moment, avec de quoi le refermer. */
 async function paintOpen() {
-  const el = $('#ac-open'), id = Number(st()?.userId) || 0;
-  if (!el || !id) return;
+  const el = $('#ac-open'), pill = $('#ac-pill'), id = Number(st()?.userId) || 0;
+  if ((!el && !pill) || !id) return;
   const until = await openUntil(id).catch(() => null);
+  const hh = until ? new Date(until).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : '';
+  if (pill) {
+    pill.dataset.open = until === null ? '' : '1';
+    pill.innerHTML = until === null ? `${ic('lock')}${t('Verrouillé')}` : `<i class="dot"></i>${until ? t('Ouvert jusqu’à {h}', { h: hh }) : t('Ouvert')}`;
+  }
+  if (!el) return;
   el.dataset.open = until === null ? '' : '1';
   el.innerHTML = until === null
     ? `${ic('lock')}<span>${t('Verrouillé : tape ton mot de passe une fois (ici, ou quand Roblox demande le code) pour que RoNote remplisse ensuite le code tout seul.')}</span>`
-    : `${ic('check')}<span>${until ? t('Déverrouillé jusqu’à {h} : RoNote remplit le code tout seul.', { h: new Date(until).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) })
+    : `${ic('check')}<span>${until ? t('Déverrouillé jusqu’à {h} : RoNote remplit le code tout seul.', { h: hh })
       : t('Déverrouillé jusqu’à la fermeture du navigateur : RoNote remplit le code tout seul.')}</span>
       <button class="btn" type="button" id="ac-lock">${t('Verrouiller')}</button>`;
   $('#ac-lock')?.addEventListener('click', async () => { await lockAll(); paintOpen(); });
@@ -244,28 +250,32 @@ export async function renderAutoCode(msg) {
   }
 
   // view === 'on' : la carte (état, mot de passe, résultat), puis les réglages, puis Retirer à part.
+  // Durées proposées pour « Reste déverrouillé », de la plus courte à la plus longue.
+  const KEEPS = [['15m', t('15 min')], ['1h', t('1 heure')], ['4h', t('4 heures')], ['8h', t('8 heures')], ['session', t('Jusqu’à la fermeture')]];
   box.innerHTML = `<div class="ac-card">
       <div class="ac-on"><span class="ac-badge">${ic('check')}</span><div><b>${t('Activé pour @{n}', { n: login })}</b>
-        <small>${t('Quand Roblox demande le code dans RoNote, tape ton mot de passe RoNote au lieu de sortir ton téléphone.')}</small></div>
-        <span class="ac-where">${ic(v.synced ? 'refresh' : 'lock')}${v.synced ? t('Sur tous mes PC') : t('Ce PC seulement')}</span></div>
-      <div class="ac-unlock">
+        <small>${ic(v.synced ? 'refresh' : 'lock')}${v.synced ? t('Clé chiffrée sur tous tes PC') : t('Clé chiffrée sur ce PC seulement')}</small></div>
+        <span class="ac-state-pill" id="ac-pill"></span></div>
+      <div class="ac-sec ac-unlock">
         <label for="ac-test-pw">${t('Mot de passe RoNote')}</label>
         <div class="ac-unlock-row">
           ${pwField(`<input type="password" id="ac-test-pw" autocomplete="off" spellcheck="false" placeholder="${escapeHtml(t('Ton mot de passe RoNote'))}">`)}
-          <button class="btn" type="button" id="ac-test">${t('Tester')}</button>
-          <button class="btn" type="button" id="ac-phone-btn">${t('Sur mon téléphone')}</button></div>
+          <button class="btn" type="button" id="ac-test">${ic('eye')}<span>${t('Tester')}</span></button>
+          <button class="btn" type="button" id="ac-phone-btn">${ic('grid')}<span>${t('Sur mon téléphone')}</span></button></div>
         <small class="ac-hint">${t('« Tester » affiche le code du moment, à comparer avec ton téléphone ; « Sur mon téléphone » réaffiche le QR code.')}</small>
         ${out}<div id="ac-phone"></div>
       </div>
-      ${canKeepOpen() ? `<label class="row switch ac-keep"><input type="checkbox" id="ac-auto">
+      ${canKeepOpen() ? `<div class="ac-sec ac-auto-sec">
+        <label class="row switch ac-keep"><input type="checkbox" id="ac-auto">
           <span><b>${t('Remplir le code tout seul')}</b>
           <small>${t('Tape ton mot de passe une fois : ensuite, RoNote remplit le code tout seul, dans RoNote et sur roblox.com. Pendant ce temps, la clé reste dans la mémoire du navigateur, jamais sur le disque.')}</small></span></label>
-        <div class="ac-keep-for" id="ac-keep-for" hidden><span>${t('Après ton mot de passe, pendant')}</span>
-          <select id="ac-keep">
-            <option value="session">${t('Jusqu’à la fermeture du navigateur')}</option>
-            <option value="8h">${t('8 heures')}</option>
-            <option value="1h">${t('1 heure')}</option></select></div>
-        <div class="ac-open" id="ac-open" hidden></div>` : ''}</div>
+        <div class="ac-keep-opts" id="ac-keep-for" hidden>
+          <div class="ac-opt"><span>${t('Se reverrouille après')}</span>
+            <div class="seg" id="ac-keep">${KEEPS.map(([k, l]) => `<label><input type="radio" name="ac-keep" value="${k}"><span>${l}</span></label>`).join('')}</div></div>
+          <label class="ac-opt ac-slide"><input type="checkbox" id="ac-slide">
+            <span><b>${t('Prolonger à chaque code rempli')}</b><small>${t('La durée repart de zéro à chaque code : RoNote ne se reverrouille qu’après une vraie pause.')}</small></span></label>
+          <div class="ac-open" id="ac-open"></div>
+        </div></div>` : ''}</div>
     ${syncRow(v.synced)}
     <div class="row ac-danger"><span><b>${t('Retirer')}</b>
         <small>${t('Efface la clé de ce PC et de la synchro : RoNote redemandera le code de ton téléphone.')}</small></span>
@@ -298,21 +308,25 @@ export async function renderAutoCode(msg) {
   $('#ac-test-pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#ac-test').click(); });
   if ($('#ac-auto')) {
     // L'interrupteur = « off » ou une durée ; la durée choisie revient quand on le rallume.
+    let last = 'session';
     const show = (v) => {
       const on = v !== 'off';
+      if (on) last = v;
       $('#ac-auto').checked = on;
       $('#ac-keep-for').hidden = !on;
-      $('#ac-open').hidden = !on;
-      if (on) $('#ac-keep').value = v;
+      for (const r of box.querySelectorAll('#ac-keep input')) r.checked = r.value === last;
+      $('#ac-slide').disabled = last === 'session';
     };
     keepChoice().then(show);
+    keepSlide().then(on => { $('#ac-slide').checked = on; });
     $('#ac-auto').addEventListener('change', async (e) => {
-      const v = e.target.checked ? $('#ac-keep').value || 'session' : 'off';
+      const v = e.target.checked ? last : 'off';
       await setKeepChoice(v); show(v); paintOpen();
     });
-    $('#ac-keep').addEventListener('change', async (e) => { await setKeepChoice(e.target.value); paintOpen(); });
-    paintOpen();
+    $('#ac-keep').addEventListener('change', async (e) => { await setKeepChoice(e.target.value); show(e.target.value); paintOpen(); });
+    $('#ac-slide').addEventListener('change', (e) => setKeepSlide(e.target.checked));
   }
+  paintOpen();
   // Retirer en deux clics : refaire la clé oblige à repasser par les réglages de Roblox.
   $('#ac-drop').addEventListener('click', async (e) => {
     const b = e.currentTarget;

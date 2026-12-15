@@ -6,7 +6,7 @@ const area = (name) => ({ mem: {}, async get(k) { if (k === null) return structu
   async remove(k) { for (const x of [k].flat()) delete this.mem[x]; } });
 globalThis.chrome = { storage: { local: area('local'), sync: area('sync'), session: area('session') } };
 const { parseSecret, totp, seal, unseal, secondsLeft, vaultOf, saveVault, dropVault, codeFromPassword, secretFromPassword, otpauthUrl,
-  keepChoice, setKeepChoice, openSecret, openUntil, lockAll, listVaults, placeVaults } = await import('../src/common/totp.js');
+  keepChoice, setKeepChoice, keepSlide, setKeepSlide, useOpen, openSecret, openUntil, lockAll, listVaults, placeVaults } = await import('../src/common/totp.js');
 const { local, sync } = globalThis.chrome.storage;
 
 let ok = 0, ko = 0;
@@ -69,6 +69,14 @@ eq('… jamais dans le stockage du disque', JSON.stringify(local.mem).includes(R
 await setKeepChoice('1h');
 const u = await openUntil(7);
 eq('passer à 1 h raccourcit aussi la clé déjà ouverte', u > Date.now() + 3500e3 && u <= Date.now() + 3600e3, true);
+// Prolonger à chaque code : un code rempli fait repartir l'heure ; sans l'option, l'heure ne bouge pas.
+session.mem['autoCodeOpen:7'].until = Date.now() + 60e3;
+await useOpen(7);
+eq('sans « prolonger », remplir un code ne repousse rien', session.mem['autoCodeOpen:7'].until < Date.now() + 61e3, true);
+await setKeepSlide(true);
+await useOpen(7);
+eq('avec « prolonger », 1 h repart du dernier code', [await keepSlide(), (await openUntil(7)) > Date.now() + 3500e3], [true, true]);
+await setKeepSlide(false);
 session.mem['autoCodeOpen:7'].until = Date.now() - 1;
 eq('expirée : refermée et effacée', [await openSecret(7), 'autoCodeOpen:7' in session.mem], [null, false]);
 await codeFromPassword(7, 'faux');

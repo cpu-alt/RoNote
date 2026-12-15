@@ -188,9 +188,10 @@ export async function codeFromPassword(userId, password) {
    seulement (jamais sur le disque), effacée à sa fermeture, lisible par l'extension et pas par les pages.
    Pendant ce temps, le service worker remplit le code tout seul (dans RoNote et sur roblox.com).
    Le choix (`autoCodeKeep`) est propre à ce PC. */
-export const KEEP_CHOICES = ['session', '8h', '1h', 'off'];
-const KEEP_MS = { '8h': 8 * 3600e3, '1h': 3600e3 };
+export const KEEP_CHOICES = ['session', '8h', '4h', '1h', '15m', 'off'];
+const KEEP_MS = { '8h': 8 * 3600e3, '4h': 4 * 3600e3, '1h': 3600e3, '15m': 15 * 60e3 };
 const KEEP_KEY = 'autoCodeKeep';
+const SLIDE_KEY = 'autoCodeSlide';
 export const OPEN_PREFIX = 'autoCodeOpen:';
 const session = () => B.storage?.session || null;
 
@@ -245,6 +246,24 @@ export async function lockAll() {
   if (keys.length) await s.remove(keys).catch(() => {});
 }
 export const canKeepOpen = () => !!session();
+
+/* « Prolonger à chaque code » : chaque code rempli tout seul fait repartir la durée choisie (sans effet sur
+   « jusqu'à la fermeture du navigateur »). Seuls les vrais remplissages passent par useOpen, pas l'affichage. */
+export async function keepSlide() {
+  const { [SLIDE_KEY]: v } = await B.storage.local.get(SLIDE_KEY).catch(() => ({}));
+  return v === true;
+}
+export const setKeepSlide = (on) => B.storage.local.set({ [SLIDE_KEY]: !!on });
+export async function useOpen(userId) {
+  const secret = await openSecret(userId);
+  const ms = secret && await keepSlide() ? KEEP_MS[await keepChoice()] : 0;
+  if (ms) {
+    const s = session(), k = OPEN_PREFIX + Number(userId), now = Date.now();
+    const { [k]: o } = await s.get(k).catch(() => ({}));
+    if (o?.secret) await s.set({ [k]: { ...o, at: now, until: now + ms } }).catch(() => {});
+  }
+  return secret;
+}
 
 /* ------------------------- lié à un Mass send -------------------------
    Le bloc « Authentificateur » du Mass send : la clé reste ouverte pour l'envoi, quel que soit le choix

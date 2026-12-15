@@ -24,6 +24,10 @@ const ALL_RELEASES = [
     version: '2.19.13',
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Réglages › Valeurs refait : la base de calcul en trois cartes, le seuil spéculatif au curseur, et un trade d'exemple recompté en direct.",
+        "Settings › Values redone: the calculation basis as three cards, the speculative threshold as a slider, and a sample trade recounted live."),
+      item("Code 2FA automatique : une pastille Verrouillé / Ouvert, et tu choisis quand il se reverrouille (15 min à la fermeture du navigateur), avec l'option de prolonger à chaque code.",
+        "Automatic 2FA code: a Locked / Open badge, and you choose when it locks again (15 min up to browser close), with the option to extend with each code."),
       item("Réglages sur toute la largeur : le menu collé à gauche, les cartes sur deux colonnes quand l'écran le permet, et des lignes qui s'adaptent à l'écran, au zoom et au panneau latéral.",
         "Settings use the full width: the menu sticks to the left, cards sit in two columns when the screen allows, and lines adapt to the screen, the zoom and the side panel."),
       item("Réglages › Alertes : chaque alerte a son son sur sa ligne, une seule ligne Son en haut (volume, Tester, tout couper), et la watchlist a maintenant son son.",

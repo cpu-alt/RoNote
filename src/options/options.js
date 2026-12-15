@@ -30,7 +30,7 @@ const BOOLS = ['enabled', 'watchInbound', 'watchCompleted', 'notifyMessages', 'w
   'onlyWins', 'ignoreProjected', 'alwaysNotifyCounters', 'dealAlerts', 'dealSkipProjected', 'watchPriceAlerts', 'watchSaleAlerts',
   'showRare', 'showLuckyCat', 'pageDelta', 'pageItemValues', 'itemPageValue', 'profileCard', 'profileHeader', 'profilePanel', 'profileChart', 'profileTrades', 'sentHistory', 'bannerPct', 'listBadges', 'gamePlayButton', 'composeInPopup', 'listLabels', 'sidePanel', 'syncDevices', 'syncSettings', 'syncLists', 'syncNotifs',
   'anonShowValues', 'anonShowRobux'];
-const SELECTS = ['lang', 'uiTheme', 'valueBasis', 'bannerShow', 'bannerFormat', 'bannerStyle', 'bannerSize',
+const SELECTS = ['lang', 'uiTheme', 'bannerShow', 'bannerFormat', 'bannerStyle', 'bannerSize',
   'listShow', 'listFormat', 'listStyle', 'listSize', 'projectedSize', 'projectedShape', 'projectedCorner', 'demandIcon', 'proofMask', 'proofScope'];
 const NUM_SELECTS = ['pollSeconds', 'historyLimit', 'pageBgDim', 'pageBgBlur', 'projectedKeep'];
 // [min, max, décimales] : une saisie hors bornes est ramenée dedans.
@@ -42,6 +42,7 @@ const NUMS = {
   // En dessous de 3 %, roli.js ne retient meme pas la revision.
   revalMinPercent: [3, 100, 0]
 };
+const RADIOS = ['valueSource', 'gradeSound', 'valueBasis'];
 const OUTCOME_KEYS = ['accepted', 'declined', 'countered', 'expired', 'error'];
 // Ce qui redessine un aperçu dès que ça change, sans attendre la relecture.
 const LOOK_KEYS = new Set(['bannerShow', 'bannerFormat', 'bannerStyle', 'bannerSize', 'bannerPct',
@@ -458,10 +459,10 @@ function fill() {
   showShareState();
   for (const k of BOOLS) { const el = $('#' + k); if (el) el.checked = !!settings[k]; }
   for (const k of SELECTS) { const el = $('#' + k); if (el) el.value = String(settings[k] ?? DEFAULTS[k]); }
-  for (const r of document.querySelectorAll('input[name="valueSource"]')) r.checked = r.value === (settings.valueSource || DEFAULTS.valueSource);
-  for (const r of document.querySelectorAll('input[name="gradeSound"]')) r.checked = r.value === (settings.gradeSound || DEFAULTS.gradeSound);
+  for (const k of RADIOS) for (const r of document.querySelectorAll(`input[name="${k}"]`)) r.checked = r.value === String(settings[k] || DEFAULTS[k]);
   for (const k of NUM_SELECTS) { const el = $('#' + k); if (el) el.value = String(settings[k] ?? DEFAULTS[k]); }
   for (const k of Object.keys(NUMS)) { const el = $('#' + k); if (el) el.value = settings[k] ?? DEFAULTS[k]; }
+  renderValDemo();
   for (const k of OUTCOME_KEYS) { const el = $('#no-' + k); if (el) el.checked = !!settings.notifyOutbound?.[k]; }
   for (const k of SOUND_KEYS) $('#snd-' + k).value = settings.sounds?.[k] || 'none';
   // Les ventes : un interrupteur comme les autres alertes, et « lesquelles » dessous (notifySales : off | limited | all).
@@ -737,8 +738,9 @@ const forgetPreview = (keys) => { for (const k of keys) delete previewColor[k]; 
 function wire() {
   for (const k of BOOLS) $('#' + k)?.addEventListener('change', e => set({ [k]: e.target.checked }));
   for (const k of SELECTS) $('#' + k)?.addEventListener('change', e => set({ [k]: e.target.value }));
-  for (const r of document.querySelectorAll('input[name="valueSource"]')) r.addEventListener('change', () => set({ valueSource: r.value }));
-  for (const r of document.querySelectorAll('input[name="gradeSound"]')) r.addEventListener('change', () => set({ gradeSound: r.value }));
+  for (const k of RADIOS) for (const r of document.querySelectorAll(`input[name="${k}"]`)) r.addEventListener('change', () => { set({ [k]: r.value }); renderValDemo(); });
+  $('#robuxTax')?.addEventListener('change', () => renderValDemo());
+  $('#speculativeRatio')?.addEventListener('input', () => renderValDemo());
   // Neuronal : la permission sur neuronal.live n'est demandée qu'ici, au moment
   // d'activer (le navigateur exige que la demande parte du geste, avant tout
   // await). Refusée, l'option reste décochée ; coupée, la permission est rendue.
@@ -1302,3 +1304,32 @@ follow('luckyCat', setLuckyCat);
 send({ type: 'ronote:lucky-cat' }).then(r => { if (r?.luckyCat) setLuckyCat(r.luckyCat); }).catch(() => {});
 // Les « il y a 3 min » du diagnostic avancent sans rien relire.
 setInterval(() => { if (!document.hidden && state) renderDiag(); }, 30000);
+
+/* Réglages › Valeurs : un trade d'exemple compté avec les réglages du moment (même règle que common/analysis.js :
+   Robux donnés bruts, reçus nets de 30 % si coché ; « prudente » = le plus bas de la value et du RAP par objet). */
+function renderValDemo() {
+  const el = $('#valDemo');
+  if (!el || !settings) return;
+  const basis = $('input[name="valueBasis"]:checked')?.value || settings.valueBasis || 'value';
+  const tax = $('#robuxTax')?.checked ?? settings.robuxTax !== false;
+  const ratio = Number($('#speculativeRatio')?.value) || settings.speculativeRatio || 1.6;
+  if ($('#specOut')) $('#specOut').textContent = `×${ratio.toFixed(1)}`;
+  const A = { name: t('Objet A'), value: 12000, rap: 7000 }, Bi = { name: t('Objet B'), value: 10500, rap: 11000 }, robux = 2000;
+  const net = tax ? Math.round(robux * 0.7) : robux;
+  const of = (i) => basis === 'rap' ? i.rap : basis === 'prudent' ? Math.min(i.value, i.rap) : i.value;
+  const give = of(A), get = of(Bi) + net, d = get - give, pct = give ? (d / give) * 100 : 0;
+  const n = (x) => Math.round(x).toLocaleString(locale());
+  const item = (i) => `<div class="vd-item"><b>${escapeHtml(i.name)}</b><small>Value ${n(i.value)} · RAP ${n(i.rap)}</small>
+    ${i.value / i.rap >= ratio ? `<span class="vd-tag">${t('spéculatif')} ×${(i.value / i.rap).toFixed(1)}</span>` : ''}</div>`;
+  const label = { value: 'Value', prudent: t('Prudente'), rap: 'RAP' }[basis];
+  el.innerHTML = `<div class="vd-head">${ic('scale')}<b>${t('Exemple')}</b><small>${t('un trade compté avec tes réglages')}</small></div>
+    <div class="vd-sides">
+      <div class="vd-side"><span class="k">${t('Tu donnes')}</span>${item(A)}<span class="vd-sum">${label} ${n(give)}</span></div>
+      <i class="vd-arrow">${ic('swap')}</i>
+      <div class="vd-side"><span class="k">${t('Tu reçois')}</span>${item(Bi)}
+        <div class="vd-item"><b>${n(robux)} R$</b><small>${tax ? t('{n} R$ après la taxe de 30 %', { n: n(net) }) : t('comptés en entier')}</small></div>
+        <span class="vd-sum">${label} ${n(get)}</span></div>
+    </div>
+    <div class="vd-res ${d > 0 ? 'win' : d < 0 ? 'loss' : ''}">${d > 0 ? t('Gagnant') : d < 0 ? t('Perdant') : t('Équilibré')}
+      <b>${d > 0 ? '+' : ''}${n(d)} (${d > 0 ? '+' : ''}${pct.toFixed(1)} %)</b></div>`;
+}

@@ -1,7 +1,7 @@
 import { B, safe } from '../common/shim.js';
 import * as api from '../common/api.js';
 import { ApiError } from '../common/api.js';
-import { openSecret, massSecret, codeNow } from '../common/totp.js';
+import { openSecret, useOpen, massSecret, codeNow } from '../common/totp.js';
 import {
   getSettings, saveSettings, replaceSettings, cleanSettings, getState, setState, getStreams, saveStreams,
   pushHistory, getHistory, keepWithToday, clearHistory, getPortfolio, savePortfolio,
@@ -1400,7 +1400,7 @@ async function askTwoStep(challenge, msg, sender = null) {
   const me = (await getState()).userId;
   // Mass send : personne pour taper un code ; il ne continue que si le code automatique est déverrouillé
   // (ou lié à l'envoi par son bloc Authentificateur, totp.js holdForMass).
-  const mine = async (uid) => (await openSecret(uid)) || (msg.mass ? await massSecret(uid) : null);
+  const mine = async (uid) => (await useOpen(uid)) || (msg.mass ? await massSecret(uid) : null);
   if (msg.mass && !(await mine(me))) return need;
   let media = null;
   try { media = await api.twoStepStart(challenge, me); } catch { media = null; }
@@ -1445,7 +1445,7 @@ async function siteTwoStepCode(sender) {
   }
   if (primaryCache.media !== 'authenticator') return {};
   siteCodes.push(Date.now());
-  return { code: await codeNow(secret) };
+  return { code: await codeNow((await useOpen(uid)) || secret) };
 }
 
 /**
