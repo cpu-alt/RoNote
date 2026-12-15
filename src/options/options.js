@@ -462,7 +462,7 @@ function fill() {
   for (const k of RADIOS) for (const r of document.querySelectorAll(`input[name="${k}"]`)) r.checked = r.value === String(settings[k] || DEFAULTS[k]);
   for (const k of NUM_SELECTS) { const el = $('#' + k); if (el) el.value = String(settings[k] ?? DEFAULTS[k]); }
   for (const k of Object.keys(NUMS)) { const el = $('#' + k); if (el) el.value = settings[k] ?? DEFAULTS[k]; }
-  renderValDemo();
+  showSpec();
   for (const k of OUTCOME_KEYS) { const el = $('#no-' + k); if (el) el.checked = !!settings.notifyOutbound?.[k]; }
   for (const k of SOUND_KEYS) $('#snd-' + k).value = settings.sounds?.[k] || 'none';
   // Les ventes : un interrupteur comme les autres alertes, et « lesquelles » dessous (notifySales : off | limited | all).
@@ -738,9 +738,8 @@ const forgetPreview = (keys) => { for (const k of keys) delete previewColor[k]; 
 function wire() {
   for (const k of BOOLS) $('#' + k)?.addEventListener('change', e => set({ [k]: e.target.checked }));
   for (const k of SELECTS) $('#' + k)?.addEventListener('change', e => set({ [k]: e.target.value }));
-  for (const k of RADIOS) for (const r of document.querySelectorAll(`input[name="${k}"]`)) r.addEventListener('change', () => { set({ [k]: r.value }); renderValDemo(); });
-  $('#robuxTax')?.addEventListener('change', () => renderValDemo());
-  $('#speculativeRatio')?.addEventListener('input', () => renderValDemo());
+  for (const k of RADIOS) for (const r of document.querySelectorAll(`input[name="${k}"]`)) r.addEventListener('change', () => set({ [k]: r.value }));
+  $('#speculativeRatio')?.addEventListener('input', showSpec);
   // Neuronal : la permission sur neuronal.live n'est demandée qu'ici, au moment
   // d'activer (le navigateur exige que la demande parte du geste, avant tout
   // await). Refusée, l'option reste décochée ; coupée, la permission est rendue.
@@ -1305,40 +1304,8 @@ send({ type: 'ronote:lucky-cat' }).then(r => { if (r?.luckyCat) setLuckyCat(r.lu
 // Les « il y a 3 min » du diagnostic avancent sans rien relire.
 setInterval(() => { if (!document.hidden && state) renderDiag(); }, 30000);
 
-/* Réglages › Valeurs : un trade d'exemple compté avec les réglages du moment (même règle que common/analysis.js :
-   Robux donnés bruts, reçus nets de 30 % si coché ; « prudente » = le plus bas de la value et du RAP par objet). */
-function renderValDemo() {
-  const el = $('#valDemo');
-  if (!el || !settings) return;
-  const basis = $('input[name="valueBasis"]:checked')?.value || settings.valueBasis || 'value';
-  const tax = $('#robuxTax')?.checked ?? settings.robuxTax !== false;
-  const ratio = Number($('#speculativeRatio')?.value) || settings.speculativeRatio || 1.6;
-  if ($('#specOut')) $('#specOut').textContent = `×${ratio.toFixed(1)}`;
-  const n = (x) => Math.round(x).toLocaleString(locale());
-  const label = { value: 'Value', prudent: t('Prudente'), rap: 'RAP' }[basis];
-  // Le chiffre compté pour un objet, et lequel des deux est mis en avant sur sa ligne.
-  const pick = (i) => basis === 'rap' ? 'rap' : basis === 'prudent' ? (i.rap < i.value ? 'rap' : 'value') : 'value';
-  const A = { name: 'Limited A', tone: 'a', value: 12000, rap: 7000 }, Bi = { name: 'Limited B', tone: 'b', value: 10500, rap: 11000 };
-  const robux = 2000, net = tax ? Math.round(robux * 0.7) : robux;
-  const give = A[pick(A)], get = Bi[pick(Bi)] + net, d = get - give, pct = give ? (d / give) * 100 : 0;
-  const tone = d > 0 ? 'win' : d < 0 ? 'loss' : '';
-  const item = (i) => {
-    const k = pick(i), spec = i.value / i.rap >= ratio;
-    return `<div class="vd-row"><span class="vd-thumb t-${i.tone}">${i.name.slice(-1)}</span>
-      <span class="vd-name"><b>${i.name}</b>
-        <small class="vd-vr"><span class="${k === 'value' ? 'on' : ''}">Value ${n(i.value)}</span><span class="${k === 'rap' ? 'on' : ''}">RAP ${n(i.rap)}</span></small>
-        ${spec ? `<em class="vd-tag">${t('spéculatif')} ×${(i.value / i.rap).toFixed(1)}</em>` : ''}</span>
-      <span class="vd-num">${n(i[k])}</span></div>`;
-  };
-  const side = (title, rows, total) => `<div class="vd-side"><span class="k">${title}</span>${rows}
-    <div class="vd-total"><span>${t('Total')} · ${label}</span><b>${n(total)}</b></div></div>`;
-  el.innerHTML = `<div class="vd-head"><b>${t('Aperçu')}</b><small>${t('un trade compté avec tes réglages')}</small></div>
-    <div class="vd-sides">
-      ${side(t('Tu donnes'), item(A), give)}
-      ${side(t('Tu reçois'), item(Bi) + `<div class="vd-row"><span class="vd-thumb t-rbx">R$</span>
-        <span class="vd-name"><b>${n(robux)} R$</b><small>${tax ? t('−30 % de taxe') : t('comptés en entier')}</small></span>
-        <span class="vd-num">${n(net)}</span></div>`, get)}
-    </div>
-    <div class="vd-res ${tone}"><span>${d > 0 ? t('Gagnant') : d < 0 ? t('Perdant') : t('Équilibré')}</span>
-      <b>${d > 0 ? '+' : ''}${n(d)}</b><i>${d > 0 ? '+' : ''}${pct.toFixed(1)} %</i></div>`;
+/* Réglages › Valeurs : le seuil « cote spéculative » affiché à côté de son curseur. */
+function showSpec() {
+  const r = $('#speculativeRatio'), o = $('#specOut');
+  if (r && o) o.textContent = `×${Number(r.value).toFixed(1)}`;
 }

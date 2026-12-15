@@ -5,7 +5,7 @@ l'utilisateur, pas la liste des commits.
 
 ## v2.19.13 : le compteur des trades envoyés, et le Studio Flex
 
-- **Réglages : Valeurs refait.** Trois blocs titrés (sources des cotes, mon compte, calcul d'un trade). La base de calcul se choisit en trois cartes comme la source, le seuil « cote spéculative » au curseur, et un trade d'exemple se recompte en direct quand tu changes la base, la taxe ou le seuil.
+- **Réglages : Valeurs refait.** Trois blocs titrés (sources des cotes, mon compte, calcul d'un trade). La base de calcul se choisit en trois cartes comme la source, et le seuil « cote spéculative » au curseur.
 - **Code 2FA automatique : plus clair, et tu choisis quand il se reverrouille.** Une pastille dit s'il est verrouillé ou ouvert jusqu'à quelle heure. Il se reverrouille après 15 min, 1 h, 4 h, 8 h ou à la fermeture du navigateur, et une option « Prolonger à chaque code rempli » fait repartir la durée à chaque code : il ne se referme qu'après une vraie pause.
 - **Réglages plus doux.** Les blocs repliables (Détails, Dépannage…) s'ouvrent en glissant, un double-clic ne sélectionne plus le texte, et chaque colonne commence par un titre : les deux colonnes sont à la même hauteur.
 - **Réglages sur toute la largeur.** La page n'est plus une colonne étroite au milieu de l'écran : le menu reste collé à gauche, le contenu prend toute la place, et sur un écran assez large les cartes se rangent sur deux colonnes (trois sur très grand écran). Chaque ligne se réorganise selon la place de sa carte : même rendu propre quel que soit l'écran, le zoom ou le panneau latéral ouvert. Sur une petite hauteur ou un gros zoom, le menu défile tout seul.
