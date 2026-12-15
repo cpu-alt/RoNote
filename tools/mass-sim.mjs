@@ -97,9 +97,12 @@ async function getText(url, tries = 4) {
 const getJson = async (url) => { const t = await getText(url); return t ? JSON.parse(t) : null; };
 
 console.log('Values Rolimon’s…');
+// Le même catalogue que l'extension (common/roli.js) : v3 (assets et bundles) fusionné avec v1, pont visage → bundle.
+const { parseItems, mergeSources } = await import('../src/common/roli.js');
+const roli3 = await cached('itemdetails-v3.json', 1, () => getJson('https://api.rolimons.com/items/v3/itemdetails'));
 const roli = await cached('itemdetails.json', 1, () => getJson('https://api.rolimons.com/items/v1/itemdetails'));
-const cat = { ready: true, assets: {}, bundles: {} };
-for (const [id, d] of Object.entries(roli.items || {})) { const e = normalizeEntry(d); if (e) cat.assets[id] = e; }
+const cat = { ready: true, ...mergeSources(parseItems(roli3), parseItems(roli)) };
+if (!Object.keys(cat.assets).length) { console.error('Catalogue Rolimon’s vide.'); process.exit(1); }
 
 /** Un inventaire public brut (collectibles v1) ; null s'il est privé. Gardé 6 h en cache disque. */
 const rawInventory = (uid) => cached(`inv-${uid}.json`, 6, async () => {
