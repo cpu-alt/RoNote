@@ -24,6 +24,7 @@ const ME = Number(process.env.RONOTE_TEST_USER);
 const HOOK = process.argv.includes('sans-discord') ? '' : (process.env.RONOTE_TEST_WEBHOOK || '');
 const PLAYERS = Number(arg('joueurs', 40));
 const ONLY = arg('seul', '');
+const SERIE = arg('serie', '1');
 if (!ME) { console.error('RONOTE_TEST_USER manquant.'); process.exit(1); }
 if (Object.keys(process.env).some(k => /ROBLOSECURITY|COOKIE/i.test(k))) { console.error('Un cookie Roblox est dans l’environnement : refusé.'); process.exit(1); }
 
@@ -45,7 +46,8 @@ globalThis.fetch = async (url, init = {}) => {
 };
 
 /* ------------------------- navigateur simulé ------------------------- */
-const store = new Map();
+const store = new Map(), session = new Map();
+const ALARMS = { when: null, made: 0 };
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 globalThis.chrome = {
   storage: {
@@ -55,16 +57,18 @@ globalThis.chrome = {
       async remove(k) { for (const x of [].concat(k)) store.delete(x); }
     },
     session: {
-      async get(k) { if (k === null) return {}; return {}; }, async set() {}, async remove() {}
+      async get(k) { if (k === null) return Object.fromEntries(session); const keys = [].concat(k); return Object.fromEntries(keys.filter(x => session.has(x)).map(x => [x, session.get(x)])); },
+      async set(obj) { for (const [k, v] of Object.entries(obj)) session.set(k, v); },
+      async remove(k) { for (const x of [].concat(k)) session.delete(x); }
     },
     onChanged: { addListener() {} }
   },
-  alarms: { async clear() {}, async create() {} },
+  alarms: { async clear() { ALARMS.when = null; }, async create(name, o) { ALARMS.when = o.when; ALARMS.made++; } },
   runtime: { getManifest: () => ({ version: 'sim' }) }
 };
 
 const M = await import('../src/common/mass.js');
-const R = await import('../src/background/mass.js');
+let R = await import('../src/background/mass.js');
 const { resolveItem } = await import('../src/common/analysis.js');
 const { normalizeEntry } = await import('../src/common/roli.js');
 const { parseItemCopies } = await import('../src/common/api.js');
@@ -473,6 +477,7 @@ async function runScenario(sc) {
   // Chaque trade simulé, recontrôlé.
   const sims = job.log.filter(e => e.kind === 'sim');
   out.sims = sims.length;
+  out.entries = sims.slice(0, 8);
   const seen = new Set();
   const denied = new Set([...(sc.expect.denied || []), ...(sc.bots || [])]);
   const pendingSet = new Set(sc.faults?.pending || []), cannot = new Set(sc.faults?.cannot || []), sentBefore = new Set(sc.sentBefore || []);
@@ -529,22 +534,265 @@ function wantedOf(uid, sc) {
   return ks;
 }
 
+/* ============================ série 2 : envoi à blanc ============================
+ * Le moteur en mode RÉEL (pas le mode test) : il va jusqu'à `deps.send`, qui tombe sur un faux Roblox en mémoire.
+ * Le faux Roblox note chaque trade et répond ce que le scénario lui dicte (ok, 429, item parti, 2FA, réglages
+ * de confidentialité, panne). `decline` aussi est faux. Le verrou réseau reste : rien ne sort vers Roblox. */
+const DESC_SKIP = new Set(['id', 'type', 'x', 'y', 'off']);
+/** La config d'un scénario, lisible : une ligne par bloc. */
+function describe(flow) {
+  const short = (v) => Array.isArray(v)
+    ? (v.length > 4 ? `${v.length} éléments` : '[' + v.map(x => (x && typeof x === 'object') ? (x.name || x.n || x.id || x.uaid) : x).join(', ') + ']')
+    : v;
+  return flow.blocks.map(b => `• **${b.type}** ` + Object.entries(b).filter(([k, v]) => !DESC_SKIP.has(k) && v !== '' && v != null && !(Array.isArray(v) && !v.length))
+    .map(([k, v]) => `${k}=${typeof v === 'object' && !Array.isArray(v) ? JSON.stringify(v).slice(0, 60) : short(v)}`).join(' · ')).join('\n');
+}
+
+let FAKE = null;
+const asEntry = (o) => ({ uid: o.partnerId, name: o.partner, at: now, items: {
+  give: o.plan.give.map(i => ({ n: i.name || '?', v: Number(i.value) || 0, r: Number(i.rap) || Number(i.value) || 0, p: i.projected ? 1 : undefined, u: String(i.uaid), a: Number(i.assetId) || undefined, b: Number(i.bundleId) || undefined, l: Number(i.legacyAssetId) || undefined })),
+  get: o.plan.get.map(i => ({ n: i.name || '?', v: Number(i.value) || 0, r: Number(i.rap) || Number(i.value) || 0, p: i.projected ? 1 : undefined, u: String(i.uaid), a: Number(i.assetId) || undefined, b: Number(i.bundleId) || undefined, l: Number(i.legacyAssetId) || undefined })) } });
+
+function dryDeps(sc) {
+  const d = makeDeps(sc);
+  const theirItems = d.theirItems, worth = d.worth;
+  return {
+    ...d,
+    simHook: undefined, simEnd: undefined,
+    // Après un envoi refusé, le joueur a perdu les items demandés (vendus entre-temps) : l'inventaire relu le montre.
+    myItems: async (fresh = false) => { const r = await d.myItems(fresh); if (fresh) await sc.onMyFresh?.(d); return r; },
+    theirItems: async (uid, fresh = false) => {
+      const t = await theirItems(uid, fresh);
+      const gone = FAKE.goneFor.get(uid);
+      return fresh && gone ? { ...t, items: t.items.filter(i => !gone.has(String(i.uaid))) } : t;
+    },
+    // Les values du moment pour la surveillance : ce que je reçois peut chuter (sc.watch.factor).
+    worth: async (refs, mine = false) => { const w = await worth(refs, mine); return w == null ? null : mine ? w : Math.round(w * FAKE.factor); },
+    values: async () => (FAKE.stale ? { ready: true, stale: true, ts: now - 3 * 3600e3 } : { ready: true, stale: false, ts: now }),
+    send: async (o) => {
+      FAKE.calls.push({ uid: o.partnerId, at: now });
+      const n = FAKE.calls.length;
+      await sc.onSend?.(n, d);
+      const r = (sc.reply && sc.reply(n, o)) || { ok: true, tradeId: 7_000_000 + n };
+      if (r.ok) FAKE.sent.push({ ...asEntry(o), tradeId: String(r.tradeId), tick: FAKE.tick });
+      else if (sc.dropOnFail) FAKE.goneFor.set(o.partnerId, new Set(o.plan.get.map(i => String(i.uaid))));
+      return r;
+    },
+    decline: async (id) => { FAKE.declined.push(String(id)); return sc.declineFails ? null : { ok: true }; }
+  };
+}
+
+async function runDry(sc) {
+  store.clear(); session.clear(); RUN.calls = {}; RUN.freshMine = null; RUN.injected = {};
+  ALARMS.when = null; ALARMS.made = 0;
+  now = Date.now();
+  FAKE = { calls: [], sent: [], declined: [], goneFor: new Map(), factor: 1, stale: false, tick: 0 };
+  const out = { name: sc.name, problems: [], sims: 0, trades: [], status: null, reason: null, why: {} };
+  const P = (m) => out.problems.push(m);
+  const flow = sc.flow, cfg = M.compileFlow(flow);
+  const deps = dryDeps(sc);
+  await sc.before?.(deps);
+  const res = await R.startJob(flow, deps, clock);
+  if (res.error) { P(`lancement refusé : ${res.error}`); return out; }
+  await R.massTick(deps, clock);         // le tour lancé par startJob
+  let job = await R.getJob(), turns = 0;
+  const pauses = [];
+  for (; turns < 600; turns++) {
+    const before = FAKE.sent.length;
+    FAKE.tick = turns;
+    await R.massTick(deps, clock);
+    job = await R.getJob();
+    const sentNow = FAKE.sent.length - before;
+    if (sentNow > 1) P(`${sentNow} trades partis dans le même tour (tour ${turns})`);
+    if (sentNow === 1 && job.status === 'running' && !(job.pauseUntil > now)) {
+      const wait = (ALARMS.when ?? 0) - now;
+      if (wait < cfg.pace.delay * 1000 * 0.8 - 1) P(`délai entre deux envois trop court : ${Math.round(wait / 1000)} s pour ${cfg.pace.delay} s demandés`);
+    }
+    await sc.during?.(turns, job, deps);
+    job = await R.getJob();
+    if (sc.restartAt === turns) { R = await import(`../src/background/mass.js?redemarrage=${turns}`); RUN.restarted = true; }
+    if (!job || job.status !== 'running') break;
+    if (job.pauseUntil > now) { pauses.push(Math.round((job.pauseUntil - now) / 60e3)); now = job.pauseUntil + 1000; }
+    else now = Math.max(now + 1000, ALARMS.when ?? now + 31_000);
+  }
+  await R.massTick(deps, clock);
+  job = await R.getJob();
+  if (turns >= 600) P('le job ne s’arrête pas (600 tours)');
+  out.status = job.status; out.reason = job.reason; out.why = job.stats.why || {}; out.examined = job.stats.examined; out.pauses = pauses;
+  out.sims = FAKE.sent.length;
+  out.entries = FAKE.sent.slice(0, 8);
+
+  // Chaque trade parti vers le faux Roblox, recontrôlé comme en série 1.
+  const seen = new Set();
+  for (const e of FAKE.sent) {
+    const wanted = cfg.request.mode === 'owned' ? new Set(wantedOf(e.uid, sc)) : null;
+    const bad = audit(e, cfg, { freshMine: RUN.freshMine || evaluate(MINE_RAW), injected: RUN.injected, wanted });
+    if (e.uid === ME) bad.push('trade avec moi-même');
+    if (seen.has(e.uid)) bad.push('le même joueur deux fois'); seen.add(e.uid);
+    if ((sc.notAgain || []).includes(e.uid)) bad.push('joueur recontacté avant la fin du délai');
+    const n = simNums(e);
+    out.trades.push({ name: e.name, dv: n.dv, pv: n.pv, theirRap: n.theirRap, bad });
+    for (const b of bad) P(`${e.name || e.uid} : ${b}`);
+    if (!sc.quiet) await discord(simMessage(e, `ENVOI À BLANC (faux Roblox) · ${sc.name}`));
+  }
+  // La mémoire du job : compteur, « déjà contactés », trades à surveiller.
+  const sentMap = store.get('massSent') || {}, open = store.get('massOpen') || [];
+  if (job.stats.sent !== FAKE.sent.length) P(`compteur : ${job.stats.sent} envoyés pour ${FAKE.sent.length} reçus par le faux Roblox`);
+  if (job.log.filter(e => e.kind === 'sent').length !== FAKE.sent.length) P('journal : un envoi manque');
+  for (const e of FAKE.sent) if (!sentMap[e.uid]) P(`${e.name} : pas marqué « déjà contacté »`);
+  if (cfg.margin.cancel && open.length !== FAKE.sent.length) P(`${open.length} trades surveillés pour ${FAKE.sent.length} envoyés`);
+  if (!cfg.margin.cancel && open.length) P('trades surveillés alors que l’annulation est coupée');
+  if (FAKE.sent.length > cfg.pace.maxTrades) P(`plus de trades (${FAKE.sent.length}) que le maximum (${cfg.pace.maxTrades})`);
+
+  // La surveillance : les values bougent après l'envoi.
+  if (sc.watch) {
+    FAKE.factor = 1; FAKE.stale = !!sc.watch.stale;
+    if (sc.watch.factor === 'médiane') {
+      // Une baisse qui fait passer la moitié des trades sous le plancher, et pas l'autre (le plancher est 0 ici).
+      const r = [];
+      for (const o of open) { const g = await deps.worth(o.give, true), t = await deps.worth(o.get); if (g > 0 && t > 0) r.push(g / t); }
+      r.sort((x, y) => x - y);
+      FAKE.factor = r.length ? r[Math.floor(r.length / 2)] - 1e-6 : 1;
+    } else FAKE.factor = sc.watch.factor ?? 1;
+    now += 5 * 60e3;
+    const expect = new Set();
+    if (!FAKE.stale) for (const o of open) {
+      const g = await deps.worth(o.give, true), t = await deps.worth(o.get);
+      if (!(g > 0 && t > 0)) continue;
+      const m = o.unit === 'abs' ? t - g : ((t - g) / g) * 100;
+      if (m < o.floor - 1e-9) expect.add(o.id);
+    }
+    const done = await R.massWatch(deps, clock);
+    const got = new Set(FAKE.declined);
+    for (const id of expect) if (!got.has(id)) P(`surveillance : le trade ${id} passé sous le plancher n’est pas annulé`);
+    for (const id of got) if (!expect.has(id)) P(`surveillance : le trade ${id} annulé à tort`);
+    const j2 = await R.getJob(), left = store.get('massOpen') || [];
+    const okCancels = sc.declineFails ? 0 : expect.size;
+    if ((j2.stats.cancelled || 0) !== okCancels) P(`compteur d’annulations ${j2.stats.cancelled || 0}, attendu ${okCancels}`);
+    if (left.length !== open.length - expect.size) P(`${left.length} trades encore surveillés, attendu ${open.length - expect.size}`);
+    if (sc.declineFails && expect.size && !j2.log.some(e => e.kind === 'cancel' && e.msg)) P('annulation ratée absente du journal');
+    out.watch = `${open.length} surveillés · ${expect.size} sous le plancher · ${got.size} annulés`;
+    // Une semaine plus tard, la surveillance oublie tout.
+    now += 8 * 86400e3; await R.massWatch(deps, clock);
+    if ((store.get('massOpen') || []).length) P('des trades surveillés après 7 jours');
+  }
+  for (const m of (await sc.after?.(job, deps, out)) || []) P(m);
+  return out;
+}
+
+const S2 = [];
+const dry = (name, flow, extra = {}) => S2.push({ name, flow, run: runDry, ...extra });
+const dflow = (name, { users: u = users(PLAYERS), margin = { min: 0, max: 25 }, pace: pc = {}, give, more = [] } = {}) => flowOf(name, [B('list', { users: u }), ...more, B('account'),
+  B('give', give || { mode: 'pool', items: poolOf(valued.slice(0, 10)), max: 2 }), B('request', { mode: 'best', max: 2 }), B('margin', { cancel: true, ...margin }), pace(pc.maxTrades || 5, { delay: 60, ...pc })]);
+const lastPartner = () => FAKE.calls.at(-1)?.uid;
+
+dry('Envoi à blanc · 5 trades, 60 s entre deux, surveillance', dflow('A1'), { watch: { factor: 1 } });
+dry('Envoi à blanc · rythme lent (5 min), 8 trades', dflow('A2', { pace: { delay: 300, maxTrades: 8 } }));
+dry('Envoi à blanc · annulation coupée', dflow('A3', { margin: { min: 0, max: 25, cancel: false } }));
+dry('Surveillance · ce que je reçois chute de 50 %', dflow('W1'), { watch: { factor: 0.5 } });
+dry('Surveillance · légère baisse de 4 %', dflow('W2', { margin: { min: 0, max: 25 } }), { watch: { factor: 0.96 } });
+dry('Surveillance · baisse calée pour couper la moitié des trades', dflow('W6', { margin: { min: 0, max: 25 }, pace: { maxTrades: 8 } }), { watch: { factor: 'médiane' } });
+dry('Surveillance · values périmées : on ne touche à rien', dflow('W3'), { watch: { factor: 0.3, stale: true } });
+dry('Surveillance · le trade était déjà accepté', dflow('W4'), { watch: { factor: 0.5 }, declineFails: true });
+dry('Surveillance · marge en R$ (+500 à +5 000)', dflow('W5', { margin: { unit: 'abs', min: 500, max: 5000 } }), { watch: { factor: 0.9 } });
+dry('Roblox · 429 au 2e envoi : pause 10 min, même joueur ensuite', dflow('R1'), {
+  reply: (n) => (n === 2 ? { error: 'Too many requests', status: 429 } : null),
+  after: async (job, d, out) => {
+    const p = [];
+    if (FAKE.calls[1]?.uid !== FAKE.calls[2]?.uid) p.push('après le 429, ce n’est pas le même joueur qui repart');
+    if (out.pauses[0] !== 10) p.push(`pause de ${out.pauses[0]} min au lieu de 10`);
+    if (!job.log.some(e => e.kind === 'limited')) p.push('429 absent du journal');
+    return p;
+  } });
+dry('Roblox · 429 trois fois de suite : 10, 20 puis 40 min', dflow('R2'), {
+  reply: (n) => (n >= 2 && n <= 4 ? { error: 'Too many requests', status: 429 } : null),
+  after: async (job, d, out) => (out.pauses.slice(0, 3).join() === '10,20,40' ? [] : [`pauses ${out.pauses.join(', ')} min`]) });
+dry('Roblox · item demandé parti entre-temps : offre refaite une fois', dflow('R3'), {
+  reply: (n) => (n === 1 ? { error: 'One or more userAssets are invalid', status: 400 } : null), dropOnFail: true,
+  after: async (job) => {
+    const p = [];
+    const first = FAKE.calls[0]?.uid, retried = job.log.find(e => e.kind === 'sent' && e.retried);
+    if (FAKE.calls[1]?.uid === first && !retried) p.push('renvoi au même joueur sans la marque « refait »');
+    const again = FAKE.sent.find(e => e.uid === first);
+    if (again && again.items.get.some(i => FAKE.goneFor.get(first)?.has(i.u))) p.push('l’offre refaite redemande un item parti');
+    return p;
+  } });
+dry('Roblox · vérification 2FA demandée : pause, joueur gardé', dflow('R4'), {
+  reply: (n) => (n === 2 ? { challenge: true } : null),
+  after: async (job) => {
+    const p = [];
+    if (job.status !== 'paused' || job.reason !== '2sv') p.push(`statut ${job.status} (${job.reason}), attendu pause 2sv`);
+    if (job.queue[0]?.id !== FAKE.calls[1]?.uid) p.push('le joueur de la 2FA n’est pas en tête de file');
+    return p;
+  } });
+dry('Roblox · réglages de confidentialité : joueur sauté, on continue', dflow('R5'), {
+  reply: (n) => (n === 1 ? { error: "This user's privacy settings are too strict", status: 400 } : null),
+  after: async (job) => (job.stats.why?.['cannot-trade'] && job.status === 'done' ? [] : ['refus de confidentialité mal traité']) });
+dry('Roblox · panne à chaque envoi : pause après 5 erreurs', dflow('R6'), {
+  reply: () => ({ error: 'InternalServerError', status: 500 }),
+  after: async (job) => {
+    const p = [];
+    if (job.status !== 'paused' || job.reason !== 'errors') p.push(`statut ${job.status} (${job.reason}), attendu pause erreurs`);
+    if (FAKE.calls.length > 5) p.push(`${FAKE.calls.length} essais avant la pause`);
+    return p;
+  } });
+dry('Redémarrage · le service worker repart au 3e tour', dflow('S1', { pace: { maxTrades: 6 } }), { restartAt: 2,
+  after: async () => (RUN.restarted ? [] : ['pas redémarré']) });
+dry('Contrôles · Stop cliqué pendant le 2e envoi : plus rien ne part', dflow('C1', { pace: { maxTrades: 10 } }), {
+  onSend: async (n, deps) => { if (n === 2) await R.controlJob('stop', deps, clock); },
+  after: async (job) => (job.status === 'stopped' && FAKE.calls.length === 2 ? [] : [`statut ${job.status}, ${FAKE.calls.length - 2} envoi(s) après Stop`]) });
+dry('Contrôles · Stop pendant la relecture de mon inventaire, juste avant le 3e envoi : rien ne part', dflow('C3', { pace: { maxTrades: 10 } }), {
+  onMyFresh: async (deps) => { if (FAKE.sent.length === 2 && !FAKE.stopped) { FAKE.stopped = true; await R.controlJob('stop', deps, clock); } },
+  after: async (job) => (job.status === 'stopped' && FAKE.calls.length === 2 ? [] : [`statut ${job.status}, ${FAKE.calls.length - 2} envoi(s) après Stop`]) });
+dry('Contrôles · Pause pendant le 2e envoi puis reprise', dflow('C2', { pace: { maxTrades: 4 } }), {
+  onSend: async (n, deps) => { if (n === 2) { await R.controlJob('pause', deps, clock); FAKE.pausedAt = 2; } },
+  during: async (turn, job, deps) => { if (FAKE.pausedAt && !FAKE.resumed && job.status === 'paused') { FAKE.resumed = true; FAKE.callsAtPause = FAKE.calls.length; await R.controlJob('resume', deps, clock); } },
+  after: async (job) => [FAKE.callsAtPause === 2 ? null : `${(FAKE.callsAtPause || 0) - 2} envoi(s) pendant la pause`, job.status === 'done' && FAKE.sent.length === 4 ? null : `fin : ${job.status}, ${FAKE.sent.length} envoyés`].filter(Boolean) });
+dry('Authentificateur · clé gardée pendant l’envoi, rendue à la fin', dflow('K1', { pace: { maxTrades: 3 } }), {
+  before: async () => { const T = await import('../src/common/totp.js'); await T.holdForMass(ME, 'JBSWY3DPEHPK3PXP'); },
+  during: async (turn) => { if (turn === 0) { const T = await import('../src/common/totp.js'); FAKE.keyDuring = await T.massSecret(ME); } },
+  after: async () => { const T = await import('../src/common/totp.js'); await sleep(20);
+    return [FAKE.keyDuring ? null : 'clé absente pendant l’envoi', (await T.massSecret(ME)) ? 'clé encore là après la fin' : null].filter(Boolean); } });
+dry('Délai · un 2e envoi 2 jours plus tard ne recontacte personne', dflow('D1', { pace: { maxTrades: 4 } }), {
+  after: async (job, deps) => {
+    const first = FAKE.sent.map(e => e.uid);
+    await R.controlJob('clear', deps, clock);
+    now += 2 * 86400e3; FAKE.sent = []; FAKE.calls = [];
+    await R.startJob(dflow('D1b', { pace: { maxTrades: 4 } }), deps, clock);
+    for (let k = 0; k < 80; k++) { await R.massTick(deps, clock); const j = await R.getJob(); if (j.status !== 'running') break; now = Math.max(now + 1000, ALARMS.when ?? now + 31e3); }
+    const again = FAKE.sent.filter(e => first.includes(e.uid)).map(e => e.name);
+    const j = await R.getJob();
+    return [again.length ? `recontactés : ${again.join(', ')}` : null, j.stats.why?.recent >= first.length ? null : `seulement ${j.stats.why?.recent || 0} « déjà contactés » sautés`].filter(Boolean);
+  } });
+dry('Délai · après 8 jours, on peut recontacter', dflow('D2', { pace: { maxTrades: 3 } }), {
+  after: async (job, deps) => {
+    const first = FAKE.sent.map(e => e.uid);
+    await R.controlJob('clear', deps, clock);
+    now += 8 * 86400e3; FAKE.sent = [];
+    await R.startJob(dflow('D2b', { users: users(PLAYERS).filter(u => first.includes(u.id)), pace: { maxTrades: 3 } }), deps, clock);
+    for (let k = 0; k < 80; k++) { await R.massTick(deps, clock); const j = await R.getJob(); if (j.status !== 'running') break; now = Math.max(now + 1000, ALARMS.when ?? now + 31e3); }
+    return FAKE.sent.length ? [] : ['personne recontacté après 8 jours'];
+  } });
+dry('Longue durée · 25 trades à 60 s, values relues', dflow('L1', { pace: { maxTrades: 25 } }), { quiet: true });
+
+
 /* ------------------------------ lancement ------------------------------ */
-const todo = S.filter(s => s.flow && (!ONLY || s.name.toLowerCase().includes(ONLY.toLowerCase())));
+const todo = (SERIE === '2' ? S2 : S).filter(s => s.flow && (!ONLY || s.name.toLowerCase().includes(ONLY.toLowerCase())));
 const skippedSc = S.filter(s => !s.flow).map(s => s.name);
 const head = `Inventaire : ${MINE.length} items (${tradable.length} échangeables, ${projs.length} projecteds, ${rapOnly.length} RAP seuls) · ${PEOPLE.length} vrais joueurs (trade ads Rolimon’s), ${[...THEIRS.values()].filter(t => t.private).length} privés`;
 console.log(head);
-await discord({ username: 'RoNote', allowed_mentions: { parse: [] }, embeds: [{ title: '🧪 Banc de simulation du Mass send : début', color: 0x5b8cff,
+await discord({ username: 'RoNote', allowed_mentions: { parse: [] }, embeds: [{ title: SERIE === '2' ? '🧪 Banc du Mass send · série 2 : envoi à blanc (faux Roblox)' : '🧪 Banc de simulation du Mass send : début', color: 0x5b8cff,
   description: `${head}\n${todo.length} scénarios. **Aucun trade n’est envoyé** : l’envoi, l’annulation et toute écriture réseau sont bloqués.`, timestamp: new Date().toISOString() }] });
 
 const results = [];
 for (const [k, sc] of todo.entries()) {
   process.stdout.write(`[${k + 1}/${todo.length}] ${sc.name}… `);
-  if (!sc.quiet) await discord({ username: 'RoNote', allowed_mentions: { parse: [] }, embeds: [{ title: `▶ ${sc.name}`.slice(0, 256), color: 0x2b2d31 }] });
+  if (!sc.quiet) await discord({ username: 'RoNote', allowed_mentions: { parse: [] }, embeds: [{ title: `▶ ${sc.name}`.slice(0, 256), color: 0x2b2d31, description: `**Config**\n${describe(sc.flow)}`.slice(0, 4000) }] });
+  if (process.argv.includes('config')) console.log('\n' + describe(sc.flow).replace(/\*\*/g, ''));
   let r;
-  try { r = await runScenario(sc); } catch (e) { r = { name: sc.name, problems: [`plantage : ${e?.stack || e}`], sims: 0, trades: [] }; }
+  try { r = await (sc.run || runScenario)(sc); } catch (e) { r = { name: sc.name, problems: [`plantage : ${e?.stack || e}`], sims: 0, trades: [] }; }
   results.push(r);
-  console.log(`${r.problems.length ? '✗' : '✓'} ${r.sims} trades · ${r.status || ''}${r.reason ? ' (' + r.reason + ')' : ''}${r.problems.length ? '\n    ' + r.problems.slice(0, 8).join('\n    ') : ''}`);
+  console.log(`${r.problems.length ? '✗' : '✓'} ${r.sims} trades · ${r.status || ''}${r.reason ? ' (' + r.reason + ')' : ''}${r.watch ? " · " + r.watch : ""}${r.pauses?.length ? " · pauses " + r.pauses.join("/") + " min" : ""}${r.problems.length ? '\n    ' + r.problems.slice(0, 8).join('\n    ') : ''}`);
 }
 
 /* Le vérificateur lui-même : des trades sabotés exprès doivent tous être attrapés, sinon le banc ne prouve rien. */
@@ -594,5 +842,5 @@ await discord({ username: 'RoNote', allowed_mentions: { parse: [] }, embeds: [{ 
 for (const c of chunks) await discord({ username: 'RoNote', allowed_mentions: { parse: [] }, embeds: [{ color: 0x2b2d31, description: c }] });
 for (const r of failed) await discord({ username: 'RoNote', allowed_mentions: { parse: [] }, embeds: [{ title: `❌ ${r.name}`.slice(0, 256), color: 0xf0565e, description: r.problems.slice(0, 25).join('\n').slice(0, 4000) }] });
 
-writeFileSync(new URL('report.json', CACHE), JSON.stringify({ at: new Date().toISOString(), head, results, violations: VIOL, hookPosts }, null, 1));
+writeFileSync(new URL(SERIE === '2' ? 'report-2.json' : 'report.json', CACHE), JSON.stringify({ at: new Date().toISOString(), head, results, violations: VIOL, hookPosts }, null, 1));
 process.exit(VIOL.length || failed.length ? 1 : 0);

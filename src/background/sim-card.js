@@ -104,7 +104,13 @@ export async function renderSimCard(e, jobName, urls = { give: [], get: [] }, la
   g.fillText(t('Total · V {v} · RAP {r}', { v: fmtFull(n.tv), r: fmtFull(n.tr) }), PAD + colW + GAP + 4, ty);
 
   // Les barres : value (mon gain) et RAP (ce que le joueur voit).
-  const by = ty + 34, max = Math.max(n.gv, n.tv, n.gr, n.tr, 1), barX = PAD + 110, barW = W - PAD * 2 - 110 - 210;
+  // La place à droite des barres suit les textes (gros chiffres) : libellé le plus long, puis la pastille, sans chevauchement.
+  const vDelta = sgn(n.dv), rDelta = t('lui {p}', { p: sgnPct(n.theirRap) });
+  g.font = F(13, 600);
+  const labelW = Math.max(...[[t('donné'), n.gv], [t('reçu'), n.tv], [t('donné'), n.gr], [t('reçu'), n.tr]].map(([w, v]) => g.measureText(`${w} ${fmtFull(v)}`).width));
+  g.font = F(13, 700);
+  const pillW = Math.max(g.measureText(vDelta).width, g.measureText(rDelta).width) + 16;
+  const by = ty + 34, max = Math.max(n.gv, n.tv, n.gr, n.tr, 1), barX = PAD + 110, barW = W - PAD * 2 - 110 - (12 + labelW + 20 + pillW);
   const bars = (y, label, a, b, delta, color) => {
     g.font = F(13, 800); g.fillStyle = C.dim; g.textBaseline = 'middle'; g.fillText(label, PAD, y + 22);
     [[a, C.give, t('donné')], [b, color, t('reçu')]].forEach(([v, col, word], k) => {
@@ -115,8 +121,8 @@ export async function renderSimCard(e, jobName, urls = { give: [], get: [] }, la
     });
     pill(g, delta, W - PAD, y + 10, color, 13, true);
   };
-  bars(by, 'VALUE', n.gv, n.tv, sgn(n.dv), tone);
-  bars(by + 70, 'RAP', n.gr, n.tr, t('lui {p}', { p: sgnPct(n.theirRap) }), C.accent);
+  bars(by, 'VALUE', n.gv, n.tv, vDelta, tone);
+  bars(by + 70, 'RAP', n.gr, n.tr, rDelta, C.accent);
 
   // Pied.
   g.font = F(13, 500); g.fillStyle = C.faint; g.textBaseline = 'alphabetic';

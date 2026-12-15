@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>RoNote : cartes du banc Mass send</title>
+<!-- Page du banc (tools/mass-sim-cards.mjs) : dessine la vraie carte PNG du Mass send (background/sim-card.js),
+     comme le service worker, et la rend en base64. Rien d'autre. -->
+<script type="module">
+  globalThis.chrome = { storage: { local: { get: async () => ({}), set: async () => {} } }, runtime: { getURL: (p) => p } };
+  const { renderSimCard } = await import('../src/background/sim-card.js');
+  window.draw = async (json) => {
+    const { e, name, urls, labels } = JSON.parse(json);
+    const blob = await renderSimCard(e, name, urls, labels);
+    const bmp = await createImageBitmap(blob);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let bin = '';
+    for (let k = 0; k < bytes.length; k += 0x8000) bin += String.fromCharCode(...bytes.subarray(k, k + 0x8000));
+    return JSON.stringify({ b64: btoa(bin), w: bmp.width, h: bmp.height, type: blob.type });
+  };
+  document.title = 'prêt';
+</script>
