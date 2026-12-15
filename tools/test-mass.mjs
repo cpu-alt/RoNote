@@ -195,6 +195,7 @@ const ready = () => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['ac
   check('la clé liée par le bloc Authentificateur est là pendant l\'envoi', await T.massSecret(7) === 'JBSWY3DPEHPK3PXP');
   await R.controlJob('stop', d3, clock); await R.controlJob('clear', d3, clock);
   await new Promise(res => setTimeout(res, 5));
+  store.delete('massLimitUntil');   // la pause de Roblox vaut pour le compte : le test suivant repart sans elle
   check('envoi arrêté : la clé liée est rendue', await T.massSecret(7) === null);
   const d4 = deps({ send: async () => ({ challenge: true }) });
   await R.startJob(ready(), d4, clock);
@@ -202,8 +203,9 @@ const ready = () => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['ac
   const j4 = await R.getJob();
   check('vérification en deux étapes : le job se met en pause', j4.status === 'paused' && j4.reason === '2sv');
   check('pas d\'alarme pendant une pause', !alarms.has(R.ALARM));
-  const busy = await R.startJob(ready(), d4, clock);
-  check('un scénario mal assemblé ne se lance pas', (await R.startJob(M.starterFlow(), d4, clock)).error === 'invalid' && !busy.error);
+  const again = await R.startJob(ready(), d4, clock, { slots: 2 });
+  check('un scénario mal assemblé ne se lance pas', (await R.startJob(M.starterFlow(), d4, clock)).error === 'invalid');
+  check('un envoi en pause garde sa place : le même scénario ne se relance pas par-dessus', again.error === 'same' && (await R.getJob()).id === j4.id);
 
   await R.controlJob('stop', d4, clock); await R.controlJob('clear', d4, clock); store.delete('massSent');
   const asked = [];
@@ -330,7 +332,7 @@ console.log('\nGarde-fous : contrôle avant envoi, values, trades envoyés surve
   const clock = () => now;
   const one = () => build([['list', { users: [{ id: 11 }, { id: 12 }] }], ['account'], ['give', { items: [{ uaid: 'g1' }, { uaid: 'g2' }] }],
     ['request'], ['margin'], ['pace', { maxTrades: 5 }]]);
-  const reset = async (d) => { await R.controlJob('stop', d, clock); await R.controlJob('clear', d, clock); store.delete('massSent'); store.delete('massOpen'); };
+  const reset = async (d) => { await R.controlJob('stop', d, clock); await R.controlJob('clear', d, clock); store.delete('massSent'); store.delete('massOpen'); store.delete('massLimitUntil'); };
 
   // Le cache dit g1 libre ; relu juste avant l'envoi, g1 est en hold : l'offre se remonte sans lui.
   const asked = [];
@@ -851,6 +853,52 @@ console.log('\nAvant chaque envoi : Roblox dit oui');
   check('le refus vient du joueur : sauté, l’envoi continue', r.d.sent.length === 0 && r.job.status !== 'paused' && r.job.stats.why['cannot-trade'] >= 4);
   r = await run(() => ({ limited: true }));
   check('vérification freinée par Roblox (429) : pause, pas d’envoi à l’aveugle', r.d.sent.length === 0 && r.job.pauseUntil > now);
+}
+
+console.log('\nDeux envois en parallèle (RoNote Elite)');
+{
+  let now = 6e12;
+  const clock = () => now;
+  store.clear(); alarms.clear();
+  const long = (id) => ({ ...build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'], ['give', { items: [{ uaid: 'g1' }, { uaid: 'g2' }] }],
+    ['request'], ['margin'], ['pace', { maxTrades: 10 }]]), id, name: id });
+  const other = () => long('f2');
+  const d = deps({ owners: async () => ({ owners: [11, 12, 14, 15, 16, 17, 18].map(id => ({ id })), next: '' }) });
+  const a = await R.startJob(long('f'), d, clock, { slots: 2 });
+  await new Promise(res => setTimeout(res, 10));
+  check('sans Elite : une seule place', (await R.startJob(other(), d, clock, { slots: 1 })).error === 'busy');
+  const b = await R.startJob(other(), d, clock, { slots: 2 });
+  await new Promise(res => setTimeout(res, 10));
+  check('avec Elite : un 2e scénario part dans le 2e emplacement, avec sa propre alarme', a.job.slot === 0 && b.job?.slot === 1 && alarms.has(R.alarmOf(1)) && alarms.has(R.alarmOf(0)));
+  check('… le même joueur n’est pas contacté par les deux envois', d.sent.length === 2 && new Set(d.sent).size === 2);
+  check('… pas de 3e place', (await R.startJob(long('f3'), d, clock, { slots: 2 })).error === 'busy');
+  // Les tours des deux emplacements ne se mêlent jamais : lancés ensemble, ils passent l'un après l'autre.
+  let inside = 0, overlap = false;
+  const slow = deps({ owners: d.owners, theirItems: async (uid) => { inside++; if (inside > 1) overlap = true; await new Promise(res => setTimeout(res, 5)); inside--; return { items: [item('t' + uid, 100, 1150)] }; } });
+  now += 10 * 60e3;
+  await Promise.all([R.massTick(slow, clock, () => 0.5, 0), R.massTick(slow, clock, () => 0.5, 1)]);
+  check('… leurs tours passent l’un après l’autre, jamais en même temps', !overlap && slow.sent.length === 2);
+  // Roblox freine pendant l'envoi 1 : l'envoi 2 attend aussi (c'est le compte qui est freiné).
+  const limited = deps({ owners: d.owners, send: async () => ({ error: 'Too many requests', status: 429 }) });
+  now += 10 * 60e3;
+  await R.massTick(limited, clock, () => 0.5, 0);
+  const until = (await R.getJob(0)).pauseUntil;
+  await R.massTick(d, clock, () => 0.5, 1);
+  check('… Roblox freine l’un : l’autre fait la même pause', until > now && (await R.getJob(1)).pauseUntil === until && d.sent.length === 2);
+  check('… et se contrôlent chacun de leur côté', (await R.controlJob('stop', d, clock, 1)).status === 'stopped' && (await R.getJob(0)).status === 'running');
+  // La clé 2FA liée : un envoi qui s'arrête ne la rend pas tant que l'autre (avec Authentificateur) tourne.
+  const T = await import('../src/common/totp.js');
+  const withAuth = (id) => ({ ...build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'], ['auth'], ['give', { items: [{ uaid: 'g1' }, { uaid: 'g2' }] }],
+    ['request'], ['margin'], ['pace', { maxTrades: 10 }]]), id, name: id });
+  await R.controlJob('stop', d, clock, 0); await R.controlJob('stop', d, clock, 1);
+  await R.controlJob('clear', d, clock, 0); await R.controlJob('clear', d, clock, 1);
+  await T.holdForMass(7, 'JBSWY3DPEHPK3PXP');
+  await R.startJob(withAuth('A'), d, clock, { slots: 2 }); await R.startJob(withAuth('B'), d, clock, { slots: 2 });
+  await new Promise(res => setTimeout(res, 10));
+  await R.controlJob('stop', d, clock, 1); await new Promise(res => setTimeout(res, 5));
+  const kept = await T.massSecret(7) === 'JBSWY3DPEHPK3PXP';
+  await R.controlJob('stop', d, clock, 0); await new Promise(res => setTimeout(res, 5));
+  check('… la clé 2FA reste liée tant que l’autre envoi en a besoin, puis est rendue', kept && await T.massSecret(7) === null);
 }
 
 console.log('\nMode confirmation (développeur)');

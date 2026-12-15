@@ -58,7 +58,7 @@ const mock = {
     async sendMessage(msg) {
       if (msg.type !== 'ronote:mass') return { ok: true };
       switch (msg.op) {
-        case 'state': return { flows, job, me: 2778878982, meName: 'wars_choing', elite: !/elite=0/.test(location.search) };   // ?elite=0 : sans Elite
+        case 'state': return { flows, jobs: [job, job && /two=1/.test(location.search) ? { ...job, id: 'j2', slot: 1, name: 'Projected flip', status: 'paused', reason: 'confirm', confirm: true, ask: { uid: 77, name: 'Builderman', at: now, items: { give: [{ n: 'Bluesteel Bathelm', v: 9200, r: 15000, p: 1 }], get: [{ n: 'Shaggy', v: 9800, r: 9900 }] } } } : null], me: 2778878982, meName: 'wars_choing', elite: !/elite=0/.test(location.search) };   // ?elite=0 : sans Elite
         case 'save': flows = [msg.flow, ...flows.filter(f => f.id !== msg.flow.id)]; return { flow: msg.flow, flows };
         case 'delete': flows = flows.filter(f => f.id !== msg.id); return { flows };
         case 'my-items': return { items: mine };

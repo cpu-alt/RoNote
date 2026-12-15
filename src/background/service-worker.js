@@ -45,8 +45,8 @@ import {
   loadDetailCache, saveDetailCache, saveDetailCacheSoon, forgetCard, resetCards, knownDetails, cachedDetail,
   rememberCapturedTrade, rememberScrapedTrade, getCapturedTrade, getScrapedTrade
 } from './cards.js';
-import { ALARM as MASS_ALARM, massTick, startJob as massStart, controlJob as massControl, previewFlow as massPreview,
-  getJob as massJob, listFlows as massFlows, saveFlow as massSaveFlow, deleteFlow as massDeleteFlow, massWatch, needsElite as massNeedsElite } from './mass.js';
+import { alarmSlot as massAlarmSlot, massTick, startJob as massStart, controlJob as massControl, previewFlow as massPreview,
+  getJobs as massJobs, listFlows as massFlows, saveFlow as massSaveFlow, deleteFlow as massDeleteFlow, massWatch, needsElite as massNeedsElite } from './mass.js';
 import { updateInfo, checkForUpdate, installNow, onUpdateAvailable } from './update.js';
 
 const ALARM = 'ronote:poll';
@@ -254,7 +254,8 @@ B.alarms.onAlarm.addListener(a => {
     B.storage.local.get('cfgDirty').then(({ cfgDirty }) => { if (cfgDirty) safe(syncFromCloud); }).catch(() => {});
   }
   if (a.name === TRADEADS_ALARM) postTradeAds();
-  if (a.name === MASS_ALARM) massTick(massDeps()).catch(() => {});
+  const massSlot = massAlarmSlot(a.name);
+  if (massSlot >= 0) massTick(massDeps(), Date.now, Math.random, massSlot).catch(() => {});
 });
 // La fenêtre « Se connecter avec Roblox » des trade ads (tradeads.js) : refermée quand le site a repris la main.
 B.tabs?.onUpdated?.addListener((tabId, info) => { onTradeAdsTab(tabId, info).catch(() => {}); });
@@ -1643,14 +1644,15 @@ async function massMessage(msg) {
   switch (msg.op) {
     case 'state': {
       const st = await getState();
-      return { flows: await massFlows(), job: await massJob(), me: st.userId || null, meName: st.userLogin || st.userName || '', elite: await safe(premiumElite, false) };
+      return { flows: await massFlows(), jobs: await massJobs(), me: st.userId || null, meName: st.userLogin || st.userName || '', elite: await safe(premiumElite, false) };
     }
     case 'save': return { flow: await massSaveFlow(msg.flow), flows: await massFlows() };
     case 'delete': await massDeleteFlow(String(msg.id || '')); return { flows: await massFlows() };
     // Les modèles Elite (projecteds à leur prix, Free upgrade) : ni envoi, ni test, ni aperçu sans RoNote Elite.
     case 'start': if (massNeedsElite(msg.flow) && !await safe(premiumElite, false)) return { error: 'elite' };
-      return massStart(msg.flow, deps, Date.now, { confirm: !!msg.confirm });
-    case 'control': return { job: await massControl(String(msg.action || ''), deps) };
+      // Deux envois en parallèle : réservé à RoNote Elite.
+      return massStart(msg.flow, deps, Date.now, { confirm: !!msg.confirm, slots: await safe(premiumElite, false) ? 2 : 1 });
+    case 'control': return { job: await massControl(String(msg.action || ''), deps, Date.now, Number(msg.slot) === 1 ? 1 : 0) };
     case 'preview': if (massNeedsElite(msg.flow) && !await safe(premiumElite, false)) return { error: 'elite' };
       return massPreview(msg.flow, deps, 5);
     case 'my-items': {

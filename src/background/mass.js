@@ -32,6 +32,17 @@ import { compileFlow, eliteUses, ensureGraph, gapOf, guardPlan, isRunnable, pct,
 export const ALARM = 'ronote:mass';
 export const FLOWS = 'massFlows';
 const JOB = 'massJob';
+/**
+ * 15 déc. : deux envois en parallèle (RoNote Elite) : un « emplacement » par job, 0 ou 1, chacun sa clé et son
+ * alarme. Leurs tours passent l'un après l'autre (massTick), jamais en même temps sur le compte Roblox.
+ */
+export const SLOTS = 2;
+const jobKey = (slot) => (slot ? `${JOB}${slot + 1}` : JOB);
+export const alarmOf = (slot) => (slot ? `${ALARM}:${slot + 1}` : ALARM);
+const slotOf = (name) => (name === ALARM ? 0 : name === `${ALARM}:2` ? 1 : -1);
+export const isLive = (job) => job?.status === 'running' || job?.status === 'paused';
+// Roblox freine le compte, pas un envoi : la pause de l'un vaut pour l'autre.
+const LIMIT_UNTIL = 'massLimitUntil';
 const SENT = 'massSent';
 const LOG_CAP = 300;
 const TICK_TARGETS = 6;
@@ -75,8 +86,12 @@ export async function deleteFlow(id) {
 
 /* -------------------------------- job -------------------------------- */
 
-export async function getJob() { return get(JOB, null); }
-const saveJob = (job) => put(JOB, job);
+export async function getJob(slot = 0) { return get(jobKey(slot), null); }
+const saveJob = (job) => put(jobKey(job.slot || 0), job);
+/** Les envois des deux emplacements (null pour un emplacement vide). */
+export async function getJobs() { return Promise.all([...Array(SLOTS).keys()].map(getJob)); }
+/** L'emplacement d'une alarme, -1 si ce n'est pas une alarme du mass send. */
+export const alarmSlot = slotOf;
 // Les lecture-écriture du job (contrôles, fin d'un tour) passent l'une après l'autre : sinon un Stop qui a lu le job
 // avant la fin d'un tour réécrit sa vieille copie par-dessus, et le trade de ce tour sort du journal et du compteur.
 let jobLock = Promise.resolve();
@@ -87,9 +102,9 @@ function log(job, entry, now) {
   if (job.log.length > LOG_CAP) job.log.length = LOG_CAP;
 }
 
-function newJob(flow, cfg, now, preview = false, test = false, confirm = false) {
+function newJob(flow, cfg, now, preview = false, test = false, confirm = false, slot = 0) {
   return {
-    id: `j${now.toString(36)}`, flowId: flow.id, name: flow.name, cfg, preview, test, confirm,
+    id: `j${now.toString(36)}${slot ? `s${slot}` : ''}`, slot, flowId: flow.id, name: flow.name, cfg, preview, test, confirm,
     status: 'running', reason: null, startedAt: now, endedAt: null, nextAt: now, pauseUntil: 0,
     queue: [], seen: {}, src: cfg.targets.map(t => ({ ...t, at: 0, cursor: '', done: false })),
     stats: { sent: 0, skipped: 0, examined: 0, errors: 0, cancelled: 0, why: {} }, streak: 0, limits: 0, sentAt: [], log: [], fails: {}, bad: {}
@@ -103,6 +118,7 @@ function newJob(flow, cfg, now, preview = false, test = false, confirm = false) 
 function limitPause(job, now) {
   job.limits = (job.limits || 0) + 1;
   job.pauseUntil = now + Math.min(LIMIT_PAUSE_MAX, LIMIT_PAUSE * 2 ** (job.limits - 1));
+  put(LIMIT_UNTIL, job.pauseUntil).catch(() => {});
 }
 
 /** Un refus de Roblox qui vise le joueur (ses réglages de trade), pas l'offre ni mes items. */
@@ -300,13 +316,15 @@ export async function massWatch(deps, clock = Date.now) {
   }
   if (keep.length !== all.length) await put(OPEN, keep);
   if (done.length) {
-    const job = await getJob();
-    for (const o of done) {
-      if (!job || job.id !== o.job) continue;
-      if (o.ok) job.stats.cancelled = (job.stats.cancelled || 0) + 1;
-      log(job, { kind: 'cancel', tradeId: o.id, margin: o.now, msg: o.ok ? null : 'déjà accepté ou refusé' }, clock());
+    for (const job of await getJobs()) {
+      const mine = done.filter(o => job && job.id === o.job);
+      if (!mine.length) continue;
+      for (const o of mine) {
+        if (o.ok) job.stats.cancelled = (job.stats.cancelled || 0) + 1;
+        log(job, { kind: 'cancel', tradeId: o.id, margin: o.now, msg: o.ok ? null : 'déjà accepté ou refusé' }, clock());
+      }
+      await saveJob(job);
     }
-    if (job) await saveJob(job);
   }
   return done;
 }
@@ -340,15 +358,18 @@ function entryOf(tgt, r) {
 
 function finish(job, status, reason, now) {
   job.status = status; job.reason = reason || null; job.endedAt = now;
-  // Fini ou arrêté : la clé liée par le bloc Authentificateur est rendue (en pause, elle sert à la reprise).
-  if (status !== 'paused' && !job.preview) releaseMass().catch(() => {});
+  // Fini ou arrêté : la clé liée par le bloc Authentificateur est rendue (en pause, elle sert à la reprise),
+  // sauf si l'autre envoi en a encore besoin.
+  if (status !== 'paused' && !job.preview) {
+    getJob(job.slot ? 0 : 1).then(o => { if (!(isLive(o) && o.cfg?.auth && o.id !== job.id)) return releaseMass(); }).catch(() => {});
+  }
 }
 
 async function schedule(job, when) {
-  await safe(() => B.alarms.clear(ALARM));
+  await safe(() => B.alarms.clear(alarmOf(job.slot)));
   if (job.status !== 'running') return;
   job.nextAt = when;
-  await safe(() => B.alarms.create(ALARM, { when }));
+  await safe(() => B.alarms.create(alarmOf(job.slot), { when }));
 }
 
 /** Les joueurs qui ont déjà un trade de moi en attente (la liste des Envoyés déjà en mémoire : aucune requête). */
@@ -357,12 +378,20 @@ async function pendingSet(deps) {
   return new Set((ids || []).map(Number).filter(Boolean));
 }
 
-let busy = null;
+const busy = {};
+let turn = Promise.resolve();
 
-/** Un tour : appelé par l'alarme, et une fois tout de suite au lancement. */
-export function massTick(deps, clock = Date.now, rnd = Math.random) {
-  busy ||= tickOnce(deps, clock, rnd).finally(() => { busy = null; });
-  return busy;
+/**
+ * Un tour d'un emplacement : appelé par son alarme, et une fois tout de suite au lancement. Un seul tour à la
+ * fois par emplacement, et les deux emplacements à la suite l'un de l'autre (jamais deux envois mêlés).
+ */
+export function massTick(deps, clock = Date.now, rnd = Math.random, slot = 0) {
+  if (!busy[slot]) {
+    const p = turn.then(() => tickOnce(deps, clock, rnd, slot));
+    turn = p.catch(() => {});
+    busy[slot] = p.finally(() => { busy[slot] = null; });
+  }
+  return busy[slot];
 }
 
 /**
@@ -370,24 +399,26 @@ export function massTick(deps, clock = Date.now, rnd = Math.random) {
  * le travail du tour (journal, compteurs, file) est gardé. false : le job a été effacé ou remplacé, rien à réécrire.
  */
 async function adopt(job) {
-  const cur = await getJob();
+  const cur = await getJob(job.slot);
   if (!cur || cur.id !== job.id) return false;
   if ((cur.ctl || 0) !== (job.ctl || 0)) for (const k of ['status', 'reason', 'endedAt', 'hooked', 'ctl', 'pauseUntil', 'streak', 'ask', 'approved']) job[k] = cur[k];
   return true;
 }
 
-async function tickOnce(deps, clock, rnd) {
-  const job = await getJob();
+async function tickOnce(deps, clock, rnd, slot = 0) {
+  const job = await getJob(slot);
   if (!job || job.status !== 'running') return job;
+  const lim = await get(LIMIT_UNTIL, 0);
+  if (lim > clock() && lim > (job.pauseUntil || 0)) job.pauseUntil = lim;
   if (job.pauseUntil > clock()) { await schedule(job, job.pauseUntil); await saveJob(job); return job; }
   job.pauseUntil = 0;
   const me = Number(await deps.me()) || 0;
-  if (!me) return locked(async () => { if (!(await adopt(job))) return getJob(); if (job.status === 'running') finish(job, 'paused', 'not-logged', clock()); await saveJob(job); return job; });
-  if (!(await valuesOk(job, deps, clock()))) return locked(async () => { if (!(await adopt(job))) return getJob(); if (job.status === 'running') finish(job, 'paused', 'values', clock()); await saveJob(job); return job; });
+  if (!me) return locked(async () => { if (!(await adopt(job))) return getJob(slot); if (job.status === 'running') finish(job, 'paused', 'not-logged', clock()); await saveJob(job); return job; });
+  if (!(await valuesOk(job, deps, clock()))) return locked(async () => { if (!(await adopt(job))) return getJob(slot); if (job.status === 'running') finish(job, 'paused', 'values', clock()); await saveJob(job); return job; });
   let mine;
   try { mine = await deps.myItems(); } catch (e) {
     return locked(async () => {
-      if (!(await adopt(job))) return getJob();
+      if (!(await adopt(job))) return getJob(slot);
       log(job, { kind: 'error', msg: String(e?.message || e) }, clock());
       await schedule(job, clock() + 60_000); await saveJob(job); return job;
     });
@@ -396,7 +427,7 @@ async function tickOnce(deps, clock, rnd) {
   const pending = await pendingSet(deps);
   // Pause, reprise ou arrêt pendant ce tour (controlJob, sur une autre copie du job) : relu avant chaque joueur
   // et juste avant chaque envoi ; sans ça, la fin du tour réécrivait « en cours » par-dessus l'arrêt.
-  const overruled = async () => { const cur = await getJob(); return !cur || cur.id !== job.id || (cur.ctl || 0) !== (job.ctl || 0); };
+  const overruled = async () => { const cur = await getJob(slot); return !cur || cur.id !== job.id || (cur.ctl || 0) !== (job.ctl || 0); };
   const ctx = { deps, mine, me, sentMap, pending, now: 0, overruled };
   const t0 = clock();
   let sent = false, examined = 0;
@@ -460,9 +491,9 @@ async function tickOnce(deps, clock, rnd) {
     await saveJob(job);
     return true;
   });
-  if (!kept) return getJob();
+  if (!kept) return getJob(slot);
   await safe(() => massWatch(deps, clock));
-  return (await getJob()) || job;
+  return (await getJob(slot)) || job;
 }
 
 /** Un test fini ou arrêté : son bilan, une fois, sur Discord si un webhook est branché. */
@@ -473,24 +504,31 @@ async function testEnded(job, deps) {
 }
 
 /** Lance un scénario. Refusé s'il est mal assemblé ou si un autre tourne. */
-export async function startJob(flow, deps, clock = Date.now, { test = false, confirm = false } = {}) {
+/**
+ * Lance un scénario. Refusé s'il est mal assemblé, ou si aucun emplacement n'est libre. `slots` : combien
+ * d'emplacements ce joueur peut occuper (2 avec RoNote Elite, 1 sinon). Un emplacement est libre sans envoi
+ * en cours ni en pause ; le même scénario ne tourne pas deux fois.
+ */
+export async function startJob(flow, deps, clock = Date.now, { test = false, confirm = false, slots = 1 } = {}) {
   if (!isRunnable(flow)) return { error: 'invalid', problems: validateFlow(flow) };
-  const cur = await getJob();
-  if (cur && cur.status === 'running') return { error: 'busy' };
-  const job = newJob(flow, compileFlow(flow), clock(), false, !!test, !!confirm && !test);
+  const jobs = (await getJobs()).slice(0, Math.max(1, Math.min(SLOTS, slots)));
+  if (jobs.some(j => isLive(j) && j.flowId === flow.id)) return { error: 'same' };
+  const slot = jobs.findIndex(j => !isLive(j));
+  if (slot < 0) return { error: 'busy' };
+  const job = newJob(flow, compileFlow(flow), clock(), false, !!test, !!confirm && !test, slot);
   await saveJob(job);
-  massTick(deps, clock).catch(() => {});
+  massTick(deps, clock, Math.random, slot).catch(() => {});
   return { ok: true, job };
 }
 
-export async function controlJob(action, deps, clock = Date.now) {
-  const job = await locked(() => controlNow(action, deps, clock));
-  if (job?.status === 'running') massTick(deps, clock).catch(() => {});
+export async function controlJob(action, deps, clock = Date.now, slot = 0) {
+  const job = await locked(() => controlNow(action, deps, clock, slot));
+  if (job?.status === 'running') massTick(deps, clock, Math.random, slot).catch(() => {});
   return job;
 }
 
-async function controlNow(action, deps, clock) {
-  const job = await getJob();
+async function controlNow(action, deps, clock, slot = 0) {
+  const job = await getJob(slot);
   if (!job) return null;
   if (action === 'stop' && job.status !== 'done') finish(job, 'stopped', 'user', clock());
   if (action === 'pause' && job.status === 'running') finish(job, 'paused', 'user', clock());
@@ -507,11 +545,11 @@ async function controlNow(action, deps, clock) {
     action = 'resume';
   }
   if (action === 'resume' && job.status === 'paused') { job.status = 'running'; job.reason = null; job.endedAt = null; job.streak = 0; job.pauseUntil = 0; }
-  if (action === 'clear' && job.status !== 'running') { await B.storage.local.remove(JOB); await safe(() => B.alarms.clear(ALARM)); return null; }
+  if (action === 'clear' && job.status !== 'running') { await B.storage.local.remove(jobKey(slot)); await safe(() => B.alarms.clear(alarmOf(slot))); return null; }
   job.ctl = (job.ctl || 0) + 1;            // un tour en cours le verra (tickOnce) et ne réécrira pas par-dessus
   await testEnded(job, deps);
   await saveJob(job);
-  if (job.status !== 'running') await safe(() => B.alarms.clear(ALARM));
+  if (job.status !== 'running') await safe(() => B.alarms.clear(alarmOf(slot)));
   return job;
 }
 

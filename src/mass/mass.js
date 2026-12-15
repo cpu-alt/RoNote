@@ -38,7 +38,11 @@ import { GUIDE_SECTIONS, INTRO, START, HOW, BLOCK_DOC, WORDS } from './guide.js'
 import { simNums, sgn, sgnPct } from '../common/mass-sims.js';
 
 const S = {
-  flows: [], flow: null, sel: null, selLink: null, me: null, meName: '', job: null, mine: null, mineErr: null,
+  /** L'envoi que montre le panneau : celui choisi, ou l'autre s'il est seul. */
+  get job() { return this.jobs[this.view] || this.jobs[1 - this.view] || null; },
+  flows: [], flow: null, sel: null, selLink: null, me: null, meName: '', mine: null, mineErr: null,
+  // Les deux emplacements d'envoi (le 2e : RoNote Elite) ; `view` : celui que montre le panneau de l'envoi.
+  jobs: [null, null], view: 0,
   // open : la fiche du bloc choisi est ouverte (un clic choisit, un double-clic ou Entrée ouvre). more : « Réglages avancés » dépliés, par type.
   neuronal: false, open: false, more: new Set(), guide: null, cv: null,
   // La toile : plusieurs blocs choisis (au-delà d'un, S.sel est vide), le mode Main, la mini-carte, le presse-papiers.
@@ -1537,7 +1541,10 @@ function renderRun() {
   const wait = j.status === 'running' ? Math.max(0, Math.round(((j.pauseUntil || j.nextAt || 0) - Date.now()) / 1000)) : 0;
   const pace = runPace(j), why = skipWhy(j);
   const asking = j.status === 'paused' && j.reason === 'confirm' && j.ask;
-  el.innerHTML = `
+  const both = S.jobs.filter(Boolean).length > 1;
+  const tabs = both ? `<div class="run-tabs" role="tablist">${S.jobs.map((x, k) => x ? `<button role="tab" class="run-tab${(j.slot || 0) === k ? ' on' : ''}" data-slot="${k}"
+      aria-selected="${(j.slot || 0) === k}"><i class="run-dot ${esc(x.status)}${x.reason === 'confirm' ? ' ask' : ''}"></i>${esc(tt('Envoi {n}', { n: k + 1 }))}<small>${esc(x.name || '')}</small></button>` : '').join('')}</div>` : '';
+  el.innerHTML = `${tabs}
     <div class="run-top">
       <span class="run-st ${esc(j.status)}">${j.confirm ? `<em class="dev-t">${esc(tt('Dev'))}</em>` : ''}${esc(tt(asking ? 'À confirmer' : STATUS[j.status] || j.status))} · ${esc(j.name || '')}</span>
       <span class="kv">${esc(tt('Trades envoyés'))} <b>${j.stats.sent}/${max}</b></span>
@@ -1588,13 +1595,15 @@ function simCard(e) {
 const eliteTag = () => `<em class="elite-t">${esc(tt('Elite'))}</em>`;
 const eliteLocked = () => !S.elite && eliteUses(S.flow);
 const ELITE_MSG = 'Réservé à RoNote Elite : Projected flip et Free upgrade. Tu peux monter et régler le scénario, mais pas le tester ni le lancer.';
+const isLive = (j) => j?.status === 'running' || j?.status === 'paused';
 function renderButtons() {
-  const running = S.job?.status === 'running' || S.job?.status === 'paused';
+  // Plus de place : un envoi en cours, ou deux avec RoNote Elite.
+  const running = isLive(S.jobs[0]) && (!S.elite || isLive(S.jobs[1]));
   const locked = eliteLocked();
   $('#dev').disabled = !isRunnable(S.flow) || running || !S.me || locked;
   $('#start').disabled = !isRunnable(S.flow) || running || !S.me || locked;
   $('#preview').disabled = !isRunnable(S.flow) || !S.me || locked;
-  $('#start').title = running ? tt('Un envoi tourne déjà') : !S.me ? tt('Pas connecté à Roblox') : locked ? tt(ELITE_MSG) : isRunnable(S.flow) ? '' : tt('Règle d’abord ce qui est signalé');
+  $('#start').title = running ? tt(S.elite ? 'Deux envois tournent déjà' : 'Un envoi tourne déjà (deux en parallèle avec RoNote Elite)') : !S.me ? tt('Pas connecté à Roblox') : locked ? tt(ELITE_MSG) : isRunnable(S.flow) ? '' : tt('Règle d’abord ce qui est signalé');
   $('#dev').title = locked ? tt(ELITE_MSG) : tt('Mode développeur : un vrai envoi, mais chaque trade attend ton accord avant de partir');
   $('#preview').title = locked ? tt(ELITE_MSG) : '';
 }
@@ -1628,9 +1637,10 @@ async function launch(confirmEach) {
   clearTimeout(saveTimer); await send('save', { flow: S.flow });
   const r = await send('start', { flow: S.flow, confirm: confirmEach });
   if (r?.error === 'busy') alert(tt('Un envoi tourne déjà.'));
+  else if (r?.error === 'same') alert(tt('Ce scénario tourne déjà.'));
   else if (r?.error === 'elite') { S.elite = false; renderButtons(); alert(tt(ELITE_MSG)); }
   else if (r?.error) alert(tt('Impossible de lancer : {e}', { e: r.error }));
-  if (r?.job) { S.job = r.job; renderRun(); renderButtons(); }
+  if (r?.job) { S.jobs[r.job.slot || 0] = r.job; S.view = r.job.slot || 0; renderRun(); renderButtons(); }
 }
 
 /* -------------------------------- événements -------------------------------- */
@@ -1669,8 +1679,9 @@ function bind() {
     if (b.matches('[data-auth-setup]')) { openSetupBeside(windowId); return; }
     if (b.matches('[data-auth-unlink]')) { await releaseMass(); await refreshAuth(); return; }
     if (await linkAuth(b) && b.dataset.authLink === 'resume') {
-      const r = await send('control', { action: 'resume' });
-      S.job = r?.job ?? null; renderRun(); renderButtons();
+      const slot = S.job?.slot || 0;
+      const r = await send('control', { action: 'resume', slot });
+      S.jobs[slot] = r?.job ?? null; renderRun(); renderButtons();
     }
   });
   document.addEventListener('keydown', (ev) => {
@@ -1679,6 +1690,8 @@ function bind() {
     ev.target.closest('.card, .run-auth')?.querySelector('[data-auth-link]')?.click();
   });
   $('#run').addEventListener('click', async (ev) => {
+    const tab = ev.target.closest('[data-slot]');
+    if (tab) { S.view = Number(tab.dataset.slot); renderRun(); return; }
     const b = ev.target.closest('[data-ctl]');
     if (!b) return;
     if (b.dataset.ctl === 'stop' && !confirm(tt('Arrêter l’envoi ?'))) return;
@@ -1687,8 +1700,9 @@ function bind() {
       if (S.auth.open) { const sec = await openSecret(S.me).catch(() => null); if (sec) await holdForMass(S.me, sec).catch(() => {}); await refreshAuth(); }
       if (!S.auth.held) { $('#run .auth-pw')?.focus(); toast(tt('Lie d’abord l’Authentificateur : ton mot de passe RoNote, une fois.')); return; }
     }
-    const r = await send('control', { action: b.dataset.ctl });
-    S.job = r?.job ?? null; renderRun(); renderButtons();
+    const slot = S.job?.slot || 0;
+    const r = await send('control', { action: b.dataset.ctl, slot });
+    S.jobs[slot] = r?.job ?? null; renderRun(); renderButtons();
   });
 
   // La colonne des blocs : clic = insertion reliée ; glisser = posé là où on lâche.
@@ -2002,7 +2016,7 @@ async function boot() {
   renderStatic();
   const r = await state;
   S.flows = r?.flows || [];
-  S.job = r?.job || null;
+  S.jobs = [r?.jobs?.[0] || null, r?.jobs?.[1] || null];
   S.me = r?.me || null;
   S.meName = r?.meName || '';
   S.elite = !!r?.elite;
@@ -2011,10 +2025,12 @@ async function boot() {
   openFlow(want && TEMPLATES[want] ? Object.assign(fromTemplate(want), { name: tt(TEMPLATES[want].name) })
     : S.flows[0] || starterFlow(tt('Mon mass send')));
   bind();
-  onStoredChange(['massJob'], 250, (v) => {
+  onStoredChange(['massJob', 'massJob2'], 250, (v) => {
     // Le journal est redessiné à chaque écriture : il garde sa position de lecture.
     const top = $('#run .log')?.scrollTop || 0;
-    S.job = v.massJob ?? null; renderRun(); renderButtons();
+    if ('massJob' in v) S.jobs[0] = v.massJob ?? null;
+    if ('massJob2' in v) S.jobs[1] = v.massJob2 ?? null;
+    renderRun(); renderButtons();
     const log = $('#run .log'); if (log) log.scrollTop = top;
   });
   refreshAuth();

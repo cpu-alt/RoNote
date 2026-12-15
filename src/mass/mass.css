@@ -320,6 +320,15 @@ select.inp { height: 36px; cursor: pointer; }
 .run-st.running::before { background: var(--win); box-shadow: 0 0 0 4px color-mix(in srgb, var(--win) 25%, transparent); }
 .run-st.paused::before { background: var(--warn); }
 .run-st.stopped::before { background: var(--loss); }
+/* Deux envois en parallèle (Elite) : un onglet par envoi au-dessus du panneau. */
+.run-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.run-tab { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 9px; border: 1px solid var(--line);
+  background: transparent; color: var(--dim); font-size: 12.5px; font-weight: 650; cursor: pointer; max-width: 280px; }
+.run-tab small { font-weight: 500; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.run-tab.on { color: var(--fg); background: var(--surface-3); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.run-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
+.run-dot.running { background: var(--win); } .run-dot.paused { background: var(--warn); } .run-dot.stopped { background: var(--loss); }
+.run-dot.ask { background: #f0b44c; box-shadow: 0 0 0 3px color-mix(in srgb, #f0b44c 30%, transparent); }
 .kv { color: var(--dim); font-size: 13px; }
 .kv b { color: var(--fg); font-variant-numeric: tabular-nums; }
 .bar-p { flex: 1; min-width: 120px; height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
