@@ -979,3 +979,31 @@ section.card > .lead + .gblock > h3:first-child, section.card > h2 + .gblock > h
 @container (max-width: 470px) { .spec-pick input[type=range] { width: 120px; } }
 #autocode .ac-unlock-row .pw-field { flex: 1 1 150px; max-width: none; }
 #autocode .ac-unlock-row .btn { flex: none; }
+
+/* ============ composants (15 déc.) : nombre « − valeur unité + », pages qui arrivent en douceur ============ */
+.num { flex: none; display: inline-flex; align-items: center; height: 36px; border-radius: 11px; border: 1px solid var(--line);
+  background: var(--surface-2); transition: border-color var(--d-fast), box-shadow var(--d-fast); }
+.num:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px #4d9fff22; }
+.num > input[type=number] { width: 7ch; min-width: 0; height: 34px; padding: 0 2px; border: 0; background: none; box-shadow: none;
+  text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+.num > input[type=number]:focus { outline: none; box-shadow: none; }
+.num > input::-webkit-inner-spin-button, .num > input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.num-u { padding-right: 4px; color: var(--faint); font-size: 12px; font-weight: 650; }
+.num-b { display: grid; place-items: center; width: 30px; height: 100%; padding: 0; border: 0; background: none; color: var(--dim);
+  font-size: 16px; line-height: 1; cursor: pointer; user-select: none; touch-action: none; transition: color var(--d-fast), background var(--d-fast); }
+.num-b:first-child { border-radius: 10px 0 0 10px; }
+.num-b:last-child { border-radius: 0 10px 10px 0; }
+.num-b:hover { color: var(--fg); background: #ffffff08; }
+.num-b:active { background: #ffffff12; }
+.num:has(input:disabled) { opacity: .5; }
+.num:has(input:disabled) .num-b { pointer-events: none; }
+.field .num { width: 100%; }
+.field .num > input[type=number] { flex: 1; width: auto; }
+/* Une page arrive bloc par bloc, en léger décalé. */
+section.card:not([hidden]) .gblock { animation: rise var(--d-slow) var(--spring) both; }
+section.card .gblock:nth-of-type(2) { animation-delay: 40ms; }
+section.card .gblock:nth-of-type(3) { animation-delay: 80ms; }
+section.card .gblock:nth-of-type(n+4) { animation-delay: 110ms; }
+.main.searching section.card .gblock { animation: none; }
+@media (prefers-reduced-motion: reduce) { section.card .gblock { animation: none !important; } }
+.row > span.num.num { flex: none; min-width: 0; }

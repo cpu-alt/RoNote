@@ -203,7 +203,7 @@
       <div class="row ev-sub" data-needs="useRolimons dealAlerts" data-keys="deal deals remise discount prix price projected">
         <div class="fields">
           <label class="field" title="En % sous la value (sous le RAP pour un item sans value)."><span>Remise minimum (%)</span>
-            <input type="number" id="dealMinPct" min="1" max="99" step="1"></label>
+            <input type="number" id="dealMinPct" data-unit="%" min="1" max="99" step="1"></label>
           <label class="field" title="Ignore les petits items."><span>Value minimum</span>
             <input type="number" id="dealMinValue" min="0" step="1000"></label>
           <label class="field" title="En R$ : ce que tu peux acheter. 0 = sans plafond."><span>Prix maximum (R$)</span>
@@ -219,7 +219,7 @@
       <div class="row ev-sub" data-needs="watchPriceAlerts" data-keys="watchlist seuil threshold">
         <div class="fields">
           <label class="field" title="Écart minimal du best price, en % du RAP de l'item. 25 = comme Discord."><span>Écart minimum (% du RAP)</span>
-            <input type="number" id="watchMoveMin" min="5" max="100" step="1"></label>
+            <input type="number" id="watchMoveMin" data-unit="%" min="5" max="100" step="1"></label>
         </div>
       </div>
 
@@ -234,7 +234,7 @@
       <div class="row ev-sub" data-needs="useRolimons trackPortfolio revalAlerts" data-keys="réévalué revalued seuil threshold">
         <div class="fields">
           <label class="field" title="Variation minimale de la cote, à la hausse comme à la baisse, en %."><span>Variation minimum (%)</span>
-            <input type="number" id="revalMinPercent" min="3" max="100" step="1"></label>
+            <input type="number" id="revalMinPercent" data-unit="%" min="3" max="100" step="1"></label>
         </div>
       </div>
 
@@ -263,7 +263,7 @@
       <label class="row switch"><input type="checkbox" id="onlyWins">
         <span><b>Ne notifier que les trades gagnants</b><small>Gain calculé sur la base choisie dans Valeurs.</small></span></label>
       <label class="row" data-needs="onlyWins"><span><b>Gain minimum en %</b><small>0 = tout trade gagnant.</small></span>
-        <input type="number" id="minGainPercent" min="-100" max="500" step="1"></label>
+        <input type="number" id="minGainPercent" data-unit="%" min="-100" max="500" step="1"></label>
       <label class="row" data-keys="gain minimum ratio petit trade 1k"><span><b>Gain minimum en value</b><small>Un trade qui rapporte moins n'envoie pas d'alerte, même à +40 %. 0 = désactivé.</small></span>
         <input type="number" id="minGainValue" min="0" step="500"></label>
       <label class="row"><span><b>Valeur minimum reçue</b><small>Ignore les offres dont le total proposé est plus bas. 0 = désactivé.</small></span>
@@ -334,7 +334,7 @@
       <label class="row switch" data-needs="watchOutbound"><input type="checkbox" id="notifyUntrackedOutbound">
         <span><b>Alerter aussi pour les envois non suivis</b><small>Pratique si tu envoies beaucoup de trades sans les épingler un par un.</small></span></label>
       <label class="row" data-needs="watchOutbound"><span><b>Délai de rattachement d'une contre-offre</b><small>Temps maximum entre « il a contré » et l'arrivée de sa contre-offre pour les relier, en minutes.</small></span>
-        <input type="number" id="counterWindowMinutes" min="5" max="1440" step="5"></label>
+        <input type="number" id="counterWindowMinutes" data-unit="min" min="5" max="1440" step="5"></label>
       <p class="hint">Grisé ? Le suivi demande l'alerte « On répond à un de mes envois ». <a href="#s-events">Alertes</a></p>
 
       <h3 id="s-autocode" data-keys="2fa 2sv authentificateur authenticator code totp mot de passe password verification">Code 2FA automatique</h3>
@@ -642,13 +642,13 @@
       <p class="lead">Le style du popup, de cette page, et ton thème.</p>
       <h3>Style</h3>
 
-      <label class="row" data-keys="interface ui style neuronal classique classic popup réglages look">
+      <div class="row" data-keys="interface ui style neuronal classique classic popup réglages look">
         <span><b>Interface</b><small>Le style du popup, de la barre latérale et de cette page. Neuronal reprend celui du site neuronal.live.</small></span>
-        <select id="uiTheme">
-          <option value="neuronal">Neuronal (par défaut)</option>
-          <option value="classic">Classique</option>
-        </select>
-      </label>
+        <div class="seg" role="radiogroup" aria-label="Interface">
+          <label><input type="radio" name="uiTheme" value="neuronal"><span>Neuronal</span></label>
+          <label><input type="radio" name="uiTheme" value="classic"><span>Classique</span></label>
+        </div>
+      </div>
 
       <h3>Thème</h3>
       <div class="row design" id="theme-row" data-keys="theme thème neon néon sunset ocean océan casino minimal partager share">
@@ -703,7 +703,7 @@
         <button id="btn-settings-reset" class="btn danger" type="button">Réinitialiser</button></div>
       <small class="mute-msg" id="backup-msg"></small>
 
-      <h3 id="s-maint">Données</h3>
+      <h3 id="s-data">Journal et suivi</h3>
       <div class="row"><span><b>Exporter le journal</b><small>Fichier CSV de tous les événements gardés.</small></span>
         <button id="btn-export" class="btn" type="button"><i data-ic="download"></i>Exporter</button></div>
       <div class="row"><span><b>Réinitialiser le suivi</b><small>Les trades actuellement présents sont marqués « déjà vus » et les trades épinglés sont désépinglés.</small></span>
@@ -711,6 +711,7 @@
       <div class="row"><span><b>Vider le journal</b><small>Efface l'historique des événements.</small></span>
         <button id="btn-clear" class="btn danger" type="button">Vider</button></div>
 
+      <h3 id="s-maint">Maintenance</h3>
       <div class="row"><span><b>Mises à jour</b><small>Demande au store s'il y a une nouvelle version de RoNote, et l'installe tout de suite.</small></span>
         <button id="btn-update" class="btn" type="button"><i data-ic="refresh"></i>Vérifier les mises à jour</button></div>
 

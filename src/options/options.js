@@ -30,7 +30,7 @@ const BOOLS = ['enabled', 'watchInbound', 'watchCompleted', 'notifyMessages', 'w
   'onlyWins', 'ignoreProjected', 'alwaysNotifyCounters', 'dealAlerts', 'dealSkipProjected', 'watchPriceAlerts', 'watchSaleAlerts',
   'showRare', 'showLuckyCat', 'pageDelta', 'pageItemValues', 'itemPageValue', 'profileCard', 'profileHeader', 'profilePanel', 'profileChart', 'profileTrades', 'sentHistory', 'bannerPct', 'listBadges', 'gamePlayButton', 'composeInPopup', 'listLabels', 'sidePanel', 'syncDevices', 'syncSettings', 'syncLists', 'syncNotifs',
   'anonShowValues', 'anonShowRobux'];
-const SELECTS = ['lang', 'uiTheme', 'bannerShow', 'bannerFormat', 'bannerStyle', 'bannerSize',
+const SELECTS = ['lang', 'bannerShow', 'bannerFormat', 'bannerStyle', 'bannerSize',
   'listShow', 'listFormat', 'listStyle', 'listSize', 'projectedSize', 'projectedShape', 'projectedCorner', 'demandIcon', 'proofMask', 'proofScope'];
 const NUM_SELECTS = ['pollSeconds', 'historyLimit', 'pageBgDim', 'pageBgBlur', 'projectedKeep'];
 // [min, max, décimales] : une saisie hors bornes est ramenée dedans.
@@ -42,7 +42,7 @@ const NUMS = {
   // En dessous de 3 %, roli.js ne retient meme pas la revision.
   revalMinPercent: [3, 100, 0]
 };
-const RADIOS = ['valueSource', 'gradeSound', 'valueBasis'];
+const RADIOS = ['valueSource', 'gradeSound', 'valueBasis', 'uiTheme'];
 const OUTCOME_KEYS = ['accepted', 'declined', 'countered', 'expired', 'error'];
 // Ce qui redessine un aperçu dès que ça change, sans attendre la relecture.
 const LOOK_KEYS = new Set(['bannerShow', 'bannerFormat', 'bannerStyle', 'bannerSize', 'bannerPct',
@@ -1150,6 +1150,33 @@ function wire() {
  * Chrome ou d'iOS : le titre de la page au-dessus, chaque sous-titre en légende de sa carte. Le gabarit reste
  * une simple suite de lignes ; les champs sont câblés par `id`, les déplacer ne casse rien.
  */
+/** Chaque champ de nombre devient « − valeur unité + » : les boutons suivent son `step` et passent par son
+ *  écouteur `change` habituel (bornes, enregistrement). Maintenir un bouton enchaîne les pas. */
+function numberSteppers() {
+  for (const input of document.querySelectorAll('main input[type=number]')) {
+    const box = document.createElement('span');
+    box.className = 'num';
+    input.before(box);
+    const btn = (dir, label) => Object.assign(document.createElement('button'), { type: 'button', className: 'num-b', textContent: dir < 0 ? '−' : '+', tabIndex: -1, ariaLabel: label });
+    const minus = btn(-1, t('Moins')), plus = btn(1, t('Plus'));
+    box.append(minus, input);
+    if (input.dataset.unit) box.append(Object.assign(document.createElement('span'), { className: 'num-u', textContent: input.dataset.unit }));
+    box.append(plus);
+    for (const [b, dir] of [[minus, -1], [plus, 1]]) {
+      // Les pas changent l'affichage ; l'enregistrement ne part qu'une fois, au relâchement.
+      let timer = null, moved = false;
+      const stepOnce = () => { if (input.disabled) return; dir < 0 ? input.stepDown() : input.stepUp(); moved = true; };
+      const stop = () => { clearTimeout(timer); timer = null; if (moved) { moved = false; input.dispatchEvent(new Event('change')); } };
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); stepOnce();
+        const again = (ms) => { timer = setTimeout(() => { stepOnce(); again(Math.max(40, ms * 0.8)); }, ms); };
+        again(380);
+      });
+      for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, stop);
+    }
+  }
+}
+
 function groupCards() {
   for (const sec of document.querySelectorAll('main section.card')) {
     // Chaque groupe et son sous-titre tiennent dans un bloc (.gblock) : sur grand écran les blocs se rangent en colonnes.
@@ -1256,6 +1283,7 @@ async function load() {
 }
 
 groupCards();
+numberSteppers();
 fillIcons(document);
 fillSounds();
 if (globalThis.RoNoteMarks) document.head.append(Object.assign(document.createElement('style'), { textContent: globalThis.RoNoteMarks.INLINE_CSS }));
