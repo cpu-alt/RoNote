@@ -45,9 +45,10 @@ function pill(g, text, x, y, color, size = 12, right = false) {
 /**
  * @param e     l'entrée du journal (kind 'sim') : items.give / items.get = [{ n, v, r, p }]
  * @param urls  { give: [url|null], get: [url|null] } : les vignettes, dans l'ordre des items
+ * @param labels { kicker, foot } : le titre et le pied, pour un vrai trade copié depuis le popup
  * @returns     un Blob PNG
  */
-export async function renderSimCard(e, jobName, urls = { give: [], get: [] }) {
+export async function renderSimCard(e, jobName, urls = { give: [], get: [] }, labels = {}) {
   await loadFont();
   const n = simNums(e), give = e.items.give, get = e.items.get;
   const imgs = await Promise.all([...give.map((_, k) => bitmap(urls.give?.[k])), ...get.map((_, k) => bitmap(urls.get?.[k]))]);
@@ -62,7 +63,7 @@ export async function renderSimCard(e, jobName, urls = { give: [], get: [] }) {
 
   // En-tête : qui, et le bilan en grand.
   g.textBaseline = 'alphabetic';
-  g.font = F(13, 800); g.fillStyle = C.accent; g.fillText(t('Trade simulé').toUpperCase(), PAD, 58);
+  g.font = F(13, 800); g.fillStyle = C.accent; g.fillText((labels.kicker || t('Trade simulé')).toUpperCase(), PAD, 58);
   g.font = F(34, 800); g.fillStyle = C.fg; g.fillText(fit(g, e.name || String(e.uid), 520), PAD, 100);
   g.textAlign = 'right';
   g.font = F(36, 800); g.fillStyle = tone; g.fillText(t('{d} value', { d: sgn(n.dv) }), W - PAD, 92);
@@ -119,7 +120,7 @@ export async function renderSimCard(e, jobName, urls = { give: [], get: [] }) {
 
   // Pied.
   g.font = F(13, 500); g.fillStyle = C.faint; g.textBaseline = 'alphabetic';
-  g.fillText(fit(g, t('RoNote · test « {name} » · rien n’est parti', { name: jobName || '' }), W - PAD * 2 - 120), PAD, H - 34);
+  g.fillText(fit(g, labels.foot || t('RoNote · test « {name} » · rien n’est parti', { name: jobName || '' }), W - PAD * 2 - 120), PAD, H - 34);
   g.textAlign = 'right';
   g.fillText(new Date(e.at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), W - PAD, H - 34);
   g.textAlign = 'left';

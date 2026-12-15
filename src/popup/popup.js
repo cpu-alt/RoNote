@@ -954,17 +954,18 @@ function zoomHtml(c, kind) {
       ${a ? `<section class="z-hero" data-tone="${tone}">
         <div class="z-verdict">
           <span class="tc-pill ${tone}">${verdictIcon(c.verdict)} ${escapeHtml(t(c.verdict?.label || ''))}</span>
-          ${expires && kind !== 'past' ? `<span class="z-exp">${ic('clock')} ${t('Expire {ago}', { ago: expires })}</span>` : ''}
+          ${expires && (kind === 'inbound' || kind === 'outbound') ? `<span class="z-exp">${ic('clock')} ${t('Expire {ago}', { ago: expires })}</span>` : ''}
         </div>
         ${balanceHtml(a, { big: true })}
       </section>` : `<div class="z-empty">${t('Détail indisponible pour ce trade.')}</div>`}
-      ${a ? zoomSideHtml(t(outbound ? 'Vous demandez' : 'Vous recevez'), a.get, a, true) : ''}
       ${a ? zoomSideHtml(t('Vous donnez'), a.give, a, false) : ''}
+      ${a ? zoomSideHtml(t(outbound ? 'Vous demandez' : 'Vous recevez'), a.get, a, true) : ''}
       ${a ? flagsHtml(a) : ''}
     </div>
     ${held ? `<div class="z-msg err">${escapeHtml(t('Un objet est en hold : Roblox refuserait le trade.'))}</div>` : '<div class="z-msg" hidden></div>'}
     <footer class="z-foot">
       <button class="z-open">${t('Ouvrir sur Roblox')} ${ic('external')}</button>
+      ${a ? `<button class="z-share" title="${t('Image copiée : colle-la dans Discord.')}">${ic('copy')} ${t("Copier l'image")}</button>` : ''}
       ${canDecline && !outbound ? `<button class="z-counter">${ic('counter')} ${t('Contre-offre')}</button>` : ''}
       ${canDecline ? `<button class="z-decline" data-kind="${kind}">${t(declineLabel)}</button>` : ''}
       ${canDecline && !outbound ? `<button class="z-accept"${held ? ' disabled' : ''}>${ic('check')} ${t('Accepter')}</button>` : ''}
@@ -1017,11 +1018,37 @@ function openZoom(tradeId) {
     B.tabs.create({ url: hit.card.url || tradeUrl(tradeId) });
   });
   wrap.querySelector('[data-player]')?.addEventListener('click', (e) => openPlayer(Number(e.currentTarget.dataset.player)));
+  wrap.querySelector('.z-share')?.addEventListener('click', () => copyTradeImage(hit.card, hit.kind, wrap));
   const dec = wrap.querySelector('.z-decline');
   if (dec) dec.addEventListener('click', () => decline(dec, hit.card, dec.dataset.kind, wrap));
   const acc = wrap.querySelector('.z-accept');
   if (acc) acc.addEventListener('click', () => decline(acc, hit.card, 'inbound', wrap, 'ok'));
   wrap.querySelector('.z-counter')?.addEventListener('click', () => openCounter(tradeId));
+}
+
+const SHARE_KICKER = { inbound: 'Trade reçu', outbound: 'Trade envoyé', completed: 'Trade accepté' };
+
+/** Le trade en image (la carte PNG du Mass send), dans le presse-papiers : à coller tel quel dans Discord. */
+async function copyTradeImage(c, kind, wrap) {
+  const a = c.analysis, msg = wrap.querySelector('.z-msg');
+  const side = (s, incoming) => {
+    const list = s.items.map(i => ({ n: i.acronym || i.name || '?', v: Number(i.value) || 0, r: Number(i.rap) || 0, p: i.projected ? 1 : undefined }));
+    const rbx = incoming ? s.robuxNet : s.robux;
+    if (s.robux > 0) list.push({ n: 'Robux', v: rbx, r: rbx });
+    return list;
+  };
+  const e = { uid: c.partner?.id, name: c.partner?.displayName || c.partner?.name || '', at: c.created ? Date.parse(c.created) : Date.now(),
+    items: { give: side(a.give, false), get: side(a.get, true) } };
+  const urls = { give: a.give.items.map(i => i.thumb || null), get: a.get.items.map(i => i.thumb || null) };
+  const say = (text, err) => { msg.hidden = false; msg.className = `z-msg${err ? ' err' : ''}`; msg.textContent = text; };
+  try {
+    const { renderSimCard } = await import('../background/sim-card.js');
+    const png = renderSimCard(e, '', urls, { kicker: t(SHARE_KICKER[kind] || 'Trade'), foot: `RoNote · #${c.tradeId}` });
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+    say(t('Image copiée : colle-la dans Discord.'));
+  } catch {
+    say(t('Copie refusée par le navigateur.'), true);
+  }
 }
 
 /**

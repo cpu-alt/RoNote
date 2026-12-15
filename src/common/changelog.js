@@ -24,6 +24,8 @@ const ALL_RELEASES = [
     version: '2.19.13',
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [
+      item("Zoom d'un trade : « Copier l'image » pour le coller dans Discord, « Vous donnez » au-dessus, et plus d'expiration sur un trade terminé.",
+        "Trade zoom: “Copy the image” to paste it into Discord, “You give” on top, and no more expiry on a finished trade."),
       item("Mass send : Stop et Pause obéissent tout de suite, même au milieu d'un tour : plus aucun trade ne part après Stop.",
         "Mass send: Stop and Pause take effect at once, even mid-round: no trade goes out after Stop anymore."),
       item("Réglages : les nombres se règlent avec − et +, avec leur unité ; l'interface se choisit en deux boutons ; Sauvegarde rangée en trois blocs.",

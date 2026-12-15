@@ -563,7 +563,7 @@ a.z-tile:active { transform: scale(.96); }
 .z-tile-rbx b { color: #74d68a; }
 .z-side[data-side="get"] .z-tile:not(.z-tile-rbx) { border-color: #22523b80; }
 .z-side[data-side="get"] .z-side-h > span:first-child { color: #6fd7a0; }
-.z-side[data-side="get"] + .z-side::before {
+.z-side[data-side="give"] + .z-side::before {
   content: "⇅"; display: grid; place-items: center; width: 26px; height: 26px; margin: -4px auto 6px;
   border-radius: 50%; background: var(--surface-2); border: 1px solid var(--line); color: var(--faint); font-size: 13px;
 }

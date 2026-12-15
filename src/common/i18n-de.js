@@ -1681,6 +1681,7 @@ export const DE = {
   "Moins": "Weniger",
   "Plus": "Mehr",
   "Journal et suivi": "Protokoll und Verfolgung",
+  "Trade reçu": "Trade erhalten",
   "8 heures": "8 Stunden",
   "1 heure": "1 Stunde",
   "Le code automatique a été refusé par Roblox : vérifie que l’heure de ton PC est réglée sur automatique. Tape le code à la place.": "Roblox hat den automatischen Code abgelehnt: Prüfe, ob die Uhr deines PCs auf automatisch steht. Gib den Code stattdessen ein.",

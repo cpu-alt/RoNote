@@ -1828,6 +1828,7 @@ const EN = {
   "Moins": "Less",
   "Plus": "More",
   "Journal et suivi": "Log and tracking",
+  "Trade reçu": "Trade received",
   "8 heures": "8 hours",
   "1 heure": "1 hour",
   "Le code automatique a été refusé par Roblox : vérifie que l’heure de ton PC est réglée sur automatique. Tape le code à la place.": "Roblox rejected the automatic code: check that your PC’s clock is set to automatic. Type the code instead.",
