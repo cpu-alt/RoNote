@@ -1314,22 +1314,31 @@ function renderValDemo() {
   const tax = $('#robuxTax')?.checked ?? settings.robuxTax !== false;
   const ratio = Number($('#speculativeRatio')?.value) || settings.speculativeRatio || 1.6;
   if ($('#specOut')) $('#specOut').textContent = `×${ratio.toFixed(1)}`;
-  const A = { name: t('Objet A'), value: 12000, rap: 7000 }, Bi = { name: t('Objet B'), value: 10500, rap: 11000 }, robux = 2000;
-  const net = tax ? Math.round(robux * 0.7) : robux;
-  const of = (i) => basis === 'rap' ? i.rap : basis === 'prudent' ? Math.min(i.value, i.rap) : i.value;
-  const give = of(A), get = of(Bi) + net, d = get - give, pct = give ? (d / give) * 100 : 0;
   const n = (x) => Math.round(x).toLocaleString(locale());
-  const item = (i) => `<div class="vd-item"><b>${escapeHtml(i.name)}</b><small>Value ${n(i.value)} · RAP ${n(i.rap)}</small>
-    ${i.value / i.rap >= ratio ? `<span class="vd-tag">${t('spéculatif')} ×${(i.value / i.rap).toFixed(1)}</span>` : ''}</div>`;
   const label = { value: 'Value', prudent: t('Prudente'), rap: 'RAP' }[basis];
-  el.innerHTML = `<div class="vd-head">${ic('scale')}<b>${t('Exemple')}</b><small>${t('un trade compté avec tes réglages')}</small></div>
+  // Le chiffre compté pour un objet, et lequel des deux est mis en avant sur sa ligne.
+  const pick = (i) => basis === 'rap' ? 'rap' : basis === 'prudent' ? (i.rap < i.value ? 'rap' : 'value') : 'value';
+  const A = { name: 'Limited A', tone: 'a', value: 12000, rap: 7000 }, Bi = { name: 'Limited B', tone: 'b', value: 10500, rap: 11000 };
+  const robux = 2000, net = tax ? Math.round(robux * 0.7) : robux;
+  const give = A[pick(A)], get = Bi[pick(Bi)] + net, d = get - give, pct = give ? (d / give) * 100 : 0;
+  const tone = d > 0 ? 'win' : d < 0 ? 'loss' : '';
+  const item = (i) => {
+    const k = pick(i), spec = i.value / i.rap >= ratio;
+    return `<div class="vd-row"><span class="vd-thumb t-${i.tone}">${i.name.slice(-1)}</span>
+      <span class="vd-name"><b>${i.name}</b>
+        <small class="vd-vr"><span class="${k === 'value' ? 'on' : ''}">Value ${n(i.value)}</span><span class="${k === 'rap' ? 'on' : ''}">RAP ${n(i.rap)}</span></small>
+        ${spec ? `<em class="vd-tag">${t('spéculatif')} ×${(i.value / i.rap).toFixed(1)}</em>` : ''}</span>
+      <span class="vd-num">${n(i[k])}</span></div>`;
+  };
+  const side = (title, rows, total) => `<div class="vd-side"><span class="k">${title}</span>${rows}
+    <div class="vd-total"><span>${t('Total')} · ${label}</span><b>${n(total)}</b></div></div>`;
+  el.innerHTML = `<div class="vd-head"><b>${t('Aperçu')}</b><small>${t('un trade compté avec tes réglages')}</small></div>
     <div class="vd-sides">
-      <div class="vd-side"><span class="k">${t('Tu donnes')}</span>${item(A)}<span class="vd-sum">${label} ${n(give)}</span></div>
-      <i class="vd-arrow">${ic('swap')}</i>
-      <div class="vd-side"><span class="k">${t('Tu reçois')}</span>${item(Bi)}
-        <div class="vd-item"><b>${n(robux)} R$</b><small>${tax ? t('{n} R$ après la taxe de 30 %', { n: n(net) }) : t('comptés en entier')}</small></div>
-        <span class="vd-sum">${label} ${n(get)}</span></div>
+      ${side(t('Tu donnes'), item(A), give)}
+      ${side(t('Tu reçois'), item(Bi) + `<div class="vd-row"><span class="vd-thumb t-rbx">R$</span>
+        <span class="vd-name"><b>${n(robux)} R$</b><small>${tax ? t('−30 % de taxe') : t('comptés en entier')}</small></span>
+        <span class="vd-num">${n(net)}</span></div>`, get)}
     </div>
-    <div class="vd-res ${d > 0 ? 'win' : d < 0 ? 'loss' : ''}">${d > 0 ? t('Gagnant') : d < 0 ? t('Perdant') : t('Équilibré')}
-      <b>${d > 0 ? '+' : ''}${n(d)} (${d > 0 ? '+' : ''}${pct.toFixed(1)} %)</b></div>`;
+    <div class="vd-res ${tone}"><span>${d > 0 ? t('Gagnant') : d < 0 ? t('Perdant') : t('Équilibré')}</span>
+      <b>${d > 0 ? '+' : ''}${n(d)}</b><i>${d > 0 ? '+' : ''}${pct.toFixed(1)} %</i></div>`;
 }
