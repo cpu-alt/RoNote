@@ -1528,7 +1528,7 @@ function logRow(e) {
   const d = Number(e.getValue) - Number(e.giveValue);
   const m = Number.isFinite(e.margin) ? `<span class="${e.margin >= 0 ? 'up' : 'down'} num">${e.margin > 0 ? '+' : ''}${e.margin} %${Number.isFinite(d) ? ` · ${signed(d)}` : ''}</span>` : '';
   const kind = { sim: tt('simulé'), sent: tt('envoyé'), skip: tt('sauté'), error: tt('erreur'), challenge: tt('2 étapes'), limited: tt('freiné'), offer: tt('offre'), cancel: tt('annulé (devenu perdant)'), info: tt('à savoir'), 'me-blocked': tt('ton compte bloqué') }[e.kind] || e.kind;
-  const why = e.kind === 'skip' ? tt(SKIP_LABEL[e.reason] || e.reason || '') + (e.pre ? ` · ${tt('vu chez Rolimon’s')}` : '') : e.msg ? tt(e.msg)
+  const why = e.kind === 'skip' ? tt(SKIP_LABEL[e.reason] || e.reason || '') + missSay(e) + (e.pre ? ` · ${tt('vu chez Rolimon’s')}` : '') : e.msg ? tt(e.msg)
     : e.tradeId ? `#${Number(e.tradeId)}${e.retried ? ' · ' + tt('offre remontée après un refus') : ''}` : '';
   return `<tr><td class="num">${when}</td><td>${who}</td><td>${what}</td><td>${m}</td><td class="k-${esc(e.kind)}">${esc(kind)} <span class="muted">${esc(why)}</span></td></tr>`;
 }
@@ -1604,6 +1604,20 @@ async function loadStats() {
   renderStats();
 }
 
+/**
+ * « Aucune offre dans ta fourchette » ne disait pas quoi régler. La raison qui a écarté le plus d'offres, et la plus
+ * proche de la fourchette : « la meilleure faisait −4 % (il faut de 2 % à 15 %) ».
+ */
+const MISS = {
+  loss: 'perte trop forte', rap: 'pas assez de gain au RAP', value: 'tu y perdrais en value',
+  'their-rap': 'le joueur y perdrait au RAP', 'their-value': 'le joueur y perdrait trop en value'
+};
+function missSay(e) {
+  if (e.reason !== 'no-match') return '';
+  const n = e.near, u = (v) => (n.unit === 'abs' ? signed(v) : `${v > 0 ? '+' : ''}${v} %`);
+  if (e.why && e.why !== 'range' && MISS[e.why]) return ` · ${tt(MISS[e.why])}`;
+  return n ? ` · ${tt('la plus proche : {m} (il faut de {a} à {b})', { m: u(n.m), a: u(n.min), b: u(n.max) })}` : '';
+}
 /** « gain en value », « gain en RAP », « gain sur les deux » : la base du bloc Stratégie, lisible. */
 const gainSay = (v) => tt(v === 'rap' ? 'gain en RAP' : v === 'both' ? 'gain sur value et RAP' : 'gain en value');
 /** Une source Profile discovery en continu dans le scénario : l'envoi n'a pas de nombre de trades. */

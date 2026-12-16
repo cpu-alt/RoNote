@@ -940,22 +940,31 @@ export function planOffer(mine, theirs, cfg, wanted = null, rand = Math.random) 
   const aim = min + (max - min) * AIM;
   // Offre habillée : chaque item de plus, des deux côtés, compte comme un rapprochement de la cible.
   const many = (g, r) => (cfg.margin.spread ? SPREAD * Math.max(1e-9, max - min) * (g.items.length + r.items.length - 2) : 0);
+  // Pourquoi rien ne passe (16 déc., MYd : « je comprends pas pourquoi ça n'envoie rien ») : chaque refus compté par
+  // raison, et l'offre la plus proche de la fourchette ; le journal le dit au lieu d'un « aucune offre » muet.
+  const fails = {};
+  const no = (why) => { fails[why] = (fails[why] || 0) + 1; return null; };
+  let near = null;
+  const nearTo = (g, r) => {
+    const m = gapOf(cfg, g[primary], r[primary]), d = m < min ? min - m : m > max ? m - max : 0;
+    if (d && (!near || d < near.d)) near = { d, m };
+  };
   const ok = (g, r) => {
     const m = gapOf(cfg, g[primary], r[primary]);
-    if (!(m >= min - 1e-9 && m <= max + 1e-9)) return null;
+    if (!(m >= min - 1e-9 && m <= max + 1e-9)) return no('range');
     // Le plafond de perte vaut sur la base choisie ET en value, comme au contrôle d'avant envoi (guardPlan).
-    if (pct(g[primary], r[primary]) <= LOSS_CAP || pct(g.value, r.value) <= LOSS_CAP) return null;
+    if (pct(g[primary], r[primary]) <= LOSS_CAP || pct(g.value, r.value) <= LOSS_CAP) return no('loss');
     if (cfg.basis === 'both') {
       const mr = gapOf(cfg, g.rap, r.rap);
-      if (!(mr >= min - 1e-9 && mr <= max + 1e-9)) return null;
+      if (!(mr >= min - 1e-9 && mr <= max + 1e-9)) return no('rap');
     }
     // Comparé au RAP, un trade « égal » peut perdre 10 000 en value : le plancher de value tient quand même.
-    if (gapOf(cfg, g.value, r.value) < valueFloor(cfg) - 1e-9) return null;
+    if (gapOf(cfg, g.value, r.value) < valueFloor(cfg) - 1e-9) return no('value');
     // Projected mass : le joueur, lui, lit le RAP ; il doit y gagner (ou au moins ne pas perdre plus que theirMin).
-    if ((cfg.strategy === 'projected' || cfg.strategy === 'freeup') && !(pct(r.rap, g.rap) >= theirMin)) return null;
+    if ((cfg.strategy === 'projected' || cfg.strategy === 'freeup') && !(pct(r.rap, g.rap) >= theirMin)) return no('their-rap');
     // Smart (Projected flip) : pareil, avec son propre minimum.
-    if (cfg.margin.theirRap != null && !(pct(r.rap, g.rap) >= cfg.margin.theirRap)) return null;
-    if (cfg.margin.theirValue != null && !(pct(r.value, g.value) >= cfg.margin.theirValue)) return null;
+    if (cfg.margin.theirRap != null && !(pct(r.rap, g.rap) >= cfg.margin.theirRap)) return no('their-rap');
+    if (cfg.margin.theirValue != null && !(pct(r.value, g.value) >= cfg.margin.theirValue)) return no('their-value');
     return m;
   };
   let best = null;
@@ -966,6 +975,9 @@ export function planOffer(mine, theirs, cfg, wanted = null, rand = Math.random) 
     const hi = abs ? r[primary] - min : (min <= -100 ? Infinity : r[primary] / (1 + min / 100));
     let a = 0, b = gives.length;
     while (a < b) { const m = (a + b) >> 1; if (gives[m][primary] < lo) a = m + 1; else b = m; }
+    if (a > 0) nearTo(gives[a - 1], r);   // juste sous la fourchette
+    let z = a; while (z < gives.length && gives[z][primary] <= hi + 1e-9) z++;
+    if (z < gives.length) nearTo(gives[z], r);   // juste au-dessus
     for (let k = a, n = 0; k < gives.length && gives[k][primary] <= hi + 1e-9 && n < SCAN; k++, n++) {
       const g = gives[k];
       if (g.items.some(x => r.items.some(y => itemKey(x) === itemKey(y) && x.uaid === y.uaid))) continue;
@@ -979,7 +991,10 @@ export function planOffer(mine, theirs, cfg, wanted = null, rand = Math.random) 
       }
     }
   }
-  if (!best) return { skip: 'no-match' };
+  if (!best) {
+    const why = Object.entries(fails).sort((x, y) => y[1] - x[1])[0]?.[0] || 'range';
+    return { skip: 'no-match', why, ...(near ? { near: { m: Math.round(near.m * 10) / 10, min, max, unit: cfg.margin.unit || 'pct' } } : {}) };
+  }
   const { g, r } = best;
   return {
     give: g.items, get: r.items,
@@ -1009,12 +1024,17 @@ export const pricedOf = (cfg, give) => pricedCfg(cfg, (give || []).map(i => Stri
 const SKIP_RANK = { 'no-give': 0, 'no-candidates': 1, 'no-match': 2 };
 /** Projected flip : chaque projected essayé à son prix ; garde l'offre la plus près de sa cible. */
 function planPriced(mine, theirs, cfg, wanted) {
-  let best = null, skip = 'no-give';
+  let best = null, skip = 'no-give', miss = {};
+  const dist = (n) => (n.m < n.min ? n.min - n.m : n.m - n.max);
   for (const id of cfg.give.items) {
     const c = pricedCfg(cfg, id);
     if (c === cfg) continue;
     const plan = planOffer(mine, theirs, c, wanted);
-    if (plan.skip) { if (SKIP_RANK[plan.skip] > SKIP_RANK[skip]) skip = plan.skip; continue; }
+    if (plan.skip) {
+      if (SKIP_RANK[plan.skip] > SKIP_RANK[skip]) { skip = plan.skip; miss = plan; }
+      else if (plan.skip === 'no-match' && plan.near && (!miss.near || Math.abs(plan.near.m) < Infinity && dist(plan.near) < dist(miss.near))) miss = plan;
+      continue;
+    }
     const w = Math.max(1e-9, c.margin.max - c.margin.min);
     const got = c.basis === 'both' ? Math.min(plan.gap, plan.marginRap) : plan.gap;
     const score = Math.abs(got - (c.margin.greedy ? c.margin.max : c.margin.min + w * AIM)) / w
@@ -1024,7 +1044,7 @@ function planPriced(mine, theirs, cfg, wanted) {
     const n = num(cfg.used?.[id]);
     if (!best || n < best.n || (n === best.n && score < best.score)) best = { plan, score, n };
   }
-  return best ? best.plan : { skip };
+  return best ? best.plan : { skip, ...(skip === 'no-match' ? { why: miss.why, near: miss.near } : {}) };
 }
 
 /**

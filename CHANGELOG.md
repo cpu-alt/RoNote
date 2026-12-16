@@ -3,6 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.24 : le journal dit pourquoi rien ne part
+
+- **Mass send : « aucune offre dans ta fourchette de profit » dit maintenant pourquoi.** Le journal ajoute l'offre la plus proche et la fourchette demandée (« la plus proche : −10 % (il faut de +5 % à +30 %) »), ou la règle qui a écarté le plus d'offres (le joueur y perdrait au RAP, tu y perdrais en value…).
+
 ## v2.19.23 : la base du gain, claire
 
 - **Mass send, bloc Stratégie : « Comparer sur » devient « Ton gain se mesure en »**, sorti des réglages avancés. Chaque choix (Value, RAP, Les deux) s'explique en une ligne. Pour Projected mass et Free upgrade, plus de choix : value pour toi, RAP pour lui, c'est le principe (un « RAP » resté d'avant n'y compte plus). Le résumé dit « Flip · gain en value ».

@@ -21,6 +21,12 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: '2.19.24',
+    title: item('Le journal dit pourquoi rien ne part', 'The log says why nothing goes out'),
+    items: [item("Mass send : un joueur sauté faute d'offre montre l'offre la plus proche et la fourchette demandée, ou la règle qui bloque.",
+      "Mass send: a player skipped for lack of an offer shows the closest offer and the required range, or the rule that blocks it.")]
+  },
+  {
     version: '2.19.23',
     title: item('La base du gain, claire', 'Gain basis, made clear'),
     items: [item("Mass send : « Ton gain se mesure en » remplace « Comparer sur », visible, expliqué, et imposé pour Projected mass et Free upgrade.",

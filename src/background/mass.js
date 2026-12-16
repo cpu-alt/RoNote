@@ -237,7 +237,7 @@ async function processTarget(job, tgt, ctx) {
     if (pre?.terminated) return { kind: 'skip', reason: 'terminated', pre: true };
     if (pre?.items) {
       const p = planOffer(mine, pre.items, cfg, tgt.wanted, rand());
-      if (p.skip === 'no-candidates' || p.skip === 'no-match') return { kind: 'skip', reason: p.skip, pre: true };
+      if (p.skip === 'no-candidates' || p.skip === 'no-match') return { kind: 'skip', reason: p.skip, pre: true, why: p.why, near: p.near };
     }
   }
   // Les lectures Roblox, espacées (robloxGap) : en rafale, Roblox répond 429.
@@ -258,7 +258,7 @@ async function processTarget(job, tgt, ctx) {
   }
   if (inv?.private) return { kind: 'skip', reason: 'private' };
   const plan = planOffer(mine, inv?.items || [], cfg, tgt.wanted, rand());
-  if (plan.skip) return { kind: 'skip', reason: plan.skip };
+  if (plan.skip) return { kind: 'skip', reason: plan.skip, why: plan.why, near: plan.near };
   if (job.preview) return { kind: 'offer', plan };
   // Garde-fou : mon inventaire relu à l'instant (un item parti ou passé en hold depuis le cache),
   // l'offre remontée dessus, puis contrôlée item par item avant de partir.
@@ -382,7 +382,7 @@ function entryOf(tgt, r) {
       a: Number(i.assetId) || undefined, b: Number(i.bundleId) || undefined, l: Number(i.legacyAssetId) || undefined }));
     return { ...base, kind: r.kind, items: { give: side(r.plan.give), get: side(r.plan.get) }, gap: r.plan.gap };
   }
-  if (r.kind === 'skip') return { ...base, kind: 'skip', reason: r.reason, ...(r.pre ? { pre: true } : {}) };
+  if (r.kind === 'skip') return { ...base, kind: 'skip', reason: r.reason, ...(r.pre ? { pre: true } : {}), ...(r.why ? { why: r.why } : {}), ...(r.near ? { near: r.near } : {}) };
   if (r.kind === 'sent') return { ...base, kind: 'sent', tradeId: r.tradeId, retried: r.retried || undefined };
   if (r.kind === 'offer') return { ...base, kind: 'offer' };
   return { ...base, kind: r.kind, msg: r.msg || null };

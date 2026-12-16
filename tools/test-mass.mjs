@@ -126,6 +126,9 @@ const cfgOf = (over = {}) => M.compileFlow(build([
   const owned = M.planOffer(mine, theirs, cfgOf({ request: { mode: 'owned', max: 1 } }), ['a100']);
   check('mode « l\'item qu\'il possède » : seulement cet item', owned.get.length === 1 && owned.get[0].assetId === 100);
   const loss = M.planOffer(mine, [item('t4', 103, 900)], cfgOf({ margin: { min: -15, max: 0 } }));
+  // Rien dans la fourchette : le journal dit l'offre la plus proche (2 000 contre 1 800 = −10 %, il faut de 5 % à 30 %).
+  const far = M.planOffer([item('g1', 1, 2000)], [item('t9', 109, 1800)], cfgOf({ give: ['g1'] }));
+  check('aucune offre : la plus proche et la fourchette sont rendues', far.skip === 'no-match' && far.why === 'range' && far.near?.m === -10 && far.near.min === 5);
   check('un profit minimum négatif accepte une perte bornée', !loss.skip && loss.margin >= -15 && loss.margin <= 0);
   const noProj = M.planOffer(mine, [item('t5', 104, 1100, { projected: true })], cfgOf({ request: { noProjected: true } }));
   check('exclusion des projecteds respectée', noProj.skip === 'no-candidates');
