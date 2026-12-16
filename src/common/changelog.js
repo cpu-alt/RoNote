@@ -21,6 +21,16 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: '2.19.28',
+    title: item('Une win au RAP pour lui, en value pour toi', 'A RAP win for them, a value win for you'),
+    items: [
+      item("Mass send : curseur « partage du gain » pour les projecteds en Smart, et Smart « Value et RAP » retiré (le joueur y perdait au RAP).",
+        "Mass send: a “gain split” slider for Smart projecteds, and Smart “Value and RAP” removed (the player lost on RAP)."),
+      item("Mass send : Flip saute beaucoup moins de joueurs (demande Normale ou non notée acceptée quand rien n'a une demande Haute).",
+        "Mass send: Flip skips far fewer players (Normal or unrated demand accepted when nothing has High demand).")
+    ]
+  },
+  {
     version: '2.19.27',
     title: item('Projected au RAP actuel', 'Projected at current RAP'),
     items: [item("Mass send : un projected compte à son RAP actuel, plus à une estimation, pour le flip Smart.",

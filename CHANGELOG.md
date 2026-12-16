@@ -3,6 +3,12 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.28 : une win au RAP pour lui, en value pour toi
+
+- **Mass send, projecteds en Smart : « Smart : partage du gain ».** Un curseur de « Tout pour toi » à « Win claire pour lui » : toujours une win en value pour toi (jamais sous l'égalité), et plus il va à droite, plus RoNote préfère les offres où le joueur voit un gros gain au RAP.
+- **Smart « Value et RAP » retiré** : gagner au RAP, c'est que le joueur y perd, et il refusait (un envoi parti à −5,1 % au RAP pour lui). Un réglage resté d'avant se lit comme Smart en value.
+- **Flip : beaucoup moins de joueurs sautés.** Quand rien chez lui n'a une demande Haute, RoNote accepte la demande Normale ou pas encore notée par Rolimon's (la plupart des petits limiteds), toujours pas en baisse.
+
 ## v2.19.27 : projected au RAP actuel
 
 - **Mass send : un projected sans value compte de nouveau à son RAP actuel**, plus à l'estimation de Neuronal (introduite en 2.19.15). Le flip Smart se règle sur ce que lisent les deux joueurs : ton gain en value se mesure contre le RAP du projected, le joueur voit son gain au RAP.

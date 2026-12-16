@@ -190,7 +190,12 @@ export function priceRange(p) {
   // RAP pour moi, et lui voit un trade égal en value. Les deux : un gain sur chacun, le plus petit des deux poussé
   // au plus haut (planOffer), plafonné bas puisque le joueur ne voit de gain nulle part.
   if (aim === 'smart' && p?.on === 'rap') return { aim, amt: 0, basis: 'rap', unit: 'pct', min: -EQUAL_PCT, max: SMART_MAX, theirValue: -EQUAL_PCT, greedy: true };
-  if (aim === 'smart' && p?.on === 'both') return { aim, amt: 0, basis: 'both', unit: 'pct', min: 0, max: SMART_BOTH, greedy: true };
+  // « Value et RAP » en Smart (retiré le 16 déc.) : gagner au RAP, c'est que le joueur y perd ; il refusait (DawetAyu20,
+  // −5,1 % au RAP pour lui). Un réglage resté d'avant se lit comme Smart en value.
+  // Partage (16 déc., MYd : « faire croire que c'est une win pour l'autre au RAP, tout en restant une win pour nous ») :
+  // 0 = le plus de value pour moi ; plus haut, une part du gain va à son gain au RAP. Toujours au moins à égalité en value.
+  const share = Math.min(100, Math.max(0, num(p?.share)));
+  if (aim === 'smart' && share) return { aim, amt: 0, basis: 'value', unit: 'pct', min: 0, max: SMART_MAX, theirRap: 0, share: share / 100, greedy: true };
   if (aim === 'smart') return { aim, amt: 0, basis: 'value', unit: 'pct', min: -EQUAL_PCT, max: SMART_MAX, theirRap: SMART_RAP, greedy: true };
   return { aim, amt: 0, basis, unit: 'pct', min: -EQUAL_PCT, max: EQUAL_PCT };
 }
@@ -672,7 +677,7 @@ function compileOnce(flow) {
     } : give.mode === 'proj' ? {
       // Un projected par trade, chacun avec sa fourchette (planOffer les essaie un à un).
       mode: 'pool', items: (give.items || []).map(i => String(i.uaid)).filter(Boolean), max: 1,
-      prices: Object.fromEntries((give.items || []).filter(i => i.uaid).map(i => [String(i.uaid), priceRange(i)])),
+      prices: Object.fromEntries((give.items || []).filter(i => i.uaid).map(i => [String(i.uaid), priceRange({ ...i, share: give.share })])),
       // Habillée : l'accompagnement est choisi par RoNote (fillersFor), hors des exclusions du bloc.
       // `fillMax: 'smart'` : RoNote choisit le nombre (1 à DRESS_MAX) et mêle items à value et items RAP.
       dress: give.dress ? {
@@ -909,7 +914,13 @@ export function givePool(mine, cfg, rand = Math.random) {
 }
 
 /** Les items du joueur qu'on peut demander, après les règles. `wanted` : clés d'items (« a123 ») pour le mode « l'item qu'il possède ». */
-export function getPool(theirs, cfg, wanted = null) {
+export function getPool(theirs, cfg, wanted = null, soft = null) {
+  // Flip (16 déc.) : demande Haute exigée d'abord ; personne chez lui : demande Normale, ou pas encore notée par
+  // Rolimon's (la plupart des petits limiteds), toujours pas en baisse. 38 joueurs sur 52 sautés sans ça.
+  if (cfg.strategy === 'flip' && soft == null) {
+    const hard = getPool(theirs, cfg, wanted, false);
+    return hard.length ? hard : getPool(theirs, cfg, wanted, true);
+  }
   const f = cfg.filters;
   const want = wanted ? new Set(wanted) : null;
   const pool = (theirs || []).filter(i => {
@@ -922,7 +933,7 @@ export function getPool(theirs, cfg, wanted = null) {
     if (f.noProjected && i.projected) return false;
     if (f.noRare && i.rare) return false;
     if (f.noFalling && num(i.trend, -1) === 0) return false;
-    if (cfg.strategy === 'flip' && (num(i.demand, -1) < 3 || num(i.trend, -1) === 0 || i.projected)) return false;
+    if (cfg.strategy === 'flip' && (i.projected || num(i.trend, -1) === 0 || num(i.demand, -1) < (soft ? 2 : 3) && !(soft && num(i.demand, -1) === -1))) return false;
     if (cfg.strategy === 'projected' && i.projected) return false;
     // Free upgrade : un vrai item à value, qui ne gonfle pas son RAP (projected) ; ses items RAP ne m'apportent rien.
     if (cfg.strategy === 'freeup' && (i.projected || i.noValue)) return false;
@@ -1017,7 +1028,9 @@ export function planOffer(mine, theirs, cfg, wanted = null, rand = Math.random) 
       if (m == null) continue;
       // Smart : le plus de gain possible ; en value et en RAP, le plus petit des deux gains
       const got = cfg.basis === 'both' ? Math.min(m, gapOf(cfg, g.rap, r.rap)) : m;
-      const score = (cfg.margin.greedy ? -got : Math.abs(m - aim)) - many(g, r);
+      // Partage : un mélange de mon gain en value et de son gain au RAP (ce qu'il lit), au lieu de mon seul gain.
+      const w = cfg.margin.share || 0;
+      const score = (cfg.margin.greedy ? -((1 - w) * got + w * pct(r.rap, g.rap)) : Math.abs(m - aim)) - many(g, r);
       if (!best || score < best.score - 1e-9 || (Math.abs(score - best.score) < 1e-9 && r[primary] > best.r[primary])) {
         best = { g, r, m, score };
       }
@@ -1048,7 +1061,7 @@ export function pricedCfg(cfg, uaid) {
       : { mode: 'fixed', items: [String(uaid)], max: 1 },
     // Smart : pas de bonus par item ajouté, le nombre est celui de la meilleure offre.
     margin: { ...cfg.margin, unit: p.unit, min: p.min, max: p.max, theirRap: p.theirRap ?? null, theirValue: p.theirValue ?? null,
-      greedy: !!p.greedy, spread: !!d && !d.smart } };
+      greedy: !!p.greedy, share: p.share || 0, spread: !!d && !d.smart } };
 }
 /** La config du trade `give` (une offre faite) : celle de son projected à prix, s'il en a un. */
 /** La config qui a fait une offre : celle d'un repli (plan.alt), sinon la principale. */

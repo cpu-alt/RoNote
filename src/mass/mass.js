@@ -836,8 +836,8 @@ function ruleHtml(p, id) {
       `<button class="a-${k}${aim === k ? ' on' : ''}" data-pjaim="${k}" data-pj="${id}" title="${esc(tt(h))}">${esc(tt(n))}</button>`).join('')}</div>
     ${aim === 'equal' || aim === 'smart' ? '' : `<label class="unit pj-amt"><input class="inp" type="number" min="0" step="100" value="${Number(p.amt) || 0}" data-pjamt="${id}"
       aria-label="${esc(tt(aim === 'loss' ? 'Perte acceptée, au plus' : 'Overpay voulu, au moins'))}"><span>R$</span></label>`}
-    <div class="seg pj-on"${aim === 'smart' ? ` title="${esc(tt('Ce que tu gagnes'))}"` : ''}>${(aim === 'smart' ? ['value', 'rap', 'both'] : ['value', 'rap']).map(k =>
-      `<button class="${(aim === 'smart' && p.on === 'both' ? 'both' : on) === k ? 'on' : ''}" data-pjon="${k}" data-pj="${id}">${esc(tt(BASES[k]))}</button>`).join('')}</div>`;
+    <div class="seg pj-on"${aim === 'smart' ? ` title="${esc(tt('Ce que tu gagnes'))}"` : ''}>${['value', 'rap'].map(k =>
+      `<button class="${(on === 'both' ? 'value' : on) === k ? 'on' : ''}" data-pjon="${k}" data-pj="${id}">${esc(tt(BASES[k]))}</button>`).join('')}</div>`;
 }
 function projRow(i, p, shared = false) {
   const id = esc(String(i.uaid));
@@ -1055,6 +1055,11 @@ function renderInspector() {
         body += card(tt('Tes projecteds'), projList(b), 'sparkle', S.mine?.some(i => i.projected)
           ? `<button class="link-btn" data-pjall="${n ? '0' : '1'}">${esc(tt(n ? 'Aucun' : 'Tout prendre'))}</button>` : '')
           + note(tt('Un projected par trade. Pour chaque joueur, RoNote prend celui dont le prix tombe le mieux, et demande en échange des items qui se revendent (Items demandés).'))
+          + ((b.items || []).some(i => i.aim === 'smart' && (i.on || 'value') === 'value') ? card(tt('Smart : partage du gain'), `<div class="field">
+              ${seg('share', String(b.share ?? 0), [['0', tt('Tout pour toi')], ['25', '25'], ['50', tt('Équilibré')], ['75', '75'], ['100', tt('Win claire pour lui')]])}
+              <small>${esc(tt(Number(b.share || 0)
+                ? 'Toujours une win en value pour toi (jamais sous l’égalité). Plus le curseur va à droite, plus RoNote préfère les offres où il voit un gros gain au RAP, quitte à te laisser un peu moins de value.'
+                : 'RoNote prend le plus de value pour toi, tant que le joueur gagne au moins 5 % au RAP.'))}</small></div>`, 'scale') : '')
           + card(tt('Habiller l’offre'), `<label class="check"><input type="checkbox" data-chk="dress" ${b.dress ? 'checked' : ''}> ${esc(tt('Noyer le projected parmi d’autres items, des deux côtés'))}</label>
             ${b.dress ? `<div class="field"><label>${esc(tt('Items ajoutés à côté du projected, au plus'))}</label>
                 ${seg('fillMax', b.fillMax ?? 2, [...Array(DRESS_MAX).keys()].map(k => [String(k + 1), String(k + 1)]).concat([['smart', 'Smart']]))}</div>`
