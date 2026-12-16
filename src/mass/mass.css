@@ -460,6 +460,8 @@ select.inp { height: 36px; cursor: pointer; }
 .pk-it:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pk-it.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .pk-it:disabled { opacity: .4; cursor: not-allowed; }
+.pk-it.sug { border: 1px dashed var(--accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+#pk-copies { border-color: var(--accent); color: var(--accent); }
 .pk-img { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 9px; background: var(--surface-2); overflow: hidden; }
 .pk-img img { width: 82%; height: 82%; object-fit: contain; }
 .pk-img .ph { width: 60%; height: 60%; border-radius: 8px; background: var(--surface-3); }

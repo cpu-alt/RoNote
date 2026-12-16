@@ -21,6 +21,13 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: null,
+    title: item('En préparation', 'Coming next'),
+    items: [
+      item('Mass send : dès 2 copies d’un item choisies, ses autres copies s’encadrent en bleu et « Toutes les copies » les prend d’un clic ; nouveau groupe « En plusieurs exemplaires ».', 'Mass send: once 2 copies of an item are picked, its other copies get a blue outline and “All copies” takes them in one click; new “Multiple copies” group.')
+    ]
+  },
+  {
     version: '2.20.2',
     title: item('Smart ne part plus à perte', 'Smart no longer sends at a loss'),
     items: [

@@ -921,7 +921,17 @@ const INV_KEY = () => document.querySelector('[data-inv]')?.dataset.inv;
  * (avec value, RAP seulement, projecteds…), tri, et un clic par item. `S.pick` : la liste
  * du bloc qu'on remplit (`items` ou `except`) ; le bloc reste celui de l'inspecteur.
  */
-const PICK_GROUPS = { ...ITEM_GROUPS, hold: ['En hold', (i) => !!i.onHold] };
+/** Les copies d'un même item (même asset ou bundle) : comptées une fois par inventaire chargé. */
+const kindOf = (i) => (i.bundleId ? 'b' + i.bundleId : 'a' + i.assetId);
+let kinds = { mine: null, n: new Map() };
+const copiesOf = (i) => {
+  if (kinds.mine !== S.mine) {
+    kinds = { mine: S.mine, n: new Map() };
+    for (const x of S.mine || []) kinds.n.set(kindOf(x), (kinds.n.get(kindOf(x)) || 0) + 1);
+  }
+  return kinds.n.get(kindOf(i)) || 0;
+};
+const PICK_GROUPS = { ...ITEM_GROUPS, hold: ['En hold', (i) => !!i.onHold], copies: ['En plusieurs exemplaires', (i) => copiesOf(i) > 1] };
 const PICK_SORTS = { value: 'Value', rap: 'RAP', name: 'Nom' };
 const pickTitle = (b, key) => tt(key === 'companions' ? 'Accompagnement : seulement ces items' : key === 'except' ? 'Exclusions : jamais données' : b.mode === 'fixed' ? 'Le lot' : 'La réserve');
 const pickOff = (key, i) => key === 'items' && (i.onHold || i.unknown);
@@ -940,6 +950,7 @@ function openPicker(key) {
       <div class="pk-groups" id="pk-groups" role="tablist"></div></header>
     <div class="pk-bar"><span class="pk-info" id="pk-info"></span><span class="grow"></span>
       <select class="inp pk-sort" id="pk-sort" aria-label="${esc(tt('Trier par'))}">${Object.entries(PICK_SORTS).map(([k, v]) => `<option value="${k}">${esc(tt('Trier : {x}', { x: tt(v) }))}</option>`).join('')}</select>
+      <button class="btn" id="pk-copies" hidden>${ic('plus')}<span></span></button>
       <button class="btn" id="pk-all">${ic('plus')}<span></span></button></div>
     <div class="pk-grid" id="pk-grid"></div>
     <footer class="pk-foot"><span class="pk-sel" id="pk-sel"></span><span class="grow"></span>
@@ -975,12 +986,17 @@ function fillPicker() {
     return c || k === 'all' ? `<button class="pk-g${P.group === k ? ' on' : ''}" data-pkg="${k}" role="tab" aria-selected="${P.group === k}">${esc(tt(n))}<span class="num">${c}</span></button>` : '';
   }).join('');
   const shown = pickShown();
+  // Dès 2 copies d'un item choisies, ses autres copies libres sont proposées (cadre bleu, un bouton).
+  const picked = new Map();
+  for (const i of mine) if (chosen.has(String(i.uaid))) picked.set(kindOf(i), (picked.get(kindOf(i)) || 0) + 1);
+  const sug = mine.filter(i => picked.get(kindOf(i)) >= 2 && !chosen.has(String(i.uaid)) && !pickOff(P.key, i));
+  const sugSet = new Set(sug.map(i => String(i.uaid)));
   const grid = $('#pk-grid'), top = grid.scrollTop;
   grid.innerHTML = shown.length ? shown.map(i => {
     const on = chosen.has(String(i.uaid)), off = pickOff(P.key, i);
     const tags = [i.projected ? `<span class="pk-t p">${esc(tt('Projected'))}</span>` : '', i.noValue ? `<span class="pk-t r">${esc(tt('RAP seul'))}</span>` : '',
       i.onHold ? `<span class="pk-t h">${esc(tt('hold'))}</span>` : '', i.rare ? `<span class="pk-t">${esc(tt('Rare'))}</span>` : ''].join('');
-    return `<button class="pk-it${on ? ' on' : ''}" data-pk="${esc(String(i.uaid))}"${off && !on ? ' disabled' : ''} aria-pressed="${on}"
+    return `<button class="pk-it${on ? ' on' : ''}${sugSet.has(String(i.uaid)) ? ' sug' : ''}" data-pk="${esc(String(i.uaid))}"${off && !on ? ' disabled' : ''} aria-pressed="${on}"
         title="${esc(i.name)}${i.serial ? ' #' + esc(String(i.serial)) : ''}">
       <span class="pk-img">${thumb(i.thumb)}<span class="pk-ck">${ic('check')}</span>${i.serial ? `<span class="pk-sn num">#${esc(String(i.serial))}</span>` : ''}</span>
       <span class="pk-n">${esc(i.name)}</span>
@@ -989,6 +1005,10 @@ function fillPicker() {
   }).join('') : `<p class="pk-empty">${esc(tt('Aucun item ne correspond'))}</p>`;
   grid.scrollTop = top;
   const free = shown.filter(i => !chosen.has(String(i.uaid)) && !pickOff(P.key, i));
+  const cp = $('#pk-copies');
+  cp.hidden = !sug.length;
+  cp.dataset.uaids = sug.map(i => i.uaid).join(',');
+  cp.querySelector('span').textContent = tt('Toutes les copies (+{n})', { n: sug.length });
   const all = $('#pk-all');
   all.disabled = !free.length;
   all.querySelector('span').textContent = tt('Tout ajouter ({n})', { n: free.length });
@@ -1036,6 +1056,8 @@ function bindPicker() {
     if (g) { S.pick.group = g.dataset.pkg; fillPicker(); return; }
     const it = ev.target.closest('[data-pk]');
     if (it && !it.disabled) { pickToggle([it.dataset.pk], !it.classList.contains('on')); return; }
+    const cp = ev.target.closest('#pk-copies');
+    if (cp) { pickToggle(cp.dataset.uaids.split(','), true); return; }
     if (ev.target.closest('#pk-all')) { pickToggle(pickShown().map(i => i.uaid), true); return; }
     if (ev.target.closest('#pk-clear')) { const b = blockById(S.pick.block); pickToggle((b?.[S.pick.key] || []).map(i => i.uaid), false); }
   });

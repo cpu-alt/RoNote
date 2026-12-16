@@ -3,6 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## En préparation
+
+- **Mass send, les copies d'un item** : dès 2 copies d'un même item choisies, les autres s'encadrent en bleu et « Toutes les copies » les ajoute d'un clic. Nouveau groupe « En plusieurs exemplaires » dans le sélecteur.
+
 ## v2.20.2 : Smart ne part plus à perte
 
 - **Smart en value ne descend plus sous l'égalité** : il tolérait jusqu'à −3 % de value pour toi ; un trade était parti à −2,8 %. Désormais toujours au moins à égalité.

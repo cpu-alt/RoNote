@@ -1962,6 +1962,8 @@ const EN = {
   "Trier par": "Sort by",
   "Trier : {x}": "Sort: {x}",
   "Tout ajouter ({n})": "Add all ({n})",
+  "Toutes les copies (+{n})": "All copies (+{n})",
+  "En plusieurs exemplaires": "Multiple copies",
   "{n} items": "{n} items",
   "choisis": "selected",
   "value {v}": "value {v}",

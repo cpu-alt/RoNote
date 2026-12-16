@@ -1808,6 +1808,8 @@ export const DE = {
   "Trier par": "Sortieren nach",
   "Trier : {x}": "Sortierung: {x}",
   "Tout ajouter ({n})": "Alle hinzufügen ({n})",
+  "Toutes les copies (+{n})": "Alle Exemplare (+{n})",
+  "En plusieurs exemplaires": "Mehrfach vorhanden",
   "{n} items": "{n} Items",
   "choisis": "ausgewählt",
   "value {v}": "Wert {v}",
