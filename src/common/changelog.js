@@ -21,6 +21,12 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: '2.19.25',
+    title: item('Smart trouve un envoi', 'Smart finds a send'),
+    items: [item("Mass send : un projected en Smart se replie sur un gain en value quand rien ne passe sur les deux, au lieu de sauter le joueur.",
+      "Mass send: a Smart projected falls back to a value gain when nothing works on both, instead of skipping the player.")]
+  },
+  {
     version: '2.19.24',
     title: item('Le journal dit pourquoi rien ne part', 'The log says why nothing goes out'),
     items: [item("Mass send : un joueur sauté faute d'offre montre l'offre la plus proche et la fourchette demandée, ou la règle qui bloque.",

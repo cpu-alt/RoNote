@@ -3,6 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.25 : Smart trouve un envoi
+
+- **Mass send, projecteds en Smart : quand rien ne tombe dans la fourchette, RoNote se replie au lieu de sauter le joueur.** D'abord un gain en value seulement (le joueur gagnant au RAP), puis le joueur au moins à égalité au RAP. Jamais sous l'égalité en value pour toi (−3 % au pire), jamais une offre où le joueur perd au RAP. « Value et RAP » demandait un item aussi surcoté que le projected : presque rien ne passait. Le journal marque ces envois « Smart : gain en value seulement ».
+
 ## v2.19.24 : le journal dit pourquoi rien ne part
 
 - **Mass send : « aucune offre dans ta fourchette de profit » dit maintenant pourquoi.** Le journal ajoute l'offre la plus proche et la fourchette demandée (« la plus proche : −10 % (il faut de +5 % à +30 %) »), ou la règle qui a écarté le plus d'offres (le joueur y perdrait au RAP, tu y perdrais en value…).

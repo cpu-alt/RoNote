@@ -373,7 +373,8 @@ function entryOf(tgt, r) {
   if (r.plan && !r.plan.skip) {
     Object.assign(base, {
       give: names(r.plan.give), get: names(r.plan.get), giveValue: r.plan.giveValue, getValue: r.plan.getValue,
-      margin: r.plan.margin, theirRap: r.plan.theirRap, giveRap: r.plan.giveRap, getRap: r.plan.getRap
+      margin: r.plan.margin, theirRap: r.plan.theirRap, giveRap: r.plan.giveRap, getRap: r.plan.getRap,
+      ...(r.plan.relaxed ? { relaxed: r.plan.relaxed } : {})
     });
   }
   // Un trade simulé : chaque item avec sa value et son RAP, pour le juger dans la page.

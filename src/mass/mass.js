@@ -1530,7 +1530,8 @@ function logRow(e) {
   const kind = { sim: tt('simulé'), sent: tt('envoyé'), skip: tt('sauté'), error: tt('erreur'), challenge: tt('2 étapes'), limited: tt('freiné'), offer: tt('offre'), cancel: tt('annulé (devenu perdant)'), info: tt('à savoir'), 'me-blocked': tt('ton compte bloqué') }[e.kind] || e.kind;
   const why = e.kind === 'skip' ? tt(SKIP_LABEL[e.reason] || e.reason || '') + missSay(e) + (e.pre ? ` · ${tt('vu chez Rolimon’s')}` : '') : e.msg ? tt(e.msg)
     : e.tradeId ? `#${Number(e.tradeId)}${e.retried ? ' · ' + tt('offre remontée après un refus') : ''}` : '';
-  return `<tr><td class="num">${when}</td><td>${who}</td><td>${what}</td><td>${m}</td><td class="k-${esc(e.kind)}">${esc(kind)} <span class="muted">${esc(why)}</span></td></tr>`;
+  const why2 = why + (e.relaxed ? ` · ${tt('Smart : gain en value seulement, rien sur les deux à la fois')}` : '');
+  return `<tr><td class="num">${when}</td><td>${who}</td><td>${what}</td><td>${m}</td><td class="k-${esc(e.kind)}">${esc(kind)} <span class="muted">${esc(why2)}</span></td></tr>`;
 }
 
 /**

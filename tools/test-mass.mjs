@@ -771,7 +771,11 @@ console.log('\nProjected flip : Smart, et le mode test');
   const sBoth = M.planOffer(mine, [item('e', 104, 10900, { rap: 15100 }), item('f', 105, 10500, { rap: 16000 }),
     item('g', 106, 11500, { rap: 16000 })], both);
   check('Smart en value et RAP : gagne sur les deux, équilibré', !sBoth.skip && sBoth.get[0].uaid === 'f');
-  check('… et jamais en perte sur l’un des deux', M.planOffer(mine, [item('h', 107, 11000, { rap: 14000 })], both).skip === 'no-match');
+  // Rien sur les deux à la fois : Smart se replie sur un gain en value (le joueur gagnant au RAP) plutôt que de ne rien envoyer.
+  const fb = M.planOffer(mine, [item('h', 107, 11000, { rap: 14000 })], both);
+  check('Smart value et RAP sans offre : repli sur un gain en value, le joueur gagne au RAP', !fb.skip && fb.relaxed === 1 && fb.get[0].uaid === 'h'
+    && M.guardPlan(fb, mine, [item('h', 107, 11000, { rap: 14000 })], both) === null);
+  check('… mais jamais une offre où le joueur perd au RAP', M.planOffer(mine, [item('i', 108, 11000, { rap: 17000 })], both).skip === 'no-match');
   check('… pas de montant à régler', !M.validateFlow(build([['list', { users: [{ id: 1 }] }], ['account'], ['give', { mode: 'proj', items: [{ uaid: 'p1', name: 'X', aim: 'smart' }] }], ['request'], ['pace']]))
     .some(x => x.level === 'error'));
 

@@ -1023,7 +1023,31 @@ export const pricedOf = (cfg, give) => pricedCfg(cfg, (give || []).map(i => Stri
 
 const SKIP_RANK = { 'no-give': 0, 'no-candidates': 1, 'no-match': 2 };
 /** Projected flip : chaque projected essayé à son prix ; garde l'offre la plus près de sa cible. */
+/**
+ * Smart doit trouver un envoi (16 déc., MYd : « si tu fais smart, il y a toujours un moyen »). Rien dans la fourchette
+ * réglée, pour aucun projected : on relâche par paliers, jamais sous l'égalité en value pour toi (−3 % au pire) :
+ *  1. gain en value seulement (le joueur gagnant au RAP de 5 %) : « Value et RAP » demande un item aussi surcoté
+ *     que le projected, presque introuvable ;
+ *  2. le joueur au moins à égalité au RAP.
+ * Jamais une offre où il perd au RAP : il la refuserait, et elle compterait dans les 100 par jour.
+ */
+const SMART_STEPS = [
+  (m) => ({ ...m, ...priceRange({ aim: 'smart', on: 'value' }) }),
+  (m) => ({ ...m, ...priceRange({ aim: 'smart', on: 'value' }), theirRap: 0 })
+];
 function planPriced(mine, theirs, cfg, wanted) {
+  const strict = planPricedOnce(mine, theirs, cfg, wanted);
+  if (!strict.skip || strict.skip !== 'no-match') return strict;
+  const smart = Object.entries(cfg.give.prices || {}).filter(([, p]) => p.greedy);
+  if (!smart.length) return strict;
+  for (const [k, step] of SMART_STEPS.entries()) {
+    const prices = Object.fromEntries(smart.map(([id, p]) => [id, step(p)]));
+    const plan = planPricedOnce(mine, theirs, { ...cfg, give: { ...cfg.give, prices } }, wanted);
+    if (!plan.skip) return { ...plan, relaxed: k + 1 };
+  }
+  return strict;
+}
+function planPricedOnce(mine, theirs, cfg, wanted) {
   let best = null, skip = 'no-give', miss = {};
   const dist = (n) => (n.m < n.min ? n.min - n.m : n.m - n.max);
   for (const id of cfg.give.items) {
@@ -1059,6 +1083,8 @@ export const valueFloor = (cfg) => (cfg.basis === 'rap' ? Math.min(cfg.margin.mi
  */
 export function guardPlan(plan, mine, theirs, cfg) {
   cfg = pricedOf(cfg, plan?.give);
+  // Offre Smart relâchée (planPriced) : contrôlée sur le palier qui l'a trouvée, pas sur la fourchette d'origine.
+  if (plan?.relaxed && SMART_STEPS[plan.relaxed - 1]) { const m = SMART_STEPS[plan.relaxed - 1](cfg.margin); cfg = { ...cfg, basis: m.basis, margin: m }; }
   if (!plan?.give?.length || !plan?.get?.length || plan.give.length > MAX_SIDE || plan.get.length > MAX_SIDE) return 'bad-size';
   const find = (list, i) => (list || []).find(x => String(x.uaid) === String(i.uaid));
   const now = (list, side) => side.map(i => find(list, i));
