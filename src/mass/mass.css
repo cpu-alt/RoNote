@@ -61,9 +61,25 @@ code, .num { font-variant-numeric: tabular-nums; }
 .flow { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; background: none; text-align: left; width: 100%; }
 .flow:hover { background: var(--surface); }
 .flow.on { background: var(--sel); border-color: var(--line-2); }
-.flow .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.flow .del { opacity: 0; }
-.flow:hover .del { opacity: .7; }
+.flow > svg { flex: none; }
+.flow .ft { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.flow .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flow .ft small { color: var(--faint); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flow .fa { display: flex; gap: 2px; opacity: 0; transition: opacity .12s; }
+.flow:hover .fa, .flow:focus-within .fa { opacity: .8; }
+.flow.live { border-color: color-mix(in srgb, var(--win) 30%, transparent); }
+/* « En cours » / « En pause » : sur la ligne du scénario et à côté de son nom */
+.st { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 11px; font-weight: 650; padding: 2px 7px; border-radius: 999px; }
+.st i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.st-run { color: var(--win); background: color-mix(in srgb, var(--win) 14%, transparent); }
+.st-run i { animation: st-pulse 1.6s ease-in-out infinite; }
+.st-pause { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+@keyframes st-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .st-run i { animation: none; } }
+.flow-live:empty { display: none; }
+.tp-h { margin: 6px 2px 2px; font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--faint); }
+.tpls .empty { color: var(--faint); font-size: 12px; line-height: 1.4; margin: 0 2px 4px; }
+#my-tpls .new-flow { margin-bottom: 2px; }
 .flows .empty { color: var(--faint); font-size: 12px; padding: 4px 10px; }
 .tpl { padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: left; width: 100%; }
 .tpl:hover { border-color: var(--line-2); background: var(--surface-2); }

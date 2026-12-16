@@ -21,6 +21,15 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: '2.20.1',
+    title: item('Des scénarios qu’on retrouve', 'Scenarios you can find again'),
+    items: [
+      item('Mes modèles : enregistre un scénario réglé et repars de lui en un clic.', 'My presets: save a tuned scenario and start from it in one click.'),
+      item('« En cours » ou « En pause » sur chaque scénario ; la page s’ouvre sur celui qui tourne.', '“Running” or “Paused” on each scenario; the page opens on the one that is running.'),
+      item('Chaque scénario dit ce qu’il fait, prend un nom libre, et se duplique d’un clic.', 'Each scenario says what it does, gets a free name, and can be duplicated in one click.')
+    ]
+  },
+  {
     version: '2.20.0',
     title: item('Le Mass send passe en pilote automatique', 'Mass send goes on autopilot'),
     items: [

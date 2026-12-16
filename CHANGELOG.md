@@ -3,6 +3,12 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.20.1 : des scénarios qu'on retrouve
+
+- **Mes modèles** : enregistre un scénario réglé comme modèle, et repars de lui en un clic (onglet Modèles).
+- **Ce qui tourne se voit** : « En cours » ou « En pause » sur la ligne du scénario et à côté de son nom ; les scénarios qui tournent passent en tête ; la page s'ouvre sur celui qui tourne, et « Voir son scénario » y ramène depuis l'envoi.
+- **Plus de doublons qu'on confond** : chaque scénario montre ce qu'il fait (source · stratégie), un nouveau prend un nom libre (« Projected flip 2 »), et un bouton duplique.
+
 ## v2.20.0 : le Mass send passe en pilote automatique
 
 Le Mass send devient un vrai outil de flip : il tourne seul, trouve plus d'offres, en rate moins, et dit pourquoi.

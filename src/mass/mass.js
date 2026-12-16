@@ -285,13 +285,55 @@ function branchHtml(b) {
 }
 
 /* ---------------------------------- côté ---------------------------------- */
+/* Ce qu'un scénario fait, en une ligne : d'où viennent les joueurs, et la stratégie. Distingue deux « Projected flip ». */
+function flowSummary(f) {
+  try {
+    const bs = activeBlocks(ensureGraph(structuredClone(f)));
+    const src = bs.filter(isSource).map(b => tt(BLOCKS[b.type].title)).join(' + ');
+    const st = bs.find(b => b.type === 'strategy');
+    return [src, st && STRATEGIES[st.kind] ? tt(STRATEGIES[st.kind][0]) : ''].filter(Boolean).join(' · ') || tt('Rien de relié');
+  } catch { return ''; }
+}
+/** L'envoi qui fait tourner ce scénario, s'il y en a un (en cours ou en pause). */
+const jobOf = (id) => S.jobs.find(j => isLive(j) && j.flowId === id) || null;
+const liveTag = (j) => j ? `<span class="st ${j.status === 'running' ? 'st-run' : 'st-pause'}"><i></i>${esc(tt(j.status === 'running' ? 'En cours' : 'En pause'))}</span>` : '';
+/** Un nom libre : « Projected flip », puis « Projected flip 2 »… (les copies ne se confondent plus). */
+function uniqName(base) {
+  const taken = new Set(S.flows.map(f => f.name));
+  if (!taken.has(base)) return base;
+  let n = 2; while (taken.has(`${base} ${n}`)) n++;
+  return `${base} ${n}`;
+}
+const freshId = () => `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+
 function renderSide() {
   const fl = $('#flows');
-  fl.innerHTML = S.flows.length ? S.flows.map(f => `
-    <div class="flow${f.id === S.flow?.id ? ' on' : ''}" data-id="${esc(f.id)}" role="button" tabindex="0">
-      ${ic('send')}<span class="t">${esc(f.id === S.flow?.id ? S.flow.name : f.name)}</span>
-      <button class="mini del" data-del="${esc(f.id)}" title="${esc(tt('Supprimer'))}">${ic('x')}</button>
-    </div>`).join('') : `<div class="empty">${esc(tt('Aucun scénario enregistré'))}</div>`;
+  // Ce qui tourne d'abord, puis le reste dans l'ordre enregistré.
+  const list = [...S.flows].sort((a, b) => !!jobOf(b.id) - !!jobOf(a.id));
+  fl.innerHTML = list.length ? list.map(f => {
+    const j = jobOf(f.id), cur = f.id === S.flow?.id ? S.flow : f;
+    return `<div class="flow${f.id === S.flow?.id ? ' on' : ''}${j ? ' live' : ''}" data-id="${esc(f.id)}" role="button" tabindex="0">
+      ${ic('send')}<span class="ft"><span class="t">${esc(cur.name)}</span><small>${esc(flowSummary(cur))}</small></span>${liveTag(j)}
+      <span class="fa"><button class="mini" data-dup="${esc(f.id)}" title="${esc(tt('Dupliquer'))}" aria-label="${esc(tt('Dupliquer'))}">${ic('copy')}</button>
+      <button class="mini del" data-del="${esc(f.id)}" title="${esc(tt('Supprimer'))}" aria-label="${esc(tt('Supprimer'))}">${ic('x')}</button></span>
+    </div>`;
+  }).join('') : `<div class="empty">${esc(tt('Aucun scénario enregistré'))}</div>`;
+}
+
+/* Mes modèles : un scénario réglé, gardé pour repartir de lui (stockage local du navigateur, rien ne part). */
+const PRESET_MAX = 40;
+async function loadPresets() { S.presets = (await B.storage.local.get('massPresets')).massPresets || []; renderPresets(); }
+async function storePresets() { await B.storage.local.set({ massPresets: S.presets }); renderPresets(); }
+function renderPresets() {
+  const el = $('#my-tpls'); if (!el) return;
+  const ps = S.presets || [];
+  el.innerHTML = `<h5 class="tp-h">${esc(tt('Mes modèles'))}</h5>
+    <button class="btn new-flow" id="save-preset">${ic('download')}<span>${esc(tt('Enregistrer ce scénario comme modèle'))}</span></button>
+    ${ps.length ? ps.map(p => `<div class="flow preset" data-preset="${esc(p.id)}" role="button" tabindex="0">${ic('star')}
+      <span class="ft"><span class="t">${esc(p.name)}</span><small>${esc(flowSummary(p.flow))}</small></span>
+      <span class="fa"><button class="mini del" data-pdel="${esc(p.id)}" title="${esc(tt('Supprimer'))}" aria-label="${esc(tt('Supprimer'))}">${ic('x')}</button></span></div>`).join('')
+    : `<p class="empty">${esc(tt('Aucun modèle à toi pour l’instant : règle un scénario, puis enregistre-le ici pour repartir de lui en un clic.'))}</p>`}
+    <h5 class="tp-h">${esc(tt('Modèles tout prêts'))}</h5>`;
 }
 
 function showTab(name) {
@@ -1668,6 +1710,7 @@ function renderRun() {
       ${pace.end ? `<span class="kv">${esc(tt('Fin estimée vers {t}', { t: new Date(pace.end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }))}</span>` : ''}
       ${j.status === 'running' ? `<span class="kv" id="run-wait">${esc(waitSay(j, wait))}</span>` : ''}
       <span class="grow"></span>
+      ${j.flowId && j.flowId !== S.flow?.id && S.flows.some(f => f.id === j.flowId) ? `<button class="btn ghost" data-open-flow="${esc(j.flowId)}" title="${esc(tt('Tu regardes un autre scénario : ouvre celui qui tourne'))}">${ic('eye')}<span>${esc(tt('Voir son scénario'))}</span></button>` : ''}
       ${j.status === 'running' ? `<button class="btn" data-ctl="pause">${ic('pause')}<span>${esc(tt('Pause'))}</span></button>` : ''}
       ${j.status === 'paused' && !asking ? `<button class="btn" data-ctl="resume">${ic('play')}<span>${esc(tt('Reprendre'))}</span></button>` : ''}
       ${j.status === 'running' || j.status === 'paused' ? `<button class="btn danger" data-ctl="stop">${ic('x')}<span>${esc(tt('Arrêter'))}</span></button>`
@@ -1720,6 +1763,8 @@ function renderButtons() {
   $('#start').title = running ? tt(S.elite ? 'Deux envois tournent déjà' : 'Un envoi tourne déjà (deux en parallèle avec RoNote Elite)') : !S.me ? tt('Pas connecté à Roblox') : locked ? tt(ELITE_MSG) : isRunnable(S.flow) ? '' : tt('Règle d’abord ce qui est signalé');
   $('#dev').title = locked ? tt(ELITE_MSG) : tt('Mode développeur : un vrai envoi, mais chaque trade attend ton accord avant de partir');
   $('#preview').title = locked ? tt(ELITE_MSG) : '';
+  // Le scénario ouvert tourne-t-il ? Dit à côté de son nom, pour ne plus confondre ce qu'on règle avec ce qui part.
+  const live = $('#flow-live'); if (live) live.innerHTML = liveTag(jobOf(S.flow?.id));
 }
 
 function renderAll() { renderSide(); renderCanvas(); renderInspector(); renderRun(); renderButtons(); }
@@ -1762,11 +1807,37 @@ async function launch(confirmEach) {
 function bind() {
   bindPicker();
   $('#side-tabs').addEventListener('click', (ev) => { const b = ev.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); });
-  $('#new-flow').addEventListener('click', () => { openFlow(starterFlow(tt('Mon mass send'))); touch(); });
+  $('#new-flow').addEventListener('click', () => { openFlow(starterFlow(uniqName(tt('Mon mass send')))); touch(); });
+  $('#my-tpls').addEventListener('click', async (ev) => {
+    if (ev.target.closest('#save-preset')) {
+      const name = prompt(tt('Nom du modèle'), S.flow.name)?.trim();
+      if (!name) return;
+      const flow = structuredClone(S.flow); delete flow.id;
+      S.presets = [{ id: freshId(), name: name.slice(0, 60), flow, at: Date.now() }, ...(S.presets || []).filter(p => p.name !== name)].slice(0, PRESET_MAX);
+      await storePresets(); toast(tt('Modèle enregistré')); return;
+    }
+    const del = ev.target.closest('[data-pdel]');
+    if (del) {
+      ev.stopPropagation();
+      if (!confirm(tt('Supprimer ce modèle ?'))) return;
+      S.presets = S.presets.filter(p => p.id !== del.dataset.pdel); await storePresets(); return;
+    }
+    const p = ev.target.closest('[data-preset]');
+    const pre = p && S.presets.find(x => x.id === p.dataset.preset);
+    if (pre) { openFlow({ ...structuredClone(pre.flow), id: freshId(), name: uniqName(pre.name) }); touch(); showTab('flows'); }
+  });
   $('#flows').addEventListener('click', async (ev) => {
+    const dup = ev.target.closest('[data-dup]');
+    if (dup) {
+      ev.stopPropagation();
+      const src = dup.dataset.dup === S.flow?.id ? S.flow : S.flows.find(f => f.id === dup.dataset.dup);
+      if (src) { openFlow({ ...structuredClone(src), id: freshId(), name: uniqName(src.name) }); touch(); }
+      return;
+    }
     const del = ev.target.closest('[data-del]');
     if (del) {
       ev.stopPropagation();
+      if (jobOf(del.dataset.del)) { alert(tt('Ce scénario tourne : arrête l’envoi avant de le supprimer.')); return; }
       if (!confirm(tt('Supprimer ce scénario ?'))) return;
       const r = await send('delete', { id: del.dataset.del });
       S.flows = r?.flows || S.flows.filter(f => f.id !== del.dataset.del);
@@ -1780,8 +1851,8 @@ function bind() {
     const b = ev.target.closest('[data-tpl]');
     if (!b) return;
     const f = fromTemplate(b.dataset.tpl);
-    f.name = tt(f.name);
-    openFlow(f); touch();
+    f.name = uniqName(tt(f.name));
+    openFlow(f); touch(); showTab('flows');
   });
   $('#flow-name').addEventListener('input', (ev) => { S.flow.name = ev.target.value.trim() || tt('Mon mass send'); touch({ canvas: false, merge: true }); });
   $('#preview').addEventListener('click', preview);
@@ -1807,6 +1878,8 @@ function bind() {
   $('#run').addEventListener('click', async (ev) => {
     const tab = ev.target.closest('[data-slot]');
     if (tab) { S.view = Number(tab.dataset.slot); renderRun(); return; }
+    const go = ev.target.closest('[data-open-flow]');
+    if (go) { const f = S.flows.find(x => x.id === go.dataset.openFlow); if (f) openFlow(f); return; }
     const b = ev.target.closest('[data-ctl]');
     if (!b) return;
     if (b.dataset.ctl === 'stop' && !confirm(tt('Arrêter l’envoi ?'))) return;
@@ -2150,15 +2223,19 @@ async function boot() {
   S.elite = !!r?.elite;
   const want = new URLSearchParams(location.search).get('tpl');
   mountFlow();
-  openFlow(want && TEMPLATES[want] ? Object.assign(fromTemplate(want), { name: tt(TEMPLATES[want].name) })
-    : S.flows[0] || starterFlow(tt('Mon mass send')));
+  // Un envoi tourne : la page s'ouvre sur SON scénario, et sur la liste des scénarios.
+  const running = S.jobs.find(isLive), runFlow = running && S.flows.find(f => f.id === running.flowId);
+  openFlow(want && TEMPLATES[want] ? Object.assign(fromTemplate(want), { name: uniqName(tt(TEMPLATES[want].name)) })
+    : runFlow || S.flows[0] || starterFlow(tt('Mon mass send')));
+  if (runFlow && !want) showTab('flows');
+  loadPresets();
   bind();
   onStoredChange(['massJob', 'massJob2'], 250, (v) => {
     // Le journal est redessiné à chaque écriture : il garde sa position de lecture.
     const top = $('#run .log')?.scrollTop || 0;
     if ('massJob' in v) S.jobs[0] = v.massJob ?? null;
     if ('massJob2' in v) S.jobs[1] = v.massJob2 ?? null;
-    renderRun(); renderButtons(); renderStats();
+    renderRun(); renderButtons(); renderStats(); renderSide();
     const log = $('#run .log'); if (log) log.scrollTop = top;
   });
   refreshAuth();
