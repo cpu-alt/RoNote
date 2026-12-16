@@ -3055,6 +3055,7 @@ const EN = {
   "Win claire pour lui": "Clear win for them",
   "Toujours une win en value pour toi (jamais sous l’égalité). Plus le curseur va à droite, plus RoNote préfère les offres où il voit un gros gain au RAP, quitte à te laisser un peu moins de value.": "Always a value win for you (never below even). The further right, the more RoNote prefers offers where they see a big RAP gain, even if it leaves you a bit less value.",
   "RoNote prend le plus de value pour toi, tant que le joueur gagne au moins 5 % au RAP.": "RoNote takes the most value for you, as long as the player gains at least 5% on RAP.",
+  "{n} item(s) de son annonce ajouté(s)": "{n} item(s) from their ad added",
   "Roblox demande une vérification en deux étapes : ajoute le bloc Authentificateur (ou envoie un trade à la main sur roblox.com), puis reprends.": "Roblox is asking for 2-step verification: add the Authenticator block (or send a trade by hand on roblox.com), then resume.",
   "Fais l'activation ici pendant que la page Sécurité de Roblox est ouverte à côté : active l'application d'authentification chez Roblox, colle la clé, puis tape le code que RoNote te donne.": "Set it up here while Roblox's Security page is open next to it: turn on the authenticator app on Roblox, paste the key, then type the code RoNote gives you.",
   "Retour à RoNote": "Back to RoNote",

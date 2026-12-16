@@ -3,6 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.29 : ce que son annonce demande
+
+- **Mass send, source Trade ads, projecteds en Smart : les items que son annonce demande et que tu as entrent dans l'offre**, le moins cher d'abord, tant qu'elle reste dans toutes tes règles (ta win en value, son gain au RAP, 4 items par côté, tes exclusions). Le journal le marque « 1 item(s) de son annonce ajouté(s) ».
+
 ## v2.19.28 : une win au RAP pour lui, en value pour toi
 
 - **Mass send, projecteds en Smart : « Smart : partage du gain ».** Un curseur de « Tout pour toi » à « Win claire pour lui » : toujours une win en value pour toi (jamais sous l'égalité), et plus il va à droite, plus RoNote préfère les offres où le joueur voit un gros gain au RAP.

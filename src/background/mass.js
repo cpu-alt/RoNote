@@ -152,11 +152,11 @@ export async function nextTarget(job, deps, now = Date.now()) {
       const waits = job.src.filter(x => !x.done && x.waitUntil > now).map(x => x.waitUntil);
       return waits.length ? { wait: Math.min(...waits) } : null;
     }
-    const add = (u, wanted, from) => {
+    const add = (u, wanted, from, asks) => {
       const id = Number(u?.id);
       if (!id || job.seen[id]) return;
       job.seen[id] = 1;
-      job.queue.push({ id, name: String(u.name || ''), wanted, from });
+      job.queue.push({ id, name: String(u.name || ''), wanted, from, ...(asks?.length ? { asks } : {}) });
     };
     if (s.source === 'owners') {
       const item = s.items[s.at];
@@ -180,7 +180,7 @@ export async function nextTarget(job, deps, now = Date.now()) {
       if (s.watch) s.waitUntil = job.queue.length > before ? 0 : now + WATCH_POLL;
     } else if (s.source === 'deals') {
       s.done = true;
-      for (const u of pickDeals(await deps.deals(s.since), s)) add(u, u.wanted.length ? u.wanted : null, 'Trade ads');
+      for (const u of pickDeals(await deps.deals(s.since), s)) add(u, u.wanted.length ? u.wanted : null, 'Trade ads', u.asks);
     } else if (s.source === 'list') {
       for (const u of s.users) add(u, null, 'liste');
       s.done = true;
@@ -229,7 +229,7 @@ async function processTarget(job, tgt, ctx) {
   // ne reviendrait jamais à l'identique au tour suivant.
   const rand = () => (job.confirm ? seeded(`${job.id}:${tgt.id}`)() : Math.random);
   // Les items déjà envoyés pendant cet envoi : un projected à son prix tourne avec les autres (common/mass.js planPriced).
-  const cfg = job.used ? { ...job.cfg, used: job.used } : job.cfg;
+  const cfg = { ...job.cfg, ...(job.used ? { used: job.used } : {}), ...(tgt.asks?.length ? { asks: tgt.asks } : {}) };
   // 16 déc. : son inventaire vu par Rolimon's (aucune requête Roblox). Aucune offre n'y tombe : écarté tout de suite,
   // sans « peut-on échanger » ni inventaire Roblox. Une offre possible : il passe aux contrôles Roblox habituels.
   if (deps.prescreen) {
@@ -374,7 +374,7 @@ function entryOf(tgt, r) {
     Object.assign(base, {
       give: names(r.plan.give), get: names(r.plan.get), giveValue: r.plan.giveValue, getValue: r.plan.getValue,
       margin: r.plan.margin, theirRap: r.plan.theirRap, giveRap: r.plan.giveRap, getRap: r.plan.getRap,
-      ...(r.plan.relaxed ? { relaxed: r.plan.relaxed } : {}), ...(r.plan.altKind ? { alt: r.plan.altKind } : {})
+      ...(r.plan.relaxed ? { relaxed: r.plan.relaxed } : {}), ...(r.plan.altKind ? { alt: r.plan.altKind } : {}), ...(r.plan.asked ? { asked: r.plan.asked } : {})
     });
   }
   // Un trade simulé : chaque item avec sa value et son RAP, pour le juger dans la page.

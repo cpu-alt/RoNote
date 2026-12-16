@@ -824,7 +824,9 @@ export function pickDeals(data, src) {
     .slice(0, src.max)
     .map(o => ({
       id: Number(o.x.user.id), name: String(o.x.user.name || ''),
-      wanted: (o.x.get || []).filter(i => !offers.size || offers.has(num(i.id))).map(i => 'a' + num(i.id)).filter(k => k !== 'a0')
+      wanted: (o.x.get || []).filter(i => !offers.size || offers.has(num(i.id))).map(i => 'a' + num(i.id)).filter(k => k !== 'a0'),
+      // Ce que son annonce demande : en Smart, ceux que j'ai entrent dans l'offre si elle tient (planOffer).
+      asks: (o.x.give || []).map(i => 'a' + num(i.id)).filter(k => k !== 'a0')
     }));
 }
 
@@ -1040,8 +1042,23 @@ export function planOffer(mine, theirs, cfg, wanted = null, rand = Math.random) 
     const why = Object.entries(fails).sort((x, y) => y[1] - x[1])[0]?.[0] || 'range';
     return { skip: 'no-match', why, ...(near ? { near: { m: Math.round(near.m * 10) / 10, min, max, unit: cfg.margin.unit || 'pct' } } : {}) };
   }
-  const { g, r } = best;
+  let { g, r } = best;
+  // Trade ads, en Smart (16 déc., MYd) : les items de son annonce que j'ai, ajoutés de mon côté tant que l'offre tient
+  // toutes ses règles (le moins cher d'abord) ; il reçoit ce qu'il cherche, il accepte plus volontiers.
+  if (cfg.asks?.length && cfg.margin.greedy) {
+    const asks = new Set(cfg.asks), except = new Set([...(cfg.give.except || []), ...(cfg.give.dress?.except || []), ...(cfg.give.fill?.except || [])]);
+    const extra = (mine || []).filter(i => usable(i, cfg.basis, true) && !except.has(String(i.uaid)) && keysOf(i).some(k => asks.has(k))
+      && !g.items.some(x => String(x.uaid) === String(i.uaid)) && !r.items.some(y => itemKey(y) === itemKey(i)))
+      .sort((a, b) => num(a.value) - num(b.value));
+    for (const i of extra) {
+      if (g.items.length >= MAX_SIDE) break;
+      const g2 = pack([...g.items, i]);
+      if (ok(g2, r) != null) g = g2;
+    }
+  }
+  const asked = cfg.asks?.length ? g.items.filter(i => keysOf(i).some(k => cfg.asks.includes(k))).length : 0;
   return {
+    ...(asked ? { asked } : {}),
     give: g.items, get: r.items,
     giveValue: g.value, getValue: r.value, giveRap: g.rap, getRap: r.rap,
     margin: Math.round(pct(g[primary], r[primary]) * 10) / 10,

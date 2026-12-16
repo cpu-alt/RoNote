@@ -1541,7 +1541,8 @@ function logRow(e) {
   const why = e.kind === 'skip' ? tt(SKIP_LABEL[e.reason] || e.reason || '') + missSay(e) + (e.pre ? ` · ${tt('vu chez Rolimon’s')}` : '') : e.msg ? tt(e.msg)
     : e.tradeId ? `#${Number(e.tradeId)}${e.retried ? ' · ' + tt('offre remontée après un refus') : ''}` : '';
   const why2 = why + (e.relaxed ? ` · ${tt('Smart : gain en value seulement, rien sur les deux à la fois')}` : '')
-    + (FALLBACKS[e.alt] ? ` · ${tt('repli : {s}', { s: tt(FALLBACKS[e.alt][0]) })}` : '');
+    + (FALLBACKS[e.alt] ? ` · ${tt('repli : {s}', { s: tt(FALLBACKS[e.alt][0]) })}` : '')
+    + (e.asked ? ` · ${tt('{n} item(s) de son annonce ajouté(s)', { n: e.asked })}` : '');
   return `<tr><td class="num">${when}</td><td>${who}</td><td>${what}</td><td>${m}</td><td class="k-${esc(e.kind)}">${esc(kind)} <span class="muted">${esc(why2)}</span></td></tr>`;
 }
 

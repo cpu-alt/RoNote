@@ -832,6 +832,18 @@ console.log('\nReplis : flip de projected, puis Free upgrade, puis Downgrade RAP
   check('la stratégie principale passe d’abord quand elle trouve', !M.planOffer(mine, [item('v', 103, 11500, { rap: 12000 })], flow(['freeup'])).alt);
 }
 
+console.log('\nTrade ads en Smart : ce qu’il demande, ajouté si ça tient');
+{
+  const c = M.compileFlow(build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'],
+    ['give', { mode: 'proj', items: [{ uaid: 'p1', aim: 'smart' }] }], ['strategy', { kind: 'flip' }], ['request', { max: 1 }], ['pace']]));
+  const mine = [item('p1', 1, 10000, { rap: 15000, projected: true }), item('w', 50, 1000), item('w2', 51, 9000)];
+  const theirs = [item('t', 100, 13000, { rap: 13500 })];
+  const p = M.planOffer(mine, theirs, { ...c, asks: ['a50', 'a51'] });
+  check('l’item demandé qui tient : ajouté ; celui qui ferait perdre : laissé', !p.skip && p.asked === 1 && p.give.some(i => i.uaid === 'w') && !p.give.some(i => i.uaid === 'w2') && p.margin >= -3);
+  check('sans annonce : rien d’ajouté', !M.planOffer(mine, theirs, c).asked && M.planOffer(mine, theirs, c).give.length === 1);
+  check('la source Trade ads garde ce que l’annonce demande', M.pickDeals({ deals: [{ user: { id: 5, name: 'x' }, get: [{ id: 100 }], give: [{ id: 50 }], get_value: 1, at: 1 }] }, { grades: [], max: 5 })[0].asks[0] === 'a50');
+}
+
 console.log('\nBase du gain');
 check('Free upgrade : la base reste la value même si « RAP » était resté coché',
   M.compileFlow(build([['discovery'], ['account'], ['give', { mode: 'all' }], ['strategy', { kind: 'freeup', basis: 'rap' }], ['request'], ['margin'], ['pace']])).basis === 'value');

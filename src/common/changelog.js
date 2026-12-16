@@ -21,6 +21,12 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: '2.19.29',
+    title: item('Ce que son annonce demande', 'What their ad asks for'),
+    items: [item("Mass send : en Smart, depuis Trade ads, les items que l'annonce demande et que tu as sont ajoutés à l'offre si elle tient toujours.",
+      "Mass send: in Smart, from Trade ads, items the ad asks for that you own are added to the offer if it still holds.")]
+  },
+  {
     version: '2.19.28',
     title: item('Une win au RAP pour lui, en value pour toi', 'A RAP win for them, a value win for you'),
     items: [
