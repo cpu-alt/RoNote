@@ -488,7 +488,7 @@ export const TEMPLATES = {
  * 9 déc. : RoNote Elite. Ses modèles (marqués `elite`), et ce qui les fait marcher : un scénario qui donne ses
  * projecteds à leur prix (Items donnés, mode proj) ou fait un Free upgrade ne part qu'avec Elite.
  */
-export const eliteUses = (flow) => activeBlocks(flow).some(b => (b.type === 'give' && b.mode === 'proj') || (b.type === 'strategy' && b.kind === 'freeup'));
+export const eliteUses = (flow) => activeBlocks(flow).some(b => (b.type === 'give' && b.mode === 'proj') || (b.type === 'strategy' && (b.kind === 'freeup' || (b.then || []).includes('freeup'))));
 
 export function fromTemplate(key) {
   const tpl = TEMPLATES[key];
@@ -633,7 +633,30 @@ export function compileSource(b) {
 }
 
 /** Les réglages d'un scénario valide : ce que le moteur et l'envoi lisent (les seuls blocs reliés). */
+/**
+ * Les replis d'un envoi (16 déc., MYd : « flip de projected, et s'il ne trouve pas de compo, Free upgrade avec mes
+ * petits items RAP, ou downgrade de mes gros items RAP »). Pour un joueur où la stratégie principale ne trouve rien,
+ * chaque repli est essayé dans l'ordre, sur tout mon inventaire RAP (sans value), mes exclusions gardées.
+ */
+export const FALLBACKS = {
+  freeup:    ['Free upgrade', 'Plusieurs de tes petits items RAP contre un item à value.'],
+  downgrade: ['Downgrade RAP', 'Un de tes gros items RAP contre plusieurs items à value.']
+};
+function fallbackCfg(cfg, kind, give) {
+  const except = [...new Set([...(give.except || []).map(i => String(i.uaid)), ...(give.items || []).map(i => String(i.uaid))])].filter(Boolean);
+  return { ...cfg, then: null, strategy: kind, basis: 'value', minGive: kind === 'freeup' ? 2 : 1,
+    give: { mode: 'random', items: [], group: 'rap', except, max: kind === 'freeup' ? 4 : 1 },
+    request: kind === 'downgrade' ? { ...cfg.request, max: Math.max(2, cfg.request.max) } : { ...cfg.request, max: 1 } };
+}
+
 export function compileFlow(flow) {
+  const cfg = compileOnce(flow);
+  const st = activeBlocks(flow).find(b => b.type === 'strategy');
+  const kinds = (st?.then || []).filter(k => FALLBACKS[k] && k !== cfg.strategy);
+  if (kinds.length) cfg.then = kinds.map(k => fallbackCfg(cfg, k, activeBlocks(flow).find(b => b.type === 'give') || {}));
+  return cfg;
+}
+function compileOnce(flow) {
   const blocks = activeBlocks(flow);
   const get = (type) => blocks.find(b => b.type === type);
   const give = get('give') || BLOCKS.give.defaults;
@@ -918,6 +941,15 @@ const pack = (items) => ({ items, value: sum(items, i => num(i.value)), rap: sum
  *   no-match      rien ne tombe dans la fourchette de profit
  */
 export function planOffer(mine, theirs, cfg, wanted = null, rand = Math.random) {
+  if (cfg.then?.length) {
+    const main = planOffer(mine, theirs, { ...cfg, then: null }, wanted, rand);
+    if (!main.skip) return main;
+    for (const [k, alt] of cfg.then.entries()) {
+      const p = planOffer(mine, theirs, alt, wanted, rand);
+      if (!p.skip) return { ...p, alt: k + 1, altKind: alt.strategy };
+    }
+    return main;
+  }
   if (cfg.give.prices) return planPriced(mine, theirs, cfg, wanted);
   const gp = givePool(mine, cfg, rand);
   if (!gp.length || (cfg.give.mode === 'fixed' && gp.length < cfg.give.items.length)) return { skip: 'no-give' };
@@ -1019,6 +1051,8 @@ export function pricedCfg(cfg, uaid) {
       greedy: !!p.greedy, spread: !!d && !d.smart } };
 }
 /** La config du trade `give` (une offre faite) : celle de son projected à prix, s'il en a un. */
+/** La config qui a fait une offre : celle d'un repli (plan.alt), sinon la principale. */
+export const cfgOfPlan = (cfg, plan) => (plan?.alt && cfg.then?.[plan.alt - 1]) || cfg;
 export const pricedOf = (cfg, give) => pricedCfg(cfg, (give || []).map(i => String(i.uaid)).find(id => cfg.give.prices?.[id]));
 
 const SKIP_RANK = { 'no-give': 0, 'no-candidates': 1, 'no-match': 2 };
@@ -1082,7 +1116,7 @@ export const valueFloor = (cfg) => (cfg.basis === 'rap' ? Math.min(cfg.margin.mi
  * est encore là, hors hold, coté, et le trade ne perd pas de value. null : rien à redire.
  */
 export function guardPlan(plan, mine, theirs, cfg) {
-  cfg = pricedOf(cfg, plan?.give);
+  cfg = pricedOf(cfgOfPlan(cfg, plan), plan?.give);
   // Offre Smart relâchée (planPriced) : contrôlée sur le palier qui l'a trouvée, pas sur la fourchette d'origine.
   if (plan?.relaxed && SMART_STEPS[plan.relaxed - 1]) { const m = SMART_STEPS[plan.relaxed - 1](cfg.margin); cfg = { ...cfg, basis: m.basis, margin: m }; }
   if (!plan?.give?.length || !plan?.get?.length || plan.give.length > MAX_SIDE || plan.get.length > MAX_SIDE) return 'bad-size';

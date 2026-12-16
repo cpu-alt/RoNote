@@ -21,6 +21,12 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: '2.19.26',
+    title: item('Les replis', 'Fallbacks'),
+    items: [item("Mass send : si la stratégie ne trouve rien pour un joueur, RoNote peut essayer un Free upgrade puis un Downgrade avec tes items RAP.",
+      "Mass send: if the strategy finds nothing for a player, RoNote can try a Free upgrade then a Downgrade with your RAP items.")]
+  },
+  {
     version: '2.19.25',
     title: item('Smart trouve un envoi', 'Smart finds a send'),
     items: [item("Mass send : un projected en Smart se replie sur un gain en value quand rien ne passe sur les deux, au lieu de sauter le joueur.",

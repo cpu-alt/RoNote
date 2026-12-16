@@ -812,6 +812,25 @@ console.log('\nProjected flip : Smart, et le mode test');
     && !((await chrome.storage.local.get('massOpen')).massOpen || []).length);
 }
 
+console.log('\nReplis : flip de projected, puis Free upgrade, puis Downgrade RAP');
+{
+  const flow = (then) => M.compileFlow(build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'],
+    ['give', { mode: 'proj', items: [{ uaid: 'p1', aim: 'smart' }] }], ['strategy', { kind: 'flip', then }], ['request', { max: 2 }], ['margin', { min: 5, max: 30 }], ['pace']]));
+  // Le projected (value 10 000) ne trouve rien chez lui (un seul item à 2 000) ; mes petits items RAP, si.
+  const mine = [item('p1', 1, 10000, { rap: 15000, projected: true }), item('r1', 2, 600, { noValue: true }), item('r2', 3, 700, { noValue: true }),
+    item('r3', 4, 500, { noValue: true }), item('big', 5, 5000, { noValue: true })];
+  const theirs = [item('t1', 100, 2000, { rap: 1500 })];
+  check('sans repli : rien', M.planOffer(mine, theirs, flow([])).skip);
+  const f = M.planOffer(mine, theirs, flow(['freeup']), null, () => 0.5);
+  check('repli Free upgrade : plusieurs petits items RAP contre son item à value', !f.skip && f.altKind === 'freeup' && f.give.length >= 2
+    && f.give.every(i => i.noValue && i.uaid !== 'p1') && f.get[0].uaid === 't1');
+  check('… contrôlé sur la config du repli', M.guardPlan(f, mine, theirs, flow(['freeup'])) === null);
+  const theirs2 = [item('u1', 101, 2800), item('u2', 102, 2900)];
+  const d = M.planOffer(mine, theirs2, flow(['downgrade']), null, () => 0.5);
+  check('repli Downgrade RAP : un gros item RAP contre plusieurs items à value', !d.skip && d.altKind === 'downgrade' && d.give.length === 1 && d.give[0].uaid === 'big' && d.get.length === 2);
+  check('la stratégie principale passe d’abord quand elle trouve', !M.planOffer(mine, [item('v', 103, 11500, { rap: 12000 })], flow(['freeup'])).alt);
+}
+
 console.log('\nBase du gain');
 check('Free upgrade : la base reste la value même si « RAP » était resté coché',
   M.compileFlow(build([['discovery'], ['account'], ['give', { mode: 'all' }], ['strategy', { kind: 'freeup', basis: 'rap' }], ['request'], ['margin'], ['pace']])).basis === 'value');

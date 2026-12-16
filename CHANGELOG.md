@@ -3,6 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.26 : les replis
+
+- **Mass send, bloc Stratégie : « Si rien ne passe, essayer ensuite ».** Coche Free upgrade et/ou Downgrade RAP : pour un joueur où la stratégie principale (un flip de projected, par exemple) ne trouve aucune offre, RoNote essaie dans l'ordre plusieurs de tes petits items RAP contre un de ses items à value (Free upgrade), puis un de tes gros items RAP contre plusieurs de ses items (Downgrade RAP). Seulement tes items RAP (sans value), hors exclusions et hors items choisis ; ta fourchette de profit s'applique. Le journal marque « repli : Free upgrade ».
+
 ## v2.19.25 : Smart trouve un envoi
 
 - **Mass send, projecteds en Smart : quand rien ne tombe dans la fourchette, RoNote se replie au lieu de sauter le joueur.** D'abord un gain en value seulement (le joueur gagnant au RAP), puis le joueur au moins à égalité au RAP. Jamais sous l'égalité en value pour toi (−3 % au pire), jamais une offre où le joueur perd au RAP. « Value et RAP » demandait un item aussi surcoté que le projected : presque rien ne passait. Le journal marque ces envois « Smart : gain en value seulement ».

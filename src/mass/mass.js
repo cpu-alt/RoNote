@@ -25,7 +25,7 @@ import { $, ask, applyLang, onStoredChange } from '../common/ui.js';
 import { fmtNum, fmtFull, fmtSigned, escapeHtml as esc } from '../common/utils.js';
 import { mountCanvas } from './flow/canvas.js';
 import {
-  BLOCKS, STAGES, STRATEGIES, BASES, BASE_HINTS, BASE_LOCKED, DEMANDS, GIVE_MODES, TEMPLATES, TIERS, DISCOVERY_KINDS, MIN_VALUES, DEAL_GRADES, DEAL_SINCE,
+  BLOCKS, STAGES, STRATEGIES, BASES, BASE_HINTS, BASE_LOCKED, FALLBACKS, DEMANDS, GIVE_MODES, TEMPLATES, TIERS, DISCOVERY_KINDS, MIN_VALUES, DEAL_GRADES, DEAL_SINCE,
   MAX_SIDE, MIN_DELAY, MAX_TRADES, SOURCE_CAP, SKIP_LABEL, NODE_W, PORT_Y, ITEM_GROUPS, POOL_CAP, inGroup,
   PARTNER_KINDS, PARTNER_SORTS, PRICE_AIMS, SMART_RAP, SMART_MAX, SMART_BOTH, EQUAL_PCT, DRESS_MAX, priceRange, pickPartners, compileSource,
   newBlock, starterFlow, fromTemplate, parseUserList, formatUserList, validateFlow, isRunnable, ensureGraph, tidy, eliteUses,
@@ -232,6 +232,7 @@ function paramsOf(b) {
     case 'strategy':
       set('kind', v => tt(STRATEGIES[v]?.[0] || v));
       if (!BASE_LOCKED.has(b.kind)) set('basis', gainSay);
+      if ((b.then || []).length) out.push({ g: 'then', label: tt('puis {s}', { s: b.then.map(k => tt(FALLBACKS[k]?.[0] || k)).join(', ') }), rm: () => { b.then = []; } });
       break;
     case 'request':
       set('mode', () => tt("L'item qu'il possède"));
@@ -1136,6 +1137,10 @@ function renderInspector() {
         `<button class="opt${b.kind === k ? ' on' : ''}" data-seg="kind" data-v="${k}"><span><b>${esc(tt(n))}${k === 'freeup' ? ` ${eliteTag()}` : ''}</b><small>${esc(tt(h))}</small></span></button>`).join('')}</div>`, 'sparkle')
         + (b.kind === 'freeup' ? card(tt('Free upgrade'), numField('minGive', tt('Items RAP donnés par trade, au moins'), b.minGive ?? 2, { min: 1, max: MAX_SIDE })
           + note(tt('RoNote tire au hasard parmi tes items RAP (sans value), un lot différent à chaque joueur, et demande un item à value dont le RAP est plus bas que ta mise : il voit un overpay au RAP, tu gagnes en value (bloc Profit). Le plafond se règle dans Items donnés.')), 'layers') : '')
+        // Les replis : essayés dans l'ordre pour un joueur où la stratégie ne trouve rien (common/mass.js FALLBACKS).
+        + card(tt('Si rien ne passe, essayer ensuite'), `<div class="opts">${Object.entries(FALLBACKS).filter(([k]) => k !== b.kind).map(([k, [n, h]]) =>
+          `<button class="opt chk${(b.then || []).includes(k) ? ' on' : ''}" data-then="${k}" aria-pressed="${(b.then || []).includes(k)}"><span><b>${esc(tt(n))}${k === 'freeup' ? ` ${eliteTag()}` : ''}</b><small>${esc(tt(h))}</small></span></button>`).join('')}</div>
+          <small class="card-s">${esc(tt('Sur tes items RAP (sans value), hors exclusions et hors items choisis dans Items donnés. Ta fourchette de profit vaut aussi pour les replis.'))}</small>`, 'refresh')
         // Visible (plus dans les réglages avancés) : c'est ce qui décide si un trade est gagnant. Imposée par la stratégie : une ligne, pas de choix.
         + card(tt('Ton gain se mesure en'), BASE_LOCKED.has(b.kind)
           ? `<p class="card-s">${ic('lock')} ${esc(tt('Value pour toi, RAP pour lui : c’est le principe de cette stratégie.'))}</p>`
@@ -1530,7 +1535,8 @@ function logRow(e) {
   const kind = { sim: tt('simulé'), sent: tt('envoyé'), skip: tt('sauté'), error: tt('erreur'), challenge: tt('2 étapes'), limited: tt('freiné'), offer: tt('offre'), cancel: tt('annulé (devenu perdant)'), info: tt('à savoir'), 'me-blocked': tt('ton compte bloqué') }[e.kind] || e.kind;
   const why = e.kind === 'skip' ? tt(SKIP_LABEL[e.reason] || e.reason || '') + missSay(e) + (e.pre ? ` · ${tt('vu chez Rolimon’s')}` : '') : e.msg ? tt(e.msg)
     : e.tradeId ? `#${Number(e.tradeId)}${e.retried ? ' · ' + tt('offre remontée après un refus') : ''}` : '';
-  const why2 = why + (e.relaxed ? ` · ${tt('Smart : gain en value seulement, rien sur les deux à la fois')}` : '');
+  const why2 = why + (e.relaxed ? ` · ${tt('Smart : gain en value seulement, rien sur les deux à la fois')}` : '')
+    + (FALLBACKS[e.alt] ? ` · ${tt('repli : {s}', { s: tt(FALLBACKS[e.alt][0]) })}` : '');
   return `<tr><td class="num">${when}</td><td>${who}</td><td>${what}</td><td>${m}</td><td class="k-${esc(e.kind)}">${esc(kind)} <span class="muted">${esc(why2)}</span></td></tr>`;
 }
 
@@ -1978,6 +1984,12 @@ function bind() {
       }
       b[s.dataset.seg] = s.dataset.v;
       if (b.type === 'discovery' && b.kind === 'classic') b.tiers = (b.tiers || []).filter(x => x !== 'ghost');
+      touch(); renderInspector(); return;
+    }
+    const th = ev.target.closest('[data-then]');
+    if (th) {
+      const k = th.dataset.then, cur = b.then || [];
+      b.then = cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k];
       touch(); renderInspector(); return;
     }
     const tier = ev.target.closest('[data-tier]');

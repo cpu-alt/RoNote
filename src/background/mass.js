@@ -30,7 +30,7 @@
  */
 import { B, safe } from '../common/shim.js';
 import { releaseMass } from '../common/totp.js';
-import { compileFlow, dayKey, eliteUses, ensureGraph, gapOf, guardPlan, isRunnable, pct, pickDeals, pickPartners, pickProfiles, pickRecentOwners, planOffer, pricedOf, validateFlow, valueFloor } from '../common/mass.js';
+import { cfgOfPlan, compileFlow, dayKey, eliteUses, ensureGraph, gapOf, guardPlan, isRunnable, pct, pickDeals, pickPartners, pickProfiles, pickRecentOwners, planOffer, pricedOf, validateFlow, valueFloor } from '../common/mass.js';
 
 export const ALARM = 'ronote:mass';
 export const FLOWS = 'massFlows';
@@ -320,7 +320,7 @@ const refOf = (i) => ({ a: Number(i.assetId) || 0, b: Number(i.bundleId) || 0 })
 async function watchTrade(job, plan, tradeId, now) {
   if (!tradeId || !job.cfg.margin?.cancel) return;
   const list = await get(OPEN, []);
-  const cfg = pricedOf(job.cfg, plan.give); // Projected flip : le plancher de ce projected-là
+  const cfg = pricedOf(cfgOfPlan(job.cfg, plan), plan.give); // Projected flip : le plancher de ce projected-là
   list.unshift({ id: String(tradeId), at: now, job: job.id, floor: valueFloor(cfg), unit: cfg.margin.unit || 'pct', margin: plan.margin,
     give: plan.give.map(refOf), get: plan.get.map(refOf) });
   await put(OPEN, list.slice(0, OPEN_MAX));
@@ -374,7 +374,7 @@ function entryOf(tgt, r) {
     Object.assign(base, {
       give: names(r.plan.give), get: names(r.plan.get), giveValue: r.plan.giveValue, getValue: r.plan.getValue,
       margin: r.plan.margin, theirRap: r.plan.theirRap, giveRap: r.plan.giveRap, getRap: r.plan.getRap,
-      ...(r.plan.relaxed ? { relaxed: r.plan.relaxed } : {})
+      ...(r.plan.relaxed ? { relaxed: r.plan.relaxed } : {}), ...(r.plan.altKind ? { alt: r.plan.altKind } : {})
     });
   }
   // Un trade simulé : chaque item avec sa value et son RAP, pour le juger dans la page.
