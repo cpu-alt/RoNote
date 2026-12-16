@@ -3,6 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.20 : raccourcis chiffres sans anneau bleu
+
+- **Popup : changer d'onglet avec les chiffres ne laisse plus d'anneau bleu** sur l'onglet quitté.
+
 ## v2.19.19 : Profile discovery tourne sans fin
 
 - **Mass send : branché à Profile discovery, l'envoi ne s'arrête plus.** « En continu » est coché d'office (scénarios déjà faits compris) : RoNote prend les profils les plus récents, puis attend les nouveaux et leur envoie au fil de l'eau, jusqu'à ce que tu arrêtes l'envoi. Le nombre de trades du bloc Rythme ne s'applique plus dans ce cas (le bloc l'explique) ; décocher « En continu » le remet.

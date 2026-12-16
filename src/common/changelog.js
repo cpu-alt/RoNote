@@ -21,6 +21,12 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: '2.19.20',
+    title: item('Raccourcis chiffres sans anneau bleu', 'Number shortcuts without a blue ring'),
+    items: [item("Popup : changer d'onglet avec les chiffres ne laisse plus d'anneau bleu sur l'onglet quitté.",
+      "Popup: switching tabs with number keys no longer leaves a blue ring on the previous tab.")]
+  },
+  {
     version: '2.19.19',
     title: item('Profile discovery tourne sans fin', 'Profile discovery runs non-stop'),
     items: [

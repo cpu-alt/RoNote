@@ -986,7 +986,8 @@ document.addEventListener('keydown', (e) => {
   if (plain && key === 'h') { e.preventDefault(); toggleAnon(); return; }
   if (plain && !zoom && !side) {
     const to = /^[1-9]$/.test(e.key) && shownTabs()[Number(e.key) - 1];
-    if (to) { e.preventDefault(); to.click(); return; }
+    // L'onglet cliqué avant garde le focus : un chiffre le ferait passer en :focus-visible (anneau bleu sur l'ancien onglet).
+    if (to) { e.preventDefault(); document.activeElement?.blur?.(); to.click(); return; }
     if (key === 'r') { e.preventDefault(); $('#btn-refresh').click(); return; }
     if (key === 't') { e.preventDefault(); $('#btn-trade').click(); return; }
   }
