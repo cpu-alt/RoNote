@@ -28,7 +28,7 @@ import {
   BLOCKS, STAGES, STRATEGIES, BASES, BASE_HINTS, BASE_LOCKED, FALLBACKS, DEMANDS, GIVE_MODES, TEMPLATES, TIERS, DISCOVERY_KINDS, MIN_VALUES, DEAL_GRADES, DEAL_SINCE,
   MAX_SIDE, MIN_DELAY, MAX_TRADES, SOURCE_CAP, SKIP_LABEL, NODE_W, PORT_Y, ITEM_GROUPS, POOL_CAP, inGroup,
   PARTNER_KINDS, PARTNER_SORTS, PRICE_AIMS, SMART_RAP, SMART_MAX, SMART_BOTH, EQUAL_PCT, DRESS_MAX, priceRange, pickPartners, compileSource,
-  newBlock, starterFlow, fromTemplate, parseUserList, formatUserList, validateFlow, isRunnable, ensureGraph, tidy, eliteUses,
+  newBlock, starterFlow, fromTemplate, compileFlow, parseUserList, formatUserList, validateFlow, isRunnable, ensureGraph, tidy, eliteUses,
   chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock, removeBlocks, copyBlocks, pasteBlocks,
   sendRoom, dayKey
 } from '../common/mass.js';
@@ -81,7 +81,11 @@ function touch({ canvas = true, merge = false, record = true } = {}) {
   }, 600);
   if (canvas) renderCanvas();
   renderSide(); renderButtons();
+  if (jobOf(S.flow?.id)) renderRun();
 }
+
+/** L'envoi en cours de ce scénario tourne encore sur ses réglages d'avant les modifications (déplacer un bloc ne compte pas). */
+const editedJob = () => { const j = jobOf(S.flow?.id); return j && JSON.stringify(compileFlow(S.flow)) !== JSON.stringify(j.cfg) ? j : null; };
 
 /* ----------------------------- annuler / rétablir -----------------------------
    Chaque changement passe par touch() : on y garde l'état d'avant (100 pas, par scénario). Taper dans un
@@ -1738,6 +1742,8 @@ function renderRun() {
       ${j.status === 'running' || j.status === 'paused' ? `<button class="btn danger" data-ctl="stop">${ic('x')}<span>${esc(tt('Arrêter'))}</span></button>`
         : `<button class="btn ghost" data-ctl="clear">${esc(tt('Effacer'))}</button>`}
     </div>
+    ${editedJob() ? `<div class="run-why run-edit">${ic('alert')}<span>${esc(tt('Tu as modifié ce scénario : l’envoi continue avec les anciens réglages tant que tu ne valides pas.'))}</span>
+      <button class="btn primary" data-ctl="update"${isRunnable(S.flow) ? '' : ` disabled title="${esc(tt('Règle d’abord ce qui est signalé'))}"`}>${ic('check')}<span>${esc(tt('Continuer avec les nouveaux réglages'))}</span></button></div>` : ''}
     ${j.status === 'paused' && j.reason === '2sv' && j.cfg?.auth ? `<div class="run-why run-auth">${esc(tt(S.auth.held
       ? 'Roblox a refusé le code automatique, ou demande un code par e-mail ou SMS : vérifie que l’heure de ton PC est réglée sur automatique et que ta 2FA Roblox passe par l’application d’authentification, puis reprends.'
       : 'Roblox demande le code 2FA, et la clé n’est plus liée (navigateur relancé, ou verrouillée) : lie-la pour reprendre.'))}
@@ -1913,6 +1919,12 @@ function bind() {
     const slot = S.job?.slot || 0;
     // La fenêtre du code 2FA, fermée trop tôt : rouverte (le défi attend encore, 5 min).
     if (b.dataset.ctl === 'code') { await send('code', { slot }); return; }
+    if (b.dataset.ctl === 'update') {
+      const ej = editedJob(), r = ej && await send('update', { flow: S.flow, slot: ej.slot || 0 });
+      if (r?.job) { S.jobs[ej.slot || 0] = r.job; toast(tt('L’envoi continue avec les nouveaux réglages')); }
+      else if (r) toast(tt(r.error === 'elite' ? ELITE_MSG : 'Pas appliqué : l’envoi est fini ou le scénario n’est pas prêt'));
+      renderRun(); renderButtons(); return;
+    }
     const r = await send('control', { action: b.dataset.ctl, slot });
     S.jobs[slot] = r?.job ?? null; renderRun(); renderButtons();
   });

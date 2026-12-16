@@ -352,6 +352,7 @@ select.inp { height: 36px; cursor: pointer; }
 .bar-p i { display: block; height: 100%; background: var(--accent); }
 .run-why { color: var(--warn); font-size: 13px; margin-top: 6px; }
 .run-why:has(.btn) { display: flex; align-items: center; gap: 12px; }
+.run-edit .btn { margin-left: auto; flex: none; }
 .log { margin-top: 10px; max-height: 210px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
 .log table, .pv table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .log td, .log th, .pv td, .pv th { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }

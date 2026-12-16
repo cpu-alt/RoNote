@@ -47,7 +47,7 @@ import {
 } from './cards.js';
 import { alarmSlot as massAlarmSlot, massTick, startJob as massStart, controlJob as massControl, previewFlow as massPreview,
   getJobs as massJobs, listFlows as massFlows, saveFlow as massSaveFlow, deleteFlow as massDeleteFlow, massWatch, needsElite as massNeedsElite,
-  twoStepWaiting as massTwoStepWaiting, twoStepDone as massTwoStepDone } from './mass.js';
+  twoStepWaiting as massTwoStepWaiting, twoStepDone as massTwoStepDone, updateJob as massUpdate } from './mass.js';
 import { updateInfo, checkForUpdate, installNow, onUpdateAvailable } from './update.js';
 
 const ALARM = 'ronote:poll';
@@ -1687,6 +1687,8 @@ async function massMessage(msg) {
       if (job?.tsv && await massTwoStepWaiting(job.tsv.key)) await deps.askCode(job);
       return { ok: true };
     }
+    case 'update': if (massNeedsElite(msg.flow) && !await safe(premiumElite, false)) return { error: 'elite' };
+      return massUpdate(msg.flow, Date.now, Number(msg.slot) === 1 ? 1 : 0);
     case 'control': return { job: await massControl(String(msg.action || ''), deps, Date.now, Number(msg.slot) === 1 ? 1 : 0) };
     case 'preview': if (massNeedsElite(msg.flow) && !await safe(premiumElite, false)) return { error: 'elite' };
       return massPreview(msg.flow, deps, 5);

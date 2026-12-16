@@ -8,6 +8,7 @@ export const massTick = async () => {};
 export const massWatch = async () => {};
 export const startJob = off;
 export const controlJob = async () => null;
+export const updateJob = async () => ({ error: 'gone' });
 export const previewFlow = off;
 export const getJob = async () => null;
 export const listFlows = async () => [];

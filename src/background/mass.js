@@ -435,7 +435,34 @@ async function adopt(job) {
   const cur = await getJob(job.slot);
   if (!cur || cur.id !== job.id) return false;
   if ((cur.ctl || 0) !== (job.ctl || 0)) for (const k of ['status', 'reason', 'endedAt', 'hooked', 'ctl', 'pauseUntil', 'streak', 'ask', 'approved', 'tsv', 'quota']) job[k] = cur[k];
+  if ((cur.cfgAt || 0) !== (job.cfgAt || 0)) { retarget(job, cur.cfg); job.name = cur.name; job.cfgAt = cur.cfgAt; }
   return true;
+}
+
+/** Les réglages d'un envoi remplacés en route : une source restée la même garde où elle en était. */
+function retarget(job, cfg) {
+  const key = (t) => JSON.stringify(t), old = new Map(job.src.map((x, k) => [key(job.cfg.targets[k]), x]));
+  job.src = cfg.targets.map(t => old.get(key(t)) || { ...t, at: 0, cursor: '', done: false });
+  job.cfg = cfg;
+}
+
+/**
+ * Le scénario modifié pendant son envoi, et l'utilisateur valide : l'envoi continue avec les nouveaux réglages.
+ * Ce qui est déjà envoyé, vu, compté ou dans la file reste.
+ */
+export async function updateJob(flow, clock = Date.now, slot = 0) {
+  return locked(async () => {
+    const job = await getJob(slot);
+    if (!isLive(job) || job.flowId !== flow?.id) return { error: 'gone' };
+    if (!isRunnable(flow)) return { error: 'invalid', problems: validateFlow(flow) };
+    retarget(job, compileFlow(flow));
+    job.name = flow.name;
+    job.cfgAt = clock();
+    job.ctl = (job.ctl || 0) + 1;           // un tour en cours s'arrête au joueur suivant et reprend ces réglages (adopt)
+    log(job, { kind: 'info', msg: 'Scénario modifié : l’envoi continue avec les nouveaux réglages' }, job.cfgAt);
+    await saveJob(job);
+    return { ok: true, job };
+  });
 }
 
 async function tickOnce(deps, clock, rnd, slot = 0) {

@@ -182,6 +182,20 @@ const ready = () => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['ac
   check('le journal garde chaque envoi avec sa marge', job.log.filter(e => e.kind === 'sent').every(e => Number.isFinite(e.margin)));
 
   await R.controlJob('clear', d, clock);
+  {
+    // Le scénario modifié en route : l'envoi prend les nouveaux réglages ; compteurs et page de la source inchangée restent.
+    const du = deps(), f = ready();
+    await R.startJob(f, du, clock);
+    await new Promise(res => setTimeout(res, 10));
+    const before = await R.getJob();
+    f.blocks.find(b => b.type === 'pace').maxTrades = 5;
+    const u = await R.updateJob(f, clock);
+    const after = await R.getJob();
+    check('modifié en route : nouveaux réglages, compteurs et page de la source gardés', u.ok && after.cfg.pace.maxTrades === 5
+      && after.stats.examined === before.stats.examined && JSON.stringify(after.src) === JSON.stringify(before.src) && after.status === 'running');
+    check('un autre scénario ne change pas l\'envoi en cours', (await R.updateJob({ ...f, id: 'autre' }, clock)).error === 'gone');
+    await R.controlJob('stop', du, clock); await R.controlJob('clear', du, clock);
+  }
   const d2 = deps();
   await R.startJob(ready(), d2, clock);
   await new Promise(res => setTimeout(res, 10));

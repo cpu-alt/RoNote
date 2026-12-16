@@ -5,6 +5,7 @@ l'utilisateur, pas la liste des commits.
 
 ## En préparation
 
+- **Mass send, modifier pendant l'envoi** : un avertissement dit que l'envoi tourne encore sur les anciens réglages ; « Continuer avec les nouveaux réglages » les applique sans repartir de zéro (trades envoyés, joueurs vus et file gardés).
 - **Mass send, les copies d'un item** : dès 2 copies d'un même item choisies, les autres s'encadrent en bleu et « Toutes les copies » les ajoute d'un clic. Nouveau groupe « En plusieurs exemplaires » dans le sélecteur.
 
 ## v2.20.2 : Smart ne part plus à perte
