@@ -1557,26 +1557,11 @@ async function massItems(uid, mine, fresh = false) {
   const [inv, settings] = await Promise.all([collectiblesOf(uid, fresh, mine), getSettings()]);
   const cat = await getCatalog(settings);
   const items = (inv?.items || []).map(raw => resolveItem(raw, cat));
-  return { private: !!inv?.private, items: mine ? await projWorth(items) : items };
+  // 16 déc. (MYd) : un projected compte à son RAP actuel, pas à l'estimation de Neuronal. Le flip Smart se règle sur
+  // ce que les deux joueurs lisent (le RAP du projected), l'estimation sous-cotait l'offre.
+  return { private: !!inv?.private, items };
 }
 
-/**
- * 16 déc. (MYd : « les values et RAP n'étaient pas les actuelles ») : un projected sans value Rolimon's prenait son RAP
- * pour value. Ce RAP est gonflé : une offre « +8 % en value » n'en gagnait rien, et le joueur y perdait au RAP. Il vaut
- * maintenant son vrai prix (le Fair de Neuronal, sinon le calcul local, projectedEstimates) ; tant qu'il n'est pas connu,
- * sa value est 0 et le mass send ne le donne pas. Son RAP ne change pas : c'est ce que le joueur lit.
- */
-async function projWorth(items) {
-  const ids = [...new Set(items.filter(i => i.projected && i.noValue && i.assetId).map(i => i.assetId))];
-  if (!ids.length) return items;
-  const est = {};
-  for (let k = 0; k < ids.length; k += 12) Object.assign(est, await safe(() => projectedEstimates(ids.slice(k, k + 12)), {}));
-  return items.map(i => {
-    if (!(i.projected && i.noValue)) return i;
-    const fair = Math.round(Number(est[i.assetId]?.fair) || 0);
-    return { ...i, value: fair, realPrice: fair > 0 ? 'estimate' : 'pending' };
-  });
-}
 
 /**
  * Partenaires récents : chaque joueur du journal avec ses trades (date, sens, conclu ou non),
@@ -1609,8 +1594,7 @@ function massDeps() {
       const cat = await getCatalog(await getSettings());
       let total = 0;
       const items = (refs || []).map(r => resolveItem({ assetId: r.a, bundleId: r.b }, cat));
-      // Mon côté : un projected à son vrai prix, comme à l'envoi (projWorth).
-      for (const i of mine ? await projWorth(items) : items) {
+      for (const i of items) {
         if ((i.noValue && !mine) || !(i.value > 0)) return null;
         total += i.value;
       }

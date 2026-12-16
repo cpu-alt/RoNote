@@ -3,6 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.27 : projected au RAP actuel
+
+- **Mass send : un projected sans value compte de nouveau à son RAP actuel**, plus à l'estimation de Neuronal (introduite en 2.19.15). Le flip Smart se règle sur ce que lisent les deux joueurs : ton gain en value se mesure contre le RAP du projected, le joueur voit son gain au RAP.
+
 ## v2.19.26 : les replis
 
 - **Mass send, bloc Stratégie : « Si rien ne passe, essayer ensuite ».** Coche Free upgrade et/ou Downgrade RAP : pour un joueur où la stratégie principale (un flip de projected, par exemple) ne trouve aucune offre, RoNote essaie dans l'ordre plusieurs de tes petits items RAP contre un de ses items à value (Free upgrade), puis un de tes gros items RAP contre plusieurs de ses items (Downgrade RAP). Seulement tes items RAP (sans value), hors exclusions et hors items choisis ; ta fourchette de profit s'applique. Le journal marque « repli : Free upgrade ».

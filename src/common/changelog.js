@@ -21,6 +21,12 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: '2.19.27',
+    title: item('Projected au RAP actuel', 'Projected at current RAP'),
+    items: [item("Mass send : un projected compte à son RAP actuel, plus à une estimation, pour le flip Smart.",
+      "Mass send: a projected counts at its current RAP, not an estimate, for the Smart flip.")]
+  },
+  {
     version: '2.19.26',
     title: item('Les replis', 'Fallbacks'),
     items: [item("Mass send : si la stratégie ne trouve rien pour un joueur, RoNote peut essayer un Free upgrade puis un Downgrade avec tes items RAP.",
