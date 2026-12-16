@@ -992,6 +992,7 @@ document.addEventListener('keydown', (e) => {
   };
   if (plain && key === 'h') { e.preventDefault(); settle(); toggleAnon(); return; }
   if (plain && !zoom && !side) {
+    if (/^[1-9rt]$/.test(key) && $('#me-menu')) closeMeMenu();   // sinon le menu du compte resterait par-dessus le nouvel onglet
     const to = /^[1-9]$/.test(e.key) && shownTabs()[Number(e.key) - 1];
     if (to) { e.preventDefault(); settle(to); to.click(); return; }
     if (key === 'r') { e.preventDefault(); settle(); $('#btn-refresh').click(); return; }
@@ -1010,8 +1011,9 @@ function closeZoom() {
   // Le compte a rebours du « Confirmer ? » tournerait sur un bouton detache,
   // et rearmerait le bouton suivant a sa place.
   clearTimeout(armTimer);
-  document.getElementById('zoom').remove();
-  releaseFocus();
+  const z = document.getElementById('zoom');
+  z.remove();
+  releaseFocus(z);
 }
 
 function openZoom(tradeId) {
@@ -1673,7 +1675,7 @@ function closePlayer() {
   cancelAnimationFrame(playerFrame);
   const side = document.getElementById('side');
   if (!side) return;
-  releaseFocus();
+  releaseFocus(side);
   const done = () => {
     side.remove();
     if (!document.getElementById('side')) document.documentElement.classList.remove('side-open');
@@ -3816,7 +3818,7 @@ $('#btn-trade').addEventListener('click', () => {
       <div class="h-uerr" id="st-err" hidden></div>
     </form></div>`, closeZoom, { focus: false });
   const input = wrap.querySelector('#st-q'), err = wrap.querySelector('#st-err'), go = wrap.querySelector('.st-go');
-  input.focus();
+  captureFocus(wrap, '#st-q');   // Tab reste dans la fenetre, le focus revient au bouton a la fermeture
   wrap.querySelector('#st-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const q = input.value.trim();

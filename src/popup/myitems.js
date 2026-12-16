@@ -163,7 +163,7 @@ function sellDialog(r, edit = false) {
     const baseName = r.bp ? 'Sous le meilleur prix' : r.value ? 'Sous la value' : 'Sous le RAP';
     const set = (n) => { input.value = String(n); picked = n; refresh(); input.focus(); };
     const short = (n) => fmtNum(n);
-    const done = (res) => { wrap.remove(); releaseFocus(); resolve(res); };
+    const done = (res) => { wrap.remove(); releaseFocus(wrap); resolve(res); };
     const exact = (n) => Number(n).toLocaleString('en-US');   // une confirmation d'argent : jamais « 63k »
     const price = () => Number(input.value.replace(/\D/g, '')) || 0;
     const refresh = () => {

@@ -21,6 +21,16 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: '2.19.22',
+    title: item('Le focus du popup tenu au carré', 'Popup focus, tidied up'),
+    items: [
+      item("Popup : Tab ne saute plus d'éléments dans la fiche joueur, et fermer une fenêtre rend le focus au bon bouton.",
+        "Popup: Tab no longer skips items in the player sheet, and closing a window returns focus to the right button."),
+      item("Popup : un raccourci clavier ferme le menu du compte au lieu de le laisser ouvert.",
+        "Popup: a keyboard shortcut closes the account menu instead of leaving it open.")
+    ]
+  },
+  {
     version: '2.19.21',
     title: item('Raccourcis chiffres sans anneau bleu', 'Number shortcuts without a blue ring'),
     items: [item("Popup : les raccourcis clavier (chiffres, R, T, H) ne laissent plus d'anneau bleu sur l'icône cliquée avant.",

@@ -89,7 +89,7 @@ export async function askTwoStepCode({ key, media, userId, autoFailed = false })
     draw();
     if (autoFailed) { auto = false; draw(); err.textContent = t('Le code automatique a été refusé par Roblox : vérifie que l’heure de ton PC est réglée sur automatique. Tape le code à la place.'); }
     let busy = false;
-    const done = (res) => { wrap.remove(); releaseFocus(); resolve(res); };
+    const done = (res) => { wrap.remove(); releaseFocus(wrap); resolve(res); };
     const setBusy = (on) => {
       busy = on;
       input.disabled = on; ok.disabled = on;

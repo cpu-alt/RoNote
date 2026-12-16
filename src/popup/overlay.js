@@ -19,8 +19,12 @@ const focusReturn = [];   // une pile : une fiche peut s'ouvrir par-dessus un zo
  * atteignable qu'en traversant tout le reste.
  */
 export function captureFocus(root, firstSel) {
-  focusReturn.push(document.activeElement);
+  // Une seule entrée et un seul piège par surcouche : la fiche d'un joueur rouverte sur un autre joueur
+  // (même #side) empilait sinon un retour de plus et un écouteur de plus, et Tab sautait N éléments.
+  if (!focusReturn.some(f => f.root === root)) focusReturn.push({ root, back: document.activeElement });
   (root.querySelector(firstSel) || root).focus?.();
+  if (root.dataset.trapped) return;
+  root.dataset.trapped = '1';
   root.addEventListener('keydown', (e) => {
     if (e.key !== 'Tab') return;
     const items = [...root.querySelectorAll(FOCUSABLE)].filter(el => el.offsetParent !== null);
@@ -34,9 +38,14 @@ export function captureFocus(root, firstSel) {
   });
 }
 
-/** Rend le focus a l'element qui avait ouvert la surcouche, s'il est encore la. */
-export function releaseFocus() {
-  const back = focusReturn.pop();
+/**
+ * Rend le focus a l'element qui avait ouvert `root`, s'il est encore la. Une surcouche qui n'a rien
+ * empile ne retire rien : elle ne rend plus le focus de la fiche ouverte dessous. Sans `root` : la derniere.
+ */
+export function releaseFocus(root) {
+  const at = root ? focusReturn.findLastIndex(f => f.root === root) : focusReturn.length - 1;
+  if (at < 0) return;
+  const [{ back }] = focusReturn.splice(at, 1);
   if (back?.isConnected) back.focus?.();
 }
 
@@ -47,7 +56,8 @@ export function releaseFocus() {
  * quand le contenu se monte apres coup.
  */
 export function openOverlay(html, onClose, { focus = true } = {}) {
-  document.getElementById('zoom')?.remove();
+  const old = document.getElementById('zoom');
+  old?.remove();
   const wrap = document.createElement('div');
   wrap.className = 'zoom';
   wrap.id = 'zoom';
@@ -56,6 +66,10 @@ export function openOverlay(html, onClose, { focus = true } = {}) {
   wrap.addEventListener('click', (e) => {
     if (e.target === wrap || e.target.closest('.z-close')) onClose();
   });
+  // Remplacee (le contre-trade ouvert depuis un zoom) : la nouvelle reprend le declencheur de l'ancienne,
+  // au lieu d'empiler un bouton detache et de laisser l'ancien retour en trop sur la pile.
+  const prev = old && focusReturn.find(f => f.root === old);
+  if (prev) prev.root = wrap;
   if (focus) captureFocus(wrap, '.z-close');
   return wrap;
 }

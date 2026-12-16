@@ -3,6 +3,13 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.22 : le focus du popup tenu au carré
+
+- **Fiche joueur ouverte sur un autre joueur : Tab avance d'un élément à la fois**, au lieu d'en sauter un de plus à chaque joueur ouvert, et la fermeture rend le focus à la bonne ligne.
+- **Contre-trade ouvert depuis un zoom :** à la fermeture, le focus revient au déclencheur au lieu de se perdre.
+- **Fenêtre « Envoyer un trade » :** Tab reste dans la fenêtre, et la fermer rend le focus au bouton (sans toucher à la fiche joueur ouverte dessous).
+- **Menu du compte ouvert :** un chiffre, R ou T le ferme au lieu de le laisser flotter par-dessus le nouvel onglet.
+
 ## v2.19.21 : raccourcis clavier sans anneau bleu
 
 - **Popup : les raccourcis clavier ne laissent plus d'anneau bleu** sur l'icône cliquée avant (chiffres, R, T, H). Si tu navigues au clavier (Tab, flèches), le focus suit le nouvel onglet au lieu de se perdre.

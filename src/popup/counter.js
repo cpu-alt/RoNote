@@ -128,9 +128,10 @@ function load(card, fresh = false) {
 
 function close() {
   clearTimeout(armTimer);
-  ed?.wrap?.remove();
+  const wrap = ed?.wrap;
+  wrap?.remove();
   ed = null;
-  releaseFocus();
+  if (wrap) releaseFocus(wrap);
 }
 
 const signature = () => JSON.stringify([

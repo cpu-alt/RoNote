@@ -44,7 +44,7 @@ async function openQuick({ userId, getWindowId, inPanel, done }) {
   wrap.innerHTML = `<div class="tsv tsv-box qc" role="dialog" aria-modal="true" aria-label="${escapeHtml(t('Code 2FA automatique'))}"></div>`;
   document.body.appendChild(wrap);
   const box = wrap.firstElementChild;
-  const close = () => { clearInterval(timer); wrap.remove(); releaseFocus(); done(); };
+  const close = () => { clearInterval(timer); wrap.remove(); releaseFocus(wrap); done(); };
   const head = (txt) => `<div class="tsv-head">${ic('lock')}<div><b>${t('Code 2FA automatique')}</b><span>${txt}</span></div></div>`;
   const foot = (extra = '') => `<div class="tsv-foot"><span class="tsv-err" role="alert"></span>${extra}
     <button class="tsv-link" type="button" data-settings>${t('Réglages')}</button>
