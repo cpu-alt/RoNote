@@ -313,7 +313,7 @@ function renderSide() {
   fl.innerHTML = list.length ? list.map(f => {
     const j = jobOf(f.id), cur = f.id === S.flow?.id ? S.flow : f;
     return `<div class="flow${f.id === S.flow?.id ? ' on' : ''}${j ? ' live' : ''}" data-id="${esc(f.id)}" role="button" tabindex="0">
-      ${ic('send')}<span class="ft"><span class="t">${esc(cur.name)}</span><small>${esc(flowSummary(cur))}</small></span>${liveTag(j)}
+      ${ic('send')}<span class="ft"><span class="t">${esc(cur.name)}</span><small>${liveTag(j)}${esc(flowSummary(cur))}</small></span>
       <span class="fa"><button class="mini" data-dup="${esc(f.id)}" title="${esc(tt('Dupliquer'))}" aria-label="${esc(tt('Dupliquer'))}">${ic('copy')}</button>
       <button class="mini del" data-del="${esc(f.id)}" title="${esc(tt('Supprimer'))}" aria-label="${esc(tt('Supprimer'))}">${ic('x')}</button></span>
     </div>`;

@@ -65,6 +65,7 @@ code, .num { font-variant-numeric: tabular-nums; }
 .flow .ft { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .flow .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .flow .ft small { color: var(--faint); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flow .ft small .st { padding: 0 6px 0 0; background: none; font-size: inherit; margin-right: 2px; }
 .flow .fa { display: flex; gap: 2px; opacity: 0; transition: opacity .12s; }
 .flow:hover .fa, .flow:focus-within .fa { opacity: .8; }
 .flow.live { border-color: color-mix(in srgb, var(--win) 30%, transparent); }
