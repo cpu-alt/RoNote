@@ -125,6 +125,14 @@ export const GIVE_MODES = {
   smart: ['Smart', 'RoNote choisira lui-même quoi donner, joueur par joueur.']
 };
 export const BASES = { value: 'Value', rap: 'RAP', both: 'Value et RAP' };
+/** Ce que veut dire chaque base, en une ligne (bloc Stratégie). */
+export const BASE_HINTS = {
+  value: 'Les cotes Rolimon\u2019s : ce que vaut vraiment l\u2019item. Le choix conseillé.',
+  rap: 'Le prix moyen des dernières ventes. Bouge vite, se manipule.',
+  both: 'Le plus prudent : il faut gagner sur la value et sur le RAP à la fois.'
+};
+/** Stratégies où la base est imposée : toi à la value, lui au RAP. */
+export const BASE_LOCKED = new Set(['projected', 'freeup']);
 /**
  * Projected flip : le prix d'un de mes projecteds (mode « proj » du bloc Items donnés),
  * rangé sur l'item lui-même : `aim` (perte acceptée, égal, overpay), `amt` (R$), `on` (value ou RAP).
@@ -663,7 +671,8 @@ export function compileFlow(flow) {
     strategy: STRATEGIES[strategy?.kind] ? strategy.kind : 'standard',
     // Free upgrade : combien d'items RAP au moins dans chaque offre.
     minGive: strategy?.kind === 'freeup' ? clampInt(strategy.minGive, 1, MAX_SIDE, 2) : 1,
-    basis: BASES[strategy?.basis] ? strategy.basis : 'value',
+    // Projected mass et Free upgrade : toi à la value, lui au RAP, c'est le principe ; un « RAP » resté d'avant n'y vaut pas.
+    basis: BASE_LOCKED.has(strategy?.kind) ? 'value' : BASES[strategy?.basis] ? strategy.basis : 'value',
     request: { mode: request.mode === 'owned' ? 'owned' : 'best', max: clampInt(request.max, 1, MAX_SIDE, 2) },
     margin: {
       unit: margin.unit === 'abs' ? 'abs' : 'pct', min: num(margin.min, 5), max: num(margin.max, 30),

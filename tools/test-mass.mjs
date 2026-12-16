@@ -805,6 +805,11 @@ console.log('\nProjected flip : Smart, et le mode test');
     && !((await chrome.storage.local.get('massOpen')).massOpen || []).length);
 }
 
+console.log('\nBase du gain');
+check('Free upgrade : la base reste la value même si « RAP » était resté coché',
+  M.compileFlow(build([['discovery'], ['account'], ['give', { mode: 'all' }], ['strategy', { kind: 'freeup', basis: 'rap' }], ['request'], ['margin'], ['pace']])).basis === 'value');
+check('Flip : la base choisie compte', M.compileFlow(build([['discovery'], ['account'], ['give', { mode: 'all' }], ['strategy', { kind: 'flip', basis: 'both' }], ['request'], ['margin'], ['pace']])).basis === 'both');
+
 console.log('\nTri par Rolimon’s avant Roblox');
 {
   store.clear();

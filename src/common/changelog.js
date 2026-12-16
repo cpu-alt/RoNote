@@ -21,6 +21,12 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: '2.19.23',
+    title: item('La base du gain, claire', 'Gain basis, made clear'),
+    items: [item("Mass send : « Ton gain se mesure en » remplace « Comparer sur », visible, expliqué, et imposé pour Projected mass et Free upgrade.",
+      "Mass send: “Your gain is measured in” replaces “Compare on”: visible, explained, and fixed for Projected mass and Free upgrade.")]
+  },
+  {
     version: '2.19.22',
     title: item('Le focus du popup tenu au carré', 'Popup focus, tidied up'),
     items: [

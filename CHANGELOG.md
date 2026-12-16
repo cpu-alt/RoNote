@@ -3,6 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.23 : la base du gain, claire
+
+- **Mass send, bloc Stratégie : « Comparer sur » devient « Ton gain se mesure en »**, sorti des réglages avancés. Chaque choix (Value, RAP, Les deux) s'explique en une ligne. Pour Projected mass et Free upgrade, plus de choix : value pour toi, RAP pour lui, c'est le principe (un « RAP » resté d'avant n'y compte plus). Le résumé dit « Flip · gain en value ».
+
 ## v2.19.22 : le focus du popup tenu au carré
 
 - **Fiche joueur ouverte sur un autre joueur : Tab avance d'un élément à la fois**, au lieu d'en sauter un de plus à chaque joueur ouvert, et la fermeture rend le focus à la bonne ligne.

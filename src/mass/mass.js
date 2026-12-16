@@ -25,7 +25,7 @@ import { $, ask, applyLang, onStoredChange } from '../common/ui.js';
 import { fmtNum, fmtFull, fmtSigned, escapeHtml as esc } from '../common/utils.js';
 import { mountCanvas } from './flow/canvas.js';
 import {
-  BLOCKS, STAGES, STRATEGIES, BASES, DEMANDS, GIVE_MODES, TEMPLATES, TIERS, DISCOVERY_KINDS, MIN_VALUES, DEAL_GRADES, DEAL_SINCE,
+  BLOCKS, STAGES, STRATEGIES, BASES, BASE_HINTS, BASE_LOCKED, DEMANDS, GIVE_MODES, TEMPLATES, TIERS, DISCOVERY_KINDS, MIN_VALUES, DEAL_GRADES, DEAL_SINCE,
   MAX_SIDE, MIN_DELAY, MAX_TRADES, SOURCE_CAP, SKIP_LABEL, NODE_W, PORT_Y, ITEM_GROUPS, POOL_CAP, inGroup,
   PARTNER_KINDS, PARTNER_SORTS, PRICE_AIMS, SMART_RAP, SMART_MAX, SMART_BOTH, EQUAL_PCT, DRESS_MAX, priceRange, pickPartners, compileSource,
   newBlock, starterFlow, fromTemplate, parseUserList, formatUserList, validateFlow, isRunnable, ensureGraph, tidy, eliteUses,
@@ -165,7 +165,8 @@ function summary(b) {
       if (Number(b.minTrades) > 1) parts.push(tt('{n} trades et plus', { n: b.minTrades }));
       return parts.join(' · ');
     }
-    case 'strategy': return tt(STRATEGIES[b.kind]?.[0] || 'Standard') + ' · ' + tt(BASES[b.basis] || 'Value');
+    case 'strategy': return tt(STRATEGIES[b.kind]?.[0] || 'Standard') + ' · ' + (BASE_LOCKED.has(b.kind) ? tt('toi à la value, lui au RAP')
+      : gainSay(b.basis));
     case 'request': return b.mode === 'owned' ? tt("L'item qu'il possède") : tt('Le meilleur de son inventaire · jusqu’à {max}', { max: b.max });
     case 'margin': return projMode() ? tt('Prix réglé projected par projected (Items donnés)') : b.unit === 'abs' ? tt('De {min} à {max}', { min: gapTxt(b, b.min), max: gapTxt(b, b.max) }) : tt('Profit de {min} % à {max} %', { min: b.min, max: b.max });
     case 'pace': return endlessFlow() ? tt('Un trade toutes les {d} s · sans fin', { d: b.delay }) : tt('Un trade toutes les {d} s · {m} au plus', { d: b.delay, m: b.maxTrades });
@@ -230,7 +231,7 @@ function paramsOf(b) {
       break;
     case 'strategy':
       set('kind', v => tt(STRATEGIES[v]?.[0] || v));
-      set('basis', v => tt('sur {b}', { b: tt(BASES[v] || v) }));
+      if (!BASE_LOCKED.has(b.kind)) set('basis', gainSay);
       break;
     case 'request':
       set('mode', () => tt("L'item qu'il possède"));
@@ -1135,8 +1136,11 @@ function renderInspector() {
         `<button class="opt${b.kind === k ? ' on' : ''}" data-seg="kind" data-v="${k}"><span><b>${esc(tt(n))}${k === 'freeup' ? ` ${eliteTag()}` : ''}</b><small>${esc(tt(h))}</small></span></button>`).join('')}</div>`, 'sparkle')
         + (b.kind === 'freeup' ? card(tt('Free upgrade'), numField('minGive', tt('Items RAP donnés par trade, au moins'), b.minGive ?? 2, { min: 1, max: MAX_SIDE })
           + note(tt('RoNote tire au hasard parmi tes items RAP (sans value), un lot différent à chaque joueur, et demande un item à value dont le RAP est plus bas que ta mise : il voit un overpay au RAP, tu gagnes en value (bloc Profit). Le plafond se règle dans Items donnés.')), 'layers') : '')
-        + more(b, card(tt('Comparer sur'), `<div class="field">${seg('basis', b.basis || 'value', Object.entries(BASES).map(([k, v]) => [k, tt(v)]))}
-          <small>${esc(tt('« Value et RAP » : la marge doit tenir sur les deux chiffres à la fois.'))}</small></div>`, 'scale'), (b.basis || 'value') !== 'value' ? 1 : 0);
+        // Visible (plus dans les réglages avancés) : c'est ce qui décide si un trade est gagnant. Imposée par la stratégie : une ligne, pas de choix.
+        + card(tt('Ton gain se mesure en'), BASE_LOCKED.has(b.kind)
+          ? `<p class="card-s">${ic('lock')} ${esc(tt('Value pour toi, RAP pour lui : c’est le principe de cette stratégie.'))}</p>`
+          : `<div class="field">${seg('basis', b.basis || 'value', Object.entries(BASES).map(([k, v]) => [k, tt(k === 'both' ? 'Les deux' : v)]))}
+          <small>${esc(tt(BASE_HINTS[b.basis] || BASE_HINTS.value))}</small></div>`, 'scale');
       break;
     case 'request':
       body = card(tt('Quoi demander'), `<div class="opts">
@@ -1600,6 +1604,8 @@ async function loadStats() {
   renderStats();
 }
 
+/** « gain en value », « gain en RAP », « gain sur les deux » : la base du bloc Stratégie, lisible. */
+const gainSay = (v) => tt(v === 'rap' ? 'gain en RAP' : v === 'both' ? 'gain sur value et RAP' : 'gain en value');
 /** Une source Profile discovery en continu dans le scénario : l'envoi n'a pas de nombre de trades. */
 const endlessFlow = () => !!S.flow && activeBlocks(S.flow).some(b => b.type === 'discovery' && b.watch !== false);
 /** Ce qu'attend un envoi en cours : la limite de Roblox, Roblox qui freine, de nouveaux profils (Profile discovery en continu), ou le délai. */
