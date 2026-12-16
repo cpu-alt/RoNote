@@ -3,6 +3,11 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.15 : le vrai prix des projecteds, et l'habillage Smart
+
+- **Mass send : un projected compte à son vrai prix.** Un projected sans value Rolimon's prenait son RAP (gonflé) pour value : une offre affichée « +8 % en value » ne te faisait rien gagner, et le joueur y perdait au RAP. Il vaut maintenant son vrai prix (le Fair de Neuronal, sinon le calcul de RoNote) dans l'offre, au contrôle d'avant envoi et dans la surveillance des trades envoyés. Tant que ce prix n'est pas connu, il n'est pas donné. Le bloc Items donnés affiche « Vrai prix » au lieu de « Value » pour ces projecteds.
+- **Mass send : l'habillage Smart.** Dans « Habiller l'offre », le choix « Smart » laisse RoNote essayer 1 à 3 items à côté du projected et garder le nombre qui fait la meilleure offre. Il mêle des items à value et des items RAP seulement (le joueur lit le RAP), jamais un projected ni un rare, chacun pas plus de la moitié du RAP du projected.
+
 ## v2.19.14 : le code 2FA du mass send dans une fenêtre
 
 - **Mass send : une fenêtre pour taper le code 2FA.** Quand Roblox demande la vérification en deux étapes et que le code automatique n'est pas lié, l'envoi se met en pause et une petite fenêtre RoNote s'ouvre : tu tapes le code de ton application (ou celui reçu par e-mail ou SMS), le trade en attente part, il compte dans l'envoi, et l'envoi reprend tout seul. Fermée trop tôt, elle se rouvre par « Taper le code » dans le panneau de l'envoi (le défi attend 5 min). Un envoi arrêté entre-temps n'envoie plus rien.

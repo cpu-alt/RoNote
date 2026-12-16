@@ -780,6 +780,24 @@ console.log('\nProjected flip habillé');
   check('rien à ajouter : le projected seul, mais son côté garni', !bare.skip && bare.give.length === 1 && bare.get.length >= 2);
   const held = M.planOffer(mine.map(i => i.uaid === 'p1' ? { ...i, onHold: true } : i), theirs, dressed);
   check('projected en hold : pas d’offre avec l’accompagnement seul', held.skip === 'no-give');
+  // Smart (16 déc.) : le nombre choisi par RoNote, des items à value ET des items RAP seulement ; le projected compte à
+  // son vrai prix (8 000), pas à son RAP (14 000).
+  const sm = [item('p1', 1, 8000, { rap: 14000, projected: true }), item('f1', 2, 2000, { rap: 1800 }), item('f2', 3, 1500),
+    item('r1', 4, 3000, { noValue: true, demand: -1, trend: -1 }), item('r2', 5, 2500, { noValue: true, demand: -1, trend: -1 }),
+    item('bigr', 6, 8000, { noValue: true, demand: -1, trend: -1 }), item('low', 8, 1400, { demand: 1 })];
+  const smartFlow = pf({ items: [{ uaid: 'p1', aim: 'smart', on: 'value' }], dress: true, fillMax: 'smart' });
+  const sc = M.pricedCfg(smartFlow, 'p1');
+  check('Smart : items à value et items RAP seulement, jamais plus de la moitié du RAP du projected',
+    M.fillersFor(sm, sc, sm[0]).map(i => i.uaid).sort().join() === 'f1,f2,r1,r2');
+  check('Smart : jusqu’à 3 items ajoutés, sans bonus au nombre', sc.give.max === 4 && sc.margin.spread === false && sc.give.minFill === 1);
+  const st = [item('a', 100, 4000, { rap: 3600 }), item('b', 101, 3500, { rap: 3000 }), item('c', 102, 2600, { rap: 2500 }),
+    item('d', 103, 1900, { rap: 1700 }), item('e', 104, 9000, { rap: 8500 }), item('g', 105, 6000, { rap: 5200 })];
+  const so = M.planOffer(sm, st, smartFlow);
+  const sum = (l, k) => l.reduce((n, i) => n + (i[k] || 0), 0);
+  check('Smart : le projected avec au moins un item à côté', !so.skip && so.give.some(i => i.uaid === 'p1') && so.give.length >= 2 && so.give.length <= 4);
+  check('… le joueur gagne au RAP, moi en value (le projected à son vrai prix)',
+    sum(so.get, 'rap') < sum(so.give, 'rap') && sum(so.get, 'value') >= sum(so.give, 'value') * 0.97 - 1e-9);
+  check('… le prix du projected tient au contrôle d’avant envoi', M.guardPlan(so, sm, st, smartFlow) === null);
   check('l’ancien accompagnement choisi à la main disparaît du scénario', !M.migrateFlow({ blocks: [{ id: 'g', type: 'give', fill: [{ uaid: 'x' }] }] }).blocks[0].fill);
 }
 

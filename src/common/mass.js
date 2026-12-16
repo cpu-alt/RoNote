@@ -149,12 +149,26 @@ export const DRESS_MAX = 3, SPREAD = 0.06;
 /** L'accompagnement, choisi par RoNote : un item qui se revend (demande Bonne ou mieux, pas en baisse), ni projected
  * ni rare, hors exclusions, et pas plus de la moitié du projected : le projected reste la pièce principale. */
 export const FILL_SHARE = 0.5;
+/**
+ * Habillage Smart (16 déc., MYd) : RoNote choisit aussi le nombre d'items ajoutés (1 à DRESS_MAX), celui qui fait la
+ * meilleure offre, et peut mêler des items à value et des items RAP seulement (le joueur lit le RAP). Le plafond suit
+ * le RAP du projected, ce que le joueur voit : le projected reste la pièce principale.
+ */
 export function fillersFor(mine, cfg, proj) {
   if (!proj) return [];
-  const except = new Set(cfg.give.fill?.except || []), cap = worthOf(proj, cfg.basis) * FILL_SHARE;
-  return (mine || []).filter(i => String(i.uaid) !== String(proj.uaid) && usable(i, cfg.basis, true) && !i.projected && !i.rare
-    && !except.has(String(i.uaid)) && num(i.demand, -1) >= 3 && num(i.trend, -1) !== 0 && worthOf(i, cfg.basis) <= cap)
-    .sort((a, b) => worthOf(b, cfg.basis) - worthOf(a, cfg.basis)).slice(0, POOL_CAP - 1);
+  const smart = !!cfg.give.fill?.smart;
+  const except = new Set(cfg.give.fill?.except || []);
+  const cap = (smart ? Math.max(worthOf(proj, cfg.basis), rapOf(proj)) : worthOf(proj, cfg.basis)) * FILL_SHARE;
+  const sells = (i) => num(i.demand, -1) >= 3 && num(i.trend, -1) !== 0;
+  const by = (a, b) => worthOf(b, cfg.basis) - worthOf(a, cfg.basis);
+  const ok = (mine || []).filter(i => String(i.uaid) !== String(proj.uaid) && usable(i, cfg.basis, true) && !i.projected && !i.rare
+    && !except.has(String(i.uaid)) && worthOf(i, cfg.basis) <= cap && (!smart || rapOf(i) <= cap) && (sells(i) || (smart && i.noValue)));
+  if (!smart) return ok.sort(by).slice(0, POOL_CAP - 1);
+  // Les deux genres dans la réserve : sinon les plus gros items à value prenaient toutes les places.
+  const half = Math.ceil((POOL_CAP - 1) / 2);
+  const val = ok.filter(i => !i.noValue).sort(by), rap = ok.filter(i => i.noValue).sort(by);
+  const keep = [...val.slice(0, Math.max(half, POOL_CAP - 1 - rap.length)), ...rap.slice(0, Math.max(POOL_CAP - 1 - half, POOL_CAP - 1 - val.length))];
+  return keep.slice(0, POOL_CAP - 1).sort(by);
 }
 /** La fourchette d'un projected à son prix, comme la donnerait un bloc Profit : base, unité, bornes. */
 export function priceRange(p) {
@@ -626,9 +640,11 @@ export function compileFlow(flow) {
       mode: 'pool', items: (give.items || []).map(i => String(i.uaid)).filter(Boolean), max: 1,
       prices: Object.fromEntries((give.items || []).filter(i => i.uaid).map(i => [String(i.uaid), priceRange(i)])),
       // Habillée : l'accompagnement est choisi par RoNote (fillersFor), hors des exclusions du bloc.
+      // `fillMax: 'smart'` : RoNote choisit le nombre (1 à DRESS_MAX) et mêle items à value et items RAP.
       dress: give.dress ? {
         except: (give.except || []).map(i => String(i.uaid)).filter(Boolean),
-        max: clampInt(give.fillMax, 1, DRESS_MAX, 2)
+        smart: give.fillMax === 'smart',
+        max: give.fillMax === 'smart' ? DRESS_MAX : clampInt(give.fillMax, 1, DRESS_MAX, 2)
       } : null
     } : {
       mode: give.mode === 'fixed' ? 'fixed' : 'pool',
@@ -897,7 +913,10 @@ export function planOffer(mine, theirs, cfg, wanted = null, rand = Math.random) 
   const primary = cfg.basis === 'rap' ? 'rap' : 'value';
   // `must` (offre habillée) : le projected est dans chaque offre, l'accompagnement autour.
   const must = cfg.give.must;
-  const gives = combos(gp, gs).filter(c => !must || c.some(i => String(i.uaid) === must)).map(pack).sort((a, b) => a[primary] - b[primary]);
+  // Habillage Smart : au moins un item à côté du projected dès qu'il y en a un à ajouter ; le nombre, c'est le score qui le choisit.
+  const minSize = cfg.give.minFill && gp.length > 1 ? 1 + cfg.give.minFill : 1;
+  const gives = combos(gp, gs).filter(c => (!must || c.some(i => String(i.uaid) === must)) && c.length >= minSize)
+    .map(pack).sort((a, b) => a[primary] - b[primary]);
   if (!gives.length) return { skip: 'no-give' };
   const gets = combos(tp, ts).map(pack);
   if (!gets.length) return { skip: 'no-candidates' };
@@ -963,9 +982,11 @@ export function pricedCfg(cfg, uaid) {
   if (!p) return cfg;
   const d = cfg.give.dress;
   return { ...cfg, basis: p.basis,
-    give: d ? { mode: 'pool', items: [String(uaid)], max: 1 + d.max, must: String(uaid), fill: { except: d.except } } : { mode: 'fixed', items: [String(uaid)], max: 1 },
+    give: d ? { mode: 'pool', items: [String(uaid)], max: 1 + d.max, must: String(uaid), fill: { except: d.except, smart: !!d.smart }, minFill: d.smart ? 1 : 0 }
+      : { mode: 'fixed', items: [String(uaid)], max: 1 },
+    // Smart : pas de bonus par item ajouté, le nombre est celui de la meilleure offre.
     margin: { ...cfg.margin, unit: p.unit, min: p.min, max: p.max, theirRap: p.theirRap ?? null, theirValue: p.theirValue ?? null,
-      greedy: !!p.greedy, spread: !!d } };
+      greedy: !!p.greedy, spread: !!d && !d.smart } };
 }
 /** La config du trade `give` (une offre faite) : celle de son projected à prix, s'il en a un. */
 export const pricedOf = (cfg, give) => pricedCfg(cfg, (give || []).map(i => String(i.uaid)).find(id => cfg.give.prices?.[id]));

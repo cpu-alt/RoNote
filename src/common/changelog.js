@@ -21,6 +21,16 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: '2.19.15',
+    title: item("Le vrai prix des projecteds, et l'habillage Smart", 'The real price of projecteds, and Smart dressing'),
+    items: [
+      item("Mass send : un projected sans value Rolimon's compte à son vrai prix, plus à son RAP gonflé. Les offres annoncent enfin ce que tu gagnes vraiment.",
+        "Mass send: a projected with no Rolimon's value now counts at its real price, not its inflated RAP. Offers finally show what you really gain."),
+      item("Mass send : « Smart » dans « Habiller l'offre ». RoNote choisit combien d'items ajouter au projected (1 à 3) et mêle items à value et items RAP.",
+        "Mass send: “Smart” in “Dress the offer”. RoNote picks how many items to add to the projected (1 to 3) and mixes value and RAP items.")
+    ]
+  },
+  {
     version: '2.19.14',
     title: item('Le code 2FA du mass send dans une fenêtre', 'The mass send 2FA code in a window'),
     items: [

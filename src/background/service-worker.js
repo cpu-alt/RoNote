@@ -1554,7 +1554,26 @@ async function sendNewTrade(msg) {
 async function massItems(uid, mine, fresh = false) {
   const [inv, settings] = await Promise.all([collectiblesOf(uid, fresh, mine), getSettings()]);
   const cat = await getCatalog(settings);
-  return { private: !!inv?.private, items: (inv?.items || []).map(raw => resolveItem(raw, cat)) };
+  const items = (inv?.items || []).map(raw => resolveItem(raw, cat));
+  return { private: !!inv?.private, items: mine ? await projWorth(items) : items };
+}
+
+/**
+ * 16 déc. (MYd : « les values et RAP n'étaient pas les actuelles ») : un projected sans value Rolimon's prenait son RAP
+ * pour value. Ce RAP est gonflé : une offre « +8 % en value » n'en gagnait rien, et le joueur y perdait au RAP. Il vaut
+ * maintenant son vrai prix (le Fair de Neuronal, sinon le calcul local, projectedEstimates) ; tant qu'il n'est pas connu,
+ * sa value est 0 et le mass send ne le donne pas. Son RAP ne change pas : c'est ce que le joueur lit.
+ */
+async function projWorth(items) {
+  const ids = [...new Set(items.filter(i => i.projected && i.noValue && i.assetId).map(i => i.assetId))];
+  if (!ids.length) return items;
+  const est = {};
+  for (let k = 0; k < ids.length; k += 12) Object.assign(est, await safe(() => projectedEstimates(ids.slice(k, k + 12)), {}));
+  return items.map(i => {
+    if (!(i.projected && i.noValue)) return i;
+    const fair = Math.round(Number(est[i.assetId]?.fair) || 0);
+    return { ...i, value: fair, realPrice: fair > 0 ? 'estimate' : 'pending' };
+  });
 }
 
 /**
@@ -1587,8 +1606,9 @@ function massDeps() {
     worth: async (refs, mine = false) => {
       const cat = await getCatalog(await getSettings());
       let total = 0;
-      for (const r of refs || []) {
-        const i = resolveItem({ assetId: r.a, bundleId: r.b }, cat);
+      const items = (refs || []).map(r => resolveItem({ assetId: r.a, bundleId: r.b }, cat));
+      // Mon côté : un projected à son vrai prix, comme à l'envoi (projWorth).
+      for (const i of mine ? await projWorth(items) : items) {
         if ((i.noValue && !mine) || !(i.value > 0)) return null;
         total += i.value;
       }
@@ -1675,7 +1695,7 @@ async function massMessage(msg) {
         items: items.map((i, n) => ({
           uaid: String(i.uaid), assetId: i.assetId, bundleId: i.bundleId, legacyAssetId: i.legacyAssetId, name: i.name, acronym: i.acronym,
           value: i.value, rap: i.rap, projected: i.projected, rare: i.rare, onHold: i.onHold, unknown: i.unknown, serial: i.serial,
-          demand: i.demand, trend: i.trend, noValue: !!i.noValue, thumb: thumbs?.[n] || null
+          demand: i.demand, trend: i.trend, noValue: !!i.noValue, realPrice: i.realPrice || undefined, thumb: thumbs?.[n] || null
         }))
       };
     }

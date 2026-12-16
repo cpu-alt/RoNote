@@ -127,7 +127,7 @@ function summary(b) {
       if (b.mode === 'proj') {
         const n = (b.items || []).length;
         const say = n ? tt(n > 1 ? (samePrice(b) ? '{n} projecteds, au même prix' : '{n} projecteds, chacun à son prix') : '1 projected, à son prix', { n }) : tt('Aucun projected choisi');
-        return b.dress ? `${say} · ${tt('offre habillée')}` : say;
+        return b.dress ? `${say} · ${tt(b.fillMax === 'smart' ? 'offre habillée (Smart)' : 'offre habillée')}` : say;
       }
       if (b.mode === 'all') {
         const x = (b.except || []).length;
@@ -840,9 +840,12 @@ function projRow(i, p, shared = false) {
   const rule = !p ? '' : shared ? `<div class="pj-rule">${say}</div>` : `<div class="pj-rule">${ruleHtml(p, id)}${say}</div>`;
   return `<div class="pj${p ? ' on' : ''}${i.gone ? ' gone' : ''}">
     <label class="pj-top"><input type="checkbox" data-pjpick="${id}" ${p ? 'checked' : ''}>${thumb(i.thumb)}
-      <span class="pj-n"><b>${esc(i.name || '?')}</b><small class="num">${esc(tt('Value {v} · RAP {r}', { v: fmtNum(Number(i.value) || 0), r: fmtNum(Number(i.rap) || 0) }))}</small></span>
+      <span class="pj-n"><b>${esc(i.name || '?')}</b><small class="num">${esc(worthSay(i))}</small></span>
       ${tag ? `<em class="pj-tag">${esc(tag)}</em>` : ''}</label>${rule}</div>`;
 }
+/** Un projected sans value Rolimon's : son vrai prix (Neuronal ou calcul local), jamais son RAP gonflé (16 déc.). */
+const worthSay = (i) => (i.realPrice === 'pending' ? tt('Vrai prix en calcul · RAP {r}', { r: fmtNum(Number(i.rap) || 0) })
+  : tt(i.realPrice === 'estimate' ? 'Vrai prix {v} · RAP {r}' : 'Value {v} · RAP {r}', { v: fmtNum(Number(i.value) || 0), r: fmtNum(Number(i.rap) || 0) }));
 /** Le prix de chaque projected, rangé sur son entrée : `aim`, `on`, `amt`. */
 const PRICE_KEYS = ['aim', 'on', 'amt'];
 /** Le même prix pour tous : coché par l'utilisateur, ou d'office tant que tous les prix sont égaux (le cas courant). */
@@ -1047,8 +1050,11 @@ function renderInspector() {
           ? `<button class="link-btn" data-pjall="${n ? '0' : '1'}">${esc(tt(n ? 'Aucun' : 'Tout prendre'))}</button>` : '')
           + note(tt('Un projected par trade. Pour chaque joueur, RoNote prend celui dont le prix tombe le mieux, et demande en échange des items qui se revendent (Items demandés).'))
           + card(tt('Habiller l’offre'), `<label class="check"><input type="checkbox" data-chk="dress" ${b.dress ? 'checked' : ''}> ${esc(tt('Noyer le projected parmi d’autres items, des deux côtés'))}</label>
-            ${b.dress ? numField('fillMax', tt('Items ajoutés à côté du projected, au plus'), b.fillMax ?? 2, { min: 1, max: DRESS_MAX })
-              + note(tt('RoNote choisit lui-même l’accompagnement dans ton inventaire : des items qui se revendent bien (demande Bonne ou mieux, pas en baisse), jamais un projected ni un rare, et pas plus de la moitié du projected. Le prix du projected vaut pour tout le trade.'))
+            ${b.dress ? `<div class="field"><label>${esc(tt('Items ajoutés à côté du projected, au plus'))}</label>
+                ${seg('fillMax', b.fillMax ?? 2, [...Array(DRESS_MAX).keys()].map(k => [String(k + 1), String(k + 1)]).concat([['smart', 'Smart']]))}</div>`
+              + note(b.fillMax === 'smart'
+                ? tt('Smart : RoNote essaie 1 à {n} items et garde le nombre qui fait la meilleure offre. Il mêle des items à value et des items RAP seulement (le joueur lit le RAP), jamais un projected ni un rare, chacun pas plus de la moitié du RAP du projected. Le prix du projected vaut pour tout le trade.', { n: DRESS_MAX })
+                : tt('RoNote choisit lui-même l’accompagnement dans ton inventaire : des items qui se revendent bien (demande Bonne ou mieux, pas en baisse), jamais un projected ni un rare, et pas plus de la moitié du projected. Le prix du projected vaut pour tout le trade.'))
               + invPicker(b, 'except', { label: tt('Exclusions : jamais données'), add: tt('Ajouter une exclusion'),
                 empty: tt('Aucune exclusion : tout item qui se revend bien peut accompagner un projected.') })
               : `<small class="card-s">${esc(tt('Ton projected part avec quelques-uns de tes items, contre plusieurs items de son côté : le calcul est moins évident pour lui.'))}</small>`}`, 'layers');
