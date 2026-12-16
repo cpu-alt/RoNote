@@ -29,8 +29,10 @@ import {
   MAX_SIDE, MIN_DELAY, MAX_TRADES, SOURCE_CAP, SKIP_LABEL, NODE_W, PORT_Y, ITEM_GROUPS, POOL_CAP, inGroup,
   PARTNER_KINDS, PARTNER_SORTS, PRICE_AIMS, SMART_RAP, SMART_MAX, SMART_BOTH, EQUAL_PCT, DRESS_MAX, priceRange, pickPartners, compileSource,
   newBlock, starterFlow, fromTemplate, parseUserList, formatUserList, validateFlow, isRunnable, ensureGraph, tidy, eliteUses,
-  chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock, removeBlocks, copyBlocks, pasteBlocks
+  chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock, removeBlocks, copyBlocks, pasteBlocks,
+  sendRoom, dayKey
 } from '../common/mass.js';
+import { SEND_LIMIT, sentWindow } from '../common/state.js';
 import { vaultOf, openSecret, massSecret, holdForMass, releaseMass, secretFromPassword } from '../common/totp.js';
 import { pwField } from '../common/pwfield.js';
 import { openSetupBeside } from '../common/autocode-beside.js';
@@ -1538,6 +1540,59 @@ function skipWhy(j) {
   return top.map(([r, n]) => `${tt(SKIP_LABEL[r] || r)} ${n}`).join(' · ');
 }
 
+/* ---------------------------------- stats ---------------------------------- */
+/**
+ * Le panneau Stats (16 déc., MYd) : la limite de Roblox (100 trades sur 24 h glissantes, tous envois confondus), ce qui
+ * peut encore partir aujourd'hui, et les trades du mass send par jour. Rien de neuf à demander : `state.sentAt` (tenu par
+ * le service worker) et `massDays` (background/mass.js) sont déjà dans le stockage.
+ */
+const hm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+function renderStats() {
+  const el = $('#stats');
+  el.hidden = !S.statsOpen;
+  $('#stats-btn')?.setAttribute('aria-expanded', String(!!S.statsOpen));
+  if (!S.statsOpen) return;
+  const now = Date.now();
+  const r = sendRoom(S.sent24 || [], S.jobs, now, SEND_LIMIT);
+  const days = S.days || {};
+  const back = (n) => dayKey(now - n * 864e5);
+  const week = [...Array(7).keys()].reduce((s, n) => s + (days[back(n)] || 0), 0);
+  const bars = [...Array(14).keys()].reverse().map(n => ({ k: back(n), v: days[back(n)] || 0, today: n === 0 }));
+  const top = Math.max(1, ...bars.map(b => b.v));
+  const tone = r.left === 0 ? 'loss' : r.left <= 10 ? 'warn' : '';
+  el.innerHTML = `<div class="st-grid">
+    <div class="st-card" data-tone="${tone}">
+      <span class="st-h">${esc(tt('Limite Roblox · 24 h'))}</span>
+      <b class="st-n">${r.sent}<small> / ${r.limit}</small></b>
+      <span class="bar-p"><i style="width:${Math.min(100, (r.sent / r.limit) * 100)}%"></i></span>
+      <small>${esc([r.left ? tt('{n} places libres', { n: r.left }) : tt('Limite atteinte'),
+        r.nextFree ? tt('une place revient à {t}', { t: hm(r.nextFree) }) : ''].filter(Boolean).join(' · '))}</small>
+    </div>
+    <div class="st-card">
+      <span class="st-h">${esc(tt('Encore possible aujourd’hui'))}</span>
+      <b class="st-n">${r.room}</b>
+      <small>${esc(r.freed ? tt('{left} places libres, et {freed} qui reviennent avant minuit', { left: r.left, freed: r.freed }) : tt('jusqu’à minuit, d’après la limite de Roblox'))}</small>
+    </div>
+    <div class="st-card">
+      <span class="st-h">${esc(tt('Reste à envoyer'))}</span>
+      <b class="st-n">${r.queued}</b>
+      <small>${esc(r.queued ? tt('dans tes envois · environ {n} d’ici minuit à leur rythme', { n: r.planned }) : tt('aucun envoi en cours'))}</small>
+    </div>
+    <div class="st-card st-hist">
+      <span class="st-h">${esc(tt('Mass send · trades partis'))}</span>
+      <span class="st-row"><b class="st-n">${days[back(0)] || 0}</b><small>${esc(tt('aujourd’hui'))}</small>
+        <b class="st-n st-sm">${week}</b><small>${esc(tt('sur 7 jours'))}</small></span>
+      <div class="st-bars" aria-hidden="true">${bars.map(b => `<i class="${b.today ? 'today' : ''}" style="height:${Math.max(4, (b.v / top) * 100)}%" title="${esc(`${b.k} · ${b.v}`)}"></i>`).join('')}</div>
+    </div>
+  </div>
+  <p class="st-note muted">${esc(tt('La limite compte tous tes trades envoyés (mass send, popup, roblox.com), pas les contre-offres.'))}</p>`;
+}
+async function loadStats() {
+  const g = await B.storage.local.get(['state', 'massDays']).catch(() => ({}));
+  S.sent24 = sentWindow(g.state); S.days = g.massDays || {};
+  renderStats();
+}
+
 function renderRun() {
   const el = $('#run');
   const j = S.job;
@@ -1760,6 +1815,11 @@ function bind() {
     if (qa && S.quick) { const q = S.quick; closeQuick(); q.free ? dropBlock(qa.dataset.qa, q.at) : addAt(qa.dataset.qa, q.at, q.from, q.to); }
   });
   $('#z-help').addEventListener('click', () => openGuide());
+  $('#stats-btn').addEventListener('click', () => {
+    S.statsOpen = !S.statsOpen;
+    localStorage.setItem('ronote.mass.stats', S.statsOpen ? '1' : '');
+    renderStats();
+  });
 
   for (const id of ['#preview-sheet']) {
     $(id).addEventListener('click', (ev) => { if (ev.target === ev.currentTarget || ev.target.closest('[data-close]')) $(id).hidden = true; });
@@ -2040,10 +2100,15 @@ async function boot() {
     const top = $('#run .log')?.scrollTop || 0;
     if ('massJob' in v) S.jobs[0] = v.massJob ?? null;
     if ('massJob2' in v) S.jobs[1] = v.massJob2 ?? null;
-    renderRun(); renderButtons();
+    renderRun(); renderButtons(); renderStats();
     const log = $('#run .log'); if (log) log.scrollTop = top;
   });
   refreshAuth();
+  S.statsOpen = !!localStorage.getItem('ronote.mass.stats');
+  loadStats();
+  // Un envoi qui part (state.sentAt, massDays) ou un envoi qui avance (massJob) : les chiffres suivent ; et chaque minute, l'heure tourne.
+  onStoredChange(['state', 'massDays'], 1000, (v) => { if ('state' in v) S.sent24 = sentWindow(v.state); if ('massDays' in v) S.days = v.massDays || {}; renderStats(); });
+  setInterval(renderStats, 60e3);
   B.storage?.onChanged?.addListener((c, area) => { if (Object.keys(c).some(k => k.startsWith('autoCode'))) refreshAuth(); });
   onStoredChange(['settings'], 250, (v) => { S.neuronal = !!v.settings?.neuronalLookup; if (block()?.type === 'discovery') renderInspector(); });
   // Le compte à rebours seul : redessiner tout le panneau chaque seconde ferait sauter le défilement du journal.

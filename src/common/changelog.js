@@ -21,6 +21,14 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: '2.19.16',
+    title: item('Les stats du mass send', 'Mass send stats'),
+    items: [
+      item("Mass send : un panneau Stats. La limite de Roblox sur 24 h, ce qui peut encore partir aujourd'hui, ce qu'il reste à envoyer, et tes trades partis par jour.",
+        "Mass send: a Stats panel. Roblox's 24 h limit, what can still go out today, what's left to send, and your trades sent per day.")
+    ]
+  },
+  {
     version: '2.19.15',
     title: item("Le vrai prix des projecteds, et l'habillage Smart", 'The real price of projecteds, and Smart dressing'),
     items: [

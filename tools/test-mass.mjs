@@ -171,6 +171,7 @@ const ready = () => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['ac
   const r = await R.startJob(ready(), d, clock);
   await new Promise(res => setTimeout(res, 10));
   check('un tour envoie UN trade', r.ok && d.sent.length === 1 && d.sent[0] === 11);
+  check('le trade parti est compté dans son jour (panneau Stats)', Object.values((await chrome.storage.local.get('massDays')).massDays || {}).reduce((a, n) => a + n, 0) === 1);
   check('le tour suivant attend le délai (alarme posée)', alarms.has(R.ALARM) && alarms.get(R.ALARM).when > now);
   now += 120e3; await R.massTick(d, clock);
   const job = await R.getJob();
@@ -749,6 +750,23 @@ console.log('\nProjected flip : Smart, et le mode test');
   check('… sans URL valide, rien n’est posté', !(await S.postHook('https://evil.example/x', msg, async () => ({ ok: true }))));
   check('… sans laisser de « déjà contacté » ni de surveillance', !Object.keys((await chrome.storage.local.get('massSent')).massSent || {}).length
     && !((await chrome.storage.local.get('massOpen')).massOpen || []).length);
+}
+
+console.log('\nStats : ce qui peut encore partir aujourd’hui');
+{
+  const at = (h, m = 0, day = 16) => new Date(2026, 11, day, h, m).getTime();
+  const now = at(20);
+  // 98 envois sur 24 h : 3 hier à 21 h (reviennent à 21 h, avant minuit), 95 aujourd'hui à 10 h.
+  const sent = [...Array(3).fill(at(21, 0, 15)), ...Array(95).fill(at(10)), at(10, 0, 14)];
+  const run = { status: 'running', cfg: { pace: { maxTrades: 25, delay: 600 } }, stats: { sent: 5 }, nextAt: now };
+  const r = M.sendRoom(sent, [run, null], now, 100);
+  check('limite Roblox : 98 envois sur 24 h (un plus vieux ne compte plus), 2 places libres', r.sent === 98 && r.left === 2);
+  check('… 3 places reviennent avant minuit : 5 trades au plus aujourd’hui', r.freed === 3 && r.room === 5);
+  check('reste à envoyer : 20 ; à 1 trade / 10 min jusqu’à minuit, plafonné par la limite', r.queued === 20 && r.planned === 5);
+  check('la prochaine place revient 24 h après le plus vieil envoi', r.nextFree === at(21, 0, 15) + 864e5);
+  const idle = M.sendRoom([], [{ ...run, status: 'paused' }, { ...run, test: true }], now, 100);
+  check('envoi en pause : compté dans le reste, pas dans le rythme ; un test ne compte pas', idle.queued === 20 && idle.planned === 0 && idle.room === 100);
+  check('jour local des envois', M.dayKey(at(23, 59)) === '2026-12-16' && M.dayKey(at(0, 1, 17)) === '2026-12-17');
 }
 
 console.log('\nProjected flip habillé');

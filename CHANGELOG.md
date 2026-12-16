@@ -3,6 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.16 : les stats du mass send
+
+- **Mass send : un panneau Stats.** Le bouton « Stats » en haut de la page ouvre quatre cartes : la limite de Roblox (tes trades envoyés sur 24 h glissantes, sur 100, et l'heure où la prochaine place revient), ce qui peut encore partir aujourd'hui jusqu'à minuit (les places libres et celles qui reviennent), ce qu'il reste à envoyer dans tes envois avec une estimation d'ici minuit à leur rythme, et les trades du mass send partis aujourd'hui, sur 7 jours, avec les 14 derniers jours en barres. Les chiffres suivent chaque envoi en direct.
+
 ## v2.19.15 : le vrai prix des projecteds, et l'habillage Smart
 
 - **Mass send : un projected compte à son vrai prix.** Un projected sans value Rolimon's prenait son RAP (gonflé) pour value : une offre affichée « +8 % en value » ne te faisait rien gagner, et le joueur y perdait au RAP. Il vaut maintenant son vrai prix (le Fair de Neuronal, sinon le calcul de RoNote) dans l'offre, au contrôle d'avant envoi et dans la surveillance des trades envoyés. Tant que ce prix n'est pas connu, il n'est pas donné. Le bloc Items donnés affiche « Vrai prix » au lieu de « Value » pour ces projecteds.

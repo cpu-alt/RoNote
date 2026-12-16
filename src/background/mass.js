@@ -27,7 +27,7 @@
  */
 import { B, safe } from '../common/shim.js';
 import { releaseMass } from '../common/totp.js';
-import { compileFlow, eliteUses, ensureGraph, gapOf, guardPlan, isRunnable, pct, pickDeals, pickPartners, pickProfiles, pickRecentOwners, planOffer, pricedOf, validateFlow, valueFloor } from '../common/mass.js';
+import { compileFlow, dayKey, eliteUses, ensureGraph, gapOf, guardPlan, isRunnable, pct, pickDeals, pickPartners, pickProfiles, pickRecentOwners, planOffer, pricedOf, validateFlow, valueFloor } from '../common/mass.js';
 
 export const ALARM = 'ronote:mass';
 export const FLOWS = 'massFlows';
@@ -57,7 +57,9 @@ const OPEN_MAX = 300;
 const VALUES_MAX_AGE = 2 * 3600e3;       // Rolimon's muet depuis plus longtemps : on n'envoie plus
 const FAILS_MAX = 2;                     // un item qui fait échouer deux envois est mis de côté
 const LIMIT_PAUSE_MAX = 60 * 60_000;     // Roblox qui freine encore : 10, 20, 40 puis 60 min au plus
-const RATE_WINDOW = 3 * 3600e3;          // le rythme affiché : les envois des 3 dernières heures
+const RATE_WINDOW = 3 * 3600e3;
+const DAYS = 'massDays';                 // les trades du mass send partis, par jour local (panneau Stats)
+const DAYS_KEEP = 60;          // le rythme affiché : les envois des 3 dernières heures
 
 const get = async (k, d) => (await B.storage.local.get(k))?.[k] ?? d;
 const put = (k, v) => B.storage.local.set({ [k]: v });
@@ -503,6 +505,9 @@ async function tickOnce(deps, clock, rnd, slot = 0) {
 
 /** Un trade parti : il compte, ses items tournent, il est surveillé ; le nombre voulu atteint, l'envoi s'arrête. */
 async function countSent(job, plan, tradeId, now) {
+  const days = await get(DAYS, {});
+  days[dayKey(now)] = (days[dayKey(now)] || 0) + 1;
+  await put(DAYS, Object.fromEntries(Object.keys(days).sort().slice(-DAYS_KEEP).map(k => [k, days[k]])));
   useItems(job, plan);
   job.stats.sent++; job.streak = 0; job.limits = 0;
   job.sentAt = [...(job.sentAt || []), now].filter(t => now - t < RATE_WINDOW).slice(-200);

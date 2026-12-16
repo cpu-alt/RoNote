@@ -41,12 +41,14 @@
       <input id="flow-name" class="flow-name" maxlength="60" spellcheck="false" aria-label="Nom du scénario">
       <span class="grow"></span>
       <span class="saved" id="saved"></span>
+ <button class="btn ghost" id="stats-btn" aria-expanded="false" aria-controls="stats" title="Tes envois : la limite de Roblox, ce qui peut encore partir aujourd’hui, l’historique"><i data-ic="chart"></i><span>Stats</span></button>
       <button class="btn ghost" id="z-help" title="Le guide : c’est quoi, comment ça marche, les blocs"><i data-ic="help"></i><span>Guide</span></button>
       <button class="btn ghost" id="preview"><i data-ic="eye"></i><span>Aperçu</span></button>
       <button class="btn ghost dev-btn" id="dev" title="Mode développeur : un vrai envoi, mais chaque trade attend ton accord avant de partir"><i data-ic="check"></i><span>Lancer en confirmant</span><em class="dev-t">Dev</em></button>
       <button class="btn primary" id="start"><i data-ic="play"></i><span>Lancer</span></button>
     </header>
 
+    <section class="stats" id="stats" hidden></section>
     <section class="run" id="run" hidden></section>
 
     <div class="work">

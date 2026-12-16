@@ -1056,3 +1056,38 @@ export const SKIP_LABEL = {
   refused: 'passé par toi (mode confirmation)',
   'cannot-check': "Roblox n'a pas confirmé qu'il peut trader avec toi : rien n'est parti"
 };
+
+/* -------------------------------- stats (16 déc.) -------------------------------- */
+
+/** Le jour local d'un instant, « 2026-12-16 » : la clé des envois comptés par jour (massDays). */
+export const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+/**
+ * Ce qui peut encore partir aujourd'hui (jusqu'à minuit). Roblox bloque à `limit` trades sur 24 h glissantes : une
+ * place revient 24 h après chaque envoi. `sent` : les heures d'envoi des dernières 24 h (tous les trades, mass send ou
+ * non). `jobs` : les envois du mass send ; seuls ceux en cours avancent, à leur rythme (un trade par délai).
+ *   left     places libres maintenant
+ *   freed    places qui reviennent avant minuit
+ *   room     au plus, d'ici minuit (limite Roblox)
+ *   queued   ce qu'il reste à envoyer dans les envois en cours ou en pause (nombre de trades choisi − envoyés)
+ *   planned  ce que les envois en cours enverront d'ici minuit à leur rythme, sans dépasser `room`
+ *   nextFree l'heure où la prochaine place revient (0 si aucun envoi sur 24 h)
+ */
+export function sendRoom(sent, jobs, now = Date.now(), limit = 100) {
+  const DAY = 864e5;
+  const mid = new Date(now); mid.setHours(24, 0, 0, 0);
+  const end = mid.getTime();
+  const times = (sent || []).filter(t => now - t < DAY).sort((a, b) => a - b);
+  const left = Math.max(0, limit - times.length);
+  const freed = times.filter(t => t + DAY <= end).length;
+  const room = Math.min(limit, left + freed);
+  const live = (jobs || []).filter(j => j && !j.test && !j.preview && (j.status === 'running' || j.status === 'paused'));
+  const rest = (j) => Math.max(0, num(j.cfg?.pace?.maxTrades) - num(j.stats?.sent));
+  const queued = live.reduce((n, j) => n + rest(j), 0);
+  const pace = live.filter(j => j.status === 'running').reduce((n, j) => {
+    const from = Math.max(now, num(j.pauseUntil), num(j.nextAt));
+    const step = Math.max(30, num(j.cfg?.pace?.delay, 60)) * 1000;
+    return n + (from >= end ? 0 : Math.min(rest(j), 1 + Math.floor((end - from) / step)));
+  }, 0);
+  return { sent: times.length, limit, left, freed, room, queued, planned: Math.min(room, pace), nextFree: times.length ? times[0] + DAY : 0 };
+}
