@@ -171,6 +171,10 @@ function summary(b) {
     }
     case 'strategy': return tt(STRATEGIES[b.kind]?.[0] || 'Standard') + ' · ' + (BASE_LOCKED.has(b.kind) ? tt('toi à la value, lui au RAP')
       : gainSay(b.basis));
+    case 'fallback': {
+      const kinds = (b.kinds || []).filter(k => FALLBACKS[k]);
+      return kinds.length ? kinds.map(k => tt(FALLBACKS[k][0])).join(tt(' puis ')) + (b.profit === 'own' ? ' · ' + tt('Profit de {min} % à {max} %', { min: b.min, max: b.max }) : '') : tt('Aucun repli choisi');
+    }
     case 'request': return b.mode === 'owned' ? tt("L'item qu'il possède") : tt('Le meilleur de son inventaire · jusqu’à {max}', { max: b.max });
     case 'margin': return projMode() ? tt('Prix réglé projected par projected (Items donnés)') : b.unit === 'abs' ? tt('De {min} à {max}', { min: gapTxt(b, b.min), max: gapTxt(b, b.max) }) : tt('Profit de {min} % à {max} %', { min: b.min, max: b.max });
     case 'pace': return endlessFlow() ? tt('Un trade toutes les {d} s · sans fin', { d: b.delay }) : tt('Un trade toutes les {d} s · {m} au plus', { d: b.delay, m: b.maxTrades });
@@ -236,7 +240,12 @@ function paramsOf(b) {
     case 'strategy':
       set('kind', v => tt(STRATEGIES[v]?.[0] || v));
       if (!BASE_LOCKED.has(b.kind)) set('basis', gainSay);
-      if ((b.then || []).length) out.push({ g: 'then', label: tt('puis {s}', { s: b.then.map(k => tt(FALLBACKS[k]?.[0] || k)).join(', ') }), rm: () => { b.then = []; } });
+      break;
+    case 'fallback':
+      list('kinds', k => tt(FALLBACKS[k]?.[0] || k));
+      if ((b.kinds || []).includes('freeup')) { set('giveMin', v => tt('≥ {n} items RAP', { n: v })); set('giveMax', v => tt('≤ {n} items RAP', { n: v })); }
+      if ((b.kinds || []).includes('downgrade')) set('getMax', v => tt('≤ {n} demandés', { n: v }));
+      set('profit', () => tt('profit {min} % à {max} %', { min: b.min, max: b.max }));
       break;
     case 'request':
       set('mode', () => tt("L'item qu'il possède"));
@@ -379,6 +388,7 @@ const PALETTE = [
   ['À quelles conditions ?', [
     ['margin', 'Profit', 'Ta fourchette de gain'],
     ['strategy', 'Stratégie', 'Type d’offre, value ou RAP'],
+    ['fallback', 'Repli', 'Si la stratégie ne trouve rien'],
     ['pace', 'Rythme', 'Délai et nombre de trades'],
     ['auth', 'Authentificateur', 'Le code 2FA rempli tout seul']
   ]]
@@ -1212,16 +1222,30 @@ function renderInspector() {
         `<button class="opt${b.kind === k ? ' on' : ''}" data-seg="kind" data-v="${k}"><span><b>${esc(tt(n))}${k === 'freeup' ? ` ${eliteTag()}` : ''}</b><small>${esc(tt(h))}</small></span></button>`).join('')}</div>`, 'sparkle')
         + (b.kind === 'freeup' ? card(tt('Free upgrade'), numField('minGive', tt('Items RAP donnés par trade, au moins'), b.minGive ?? 2, { min: 1, max: MAX_SIDE })
           + note(tt('RoNote tire au hasard parmi tes items RAP (sans value), un lot différent à chaque joueur, et demande un item à value dont le RAP est plus bas que ta mise : il voit un overpay au RAP, tu gagnes en value (bloc Profit). Le plafond se règle dans Items donnés.')), 'layers') : '')
-        // Les replis : essayés dans l'ordre pour un joueur où la stratégie ne trouve rien (common/mass.js FALLBACKS).
-        + card(tt('Si rien ne passe, essayer ensuite'), `<div class="opts">${Object.entries(FALLBACKS).filter(([k]) => k !== b.kind).map(([k, [n, h]]) =>
-          `<button class="opt chk${(b.then || []).includes(k) ? ' on' : ''}" data-then="${k}" aria-pressed="${(b.then || []).includes(k)}"><span><b>${esc(tt(n))}${k === 'freeup' ? ` ${eliteTag()}` : ''}</b><small>${esc(tt(h))}</small></span></button>`).join('')}</div>
-          <small class="card-s">${esc(tt('Sur tes items RAP (sans value), hors exclusions et hors items choisis dans Items donnés. Ta fourchette de profit vaut aussi pour les replis.'))}</small>`, 'refresh')
         // Visible (plus dans les réglages avancés) : c'est ce qui décide si un trade est gagnant. Imposée par la stratégie : une ligne, pas de choix.
         + card(tt('Ton gain se mesure en'), BASE_LOCKED.has(b.kind)
           ? `<p class="card-s">${ic('lock')} ${esc(tt('Value pour toi, RAP pour lui : c’est le principe de cette stratégie.'))}</p>`
           : `<div class="field">${seg('basis', b.basis || 'value', Object.entries(BASES).map(([k, v]) => [k, tt(k === 'both' ? 'Les deux' : v)]))}
           <small>${esc(tt(BASE_HINTS[b.basis] || BASE_HINTS.value))}</small></div>`, 'scale');
       break;
+    case 'fallback': {
+      // Essayés dans l'ordre pour un joueur où la stratégie ne trouve rien (common/mass.js FALLBACKS, fallbackCfg).
+      const kinds = (b.kinds || []).filter(k => FALLBACKS[k]), main = activeBlocks(S.flow).find(x => x.type === 'strategy')?.kind;
+      body = card(tt('Replis, dans l’ordre'), `<div class="opts">${Object.entries(FALLBACKS).map(([k, [n, h]]) => {
+          const at = kinds.indexOf(k);
+          return `<button class="opt chk${at >= 0 ? ' on' : ''}" data-then="${k}" aria-pressed="${at >= 0}"><span><b>${at >= 0 && kinds.length > 1 ? `<em class="fb-n num">${at + 1}</em>` : ''}${esc(tt(n))}${k === 'freeup' ? ` ${eliteTag()}` : ''}</b><small>${esc(tt(h))}</small></span></button>`;
+        }).join('')}</div>
+        ${kinds.length > 1 ? `<button class="btn ghost fb-swap" data-fbswap>${ic('swap')}<span>${esc(tt('Inverser l’ordre'))}</span></button>` : ''}
+        ${main && kinds.includes(main) ? `<small class="card-s">${esc(tt('{s} est déjà ta stratégie principale : ce repli est sauté.', { s: tt(FALLBACKS[main][0]) }))}</small>` : ''}`, 'refresh')
+        + (kinds.includes('freeup') ? card(tt('Free upgrade'), `<div class="duo">${numField('giveMin', tt('Items RAP donnés, au moins'), b.giveMin ?? 2, { min: 1, max: MAX_SIDE })}${numField('giveMax', tt('Au plus'), b.giveMax ?? 4, { min: 1, max: MAX_SIDE })}</div>`
+          + note(tt('Tirés au hasard parmi tes items RAP, contre un seul item à value.')), 'layers') : '')
+        + (kinds.includes('downgrade') ? card(tt('Downgrade RAP'), numField('getMax', tt('Items demandés par trade, au plus'), b.getMax ?? 3, { min: 2, max: MAX_SIDE })
+          + note(tt('Contre un seul de tes gros items RAP.')), 'layers') : '')
+        + card(tt('Profit du repli'), `<div class="field">${seg('profit', b.profit || 'same', [['same', tt('Comme le bloc Profit')], ['own', tt('Sa propre fourchette')]])}</div>
+          ${b.profit === 'own' ? `<div class="duo">${numField('min', tt('Au pire'), b.min ?? 0, { min: -89, max: 500, unit: '%' })}${numField('max', tt('Au mieux'), b.max ?? 30, { min: -89, max: 500, unit: '%' })}</div>` : ''}`, 'percent')
+        + note(tt('Essayé seulement pour un joueur où la stratégie ne trouve aucune offre. Sur tes items RAP (sans value), hors exclusions et hors items choisis dans Items donnés.'));
+      break;
+    }
     case 'request':
       body = card(tt('Quoi demander'), `<div class="opts">
           <button class="opt${b.mode === 'best' ? ' on' : ''}" data-seg="mode" data-v="best"><span><b>${esc(tt('Le meilleur de son inventaire'))}</b><small>${esc(tt('RoNote choisit chez lui ce qui passe tes règles.'))}</small></span></button>
@@ -2103,10 +2127,11 @@ function bind() {
     }
     const th = ev.target.closest('[data-then]');
     if (th) {
-      const k = th.dataset.then, cur = b.then || [];
-      b.then = cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k];
+      const k = th.dataset.then, cur = b.kinds || [];
+      b.kinds = cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k];
       touch(); renderInspector(); return;
     }
+    if (ev.target.closest('[data-fbswap]')) { b.kinds = (b.kinds || []).slice().reverse(); touch(); renderInspector(); return; }
     const tier = ev.target.closest('[data-tier]');
     if (tier && !tier.disabled) {
       const k = tier.dataset.tier;

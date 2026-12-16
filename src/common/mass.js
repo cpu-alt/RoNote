@@ -98,6 +98,10 @@ export const BLOCKS = {
   strategy:  { stage: 3, icon: 'sparkle', title: 'Stratégie',           single: true,
     hint: 'Comment monter chaque offre, et sur quel chiffre comparer les deux côtés (value, RAP ou les deux).',
     defaults: { kind: 'standard', basis: 'value' } },
+  // Les replis (16 déc., MYd : « pourquoi pas un bloc directement, plus stratégique ») : sortis de la Stratégie, avec leurs réglages.
+  fallback:  { stage: 3, icon: 'refresh', title: 'Repli',               single: true,
+    hint: 'Pour un joueur où la stratégie ne trouve aucune offre : RoNote essaie ces autres offres, dans l’ordre, avec tes items RAP (sans value).',
+    defaults: { kinds: ['freeup'], giveMin: 2, giveMax: 4, getMax: 3, profit: 'same', min: 0, max: 30 } },
   request:   { stage: 4, icon: 'inbox',   title: 'Items demandés',      required: true,  single: true,
     hint: "Ce que tu demandes à chaque joueur, et les items que tu refuses de recevoir.",
     defaults: { mode: 'best', max: 2, demand: -1, vmin: 0, vmax: 0, noProjected: true, noRare: false, noFalling: false } },
@@ -395,7 +399,19 @@ function splice(f, id) {
   if (after) for (const l of f.links) if (l.to === id && isSource(map.get(l.from))) links.push({ from: l.from, to: after.to });
   return { ...f, blocks: f.blocks.filter(b => b.id !== id), links };
 }
+/** 16 déc. : les replis de la Stratégie (`then`) deviennent un bloc Repli, relié juste après elle. */
+function splitFallback(flow, st) {
+  const kinds = st.then.filter(k => FALLBACKS[k]);
+  const blocks = flow.blocks.map(b => (b === st ? (({ then, ...x }) => x)(b) : b));
+  if (!kinds.length || flow.blocks.some(b => b?.type === 'fallback')) return { ...flow, blocks };
+  const fb = { ...newBlock('fallback', { x: st.x, y: num(st.y) + 170 }), kinds };
+  if (!Array.isArray(flow.links)) return { ...flow, blocks: [...blocks, fb] };
+  const links = flow.links.map(l => (l.from === st.id ? { ...l, from: fb.id } : l));
+  return { ...flow, blocks: [...blocks, fb], links: [...links, { from: st.id, to: fb.id }] };
+}
 export function migrateFlow(flow) {
+  const st = (flow?.blocks || []).find(b => b?.type === 'strategy' && Array.isArray(b.then));
+  if (st) flow = splitFallback(flow, st);
   let blocks = Array.isArray(flow?.blocks) ? flow.blocks : [];
   // 9 déc. : l'accompagnement choisi à la main (`fill`, parfois tout l'inventaire) est remplacé par le choix de RoNote.
   if (blocks.some(b => b?.fill)) { blocks = blocks.map(({ fill, ...b }) => b); flow = { ...flow, blocks }; }
@@ -496,7 +512,7 @@ export const TEMPLATES = {
  * 9 déc. : RoNote Elite. Ses modèles (marqués `elite`), et ce qui les fait marcher : un scénario qui donne ses
  * projecteds à leur prix (Items donnés, mode proj) ou fait un Free upgrade ne part qu'avec Elite.
  */
-export const eliteUses = (flow) => activeBlocks(flow).some(b => (b.type === 'give' && b.mode === 'proj') || (b.type === 'strategy' && (b.kind === 'freeup' || (b.then || []).includes('freeup'))));
+export const eliteUses = (flow) => activeBlocks(flow).some(b => (b.type === 'give' && b.mode === 'proj') || (b.type === 'strategy' && b.kind === 'freeup') || (b.type === 'fallback' && (b.kinds || []).includes('freeup')));
 
 export function fromTemplate(key) {
   const tpl = TEMPLATES[key];
@@ -598,6 +614,10 @@ export function validateFlow(flow) {
     }
   }
   if (margin && num(margin.min) > num(margin.max)) err(margin.id, 'Le profit minimum dépasse le maximum');
+  const fb = get('fallback');
+  if (fb && !(fb.kinds || []).some(k => FALLBACKS[k] && k !== kind)) warn(fb.id, 'Aucun repli à essayer : ce bloc ne fait rien');
+  if (fb && (fb.kinds || []).includes('freeup') && num(fb.giveMin, 2) > num(fb.giveMax, 4)) err(fb.id, 'Le minimum dépasse le maximum');
+  if (fb?.profit === 'own' && num(fb.min) > num(fb.max)) err(fb.id, 'Le profit minimum dépasse le maximum');
   if (margin && margin.unit !== 'abs' && num(margin.min) <= -90) err(margin.id, 'Une perte de 90 % ou plus ne se règle pas ici');
   if (request && num(request.vmax) > 0 && num(request.vmin) > num(request.vmax)) err(request.id, 'Le minimum dépasse le maximum');
   return out;
@@ -650,18 +670,21 @@ export const FALLBACKS = {
   freeup:    ['Free upgrade', 'Plusieurs de tes petits items RAP contre un item à value.'],
   downgrade: ['Downgrade RAP', 'Un de tes gros items RAP contre plusieurs items à value.']
 };
-function fallbackCfg(cfg, kind, give) {
+/** Un repli tel que le moteur le lit : réglé par le bloc Repli (`fb`), sur mes items RAP hors exclusions et hors Items donnés. */
+function fallbackCfg(cfg, kind, give, fb) {
   const except = [...new Set([...(give.except || []).map(i => String(i.uaid)), ...(give.items || []).map(i => String(i.uaid))])].filter(Boolean);
-  return { ...cfg, then: null, strategy: kind, basis: 'value', minGive: kind === 'freeup' ? 2 : 1,
-    give: { mode: 'random', items: [], group: 'rap', except, max: kind === 'freeup' ? 4 : 1 },
-    request: kind === 'downgrade' ? { ...cfg.request, max: Math.max(2, cfg.request.max) } : { ...cfg.request, max: 1 } };
+  const up = kind === 'freeup', least = up ? clampInt(fb.giveMin, 1, MAX_SIDE, 2) : 1;
+  return { ...cfg, then: null, strategy: kind, basis: 'value', minGive: least,
+    give: { mode: 'random', items: [], group: 'rap', except, max: up ? clampInt(fb.giveMax, least, MAX_SIDE, 4) : 1 },
+    request: { ...cfg.request, max: up ? 1 : clampInt(fb.getMax, 2, MAX_SIDE, 3) },
+    margin: fb.profit === 'own' ? { ...cfg.margin, unit: 'pct', min: num(fb.min, 0), max: num(fb.max, 30) } : cfg.margin };
 }
 
 export function compileFlow(flow) {
-  const cfg = compileOnce(flow);
-  const st = activeBlocks(flow).find(b => b.type === 'strategy');
-  const kinds = (st?.then || []).filter(k => FALLBACKS[k] && k !== cfg.strategy);
-  if (kinds.length) cfg.then = kinds.map(k => fallbackCfg(cfg, k, activeBlocks(flow).find(b => b.type === 'give') || {}));
+  const cfg = compileOnce(flow), blocks = activeBlocks(flow);
+  const fb = blocks.find(b => b.type === 'fallback');
+  const kinds = [...new Set(fb?.kinds || [])].filter(k => FALLBACKS[k] && k !== cfg.strategy);
+  if (kinds.length) cfg.then = kinds.map(k => fallbackCfg(cfg, k, blocks.find(b => b.type === 'give') || {}, fb));
   return cfg;
 }
 function compileOnce(flow) {

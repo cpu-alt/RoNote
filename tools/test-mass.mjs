@@ -844,6 +844,23 @@ console.log('\nReplis : flip de projected, puis Free upgrade, puis Downgrade RAP
   const d = M.planOffer(mine, theirs2, flow(['downgrade']), null, () => 0.5);
   check('repli Downgrade RAP : un gros item RAP contre plusieurs items à value', !d.skip && d.altKind === 'downgrade' && d.give.length === 1 && d.give[0].uaid === 'big' && d.get.length === 2);
   check('la stratégie principale passe d’abord quand elle trouve', !M.planOffer(mine, [item('v', 103, 11500, { rap: 12000 })], flow(['freeup'])).alt);
+
+  // 16 déc. : les replis sont un bloc à part. Un ancien `then` de la Stratégie devient ce bloc, relié juste après elle.
+  const old = build([['account'], ['give'], ['strategy', { kind: 'flip', then: ['downgrade', 'freeup'] }], ['request'], ['pace']]);
+  const fb = old.blocks.find(b => b.type === 'fallback'), st = old.blocks.find(b => b.type === 'strategy');
+  check('ancien scénario : le repli devient un bloc Repli sur la chaîne, dans le même ordre', fb && !('then' in st) && fb.kinds.join() === 'downgrade,freeup'
+    && M.chainOf(old).map(b => b.type).join() === 'account,give,strategy,fallback,request,pace');
+  const linked = build([['account'], ['give'], ['strategy', { kind: 'flip' }], ['request'], ['pace']]);
+  linked.blocks.find(b => b.type === 'strategy').then = ['freeup'];
+  check('… et dans un scénario déjà relié, inséré entre Stratégie et Items demandés', M.chainOf(M.ensureGraph(linked)).map(b => b.type).join() === 'account,give,strategy,fallback,request,pace');
+  const tuned = (over) => M.compileFlow(build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'],
+    ['give', { mode: 'proj', items: [{ uaid: 'p1', aim: 'smart' }] }], ['strategy', { kind: 'flip' }], ['fallback', over], ['request', { max: 2 }], ['margin', { min: 5, max: 30 }], ['pace']]));
+  const c = tuned({ kinds: ['freeup', 'downgrade'], giveMin: 3, giveMax: 3, getMax: 4, profit: 'own', min: 10, max: 50 });
+  check('bloc Repli : ses réglages arrivent au moteur', c.then.length === 2 && c.then[0].minGive === 3 && c.then[0].give.max === 3
+    && c.then[1].request.max === 4 && c.then[0].margin.min === 10 && c.then[0].margin.max === 50 && c.margin.min === 5);
+  const f3 = M.planOffer(mine, theirs, tuned({ kinds: ['freeup'], giveMin: 3, giveMax: 3 }), null, () => 0.5);
+  check('… le Free upgrade du repli donne exactement 3 items RAP', !f3.skip && f3.give.length === 3);
+  check('… « comme le bloc Profit » garde la fourchette principale', tuned({ kinds: ['freeup'] }).then[0].margin.min === 5);
 }
 
 console.log('\nTrade ads en Smart : ce qu’il demande, ajouté si ça tient');

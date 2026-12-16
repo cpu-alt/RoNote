@@ -689,3 +689,5 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 7px; border-radius: 6
 .st-bars i { flex: 1; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--accent) 45%, transparent); }
 .st-bars i.today { background: var(--accent); }
 .st-note { margin: 8px 0 0; font-size: 12px; }
+.fb-n { font-style: normal; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 7px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 11px; vertical-align: 1px; }
+.fb-swap { margin-top: 10px; height: 30px; font-size: 12.5px; }

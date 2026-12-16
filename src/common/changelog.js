@@ -24,6 +24,7 @@ const ALL_RELEASES = [
     version: null,
     title: item('En préparation', 'Coming next'),
     items: [
+      item('Mass send : un bloc Repli, à part de la Stratégie : Free upgrade et Downgrade RAP dans l’ordre voulu, combien d’items de chaque côté, et sa propre fourchette de profit. Tes scénarios existants sont convertis tout seuls.', 'Mass send: a Fallback block, separate from Strategy: Free upgrade and RAP downgrade in the order you want, how many items on each side, and its own profit range. Your existing scenarios are converted automatically.'),
       item('Mass send : modifier un scénario pendant son envoi affiche un avertissement ; « Continuer avec les nouveaux réglages » les applique sans repartir de zéro.', 'Mass send: editing a scenario while it runs shows a warning; “Continue with the new settings” applies them without starting over.'),
       item('Mass send : dès 2 copies d’un item choisies, ses autres copies s’encadrent en bleu et « Toutes les copies » les prend d’un clic ; nouveau groupe « En plusieurs exemplaires ».', 'Mass send: once 2 copies of an item are picked, its other copies get a blue outline and “All copies” takes them in one click; new “Multiple copies” group.')
     ]

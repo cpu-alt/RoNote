@@ -78,6 +78,11 @@ export const BLOCK_DOC = {
     ['Upgrade', 'Plusieurs de tes items contre un seul plus gros.'],
     ['Downgrade', 'Un de tes items contre plusieurs plus petits.'],
     ['Comparer sur', 'Value, RAP, ou les deux à la fois.']],
+  fallback: [
+    ['Replis, dans l’ordre', 'Free upgrade, Downgrade RAP, ou les deux : essayés l’un après l’autre pour un joueur où la stratégie ne trouve rien.'],
+    ['Free upgrade', 'Combien de tes items RAP, au moins et au plus, contre un item à value.'],
+    ['Downgrade RAP', 'Combien de ses items, au plus, contre un de tes gros items RAP.'],
+    ['Profit du repli', 'Le même que le bloc Profit, ou une fourchette à lui.']],
   request: [
     ['Le meilleur de son inventaire', 'RoNote choisit chez lui ce qui passe tes règles.'],
     ['L\'item qu\'il possède', 'Seulement l’item de la source (Rolimons ou Roblox).'],
