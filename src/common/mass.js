@@ -73,7 +73,7 @@ export const BLOCKS = {
     defaults: { items: [], days: 3, held: 0, max: 100 } },
   discovery: { stage: 0, icon: 'radar',   title: 'Profile discovery',   target: true,
     hint: 'Les profils que Neuronal a repérés, filtrés par palier (rookie, ghost…), valeur minimale et comptes de stockage.',
-    defaults: { kind: 'both', tiers: [], min: 0, noStorage: true, max: 100 } },
+    defaults: { kind: 'both', tiers: [], min: 0, noStorage: true, max: 100, watch: false } },
   deals:     { stage: 0, icon: 'flame',   title: 'Trade ads (Deals)',   target: true,
     hint: "Les joueurs qui viennent de poster un trade ad sur Rolimon's, tels que l'onglet Deals les montre (Neuronal).",
     defaults: { since: 0, grades: [], min: 0, robux: false, offers: [], wants: [], max: 100 } },
@@ -608,7 +608,9 @@ export function compileSource(b) {
     case 'discovery': return {
       source: 'discovery', kind: DISCOVERY_KINDS[b.kind] ? b.kind : 'both',
       tiers: (b.tiers || []).filter(x => TIERS.includes(x)), min: Math.max(0, num(b.min)), noStorage: b.noStorage !== false,
-      max: clampInt(b.max, 1, SOURCE_CAP, 100)
+      max: clampInt(b.max, 1, SOURCE_CAP, 100),
+      // En continu (16 déc., MYd) : la liste vidée, la source attend les nouveaux profils au lieu de finir l'envoi.
+      watch: !!b.watch
     };
     default: {
       // Un bloc d'avant ces réglages (sans `kinds`) gardait tout le journal : il le garde.

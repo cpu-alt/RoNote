@@ -58,6 +58,7 @@ const VALUES_MAX_AGE = 2 * 3600e3;       // Rolimon's muet depuis plus longtemps
 const FAILS_MAX = 2;                     // un item qui fait échouer deux envois est mis de côté
 const LIMIT_PAUSE_MAX = 60 * 60_000;     // Roblox qui freine encore : 10, 20, 40 puis 60 min au plus
 const RATE_WINDOW = 3 * 3600e3;
+const WATCH_POLL = 2 * 60_000;           // Profile discovery en continu : la liste relue toutes les 2 min (le cache de Neuronal)
 const DAYS = 'massDays';                 // les trades du mass send partis, par jour local (panneau Stats)
 const DAYS_KEEP = 60;          // le rythme affiché : les envois des 3 dernières heures
 
@@ -127,7 +128,11 @@ function limitPause(job, now) {
 const CANNOT_TRADE = /privacy|cannot trade|can'?t trade|not (be )?able to trade|not allowed to trade|trade.*(disabled|restricted)/i;
 
 /** La cible suivante ; remplit la file depuis les sources quand elle est vide. null : plus personne. */
-export async function nextTarget(job, deps) {
+/**
+ * La cible suivante, `null` quand toutes les sources sont finies, ou `{ wait }` : il n'y a personne pour l'instant,
+ * mais une source en continu (Profile discovery) attend de nouveaux profils jusqu'à cette heure-là.
+ */
+export async function nextTarget(job, deps, now = Date.now()) {
   // Ne pas contacter : marqués « déjà vus » avant la première cible, ils ne sont jamais mis en file.
   if (job.cfg.exclude && !job.denied) {
     job.denied = true;
@@ -137,8 +142,11 @@ export async function nextTarget(job, deps) {
   }
   let guard = 0;
   while (!job.queue.length && guard++ < 5) {
-    const s = job.src.find(x => !x.done);
-    if (!s) return null;
+    const s = job.src.find(x => !x.done && !(x.waitUntil > now));
+    if (!s) {
+      const waits = job.src.filter(x => !x.done && x.waitUntil > now).map(x => x.waitUntil);
+      return waits.length ? { wait: Math.min(...waits) } : null;
+    }
     const add = (u, wanted, from) => {
       const id = Number(u?.id);
       if (!id || job.seen[id]) return;
@@ -160,8 +168,11 @@ export async function nextTarget(job, deps) {
       if (s.at >= s.items.length) s.done = true;
       for (const u of pickRecentOwners(copies, s)) add(u, ['a' + item.id], item.name || String(item.id));
     } else if (s.source === 'discovery') {
-      s.done = true;
+      // Les plus récents d'abord (pickProfiles). En continu : jamais finie ; rien de neuf, elle se repose WATCH_POLL.
+      if (!s.watch) s.done = true;
+      const before = job.queue.length;
       for (const u of pickProfiles(await deps.profiles(s.kind), s)) add(u, null, 'Profile discovery');
+      if (s.watch) s.waitUntil = job.queue.length > before ? 0 : now + WATCH_POLL;
     } else if (s.source === 'deals') {
       s.done = true;
       for (const u of pickDeals(await deps.deals(s.since), s)) add(u, u.wanted.length ? u.wanted : null, 'Trade ads');
@@ -180,6 +191,7 @@ export async function nextTarget(job, deps) {
 function skipBroken(job) {
   const s = job.src.find(x => !x.done);
   if (s && (s.source === 'owners' || s.source === 'rolimons')) { s.at++; s.cursor = ''; if (s.at >= s.items.length) s.done = true; }
+  else if (s?.watch) s.waitUntil = Date.now() + WATCH_POLL;   // Neuronal muet un moment : on réessaie plus tard
   else if (s) s.done = true;
 }
 
@@ -437,13 +449,16 @@ async function tickOnce(deps, clock, rnd, slot = 0) {
   while (!sent && examined < TICK_TARGETS && clock() - t0 < TICK_BUDGET && job.status === 'running') {
     if (await overruled()) break;
     let tgt;
-    try { tgt = await nextTarget(job, deps); } catch (e) {
+    try { tgt = await nextTarget(job, deps, clock()); } catch (e) {
       if (e?.status === 429) { limitPause(job, clock()); log(job, { kind: 'limited', msg: 'liste des cibles' }, clock()); break; }
       skipBroken(job);
       log(job, { kind: 'error', msg: String(e?.message || e) }, clock());
       continue;
     }
     if (!tgt) { finish(job, 'done', 'no-targets', clock()); break; }
+    // Profile discovery en continu : personne de neuf pour l'instant, l'envoi reste en cours et repasse à l'heure dite.
+    if (tgt.wait) { job.waitUntil = tgt.wait; break; }
+    job.waitUntil = 0;
     examined++; job.stats.examined++;
     ctx.now = clock();
     const r = await processTarget(job, tgt, ctx);
@@ -492,7 +507,7 @@ async function tickOnce(deps, clock, rnd, slot = 0) {
     if (!(await adopt(job))) return false;
     await testEnded(job, deps);
     const delay = job.cfg.pace.delay * 1000 * (0.8 + 0.4 * rnd());
-    await schedule(job, job.pauseUntil || clock() + (sent ? delay : 30_000));
+    await schedule(job, job.pauseUntil || (sent ? clock() + delay : Math.max(clock() + 30_000, job.waitUntil || 0)));
     await saveJob(job);
     return true;
   });
@@ -625,12 +640,12 @@ export async function previewFlow(flow, deps, n = 5, clock = Date.now) {
   let offers = 0, looked = 0;
   while (offers < n && looked < n * 3 && clock() - t0 < 25_000) {
     let tgt;
-    try { tgt = await nextTarget(job, deps); } catch (e) {
+    try { tgt = await nextTarget(job, deps, clock()); } catch (e) {
       log(job, { kind: 'error', msg: String(e?.message || e) }, clock());
       if (e?.status === 429) break;
       skipBroken(job); continue;
     }
-    if (!tgt) break;
+    if (!tgt || tgt.wait) break;
     looked++;
     const r = await processTarget(job, tgt, { deps, mine, me, sentMap, pending, now: clock() });
     log(job, entryOf(tgt, r), clock());

@@ -3,6 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.17 : Profile discovery en continu
+
+- **Mass send : Profile discovery en continu.** Une case « Attendre les nouveaux profils, sans s'arrêter » dans le bloc Profile discovery. RoNote commence par les profils les plus récents, puis, la liste vidée, l'envoi ne se termine plus : il relit la liste toutes les 2 minutes et envoie à chaque nouveau profil, jamais deux fois au même. Le panneau de l'envoi affiche « En attente de nouveaux profils » avec le compte à rebours. L'envoi s'arrête au nombre de trades du bloc Rythme, ou quand tu l'arrêtes.
+
 ## v2.19.16 : les stats du mass send
 
 - **Mass send : un panneau Stats.** Le bouton « Stats » en haut de la page ouvre quatre cartes : la limite de Roblox (tes trades envoyés sur 24 h glissantes, sur 100, et l'heure où la prochaine place revient), ce qui peut encore partir aujourd'hui jusqu'à minuit (les places libres et celles qui reviennent), ce qu'il reste à envoyer dans tes envois avec une estimation d'ici minuit à leur rythme, et les trades du mass send partis aujourd'hui, sur 7 jours, avec les 14 derniers jours en barres. Les chiffres suivent chaque envoi en direct.

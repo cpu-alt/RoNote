@@ -154,6 +154,7 @@ function summary(b) {
     case 'discovery': {
       const parts = [tt(DISCOVERY_KINDS[b.kind] || 'Les deux'), (b.tiers || []).length ? b.tiers.join(', ') : tt('tous les paliers')];
       if (b.min) parts.push(fmtNum(b.min) + '+');
+      if (b.watch) parts.push(tt('en continu'));
       return parts.join(' · ');
     }
     case 'list': return (b.users || []).length ? tt('{n} joueurs', { n: b.users.length }) : tt('Aucun joueur');
@@ -208,6 +209,7 @@ function paramsOf(b) {
       list('tiers', x => x);
       set('min', v => tt('inventaire ≥ {v}', { v: fmtNum(v) }));
       set('noStorage', () => tt('stockage inclus'));
+      set('watch', () => tt('en continu'));
       set('max', v => tt('{n} joueurs max', { n: v }));
       break;
     case 'deals':
@@ -1104,7 +1106,11 @@ function renderInspector() {
         + card(tt('Filtres'), `<div class="field"><span class="lab">${esc(tt('Inventaire minimum'))}</span><div class="tiers">${MIN_VALUES.map(v =>
           `<button class="tier${Number(b.min) === v ? ' on' : ''}" data-minv="${v}">${esc(v ? fmtNum(v) + '+' : tt('Tout'))}</button>`).join('')}</div></div>
         <label class="check"><input type="checkbox" data-chk="noStorage" ${b.noStorage !== false ? 'checked' : ''}> ${esc(tt('Exclure les comptes de stockage'))}</label>`, 'filter')
-        + more(b, limit(tt('Cette source s’arrête après ce nombre de joueurs, les plus récents d’abord.')));
+        + card(tt('En continu'), `<label class="check"><input type="checkbox" data-chk="watch" ${b.watch ? 'checked' : ''}> ${esc(tt('Attendre les nouveaux profils, sans s’arrêter'))}</label>
+          <small class="card-s">${esc(tt(b.watch
+            ? 'RoNote commence par les profils les plus récents, puis relit la liste toutes les 2 minutes et envoie à chaque nouveau profil. L’envoi ne s’arrête qu’au nombre de trades du bloc Rythme, ou quand tu l’arrêtes.'
+            : 'Décoché : la source s’arrête une fois la liste vidée.'))}</small>`, 'pulse')
+        + more(b, limit(tt(b.watch ? 'Au départ, ce nombre de joueurs au plus, les plus récents d’abord ; ensuite, chaque nouveau profil.' : 'Cette source s’arrête après ce nombre de joueurs, les plus récents d’abord.')));
       break;
     case 'list': body = usersCards(b); break;
     case 'deny': body = excludeCards(b); break;
@@ -1593,6 +1599,10 @@ async function loadStats() {
   renderStats();
 }
 
+/** Ce qu'attend un envoi en cours : Roblox qui freine, de nouveaux profils (Profile discovery en continu), ou le délai. */
+const waitSay = (j, s) => (j.pauseUntil ? tt('Roblox freine : reprise dans {s} s', { s })
+  : j.waitUntil > Date.now() ? tt('En attente de nouveaux profils · relecture dans {s} s', { s }) : tt('Prochain dans {s} s', { s }));
+
 function renderRun() {
   const el = $('#run');
   const j = S.job;
@@ -1615,7 +1625,7 @@ function renderRun() {
       ${j.stats.cancelled ? `<span class="kv">${esc(tt('Annulés'))} <b>${j.stats.cancelled}</b></span>` : ''}
       ${pace.perHour ? `<span class="kv">${esc(tt('Rythme'))} <b>${esc(tt('{n} / h', { n: pace.perHour }))}</b></span>` : ''}
       ${pace.end ? `<span class="kv">${esc(tt('Fin estimée vers {t}', { t: new Date(pace.end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }))}</span>` : ''}
-      ${j.status === 'running' ? `<span class="kv" id="run-wait">${esc(j.pauseUntil ? tt('Roblox freine : reprise dans {s} s', { s: wait }) : tt('Prochain dans {s} s', { s: wait }))}</span>` : ''}
+      ${j.status === 'running' ? `<span class="kv" id="run-wait">${esc(waitSay(j, wait))}</span>` : ''}
       <span class="grow"></span>
       ${j.status === 'running' ? `<button class="btn" data-ctl="pause">${ic('pause')}<span>${esc(tt('Pause'))}</span></button>` : ''}
       ${j.status === 'paused' && !asking ? `<button class="btn" data-ctl="resume">${ic('play')}<span>${esc(tt('Reprendre'))}</span></button>` : ''}
@@ -2115,8 +2125,7 @@ async function boot() {
   setInterval(() => {
     const el = $('#run-wait'), j = S.job;
     if (!el || j?.status !== 'running') return;
-    const s = Math.max(0, Math.round(((j.pauseUntil || j.nextAt || 0) - Date.now()) / 1000));
-    el.textContent = j.pauseUntil ? tt('Roblox freine : reprise dans {s} s', { s }) : tt('Prochain dans {s} s', { s });
+    el.textContent = waitSay(j, Math.max(0, Math.round(((j.pauseUntil || j.nextAt || 0) - Date.now()) / 1000)));
   }, 1000);
   if (S.me) {
     const m = await send('my-items');

@@ -21,6 +21,14 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: '2.19.17',
+    title: item('Profile discovery en continu', 'Continuous Profile discovery'),
+    items: [
+      item("Mass send : Profile discovery « en continu ». Les profils les plus récents d'abord, puis l'envoi attend les nouveaux et leur envoie au fil de l'eau, sans s'arrêter.",
+        "Mass send: “continuous” Profile discovery. The most recent profiles first, then the run waits for new ones and sends to them as they come, without stopping.")
+    ]
+  },
+  {
     version: '2.19.16',
     title: item('Les stats du mass send', 'Mass send stats'),
     items: [

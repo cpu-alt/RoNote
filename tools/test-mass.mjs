@@ -209,6 +209,16 @@ const ready = () => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['ac
   check('un envoi en pause garde sa place : le même scénario ne se relance pas par-dessus', again.error === 'same' && (await R.getJob()).id === j4.id);
 
   await R.controlJob('stop', d4, clock); await R.controlJob('clear', d4, clock); store.delete('massSent');
+  {
+    const watchFlow = build([['discovery', { watch: true }], ['account'], ['give', { items: [{ uaid: 'g1' }, { uaid: 'g2' }] }],
+      ['request'], ['margin'], ['pace', { maxTrades: 5 }]]);
+    const dw = deps({ profiles: async () => [] });
+    await R.startJob(watchFlow, dw, clock);
+    await new Promise(res => setTimeout(res, 10));
+    const jw = await R.getJob();
+    check('Profile discovery en continu, personne de neuf : l’envoi reste en cours et repasse plus tard', jw.status === 'running' && jw.waitUntil > now && alarms.get(R.ALARM)?.when >= jw.waitUntil);
+    await R.controlJob('stop', dw, clock); await R.controlJob('clear', dw, clock); store.delete('massSent');
+  }
   // 16 déc. : sans code automatique, une fenêtre demande le code ; validé, le trade compte et l'envoi reprend.
   const windows = [];
   const d4b = deps({ send: async () => ({ twoStep: { key: 'k1', media: 'authenticator', userId: 1 } }), askCode: async (job) => { windows.push(job.tsv.key); } });
@@ -603,6 +613,28 @@ console.log('\nNe pas contacter : ta liste et les bots de Neuronal');
   const got2 = [];
   for (let t; (t = await R.nextTarget(job2, deps({ bots: async () => { throw new Error('404'); } })));) got2.push(t.id);
   check('liste Neuronal indisponible : ta liste reste écartée, le journal le dit', got2.join() === '1,11,13,14' && job2.log.some(e => e.kind === 'info'));
+}
+
+console.log('\nProfile discovery en continu');
+{
+  const cfg = M.compileFlow(build([['discovery', { watch: true, max: 2 }], ['account'], ['give', { mode: 'all' }], ['request'], ['margin'], ['pace']]));
+  check('le réglage « en continu » est compilé', cfg.targets[0].watch === true);
+  let list = [{ id: 21, at: 1 }, { id: 22, at: 3 }, { id: 23, at: 2 }];
+  const d = deps({ profiles: async () => list });
+  const job = { cfg, seen: {}, queue: [], log: [], src: cfg.targets.map(t => ({ ...t, at: 0, cursor: '', done: false })) };
+  let now = 1e12;
+  const a1 = await R.nextTarget(job, d, now), a2 = await R.nextTarget(job, d, now);
+  check('les plus récents d’abord, dans la limite du départ', a1.id === 22 && a2.id === 23);
+  const w = await R.nextTarget(job, d, now);
+  check('liste vidée : la source attend (2 min) au lieu de finir', w?.wait === now + 120e3 && !job.src[0].done);
+  check('… et ne relit pas Neuronal avant l’heure', (await R.nextTarget(job, d, now + 60e3))?.wait === now + 120e3);
+  list = [...list, { id: 24, at: 9 }];
+  now += 121e3;
+  check('un nouveau profil arrive : il est contacté, les anciens jamais deux fois', (await R.nextTarget(job, d, now))?.id === 24);
+  const plain = M.compileFlow(build([['discovery', { max: 2 }], ['account'], ['give', { mode: 'all' }], ['request'], ['margin'], ['pace']]));
+  const job2 = { cfg: plain, seen: {}, queue: [], log: [], src: plain.targets.map(t => ({ ...t, at: 0, cursor: '', done: false })) };
+  await R.nextTarget(job2, d, now); await R.nextTarget(job2, d, now);
+  check('sans « en continu » : la liste vidée, plus de cibles', await R.nextTarget(job2, d, now) === null);
 }
 
 console.log('\nListe définie : coller, importer, exporter, nettoyer');
