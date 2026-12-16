@@ -1895,7 +1895,7 @@ function bind() {
       if (b.same && b.items?.length) b.items.forEach(i => copyPrice(b.items[0], i));
       touch(); renderInspector(); return;
     }
-    if (b && k) { b[k] = ev.target.checked; touch(); if (k === 'dress') { renderInspector(); return; } if ($('#insp-sum')) $('#insp-sum').textContent = summary(b); }
+    if (b && k) { b[k] = ev.target.checked; touch(); if (k === 'dress' || k === 'watch') { renderInspector(); return; } if ($('#insp-sum')) $('#insp-sum').textContent = summary(b); }
   });
   insp.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter' && !ev.shiftKey && ev.target.id === 'user-q') { ev.preventDefault(); addUsers(ev.target.value); }
