@@ -127,6 +127,14 @@ if (q.has('pause2sv')) {
   f.links = [...f.links.filter(l => l !== next), { from: acc.id, to: auth.id }, { from: auth.id, to: next.to }];
   job = { name: 'Avec Authentificateur', status: 'paused', reason: '2sv', cfg: M.compileFlow(f), nextAt: now, stats: { sent: 3, skipped: 4, examined: 7, errors: 0 }, log: [] };
 }
+// ?scen=1 (avec ?run=1) : plusieurs scénarios, dont celui qui tourne, plus un modèle à soi.
+if (q.has('scen')) {
+  flow.id = 'frun'; flow.name = 'Projected flip';
+  const other = M.fromTemplate('flip'); other.id = 'fflip'; other.name = 'Projected flip 2';
+  flows = [M.starterFlow('Mon mass send'), other, flow];
+  if (job) job.flowId = 'frun';
+  local.massPresets = [{ id: 'p1', name: 'Mon flip du soir', flow: M.fromTemplate('flip'), at: now }];
+}
 window.__ronoteMock = mock;
 const base = new URL('../../src/mass/', location.href).href;
 let html = await fetch('../../src/mass/mass.html').then(r => r.text());
