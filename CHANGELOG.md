@@ -3,6 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.20.2 : Smart ne part plus à perte
+
+- **Smart en value ne descend plus sous l'égalité** : il tolérait jusqu'à −3 % de value pour toi ; un trade était parti à −2,8 %. Désormais toujours au moins à égalité.
+
 ## v2.20.1 : des scénarios qu'on retrouve
 
 - **Mes modèles** : enregistre un scénario réglé comme modèle, et repars de lui en un clic (onglet Modèles).

@@ -21,6 +21,13 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: '2.20.2',
+    title: item('Smart ne part plus à perte', 'Smart no longer sends at a loss'),
+    items: [
+      item('Smart en value ne descend plus sous l’égalité (il tolérait −3 %).', 'Smart on value never goes below even anymore (it allowed −3%).')
+    ]
+  },
+  {
     version: '2.20.1',
     title: item('Des scénarios qu’on retrouve', 'Scenarios you can find again'),
     items: [

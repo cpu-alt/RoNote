@@ -198,7 +198,8 @@ export function priceRange(p) {
   // 0 = le plus de value pour moi ; plus haut, une part du gain va à son gain au RAP. Toujours au moins à égalité en value.
   const share = Math.min(100, Math.max(0, num(p?.share)));
   if (aim === 'smart' && share) return { aim, amt: 0, basis: 'value', unit: 'pct', min: 0, max: SMART_MAX, theirRap: 0, share: share / 100, greedy: true };
-  if (aim === 'smart') return { aim, amt: 0, basis: 'value', unit: 'pct', min: -EQUAL_PCT, max: SMART_MAX, theirRap: SMART_RAP, greedy: true };
+  // Jamais sous l'égalité en value (16 déc., MYd : un trade parti à −2,8 % avec Smart, qui tolérait −3 %).
+  if (aim === 'smart') return { aim, amt: 0, basis: 'value', unit: 'pct', min: 0, max: SMART_MAX, theirRap: SMART_RAP, greedy: true };
   return { aim, amt: 0, basis, unit: 'pct', min: -EQUAL_PCT, max: EQUAL_PCT };
 }
 /** Partenaires récents : ce qui fait de quelqu'un un partenaire, et dans quel ordre on les contacte. */
