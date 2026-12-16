@@ -3,6 +3,11 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.19 : Profile discovery tourne sans fin
+
+- **Mass send : branché à Profile discovery, l'envoi ne s'arrête plus.** « En continu » est coché d'office (scénarios déjà faits compris) : RoNote prend les profils les plus récents, puis attend les nouveaux et leur envoie au fil de l'eau, jusqu'à ce que tu arrêtes l'envoi. Le nombre de trades du bloc Rythme ne s'applique plus dans ce cas (le bloc l'explique) ; décocher « En continu » le remet.
+- **Mass send : la limite de Roblox fait attendre, pas échouer.** À 100 trades envoyés sur 24 h, l'envoi ne tente plus rien : il reste en cours et reprend quand la plus vieille place se libère (« Limite Roblox : reprise vers HH:MM »), au lieu d'accumuler les refus jusqu'à la pause.
+
 ## v2.19.18 : le mass send ménage Roblox
 
 - **Mass send : beaucoup moins de « HTTP 429 ».** Avant de lire l'inventaire Roblox d'un joueur (jusqu'à 15 pages, plus une vérification « peut-on échanger »), RoNote cherche une offre dans son inventaire vu par Rolimon's, sans aucune requête Roblox. Si rien n'y tombe, ou si le compte est banni, le joueur est écarté tout de suite ; le journal le marque « vu chez Rolimon's » et le panneau compte ces joueurs « Sans requête Roblox ». Un joueur sans scan Rolimon's récent (moins de 3 jours) ou privé passe par Roblox comme avant.

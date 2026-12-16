@@ -154,7 +154,7 @@ function summary(b) {
     case 'discovery': {
       const parts = [tt(DISCOVERY_KINDS[b.kind] || 'Les deux'), (b.tiers || []).length ? b.tiers.join(', ') : tt('tous les paliers')];
       if (b.min) parts.push(fmtNum(b.min) + '+');
-      if (b.watch) parts.push(tt('en continu'));
+      if (b.watch !== false) parts.push(tt('en continu'));
       return parts.join(' · ');
     }
     case 'list': return (b.users || []).length ? tt('{n} joueurs', { n: b.users.length }) : tt('Aucun joueur');
@@ -168,7 +168,7 @@ function summary(b) {
     case 'strategy': return tt(STRATEGIES[b.kind]?.[0] || 'Standard') + ' · ' + tt(BASES[b.basis] || 'Value');
     case 'request': return b.mode === 'owned' ? tt("L'item qu'il possède") : tt('Le meilleur de son inventaire · jusqu’à {max}', { max: b.max });
     case 'margin': return projMode() ? tt('Prix réglé projected par projected (Items donnés)') : b.unit === 'abs' ? tt('De {min} à {max}', { min: gapTxt(b, b.min), max: gapTxt(b, b.max) }) : tt('Profit de {min} % à {max} %', { min: b.min, max: b.max });
-    case 'pace': return tt('Un trade toutes les {d} s · {m} au plus', { d: b.delay, m: b.maxTrades });
+    case 'pace': return endlessFlow() ? tt('Un trade toutes les {d} s · sans fin', { d: b.delay }) : tt('Un trade toutes les {d} s · {m} au plus', { d: b.delay, m: b.maxTrades });
     case 'auth': return S.auth.held ? tt('Lié : le code part tout seul') : S.auth.vault ? tt('À lier avec ton mot de passe RoNote') : tt('Code 2FA automatique pas encore activé');
     default: return '';
   }
@@ -209,7 +209,7 @@ function paramsOf(b) {
       list('tiers', x => x);
       set('min', v => tt('inventaire ≥ {v}', { v: fmtNum(v) }));
       set('noStorage', () => tt('stockage inclus'));
-      set('watch', () => tt('en continu'));
+      set('watch', () => tt('s’arrête une fois la liste vidée'));
       set('max', v => tt('{n} joueurs max', { n: v }));
       break;
     case 'deals':
@@ -1106,11 +1106,11 @@ function renderInspector() {
         + card(tt('Filtres'), `<div class="field"><span class="lab">${esc(tt('Inventaire minimum'))}</span><div class="tiers">${MIN_VALUES.map(v =>
           `<button class="tier${Number(b.min) === v ? ' on' : ''}" data-minv="${v}">${esc(v ? fmtNum(v) + '+' : tt('Tout'))}</button>`).join('')}</div></div>
         <label class="check"><input type="checkbox" data-chk="noStorage" ${b.noStorage !== false ? 'checked' : ''}> ${esc(tt('Exclure les comptes de stockage'))}</label>`, 'filter')
-        + card(tt('En continu'), `<label class="check"><input type="checkbox" data-chk="watch" ${b.watch ? 'checked' : ''}> ${esc(tt('Attendre les nouveaux profils, sans s’arrêter'))}</label>
-          <small class="card-s">${esc(tt(b.watch
-            ? 'RoNote commence par les profils les plus récents, puis relit la liste toutes les 2 minutes et envoie à chaque nouveau profil. L’envoi ne s’arrête qu’au nombre de trades du bloc Rythme, ou quand tu l’arrêtes.'
+        + card(tt('En continu'), `<label class="check"><input type="checkbox" data-chk="watch" ${b.watch !== false ? 'checked' : ''}> ${esc(tt('Attendre les nouveaux profils, sans s’arrêter'))}</label>
+          <small class="card-s">${esc(tt(b.watch !== false
+            ? 'RoNote commence par les profils les plus récents, puis relit la liste toutes les 2 minutes et envoie à chaque nouveau profil, sans s’arrêter : seulement quand tu l’arrêtes. À 100 trades sur 24 h (la limite de Roblox), il attend qu’une place se libère.'
             : 'Décoché : la source s’arrête une fois la liste vidée.'))}</small>`, 'pulse')
-        + more(b, limit(tt(b.watch ? 'Au départ, ce nombre de joueurs au plus, les plus récents d’abord ; ensuite, chaque nouveau profil.' : 'Cette source s’arrête après ce nombre de joueurs, les plus récents d’abord.')));
+        + more(b, limit(tt(b.watch !== false ? 'Au départ, ce nombre de joueurs au plus, les plus récents d’abord ; ensuite, chaque nouveau profil.' : 'Cette source s’arrête après ce nombre de joueurs, les plus récents d’abord.')));
       break;
     case 'list': body = usersCards(b); break;
     case 'deny': body = excludeCards(b); break;
@@ -1173,7 +1173,8 @@ function renderInspector() {
     case 'auth': body = authCards(); break;
     case 'pace':
       body = card(tt('Rythme'), numField('delay', tt('Délai entre deux trades'), b.delay, { min: MIN_DELAY, max: 3600, inc: 10, unit: 's', help: tt('30 s au moins. Le délai varie de ±20 % pour ne pas tomber pile.') })
-        + numField('maxTrades', tt('Trades par lancement, au plus'), b.maxTrades, { min: 1, max: MAX_TRADES }), 'clock')
+        + (endlessFlow() ? `<p class="card-s">${esc(tt('Pas de nombre de trades : Profile discovery est en continu, l’envoi tourne jusqu’à ce que tu l’arrêtes (et attend quand Roblox est à 100 sur 24 h).'))}</p>`
+          : numField('maxTrades', tt('Trades par lancement, au plus'), b.maxTrades, { min: 1, max: MAX_TRADES })), 'clock')
         + card(tt('Relances'), numField('skipDays', tt('Ne pas relancer un joueur avant'), b.skipDays, { min: 0, max: 90, unit: tt('j'), help: tt('0 = relancer sans attendre') }), 'refresh');
       break;
   }
@@ -1534,7 +1535,7 @@ function logRow(e) {
  */
 function runPace(j) {
   const at = (j.sentAt || []).slice().sort((a, b) => a - b);
-  const left = Math.max(0, (j.cfg?.pace?.maxTrades || 0) - j.stats.sent);
+  const left = j.cfg?.pace?.endless ? 0 : Math.max(0, (j.cfg?.pace?.maxTrades || 0) - j.stats.sent);
   const gap = at.length >= 2 ? (at.at(-1) - at[0]) / (at.length - 1) : (j.cfg?.pace?.delay || 60) * 1000;
   const perHour = at.length >= 2 && gap > 0 ? Math.round(3600e3 / gap) : null;
   const end = j.status === 'running' && left ? Math.max(Date.now(), j.pauseUntil || j.nextAt || 0) + Math.max(0, left - 1) * gap : null;
@@ -1581,8 +1582,8 @@ function renderStats() {
     </div>
     <div class="st-card">
       <span class="st-h">${esc(tt('Reste à envoyer'))}</span>
-      <b class="st-n">${r.queued}</b>
-      <small>${esc(r.queued ? tt('dans tes envois · environ {n} d’ici minuit à leur rythme', { n: r.planned }) : tt('aucun envoi en cours'))}</small>
+      <b class="st-n">${r.queued === Infinity ? '∞' : r.queued}</b>
+      <small>${esc(r.queued === Infinity ? tt('envoi en continu · environ {n} d’ici minuit à son rythme', { n: r.planned }) : r.queued ? tt('dans tes envois · environ {n} d’ici minuit à leur rythme', { n: r.planned }) : tt('aucun envoi en cours'))}</small>
     </div>
     <div class="st-card st-hist">
       <span class="st-h">${esc(tt('Mass send · trades partis'))}</span>
@@ -1599,8 +1600,11 @@ async function loadStats() {
   renderStats();
 }
 
-/** Ce qu'attend un envoi en cours : Roblox qui freine, de nouveaux profils (Profile discovery en continu), ou le délai. */
-const waitSay = (j, s) => (j.pauseUntil ? tt('Roblox freine : reprise dans {s} s', { s })
+/** Une source Profile discovery en continu dans le scénario : l'envoi n'a pas de nombre de trades. */
+const endlessFlow = () => !!S.flow && activeBlocks(S.flow).some(b => b.type === 'discovery' && b.watch !== false);
+/** Ce qu'attend un envoi en cours : la limite de Roblox, Roblox qui freine, de nouveaux profils (Profile discovery en continu), ou le délai. */
+const waitSay = (j, s) => (j.quota ? tt('Limite Roblox (100 trades sur 24 h) : reprise vers {t}', { t: hm(j.pauseUntil) })
+  : j.pauseUntil ? tt('Roblox freine : reprise dans {s} s', { s })
   : j.waitUntil > Date.now() ? tt('En attente de nouveaux profils · relecture dans {s} s', { s }) : tt('Prochain dans {s} s', { s }));
 
 function renderRun() {
@@ -1618,8 +1622,9 @@ function renderRun() {
   el.innerHTML = `${tabs}
     <div class="run-top">
       <span class="run-st ${esc(j.status)}">${j.confirm ? `<em class="dev-t">${esc(tt('Dev'))}</em>` : ''}${esc(tt(asking ? 'À confirmer' : STATUS[j.status] || j.status))} · ${esc(j.name || '')}</span>
-      <span class="kv">${esc(tt('Trades envoyés'))} <b>${j.stats.sent}/${max}</b></span>
-      <span class="bar-p"><i style="width:${Math.min(100, (j.stats.sent / max) * 100)}%"></i></span>
+      ${j.cfg?.pace?.endless ? `<span class="kv">${esc(tt('Trades envoyés'))} <b>${j.stats.sent}</b> · ${esc(tt('en continu'))}</span><span class="grow"></span>`
+        : `<span class="kv">${esc(tt('Trades envoyés'))} <b>${j.stats.sent}/${max}</b></span>
+      <span class="bar-p"><i style="width:${Math.min(100, (j.stats.sent / max) * 100)}%"></i></span>`}
       <span class="kv">${esc(tt('Regardés'))} <b>${j.stats.examined}</b></span>
       <span class="kv">${esc(tt('Sautés'))} <b>${j.stats.skipped}</b></span>
       ${j.stats.spared ? `<span class="kv" title="${esc(tt('Écartés d’après leur inventaire Rolimon’s, sans aucune requête Roblox : autant de freinage évité.'))}">${esc(tt('Sans requête Roblox'))} <b>${j.stats.spared}</b></span>` : ''}
@@ -1706,7 +1711,8 @@ async function preview() {
 async function launch(confirmEach) {
   const n = activeBlocks(S.flow).find(b => b.type === 'pace')?.maxTrades ?? 25;
   if (!(await authReady(S.flow))) return;
-  if (!confirm(tt(confirmEach ? 'Lancer en confirmant chaque trade ? Rien ne part sans ton clic sur « Envoyer », jusqu’à {n} trades.'
+  if (!confirm(endlessFlow() ? tt(confirmEach ? 'Lancer en continu, en confirmant chaque trade ? Rien ne part sans ton clic sur « Envoyer » ; l’envoi attend les nouveaux profils jusqu’à ce que tu l’arrêtes.'
+    : 'Lancer en continu ? Les trades partiront de ton compte un par un, à chaque nouveau profil, jusqu’à ce que tu arrêtes l’envoi.') : tt(confirmEach ? 'Lancer en confirmant chaque trade ? Rien ne part sans ton clic sur « Envoyer », jusqu’à {n} trades.'
     : 'Lancer l’envoi ? Jusqu’à {n} trades partiront de ton compte, un par un.', { n }))) return;
   clearTimeout(saveTimer); await send('save', { flow: S.flow });
   const r = await send('start', { flow: S.flow, confirm: confirmEach });

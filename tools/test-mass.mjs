@@ -210,9 +210,26 @@ const ready = () => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['ac
 
   await R.controlJob('stop', d4, clock); await R.controlJob('clear', d4, clock); store.delete('massSent');
   {
+    // 100 trades sur 24 h : rien n'est tenté, l'envoi reste en cours et repasse quand la plus vieille place revient.
+    const full = Array.from({ length: 100 }, (_, k) => now - 20 * 3600e3 + k * 1000);
+    const dq = deps({ sent24: async () => full });
+    await R.startJob(ready(), dq, clock);
+    await new Promise(res => setTimeout(res, 10));
+    const jq = await R.getJob();
+    check('limite Roblox atteinte : aucun envoi, l’envoi attend la place qui revient', dq.sent.length === 0 && jq.status === 'running' && jq.quota
+      && jq.pauseUntil === full[0] + 864e5 + 60e3 && alarms.get(R.ALARM)?.when === jq.pauseUntil);
+    await R.controlJob('stop', dq, clock); await R.controlJob('clear', dq, clock); store.delete('massSent');
+  }
+  {
     const watchFlow = build([['discovery', { watch: true }], ['account'], ['give', { items: [{ uaid: 'g1' }, { uaid: 'g2' }] }],
       ['request'], ['margin'], ['pace', { maxTrades: 5 }]]);
     const dw = deps({ profiles: async () => [] });
+    const de = deps({ profiles: async () => [{ id: 31, at: 2 }, { id: 32, at: 1 }] });
+    await R.startJob(build([['discovery'], ['account'], ['give', { items: [{ uaid: 'g1' }, { uaid: 'g2' }] }], ['request'], ['margin'], ['pace', { maxTrades: 1 }]]), de, clock);
+    await new Promise(res => setTimeout(res, 10));
+    const je = await R.getJob();
+    check('en continu : le nombre de trades du Rythme ne termine pas l’envoi', je.stats.sent === 1 && je.status === 'running');
+    await R.controlJob('stop', de, clock); await R.controlJob('clear', de, clock); store.delete('massSent');
     await R.startJob(watchFlow, dw, clock);
     await new Promise(res => setTimeout(res, 10));
     const jw = await R.getJob();
@@ -619,6 +636,10 @@ console.log('\nProfile discovery en continu');
 {
   const cfg = M.compileFlow(build([['discovery', { watch: true, max: 2 }], ['account'], ['give', { mode: 'all' }], ['request'], ['margin'], ['pace']]));
   check('le réglage « en continu » est compilé', cfg.targets[0].watch === true);
+  const dflt = M.compileFlow(build([['discovery'], ['account'], ['give', { mode: 'all' }], ['request'], ['margin'], ['pace']]));
+  check('branché à Profile discovery : en continu d’office, et l’envoi sans fin', dflt.targets[0].watch === true && dflt.pace.endless === true);
+  check('décoché, ou sans Profile discovery : le nombre de trades vaut', M.compileFlow(build([['discovery', { watch: false }], ['account'], ['give', { mode: 'all' }], ['request'], ['margin'], ['pace']])).pace.endless === false
+    && M.compileFlow(ready()).pace.endless === false);
   let list = [{ id: 21, at: 1 }, { id: 22, at: 3 }, { id: 23, at: 2 }];
   const d = deps({ profiles: async () => list });
   const job = { cfg, seen: {}, queue: [], log: [], src: cfg.targets.map(t => ({ ...t, at: 0, cursor: '', done: false })) };
@@ -631,7 +652,7 @@ console.log('\nProfile discovery en continu');
   list = [...list, { id: 24, at: 9 }];
   now += 121e3;
   check('un nouveau profil arrive : il est contacté, les anciens jamais deux fois', (await R.nextTarget(job, d, now))?.id === 24);
-  const plain = M.compileFlow(build([['discovery', { max: 2 }], ['account'], ['give', { mode: 'all' }], ['request'], ['margin'], ['pace']]));
+  const plain = M.compileFlow(build([['discovery', { max: 2, watch: false }], ['account'], ['give', { mode: 'all' }], ['request'], ['margin'], ['pace']]));
   const job2 = { cfg: plain, seen: {}, queue: [], log: [], src: plain.targets.map(t => ({ ...t, at: 0, cursor: '', done: false })) };
   await R.nextTarget(job2, d, now); await R.nextTarget(job2, d, now);
   check('sans « en continu » : la liste vidée, plus de cibles', await R.nextTarget(job2, d, now) === null);

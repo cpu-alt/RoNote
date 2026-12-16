@@ -62,6 +62,7 @@ const OPEN_MAX = 300;
 const VALUES_MAX_AGE = 2 * 3600e3;       // Rolimon's muet depuis plus longtemps : on n'envoie plus
 const FAILS_MAX = 2;                     // un item qui fait échouer deux envois est mis de côté
 const RATE_WINDOW = 3 * 3600e3;
+const SEND_LIMIT = 100;                  // Roblox : 100 trades envoyés sur 24 h glissantes (common/state.js)
 const WATCH_POLL = 2 * 60_000;           // Profile discovery en continu : la liste relue toutes les 2 min (le cache de Neuronal)
 const DAYS = 'massDays';                 // les trades du mass send partis, par jour local (panneau Stats)
 const DAYS_KEEP = 60;          // le rythme affiché : les envois des 3 dernières heures
@@ -432,7 +433,7 @@ export function massTick(deps, clock = Date.now, rnd = Math.random, slot = 0) {
 async function adopt(job) {
   const cur = await getJob(job.slot);
   if (!cur || cur.id !== job.id) return false;
-  if ((cur.ctl || 0) !== (job.ctl || 0)) for (const k of ['status', 'reason', 'endedAt', 'hooked', 'ctl', 'pauseUntil', 'streak', 'ask', 'approved', 'tsv']) job[k] = cur[k];
+  if ((cur.ctl || 0) !== (job.ctl || 0)) for (const k of ['status', 'reason', 'endedAt', 'hooked', 'ctl', 'pauseUntil', 'streak', 'ask', 'approved', 'tsv', 'quota']) job[k] = cur[k];
   return true;
 }
 
@@ -443,6 +444,17 @@ async function tickOnce(deps, clock, rnd, slot = 0) {
   if (lim > clock() && lim > (job.pauseUntil || 0)) job.pauseUntil = lim;
   if (job.pauseUntil > clock()) { await schedule(job, job.pauseUntil); await saveJob(job); return job; }
   job.pauseUntil = 0;
+  // La limite de Roblox (100 trades sur 24 h glissantes) atteinte : l'envoi attend que la plus vieille place revienne,
+  // au lieu d'aller au refus (et de finir en pause sur cinq erreurs). Aperçu et test n'envoient rien : pas concernés.
+  if (!job.test && deps.sent24) {
+    const sent = (await safe(() => deps.sent24(), null)) || [];
+    const day = sent.filter(t => clock() - t < 864e5).sort((a, b) => a - b);
+    if (day.length >= SEND_LIMIT) {
+      job.pauseUntil = day[day.length - SEND_LIMIT] + 864e5 + 60_000; job.quota = true;
+      await schedule(job, job.pauseUntil); await saveJob(job); return job;
+    }
+  }
+  job.quota = false;
   const me = Number(await deps.me()) || 0;
   if (!me) return locked(async () => { if (!(await adopt(job))) return getJob(slot); if (job.status === 'running') finish(job, 'paused', 'not-logged', clock()); await saveJob(job); return job; });
   if (!(await valuesOk(job, deps, clock()))) return locked(async () => { if (!(await adopt(job))) return getJob(slot); if (job.status === 'running') finish(job, 'paused', 'values', clock()); await saveJob(job); return job; });
@@ -510,7 +522,7 @@ async function tickOnce(deps, clock, rnd, slot = 0) {
       useItems(job, r.plan);
       job.stats.sent++; job.streak = 0; job.limits = 0;
       job.sentAt = [...(job.sentAt || []), clock()].filter(t => clock() - t < RATE_WINDOW).slice(-200);
-      if (job.stats.sent >= job.cfg.pace.maxTrades) finish(job, 'done', 'max', clock());
+      if (!job.cfg.pace.endless && job.stats.sent >= job.cfg.pace.maxTrades) finish(job, 'done', 'max', clock());
       continue;
     }
     if (r.kind === 'sent') {
@@ -556,7 +568,7 @@ async function countSent(job, plan, tradeId, now) {
   job.stats.sent++; job.streak = 0; job.limits = 0;
   job.sentAt = [...(job.sentAt || []), now].filter(t => now - t < RATE_WINDOW).slice(-200);
   await watchTrade(job, plan, tradeId, now);
-  if (job.stats.sent >= job.cfg.pace.maxTrades) finish(job, 'done', 'max', now);
+  if (!job.cfg.pace.endless && job.stats.sent >= job.cfg.pace.maxTrades) finish(job, 'done', 'max', now);
 }
 
 /** L'envoi (en pause) qui attend le code de ce défi, ou null : sans lui, le trade ne doit pas partir. */

@@ -21,6 +21,16 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: '2.19.19',
+    title: item('Profile discovery tourne sans fin', 'Profile discovery runs non-stop'),
+    items: [
+      item("Mass send : branché à Profile discovery, l'envoi tourne sans fin en attendant les nouveaux profils, jusqu'à ce que tu l'arrêtes.",
+        "Mass send: with Profile discovery connected, the run goes on non-stop waiting for new profiles, until you stop it."),
+      item("Mass send : à 100 trades sur 24 h (limite de Roblox), l'envoi attend qu'une place se libère au lieu d'échouer.",
+        "Mass send: at 100 trades in 24 h (Roblox's limit), the run waits for a slot to free up instead of failing.")
+    ]
+  },
+  {
     version: '2.19.18',
     title: item('Le mass send ménage Roblox', 'Mass send goes easy on Roblox'),
     items: [

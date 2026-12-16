@@ -5,7 +5,7 @@ import { openSecret, useOpen, massSecret, codeNow } from '../common/totp.js';
 import {
   getSettings, saveSettings, replaceSettings, cleanSettings, getState, setState, getStreams, saveStreams,
   pushHistory, getHistory, keepWithToday, clearHistory, getPortfolio, savePortfolio,
-  getPortfolioReport, savePortfolioReport, noteSent, noteCounterSent
+  getPortfolioReport, savePortfolioReport, noteSent, noteCounterSent, sentWindow
 } from '../common/state.js';
 import { getCatalog, readEntry, valueChanges } from '../common/roli.js';
 import { pageDetail, analyzePage, capturedForPage, resolveNames, findByName, addKnownInstances, goneItems } from '../common/page-trade.js';
@@ -1635,6 +1635,8 @@ function massDeps() {
       }
       return { items };
     },
+    // Mes envois des dernières 24 h (state.sentAt, tenu par afterSend) : la limite de Roblox, sans requête.
+    sent24: async () => sentWindow(await getState()),
     // Le temps laissé entre deux joueurs lus chez Roblox (ms), doublé après chaque freinage (mass.js).
     robloxGap: 2500,
     owners: (itemId, cursor) => api.getItemOwners(itemId, cursor),

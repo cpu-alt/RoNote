@@ -73,7 +73,7 @@ export const BLOCKS = {
     defaults: { items: [], days: 3, held: 0, max: 100 } },
   discovery: { stage: 0, icon: 'radar',   title: 'Profile discovery',   target: true,
     hint: 'Les profils que Neuronal a repérés, filtrés par palier (rookie, ghost…), valeur minimale et comptes de stockage.',
-    defaults: { kind: 'both', tiers: [], min: 0, noStorage: true, max: 100, watch: false } },
+    defaults: { kind: 'both', tiers: [], min: 0, noStorage: true, max: 100, watch: true } },
   deals:     { stage: 0, icon: 'flame',   title: 'Trade ads (Deals)',   target: true,
     hint: "Les joueurs qui viennent de poster un trade ad sur Rolimon's, tels que l'onglet Deals les montre (Neuronal).",
     defaults: { since: 0, grades: [], min: 0, robux: false, offers: [], wants: [], max: 100 } },
@@ -610,7 +610,8 @@ export function compileSource(b) {
       tiers: (b.tiers || []).filter(x => TIERS.includes(x)), min: Math.max(0, num(b.min)), noStorage: b.noStorage !== false,
       max: clampInt(b.max, 1, SOURCE_CAP, 100),
       // En continu (16 déc., MYd) : la liste vidée, la source attend les nouveaux profils au lieu de finir l'envoi.
-      watch: !!b.watch
+      // D'office : « branché à Profile discovery, ça continue non stop ». Décoché, elle s'arrête comme avant.
+      watch: b.watch !== false
     };
     default: {
       // Un bloc d'avant ces réglages (sans `kinds`) gardait tout le journal : il le garde.
@@ -677,6 +678,9 @@ export function compileFlow(flow) {
     pace: {
       delay: clampInt(pace.delay, MIN_DELAY, 3600, 60),
       maxTrades: clampInt(pace.maxTrades, 1, MAX_TRADES, 25),
+      // Profile discovery en continu : l'envoi ne finit pas au nombre de trades, il tourne jusqu'à ce qu'on l'arrête
+      // (la limite de Roblox, 100 sur 24 h, le fait attendre : background/mass.js).
+      endless: blocks.some(b => b.type === 'discovery' && b.watch !== false),
       skipDays: clampInt(pace.skipDays, 0, 90, 7)
     }
   };
@@ -1085,12 +1089,13 @@ export function sendRoom(sent, jobs, now = Date.now(), limit = 100) {
   const freed = times.filter(t => t + DAY <= end).length;
   const room = Math.min(limit, left + freed);
   const live = (jobs || []).filter(j => j && !j.test && !j.preview && (j.status === 'running' || j.status === 'paused'));
-  const rest = (j) => Math.max(0, num(j.cfg?.pace?.maxTrades) - num(j.stats?.sent));
+  const rest = (j) => (j.cfg?.pace?.endless ? Infinity : Math.max(0, num(j.cfg?.pace?.maxTrades) - num(j.stats?.sent)));
   const queued = live.reduce((n, j) => n + rest(j), 0);
   const pace = live.filter(j => j.status === 'running').reduce((n, j) => {
     const from = Math.max(now, num(j.pauseUntil), num(j.nextAt));
     const step = Math.max(30, num(j.cfg?.pace?.delay, 60)) * 1000;
     return n + (from >= end ? 0 : Math.min(rest(j), 1 + Math.floor((end - from) / step)));
   }, 0);
-  return { sent: times.length, limit, left, freed, room, queued, planned: Math.min(room, pace), nextFree: times.length ? times[0] + DAY : 0 };
+  return { sent: times.length, limit, left, freed, room, queued, planned: Math.min(room, pace), nextFree: times.length ? times[0] + DAY : 0,
+    endless: live.some(j => j.cfg?.pace?.endless) };
 }
