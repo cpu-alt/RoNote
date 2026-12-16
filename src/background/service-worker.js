@@ -1550,6 +1550,8 @@ async function sendNewTrade(msg) {
 
 /* ------------------------------ mass send ------------------------------ */
 
+const PRESCREEN_AGE = 3 * 86400e3;   // un scan Rolimon's plus vieux ne sert pas à écarter un joueur
+
 /** Mes items ou ceux d'un joueur, évalués avec le catalogue : ce que le moteur du mass send compare. */
 async function massItems(uid, mine, fresh = false) {
   const [inv, settings] = await Promise.all([collectiblesOf(uid, fresh, mine), getSettings()]);
@@ -1618,6 +1620,23 @@ function massDeps() {
     // Les joueurs à qui j'ai déjà un trade en attente : la liste des Envoyés déjà en mémoire (aucune requête).
     pendingWith: async () => ((await getState()).snapshot?.outbound || []).map(t => Number(t?.partner?.id)).filter(Boolean),
     canTrade: (uid) => api.canTradeWith(uid),
+    // 16 déc. (MYd : « HTTP 429 » après 11 joueurs, 10 sautés) : l'inventaire du joueur vu par Rolimon's, sans aucune
+    // requête Roblox. Le moteur y cherche une offre avant de lire son inventaire Roblox (jusqu'à 15 pages). null : pas
+    // de tri possible (privé, jamais scanné, scan trop vieux, Rolimon's muet), le joueur passe par Roblox comme avant.
+    prescreen: async (uid) => {
+      const a = await api.getPlayerAssets(uid);
+      if (a.terminated) return { terminated: true };
+      if (a.private || !a.scannedAt || Date.now() - a.scannedAt > PRESCREEN_AGE) return null;
+      const cat = await getCatalog(await getSettings());
+      const holds = new Set((a.holds || []).map(String));
+      const items = [];
+      for (const [assetId, list] of Object.entries(a.copies || {})) {
+        for (const u of list) items.push({ ...resolveItem({ assetId: Number(assetId), id: 'r' + u }, cat), onHold: holds.has(u) });
+      }
+      return { items };
+    },
+    // Le temps laissé entre deux joueurs lus chez Roblox (ms), doublé après chaque freinage (mass.js).
+    robloxGap: 2500,
     owners: (itemId, cursor) => api.getItemOwners(itemId, cursor),
     // Le registre des copies Rolimon's : la même page (gardée 2 min) que le graphique d'une fiche.
     copies: (itemId) => api.getItemCopies(itemId),

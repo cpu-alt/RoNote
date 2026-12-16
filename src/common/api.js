@@ -1563,12 +1563,15 @@ export async function getPlayerInfo(userId) {
 export async function getPlayerAssets(userId) {
   const j = await rolimons(`${ROLIMONS}/playerassets/${userId}`, 'inventaire');
   const raw = j.playerAssets || {};
-  const counts = {};
-  for (const [assetId, copies] of Object.entries(raw)) {
-    counts[assetId] = Array.isArray(copies) ? copies.length : Number(copies) || 0;
+  const counts = {}, copies = {};
+  for (const [assetId, list] of Object.entries(raw)) {
+    counts[assetId] = Array.isArray(list) ? list.length : Number(list) || 0;
+    if (Array.isArray(list)) copies[assetId] = list.map(String);
   }
   return {
     counts,
+    copies,          // { [assetId]: [userAssetId, …] } : le tri du mass send avant toute requête Roblox
+
     holds: Array.isArray(j.holds) ? j.holds : [],
     private: !!j.playerPrivacyEnabled,
     terminated: !!j.playerTerminated,

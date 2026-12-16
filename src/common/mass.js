@@ -1056,7 +1056,8 @@ export const SKIP_LABEL = {
   'bad-size': 'offre mal formée',
   verify: "ton inventaire n'a pas pu être relu : rien n'est parti",
   refused: 'passé par toi (mode confirmation)',
-  'cannot-check': "Roblox n'a pas confirmé qu'il peut trader avec toi : rien n'est parti"
+  'cannot-check': "Roblox n'a pas confirmé qu'il peut trader avec toi : rien n'est parti",
+  terminated: 'compte banni'
 };
 
 /* -------------------------------- stats (16 déc.) -------------------------------- */

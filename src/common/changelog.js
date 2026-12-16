@@ -21,6 +21,16 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: '2.19.18',
+    title: item('Le mass send ménage Roblox', 'Mass send goes easy on Roblox'),
+    items: [
+      item("Mass send : un joueur sans offre possible d'après son inventaire Rolimon's est écarté sans aucune requête Roblox. Beaucoup moins de « HTTP 429 ».",
+        "Mass send: a player with no possible offer according to their Rolimon's inventory is ruled out without any Roblox request. Far fewer “HTTP 429”."),
+      item("Mass send : lectures Roblox espacées, et une première pause de 2 min (au lieu de 10) quand Roblox freine.",
+        "Mass send: Roblox reads are spaced out, and the first pause is 2 min (instead of 10) when Roblox slows you down.")
+    ]
+  },
+  {
     version: '2.19.17',
     title: item('Profile discovery en continu', 'Continuous Profile discovery'),
     items: [

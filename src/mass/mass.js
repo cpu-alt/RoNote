@@ -1523,7 +1523,7 @@ function logRow(e) {
   const d = Number(e.getValue) - Number(e.giveValue);
   const m = Number.isFinite(e.margin) ? `<span class="${e.margin >= 0 ? 'up' : 'down'} num">${e.margin > 0 ? '+' : ''}${e.margin} %${Number.isFinite(d) ? ` · ${signed(d)}` : ''}</span>` : '';
   const kind = { sim: tt('simulé'), sent: tt('envoyé'), skip: tt('sauté'), error: tt('erreur'), challenge: tt('2 étapes'), limited: tt('freiné'), offer: tt('offre'), cancel: tt('annulé (devenu perdant)'), info: tt('à savoir'), 'me-blocked': tt('ton compte bloqué') }[e.kind] || e.kind;
-  const why = e.kind === 'skip' ? tt(SKIP_LABEL[e.reason] || e.reason || '') : e.msg ? tt(e.msg)
+  const why = e.kind === 'skip' ? tt(SKIP_LABEL[e.reason] || e.reason || '') + (e.pre ? ` · ${tt('vu chez Rolimon’s')}` : '') : e.msg ? tt(e.msg)
     : e.tradeId ? `#${Number(e.tradeId)}${e.retried ? ' · ' + tt('offre remontée après un refus') : ''}` : '';
   return `<tr><td class="num">${when}</td><td>${who}</td><td>${what}</td><td>${m}</td><td class="k-${esc(e.kind)}">${esc(kind)} <span class="muted">${esc(why)}</span></td></tr>`;
 }
@@ -1622,6 +1622,7 @@ function renderRun() {
       <span class="bar-p"><i style="width:${Math.min(100, (j.stats.sent / max) * 100)}%"></i></span>
       <span class="kv">${esc(tt('Regardés'))} <b>${j.stats.examined}</b></span>
       <span class="kv">${esc(tt('Sautés'))} <b>${j.stats.skipped}</b></span>
+      ${j.stats.spared ? `<span class="kv" title="${esc(tt('Écartés d’après leur inventaire Rolimon’s, sans aucune requête Roblox : autant de freinage évité.'))}">${esc(tt('Sans requête Roblox'))} <b>${j.stats.spared}</b></span>` : ''}
       ${j.stats.cancelled ? `<span class="kv">${esc(tt('Annulés'))} <b>${j.stats.cancelled}</b></span>` : ''}
       ${pace.perHour ? `<span class="kv">${esc(tt('Rythme'))} <b>${esc(tt('{n} / h', { n: pace.perHour }))}</b></span>` : ''}
       ${pace.end ? `<span class="kv">${esc(tt('Fin estimée vers {t}', { t: new Date(pace.end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }))}</span>` : ''}

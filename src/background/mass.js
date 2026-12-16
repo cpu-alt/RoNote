@@ -14,11 +14,14 @@
  *  un trade de moi en attente est sauté sans requête ; si Roblox refuse parce
  *  qu'un de ses items est parti, l'offre est remontée une fois sur son
  *  inventaire relu ; un refus lié à ses réglages de trade n'est pas une panne ;
- *  et Roblox qui freine encore double la pause (10, 20, 40, 60 min).
+ *  et Roblox qui freine encore allonge la pause (2, 5, 10, 20, 40, 60 min).
+ *
+ *  16 déc. : avant toute requête Roblox, l'inventaire du joueur vu par Rolimon's (deps.prescreen) écarte ceux chez
+ *  qui aucune offre ne tombe ; les lectures Roblox restantes sont espacées (deps.robloxGap).
  *
  *  Rien ne part sans le bouton « Lancer » de la page Mass send. Le job
  *  s'arrête seul : nombre de trades atteint, plus de cibles, ou Roblox qui
- *  freine (429 : pause de 10 min, puis plus longue ; vérification en deux étapes : pause,
+ *  freine (429 : pause de 2 min, puis plus longue ; vérification en deux étapes : pause,
  *  le joueur reprend à la main). Cinq erreurs de suite le mettent en pause.
  *
  *  Le réseau passe par `deps`, fourni par le service worker : ce module ne
@@ -47,7 +50,9 @@ const SENT = 'massSent';
 const LOG_CAP = 300;
 const TICK_TARGETS = 6;
 const TICK_BUDGET = 20_000;
-const LIMIT_PAUSE = 10 * 60_000;
+const SPARED_MAX = 20;                   // joueurs écartés par Rolimon's (sans requête Roblox) en un tour, au plus
+// Roblox qui freine : 2 min d'abord (sa fenêtre est courte), puis 5, 10, 20, 40 et 60 min s'il freine encore.
+const LIMIT_STEPS = [2, 5, 10, 20, 40, 60].map(m => m * 60_000);
 const ERRORS_MAX = 5;
 const SENT_KEEP = 90 * 86400e3;
 const FLOWS_MAX = 20;
@@ -56,7 +61,6 @@ const OPEN_KEEP = 7 * 86400e3;
 const OPEN_MAX = 300;
 const VALUES_MAX_AGE = 2 * 3600e3;       // Rolimon's muet depuis plus longtemps : on n'envoie plus
 const FAILS_MAX = 2;                     // un item qui fait échouer deux envois est mis de côté
-const LIMIT_PAUSE_MAX = 60 * 60_000;     // Roblox qui freine encore : 10, 20, 40 puis 60 min au plus
 const RATE_WINDOW = 3 * 3600e3;
 const WATCH_POLL = 2 * 60_000;           // Profile discovery en continu : la liste relue toutes les 2 min (le cache de Neuronal)
 const DAYS = 'massDays';                 // les trades du mass send partis, par jour local (panneau Stats)
@@ -120,7 +124,7 @@ function newJob(flow, cfg, now, preview = false, test = false, confirm = false, 
  */
 function limitPause(job, now) {
   job.limits = (job.limits || 0) + 1;
-  job.pauseUntil = now + Math.min(LIMIT_PAUSE_MAX, LIMIT_PAUSE * 2 ** (job.limits - 1));
+  job.pauseUntil = now + LIMIT_STEPS[Math.min(LIMIT_STEPS.length, job.limits) - 1];
   put(LIMIT_UNTIL, job.pauseUntil).catch(() => {});
 }
 
@@ -220,6 +224,23 @@ async function processTarget(job, tgt, ctx) {
   if (last && job.cfg.pace.skipDays && now - last < job.cfg.pace.skipDays * 86400e3) return { kind: 'skip', reason: 'recent' };
   // Un trade de moi attend déjà sa réponse (envoyé d'ici ou à la main) : un second ne ferait que l'agacer.
   if (ctx.pending?.has(tgt.id)) return { kind: 'skip', reason: 'pending' };
+  // Mode confirmation : le tirage de « tout mon inventaire » est fixe pour un joueur, sinon le trade validé
+  // ne reviendrait jamais à l'identique au tour suivant.
+  const rand = () => (job.confirm ? seeded(`${job.id}:${tgt.id}`)() : Math.random);
+  // Les items déjà envoyés pendant cet envoi : un projected à son prix tourne avec les autres (common/mass.js planPriced).
+  const cfg = job.used ? { ...job.cfg, used: job.used } : job.cfg;
+  // 16 déc. : son inventaire vu par Rolimon's (aucune requête Roblox). Aucune offre n'y tombe : écarté tout de suite,
+  // sans « peut-on échanger » ni inventaire Roblox. Une offre possible : il passe aux contrôles Roblox habituels.
+  if (deps.prescreen) {
+    const pre = await safe(() => deps.prescreen(tgt.id), null);
+    if (pre?.terminated) return { kind: 'skip', reason: 'terminated', pre: true };
+    if (pre?.items) {
+      const p = planOffer(mine, pre.items, cfg, tgt.wanted, rand());
+      if (p.skip === 'no-candidates' || p.skip === 'no-match') return { kind: 'skip', reason: p.skip, pre: true };
+    }
+  }
+  // Les lectures Roblox, espacées (robloxGap) : en rafale, Roblox répond 429.
+  await ctx.space?.();
   // Avant l'inventaire (plusieurs pages) : une petite requête, gardée 5 min, écarte ceux qui ont fermé leurs trades.
   // Rien ne part sans le « oui » de Roblox : sans réponse, une seconde demande ; toujours rien, ce joueur est sauté.
   let can = await safe(() => deps.canTrade(tgt.id), null);
@@ -235,11 +256,6 @@ async function processTarget(job, tgt, ctx) {
     return e?.status === 429 ? { kind: 'limited', msg: String(e?.message || e) } : { kind: 'skip', reason: 'error', msg: String(e?.message || e) };
   }
   if (inv?.private) return { kind: 'skip', reason: 'private' };
-  // Mode confirmation : le tirage de « tout mon inventaire » est fixe pour un joueur, sinon le trade validé
-  // ne reviendrait jamais à l'identique au tour suivant.
-  const rand = () => (job.confirm ? seeded(`${job.id}:${tgt.id}`)() : Math.random);
-  // Les items déjà envoyés pendant cet envoi : un projected à son prix tourne avec les autres (common/mass.js planPriced).
-  const cfg = job.used ? { ...job.cfg, used: job.used } : job.cfg;
   const plan = planOffer(mine, inv?.items || [], cfg, tgt.wanted, rand());
   if (plan.skip) return { kind: 'skip', reason: plan.skip };
   if (job.preview) return { kind: 'offer', plan };
@@ -365,7 +381,7 @@ function entryOf(tgt, r) {
       a: Number(i.assetId) || undefined, b: Number(i.bundleId) || undefined, l: Number(i.legacyAssetId) || undefined }));
     return { ...base, kind: r.kind, items: { give: side(r.plan.give), get: side(r.plan.get) }, gap: r.plan.gap };
   }
-  if (r.kind === 'skip') return { ...base, kind: 'skip', reason: r.reason };
+  if (r.kind === 'skip') return { ...base, kind: 'skip', reason: r.reason, ...(r.pre ? { pre: true } : {}) };
   if (r.kind === 'sent') return { ...base, kind: 'sent', tradeId: r.tradeId, retried: r.retried || undefined };
   if (r.kind === 'offer') return { ...base, kind: 'offer' };
   return { ...base, kind: r.kind, msg: r.msg || null };
@@ -443,10 +459,19 @@ async function tickOnce(deps, clock, rnd, slot = 0) {
   // Pause, reprise ou arrêt pendant ce tour (controlJob, sur une autre copie du job) : relu avant chaque joueur
   // et juste avant chaque envoi ; sans ça, la fin du tour réécrivait « en cours » par-dessus l'arrêt.
   const overruled = async () => { const cur = await getJob(slot); return !cur || cur.id !== job.id || (cur.ctl || 0) !== (job.ctl || 0); };
-  const ctx = { deps, mine, me, sentMap, pending, now: 0, overruled };
+  // Le joueur précédent lu chez Roblox : le suivant attend `robloxGap`, deux fois plus après chaque freinage.
+  let lastRoblox = 0;
+  const space = async () => {
+    const gap = (deps.robloxGap || 0) * 2 ** Math.min(3, job.limits || 0);
+    const left = lastRoblox + gap - Date.now();
+    if (gap && left > 0) await new Promise(res => setTimeout(res, left));
+    lastRoblox = Date.now();
+  };
+  const ctx = { deps, mine, me, sentMap, pending, now: 0, overruled, space };
   const t0 = clock();
   let sent = false, examined = 0;
-  while (!sent && examined < TICK_TARGETS && clock() - t0 < TICK_BUDGET && job.status === 'running') {
+  let spared = 0;
+  while (!sent && examined < TICK_TARGETS && spared < SPARED_MAX && clock() - t0 < TICK_BUDGET && job.status === 'running') {
     if (await overruled()) break;
     let tgt;
     try { tgt = await nextTarget(job, deps, clock()); } catch (e) {
@@ -473,7 +498,11 @@ async function tickOnce(deps, clock, rnd, slot = 0) {
       break;
     }
     log(job, entry, clock());
-    if (r.kind === 'skip') { job.stats.skipped++; job.stats.why ||= {}; job.stats.why[r.reason] = (job.stats.why[r.reason] || 0) + 1; continue; }
+    if (r.kind === 'skip') {
+      job.stats.skipped++; job.stats.why ||= {}; job.stats.why[r.reason] = (job.stats.why[r.reason] || 0) + 1;
+      if (r.pre) { job.stats.spared = (job.stats.spared || 0) + 1; examined--; spared++; }   // sans requête Roblox : ne compte pas dans le tour
+      continue;
+    }
     // Un trade simulé compte comme envoyé pour le nombre et le rythme, sans rien laisser derrière lui :
     // pas de « déjà contacté », pas de surveillance. Le tour continue, pour en voir plus vite.
     if (r.kind === 'sim') {

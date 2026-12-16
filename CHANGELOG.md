@@ -3,6 +3,12 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.18 : le mass send ménage Roblox
+
+- **Mass send : beaucoup moins de « HTTP 429 ».** Avant de lire l'inventaire Roblox d'un joueur (jusqu'à 15 pages, plus une vérification « peut-on échanger »), RoNote cherche une offre dans son inventaire vu par Rolimon's, sans aucune requête Roblox. Si rien n'y tombe, ou si le compte est banni, le joueur est écarté tout de suite ; le journal le marque « vu chez Rolimon's » et le panneau compte ces joueurs « Sans requête Roblox ». Un joueur sans scan Rolimon's récent (moins de 3 jours) ou privé passe par Roblox comme avant.
+- **Mass send : les lectures Roblox sont espacées** de 2,5 s entre deux joueurs, et deux fois plus après chaque freinage.
+- **Mass send : un freinage de Roblox coûte moins cher.** La première pause dure 2 min au lieu de 10, puis 5, 10, 20, 40 et 60 min si Roblox freine encore ; un trade parti remet le compteur à zéro.
+
 ## v2.19.17 : Profile discovery en continu
 
 - **Mass send : Profile discovery en continu.** Une case « Attendre les nouveaux profils, sans s'arrêter » dans le bloc Profile discovery. RoNote commence par les profils les plus récents, puis, la liste vidée, l'envoi ne se termine plus : il relit la liste toutes les 2 minutes et envoie à chaque nouveau profil, jamais deux fois au même. Le panneau de l'envoi affiche « En attente de nouveaux profils » avec le compte à rebours. L'envoi s'arrête au nombre de trades du bloc Rythme, ou quand tu l'arrêtes.

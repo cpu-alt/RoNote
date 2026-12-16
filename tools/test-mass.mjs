@@ -467,7 +467,7 @@ console.log('\nGarde-fous : contrôle avant envoi, values, trades envoyés surve
   check('refus « privacy » : sauté (n\'accepte pas les trades), pas compté en erreur', j8.stats.errors === 0 && !Object.keys(j8.fails || {}).length
     && j8.log.some(e => e.reason === 'cannot-trade'));
 
-  // Roblox freine encore : la pause double (10 puis 20 min), un envoi réussi remet à zéro.
+  // Roblox freine encore : la pause s'allonge (2 puis 5 min), un envoi réussi remet à zéro.
   const d9 = deps({ send: async () => ({ error: 'Too many requests', status: 429 }) });
   await reset(d9);
   await R.startJob(one(), d9, clock);
@@ -475,7 +475,7 @@ console.log('\nGarde-fous : contrôle avant envoi, values, trades envoyés surve
   const p1 = (await R.getJob()).pauseUntil - now;
   now += p1 + 1000; await R.massTick(d9, clock);
   const j9 = await R.getJob();
-  check('429 de suite : pause de 10 min, puis de 20', p1 === 10 * 60e3 && j9.pauseUntil - now === 20 * 60e3 && j9.limits === 2);
+  check('429 de suite : pause de 2 min, puis de 5', p1 === 2 * 60e3 && j9.pauseUntil - now === 5 * 60e3 && j9.limits === 2);
   await reset(d9);
 
   // Arrêté pendant un tour (lecture d'inventaire lente) : rien ne part, et la fin du tour ne relance pas le job.
@@ -782,6 +782,23 @@ console.log('\nProjected flip : Smart, et le mode test');
   check('… sans URL valide, rien n’est posté', !(await S.postHook('https://evil.example/x', msg, async () => ({ ok: true }))));
   check('… sans laisser de « déjà contacté » ni de surveillance', !Object.keys((await chrome.storage.local.get('massSent')).massSent || {}).length
     && !((await chrome.storage.local.get('massOpen')).massOpen || []).length);
+}
+
+console.log('\nTri par Rolimon’s avant Roblox');
+{
+  store.clear();
+  const asked = [];
+  // 11 : rien chez lui chez Rolimon's ; 12 : une offre possible ; 13 : compte banni ; 14 : pas de scan (null).
+  const d = deps({
+    canTrade: async (uid) => { asked.push(uid); return true; },
+    prescreen: async (uid) => uid === 11 ? { items: [] } : uid === 12 ? { items: [item('r12', 100, 1150)] } : uid === 13 ? { terminated: true } : null
+  });
+  const pv = await R.previewFlow(ready(), d, 5, () => 1e12);
+  const why = Object.fromEntries(pv.log.filter(e => e.uid).map(e => [e.uid, e.reason || e.kind]));
+  check('rien ne tombe chez Rolimon’s : écarté sans aucune requête Roblox', why[11] === 'no-candidates' && !asked.includes(11));
+  check('compte banni : écarté sans requête Roblox', why[13] === 'terminated' && !asked.includes(13));
+  check('une offre possible, ou pas de scan Rolimon’s : contrôlé chez Roblox comme avant', asked.includes(12) && asked.includes(14) && why[12] === 'offer');
+  store.clear();
 }
 
 console.log('\nStats : ce qui peut encore partir aujourd’hui');
