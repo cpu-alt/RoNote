@@ -3,79 +3,36 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
-## v2.19.30 : le nom court
+## v2.20.0 : le Mass send passe en pilote automatique
 
-- **L'extension s'appelle simplement « RoNote »** : l'en-tête du panneau latéral de Chrome n'affiche plus « RoNote : alertes et values de trades pour Roblox ». Le résumé de la fiche garde les mots-clés.
-- **Mass send, offre habillée : « Accompagnement : seulement ces items ».** Choisis les items qui peuvent accompagner un projected : RoNote ne prend plus qu'eux (vide : il choisit dans ton inventaire, comme avant). Les items d'une annonce Trade ads ne sont plus ajoutés que s'ils sont dans cette liste : jamais un item que tu n'as pas coché.
+Le Mass send devient un vrai outil de flip : il tourne seul, trouve plus d'offres, en rate moins, et dit pourquoi.
 
-## v2.19.29 : ce que son annonce demande
+### Une stratégie plus fine
+- **Flip de projecteds en Smart, repensé.** Un projected compte à son RAP actuel ; RoNote cherche ta win en value pendant que le joueur voit sa win au RAP.
+- **Curseur « partage du gain »** : de « Tout pour toi » à « Win claire pour lui », toujours une win en value pour toi.
+- **Replis automatiques** : si le flip ne trouve rien pour un joueur, RoNote essaie un Free upgrade (tes petits items RAP), puis un Downgrade RAP (un de tes gros items RAP).
+- **Smart ne laisse plus passer un joueur** quand une offre correcte existe : il relâche ses exigences par paliers, jamais sous l'égalité en value pour toi, jamais une offre où le joueur perd au RAP.
+- **Trade ads** : les items que son annonce demande et que tu as autorisés entrent dans l'offre, si elle tient.
+- **Offre habillée maîtrisée** : choisis exactement les items qui peuvent accompagner un projected, ou mode Smart qui mêle items à value et items RAP.
+- **« Ton gain se mesure en »** remplace « Comparer sur » : visible, expliqué, imposé quand la stratégie le fixe.
 
-- **Mass send, source Trade ads, projecteds en Smart : les items que son annonce demande et que tu as entrent dans l'offre**, le moins cher d'abord, tant qu'elle reste dans toutes tes règles (ta win en value, son gain au RAP, 4 items par côté, tes exclusions). Le journal le marque « 1 item(s) de son annonce ajouté(s) ».
+### Il tourne sans s'arrêter
+- **Profile discovery en continu** : les profils les plus récents d'abord, puis chaque nouveau au fil de l'eau, jusqu'à ce que tu arrêtes.
+- **Limite Roblox gérée** : à 100 trades sur 24 h, l'envoi attend qu'une place se libère au lieu d'échouer.
+- **Code 2FA dans une fenêtre** : tu le tapes, le trade part, l'envoi reprend.
 
-## v2.19.28 : une win au RAP pour lui, en value pour toi
+### Il ménage Roblox
+- **Tri par Rolimon's avant toute requête Roblox** : un joueur sans offre possible est écarté sans rien demander à Roblox. Beaucoup moins de « HTTP 429 ».
+- Lectures Roblox espacées, et une première pause de 2 min (au lieu de 10) si Roblox freine.
+- Flip accepte la demande Normale ou non notée quand rien n'a une demande Haute : beaucoup moins de joueurs sautés.
 
-- **Mass send, projecteds en Smart : « Smart : partage du gain ».** Un curseur de « Tout pour toi » à « Win claire pour lui » : toujours une win en value pour toi (jamais sous l'égalité), et plus il va à droite, plus RoNote préfère les offres où le joueur voit un gros gain au RAP.
-- **Smart « Value et RAP » retiré** : gagner au RAP, c'est que le joueur y perd, et il refusait (un envoi parti à −5,1 % au RAP pour lui). Un réglage resté d'avant se lit comme Smart en value.
-- **Flip : beaucoup moins de joueurs sautés.** Quand rien chez lui n'a une demande Haute, RoNote accepte la demande Normale ou pas encore notée par Rolimon's (la plupart des petits limiteds), toujours pas en baisse.
+### Il dit ce qu'il fait
+- **Stats du jour** : ce qui peut encore partir aujourd'hui, envois par jour, rythme.
+- **Le journal explique chaque joueur sauté** : l'offre la plus proche et la fourchette demandée, ou la règle qui bloque, « vu chez Rolimon's », « repli : Free upgrade »…
 
-## v2.19.27 : projected au RAP actuel
-
-- **Mass send : un projected sans value compte de nouveau à son RAP actuel**, plus à l'estimation de Neuronal (introduite en 2.19.15). Le flip Smart se règle sur ce que lisent les deux joueurs : ton gain en value se mesure contre le RAP du projected, le joueur voit son gain au RAP.
-
-## v2.19.26 : les replis
-
-- **Mass send, bloc Stratégie : « Si rien ne passe, essayer ensuite ».** Coche Free upgrade et/ou Downgrade RAP : pour un joueur où la stratégie principale (un flip de projected, par exemple) ne trouve aucune offre, RoNote essaie dans l'ordre plusieurs de tes petits items RAP contre un de ses items à value (Free upgrade), puis un de tes gros items RAP contre plusieurs de ses items (Downgrade RAP). Seulement tes items RAP (sans value), hors exclusions et hors items choisis ; ta fourchette de profit s'applique. Le journal marque « repli : Free upgrade ».
-
-## v2.19.25 : Smart trouve un envoi
-
-- **Mass send, projecteds en Smart : quand rien ne tombe dans la fourchette, RoNote se replie au lieu de sauter le joueur.** D'abord un gain en value seulement (le joueur gagnant au RAP), puis le joueur au moins à égalité au RAP. Jamais sous l'égalité en value pour toi (−3 % au pire), jamais une offre où le joueur perd au RAP. « Value et RAP » demandait un item aussi surcoté que le projected : presque rien ne passait. Le journal marque ces envois « Smart : gain en value seulement ».
-
-## v2.19.24 : le journal dit pourquoi rien ne part
-
-- **Mass send : « aucune offre dans ta fourchette de profit » dit maintenant pourquoi.** Le journal ajoute l'offre la plus proche et la fourchette demandée (« la plus proche : −10 % (il faut de +5 % à +30 %) »), ou la règle qui a écarté le plus d'offres (le joueur y perdrait au RAP, tu y perdrais en value…).
-
-## v2.19.23 : la base du gain, claire
-
-- **Mass send, bloc Stratégie : « Comparer sur » devient « Ton gain se mesure en »**, sorti des réglages avancés. Chaque choix (Value, RAP, Les deux) s'explique en une ligne. Pour Projected mass et Free upgrade, plus de choix : value pour toi, RAP pour lui, c'est le principe (un « RAP » resté d'avant n'y compte plus). Le résumé dit « Flip · gain en value ».
-
-## v2.19.22 : le focus du popup tenu au carré
-
-- **Fiche joueur ouverte sur un autre joueur : Tab avance d'un élément à la fois**, au lieu d'en sauter un de plus à chaque joueur ouvert, et la fermeture rend le focus à la bonne ligne.
-- **Contre-trade ouvert depuis un zoom :** à la fermeture, le focus revient au déclencheur au lieu de se perdre.
-- **Fenêtre « Envoyer un trade » :** Tab reste dans la fenêtre, et la fermer rend le focus au bouton (sans toucher à la fiche joueur ouverte dessous).
-- **Menu du compte ouvert :** un chiffre, R ou T le ferme au lieu de le laisser flotter par-dessus le nouvel onglet.
-
-## v2.19.21 : raccourcis clavier sans anneau bleu
-
-- **Popup : les raccourcis clavier ne laissent plus d'anneau bleu** sur l'icône cliquée avant (chiffres, R, T, H). Si tu navigues au clavier (Tab, flèches), le focus suit le nouvel onglet au lieu de se perdre.
-
-## v2.19.19 : Profile discovery tourne sans fin
-
-- **Mass send : branché à Profile discovery, l'envoi ne s'arrête plus.** « En continu » est coché d'office (scénarios déjà faits compris) : RoNote prend les profils les plus récents, puis attend les nouveaux et leur envoie au fil de l'eau, jusqu'à ce que tu arrêtes l'envoi. Le nombre de trades du bloc Rythme ne s'applique plus dans ce cas (le bloc l'explique) ; décocher « En continu » le remet.
-- **Mass send : la limite de Roblox fait attendre, pas échouer.** À 100 trades envoyés sur 24 h, l'envoi ne tente plus rien : il reste en cours et reprend quand la plus vieille place se libère (« Limite Roblox : reprise vers HH:MM »), au lieu d'accumuler les refus jusqu'à la pause.
-
-## v2.19.18 : le mass send ménage Roblox
-
-- **Mass send : beaucoup moins de « HTTP 429 ».** Avant de lire l'inventaire Roblox d'un joueur (jusqu'à 15 pages, plus une vérification « peut-on échanger »), RoNote cherche une offre dans son inventaire vu par Rolimon's, sans aucune requête Roblox. Si rien n'y tombe, ou si le compte est banni, le joueur est écarté tout de suite ; le journal le marque « vu chez Rolimon's » et le panneau compte ces joueurs « Sans requête Roblox ». Un joueur sans scan Rolimon's récent (moins de 3 jours) ou privé passe par Roblox comme avant.
-- **Mass send : les lectures Roblox sont espacées** de 2,5 s entre deux joueurs, et deux fois plus après chaque freinage.
-- **Mass send : un freinage de Roblox coûte moins cher.** La première pause dure 2 min au lieu de 10, puis 5, 10, 20, 40 et 60 min si Roblox freine encore ; un trade parti remet le compteur à zéro.
-
-## v2.19.17 : Profile discovery en continu
-
-- **Mass send : Profile discovery en continu.** Une case « Attendre les nouveaux profils, sans s'arrêter » dans le bloc Profile discovery. RoNote commence par les profils les plus récents, puis, la liste vidée, l'envoi ne se termine plus : il relit la liste toutes les 2 minutes et envoie à chaque nouveau profil, jamais deux fois au même. Le panneau de l'envoi affiche « En attente de nouveaux profils » avec le compte à rebours. L'envoi s'arrête au nombre de trades du bloc Rythme, ou quand tu l'arrêtes.
-
-## v2.19.16 : les stats du mass send
-
-- **Mass send : un panneau Stats.** Le bouton « Stats » en haut de la page ouvre quatre cartes : la limite de Roblox (tes trades envoyés sur 24 h glissantes, sur 100, et l'heure où la prochaine place revient), ce qui peut encore partir aujourd'hui jusqu'à minuit (les places libres et celles qui reviennent), ce qu'il reste à envoyer dans tes envois avec une estimation d'ici minuit à leur rythme, et les trades du mass send partis aujourd'hui, sur 7 jours, avec les 14 derniers jours en barres. Les chiffres suivent chaque envoi en direct.
-
-## v2.19.15 : le vrai prix des projecteds, et l'habillage Smart
-
-- **Mass send : un projected compte à son vrai prix.** Un projected sans value Rolimon's prenait son RAP (gonflé) pour value : une offre affichée « +8 % en value » ne te faisait rien gagner, et le joueur y perdait au RAP. Il vaut maintenant son vrai prix (le Fair de Neuronal, sinon le calcul de RoNote) dans l'offre, au contrôle d'avant envoi et dans la surveillance des trades envoyés. Tant que ce prix n'est pas connu, il n'est pas donné. Le bloc Items donnés affiche « Vrai prix » au lieu de « Value » pour ces projecteds.
-- **Mass send : l'habillage Smart.** Dans « Habiller l'offre », le choix « Smart » laisse RoNote essayer 1 à 3 items à côté du projected et garder le nombre qui fait la meilleure offre. Il mêle des items à value et des items RAP seulement (le joueur lit le RAP), jamais un projected ni un rare, chacun pas plus de la moitié du RAP du projected.
-
-## v2.19.14 : le code 2FA du mass send dans une fenêtre
-
-- **Mass send : une fenêtre pour taper le code 2FA.** Quand Roblox demande la vérification en deux étapes et que le code automatique n'est pas lié, l'envoi se met en pause et une petite fenêtre RoNote s'ouvre : tu tapes le code de ton application (ou celui reçu par e-mail ou SMS), le trade en attente part, il compte dans l'envoi, et l'envoi reprend tout seul. Fermée trop tôt, elle se rouvre par « Taper le code » dans le panneau de l'envoi (le défi attend 5 min). Un envoi arrêté entre-temps n'envoie plus rien.
+### Finitions
+- L'extension s'appelle simplement « RoNote » : le panneau latéral de Chrome est plus net.
+- Popup : plus d'anneau bleu avec les raccourcis clavier, focus toujours rendu au bon endroit, menu du compte refermé par un raccourci.
 
 ## v2.19.13 : le compteur des trades envoyés, et le Studio Flex
 

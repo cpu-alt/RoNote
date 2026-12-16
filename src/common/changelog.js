@@ -21,129 +21,21 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
-    version: '2.19.30',
-    title: item('Le nom court', 'The short name'),
+    version: '2.20.0',
+    title: item('Le Mass send passe en pilote automatique', 'Mass send goes on autopilot'),
     items: [
-      item("L'extension s'appelle simplement « RoNote » : le panneau latéral de Chrome est plus net.",
-        "The extension is now simply called “RoNote”: Chrome's side panel header is cleaner."),
-      item("Mass send : l'offre habillée peut se limiter aux items que tu choisis, et n'ajoute jamais un item non coché.",
-        "Mass send: a dressed offer can be limited to items you pick, and never adds an unpicked item.")
-    ]
-  },
-  {
-    version: '2.19.29',
-    title: item('Ce que son annonce demande', 'What their ad asks for'),
-    items: [item("Mass send : en Smart, depuis Trade ads, les items que l'annonce demande et que tu as sont ajoutés à l'offre si elle tient toujours.",
-      "Mass send: in Smart, from Trade ads, items the ad asks for that you own are added to the offer if it still holds.")]
-  },
-  {
-    version: '2.19.28',
-    title: item('Une win au RAP pour lui, en value pour toi', 'A RAP win for them, a value win for you'),
-    items: [
-      item("Mass send : curseur « partage du gain » pour les projecteds en Smart, et Smart « Value et RAP » retiré (le joueur y perdait au RAP).",
-        "Mass send: a “gain split” slider for Smart projecteds, and Smart “Value and RAP” removed (the player lost on RAP)."),
-      item("Mass send : Flip saute beaucoup moins de joueurs (demande Normale ou non notée acceptée quand rien n'a une demande Haute).",
-        "Mass send: Flip skips far fewer players (Normal or unrated demand accepted when nothing has High demand).")
-    ]
-  },
-  {
-    version: '2.19.27',
-    title: item('Projected au RAP actuel', 'Projected at current RAP'),
-    items: [item("Mass send : un projected compte à son RAP actuel, plus à une estimation, pour le flip Smart.",
-      "Mass send: a projected counts at its current RAP, not an estimate, for the Smart flip.")]
-  },
-  {
-    version: '2.19.26',
-    title: item('Les replis', 'Fallbacks'),
-    items: [item("Mass send : si la stratégie ne trouve rien pour un joueur, RoNote peut essayer un Free upgrade puis un Downgrade avec tes items RAP.",
-      "Mass send: if the strategy finds nothing for a player, RoNote can try a Free upgrade then a Downgrade with your RAP items.")]
-  },
-  {
-    version: '2.19.25',
-    title: item('Smart trouve un envoi', 'Smart finds a send'),
-    items: [item("Mass send : un projected en Smart se replie sur un gain en value quand rien ne passe sur les deux, au lieu de sauter le joueur.",
-      "Mass send: a Smart projected falls back to a value gain when nothing works on both, instead of skipping the player.")]
-  },
-  {
-    version: '2.19.24',
-    title: item('Le journal dit pourquoi rien ne part', 'The log says why nothing goes out'),
-    items: [item("Mass send : un joueur sauté faute d'offre montre l'offre la plus proche et la fourchette demandée, ou la règle qui bloque.",
-      "Mass send: a player skipped for lack of an offer shows the closest offer and the required range, or the rule that blocks it.")]
-  },
-  {
-    version: '2.19.23',
-    title: item('La base du gain, claire', 'Gain basis, made clear'),
-    items: [item("Mass send : « Ton gain se mesure en » remplace « Comparer sur », visible, expliqué, et imposé pour Projected mass et Free upgrade.",
-      "Mass send: “Your gain is measured in” replaces “Compare on”: visible, explained, and fixed for Projected mass and Free upgrade.")]
-  },
-  {
-    version: '2.19.22',
-    title: item('Le focus du popup tenu au carré', 'Popup focus, tidied up'),
-    items: [
-      item("Popup : Tab ne saute plus d'éléments dans la fiche joueur, et fermer une fenêtre rend le focus au bon bouton.",
-        "Popup: Tab no longer skips items in the player sheet, and closing a window returns focus to the right button."),
-      item("Popup : un raccourci clavier ferme le menu du compte au lieu de le laisser ouvert.",
-        "Popup: a keyboard shortcut closes the account menu instead of leaving it open.")
-    ]
-  },
-  {
-    version: '2.19.21',
-    title: item('Raccourcis chiffres sans anneau bleu', 'Number shortcuts without a blue ring'),
-    items: [item("Popup : les raccourcis clavier (chiffres, R, T, H) ne laissent plus d'anneau bleu sur l'icône cliquée avant.",
-      "Popup: keyboard shortcuts (numbers, R, T, H) no longer leave a blue ring on the previously clicked icon.")]
-  },
-  {
-    version: '2.19.19',
-    title: item('Profile discovery tourne sans fin', 'Profile discovery runs non-stop'),
-    items: [
-      item("Mass send : branché à Profile discovery, l'envoi tourne sans fin en attendant les nouveaux profils, jusqu'à ce que tu l'arrêtes.",
-        "Mass send: with Profile discovery connected, the run goes on non-stop waiting for new profiles, until you stop it."),
-      item("Mass send : à 100 trades sur 24 h (limite de Roblox), l'envoi attend qu'une place se libère au lieu d'échouer.",
-        "Mass send: at 100 trades in 24 h (Roblox's limit), the run waits for a slot to free up instead of failing.")
-    ]
-  },
-  {
-    version: '2.19.18',
-    title: item('Le mass send ménage Roblox', 'Mass send goes easy on Roblox'),
-    items: [
-      item("Mass send : un joueur sans offre possible d'après son inventaire Rolimon's est écarté sans aucune requête Roblox. Beaucoup moins de « HTTP 429 ».",
-        "Mass send: a player with no possible offer according to their Rolimon's inventory is ruled out without any Roblox request. Far fewer “HTTP 429”."),
-      item("Mass send : lectures Roblox espacées, et une première pause de 2 min (au lieu de 10) quand Roblox freine.",
-        "Mass send: Roblox reads are spaced out, and the first pause is 2 min (instead of 10) when Roblox slows you down.")
-    ]
-  },
-  {
-    version: '2.19.17',
-    title: item('Profile discovery en continu', 'Continuous Profile discovery'),
-    items: [
-      item("Mass send : Profile discovery « en continu ». Les profils les plus récents d'abord, puis l'envoi attend les nouveaux et leur envoie au fil de l'eau, sans s'arrêter.",
-        "Mass send: “continuous” Profile discovery. The most recent profiles first, then the run waits for new ones and sends to them as they come, without stopping.")
-    ]
-  },
-  {
-    version: '2.19.16',
-    title: item('Les stats du mass send', 'Mass send stats'),
-    items: [
-      item("Mass send : un panneau Stats. La limite de Roblox sur 24 h, ce qui peut encore partir aujourd'hui, ce qu'il reste à envoyer, et tes trades partis par jour.",
-        "Mass send: a Stats panel. Roblox's 24 h limit, what can still go out today, what's left to send, and your trades sent per day.")
-    ]
-  },
-  {
-    version: '2.19.15',
-    title: item("Le vrai prix des projecteds, et l'habillage Smart", 'The real price of projecteds, and Smart dressing'),
-    items: [
-      item("Mass send : un projected sans value Rolimon's compte à son vrai prix, plus à son RAP gonflé. Les offres annoncent enfin ce que tu gagnes vraiment.",
-        "Mass send: a projected with no Rolimon's value now counts at its real price, not its inflated RAP. Offers finally show what you really gain."),
-      item("Mass send : « Smart » dans « Habiller l'offre ». RoNote choisit combien d'items ajouter au projected (1 à 3) et mêle items à value et items RAP.",
-        "Mass send: “Smart” in “Dress the offer”. RoNote picks how many items to add to the projected (1 to 3) and mixes value and RAP items.")
-    ]
-  },
-  {
-    version: '2.19.14',
-    title: item('Le code 2FA du mass send dans une fenêtre', 'The mass send 2FA code in a window'),
-    items: [
-      item("Mass send : quand Roblox demande le code 2FA, une petite fenêtre s'ouvre pour le taper. Le trade en attente part et l'envoi reprend tout seul.",
-        "Mass send: when Roblox asks for the 2FA code, a small window opens so you can type it. The pending trade goes out and the run resumes on its own.")
+      item("Flip de projecteds en Smart repensé : ta win en value, sa win au RAP, avec un curseur « partage du gain ».",
+        "Smart projected flips reworked: your win in value, their win in RAP, with a “gain split” slider."),
+      item("Replis automatiques : Free upgrade puis Downgrade RAP quand le flip ne trouve rien. Smart relâche ses exigences plutôt que de sauter un joueur.",
+        "Automatic fallbacks: Free upgrade then RAP downgrade when the flip finds nothing. Smart relaxes rather than skipping a player."),
+      item("Profile discovery en continu, limite Roblox de 100 trades par jour gérée, code 2FA dans une fenêtre.",
+        "Continuous Profile discovery, Roblox's 100 trades a day handled, 2FA code in a window."),
+      item("Tri par Rolimon's avant Roblox : beaucoup moins de « HTTP 429 » et de joueurs sautés.",
+        "Rolimon's pre-sort before Roblox: far fewer “HTTP 429” and skipped players."),
+      item("Stats du jour, et un journal qui explique chaque joueur sauté.",
+        "Today's stats, and a log that explains every skipped player."),
+      item("L'extension s'appelle simplement « RoNote » ; popup plus propre au clavier.",
+        "The extension is now simply “RoNote”; cleaner popup keyboard handling.")
     ]
   },
   {

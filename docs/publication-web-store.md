@@ -25,7 +25,7 @@ Retour au [README](../README.md).
 
 > **Le nom et le résumé ne se saisissent pas.** La console les affiche en
 > « Titre issu du package » / « Résumé issu du package » : ils viennent du
-> manifeste, via `_locales/`. Depuis la 2.19.30, le nom est « RoNote » dans
+> manifeste, via `_locales/`. Depuis la 2.20.0, le nom est « RoNote » dans
 > toutes les langues : l'en-tête du panneau latéral de Chrome affiche ce nom, et
 > l'ancien (« RoNote : alertes et values de trades pour Roblox ») le chargeait.
 > Les mots-clés (alertes, values, trades, Roblox) restent dans le résumé et la
