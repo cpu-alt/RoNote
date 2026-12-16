@@ -21,10 +21,10 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
-    version: '2.19.20',
+    version: '2.19.21',
     title: item('Raccourcis chiffres sans anneau bleu', 'Number shortcuts without a blue ring'),
-    items: [item("Popup : changer d'onglet avec les chiffres ne laisse plus d'anneau bleu sur l'onglet quitté.",
-      "Popup: switching tabs with number keys no longer leaves a blue ring on the previous tab.")]
+    items: [item("Popup : les raccourcis clavier (chiffres, R, T, H) ne laissent plus d'anneau bleu sur l'icône cliquée avant.",
+      "Popup: keyboard shortcuts (numbers, R, T, H) no longer leave a blue ring on the previously clicked icon.")]
   },
   {
     version: '2.19.19',

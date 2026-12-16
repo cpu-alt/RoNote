@@ -983,13 +983,19 @@ document.addEventListener('keydown', (e) => {
   const zoom = document.getElementById('zoom'), side = document.getElementById('side');
   const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.('input, textarea, select, [contenteditable]');
   const key = e.key.toLowerCase();
-  if (plain && key === 'h') { e.preventDefault(); toggleAnon(); return; }
+  // Un raccourci tapé alors qu'un bouton garde le focus d'un clic : Chrome passerait ce bouton en :focus-visible
+  // (anneau bleu sur l'icône quittée). Focus venu de la souris : relâché ; venu du clavier (Tab, flèches) : il suit.
+  const settle = (to) => {
+    const at = document.activeElement;
+    if (!at || at === document.body || !at.matches?.('button, a, [tabindex]')) return;
+    if (to && at.matches(':focus-visible')) to.focus(); else at.blur();
+  };
+  if (plain && key === 'h') { e.preventDefault(); settle(); toggleAnon(); return; }
   if (plain && !zoom && !side) {
     const to = /^[1-9]$/.test(e.key) && shownTabs()[Number(e.key) - 1];
-    // L'onglet cliqué avant garde le focus : un chiffre le ferait passer en :focus-visible (anneau bleu sur l'ancien onglet).
-    if (to) { e.preventDefault(); document.activeElement?.blur?.(); to.click(); return; }
-    if (key === 'r') { e.preventDefault(); $('#btn-refresh').click(); return; }
-    if (key === 't') { e.preventDefault(); $('#btn-trade').click(); return; }
+    if (to) { e.preventDefault(); settle(to); to.click(); return; }
+    if (key === 'r') { e.preventDefault(); settle(); $('#btn-refresh').click(); return; }
+    if (key === 't') { e.preventDefault(); settle(); $('#btn-trade').click(); return; }
   }
   if (tab === 'coin' && !zoom && !side && !e.target.closest?.('.tabs')) coinMod.mod?.coinKey(listEl, e);
   if (e.key !== 'Escape') return;

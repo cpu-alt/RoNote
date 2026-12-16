@@ -3,9 +3,9 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
-## v2.19.20 : raccourcis chiffres sans anneau bleu
+## v2.19.21 : raccourcis clavier sans anneau bleu
 
-- **Popup : changer d'onglet avec les chiffres ne laisse plus d'anneau bleu** sur l'onglet quitté.
+- **Popup : les raccourcis clavier ne laissent plus d'anneau bleu** sur l'icône cliquée avant (chiffres, R, T, H). Si tu navigues au clavier (Tab, flèches), le focus suit le nouvel onglet au lieu de se perdre.
 
 ## v2.19.19 : Profile discovery tourne sans fin
 
