@@ -834,14 +834,24 @@ console.log('\nReplis : flip de projected, puis Free upgrade, puis Downgrade RAP
 
 console.log('\nTrade ads en Smart : ce qu’il demande, ajouté si ça tient');
 {
-  const c = M.compileFlow(build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'],
-    ['give', { mode: 'proj', items: [{ uaid: 'p1', aim: 'smart' }] }], ['strategy', { kind: 'flip' }], ['request', { max: 1 }], ['pace']]));
+  const flowOf = (companions) => M.compileFlow(build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'],
+    ['give', { mode: 'proj', dress: true, fillMax: 1, companions, items: [{ uaid: 'p1', aim: 'smart' }] }], ['strategy', { kind: 'flip' }], ['request', { max: 1 }], ['pace']]));
+  const c = flowOf([{ uaid: 'w' }, { uaid: 'w2' }]);
   const mine = [item('p1', 1, 10000, { rap: 15000, projected: true }), item('w', 50, 1000), item('w2', 51, 9000)];
   const theirs = [item('t', 100, 13000, { rap: 13500 })];
   const p = M.planOffer(mine, theirs, { ...c, asks: ['a50', 'a51'] });
+  check('item demandé mais pas coché : jamais ajouté', !M.planOffer(mine, theirs, { ...flowOf([]), asks: ['a50'] }).asked);
   check('l’item demandé qui tient : ajouté ; celui qui ferait perdre : laissé', !p.skip && p.asked === 1 && p.give.some(i => i.uaid === 'w') && !p.give.some(i => i.uaid === 'w2') && p.margin >= -3);
   check('sans annonce : rien d’ajouté', !M.planOffer(mine, theirs, c).asked && M.planOffer(mine, theirs, c).give.length === 1);
   check('la source Trade ads garde ce que l’annonce demande', M.pickDeals({ deals: [{ user: { id: 5, name: 'x' }, get: [{ id: 100 }], give: [{ id: 50 }], get_value: 1, at: 1 }] }, { grades: [], max: 5 })[0].asks[0] === 'a50');
+}
+
+{
+  const c = M.compileFlow(build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'],
+    ['give', { mode: 'proj', dress: true, fillMax: 'smart', companions: [{ uaid: 'ok' }], items: [{ uaid: 'p1', aim: 'smart' }] }], ['strategy', { kind: 'flip' }], ['request', { max: 2 }], ['pace']]));
+  const mine = [item('p1', 1, 10000, { rap: 15000, projected: true }), item('ok', 2, 1000), item('no', 3, 1100), item('no2', 4, 900, { noValue: true })];
+  const pl = M.planOffer(mine, [item('t', 100, 11500, { rap: 11800 }), item('t2', 101, 1000)], c);
+  check('habillage : seulement les items cochés à côté du projected', !pl.skip && pl.give.every(i => ['p1', 'ok'].includes(i.uaid)));
 }
 
 console.log('\nBase du gain');

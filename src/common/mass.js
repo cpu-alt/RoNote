@@ -166,6 +166,8 @@ export function fillersFor(mine, cfg, proj) {
   if (!proj) return [];
   const smart = !!cfg.give.fill?.smart;
   const except = new Set(cfg.give.fill?.except || []);
+  const only = cfg.give.fill?.only?.length ? new Set(cfg.give.fill.only) : null;
+  if (only) mine = (mine || []).filter(i => only.has(String(i.uaid)));
   const cap = (smart ? Math.max(worthOf(proj, cfg.basis), rapOf(proj)) : worthOf(proj, cfg.basis)) * FILL_SHARE;
   const sells = (i) => num(i.demand, -1) >= 3 && num(i.trend, -1) !== 0;
   const by = (a, b) => worthOf(b, cfg.basis) - worthOf(a, cfg.basis);
@@ -682,6 +684,8 @@ function compileOnce(flow) {
       // `fillMax: 'smart'` : RoNote choisit le nombre (1 à DRESS_MAX) et mêle items à value et items RAP.
       dress: give.dress ? {
         except: (give.except || []).map(i => String(i.uaid)).filter(Boolean),
+        // Seulement ces items à côté du projected (16 déc., MYd : « ça suggère des items que je n'ai pas cochés »).
+        only: (give.companions || []).map(i => String(i.uaid)).filter(Boolean),
         smart: give.fillMax === 'smart',
         max: give.fillMax === 'smart' ? DRESS_MAX : clampInt(give.fillMax, 1, DRESS_MAX, 2)
       } : null
@@ -1045,7 +1049,10 @@ export function planOffer(mine, theirs, cfg, wanted = null, rand = Math.random) 
   let { g, r } = best;
   // Trade ads, en Smart (16 déc., MYd) : les items de son annonce que j'ai, ajoutés de mon côté tant que l'offre tient
   // toutes ses règles (le moins cher d'abord) ; il reçoit ce qu'il cherche, il accepte plus volontiers.
-  if (cfg.asks?.length && cfg.margin.greedy) {
+  // Seulement parmi l'accompagnement que tu as choisi : jamais un item que tu n'as pas coché.
+  if (cfg.asks?.length && cfg.margin.greedy && cfg.give.fill?.only?.length) {
+    const only = new Set(cfg.give.fill.only);
+    mine = (mine || []).filter(i => only.has(String(i.uaid)));
     const asks = new Set(cfg.asks), except = new Set([...(cfg.give.except || []), ...(cfg.give.dress?.except || []), ...(cfg.give.fill?.except || [])]);
     const extra = (mine || []).filter(i => usable(i, cfg.basis, true) && !except.has(String(i.uaid)) && keysOf(i).some(k => asks.has(k))
       && !g.items.some(x => String(x.uaid) === String(i.uaid)) && !r.items.some(y => itemKey(y) === itemKey(i)))
@@ -1074,7 +1081,7 @@ export function pricedCfg(cfg, uaid) {
   if (!p) return cfg;
   const d = cfg.give.dress;
   return { ...cfg, basis: p.basis,
-    give: d ? { mode: 'pool', items: [String(uaid)], max: 1 + d.max, must: String(uaid), fill: { except: d.except, smart: !!d.smart }, minFill: d.smart ? 1 : 0 }
+    give: d ? { mode: 'pool', items: [String(uaid)], max: 1 + d.max, must: String(uaid), fill: { except: d.except, only: d.only, smart: !!d.smart }, minFill: d.smart ? 1 : 0 }
       : { mode: 'fixed', items: [String(uaid)], max: 1 },
     // Smart : pas de bonus par item ajouté, le nombre est celui de la meilleure offre.
     margin: { ...cfg.margin, unit: p.unit, min: p.min, max: p.max, theirRap: p.theirRap ?? null, theirValue: p.theirValue ?? null,

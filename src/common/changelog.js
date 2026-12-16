@@ -21,6 +21,16 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: '2.19.30',
+    title: item('Le nom court', 'The short name'),
+    items: [
+      item("L'extension s'appelle simplement « RoNote » : le panneau latéral de Chrome est plus net.",
+        "The extension is now simply called “RoNote”: Chrome's side panel header is cleaner."),
+      item("Mass send : l'offre habillée peut se limiter aux items que tu choisis, et n'ajoute jamais un item non coché.",
+        "Mass send: a dressed offer can be limited to items you pick, and never adds an unpicked item.")
+    ]
+  },
+  {
     version: '2.19.29',
     title: item('Ce que son annonce demande', 'What their ad asks for'),
     items: [item("Mass send : en Smart, depuis Trade ads, les items que l'annonce demande et que tu as sont ajoutés à l'offre si elle tient toujours.",

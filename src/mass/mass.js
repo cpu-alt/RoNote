@@ -881,7 +881,7 @@ const INV_KEY = () => document.querySelector('[data-inv]')?.dataset.inv;
  */
 const PICK_GROUPS = { ...ITEM_GROUPS, hold: ['En hold', (i) => !!i.onHold] };
 const PICK_SORTS = { value: 'Value', rap: 'RAP', name: 'Nom' };
-const pickTitle = (b, key) => tt(key === 'except' ? 'Exclusions : jamais données' : b.mode === 'fixed' ? 'Le lot' : 'La réserve');
+const pickTitle = (b, key) => tt(key === 'companions' ? 'Accompagnement : seulement ces items' : key === 'except' ? 'Exclusions : jamais données' : b.mode === 'fixed' ? 'Le lot' : 'La réserve');
 const pickOff = (key, i) => key === 'items' && (i.onHold || i.unknown);
 const snapOf = (i) => ({ uaid: i.uaid, name: i.name, assetId: i.assetId, bundleId: i.bundleId, value: i.value, rap: i.rap, projected: i.projected, thumb: i.thumb });
 
@@ -1066,6 +1066,8 @@ function renderInspector() {
               + note(b.fillMax === 'smart'
                 ? tt('Smart : RoNote essaie 1 à {n} items et garde le nombre qui fait la meilleure offre. Il mêle des items à value et des items RAP seulement (le joueur lit le RAP), jamais un projected ni un rare, chacun pas plus de la moitié du RAP du projected. Le prix du projected vaut pour tout le trade.', { n: DRESS_MAX })
                 : tt('RoNote choisit lui-même l’accompagnement dans ton inventaire : des items qui se revendent bien (demande Bonne ou mieux, pas en baisse), jamais un projected ni un rare, et pas plus de la moitié du projected. Le prix du projected vaut pour tout le trade.'))
+              + invPicker(b, 'companions', { label: tt('Accompagnement : seulement ces items'), add: tt('Choisir les items'),
+                empty: tt('Vide : RoNote choisit lui-même dans ton inventaire, hors exclusions. Choisis des items pour qu’il ne prenne qu’eux.') })
               + invPicker(b, 'except', { label: tt('Exclusions : jamais données'), add: tt('Ajouter une exclusion'),
                 empty: tt('Aucune exclusion : tout item qui se revend bien peut accompagner un projected.') })
               : `<small class="card-s">${esc(tt('Ton projected part avec quelques-uns de tes items, contre plusieurs items de son côté : le calcul est moins évident pour lui.'))}</small>`}`, 'layers');

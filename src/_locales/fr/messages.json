@@ -1,6 +1,6 @@
 {
   "appName": {
-    "message": "RoNote : alertes et values de trades pour Roblox",
+    "message": "RoNote",
     "description": "Nom de l'extension, affiché dans le magasin et dans chrome://extensions."
   },
   "appDesc": {

@@ -3,6 +3,11 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.30 : le nom court
+
+- **L'extension s'appelle simplement « RoNote »** : l'en-tête du panneau latéral de Chrome n'affiche plus « RoNote : alertes et values de trades pour Roblox ». Le résumé de la fiche garde les mots-clés.
+- **Mass send, offre habillée : « Accompagnement : seulement ces items ».** Choisis les items qui peuvent accompagner un projected : RoNote ne prend plus qu'eux (vide : il choisit dans ton inventaire, comme avant). Les items d'une annonce Trade ads ne sont plus ajoutés que s'ils sont dans cette liste : jamais un item que tu n'as pas coché.
+
 ## v2.19.29 : ce que son annonce demande
 
 - **Mass send, source Trade ads, projecteds en Smart : les items que son annonce demande et que tu as entrent dans l'offre**, le moins cher d'abord, tant qu'elle reste dans toutes tes règles (ta win en value, son gain au RAP, 4 items par côté, tes exclusions). Le journal le marque « 1 item(s) de son annonce ajouté(s) ».
