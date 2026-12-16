@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="fr" data-ui="neuronal">
+<head>
+  <meta charset="utf-8">
+  <title>RoNote : code 2FA</title>
+  <link rel="stylesheet" href="popup.css">
+  <link rel="stylesheet" href="neuronal.css">
+  <style>
+    /* Une fenêtre à elle seule (16 déc.) : la boîte du code au milieu, sans le voile du popup. */
+    body { width: auto; height: 100vh; }
+    .tsv-modal { background: none; }
+    .tsv-done { margin: auto; padding: 24px; text-align: center; font-size: 13px; color: var(--fg); }
+    .tsv-done.bad { color: var(--loss); }
+  </style>
+</head>
+<body>
+  <script type="module" src="tsv-window.js"></script>
+</body>
+</html>

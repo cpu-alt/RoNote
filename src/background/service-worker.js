@@ -46,7 +46,8 @@ import {
   rememberCapturedTrade, rememberScrapedTrade, getCapturedTrade, getScrapedTrade
 } from './cards.js';
 import { alarmSlot as massAlarmSlot, massTick, startJob as massStart, controlJob as massControl, previewFlow as massPreview,
-  getJobs as massJobs, listFlows as massFlows, saveFlow as massSaveFlow, deleteFlow as massDeleteFlow, massWatch, needsElite as massNeedsElite } from './mass.js';
+  getJobs as massJobs, listFlows as massFlows, saveFlow as massSaveFlow, deleteFlow as massDeleteFlow, massWatch, needsElite as massNeedsElite,
+  twoStepWaiting as massTwoStepWaiting, twoStepDone as massTwoStepDone } from './mass.js';
 import { updateInfo, checkForUpdate, installNow, onUpdateAvailable } from './update.js';
 
 const ALARM = 'ronote:poll';
@@ -1397,10 +1398,9 @@ async function askTwoStep(challenge, msg, sender = null) {
   const need = { challenge: true, error: 'vérification en deux étapes requise' };
   if (challenge === true || msg.challengeHeaders) return need;
   const me = (await getState()).userId;
-  // Mass send : personne pour taper un code ; il ne continue que si le code automatique est déverrouillé
-  // (ou lié à l'envoi par son bloc Authentificateur, totp.js holdForMass).
+  // Mass send : le code automatique déverrouillé (ou lié à l'envoi par son bloc Authentificateur, totp.js holdForMass)
+  // répond seul ; sinon l'envoi se met en pause et une fenêtre demande le code (16 déc., mass.js twoStepDone).
   const mine = async (uid) => (await useOpen(uid)) || (msg.mass ? await massSecret(uid) : null);
-  if (msg.mass && !(await mine(me))) return need;
   let media = null;
   try { media = await api.twoStepStart(challenge, me); } catch { media = null; }
   if (!media) return need;
@@ -1419,7 +1419,6 @@ async function askTwoStep(challenge, msg, sender = null) {
       }
     }
   }
-  if (msg.mass) return need;
   for (const [k, v] of twoStepPending) if (Date.now() - v.at > TWO_STEP_TTL) twoStepPending.delete(k);
   const key = crypto.randomUUID();
   twoStepPending.set(key, { challenge, media, msg, at: Date.now() });
@@ -1630,10 +1629,16 @@ function massDeps() {
       if (!Array.isArray(res?.data?.bots)) throw new Error('bots indisponibles');
       return res.data.bots.map(b => Number(b?.id)).filter(id => id > 0);
     },
+    // Le type : après le code 2FA, ce message est rejoué tel quel par handleMessage (askTwoStep, `ronote:2sv`).
     send: ({ partnerId, partner, plan }) => sendNewTrade({
-      mass: true, partnerId, partner,
+      type: 'ronote:send-trade', mass: true, partnerId, partner,
       give: plan.give.map(i => String(i.uaid)), get: plan.get.map(i => String(i.uaid)),
       giveValue: plan.giveValue, getValue: plan.getValue, pct: plan.margin
+    }),
+    // Roblox demande la 2FA et rien ne répond seul : une petite fenêtre pour taper le code (popup/tsv-window.html).
+    askCode: ({ tsv }) => B.windows.create({
+      url: B.runtime.getURL(`popup/tsv-window.html?${new URLSearchParams({ key: tsv.key, media: tsv.media || '', uid: String(tsv.userId || 0), af: tsv.autoFailed ? '1' : '' })}`),
+      type: 'popup', width: 420, height: 280, focused: true
     })
   };
 }
@@ -1652,6 +1657,11 @@ async function massMessage(msg) {
     case 'start': if (massNeedsElite(msg.flow) && !await safe(premiumElite, false)) return { error: 'elite' };
       // Deux envois en parallèle : réservé à RoNote Elite.
       return massStart(msg.flow, deps, Date.now, { confirm: !!msg.confirm, slots: await safe(premiumElite, false) ? 2 : 1 });
+    case 'code': {
+      const job = (await massJobs())[Number(msg.slot) === 1 ? 1 : 0];
+      if (job?.tsv && await massTwoStepWaiting(job.tsv.key)) await deps.askCode(job);
+      return { ok: true };
+    }
     case 'control': return { job: await massControl(String(msg.action || ''), deps, Date.now, Number(msg.slot) === 1 ? 1 : 0) };
     case 'preview': if (massNeedsElite(msg.flow) && !await safe(premiumElite, false)) return { error: 'elite' };
       return massPreview(msg.flow, deps, 5);
@@ -2537,7 +2547,9 @@ async function handleMessage(msg, sender = null) {
     }
     case 'ronote:2sv': {
       const p = twoStepPending.get(String(msg.key || ''));
-      if (!p || Date.now() - p.at > TWO_STEP_TTL) { twoStepPending.delete(String(msg.key || '')); return { error: 'expired' }; }
+      // Un envoi du mass send arrêté (ou repris sans code) entre-temps : son trade ne part plus.
+      const gone = p?.msg?.mass && !(await massTwoStepWaiting(String(msg.key)));
+      if (!p || gone || Date.now() - p.at > TWO_STEP_TTL) { twoStepPending.delete(String(msg.key || '')); return { error: 'expired' }; }
       if (msg.resend) {
         try { await api.twoStepStart(p.challenge); return { ok: true }; } catch (e) { return { error: String(e?.message || e) }; }
       }
@@ -2548,6 +2560,7 @@ async function handleMessage(msg, sender = null) {
       twoStepPending.delete(String(msg.key));
       // Le code vient d'être accepté : un échec à partir d'ici vient du trade, pas du code (`codeOk`, 12 déc.).
       const res = await handleMessage({ ...p.msg, challengeHeaders: headers }, sender);
+      if (p.msg.mass) await safe(() => massTwoStepDone(String(msg.key), res, massDeps()));
       return res?.error ? { ...res, codeOk: true } : res;
     }
 

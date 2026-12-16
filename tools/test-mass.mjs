@@ -208,6 +208,21 @@ const ready = () => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['ac
   check('un envoi en pause garde sa place : le même scénario ne se relance pas par-dessus', again.error === 'same' && (await R.getJob()).id === j4.id);
 
   await R.controlJob('stop', d4, clock); await R.controlJob('clear', d4, clock); store.delete('massSent');
+  // 16 déc. : sans code automatique, une fenêtre demande le code ; validé, le trade compte et l'envoi reprend.
+  const windows = [];
+  const d4b = deps({ send: async () => ({ twoStep: { key: 'k1', media: 'authenticator', userId: 1 } }), askCode: async (job) => { windows.push(job.tsv.key); } });
+  await R.startJob(ready(), d4b, clock);
+  await new Promise(res => setTimeout(res, 10));
+  check('2FA sans code automatique : une fenêtre s\'ouvre avec le défi', windows.join() === 'k1' && (await R.twoStepWaiting('k1'))?.reason === '2sv');
+  const j4b = await R.twoStepDone('k1', { ok: true, tradeId: 911 }, d4b, clock);
+  check('code validé : le trade compte, la cible quitte la file, l\'envoi reprend', j4b.status === 'running' && j4b.stats.sent === 1 && j4b.queue[0]?.id !== 11 && j4b.log[0].kind === 'sent' && !j4b.tsv);
+  check('le défi validé n\'attend plus rien', await R.twoStepWaiting('k1') === null);
+  await R.controlJob('stop', d4b, clock); await R.controlJob('clear', d4b, clock); store.delete('massSent');
+  await R.startJob(ready(), d4b, clock);
+  await new Promise(res => setTimeout(res, 10));
+  await R.controlJob('stop', d4b, clock);
+  check('envoi arrêté avant le code : son défi n\'attend plus (le trade ne partira pas)', await R.twoStepWaiting('k1') === null);
+  await R.controlJob('clear', d4b, clock); store.delete('massSent');
   const asked = [];
   const d5 = deps({
     copies: async (id) => { asked.push(id); return [{ id: 21, name: 'a', online: Date.now() - 3600e3 }, { id: 22, name: 'b', online: Date.now() - 90 * 86400e3 }]; },

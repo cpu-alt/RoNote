@@ -1565,6 +1565,8 @@ function renderRun() {
       ? 'Roblox a refusé le code automatique, ou demande un code par e-mail ou SMS : vérifie que l’heure de ton PC est réglée sur automatique et que ta 2FA Roblox passe par l’application d’authentification, puis reprends.'
       : 'Roblox demande le code 2FA, et la clé n’est plus liée (navigateur relancé, ou verrouillée) : lie-la pour reprendre.'))}
       ${!S.auth.held && S.auth.vault ? authLink('resume') : ''}</div>`
+    : j.status === 'paused' && j.reason === '2sv' && j.tsv ? `<div class="run-why">${esc(tt('Roblox demande le code 2FA : tape-le dans la fenêtre RoNote qui vient de s’ouvrir. Le trade part et l’envoi reprend tout seul.'))}
+      <button class="btn" data-ctl="code">${ic('lock')}<span>${esc(tt('Taper le code'))}</span></button></div>`
     : WHY[j.reason] ? `<div class="run-why">${esc(tt(WHY[j.reason]))}</div>` : ''}
     ${asking ? `<div class="run-ask"><div class="run-ask-h">${ic('check')}<b>${esc(tt('Ce trade attend ton accord'))}</b>
       <span class="muted">${esc(tt('Rien n’est parti. « Envoyer » le fait partir tel quel, après un dernier contrôle ; s’il a changé entre-temps, le nouveau t’est montré.'))}</span></div>
@@ -1701,6 +1703,8 @@ function bind() {
       if (!S.auth.held) { $('#run .auth-pw')?.focus(); toast(tt('Lie d’abord l’Authentificateur : ton mot de passe RoNote, une fois.')); return; }
     }
     const slot = S.job?.slot || 0;
+    // La fenêtre du code 2FA, fermée trop tôt : rouverte (le défi attend encore, 5 min).
+    if (b.dataset.ctl === 'code') { await send('code', { slot }); return; }
     const r = await send('control', { action: b.dataset.ctl, slot });
     S.jobs[slot] = r?.job ?? null; renderRun(); renderButtons();
   });

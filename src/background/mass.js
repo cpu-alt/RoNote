@@ -266,7 +266,8 @@ async function processTarget(job, tgt, ctx) {
     }
   }
   if (res?.ok) return { kind: 'sent', plan: final, tradeId: res.tradeId || null, retried };
-  if (res?.challenge || res?.twoStep) return { kind: 'challenge', plan: final };
+  // `tsv` : le défi gardé par le service worker, pour la fenêtre où le joueur tape son code (16 déc.).
+  if (res?.challenge || res?.twoStep) return { kind: 'challenge', plan: final, tsv: res?.twoStep || null };
   if (isLimited(res)) return { kind: 'limited', msg: String(res?.error || '429') };
   // Ses réglages de trade refusent l'échange (Roblox le dit à l'envoi) : sauté, pas une panne.
   if (CANNOT_TRADE.test(String(res?.error || ''))) return { kind: 'skip', reason: 'cannot-trade', plan: final };
@@ -401,7 +402,7 @@ export function massTick(deps, clock = Date.now, rnd = Math.random, slot = 0) {
 async function adopt(job) {
   const cur = await getJob(job.slot);
   if (!cur || cur.id !== job.id) return false;
-  if ((cur.ctl || 0) !== (job.ctl || 0)) for (const k of ['status', 'reason', 'endedAt', 'hooked', 'ctl', 'pauseUntil', 'streak', 'ask', 'approved']) job[k] = cur[k];
+  if ((cur.ctl || 0) !== (job.ctl || 0)) for (const k of ['status', 'reason', 'endedAt', 'hooked', 'ctl', 'pauseUntil', 'streak', 'ask', 'approved', 'tsv']) job[k] = cur[k];
   return true;
 }
 
@@ -467,15 +468,17 @@ async function tickOnce(deps, clock, rnd, slot = 0) {
       continue;
     }
     if (r.kind === 'sent') {
-      useItems(job, r.plan);
-      sent = true; job.stats.sent++; job.streak = 0; job.limits = 0; sentMap[tgt.id] = clock();
+      sent = true; sentMap[tgt.id] = clock();
       pending.add(tgt.id);
-      job.sentAt = [...(job.sentAt || []), clock()].filter(t => clock() - t < RATE_WINDOW).slice(-200);
-      await watchTrade(job, r.plan, r.tradeId, clock());
-      if (job.stats.sent >= job.cfg.pace.maxTrades) finish(job, 'done', 'max', clock());
+      await countSent(job, r.plan, r.tradeId, clock());
       continue;
     }
-    if (r.kind === 'challenge') { job.queue.unshift(tgt); finish(job, 'paused', '2sv', clock()); break; }
+    if (r.kind === 'challenge') {
+      job.queue.unshift(tgt); finish(job, 'paused', '2sv', clock());
+      // Sans code automatique : une petite fenêtre demande le code ; validé, ce trade part et l'envoi reprend (twoStepDone).
+      job.tsv = r.tsv?.key ? { ...r.tsv, uid: tgt.id, entry: { ...entry, kind: 'sent' }, plan: r.plan } : null;
+      break;
+    }
     if (r.kind === 'me-blocked') { job.queue.unshift(tgt); finish(job, 'paused', 'me-blocked', clock()); break; }
     if (r.kind === 'limited') { job.queue.unshift(tgt); limitPause(job, clock()); break; }
     job.stats.errors++; job.streak++;
@@ -492,8 +495,55 @@ async function tickOnce(deps, clock, rnd, slot = 0) {
     return true;
   });
   if (!kept) return getJob(slot);
+  // Enregistré d'abord : la fenêtre du code relit le défi dans le job (twoStepWaiting).
+  if (job.status === 'paused' && job.reason === '2sv' && job.tsv) await safe(() => deps.askCode?.(job));
   await safe(() => massWatch(deps, clock));
   return (await getJob(slot)) || job;
+}
+
+/** Un trade parti : il compte, ses items tournent, il est surveillé ; le nombre voulu atteint, l'envoi s'arrête. */
+async function countSent(job, plan, tradeId, now) {
+  useItems(job, plan);
+  job.stats.sent++; job.streak = 0; job.limits = 0;
+  job.sentAt = [...(job.sentAt || []), now].filter(t => now - t < RATE_WINDOW).slice(-200);
+  await watchTrade(job, plan, tradeId, now);
+  if (job.stats.sent >= job.cfg.pace.maxTrades) finish(job, 'done', 'max', now);
+}
+
+/** L'envoi (en pause) qui attend le code de ce défi, ou null : sans lui, le trade ne doit pas partir. */
+export async function twoStepWaiting(key) {
+  return (await getJobs()).find(j => j?.status === 'paused' && j.reason === '2sv' && j.tsv?.key === key) || null;
+}
+
+/**
+ * Le code tapé dans la fenêtre (16 déc.) : le service worker a renvoyé le trade en attente. Parti, il compte
+ * comme un envoi ; dans tous les cas le code est passé, l'envoi reprend (un trade refusé est retenté au tour suivant).
+ */
+export async function twoStepDone(key, res, deps, clock = Date.now) {
+  const job = await locked(async () => {
+    const j = await twoStepWaiting(key);
+    if (!j) return null;
+    const { uid, entry, plan } = j.tsv;
+    j.tsv = null;
+    if (res?.ok) {
+      log(j, { ...entry, tradeId: res.tradeId || null }, clock());
+      if (j.queue[0]?.id === uid) j.queue.shift();
+      const sentMap = await get(SENT, {});
+      sentMap[uid] = clock();
+      await put(SENT, sentMap);
+      j.status = 'running';
+      await countSent(j, plan, res.tradeId || null, clock());
+    } else j.status = 'running';
+    if (j.status === 'running') { j.reason = null; j.endedAt = null; j.streak = 0; j.pauseUntil = 0; }
+    j.ctl = (j.ctl || 0) + 1;
+    await testEnded(j, deps);
+    await saveJob(j);
+    // Le trade vient de partir : le suivant attend le délai choisi, comme après un envoi normal.
+    if (j.status === 'running') await schedule(j, clock() + (res?.ok ? j.cfg.pace.delay * 1000 : 0));
+    return j;
+  });
+  if (job?.status === 'running' && !res?.ok) massTick(deps, clock, Math.random, job.slot || 0).catch(() => {});
+  return job;
 }
 
 /** Un test fini ou arrêté : son bilan, une fois, sur Discord si un webhook est branché. */
@@ -544,7 +594,7 @@ async function controlNow(action, deps, clock, slot = 0) {
     job.ask = null;
     action = 'resume';
   }
-  if (action === 'resume' && job.status === 'paused') { job.status = 'running'; job.reason = null; job.endedAt = null; job.streak = 0; job.pauseUntil = 0; }
+  if (action === 'resume' && job.status === 'paused') { job.tsv = null; job.status = 'running'; job.reason = null; job.endedAt = null; job.streak = 0; job.pauseUntil = 0; }
   if (action === 'clear' && job.status !== 'running') { await B.storage.local.remove(jobKey(slot)); await safe(() => B.alarms.clear(alarmOf(slot))); return null; }
   job.ctl = (job.ctl || 0) + 1;            // un tour en cours le verra (tickOnce) et ne réécrira pas par-dessus
   await testEnded(job, deps);

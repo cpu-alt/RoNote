@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="fr" data-ui="neuronal">
+<meta charset="utf-8">
+<title>Aperçu : la fenêtre du code 2FA du mass send</title>
+<!-- src/popup/tsv-window.html avec un faux service worker : 123456 est le bon code, le reste est refusé.
+     ?key=k&media=email : le code par e-mail (lien « Renvoyer le code »). -->
+<link rel="stylesheet" href="../../src/popup/popup.css">
+<link rel="stylesheet" href="../../src/popup/neuronal.css">
+<style>body { width: 420px; height: 280px; outline: 1px dashed #444; } .tsv-modal { background: none; position: absolute; }
+  .tsv-done { margin: auto; padding: 24px; text-align: center; font-size: 13px; color: var(--fg); }</style>
+<body>
+<script>
+globalThis.chrome = {
+  storage: { local: { get: async () => ({ settings: { lang: new URLSearchParams(location.search).get('lang') || 'fr' } }) } },
+  runtime: { id: 'preview', getURL: (p) => '/src/' + p,
+    sendMessage: async (m) => m.resend ? { ok: true } : m.code === '123456' ? { ok: true, tradeId: 1 } : { badCode: true } }
+};
+window.close = () => { document.body.insertAdjacentHTML('beforeend', '<p style="text-align:center">(fenêtre fermée)</p>'); };
+</script>
+<script type="module" src="../../src/popup/tsv-window.js"></script>
+</body>
+</html>

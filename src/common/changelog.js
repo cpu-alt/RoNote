@@ -21,6 +21,14 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: '2.19.14',
+    title: item('Le code 2FA du mass send dans une fenêtre', 'The mass send 2FA code in a window'),
+    items: [
+      item("Mass send : quand Roblox demande le code 2FA, une petite fenêtre s'ouvre pour le taper. Le trade en attente part et l'envoi reprend tout seul.",
+        "Mass send: when Roblox asks for the 2FA code, a small window opens so you can type it. The pending trade goes out and the run resumes on its own.")
+    ]
+  },
+  {
     version: '2.19.13',
     title: item('Le compteur des trades envoyés, et le Studio Flex', 'The sent trades counter, and the Flex Studio'),
     items: [

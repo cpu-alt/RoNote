@@ -16,3 +16,5 @@ export const deleteFlow = async () => {};
 export const needsElite = () => false;
 export const getJobs = async () => [null, null];
 export const alarmSlot = () => -1;
+export const twoStepWaiting = async () => null;
+export const twoStepDone = async () => null;

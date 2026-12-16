@@ -467,7 +467,7 @@ try {
     '../src/popup/popup.js', '../src/options/options.js',
     '../src/background/notifier.js', '../src/background/service-worker.js',
     '../src/common/utils.js', '../src/welcome/welcome.js', '../src/popup/twostep.js',
-    '../src/options/autocode.js', '../src/popup/autocode-quick.js'
+    '../src/options/autocode.js', '../src/popup/autocode-quick.js', '../src/popup/tsv-window.js'
   ];
   const CALL = /\bt\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/g;
   const unwrap = (raw) => raw.replace(/\\(['"\\])/g, '$1').replace(/\\n/g, '\n');

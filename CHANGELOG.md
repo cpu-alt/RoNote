@@ -3,6 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## v2.19.14 : le code 2FA du mass send dans une fenêtre
+
+- **Mass send : une fenêtre pour taper le code 2FA.** Quand Roblox demande la vérification en deux étapes et que le code automatique n'est pas lié, l'envoi se met en pause et une petite fenêtre RoNote s'ouvre : tu tapes le code de ton application (ou celui reçu par e-mail ou SMS), le trade en attente part, il compte dans l'envoi, et l'envoi reprend tout seul. Fermée trop tôt, elle se rouvre par « Taper le code » dans le panneau de l'envoi (le défi attend 5 min). Un envoi arrêté entre-temps n'envoie plus rien.
+
 ## v2.19.13 : le compteur des trades envoyés, et le Studio Flex
 
 - **Mass send : deux envois en parallèle avec RoNote Elite.** Un 2e scénario peut tourner pendant le premier ; le panneau de l'envoi a un onglet par envoi. Leurs tours passent l'un après l'autre sur ton compte, ils ne contactent pas le même joueur, et si Roblox freine l'un, l'autre fait la même pause. La clé 2FA n'est rendue qu'à la fin des deux. Un envoi en pause garde sa place : il n'est plus remplacé sans prévenir par un nouveau lancement.
