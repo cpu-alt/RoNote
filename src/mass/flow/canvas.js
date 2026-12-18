@@ -28771,7 +28771,7 @@ function MassNode({ id, data, selected }) {
 								className: "text-[10px] font-semibold uppercase tracking-[.06em] text-[var(--sc)] opacity-90",
 								children: data.stage
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", {
-								className: "truncate text-[13.5px] font-semibold",
+								className: "mass-title text-[14.5px] font-semibold",
 								children: data.title
 							})]
 						}),
@@ -28793,14 +28793,28 @@ function MassNode({ id, data, selected }) {
 						})
 					]
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(BaseNodeContent, {
-					className: "px-3 pt-1.5 pb-2.5 gap-y-1",
-					children: [data.summary && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "text-xs text-[var(--dim)] line-clamp-2",
-						children: data.summary
-					}), data.problem && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: cn("text-[11.5px] leading-snug", data.problem.level === "error" ? "text-[var(--loss)]" : "text-[var(--warn)]"),
-						children: data.problem.text
-					})]
+					className: "px-0 pt-2 pb-0 gap-y-0",
+					children: [
+						data.mini && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "mass-mini",
+							dangerouslySetInnerHTML: { __html: data.mini }
+						}),
+						data.rows?.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "mass-rows",
+							children: data.rows.map(([k, v], i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "mass-row",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: k }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", {
+									title: v,
+									children: v
+								})]
+							}, i))
+						}),
+						data.problem && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: cn("px-3.5 py-2 text-[11.5px] leading-snug", data.problem.level === "error" ? "text-[var(--loss)]" : "text-[var(--warn)]"),
+							children: data.problem.text
+						}),
+						!data.rows?.length && !data.problem && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "pb-1" })
+					]
 				})]
 			}),
 			data.branch && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -29233,22 +29247,34 @@ function MassCanvas({ model, onReady }) {
 				nodeId: single?.id || "",
 				isVisible: !!single,
 				position: Position.Top,
-				offset: 12,
-				className: "mass-multi",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-					type: "button",
-					className: "go",
-					title: L.settingsTip,
-					onClick: () => bridge.h.open(single.id),
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidersHorizontal, {}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: L.settings })]
-				}), single?.removable && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-					type: "button",
-					className: "danger",
-					title: L.removeOne,
-					"aria-label": L.removeOne,
-					onClick: () => bridge.h.removePicked(),
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash, {})
-				})]
+				offset: 10,
+				className: "mass-multi mass-one",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						className: "go ico",
+						title: L.settingsTip,
+						"aria-label": L.settings,
+						onClick: () => bridge.h.open(single.id),
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidersHorizontal, {})
+					}),
+					single?.dupable && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						className: "ico",
+						title: L.dupe,
+						"aria-label": L.dupe,
+						onClick: () => bridge.h.duplicate(),
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CopyPlus, {})
+					}),
+					single?.removable && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						className: "danger ico",
+						title: L.removeOne,
+						"aria-label": L.removeOne,
+						onClick: () => bridge.h.removePicked(),
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash, {})
+					})
+				]
 			}),
 			model.minimap && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Co, {
 				position: "bottom-right",

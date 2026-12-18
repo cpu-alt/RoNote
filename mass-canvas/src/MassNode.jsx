@@ -33,7 +33,7 @@ function MassNode({ id, data, selected }) {
           <span className="mass-ico" dangerouslySetInnerHTML={{ __html: data.icon }} />
           <BaseNodeHeaderTitle className="grid min-w-0 leading-tight m-0">
             <span className="text-[10px] font-semibold uppercase tracking-[.06em] text-[var(--sc)] opacity-90">{data.stage}</span>
-            <b className="truncate text-[13.5px] font-semibold">{data.title}</b>
+            <b className="mass-title text-[14.5px] font-semibold">{data.title}</b>
           </BaseNodeHeaderTitle>
           {data.ok && <span className="mass-ok" title={L.ready} aria-label={L.ready} />}
           {data.removable && (
@@ -43,9 +43,13 @@ function MassNode({ id, data, selected }) {
             </button>
           )}
         </BaseNodeHeader>
-        <BaseNodeContent className="px-3 pt-1.5 pb-2.5 gap-y-1">
-          {data.summary && <div className="text-xs text-[var(--dim)] line-clamp-2">{data.summary}</div>}
-          {data.problem && <div className={cn('text-[11.5px] leading-snug', data.problem.level === 'error' ? 'text-[var(--loss)]' : 'text-[var(--warn)]')}>{data.problem.text}</div>}
+        <BaseNodeContent className="px-0 pt-2 pb-0 gap-y-0">
+          {/* 18 déc. (maquette V5) : l'aperçu du trade (Offre), puis les réglages en lignes « clé · valeur » dans la carte. */}
+          {data.mini && <div className="mass-mini" dangerouslySetInnerHTML={{ __html: data.mini }} />}
+          {data.rows?.length > 0 && <div className="mass-rows">{data.rows.map(([k, v], i) => (
+            <div key={i} className="mass-row"><span>{k}</span><b title={v}>{v}</b></div>))}</div>}
+          {data.problem && <div className={cn('px-3.5 py-2 text-[11.5px] leading-snug', data.problem.level === 'error' ? 'text-[var(--loss)]' : 'text-[var(--warn)]')}>{data.problem.text}</div>}
+          {!data.rows?.length && !data.problem && <div className="pb-1" />}
         </BaseNodeContent>
       </BaseNode>
       {data.branch && <div className="mass-branch" dangerouslySetInnerHTML={{ __html: data.branch }} />}

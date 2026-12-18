@@ -298,6 +298,45 @@ function paramsOf(b) {
   return out;
 }
 
+/**
+ * Ce que le bloc montre sur la toile (maquette V5) : deux ou trois lignes « clé · valeur », et pour l'Offre un aperçu
+ * du trade (ce que tu donnes → ce que tu demandes). Les réglages détaillés restent dans sa fiche.
+ */
+function rowsOf(b) {
+  const n = (x) => (x || []).length;
+  const j = (v) => tt('{n} j', { n: v });
+  switch (b.type) {
+    case 'list': return [[tt('Joueurs'), n(b.users) ? String(n(b.users)) : tt('Aucun joueur')]];
+    case 'deny': return [[tt('Bots de trade'), tt(b.bots !== false ? 'écartés' : 'contactés')], [tt('Ta liste'), tt('{n} joueurs', { n: n(b.users) })]];
+    case 'rolimons': return [[tt('Item'), itemNames(b)], [tt('En ligne depuis'), j(b.days)]];
+    case 'owners': return [[tt('Item'), itemNames(b)], [tt('Owners'), tt('tous')]];
+    case 'discovery': return [[tt('Paliers'), n(b.tiers) ? b.tiers.join(', ') : tt('tous')], [tt('Inventaire'), Number(b.min) > 0 ? '≥ ' + fmtNum(b.min) : tt('tous')]];
+    case 'deals': return [[tt('Annonces'), sinceShort(b.since)], [tt('Note'), n(b.grades) ? b.grades.join(', ') : tt('toutes')]];
+    case 'partners': return [[tt('Période'), j(b.days)], [tt('Au plus'), String(b.max)]];
+    case 'account': return [[tt('Échangeables'), S.mine ? String(S.mine.filter(i => !i.onHold).length) : '…'], [tt('Code 2FA'), tt(b.twofa ? 'automatique' : 'à la main')]];
+    case 'fallback': return [[tt('Essaie'), (b.kinds || []).filter(k => FALLBACKS[k]).map(k => tt(FALLBACKS[k][0])).join(' → ') || tt('rien')]];
+    case 'pace': return [[tt('Un trade'), tt('toutes les {n} s', { n: b.delay })], [tt('Durée'), endlessFlow() ? tt('sans fin') : tt('{n} trades au plus', { n: b.maxTrades })]];
+    case 'offer': {
+      const kind = offerKind(b), [p0] = partsOf(b), get = (t) => partsOf(b).find(x => x.type === t);
+      if (kind === 'fixed') return [[tt('Robux'), `${fmtNum(Number(p0.robux) || 0)} → ${fmtNum(Number(p0.askRobux) || 0)}`]];
+      const st = get('strategy'), mg = get('margin');
+      if (kind === 'flip') return [[tt('Projecteds'), String(n(p0.items))], [tt('Habillé'), tt(p0.dress ? 'oui' : 'non')]];
+      return [[tt('Méthode'), tt(STRATEGIES[st?.kind]?.[0] || 'Standard')], [tt('Profit'), summary(mg)], [tt('Par trade'), tt('{n} items au plus', { n: p0.max })]];
+    }
+  }
+  return [];
+}
+function miniOf(b) {
+  if (b.type !== 'offer') return '';
+  const kind = offerKind(b), [p0] = partsOf(b), rq = partsOf(b).find(x => x.type === 'request');
+  const thumbs = (list) => (list || []).length ? `<span class="mm-side">${list.slice(0, 4).map(i => `<span class="mm-t">${i.thumb ? `<img src="${esc(i.thumb)}" alt="">` : ''}</span>`).join('')}${list.length > 4 ? `<span class="mm-n">+${list.length - 4}</span>` : ''}</span>` : '';
+  const text = (t) => `<span class="mm-x">${esc(t)}</span>`;
+  const left = p0.mode === 'all' ? text(tt('Tout ton inventaire')) : thumbs(p0.items) || text(tt('Rien de choisi'));
+  const right = kind === 'fixed' ? thumbs(p0.wants) || text(tt('Rien de choisi'))
+    : text(rq?.mode === 'owned' ? tt("L'item qu'il possède") : kind === 'flip' ? tt('Des items qui se revendent') : tt('Le meilleur de son inventaire'));
+  return `${left}<svg class="mm-a" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M14 7l5 5-5 5"/></svg>${right}`;
+}
+
 function branchHtml(b) {
   const ps = paramsOf(b);
   if (!ps.length) return '';
@@ -368,6 +407,7 @@ function renderPresets() {
 }
 
 function showTab(name) {
+  $('#side-tabs').style.setProperty('--i', ['pal', 'flows', 'tpls'].indexOf(name));
   for (const b of document.querySelectorAll('#side-tabs [data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
   for (const p of document.querySelectorAll('.side .pane')) p.hidden = p.dataset.pane !== name;
 }
@@ -377,12 +417,12 @@ function renderStatic() {
     `<button class="tpl" data-tpl="${k}"><b>${esc(tt(v.name))}${v.elite ? ` ${eliteTag()}` : ''}</b><small>${esc(tt(v.hint))}</small></button>`).join('');
   $('#pal').innerHTML = `<div class="add-box pal-q">${ic('search')}<input class="inp" id="pal-q" type="search" autocomplete="off"
       placeholder="${esc(tt('Chercher un bloc'))}" aria-label="${esc(tt('Chercher un bloc'))}"></div>`
-    + PALETTE.map(([q, rows], n) => `<div class="pal-g"><h5><span class="pal-n">${n + 1}</span>${esc(tt(q))}</h5>${rows.map(([type, label, sub]) => {
+    + PALETTE.map(([q, rows]) => `<div class="pal-g ${tone(BLOCKS[rows[0][0]])}"><h5><i class="pal-dot"></i>${esc(tt(q))}</h5><div class="pal-grid">${rows.map(([type, label, sub]) => {
       const d = BLOCKS[type];
-      return `<button class="pal-b ${tone(d)}" data-type="${type}" draggable="true" title="${esc(tt(d.hint))}">
-        <span class="ico">${ic(d.icon)}</span><span class="pal-t"><b>${esc(tt(label))}</b><small>${esc(tt(sub))}</small></span>
-        <span class="pal-ok" title="${esc(tt('Déjà dans ton scénario : clique pour l’ouvrir'))}">${ic('check')}</span></button>`;
-    }).join('')}</div>`).join('');
+      return `<button class="pal-b ${tone(d)}" data-type="${type}" draggable="true" title="${esc(tt(sub) + ' : ' + tt(d.hint))}">
+        <span class="ico">${ic(d.icon)}</span><span class="pal-t"><b>${esc(tt(label))}</b></span>
+        <span class="pal-ok" title="${esc(tt('Déjà dans ton scénario : clique pour l’ouvrir'))}"></span></button>`;
+    }).join('')}</div></div>`).join('');
 }
 
 /**
@@ -466,10 +506,10 @@ function canvasModel(probs) {
     const e = ps.find(p => p.level === 'error'), w = ps.find(p => p.level === 'warn');
     return {
       id: b.id, x: b.x, y: b.y, w: NODE_W, portY: PORT_Y, tone: tone(def), sel: multi ? S.picked.has(b.id) : b.id === S.sel, err: !!e, warn: !!w, off: !live.has(b.id),
-      icon: ic(def.icon), stage: tt(def.label || STAGES[def.stage]), title: tt(def.title),
-      summary: b.type === 'account' || !paramsOf(b).length ? summary(b) : '',
+      icon: ic(def.icon), stage: tt(def.label || STAGES[def.stage]) + (b.type === 'offer' ? ' · ' + tt(OFFER_KINDS[offerKind(b)][0]) : ''), title: tt(def.title),
+      rows: rowsOf(b), mini: miniOf(b),
       problem: e ? { level: 'error', text: e.text } : w ? { level: 'warn', text: w.text } : null,
-      branch: branchHtml(b), removable: b.type !== 'account', hasIn: !!ports.in, hasOut: !!ports.out, ok: !e && !w && live.has(b.id)
+      branch: '', removable: b.type !== 'account', hasIn: !!ports.in, hasOut: !!ports.out, ok: !e && !w && live.has(b.id)
     };
   });
   const edges = [];
@@ -481,7 +521,7 @@ function canvasModel(probs) {
   });
   return { nodes, edges, canUndo: H.past.length > 0, canRedo: H.future.length > 0, hand: S.hand, minimap: S.minimap,
     multi: multi ? { ids: [...S.picked], label: tt('{n} blocs', { n: S.picked.size }) } : null,
-    single: !multi && S.sel && !S.open && blockById(S.sel) ? { id: S.sel, removable: blockById(S.sel).type !== 'account' } : null };
+    single: !multi && S.sel && !S.open && blockById(S.sel) ? { id: S.sel, removable: blockById(S.sel).type !== 'account', dupable: !BLOCKS[blockById(S.sel).type]?.single } : null };
 }
 
 function renderCanvas() {
@@ -2013,6 +2053,10 @@ async function launch(confirmEach) {
 /* -------------------------------- événements -------------------------------- */
 function bind() {
   bindPicker();
+  $('#pal-help').addEventListener('click', (ev) => {
+    const open = ev.currentTarget.getAttribute('aria-expanded') !== 'true';
+    ev.currentTarget.setAttribute('aria-expanded', String(open)); $('#side-tip').hidden = !open;
+  });
   $('#side-tabs').addEventListener('click', (ev) => { const b = ev.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); });
   $('#new-flow').addEventListener('click', () => { openFlow(starterFlow(uniqName(tt('Mon mass send')))); touch(); });
   $('#my-tpls').addEventListener('click', async (ev) => {

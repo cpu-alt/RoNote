@@ -749,3 +749,42 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 7px; border-radius: 6
 .opart-h svg { width: 15px; height: 15px; }
 .seg.wide { margin-bottom: 12px; }
 @media (max-width: 1250px) { .launch .lb small { display: none; } }
+
+/* ---- 18 déc. (maquette V5) : onglets à icônes et trait qui glisse, tuiles en 2 colonnes, aide repliée ---- */
+.side .tabs { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; padding: 0; border: 0; border-radius: 0; background: none;
+  border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.side .tabs button { flex-direction: column; gap: 5px; padding: 8px 4px 10px; border-radius: 8px 8px 0 0; font-size: 11.5px; box-shadow: none; }
+.side .tabs button .ic { width: 18px; height: 18px; }
+.side .tabs button[aria-selected="true"] { background: none; color: var(--fg); box-shadow: none; }
+.side .tabs button[aria-selected="true"] .ic { color: var(--accent); }
+.side .tabs::after { content: ''; position: absolute; bottom: -1px; left: calc(var(--i, 0) * 33.333% + 16.666% - 18px); width: 36px; height: 3px; border-radius: 3px 3px 0 0;
+  background: var(--accent); transition: left .22s cubic-bezier(.2, .8, .2, 1); }
+@media (prefers-reduced-motion: reduce) { .side .tabs::after { transition: none; } }
+.pal-head { display: flex; align-items: center; justify-content: space-between; margin: 2px 2px 8px; font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.pal-help { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line-2); background: none; color: var(--dim); font-weight: 700; font-size: 12px; cursor: pointer; }
+.pal-help:hover, .pal-help[aria-expanded="true"] { color: var(--fg); border-color: var(--accent); background: var(--accent-soft); }
+.side-tip:not([hidden]) { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; color: var(--fg); opacity: .85; font-size: 12px; line-height: 1.5;
+  background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); animation: tip-open .18s ease-out; }
+@keyframes tip-open { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .side-tip:not([hidden]) { animation: none; } }
+.pal { gap: 14px; }
+.pal-g h5 { margin: 0 0 7px; color: var(--dim); font-weight: 700; }
+.pal-dot { width: 8px; height: 8px; border-radius: 3px; background: var(--sc); flex: none; }
+.pal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.pal-grid .pal-b { position: relative; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 68px; padding: 9px 10px; border-radius: 11px;
+  background: var(--surface); border: 1px solid var(--line-2); }
+.pal-grid .pal-b:hover { border-color: color-mix(in srgb, var(--sc) 55%, var(--line-2)); background: color-mix(in srgb, var(--sc) 6%, var(--surface)); }
+.pal-grid .pal-t b { white-space: normal; font-size: 12.5px; font-weight: 600; line-height: 1.25; }
+.pal-grid .pal-ok { position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--win); margin: 0; }
+.pal-grid .pal-b.on .pal-ok { display: block; }
+.warn-box { margin-top: 10px; border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); background: color-mix(in srgb, var(--warn) 6%, transparent); border-radius: 10px; }
+.warn-box summary { display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; list-style: none; font-size: 12px; font-weight: 700; color: var(--warn); }
+.warn-box summary::-webkit-details-marker { display: none; }
+.warn-box summary::after { content: '▾'; margin-left: auto; opacity: .7; transition: transform .15s; }
+.warn-box[open] summary::after { transform: rotate(180deg); }
+.warn-box summary .ic { width: 14px; height: 14px; }
+.warn-box p { margin: 0; padding: 0 12px 10px; font-size: 11.5px; line-height: 1.5; color: color-mix(in srgb, var(--warn) 75%, var(--dim)); }
+.btn.icon-btn { width: 38px; height: 38px; padding: 0; justify-content: center; border-color: transparent; color: var(--dim); }
+.btn.icon-btn:hover { color: var(--fg); background: var(--surface-2); }
+.btn.icon-btn .ic { width: 20px; height: 20px; }
+.btn[hidden] { display: none; }

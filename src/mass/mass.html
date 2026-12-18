@@ -16,13 +16,15 @@
 
     <!-- Un seul panneau à la fois : la colonne ne s'empile plus et défile rarement. -->
     <div class="tabs" id="side-tabs" role="tablist">
-      <button role="tab" data-tab="pal" aria-selected="true">Blocs</button>
-      <button role="tab" data-tab="flows" aria-selected="false">Scénarios</button>
-      <button role="tab" data-tab="tpls" aria-selected="false">Modèles</button>
+      <button role="tab" data-tab="pal" aria-selected="true"><i data-ic="grid"></i><span>Blocs</span></button>
+      <button role="tab" data-tab="flows" aria-selected="false"><i data-ic="list"></i><span>Scénarios</span></button>
+      <button role="tab" data-tab="tpls" aria-selected="false"><i data-ic="star"></i><span>Modèles</span></button>
     </div>
 
     <div class="pane" data-pane="pal" role="tabpanel">
-      <p class="side-tip">Clique un bloc pour l'ajouter à sa place, ou glisse-le sur la toile. Une coche : il est déjà dans ton scénario.</p>
+      <div class="pal-head"><span>Ajouter un bloc</span>
+        <button class="pal-help" id="pal-help" aria-expanded="false" aria-controls="side-tip" title="Comment ajouter un bloc">?</button></div>
+      <p class="side-tip" id="side-tip" hidden>Clique un bloc pour l'ajouter à sa place, ou glisse-le sur la toile : il se relie tout seul. Un point vert : il est déjà dans ton scénario.</p>
       <div class="pal" id="pal"></div>
     </div>
     <div class="pane" data-pane="flows" role="tabpanel" hidden>
@@ -34,7 +36,8 @@
       <div class="tpls" id="tpls"></div>
     </div>
 
-    <p class="side-note warn-note">Envoyer beaucoup de trades est une automatisation que Roblox peut freiner ou sanctionner : garde un rythme raisonnable et un nombre de trades modeste.</p>
+    <details class="warn-box"><summary><i data-ic="alert"></i><span>Bon à savoir</span></summary>
+      <p>Envoyer beaucoup de trades est une automatisation que Roblox peut freiner ou sanctionner : garde un rythme raisonnable et un nombre de trades modeste.</p></details>
   </aside>
 
   <main class="main">
@@ -46,9 +49,10 @@
       </div>
       <span class="grow"></span>
       <span class="saved" id="saved"></span>
- <button class="btn ghost" id="stats-btn" aria-expanded="false" aria-controls="stats" title="Tes envois : la limite de Roblox, ce qui peut encore partir aujourd’hui, l’historique"><i data-ic="chart"></i><span>Stats</span></button>
-      <button class="btn ghost" id="z-help" title="Le guide : c’est quoi, comment ça marche, les blocs"><i data-ic="help"></i><span>Guide</span></button>
-      <button class="btn ghost" id="preview"><i data-ic="eye"></i><span>Aperçu</span></button>
+ <button class="btn ghost icon-btn" id="stats-btn" aria-expanded="false" aria-controls="stats" aria-label="Stats" title="Stats : la limite de Roblox, ce qui peut encore partir aujourd’hui, l’historique"><i data-ic="chart"></i></button>
+      <button class="btn ghost icon-btn" id="z-help" aria-label="Guide" title="Guide : c’est quoi, comment ça marche, les blocs"><i data-ic="help"></i></button>
+      <!-- L'Aperçu (envoi à blanc) est retiré de la barre le 18 déc. : « Valider chaque trade » montre chaque trade avant qu'il parte. -->
+      <button class="btn ghost" id="preview" hidden><i data-ic="eye"></i><span>Aperçu</span></button>
       <i class="bar-sep" aria-hidden="true"></i>
       <button class="btn launch launch-v" id="dev"><i data-ic="check"></i><span class="lb"><b>Valider chaque trade</b><small>rien ne part sans ton clic</small></span></button>
       <button class="btn primary launch launch-a" id="start"><i data-ic="play"></i><span class="lb"><b>Envoi automatique</b><small>part tout seul, au rythme choisi</small></span></button>

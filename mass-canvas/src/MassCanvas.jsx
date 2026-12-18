@@ -208,9 +208,10 @@ export default function MassCanvas({ model, onReady }) {
       </NodeToolbar>
 
       {/* Un bloc choisi : « Régler » ouvre sa fiche (comme le double-clic). */}
-      <NodeToolbar nodeId={single?.id || ''} isVisible={!!single} position={Position.Top} offset={12} className="mass-multi">
-        <button type="button" className="go" title={L.settingsTip} onClick={() => bridge.h.open(single.id)}><SlidersHorizontal /><span>{L.settings}</span></button>
-        {single?.removable && <button type="button" className="danger" title={L.removeOne} aria-label={L.removeOne} onClick={() => bridge.h.removePicked()}><Trash2 /></button>}
+      <NodeToolbar nodeId={single?.id || ''} isVisible={!!single} position={Position.Top} offset={10} className="mass-multi mass-one">
+        <button type="button" className="go ico" title={L.settingsTip} aria-label={L.settings} onClick={() => bridge.h.open(single.id)}><SlidersHorizontal /></button>
+        {single?.dupable && <button type="button" className="ico" title={L.dupe} aria-label={L.dupe} onClick={() => bridge.h.duplicate()}><CopyPlus /></button>}
+        {single?.removable && <button type="button" className="danger ico" title={L.removeOne} aria-label={L.removeOne} onClick={() => bridge.h.removePicked()}><Trash2 /></button>}
       </NodeToolbar>
 
       {model.minimap && (

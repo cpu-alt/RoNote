@@ -144,3 +144,23 @@
 .flow-host .mass-tools button { color: var(--dim); height: 30px; }
 .flow-host .mass-tools button[data-slot="button"]:not([class*="w-["]) { width: 30px; }
 .flow-host .mass-tools button:hover:not(:disabled) { color: var(--fg); }
+
+/* 18 déc. (maquette V5) : le titre en entier, les réglages en lignes, l'aperçu du trade, la barre d'icônes. */
+.mass-title { white-space: normal; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mass-rows { border-top: 1px solid var(--line); margin-top: 2px; }
+.mass-row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 14px; font-size: 12px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.mass-row:last-child { border-bottom: 0; padding-bottom: 9px; }
+.mass-row span { color: var(--dim); flex: none; }
+.mass-row b { font-weight: 600; color: var(--fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.mass-mini { display: flex; align-items: center; gap: 8px; margin: 2px 12px 10px; padding: 8px 10px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); }
+.mass-mini .mm-side { display: flex; align-items: center; min-width: 0; }
+.mass-mini .mm-t { width: 26px; height: 26px; border-radius: 7px; background: var(--surface-3); border: 1px solid var(--line-2); overflow: hidden; flex: none; }
+.mass-mini .mm-t + .mm-t { margin-left: -7px; }
+.mass-mini .mm-t img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mass-mini .mm-n { font-size: 11px; color: var(--dim); margin-left: 5px; white-space: nowrap; }
+.mass-mini .mm-x { font-size: 11.5px; color: var(--fg); line-height: 1.3; min-width: 0; }
+.mass-mini svg.mm-a { width: 15px; height: 15px; flex: none; color: var(--dim); }
+.mass-one { gap: 0; padding: 3px; }
+.mass-one button.ico { width: 32px; height: 30px; padding: 0; justify-content: center; }
+.mass-one button.ico svg { width: 15px; height: 15px; }
+.mass-one button.go { background: var(--accent-soft); }
