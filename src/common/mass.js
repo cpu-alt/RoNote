@@ -87,7 +87,12 @@ export const BLOCKS = {
     hint: "Les joueurs à qui RoNote n'envoie jamais rien, quelle que soit la source : ta liste, et les bots de trade connus de Neuronal.",
     defaults: { users: [], bots: true } },
   account:   { stage: 1, icon: 'user',    title: 'Compte',              required: true,  single: true,
-    hint: 'Le compte Roblox connecté : ses items échangeables servent de réserve.', defaults: {} },
+    hint: 'Le compte Roblox connecté : ses items échangeables servent de réserve.', defaults: { twofa: false } },
+  // 18 déc. (refonte, maquette V4 validée par MYd) : une seule Offre, de trois types, qui tient les anciens blocs
+  // Items donnés, Stratégie, Items demandés, Profit et Trade composé (ses « parts », voir partsOf).
+  offer:     { stage: 2, icon: 'swap',    title: 'Offre',               required: true,  single: true, slot: 'give', label: 'Quoi',
+    hint: 'Ce que tu proposes à chaque joueur : un trade fixe, tes projecteds chacun à son prix, ou une offre que RoNote calcule pour lui.',
+    defaults: { kind: 'calc' } },
   // Juste après le Compte. Rien à régler : il lie le code 2FA automatique à l'envoi (mass/mass.js, totp.js holdForMass).
   auth:      { stage: 1, icon: 'lock',    title: 'Authentificateur',    single: true, label: '2FA',
     hint: "Roblox demande parfois le code 2FA pendant un envoi : RoNote le remplit avec ton code 2FA automatique, et l'envoi continue sans toi.",
@@ -115,6 +120,41 @@ export const BLOCKS = {
   pace:      { stage: 6, icon: 'clock',   title: 'Rythme',              single: true,
     hint: 'Le temps entre deux envois, le nombre de trades, et qui ne pas relancer.', defaults: { delay: 60, maxTrades: 25, skipDays: 7 } }
 };
+
+/**
+ * Les trois types d'Offre et les blocs qu'elle tient pour chacun (ses parts), dans l'ordre. Chaque type garde ses
+ * propres réglages (`offer.fixed`, `offer.flip`, `offer.calc`) : passer de l'un à l'autre ne perd rien.
+ */
+export const OFFER_KINDS = {
+  fixed: ['Trade fixe', 'Tes items et des Robux contre les siens, envoyé tel quel.', ['compose']],
+  // Le Profit reste pour ses garde-fous (annuler un trade devenu perdant) : la fourchette, elle, est le prix de chaque projected.
+  flip:  ['Flip de projecteds', 'Tes projecteds, chacun à son prix, contre des items qui se revendent.', ['give', 'strategy', 'request', 'margin']],
+  calc:  ['Calculée', 'RoNote monte une offre pour chaque joueur, dans ta fourchette de profit.', ['give', 'strategy', 'request', 'margin']]
+};
+const PART_START = {
+  flip: { give: { mode: 'proj' }, strategy: { kind: 'flip', basis: 'value' }, request: { mode: 'best', max: 4, demand: 3, noProjected: true, noRare: true, noFalling: true } }
+};
+export const offerKind = (o) => (OFFER_KINDS[o?.kind] ? o.kind : 'calc');
+/** Les parts du type choisi, créées au besoin. Leur id suit celui de l'Offre (`<offre>.<type>.<bloc>`) : une copie collée a les siennes. */
+export function partsOf(o) {
+  const kind = offerKind(o);
+  const bag = (o[kind] && typeof o[kind] === 'object') ? o[kind] : (o[kind] = {});
+  return OFFER_KINDS[kind][2].map(type => {
+    const p = bag[type] && typeof bag[type] === 'object' ? bag[type]
+      : (bag[type] = { ...structuredClone(BLOCKS[type].defaults), ...structuredClone(PART_START[kind]?.[type] || {}) });
+    p.id = `${o.id}.${kind}.${type}`; p.type = type;
+    return p;
+  });
+}
+/** L'Offre dépliée en ses parts, et le Compte suivi de l'Authentificateur quand son 2FA est coché. */
+const unfold = (list) => list.flatMap(b => (b?.type === 'offer' ? [b, ...partsOf(b)]
+  : b?.type === 'account' && b.twofa ? [b, { id: `${b.id}.auth`, type: 'auth' }] : [b]));
+/** L'id du bloc posé sur la toile qui tient ce bloc (lui-même, ou l'Offre d'une part). */
+export const ownerId = (id) => (typeof id === 'string' && id.includes('.') ? id.split('.')[0] : id);
+/** Tous les blocs, parts de l'Offre comprises. */
+export const allBlocks = (flow) => unfold(Array.isArray(flow?.blocks) ? flow.blocks : []);
+/** Le bloc d'un type, posé ou part de l'Offre (le premier qui compte). */
+export const findBlock = (flow, type) => activeBlocks(flow).find(b => b.type === type) || allBlocks(flow).find(b => b.type === type);
 
 export const STRATEGIES = {
   standard:  ['Standard', 'La marge se calcule sur la base choisie, rien de plus.'],
@@ -276,7 +316,7 @@ export function activeBlocks(flow) {
   const chain = chainOf(flow);
   const onChain = new Set(chain.map(b => b.id));
   const sources = (flow.blocks || []).filter(b => isSource(b) && linksOf(flow).some(l => l.from === b.id && onChain.has(l.to)));
-  return [...sources, ...chain];
+  return unfold([...sources, ...chain]);
 }
 
 /**
@@ -413,7 +453,35 @@ function splitFallback(flow, st) {
   const links = flow.links.map(l => (l.from === st.id ? { ...l, from: fb.id } : l));
   return { ...flow, blocks: [...blocks, fb], links: [...links, { from: st.id, to: fb.id }] };
 }
+const FOLD_OFFER = ['compose', 'give', 'strategy', 'request', 'margin'];
+const strip = ({ id, type, x, y, ...rest }) => rest;
+function foldOffer(f) {
+  const olds = f.blocks.filter(b => FOLD_OFFER.includes(b?.type));
+  if (!olds.length || f.blocks.some(b => b?.type === 'offer')) return f;
+  const chain = Array.isArray(f.links) ? chainOf(f) : olds;
+  const pick = (t) => olds.find(b => b.type === t && chain.includes(b)) || olds.find(b => b.type === t);
+  const co = pick('compose'), gv = pick('give');
+  const kind = co && (chain.includes(co) || !gv) ? 'fixed' : gv?.mode === 'proj' ? 'flip' : 'calc';
+  const anchor = (kind === 'fixed' ? co : gv) || olds.find(b => chain.includes(b)) || olds[0];
+  const offer = { id: anchor.id, type: 'offer', x: num(anchor.x), y: num(anchor.y), kind };
+  const bag = Object.fromEntries(['give', 'strategy', 'request', 'margin'].map(t => [t, pick(t)]).filter(([, b]) => b).map(([t, b]) => [t, strip(b)]));
+  if (co) offer.fixed = { compose: strip(co) };
+  if (Object.keys(bag).length) offer[kind === 'flip' ? 'flip' : 'calc'] = bag;
+  for (const b of olds) if (b.id !== anchor.id) f = splice(f, b.id);
+  return { ...f, blocks: f.blocks.map(b => (b.id === anchor.id ? offer : b)) };
+}
+function foldAuth(f) {
+  const auth = f.blocks.filter(b => b?.type === 'auth');
+  if (!auth.length) return f;
+  for (const a of auth) f = splice(f, a.id);
+  return { ...f, blocks: f.blocks.map(b => (b.type === 'account' ? { ...b, twofa: true } : b)) };
+}
 export function migrateFlow(flow) {
+  flow = migrateOld(flow);
+  if (!Array.isArray(flow?.blocks)) return flow;
+  return foldAuth(foldOffer(flow));
+}
+function migrateOld(flow) {
   const st = (flow?.blocks || []).find(b => b?.type === 'strategy' && Array.isArray(b.then));
   if (st) flow = splitFallback(flow, st);
   let blocks = Array.isArray(flow?.blocks) ? flow.blocks : [];
@@ -534,7 +602,7 @@ export function fromTemplate(key) {
  * lancement, « warn » prévient seulement.
  */
 export function validateFlow(flow) {
-  const all = Array.isArray(flow?.blocks) ? flow.blocks : [];
+  const all = allBlocks(flow);
   const out = [];
   const err = (block, msg, vars) => out.push({ level: 'error', block, msg, vars });
   const warn = (block, msg, vars) => out.push({ level: 'warn', block, msg, vars });
@@ -572,12 +640,12 @@ export function validateFlow(flow) {
     const def = BLOCKS[b.type];
     if (!def) continue;
     if (def.soon) { err(b.id, '« {name} » arrive bientôt : il ne fait encore rien', { name: def.title }); continue; }
-    if (!def.slot) continue;
+    if (!def.slot || b.type === 'offer') continue;
     if (bySlot[def.slot]) err(b.id, '« {name} » et « {prev} » se remplacent : garde-en un seul', { name: def.title, prev: BLOCKS[bySlot[def.slot].type].title });
     else bySlot[def.slot] = b;
   }
   for (const b of all) {
-    if (!BLOCKS[b?.type] || live.has(b.id) || BLOCKS[b.type].required) continue;
+    if (!BLOCKS[b?.type] || live.has(b.id) || BLOCKS[b.type].required || ownerId(b.id) !== b.id) continue;
     warn(b.id, isTarget(b) ? 'Source non reliée : relie sa sortie à la chaîne' : 'Bloc non relié : il sera ignoré');
   }
   const targets = active.filter(isTarget);
@@ -641,7 +709,8 @@ export function validateFlow(flow) {
   if (fb?.profit === 'own' && num(fb.min) > num(fb.max)) err(fb.id, 'Le profit minimum dépasse le maximum');
   if (margin && margin.unit !== 'abs' && num(margin.min) <= -90) err(margin.id, 'Une perte de 90 % ou plus ne se règle pas ici');
   if (request && num(request.vmax) > 0 && num(request.vmin) > num(request.vmax)) err(request.id, 'Le minimum dépasse le maximum');
-  return out;
+  // Un problème d'une part de l'Offre s'affiche sur l'Offre (`block`) ; `part` dit laquelle.
+  return out.map(p => (ownerId(p.block) !== p.block ? { ...p, block: ownerId(p.block), part: p.block } : p));
 }
 
 export const isRunnable = (flow) => !validateFlow(flow).some(p => p.level === 'error');

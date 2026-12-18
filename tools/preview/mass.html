@@ -41,9 +41,10 @@ const area = (mem) => ({
   remove: async (k) => { const ch = {}; for (const x of [k].flat()) { ch[x] = { oldValue: mem[x] }; delete mem[x]; } listeners.forEach(fn => fn(ch, mem === session ? 'session' : 'local')); }
 });
 const flow = M.fromTemplate('projected');
-flow.blocks.find(b => b.type === 'give').items = mine.filter(i => i.projected);
+M.findBlock(flow, 'give').items = mine.filter(i => i.projected);
 // ?fb=1 : un bloc Repli (Free upgrade puis Downgrade RAP) après la Stratégie.
-if (q.has('fb')) { flow.blocks.find(b => b.type === 'strategy').then = ['freeup', 'downgrade']; Object.assign(flow, M.ensureGraph(flow)); flows = [flow]; }
+if (q.has('fb')) { const fb = M.newBlock('fallback', { x: 900, y: 300 }); fb.kinds = ['freeup', 'downgrade']; const off = M.findBlock(flow, 'offer'), nx = flow.links.find(l => l.from === off.id).to;
+  Object.assign(flow, M.connect(M.connect({ ...flow, blocks: [...flow.blocks, fb] }, off.id, fb.id), fb.id, nx)); flows = [flow]; }
 let job = q.get('run') ? {
   name: 'Projected mass', status: 'running', cfg: M.compileFlow(flow), nextAt: now + 41000, pauseUntil: 0,
   stats: { sent: 7, skipped: 12, examined: 19, errors: 0 },

@@ -30,7 +30,7 @@ import {
   PARTNER_KINDS, PARTNER_SORTS, PRICE_AIMS, SMART_RAP, SMART_MAX, SMART_BOTH, EQUAL_PCT, DRESS_MAX, priceRange, pickPartners, compileSource,
   newBlock, starterFlow, fromTemplate, compileFlow, parseUserList, formatUserList, validateFlow, isRunnable, ensureGraph, tidy, eliteUses,
   chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock, removeBlocks, copyBlocks, pasteBlocks,
-  sendRoom, dayKey
+  sendRoom, dayKey, OFFER_KINDS, offerKind, partsOf, ownerId, allBlocks
 } from '../common/mass.js';
 import { SEND_LIMIT, sentWindow } from '../common/state.js';
 import { vaultOf, openSecret, massSecret, holdForMass, releaseMass, secretFromPassword } from '../common/totp.js';
@@ -49,7 +49,9 @@ const S = {
   neuronal: false, open: false, more: new Set(), guide: null, cv: null,
   // La toile : plusieurs blocs choisis (au-delà d'un, S.sel est vide), le mode Main, la mini-carte, le presse-papiers.
   picked: new Set(), hand: false, minimap: localStorage.getItem('ronote.mass.minimap') === '1', clip: null, pasteN: 0, mouse: null,
-  auth: { vault: false, held: false, open: false }   // le code 2FA automatique : activé, lié à l'envoi, déverrouillé
+  auth: { vault: false, held: false, open: false },  // le code 2FA automatique : activé, lié à l'envoi, déverrouillé
+  // La part de l'Offre (Items donnés, Stratégie…) qu'on règle dans sa fiche : celle du dernier geste dans la fiche.
+  part: null
 };
 let windowId = null;
 B.windows?.getCurrent?.().then(w => { windowId = w.id; }, () => {});
@@ -63,8 +65,9 @@ const gapTxt = (b, v) => (b.unit === 'abs' ? `${signed(Number(v) || 0)} R$` : `$
 const translateVars = (v) => v && Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === 'string' ? tt(x) : x]));
 const problems = () => validateFlow(S.flow).map(p => ({ ...p, text: tt(p.msg, translateVars(p.vars)) }));
 const thumb = (url) => url ? `<img src="${esc(url)}" alt="" loading="lazy">` : '<span class="ph"></span>';
-const blockById = (id) => S.flow.blocks.find(b => b.id === id);
-const block = () => blockById(S.sel);
+const blockById = (id) => allBlocks(S.flow).find(b => b.id === id);
+/** Le bloc que règlent les gestes de la fiche : la part de l'Offre touchée, sinon le bloc choisi. */
+const block = () => (S.part && ownerId(S.part) === S.sel && blockById(S.part)) || blockById(S.sel);
 const SNAP = 10;
 const snap = (v) => Math.round(v / SNAP) * SNAP;
 
@@ -125,8 +128,10 @@ const sinceShort = (v) => (!Number(v) ? '15 min' : Number(v) < 60 ? `${Number(v)
 const sinceLabel = (v) => (!Number(v) ? tt('15 dernières minutes') : Number(v) < 60 ? tt('{n} dernières minutes', { n: v })
   : Number(v) === 60 ? tt('dernière heure') : tt('{n} dernières heures', { n: v / 60 }));
 const itemNames = (b) => (b.items || []).length ? b.items.map(i => i.name).join(', ') : tt('Aucun item choisi');
+const offerMain = (b) => partsOf(b)[0];
 function summary(b) {
   switch (b.type) {
+    case 'offer': return `${tt(OFFER_KINDS[offerKind(b)][0])} · ${summary(offerMain(b))}`;
     case 'account': return S.me ? tt('{name} · {n} items échangeables', { name: S.meName || S.me, n: S.mine ? S.mine.filter(i => !i.onHold).length : '…' }) : tt('Pas connecté à Roblox');
     case 'compose': {
       const n = (b.items || []).length, w = (b.wants || []).length;
@@ -209,6 +214,7 @@ function paramsOf(b) {
     if (b[key] !== undefined && b[key] !== D[key]) out.push({ g, label: label(b[key]), rm: () => { b[key] = structuredClone(D[key]); } });
   };
   const days = (v) => tt('{n} j', { n: v });
+  if (b.type === 'offer') return partsOf(b).flatMap(paramsOf);
   switch (b.type) {
     case 'list': list('users', u => u.name || String(u.id)); break;
     case 'deny': set('bots', () => tt('bots non écartés')); list('users', u => u.name || String(u.id)); break;
@@ -384,28 +390,28 @@ function renderStatic() {
  * dans le scénario porte une coche, et la cliquer l'ouvre au lieu d'en ajouter une seconde.
  */
 const PALETTE = [
-  ['À qui envoyer ?', [
-    ['list', 'Des joueurs précis', 'Pseudos ou IDs collés'],
-    ['rolimons', 'Derniers owners actifs', 'Vus en ligne récemment (Rolimons)'],
+  ['À qui ?', [
+    ['rolimons', 'Owners d’un item', 'Actifs récemment, ou tous'],
     ['discovery', 'Des profils filtrés', 'Profile discovery (Neuronal)'],
     ['deals', 'Qui vient de poster', 'Trade ads (Deals)'],
-    ['owners', 'Qui possède un item', 'Inventaires publics (Roblox)'],
     ['partners', 'Mes partenaires', 'Tes trades récents'],
+    ['list', 'Des joueurs précis', 'Pseudos ou IDs collés']
+  ]],
+  ['Sauf', [
     ['deny', 'Ne pas contacter', 'Ta liste noire, et les bots']
   ]],
-  ['Quoi échanger ?', [
-    ['give', 'Ce que je donne', 'Des items, ou tout ton inventaire'],
-    ['request', 'Ce que je demande', 'Ses items, et ce que tu refuses'],
-    ['compose', 'Un trade fixe', 'Tes items et des Robux contre les siens']
+  ['Quoi ?', [
+    ['offer', 'Offre', 'Trade fixe, flip de projecteds ou calculée']
   ]],
-  ['À quelles conditions ?', [
-    ['margin', 'Profit', 'Ta fourchette de gain'],
-    ['strategy', 'Stratégie', 'Type d’offre, value ou RAP'],
-    ['fallback', 'Repli', 'Si la stratégie ne trouve rien'],
-    ['pace', 'Rythme', 'Délai et nombre de trades'],
-    ['auth', 'Authentificateur', 'Le code 2FA rempli tout seul']
+  ['Sinon · quand', [
+    ['fallback', 'Repli', 'Si l’offre calculée ne trouve rien'],
+    ['pace', 'Rythme', 'Délai et nombre de trades']
   ]]
 ];
+
+/** Ce qu'on peut poser (palette, menu d'ajout), et le nom court de chaque bloc dans la phrase du haut. */
+const PLACEABLE = new Set(PALETTE.flatMap(([, rows]) => rows.map(r => r[0])));
+const PAL_NAME = { ...Object.fromEntries(PALETTE.flatMap(([, rows]) => rows.map(([type, label]) => [type, label]))), owners: 'Owners d’un item' };
 
 /** La couleur d'un bloc : celle de son étape, rouge pour Ne pas contacter. */
 const tone = (def) => (def.deny ? 'sx' : `s${def.stage}`);
@@ -463,7 +469,7 @@ function canvasModel(probs) {
       icon: ic(def.icon), stage: tt(def.label || STAGES[def.stage]), title: tt(def.title),
       summary: b.type === 'account' || !paramsOf(b).length ? summary(b) : '',
       problem: e ? { level: 'error', text: e.text } : w ? { level: 'warn', text: w.text } : null,
-      branch: branchHtml(b), removable: b.type !== 'account', hasIn: !!ports.in, hasOut: !!ports.out
+      branch: branchHtml(b), removable: b.type !== 'account', hasIn: !!ports.in, hasOut: !!ports.out, ok: !e && !w && live.has(b.id)
     };
   });
   const edges = [];
@@ -553,7 +559,7 @@ const canvasHandlers = {
 
 function mountFlow() {
   S.cv = mountCanvas($('#flow'), canvasHandlers, {
-    remove: tt('Retirer'), input: tt('Entrée'), output: tt('Sortie : tire une liaison'), cut: tt('Couper la liaison'),
+    remove: tt('Retirer'), ready: tt('Prêt'), input: tt('Entrée'), output: tt('Sortie : tire une liaison'), cut: tt('Couper la liaison'),
     zoomIn: tt('Zoomer'), zoomOut: tt('Dézoomer'), zoom: tt('Zoom'), reset: tt('Zoom à 100 %'), fit: tt('Tout voir'),
     undo: tt('Annuler (Ctrl+Z)'), redo: tt('Rétablir (Ctrl+Y)'), tidy: tt('Ranger les blocs (L)'),
     modeSelect: tt('Sélection (V) : glisse le fond pour choisir plusieurs blocs'), modeHand: tt('Main (H) : glisse le fond pour te déplacer'),
@@ -599,7 +605,7 @@ function fixOf(p) {
   }
   if (p.msg === 'Relie au moins une source de cibles à la chaîne') return ['add', 'list', tt('Ajouter une source')];
   if (p.block && /^(Source non reliée|Bloc non relié|« \{name\} » n’est pas relié)/.test(p.msg)) return ['link', p.block, tt('Relier')];
-  if (p.block) return ['goto', p.block, tt('Ouvrir')];
+  if (p.block) return ['goto', p.part || p.block, tt('Ouvrir')];
   return null;
 }
 function applyFix(kind, arg) {
@@ -676,9 +682,9 @@ function cycleBlock(dir) {
 
 /** Centre la toile sur un bloc et le choisit ; `open` : sa fiche s'ouvre aussi. */
 function focusBlock(id, open = true) {
-  const b = blockById(id);
+  const b = blockById(ownerId(id));
   if (!b) return;
-  S.sel = id; S.selLink = null; S.open = open;
+  S.sel = b.id; S.part = b.id !== id ? id : null; S.selLink = null; S.open = open;
   S.cv?.focus(b.x + NODE_W / 2, b.y + 50);
   renderCanvas(); renderInspector();
 }
@@ -800,7 +806,7 @@ function openQuickAdd(ev, from, to) {
   const ref = blockById(from || to);
   // Sans liaison (double-clic sur le fond, touche A) : tous les blocs qu'on peut encore poser.
   const fits = Object.entries(BLOCKS).filter(([type, d]) => {
-    if (type === 'account' || d.soon || (d.single && has.has(type))) return false;
+    if (type === 'account' || !PLACEABLE.has(type) || d.soon || (d.single && has.has(type))) return false;
     const p = portsOf(type);
     if (!ref) return true;
     return from ? p.in && d.stage >= BLOCKS[ref.type].stage : p.out && d.stage <= BLOCKS[ref.type].stage;
@@ -1101,14 +1107,44 @@ function bindPicker() {
 /** L'inspecteur glisse par-dessus la toile quand un bloc, une liaison ou l'aide est choisi. */
 function renderInspector() {
   const el = $('#inspector');
-  if (S.pick && (S.pick.block !== S.sel || !['give', 'compose'].includes(block()?.type) || block().mode !== S.pick.mode)) closePicker();
+  if (S.pick && (ownerId(S.pick.block) !== S.sel || !['give', 'compose'].includes(block()?.type) || block().mode !== S.pick.mode)) closePicker();
   else if (S.pick) fillPicker();   // Ctrl+Z, une vignette retirée dans l'inspecteur…
   // Une liaison choisie n'ouvre rien : son × sur la toile, ou Suppr, la coupe.
   const open = !!(S.open && block());
   el.classList.toggle('open', open);
   if (!open) { el.innerHTML = ''; el.dataset.for = ''; return; }
-  const b = block();
+  const b = blockById(S.sel);
   if (!b) return;
+  const def = BLOCKS[b.type];
+  const body = b.type === 'offer' ? offerBody(b) : bodyOf(b);
+  // Le même bloc re-rendu (un palier cliqué…) garde sa position de défilement.
+  const keep = el.dataset.for === b.id ? el.querySelector('.insp-body')?.scrollTop || 0 : 0;
+  el.innerHTML = `<div class="insp-card" role="dialog" aria-modal="true" aria-labelledby="insp-title">${head(b, def)}${stepper(b)}<div class="insp-body">${body}</div>
+    <p class="insp-sum"><b>${esc(tt('En bref'))}</b><span id="insp-sum">${esc(summary(b))}</span></p>${footBtn(b)}</div>`;
+  el.dataset.for = b.id;
+  el.style.setProperty('--sc', def.deny ? 'var(--loss)' : `var(--s${def.stage})`);
+  el.querySelector('.insp-body').scrollTop = keep;
+  if (!keep && !el.contains(document.activeElement)) el.querySelector('.insp-x')?.focus({ preventScroll: true });
+}
+/**
+ * L'Offre : son type (trois cartes), puis les réglages de ses parts, chacune dans sa section (`data-part` : les gestes
+ * qui s'y font règlent cette part). Trade fixe : la fenêtre de trade. Flip de projecteds : les projecteds et leur prix.
+ * Calculée : ce que tu donnes, la méthode, ce que tu demandes, le profit.
+ */
+const OFFER_TAGS = { fixed: 'Simple', flip: 'Elite', calc: 'Auto' };
+const PART_TITLES = { give: 'Ce que tu donnes', strategy: 'Méthode', request: 'Ce que tu demandes', margin: 'Profit', compose: '' };
+function offerBody(b) {
+  const kind = offerKind(b);
+  const types = `<div class="otypes" role="radiogroup" aria-label="${esc(tt('Type d’offre'))}">${Object.entries(OFFER_KINDS).map(([k, [n, h]]) =>
+    `<button class="otype${k === kind ? ' on' : ''}" role="radio" aria-checked="${k === kind}" data-okind="${k}"><i class="o-dot"></i>
+      <span><b>${esc(tt(n))}</b><small>${esc(tt(h))}</small></span><em class="o-tag t-${k}">${esc(tt(OFFER_TAGS[k]))}</em></button>`).join('')}</div>`;
+  // Flip de projecteds : la méthode est le Flip, rien à y choisir.
+  const parts = partsOf(b).filter(p => !(kind === 'flip' && p.type === 'strategy'));
+  return types + parts.map(p => `<div class="opart" data-part="${esc(p.id)}">${PART_TITLES[p.type] ? `<h4 class="opart-h">${ic(BLOCKS[p.type].icon)}<span>${esc(tt(PART_TITLES[p.type]))}</span></h4>` : ''}${bodyOf(p, kind)}</div>`).join('');
+}
+const ownersKind = (b) => `<div class="seg wide">${[['rolimons', 'Actifs récemment'], ['owners', 'Tous les owners']].map(([k, l]) =>
+  `<button class="${b.type === k ? 'on' : ''}" data-ownk="${k}" aria-pressed="${b.type === k}">${esc(tt(l))}</button>`).join('')}</div>`;
+function bodyOf(b, kind = null) {
   const def = BLOCKS[b.type];
   const limit = (help) => card(tt('Limite'), numField('max', tt('Joueurs contactés, au plus'), b.max, { min: 1, max: SOURCE_CAP, inc: 10, help }), 'flag');
   let body = '';
@@ -1129,10 +1165,13 @@ function renderInspector() {
           + (S.mine && top.length ? card(tt('Tes plus gros items'), `<div class="tiles">${top.map(i => tileHtml(i)).join('')}</div>`, 'star') : '')
           + note(tt("Les trades partent de ce compte, depuis ta session Roblox. Pour en changer, connecte-toi à un autre compte sur roblox.com."));
       }
+      body += card(tt('Code 2FA'), `<label class="check"><input type="checkbox" data-chk="twofa" ${b.twofa ? 'checked' : ''}> ${esc(tt('Code 2FA rempli tout seul'))}</label>
+        <small class="card-s">${esc(tt(BLOCKS.auth.hint))}</small>`, 'lock') + (b.twofa ? authCards() : '');
       break;
     case 'give': {
       // « Tout mon inventaire » d'abord : c'est le plus simple (rien à choisir, des exclusions au besoin).
-      body = card(tt('Comment choisir'), `<div class="opts">${['all', 'pool', 'fixed', 'proj'].map(k => {
+      const modes = kind === 'flip' ? [] : kind === 'calc' ? ['all', 'pool', 'fixed'] : ['all', 'pool', 'fixed', 'proj'];
+      body = !modes.length ? '' : card(tt('Comment choisir'), `<div class="opts">${modes.map(k => {
         const [n, h] = GIVE_MODES[k], soon = false;
         return `<button class="opt${b.mode === k ? ' on' : ''}${soon ? ' soon' : ''}" data-seg="mode" data-v="${k}"${soon ? ' disabled' : ''}>
           <span><b>${esc(tt(n))}${soon ? ` <em class="soon-t">${esc(tt('Bientôt'))}</em>` : ''}${k === 'proj' ? ` ${eliteTag()}` : ''}</b><small>${esc(tt(h))}</small></span></button>`;
@@ -1207,11 +1246,11 @@ function renderInspector() {
           (Number(b.min) > 0) + !!b.robux + (b.offers || []).length + (b.wants || []).length);
       break;
     case 'owners':
-      body = card(tt('Item'), itemPicker(b, tt('Seuls les inventaires publics donnent leur propriétaire. Les visages (bundles) ne se listent pas.')), 'box');
+      body = ownersKind(b) + card(tt('Item'), itemPicker(b, tt('Seuls les inventaires publics donnent leur propriétaire. Les visages (bundles) ne se listent pas.')), 'box');
       break;
     case 'rolimons':
       // L'activité d'abord, sans la replier : c'est ce qui fait de cette source des owners qui répondent.
-      body = card(tt('Item'), itemPicker(b, tt("Sur les très gros items, Rolimon's ne publie que les copies des comptes Premium.")), 'box')
+      body = ownersKind(b) + card(tt('Item'), itemPicker(b, tt("Sur les très gros items, Rolimon's ne publie que les copies des comptes Premium.")), 'box')
         + card(tt('Actifs'), numField('days', tt('Vus en ligne depuis moins de'), b.days, { min: 1, max: 365, unit: tt('j'), help: tt('Les owners vus en ligne le plus récemment d’abord.') }), 'clock')
         + more(b, card(tt('Filtres'), numField('held', tt('Ont reçu leur copie depuis moins de'), b.held, { min: 0, max: 3650, unit: tt('j'), help: tt('0 = peu importe') }), 'filter')
         + card(tt('Limite'), numField('max', tt('Joueurs contactés par item, au plus'), b.max, { min: 1, max: SOURCE_CAP, inc: 10 }), 'flag'),
@@ -1320,14 +1359,7 @@ function renderInspector() {
         + card(tt('Relances'), numField('skipDays', tt('Ne pas relancer un joueur avant'), b.skipDays, { min: 0, max: 90, unit: tt('j'), help: tt('0 = relancer sans attendre') }), 'refresh');
       break;
   }
-  // Le même bloc re-rendu (un palier cliqué…) garde sa position de défilement.
-  const keep = el.dataset.for === b.id ? el.querySelector('.insp-body')?.scrollTop || 0 : 0;
-  el.innerHTML = `<div class="insp-card" role="dialog" aria-modal="true" aria-labelledby="insp-title">${head(b, def)}${stepper(b)}<div class="insp-body">${body}</div>
-    <p class="insp-sum"><b>${esc(tt('En bref'))}</b><span id="insp-sum">${esc(summary(b))}</span></p>${footBtn(b)}</div>`;
-  el.dataset.for = b.id;
-  el.style.setProperty('--sc', def.deny ? 'var(--loss)' : `var(--s${def.stage})`);
-  el.querySelector('.insp-body').scrollTop = keep;
-  if (!keep && !el.contains(document.activeElement)) el.querySelector('.insp-x')?.focus({ preventScroll: true });
+  return body;
 }
 /** Coller, importer, la liste et ses actions : la Liste définie et Ne pas contacter. */
 function usersCards(b) {
@@ -1783,7 +1815,7 @@ function renderRun() {
       aria-selected="${(j.slot || 0) === k}"><i class="run-dot ${esc(x.status)}${x.reason === 'confirm' ? ' ask' : ''}"></i>${esc(tt('Envoi {n}', { n: k + 1 }))}<small>${esc(x.name || '')}</small></button>` : '').join('')}</div>` : '';
   el.innerHTML = `${tabs}
     <div class="run-top">
-      <span class="run-st ${esc(j.status)}">${j.confirm ? `<em class="dev-t">${esc(tt('Dev'))}</em>` : ''}${esc(tt(asking ? 'À confirmer' : STATUS[j.status] || j.status))} · ${esc(j.name || '')}</span>
+      <span class="run-st ${esc(j.status)}">${j.confirm ? `<em class="dev-t">${esc(tt('Validé à la main'))}</em>` : ''}${esc(tt(asking ? 'À confirmer' : STATUS[j.status] || j.status))} · ${esc(j.name || '')}</span>
       ${j.cfg?.pace?.endless ? `<span class="kv">${esc(tt('Trades envoyés'))} <b>${j.stats.sent}</b> · ${esc(tt('en continu'))}</span><span class="grow"></span>`
         : `<span class="kv">${esc(tt('Trades envoyés'))} <b>${j.stats.sent}/${max}</b></span>
       <span class="bar-p"><i style="width:${Math.min(100, (j.stats.sent / max) * 100)}%"></i></span>`}
@@ -1908,10 +1940,31 @@ function renderButtons() {
   $('#start').disabled = !isRunnable(S.flow) || running || !S.me || locked;
   $('#preview').disabled = !isRunnable(S.flow) || !S.me || locked;
   $('#start').title = running ? tt(S.elite ? 'Deux envois tournent déjà' : 'Un envoi tourne déjà (deux en parallèle avec RoNote Elite)') : !S.me ? tt('Pas connecté à Roblox') : locked ? tt(ELITE_MSG) : isRunnable(S.flow) ? '' : tt('Règle d’abord ce qui est signalé');
-  $('#dev').title = locked ? tt(ELITE_MSG) : tt('Mode développeur : un vrai envoi, mais chaque trade attend ton accord avant de partir');
+  $('#dev').title = locked ? tt(ELITE_MSG) : tt('Un vrai envoi, mais chaque trade attend ton clic sur « Envoyer » avant de partir');
   $('#preview').title = locked ? tt(ELITE_MSG) : '';
   // Le scénario ouvert tourne-t-il ? Dit à côté de son nom, pour ne plus confondre ce qu'on règle avec ce qui part.
   const live = $('#flow-live'); if (live) live.innerHTML = liveTag(jobOf(S.flow?.id));
+  const say = $('#flow-say'); if (say) say.innerHTML = S.flow ? sentence() : '';
+}
+/**
+ * Le scénario en une phrase, sous son nom : à qui, sauf qui, depuis quel compte, quelle offre, à quel rythme.
+ * Chaque mot réglable est souligné à la couleur de son étape ; un clic ouvre son bloc.
+ */
+function sentence() {
+  const bs = activeBlocks(S.flow);
+  const w = (b, text) => b ? `<button class="sw ${tone(BLOCKS[b.type])}${b.id === S.sel ? ' on' : ''}" data-step="${esc(b.id)}">${esc(text)}</button>` : '';
+  const srcs = bs.filter(x => isSource(x) && !BLOCKS[x.type].deny);
+  const deny = bs.find(x => x.type === 'deny'), acc = bs.find(x => x.type === 'account'), offer = bs.find(x => x.type === 'offer'), pace = bs.find(x => x.type === 'pace');
+  if (!srcs.length && !offer) return esc(tt('Pose une source et une Offre : le scénario se lit ici.'));
+  const who = srcs.length ? srcs.map(x => w(x, tt(PAL_NAME[x.type] || BLOCKS[x.type].title).toLowerCase())).join(` ${esc(tt('et'))} `) : esc(tt('personne'));
+  const n = (deny?.users || []).length + (deny?.bots ? 1 : 0);
+  return [
+    `${esc(tt('Envoyer à'))} ${who}`,
+    deny ? `${esc(tt('sauf'))} ${w(deny, deny.bots ? tt('les bots') + ((deny.users || []).length ? ` + ${deny.users.length}` : '') : tt('{n} joueurs', { n }))}` : '',
+    acc ? `${esc(tt('depuis'))} ${w(acc, S.meName || tt('ton compte'))}` : '',
+    offer ? `: ${w(offer, tt(OFFER_KINDS[offerKind(offer)][0]).toLowerCase())}` : '',
+    pace ? `· ${w(pace, tt('un toutes les {n} s', { n: pace.delay }))}` : ''
+  ].filter(Boolean).join(' ');
 }
 
 function renderAll() { renderSide(); renderCanvas(); renderInspector(); renderRun(); renderButtons(); }
@@ -2127,14 +2180,18 @@ function bind() {
   });
   document.addEventListener('keydown', onKey);
 
+  $('#flow-say').addEventListener('click', (ev) => { const w = ev.target.closest('[data-step]'); if (w) focusBlock(w.dataset.step); });
   const insp = $('#inspector');
+  for (const t of ['pointerdown', 'focusin', 'input', 'change', 'click', 'keydown']) {
+    insp.addEventListener(t, (ev) => { S.part = ev.target.closest?.('[data-part]')?.dataset.part || null; }, true);
+  }
   insp.addEventListener('input', (ev) => {
     const b = block();
     if (!b) return;
     const k = ev.target.dataset.k;
     if (k) { b[k] = ev.target.type === 'number' || ev.target.tagName === 'SELECT' ? Number(ev.target.value) : ev.target.value; touch({ merge: ev.target.tagName !== 'SELECT' }); }
     if (k && b.type === 'margin' && $('#m-ex')) $('#m-ex').innerHTML = marginExample(b);
-    if (k && $('#insp-sum')) $('#insp-sum').textContent = summary(b);
+    if (k && $('#insp-sum')) $('#insp-sum').textContent = summary(blockById(S.sel) || b);
     if (k && b.type === 'partners' && $('#pt-prev')) $('#pt-prev').innerHTML = partnersPreview(b);
     if (ev.target.dataset.catq) searchCatalog(ev.target.dataset.catq, ev.target.value);
     const amt = ev.target.dataset.pjamt;
@@ -2146,7 +2203,7 @@ function bind() {
         if (say) say.innerHTML = priceSay(e, e);
       }
       touch({ merge: true });
-      $('#insp-sum').textContent = summary(b);
+      $('#insp-sum').textContent = summary(blockById(S.sel) || b);
     }
   });
   insp.addEventListener('change', async (ev) => {
@@ -2170,7 +2227,7 @@ function bind() {
       if (b.same && b.items?.length) b.items.forEach(i => copyPrice(b.items[0], i));
       touch(); renderInspector(); return;
     }
-    if (b && k) { b[k] = ev.target.checked; touch(); if (k === 'dress' || k === 'watch') { renderInspector(); return; } if ($('#insp-sum')) $('#insp-sum').textContent = summary(b); }
+    if (b && k) { b[k] = ev.target.checked; touch(); if (k === 'dress' || k === 'watch' || k === 'twofa') { renderCanvas(); renderInspector(); renderButtons(); return; } if ($('#insp-sum')) $('#insp-sum').textContent = summary(blockById(S.sel) || b); }
   });
   insp.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter' && !ev.shiftKey && ev.target.id === 'user-q') { ev.preventDefault(); addUsers(ev.target.value); }
@@ -2188,6 +2245,15 @@ function bind() {
     const b = block();
     if (!b) return;
     if (ev.target.closest('[data-rm]')) { removeSelected(); return; }
+    // Le type d'Offre : chacun garde ses réglages.
+    const ok = ev.target.closest('[data-okind]');
+    if (ok && b.type === 'offer') { b.kind = ok.dataset.okind; touch(); renderButtons(); renderInspector(); return; }
+    // Owners d'un item : actifs récemment (Rolimon's) ou tous (Roblox), le même bloc.
+    const own = ev.target.closest('[data-ownk]');
+    if (own && (b.type === 'rolimons' || b.type === 'owners') && b.type !== own.dataset.ownk) {
+      Object.assign(b, { ...structuredClone(BLOCKS[own.dataset.ownk].defaults), items: b.items || [] }, { type: own.dataset.ownk });
+      touch(); renderInspector(); return;
+    }
     const stp = ev.target.closest('[data-stp]');
     if (stp) {
       const inp = $('#f-' + stp.dataset.stp);

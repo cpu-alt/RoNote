@@ -62,7 +62,12 @@
 
 /* Un bloc : la carte (à gauche, le liseré de son étape), son icône, son ×, ses ronds. */
 .mass-node { position: relative; }
-.mass-card::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--sc); }
+/* 18 déc. (maquette V4) : la bande de l'étape en haut, une carte plus présente, une pastille verte quand le bloc est prêt. */
+.mass-card::before { content: ""; position: absolute; left: 10px; right: 10px; top: -1px; height: 3px; border-radius: 0 0 3px 3px; background: var(--sc); }
+.mass-card { border-radius: 14px !important; box-shadow: 0 6px 18px rgba(0,0,0,.35) !important; }
+.react-flow__node.selected .mass-card { box-shadow: 0 0 0 3px var(--accent-soft), 0 6px 18px rgba(0,0,0,.35) !important; }
+.mass-ok { flex: none; align-self: flex-start; margin-top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--win);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--win) 18%, transparent); }
 .mass-ico { width: 32px; height: 32px; border-radius: 8px; flex: none; display: grid; place-items: center;
   background: color-mix(in srgb, var(--sc) 16%, transparent); color: var(--sc); }
 .mass-x { width: 22px; height: 22px; flex: none; display: grid; place-items: center; border: 0; border-radius: 6px; padding: 0;

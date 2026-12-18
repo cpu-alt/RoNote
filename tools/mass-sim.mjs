@@ -266,7 +266,7 @@ function makeDeps(sc) {
 const B = (type, over) => [type, over || {}];
 const flowOf = (name, spec) => M.ensureGraph({ id: 'sim-' + name.replace(/\W+/g, '-').slice(0, 30), name,
   blocks: spec.map(([type, over]) => ({ ...M.newBlock(type), ...clone(over) })) });
-const tpl = (key, mutate) => { const f = M.fromTemplate(key); mutate?.(f.blocks, (t) => f.blocks.find(b => b.type === t)); return f; };
+const tpl = (key, mutate) => { const f = M.fromTemplate(key); mutate?.(f.blocks, (t) => M.findBlock(f, t)); return f; };
 const users = (n, from = 0) => PEOPLE.slice(from, from + n).map(p => ({ id: p.id, name: p.name }));
 const pace = (max = 6, extra = {}) => B('pace', { delay: 30, maxTrades: max, skipDays: 7, ...extra });
 const poolOf = (list) => list.map(ref);
@@ -443,7 +443,7 @@ async function runScenario(sc) {
   now = Date.now();
   const flow = sc.flow;
   const cfg = M.compileFlow(flow);
-  if (sc.requestOwned) { flow.blocks.find(b => b.type === 'request').mode = 'owned'; Object.assign(cfg, M.compileFlow(flow)); }
+  if (sc.requestOwned) { M.findBlock(flow, 'request').mode = 'owned'; Object.assign(cfg, M.compileFlow(flow)); }
   if (sc.bots) sc.faults = { ...(sc.faults || {}), bots: sc.bots };
   if (sc.sentBefore) await chrome.storage.local.set({ massSent: Object.fromEntries(sc.sentBefore.map(id => [id, now - 2 * 86400e3])) });
   const deps = makeDeps(sc);

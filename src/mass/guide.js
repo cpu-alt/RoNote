@@ -60,7 +60,12 @@ export const BLOCK_DOC = {
     ['Période et fréquence', 'Sur combien de jours, et combien de trades au moins avec la même personne.'],
     ['Contacter d’abord', 'Les plus récents ou les plus fréquents.']],
   deny: [['Ta liste · les bots', 'Tes joueurs à ne jamais contacter, et les bots de trade connus de Neuronal. Relie-le comme une source.']],
-  account: [['Rien à régler', 'Le compte connecté sur roblox.com. Pour en changer, connecte-toi à un autre compte puis recharge la page.']],
+  account: [['Rien à régler', 'Le compte connecté sur roblox.com. Pour en changer, connecte-toi à un autre compte puis recharge la page.']]
+  // Le 2FA est une case du Compte depuis le 18 déc. (l'ancien bloc Authentificateur y est converti).
+  .concat([['Code 2FA', "Roblox demande parfois le code 2FA pendant un envoi : RoNote le remplit avec ton code 2FA automatique, et l'envoi continue sans toi."]]),
+  offer: [['Trade fixe', 'Tes items et des Robux contre les siens, envoyé tel quel.'],
+    ['Flip de projecteds', 'Tes projecteds, chacun à son prix, contre des items qui se revendent.'],
+    ['Calculée', 'RoNote monte une offre pour chaque joueur, dans ta fourchette de profit.']],
   auth: [['Lier', 'Ton mot de passe RoNote une fois : la clé reste dans la mémoire du navigateur le temps de l’envoi, puis s’efface.']],
   give: [
     ['Tout mon inventaire', 'RoNote pioche dans tout ton inventaire échangeable, sauf tes exclusions : une offre différente à chaque joueur.'],

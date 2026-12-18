@@ -85,7 +85,7 @@ const side = (list) => list.map(i => ({ n: i.name || '?', v: Number(i.value) || 
 const report = [];
 for (const [label, tpl, fill] of SCENARIOS) {
   const flow = M.fromTemplate(tpl);
-  fill(flow.blocks.find(b => b.type === 'give'));
+  fill(M.findBlock(flow, 'give'));
   const cfg = M.compileFlow(flow);
   const sims = [], skips = {};
   for (const p of players) {

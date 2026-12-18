@@ -1499,12 +1499,34 @@
 .mass-card:before {
   content: "";
   background: var(--sc);
-  border-radius: 0 3px 3px 0;
-  width: 3px;
+  border-radius: 0 0 3px 3px;
+  height: 3px;
   position: absolute;
-  top: 10px;
-  bottom: 10px;
-  left: 0;
+  top: -1px;
+  left: 10px;
+  right: 10px;
+}
+
+.mass-card {
+  border-radius: 14px !important;
+  box-shadow: 0 6px 18px #00000059 !important;
+}
+
+.mass-ok {
+  background: var(--win);
+  width: 8px;
+  height: 8px;
+  box-shadow: 0 0 0 3px var(--win);
+  border-radius: 50%;
+  flex: none;
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .mass-ok {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--win) 18%, transparent);
+  }
 }
 
 .mass-ico {
