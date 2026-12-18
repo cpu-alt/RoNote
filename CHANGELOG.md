@@ -5,6 +5,7 @@ l'utilisateur, pas la liste des commits.
 
 ## En préparation
 
+- **Mass send, un bloc Trade composé** : tu écris le trade toi-même, tes items et des Robux si tu veux, contre les items que tu demandes (et des Robux). RoNote l'envoie tel quel, sans calcul de profit, à chaque joueur qui a tout ce que tu demandes ; les autres sont sautés (« il n'a pas tout ce que tu demandes »), dès l'inventaire Rolimon's quand il est connu. Il remplace Items donnés et Items demandés ; branché sur Derniers owners actifs ou Propriétaires d'un item sans item choisi, il vise les owners des items demandés. Nouveau modèle « Trade composé ».
 - **Mass send, des fenêtres RoNote** : lancer, arrêter, supprimer ou nommer un modèle passe par une fenêtre aux couleurs de RoNote au lieu de la popup du navigateur. Une erreur dit ce qui se passe et quoi faire (envoi déjà en cours, scénario incomplet point par point, RoNote à recharger après une mise à jour), le détail technique à un clic. Corrige « Cannot read properties of undefined (reading 'title') » au lancement d'un scénario avec un bloc Repli juste après une mise à jour.
 - **Trade ads, les visages** : l'annonce part sur Rolimon's par la nouvelle API (v2), où un visage est un bundle : tes visages s'offrent et se demandent correctement. Un visage se cherche et se demande enfin à la main, et la demande aléatoire peut en tirer.
 - **Trade ads, « connecte-toi » au lieu d'une erreur** : quand la vérification Rolimon's manque, RoNote le dit (et le relais serveur aussi), au lieu d'un échec sans explication.

@@ -1663,6 +1663,7 @@ function massDeps() {
     send: ({ partnerId, partner, plan }) => sendNewTrade({
       type: 'ronote:send-trade', mass: true, partnerId, partner,
       give: plan.give.map(i => String(i.uaid)), get: plan.get.map(i => String(i.uaid)),
+      giveRobux: plan.giveRobux || 0, getRobux: plan.getRobux || 0,
       giveValue: plan.giveValue, getValue: plan.getValue, pct: plan.margin
     }),
     // Roblox demande la 2FA et rien ne répond seul : une petite fenêtre pour taper le code (popup/tsv-window.html).

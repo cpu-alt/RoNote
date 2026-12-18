@@ -128,6 +128,12 @@ const itemNames = (b) => (b.items || []).length ? b.items.map(i => i.name).join(
 function summary(b) {
   switch (b.type) {
     case 'account': return S.me ? tt('{name} · {n} items échangeables', { name: S.meName || S.me, n: S.mine ? S.mine.filter(i => !i.onHold).length : '…' }) : tt('Pas connecté à Roblox');
+    case 'compose': {
+      const n = (b.items || []).length, w = (b.wants || []).length;
+      if (!n && !w) return tt('Rien de composé');
+      const rx = (v) => (Number(v) > 0 ? ` + ${fmtNum(v)} R$` : '');
+      return tt('{give} contre {get}', { give: (n ? b.items.map(i => i.name).join(', ') : '?') + rx(b.robux), get: (w ? b.wants.map(i => i.name).join(', ') : '?') + rx(b.askRobux) });
+    }
     case 'give': {
       if (b.mode === 'smart') return tt('Bientôt disponible');
       if (b.mode === 'proj') {
@@ -231,6 +237,12 @@ function paramsOf(b) {
       set('max', v => tt('{n} joueurs max', { n: v }));
       break;
     case 'partners': set('days', v => tt('{n} derniers jours', { n: v })); break;
+    case 'compose':
+      pics('items');
+      set('robux', v => `+ ${fmtNum(v)} R$`);
+      pics('wants', tt('contre'));
+      set('askRobux', v => `+ ${fmtNum(v)} R$`);
+      break;
     case 'give':
       set('mode', v => tt(GIVE_MODES[v]?.[0] || v));
       if (b.mode === 'all') { set('group', v => tt(ITEM_GROUPS[v]?.[0] || v)); pics('except', tt('sauf')); } else pics('items');
@@ -383,7 +395,8 @@ const PALETTE = [
   ]],
   ['Quoi échanger ?', [
     ['give', 'Ce que je donne', 'Des items, ou tout ton inventaire'],
-    ['request', 'Ce que je demande', 'Ses items, et ce que tu refuses']
+    ['request', 'Ce que je demande', 'Ses items, et ce que tu refuses'],
+    ['compose', 'Un trade fixe', 'Tes items et des Robux contre les siens']
   ]],
   ['À quelles conditions ?', [
     ['margin', 'Profit', 'Ta fourchette de gain'],
@@ -1080,7 +1093,7 @@ function bindPicker() {
 /** L'inspecteur glisse par-dessus la toile quand un bloc, une liaison ou l'aide est choisi. */
 function renderInspector() {
   const el = $('#inspector');
-  if (S.pick && (S.pick.block !== S.sel || block()?.type !== 'give' || block().mode !== S.pick.mode)) closePicker();
+  if (S.pick && (S.pick.block !== S.sel || !['give', 'compose'].includes(block()?.type) || block().mode !== S.pick.mode)) closePicker();
   else if (S.pick) fillPicker();   // Ctrl+Z, une vignette retirée dans l'inspecteur…
   // Une liaison choisie n'ouvre rien : son × sur la toile, ou Suppr, la coupe.
   const open = !!(S.open && block());
@@ -1153,6 +1166,19 @@ function renderInspector() {
         body += (b.mode === 'fixed' ? '' : card(tt('Par trade'), numField('max', tt('Items donnés par trade, au plus'), b.max, { min: 1, max: MAX_SIDE }), 'send'))
           + card(tt(b.mode === 'fixed' ? 'Le lot' : 'La réserve'), invPicker(b, 'items', { label: '', add: tt('Ajouter un de tes items'), empty: tt('Aucun item : ajoute ceux que tu veux donner.') }), 'box');
       }
+      break;
+    }
+    case 'compose': {
+      const worth = (list) => (list || []).reduce((n, i) => n + (Number(i.value) || 0), 0);
+      const gv = worth(b.items), wv = worth(b.wants);
+      const rx = (v) => (Number(v) > 0 ? ` + ${fmtNum(v)} R$` : '');
+      body = card(tt('Tu donnes'), invPicker(b, 'items', { label: '', add: tt('Ajouter un de tes items'), empty: tt('Aucun item : ajoute ceux que tu donnes.') })
+          + numField('robux', tt('Robux en plus'), Number(b.robux) || 0, { min: 0, inc: 100, unit: 'R$' }), 'send')
+        + card(tt('Tu demandes'), itemPicker(b, tt('Une copie de chaque item, prise dans son inventaire. Un joueur qui n’a pas tout est sauté.'), 'wants')
+          + numField('askRobux', tt('Robux demandés'), Number(b.askRobux) || 0, { min: 0, inc: 100, unit: 'R$' }), 'inbox')
+        + ((b.items || []).length && (b.wants || []).length ? card(tt('Bilan en value'), `<p class="card-p num">${esc(fmtNum(gv) + rx(b.robux))} → ${esc(fmtNum(wv) + rx(b.askRobux))}
+            <span class="${wv >= gv ? 'up' : 'down'}">${esc(signed(wv - gv))}</span></p>`, 'scale') : '')
+        + note(tt('Le trade part tel quel à chaque joueur : ni Profit, ni Stratégie, ni Repli. Roblox garde 30 % des Robux reçus, et peut refuser un trade avec trop de Robux.'));
       break;
     }
     case 'deals':
@@ -1628,7 +1654,8 @@ const WHY = {
 function logRow(e) {
   const when = new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const who = e.uid ? `<a href="https://www.roblox.com/users/${Number(e.uid)}/profile" target="_blank" rel="noopener">${esc(e.name || String(e.uid))}</a>` : '';
-  const what = e.give ? `<span class="items-l">${esc(e.give.join(', '))}</span> → ${esc(e.get.join(', '))}` : '';
+  const rx = (v) => (Number(v) > 0 ? ` + ${fmtNum(v)} R$` : '');
+  const what = e.give ? `<span class="items-l">${esc(e.give.join(', ') + rx(e.giveRobux))}</span> → ${esc(e.get.join(', ') + rx(e.getRobux))}` : '';
   const d = Number(e.getValue) - Number(e.giveValue);
   const m = Number.isFinite(e.margin) ? `<span class="${e.margin >= 0 ? 'up' : 'down'} num">${e.margin > 0 ? '+' : ''}${e.margin} %${Number.isFinite(d) ? ` · ${signed(d)}` : ''}</span>` : '';
   const kind = { sim: tt('simulé'), sent: tt('envoyé'), skip: tt('sauté'), error: tt('erreur'), challenge: tt('2 étapes'), limited: tt('freiné'), offer: tt('offre'), cancel: tt('annulé (devenu perdant)'), info: tt('à savoir'), 'me-blocked': tt('ton compte bloqué') }[e.kind] || e.kind;
@@ -2383,7 +2410,7 @@ async function boot() {
     if (m?.items) S.mine = m.items.sort((a, b) => (b.value || 0) - (a.value || 0));
     else S.mineErr = tt("Ton inventaire n'a pas pu être lu : {e}", { e: m?.error || tt('pas de réponse') });
     renderCanvas();
-    if (['give', 'account'].includes(block()?.type)) renderInspector();
+    if (['give', 'account', 'compose'].includes(block()?.type)) renderInspector();
   }
 }
 

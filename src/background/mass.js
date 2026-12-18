@@ -237,7 +237,7 @@ async function processTarget(job, tgt, ctx) {
     if (pre?.terminated) return { kind: 'skip', reason: 'terminated', pre: true };
     if (pre?.items) {
       const p = planOffer(mine, pre.items, cfg, tgt.wanted, rand());
-      if (p.skip === 'no-candidates' || p.skip === 'no-match') return { kind: 'skip', reason: p.skip, pre: true, why: p.why, near: p.near };
+      if (p.skip === 'no-candidates' || p.skip === 'no-match' || p.skip === 'missing') return { kind: 'skip', reason: p.skip, pre: true, why: p.why, near: p.near };
     }
   }
   // Les lectures Roblox, espacées (robloxGap) : en rafale, Roblox répond 429.
@@ -373,6 +373,7 @@ function entryOf(tgt, r) {
   if (r.plan && !r.plan.skip) {
     Object.assign(base, {
       give: names(r.plan.give), get: names(r.plan.get), giveValue: r.plan.giveValue, getValue: r.plan.getValue,
+      ...(r.plan.giveRobux ? { giveRobux: r.plan.giveRobux } : {}), ...(r.plan.getRobux ? { getRobux: r.plan.getRobux } : {}),
       margin: r.plan.margin, theirRap: r.plan.theirRap, giveRap: r.plan.giveRap, getRap: r.plan.getRap,
       ...(r.plan.relaxed ? { relaxed: r.plan.relaxed } : {}), ...(r.plan.altKind ? { alt: r.plan.altKind } : {}), ...(r.plan.asked ? { asked: r.plan.asked } : {})
     });

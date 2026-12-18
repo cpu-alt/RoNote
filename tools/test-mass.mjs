@@ -40,6 +40,22 @@ console.log('Assemblage des blocs');
   let probs = null; try { probs = M.validateFlow(u); } catch { /* plantage */ }
   check('un bloc inconnu sur la chaîne est signalé au lieu de faire planter la validation', !!probs?.some(p => p.msg === 'Bloc inconnu'));
 
+  // Trade composé : le trade écrit à la main, envoyé tel quel (items + Robux), sans Items demandés ni calcul de profit.
+  const co = build([['rolimons'], ['account'], ['compose', { items: [{ uaid: 'm1' }], robux: 500, wants: [{ id: 200 }, { id: 300 }] }], ['pace']]);
+  check('Trade composé : prêt sans Items demandés, la source Rolimons prend ses items', M.validateFlow(co).filter(p => p.level === 'error').length === 0);
+  const ccfg = M.compileFlow(co);
+  check('Trade composé : la source sans item vise les items demandés', JSON.stringify(ccfg.targets[0].items?.map(i => i.id)) === '[200,300]');
+  const mineC = [item('m1', 100, 5000), item('m2', 101, 9000)];
+  const theirsC = [item('t1', 200, 1000), item('t2', 300, 800), item('t3', 300, 800)];
+  const pc = M.planOffer(mineC, theirsC, ccfg);
+  check('Trade composé : exactement mes items, une copie de chaque item demandé, et les Robux',
+    pc.composed && pc.give.map(i => i.uaid).join() === 'm1' && pc.get.map(i => i.uaid).join() === 't1,t2' && pc.giveRobux === 500 && pc.getRobux === 0);
+  check('Trade composé : le garde-fou ne bloque pas une perte voulue', M.guardPlan(pc, mineC, theirsC, ccfg) === null);
+  check('Trade composé : sauté s’il n’a pas tout ce que je demande', M.planOffer(mineC, [theirsC[0]], ccfg).skip === 'missing');
+  check('Trade composé : sauté si mon item est en hold', M.planOffer([{ ...mineC[0], onHold: true }], theirsC, ccfg).skip === 'no-give');
+  const empty = build([['list', { users: [{ id: 5 }] }], ['account'], ['compose'], ['pace']]);
+  check('Trade composé vide : il manque un item de chaque côté', M.validateFlow(empty).filter(p => p.level === 'error').length === 2);
+
   const f = M.starterFlow();
   const errs = M.validateFlow(f).filter(p => p.level === 'error');
   check('un scénario neuf est relié et signale ce qui manque (items à donner, joueurs de la liste)', errs.length === 2 && f.links.length === f.blocks.length - 1);
@@ -91,7 +107,7 @@ console.log('Assemblage des blocs');
     const tf = M.fromTemplate(k);
     const only = M.validateFlow(tf).filter(p => p.level === 'error').map(p => p.msg);
     check(`modèle « ${k} » : bien assemblé (seuls les choix d'items manquent)`,
-      only.every(m => /Choisis|Ajoute au moins un joueur/.test(m)) && tf.links.length);
+      only.every(m => /Choisis|Ajoute au moins un (joueur|de tes items|item à demander)/.test(m)) && tf.links.length);
   }
 }
 

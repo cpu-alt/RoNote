@@ -95,6 +95,10 @@ export const BLOCKS = {
   give:      { stage: 2, icon: 'send',    title: 'Items donnés',        required: true,  single: true, slot: 'give',
     hint: 'Ce que tu offres : un lot fixe, une réserve où RoNote choisit, ou tout ton inventaire sauf tes exclusions.',
     defaults: { mode: 'pool', items: [], except: [], max: 2, group: 'all' } },
+  // 18 déc. (MYd) : le trade écrit à la main, envoyé tel quel. Il tient la place d'Items donnés ET d'Items demandés.
+  compose:   { stage: 2, icon: 'tool',    title: 'Trade composé',       required: true,  single: true, slot: 'give',
+    hint: "Tu écris le trade toi-même : tes items, des Robux si tu veux, contre les items que tu demandes. RoNote l'envoie tel quel à chaque joueur qui a tout ce que tu demandes.",
+    defaults: { items: [], robux: 0, wants: [], askRobux: 0 } },
   strategy:  { stage: 3, icon: 'sparkle', title: 'Stratégie',           single: true,
     hint: 'Comment monter chaque offre, et sur quel chiffre comparer les deux côtés (value, RAP ou les deux).',
     defaults: { kind: 'standard', basis: 'value' } },
@@ -480,6 +484,10 @@ export const TEMPLATES = {
     name: 'Derniers owners actifs', hint: "Tu choisis l'item que tu veux : RoNote l'envoie à ses propriétaires vus en ligne le plus récemment.",
     blocks: [['rolimons'], ['account'], ['give'], ['request', { mode: 'owned', max: 1 }], ['margin', { min: 0, max: 20 }], ['pace']]
   },
+  compose: {
+    name: 'Trade composé', hint: 'Tu écris le trade : tes items, des Robux si tu veux, contre les items que tu demandes. RoNote l’envoie tel quel aux owners actifs de ces items.',
+    blocks: [['rolimons'], ['account'], ['compose'], ['pace']]
+  },
   pflip: {
     elite: true, name: 'Projected flip', hint: 'Tes projecteds, chacun à son prix (perte acceptée, égal ou overpay, en value ou en RAP), contre des items qui se revendent.',
     blocks: [['discovery', { tiers: ['regular', 'active', 'experienced'], min: 50e3 }], ['account'], ['give', { mode: 'proj', items: [] }], ['strategy', { kind: 'flip', basis: 'value' }],
@@ -549,8 +557,10 @@ export function validateFlow(flow) {
   // Un emplacement (« Je donne ») se remplit avec l'un de ses blocs : Items donnés OU Items aléatoires.
   const slotOf = (type) => BLOCKS[type]?.slot || type;
   const filled = new Set();
+  const composed = active.find(b => b.type === 'compose');
   for (const [type, def] of Object.entries(BLOCKS)) {
     if (!def.required || filled.has(slotOf(type))) continue;
+    if (type === 'request' && composed) continue;      // le Trade composé dit déjà ce qu'il demande
     filled.add(slotOf(type));
     if (active.some(b => slotOf(b.type) === slotOf(type) && BLOCKS[b.type]?.required)) continue;
     const loose = all.find(b => slotOf(b?.type) === slotOf(type) && BLOCKS[b.type]?.required);
@@ -608,7 +618,8 @@ export function validateFlow(flow) {
     if (kind === 'downgrade' && num(request.max, 1) < 2) err(request.id, 'Un downgrade demande au moins 2 items');
   }
   for (const b of targets) {
-    if ((b.type === 'owners' || b.type === 'rolimons') && !(b.items || []).length) err(b.id, 'Choisis au moins un item');
+    // Sans item, ces sources prennent ceux que le Trade composé demande (compileOnce).
+    if ((b.type === 'owners' || b.type === 'rolimons') && !(b.items || []).length && !(composed?.wants || []).length) err(b.id, 'Choisis au moins un item');
     if (b.type === 'list' && !(b.users || []).length) err(b.id, 'Ajoute au moins un joueur');
     if (b.type === 'partners' && Array.isArray(b.kinds) && !b.kinds.some(k => PARTNER_KINDS[k])) err(b.id, 'Choisis au moins un genre de trade');
     if (b.type === 'discovery' && b.kind === 'classic' && (b.tiers || []).length && (b.tiers || []).every(x => x === 'ghost')) {
@@ -616,6 +627,14 @@ export function validateFlow(flow) {
     }
   }
   if (margin && num(margin.min) > num(margin.max)) err(margin.id, 'Le profit minimum dépasse le maximum');
+  if (composed) {
+    if (!(composed.items || []).length) err(composed.id, 'Ajoute au moins un de tes items : Roblox veut un item de chaque côté');
+    if ((composed.items || []).length > MAX_SIDE) err(composed.id, 'Un lot fixe compte {n} items au plus', { n: MAX_SIDE });
+    if (!(composed.wants || []).length) err(composed.id, 'Ajoute au moins un item à demander : Roblox veut un item de chaque côté');
+    if ((composed.wants || []).length > MAX_SIDE) err(composed.id, 'Demande {n} items au plus', { n: MAX_SIDE });
+    if (num(composed.robux) < 0 || num(composed.askRobux) < 0) err(composed.id, 'Des Robux en négatif ne veulent rien dire');
+    for (const x of [request, strategy, margin, get('fallback')]) if (x) warn(x.id, 'Ignoré : le Trade composé envoie le trade tel quel');
+  }
   const fb = get('fallback');
   if (fb && !(fb.kinds || []).some(k => FALLBACKS[k] && k !== kind)) warn(fb.id, 'Aucun repli à essayer : ce bloc ne fait rien');
   if (fb && (fb.kinds || []).includes('freeup') && num(fb.giveMin, 2) > num(fb.giveMax, 4)) err(fb.id, 'Le minimum dépasse le maximum');
@@ -686,19 +705,22 @@ export function compileFlow(flow) {
   const cfg = compileOnce(flow), blocks = activeBlocks(flow);
   const fb = blocks.find(b => b.type === 'fallback');
   const kinds = [...new Set(fb?.kinds || [])].filter(k => FALLBACKS[k] && k !== cfg.strategy);
-  if (kinds.length) cfg.then = kinds.map(k => fallbackCfg(cfg, k, blocks.find(b => b.type === 'give') || {}, fb));
+  if (kinds.length && !cfg.compose) cfg.then = kinds.map(k => fallbackCfg(cfg, k, blocks.find(b => b.type === 'give') || {}, fb));
   return cfg;
 }
 function compileOnce(flow) {
   const blocks = activeBlocks(flow);
   const get = (type) => blocks.find(b => b.type === type);
+  const co = get('compose');
+  // Owners d'un item sans item choisi : ceux des items que le Trade composé demande.
+  const sourceOf = (b) => (co && (b.type === 'owners' || b.type === 'rolimons') && !(b.items || []).length ? compileSource({ ...b, items: co.wants || [] }) : compileSource(b));
   const give = get('give') || BLOCKS.give.defaults;
   const request = get('request') || BLOCKS.request.defaults;
   const margin = get('margin') || BLOCKS.margin.defaults;
   const pace = get('pace') || BLOCKS.pace.defaults;
   const strategy = get('strategy');
   return {
-    give: give.mode === 'all' ? {
+    give: co ? { mode: 'fixed', items: (co.items || []).map(i => String(i.uaid)).filter(Boolean), max: MAX_SIDE } : give.mode === 'all' ? {
       mode: 'random', items: [], group: ITEM_GROUPS[give.group] ? give.group : 'all',
       except: (give.except || []).map(i => String(i.uaid)).filter(Boolean),
       max: clampInt(give.max, 1, MAX_SIDE, 2)
@@ -720,7 +742,12 @@ function compileOnce(flow) {
       items: (give.items || []).map(i => String(i.uaid)).filter(Boolean),
       max: clampInt(give.max, 1, MAX_SIDE, 2)
     },
-    targets: blocks.filter(isTarget).map(compileSource),
+    targets: blocks.filter(isTarget).map(sourceOf),
+    compose: co ? {
+      give: (co.items || []).map(i => String(i.uaid)).filter(Boolean),
+      wants: (co.wants || []).map(i => num(i.id)).filter(id => id > 0),
+      robux: Math.max(0, Math.floor(num(co.robux))), askRobux: Math.max(0, Math.floor(num(co.askRobux)))
+    } : null,
     exclude: (() => {
       const ex = blocks.find(b => b.type === 'deny');
       return ex ? { ids: (ex.users || []).map(u => Number(u.id)).filter(id => id > 0), bots: ex.bots !== false } : null;
@@ -983,7 +1010,30 @@ const pack = (items) => ({ items, value: sum(items, i => num(i.value)), rap: sum
  *   no-candidates rien chez lui ne passe les règles
  *   no-match      rien ne tombe dans la fourchette de profit
  */
+/**
+ * Trade composé : mes items choisis, et chez lui une copie de chaque item demandé ; rien à calculer ni à
+ * comparer, l'utilisateur a écrit le trade. `missing` : il n'a pas tout (ou c'est en hold).
+ */
+function planComposed(mine, theirs, c) {
+  const give = c.give.map(u => (mine || []).find(i => String(i.uaid) === u));
+  if (!give.length || give.some(i => !i || i.onHold)) return { skip: 'no-give' };
+  const taken = new Set(), get = [];
+  for (const id of c.wants) {
+    const x = (theirs || []).find(i => !i.onHold && !taken.has(String(i.uaid)) && keysOf(i).some(k => k === 'a' + id || k === 'b' + id));
+    if (!x) return { skip: 'missing' };
+    taken.add(String(x.uaid)); get.push(x);
+  }
+  const g = pack(give), r = pack(get);
+  return {
+    composed: true, give, get, giveRobux: c.robux, getRobux: c.askRobux,
+    giveValue: g.value, getValue: r.value, giveRap: g.rap, getRap: r.rap, gap: 0,
+    margin: Math.round(pct(g.value, r.value) * 10) / 10, marginRap: Math.round(pct(g.rap, r.rap) * 10) / 10,
+    theirRap: Math.round(pct(r.rap, g.rap) * 10) / 10
+  };
+}
+
 export function planOffer(mine, theirs, cfg, wanted = null, rand = Math.random) {
+  if (cfg.compose) return planComposed(mine, theirs, cfg.compose);
   if (cfg.then?.length) {
     const main = planOffer(mine, theirs, { ...cfg, then: null }, wanted, rand);
     if (!main.skip) return main;
@@ -1189,6 +1239,7 @@ export function guardPlan(plan, mine, theirs, cfg) {
   if (mineNow.some(i => !i)) return 'my-gone';
   if (mineNow.some(i => i.onHold)) return 'my-hold';
   if (theirsNow.some(i => !i || i.onHold)) return 'their-gone';
+  if (plan.composed) return null;
   if (!mineNow.every(i => usable(i, cfg.basis, true)) || !theirsNow.every(i => usable(i, cfg.basis))) return 'no-value';
   const g = sum(mineNow, i => num(i.value)), t = sum(theirsNow, i => num(i.value));
   return gapOf(cfg, g, t) < valueFloor(cfg) - 1e-9 || pct(g, t) <= LOSS_CAP ? 'value-loss' : null;
@@ -1198,6 +1249,7 @@ export const SKIP_LABEL = {
   'no-give': 'aucun de tes items disponible',
   'no-candidates': 'rien chez lui ne passe tes règles',
   'no-match': 'aucune offre dans ta fourchette de profit',
+  missing: "il n'a pas tout ce que tu demandes",
   private: 'inventaire privé',
   self: "c'est toi",
   recent: 'déjà contacté récemment',
