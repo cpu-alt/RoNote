@@ -54,8 +54,8 @@ export const SITES = {
     async post(ad, me) {
       const res = await fetch('https://api.rolimons.com/tradeads/v2/createad', { signal: AbortSignal.timeout(15000),
         method: 'POST', credentials: 'include', headers: json, body: JSON.stringify(rolimonsBody(ad, me)) });
-      // 401 « Missing verification cookie » (relevé le 18 déc.) : comme 422, une vérification à refaire
-      return outcome(res.status, { 201: 'ok', 400: 'cooldown', 401: 'login', 422: 'login', 429: 'limit' });
+      if (res.ok) return 'ok';
+      return rolimonsResult(res.status, await res.json().catch(() => null));
     }
   },
   routility: {
@@ -108,6 +108,20 @@ export const SITES = {
  * rend en bundle, comme la v2 le veut. Un champ vide ne part pas, comme dans les exemples de Rolimon's.
  * Robux (4 déc., MYd) : seulement s'ils valent plus de 0, comme le champ « Robux » de rolimons.com/tradeadcreate.
  */
+/**
+ * Les codes de createad, lus dans le site de Rolimon's (js/tradeadcatalog4.js, 18 déc.) : 2 annonce invalide,
+ * 4 et 5 vérification, 9 et 10 serveur, 14 limite des 24 h (60), 7100 id invalide, 7101 compte terminé,
+ * 7102 annonces bloquées, 7103 joueur pas encore scanné, 7104 item offert absent de l'inventaire, 7105 délai.
+ * Avant, tout 400 passait pour le délai : une annonce refusée échouait sans bruit. Un code inconnu = 'error'.
+ */
+const ROLI_CODES = { 4: 'login', 5: 'login', 14: 'daily', 7105: 'cooldown' };
+export function rolimonsResult(status, body) {
+  const code = body && typeof body === 'object' ? body.code : undefined;
+  if (code != null) return ROLI_CODES[code] || 'error';
+  // sans code : 401 « Missing verification cookie » (relevé le 18 déc.) = une vérification à refaire, comme 422
+  return outcome(status, { 400: 'cooldown', 401: 'login', 422: 'login', 429: 'limit' });
+}
+
 export function rolimonsBody(ad, me) {
   const items = (ids) => ids.map(id => {
     const b = Number(ad.bundleOf?.[id]) || 0;

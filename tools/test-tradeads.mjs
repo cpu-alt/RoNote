@@ -110,6 +110,11 @@ console.log('\nVisages (bundles) : createad v2');
   check('le visage part en bundle, type 2 ; un asset reste type 1',
     JSON.stringify(body.offer.items) === '[{"item_id":158380697314856,"item_type":2},{"item_id":111,"item_type":1}]');
   check('un champ vide ne part pas (ni items demandés, ni Robux à 0)', !('items' in body.request) && !('robux' in body.offer) && body.request.tags[0] === 'upgrade');
+  check('codes de Rolimon\'s : 7105 délai, 14 limite du jour, 4/5 vérification',
+    ta.rolimonsResult(400, { code: 7105 }) === 'cooldown' && ta.rolimonsResult(400, { code: 14 }) === 'daily' && ta.rolimonsResult(401, { code: 4 }) === 'login' && ta.rolimonsResult(400, { code: 5 }) === 'login');
+  check('annonce invalide (2), id invalide (7100), item absent (7104) : une erreur visible, pas un délai',
+    ['2', '7100', '7104'].every(c => ta.rolimonsResult(400, { code: Number(c) }) === 'error'));
+  check('sans code : 400 délai, 401 connexion, 429 limite (comme avant)', ta.rolimonsResult(400, null) === 'cooldown' && ta.rolimonsResult(401, {}) === 'login' && ta.rolimonsResult(429, null) === 'limit');
   check('sans pont connu, l\'id part tel quel en asset', ta.rolimonsBody({ offer: [5], items: [6], tags: [], robux: 0 }, 1).request.items[0].item_type === 1);
   reset();
   await ta.saveTradeAds({ on: true, interval: 15, offer: [494291269], items: [494291269], tags: [], sites: { rolimons: true, routility: true } });
