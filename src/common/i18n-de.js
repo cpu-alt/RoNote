@@ -2090,7 +2090,7 @@ export const DE = {
   "Des items qui se revendent": "Items, die sich weiterverkaufen",
   "Ajouter un bloc": "Block hinzufügen",
   "Comment ajouter un bloc": "Wie man einen Block hinzufügt",
-  "Clique un bloc pour l'ajouter à sa place, ou glisse-le sur la toile : il se relie tout seul. Un point vert : il est déjà dans ton scénario.": "Klicke auf einen Block, um ihn an seinen Platz zu setzen, oder zieh ihn auf die Fläche: Er verbindet sich selbst. Ein grüner Punkt: Er ist schon in deinem Szenario.",
+  "Clique un bloc pour l'ajouter à sa place, ou glisse-le sur la toile : il se relie tout seul.": "Klicke auf einen Block, um ihn an seinen Platz zu setzen, oder zieh ihn auf die Fläche: Er verbindet sich selbst.",
   "Bon à savoir": "Gut zu wissen",
   "Stats : la limite de Roblox, ce qui peut encore partir aujourd’hui, l’historique": "Stats: das Roblox-Limit, was heute noch rausgehen kann, der Verlauf",
   "Guide : c’est quoi, comment ça marche, les blocs": "Anleitung: was es ist, wie es funktioniert, die Blöcke",

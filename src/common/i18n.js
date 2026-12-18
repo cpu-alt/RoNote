@@ -2254,7 +2254,7 @@ const EN = {
   "Des items qui se revendent": "Items that resell",
   "Ajouter un bloc": "Add a block",
   "Comment ajouter un bloc": "How to add a block",
-  "Clique un bloc pour l'ajouter à sa place, ou glisse-le sur la toile : il se relie tout seul. Un point vert : il est déjà dans ton scénario.": "Click a block to add it in its place, or drag it onto the canvas: it links itself. A green dot: it's already in your scenario.",
+  "Clique un bloc pour l'ajouter à sa place, ou glisse-le sur la toile : il se relie tout seul.": "Click a block to add it in its place, or drag it onto the canvas: it links itself.",
   "Bon à savoir": "Good to know",
   "Stats : la limite de Roblox, ce qui peut encore partir aujourd’hui, l’historique": "Stats: Roblox's limit, what can still go out today, the history",
   "Guide : c’est quoi, comment ça marche, les blocs": "Guide: what it is, how it works, the blocks",

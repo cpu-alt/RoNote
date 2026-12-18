@@ -509,7 +509,7 @@ function canvasModel(probs) {
       icon: ic(def.icon), stage: tt(def.label || STAGES[def.stage]) + (b.type === 'offer' ? ' · ' + tt(OFFER_KINDS[offerKind(b)][0]) : ''), title: tt(def.title),
       rows: rowsOf(b), mini: miniOf(b),
       problem: e ? { level: 'error', text: e.text } : w ? { level: 'warn', text: w.text } : null,
-      branch: '', removable: b.type !== 'account', hasIn: !!ports.in, hasOut: !!ports.out, ok: !e && !w && live.has(b.id)
+      branch: '', removable: b.type !== 'account', hasIn: !!ports.in, hasOut: !!ports.out
     };
   });
   const edges = [];

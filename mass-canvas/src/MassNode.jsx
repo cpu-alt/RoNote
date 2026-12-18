@@ -35,7 +35,6 @@ function MassNode({ id, data, selected }) {
             <span className="text-[10px] font-semibold uppercase tracking-[.06em] text-[var(--sc)] opacity-90">{data.stage}</span>
             <b className="mass-title text-[14.5px] font-semibold">{data.title}</b>
           </BaseNodeHeaderTitle>
-          {data.ok && <span className="mass-ok" title={L.ready} aria-label={L.ready} />}
           {data.removable && (
             <button type="button" className="mass-x nodrag" title={L.remove} aria-label={L.remove}
               onClick={(ev) => { ev.stopPropagation(); bridge.h.remove(id); }}>

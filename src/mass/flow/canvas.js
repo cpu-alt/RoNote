@@ -28775,11 +28775,6 @@ function MassNode({ id, data, selected }) {
 								children: data.title
 							})]
 						}),
-						data.ok && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "mass-ok",
-							title: L.ready,
-							"aria-label": L.ready
-						}),
 						data.removable && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 							type: "button",
 							className: "mass-x nodrag",

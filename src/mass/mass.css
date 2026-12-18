@@ -776,7 +776,7 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 7px; border-radius: 6
 .pal-grid .pal-b:hover { border-color: color-mix(in srgb, var(--sc) 55%, var(--line-2)); background: color-mix(in srgb, var(--sc) 6%, var(--surface)); }
 .pal-grid .pal-t b { white-space: normal; font-size: 12.5px; font-weight: 600; line-height: 1.25; }
 .pal-grid .pal-ok { position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--win); margin: 0; }
-.pal-grid .pal-b.on .pal-ok { display: block; }
+.pal-grid .pal-b.on .pal-ok { display: none; }   /* 18 déc. : les points verts retirés (MYd) */
 .warn-box { margin-top: 10px; border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); background: color-mix(in srgb, var(--warn) 6%, transparent); border-radius: 10px; }
 .warn-box summary { display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; list-style: none; font-size: 12px; font-weight: 700; color: var(--warn); }
 .warn-box summary::-webkit-details-marker { display: none; }
