@@ -853,7 +853,9 @@ const numField = (key, label, val, { min, max, step = 1, inc = step, unit = '', 
 const seg = (key, val, opts) => `<div class="seg">${opts.map(([v, l]) =>
   `<button data-seg="${key}" data-v="${esc(v)}" class="${String(val) === String(v) ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`;
 // Un item du catalogue (sources par item, Trade ads) : une recherche, puis la sélection en vignettes.
-const itemPicker = (b, help, key = 'items', label = tt('Chercher un item')) => `<div class="field"><label for="cat-q-${key}">${esc(label)}</label>
+const itemPicker = (b, help, key = 'items', label = tt('Chercher un item')) => sideCapped(b, key) && (b[key] || []).length >= MAX_SIDE
+  ? `<div class="field"><div class="tiles">${b[key].map((i, n) => tileHtml(i, `data-rmi="${key}:${n}"`)).join('')}</div><p class="muted">${esc(tt('Roblox : {n} items au plus de chaque côté', { n: MAX_SIDE }))}</p></div>`
+  : `<div class="field"><label for="cat-q-${key}">${esc(label)}</label>
     ${(b[key] || []).length ? `<div class="tiles">${b[key].map((i, n) => tileHtml(i, `data-rmi="${key}:${n}"`)).join('')}</div>` : ''}
     <div class="add-box">${ic('search')}<input class="inp" id="cat-q-${key}" data-catq="${key}" placeholder="${esc(tt('Nom, acronyme ou ID'))}" autocomplete="off" spellcheck="false"></div>
     <div class="hits" id="cat-hits-${key}"></div>
@@ -871,13 +873,19 @@ const tileHtml = (i, rm = '') => {
   return `<div class="tile" title="${esc(i.name)}${i.serial ? ' #' + esc(String(i.serial)) : ''}${worth ? ' · ' + esc(tt('RAP')) + ' ' + fmtNum(worth) : ''}">
     ${thumb(i.thumb)}${worth ? `<span class="tv num">${fmtNum(worth)}</span>` : ''}${rm ? `<button class="tx" ${rm} title="${esc(tt('Retirer'))}">${ic('x')}</button>` : ''}</div>`;
 };
+// Un côté du trade écrit à la main (lot fixe, Trade composé) : Roblox n'accepte pas plus de MAX_SIDE items.
+const sideCapped = (b, key) => (key === 'items' && (b.mode === 'fixed' || b.type === 'compose')) || (key === 'wants' && b.type === 'compose');
+/** Des Robux : un petit champ sur une ligne, pas un compteur pleine largeur (vide = 0). */
+const robuxField = (key, label, val) => `<label class="rbx-row" for="f-${key}"><span>${esc(label)}</span>
+  <span class="rbx"><b>R$</b><input class="inp num" type="number" id="f-${key}" data-k="${key}" value="${Number(val) > 0 ? Number(val) : ''}" min="0" step="1" placeholder="0" inputmode="numeric"></span></label>`;
 function invPicker(b, key, { label, add, empty }) {
   const list = b[key] || [];
+  const full = sideCapped(b, key) && list.length >= MAX_SIDE;
   const rows = list.map(i => tileHtml(i, `data-unpick="${esc(String(i.uaid))}"`)).join('');
   return `<div class="field inv" data-inv="${key}">
       ${label || list.length ? `<div class="lab-row">${label ? `<span class="lab">${esc(label)}</span>` : '<span></span>'}${list.length ? `<span class="lab-r num">${esc(tt('{n} · RAP {v}', { n: list.length, v: fmtNum(sumRap(list)) }))}</span>` : ''}</div>` : ''}
       ${list.length ? `<div class="tiles">${rows}</div>` : `<p class="muted sel-empty">${esc(empty)}</p>`}
-      ${S.mine ? `<button class="btn pk-open${S.pick?.key === key ? ' on' : ''}" data-open-picker="${key}">${ic('plus')}<span>${esc(add)}</span></button>`
+      ${full ? `<p class="muted">${esc(tt('Roblox : {n} items au plus de chaque côté', { n: MAX_SIDE }))}</p>` : S.mine ? `<button class="btn pk-open${S.pick?.key === key ? ' on' : ''}" data-open-picker="${key}">${ic('plus')}<span>${esc(add)}</span></button>`
         : `<p class="muted">${esc(S.mineErr || tt('Chargement de ton inventaire…'))}</p>`}
       ${list.length > 1 ? `<button class="link-btn" data-unpick-all>${esc(tt('Tout retirer'))}</button>` : ''}</div>`;
 }
@@ -1041,7 +1049,7 @@ function fillPicker() {
   all.querySelector('span').textContent = tt('Tout ajouter ({n})', { n: free.length });
   $('#pk-info').textContent = tt('{n} items', { n: shown.length });
   const list = b[P.key] || [];
-  const cap = P.key === 'items' && b.mode === 'fixed' ? MAX_SIDE : 0;
+  const cap = sideCapped(b, P.key) ? MAX_SIDE : 0;
   $('#pk-sel').innerHTML = `<span><b class="num">${list.length}${cap ? ` / ${cap}` : ''}</b> ${esc(tt('choisis'))}${list.length ? ` · <span class="num">${esc(tt('value {v}', { v: fmtNum(list.reduce((s, i) => s + (Number(i.value) || 0), 0)) }))}</span>` : ''}</span>
     ${P.key === 'items' && b.mode !== 'fixed' && list.length > POOL_CAP ? `<small>${esc(tt('À chaque offre, RoNote part des {n} plus gros.', { n: POOL_CAP }))}</small>` : ''}`;
   $('#pk-clear').disabled = !list.length;
@@ -1053,7 +1061,7 @@ function pickToggle(uaids, add) {
   if (!P || !b) return;
   let list = (b[P.key] || []).slice();
   const has = (u) => list.some(x => String(x.uaid) === String(u));
-  const cap = P.key === 'items' && b.mode === 'fixed' ? MAX_SIDE : Infinity;
+  const cap = sideCapped(b, P.key) ? MAX_SIDE : Infinity;
   let full = false;
   for (const u of uaids) {
     if (!add) { list = list.filter(x => String(x.uaid) !== String(u)); continue; }
@@ -1173,9 +1181,9 @@ function renderInspector() {
       const gv = worth(b.items), wv = worth(b.wants);
       const rx = (v) => (Number(v) > 0 ? ` + ${fmtNum(v)} R$` : '');
       body = card(tt('Tu donnes'), invPicker(b, 'items', { label: '', add: tt('Ajouter un de tes items'), empty: tt('Aucun item : ajoute ceux que tu donnes.') })
-          + numField('robux', tt('Robux en plus'), Number(b.robux) || 0, { min: 0, inc: 100, unit: 'R$' }), 'send')
+          + robuxField('robux', tt('Robux en plus'), b.robux), 'send')
         + card(tt('Tu demandes'), itemPicker(b, tt('Une copie de chaque item, prise dans son inventaire. Un joueur qui n’a pas tout est sauté.'), 'wants')
-          + numField('askRobux', tt('Robux demandés'), Number(b.askRobux) || 0, { min: 0, inc: 100, unit: 'R$' }), 'inbox')
+          + robuxField('askRobux', tt('Robux demandés'), b.askRobux), 'inbox')
         + ((b.items || []).length && (b.wants || []).length ? card(tt('Bilan en value'), `<p class="card-p num">${esc(fmtNum(gv) + rx(b.robux))} → ${esc(fmtNum(wv) + rx(b.askRobux))}
             <span class="${wv >= gv ? 'up' : 'down'}">${esc(signed(wv - gv))}</span></p>`, 'scale') : '')
         + note(tt('Le trade part tel quel à chaque joueur : ni Profit, ni Stratégie, ni Repli. Roblox garde 30 % des Robux reçus, et peut refuser un trade avec trop de Robux.'));
@@ -2261,6 +2269,7 @@ function bind() {
     const hit = ev.target.closest('[data-cat]');
     if (hit) {
       const i = JSON.parse(hit.dataset.cat), k = hit.dataset.ck || 'items';
+      if (sideCapped(b, k) && (b[k] || []).length >= MAX_SIDE) { toast(tt('Roblox : {n} items au plus de chaque côté', { n: MAX_SIDE })); return; }
       if (!(b[k] || []).some(x => x.id === i.id)) b[k] = [...(b[k] || []), i];
       touch(); renderInspector(); $('#cat-q-' + k)?.focus(); return;
     }

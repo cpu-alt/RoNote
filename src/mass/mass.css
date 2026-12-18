@@ -703,3 +703,11 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 7px; border-radius: 6
 .st-note { margin: 8px 0 0; font-size: 12px; }
 .fb-n { font-style: normal; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 7px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 11px; vertical-align: 1px; }
 .fb-swap { margin-top: 10px; height: 30px; font-size: 12.5px; }
+
+/* Des Robux (robuxField) : une ligne, le champ à droite, court. */
+.rbx-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; color: var(--dim); }
+.rbx { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface-2); }
+.rbx:focus-within { border-color: var(--accent); }
+.rbx b { color: var(--win); font-size: 12px; }
+.rbx .inp { width: 96px; border: 0; background: none; padding: 7px 0; text-align: right; -moz-appearance: textfield; }
+.rbx .inp::-webkit-inner-spin-button, .rbx .inp::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }

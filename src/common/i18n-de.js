@@ -2024,6 +2024,7 @@ export const DE = {
   "Des Robux en négatif ne veulent rien dire": "Negative Robux ergeben keinen Sinn",
   "Ignoré : le Trade composé envoie le trade tel quel": "Ignoriert: Der zusammengestellte Trade wird unverändert gesendet",
   "il n'a pas tout ce que tu demandes": "er hat nicht alles, was du verlangst",
+  "Roblox : {n} items au plus de chaque côté": "Roblox: höchstens {n} Items pro Seite",
   "Impossible de lancer : {e}": "Start nicht möglich: {e}",
   "Arrêter l’envoi ?": "Versand stoppen?",
   "Aucun item coté ne correspond": "Kein bewertetes Item passt",

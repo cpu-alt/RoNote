@@ -2187,6 +2187,7 @@ const EN = {
   "Des Robux en négatif ne veulent rien dire": "Negative Robux make no sense",
   "Ignoré : le Trade composé envoie le trade tel quel": "Ignored: the Composed trade sends the trade as is",
   "il n'a pas tout ce que tu demandes": "they don't have everything you ask for",
+  "Roblox : {n} items au plus de chaque côté": "Roblox: {n} items at most on each side",
   "Impossible de lancer : {e}": "Couldn't launch: {e}",
   "Arrêter l’envoi ?": "Stop sending?",
   "Aucun item coté ne correspond": "No valued item matches",
