@@ -45,8 +45,8 @@ const S = {
   flows: [], flow: null, sel: null, selLink: null, me: null, meName: '', mine: null, mineErr: null,
   // Les deux emplacements d'envoi (le 2e : RoNote Elite) ; `view` : celui que montre le panneau de l'envoi.
   jobs: [null, null], view: 0,
-  // open : la fiche du bloc choisi est ouverte (un clic choisit, un double-clic ou Entrée ouvre). more : « Réglages avancés » dépliés, par type.
-  neuronal: false, open: false, more: new Set(), guide: null, cv: null,
+  // open : la fiche du bloc choisi est ouverte (un clic choisit, un double-clic ou Entrée ouvre). help : les explications dépliées ; ext : les extensions ajoutées (« bloc:extension »).
+  neuronal: false, open: false, help: new Set(), ext: new Set(), otab: null, guide: null, cv: null,
   // La toile : plusieurs blocs choisis (au-delà d'un, S.sel est vide), le mode Main, la mini-carte, le presse-papiers.
   picked: new Set(), hand: false, minimap: localStorage.getItem('ronote.mass.minimap') === '1', clip: null, pasteN: 0, mouse: null,
   auth: { vault: false, held: false, open: false },  // le code 2FA automatique : activé, lié à l'envoi, déverrouillé
@@ -725,6 +725,7 @@ function focusBlock(id, open = true) {
   const b = blockById(ownerId(id));
   if (!b) return;
   S.sel = b.id; S.part = b.id !== id ? id : null; S.selLink = null; S.open = open;
+  if (b.id !== id) S.otab = blockById(id)?.type;   // une part de l'Offre : son onglet
   S.cv?.focus(b.x + NODE_W / 2, b.y + 50);
   renderCanvas(); renderInspector();
 }
@@ -889,13 +890,11 @@ function removeSelected() {
 
 /* -------------------------------- inspecteur -------------------------------- */
 // Un nombre, avec − et + de chaque côté (`inc` : le pas des boutons, `step` : celui de la saisie).
-const numField = (key, label, val, { min, max, step = 1, inc = step, unit = '', help = '' } = {}) => `
-  <div class="field"><label for="f-${key}">${esc(label)}</label>
-    <div class="num-in"><button class="stp" data-stp="${key}" data-d="${-inc}" tabindex="-1" aria-label="−${inc}">−</button>
+const numIn = (key, val, { min, max, step = 1, inc = step, unit = '' } = {}) => `<div class="num-in"><button class="stp" data-stp="${key}" data-d="${-inc}" tabindex="-1" aria-label="−${inc}">−</button>
       <div class="unit"><input class="inp" type="number" id="f-${key}" data-k="${key}" value="${esc(val)}"
         ${min != null ? `min="${min}"` : ''} ${max != null ? `max="${max}"` : ''} step="${step}">${unit ? `<span>${esc(unit)}</span>` : ''}</div>
-      <button class="stp" data-stp="${key}" data-d="${inc}" tabindex="-1" aria-label="+${inc}">+</button></div>
-    ${help ? `<small>${esc(help)}</small>` : ''}</div>`;
+      <button class="stp" data-stp="${key}" data-d="${inc}" tabindex="-1" aria-label="+${inc}">+</button></div>`;
+const numField = (key, label, val, o = {}) => `<div class="field"><label for="f-${key}">${esc(label)}</label>${numIn(key, val, o)}</div>`;
 const seg = (key, val, opts) => `<div class="seg">${opts.map(([v, l]) =>
   `<button data-seg="${key}" data-v="${esc(v)}" class="${String(val) === String(v) ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`;
 // Un item du catalogue (sources par item, Trade ads) : une recherche, puis la sélection en vignettes.
@@ -1159,11 +1158,14 @@ function renderInspector() {
   const body = b.type === 'offer' ? offerBody(b) : bodyOf(b);
   // Le même bloc re-rendu (un palier cliqué…) garde sa position de défilement.
   const keep = el.dataset.for === b.id ? el.querySelector('.insp-body')?.scrollTop || 0 : 0;
-  el.innerHTML = `<div class="insp-card" role="dialog" aria-modal="true" aria-labelledby="insp-title">${head(b, def)}${stepper(b)}<div class="insp-body">${body}</div>
-    <p class="insp-sum"><b>${esc(tt('En bref'))}</b><span id="insp-sum">${esc(summary(b))}</span></p>${footBtn(b)}</div>`;
+  // Une case ou un « i » re-rend la fiche : le clavier reste sur le même réglage.
+  const at = document.activeElement, d = at?.dataset || {};
+  const back = el.dataset.for === b.id && el.contains(at) && (at.id ? '#' + CSS.escape(at.id) : d.chk ? `[data-chk="${d.chk}"]` : d.hp ? `[data-hp="${CSS.escape(d.hp)}"]` : d.otab ? `[data-otab="${d.otab}"]` : '');
+  el.innerHTML = `<div class="insp-card" role="dialog" aria-modal="true" aria-labelledby="insp-title">${head(b, def)}${stepper(b)}<div class="insp-body">${body}</div>${footBtn(b)}</div>`;
   el.dataset.for = b.id;
   el.style.setProperty('--sc', def.deny ? 'var(--loss)' : `var(--s${def.stage})`);
   el.querySelector('.insp-body').scrollTop = keep;
+  if (back) el.querySelector(back)?.focus({ preventScroll: true });
   if (!keep && !el.contains(document.activeElement)) el.querySelector('.insp-x')?.focus({ preventScroll: true });
 }
 /**
@@ -1171,75 +1173,118 @@ function renderInspector() {
  * qui s'y font règlent cette part). Trade fixe : la fenêtre de trade. Flip de projecteds : les projecteds et leur prix.
  * Calculée : ce que tu donnes, la méthode, ce que tu demandes, le profit.
  */
+const OFFER_ICONS = { fixed: 'swap', flip: 'sparkle', calc: 'workflow' };
 const OFFER_TAGS = { fixed: 'Simple', flip: 'Elite', calc: 'Auto' };
 const PART_TITLES = { give: 'Ce que tu donnes', strategy: 'Méthode', request: 'Ce que tu demandes', margin: 'Profit', compose: '' };
 function offerBody(b) {
   const kind = offerKind(b);
   const types = `<div class="otypes" role="radiogroup" aria-label="${esc(tt('Type d’offre'))}">${Object.entries(OFFER_KINDS).map(([k, [n, h]]) =>
-    `<button class="otype${k === kind ? ' on' : ''}" role="radio" aria-checked="${k === kind}" data-okind="${k}"><i class="o-dot"></i>
+    `<button class="otype${k === kind ? ' on' : ''}" role="radio" aria-checked="${k === kind}" data-okind="${k}">${ic(OFFER_ICONS[k])}
       <span><b>${esc(tt(n))}</b><small>${esc(tt(h))}</small></span><em class="o-tag t-${k}">${esc(tt(OFFER_TAGS[k]))}</em></button>`).join('')}</div>`;
   // Flip de projecteds : la méthode est le Flip, rien à y choisir.
   const parts = partsOf(b).filter(p => !(kind === 'flip' && p.type === 'strategy'));
-  return types + parts.map(p => `<div class="opart" data-part="${esc(p.id)}">${PART_TITLES[p.type] ? `<h4 class="opart-h">${ic(BLOCKS[p.type].icon)}<span>${esc(tt(PART_TITLES[p.type]))}</span></h4>` : ''}${bodyOf(p, kind)}</div>`).join('');
+  // Une part à la fois (onglets) : la fiche reste courte. D'office, la part à régler, sinon la première.
+  const bad = new Set(problems().filter(p => p.level === 'error' && p.part).map(p => p.part));
+  const cur = parts.find(p => p.type === S.otab) || parts.find(p => bad.has(p.id)) || parts[0];
+  const tabs = parts.length > 1 ? `<nav class="otabs" role="tablist" aria-label="${esc(tt('Les réglages de l’offre'))}">${parts.map(p =>
+    `<button class="otab${p === cur ? ' on' : ''}${bad.has(p.id) ? ' bad' : ''}" role="tab" aria-selected="${p === cur}" data-otab="${p.type}">${ic(BLOCKS[p.type].icon)}<span>${esc(tt(PART_TITLES[p.type]))}</span></button>`).join('')}</nav>` : '';
+  return types + tabs + `<div class="opart" data-part="${esc(cur.id)}">${bodyOf(cur, kind)}</div>`;
 }
-const ownersKind = (b) => `<div class="seg wide">${[['rolimons', 'Actifs récemment'], ['owners', 'Tous les owners']].map(([k, l]) =>
-  `<button class="${b.type === k ? 'on' : ''}" data-ownk="${k}" aria-pressed="${b.type === k}">${esc(tt(l))}</button>`).join('')}</div>`;
+/* ------------------------------------------------------------------------------------------------
+   Les fiches (refonte du 18 déc.). Trois briques : une LIGNE (icône, libellé, réglage à droite), un
+   GROUPE (icône et titre, contenu dessous) et des EXTENSIONS (les réglages qu'on n'utilise pas
+   toujours, proposés en bas en pastilles « + » ; ajoutée, une extension devient une ligne ou un
+   groupe, avec son ×). Une explication se déplie au « i » de sa ligne (S.help).
+   ------------------------------------------------------------------------------------------------ */
+const helpBtn = (id, help) => (help ? `<button class="hp${S.help.has(id) ? ' on' : ''}" data-hp="${esc(id)}" aria-expanded="${S.help.has(id)}" title="${esc(tt('Explication'))}" aria-label="${esc(tt('Explication'))}">i</button>` : '');
+const helpTxt = (id, help) => (help && S.help.has(id) ? `<p class="rw-h">${esc(help)}</p>` : '');
+// Le libellé n'est pas un <label> (le réglage peut être des boutons) : les champs le reçoivent en aria-label.
+const row = (icon, label, control, help = '') => `<div class="rw"><span class="rw-i">${ic(icon)}</span><span class="rw-l">${esc(label)}${helpBtn(label, help)}</span>
+  <span class="rw-c">${control.replace(/<(input|select) /g, (m) => `${m}aria-label="${esc(label)}" `)}</span>${helpTxt(label, help)}</div>`;
+const group = (icon, label, html, help = '', right = '') => `<section class="gp"><header class="gp-h"><span class="rw-i">${ic(icon)}</span><span class="rw-l">${esc(label)}${helpBtn(label, help)}</span>${right ? `<span class="grow"></span>${right}` : ''}</header>
+  ${helpTxt(label, help)}<div class="gp-b">${html}</div></section>`;
+const toggle = (key, on) => `<label class="tg"><input type="checkbox" data-chk="${key}" ${on ? 'checked' : ''}><i></i></label>`;
+/** Des choix en tuiles (icône, nom). `small` : une ligne d'explication dans la tuile ; `title` : au survol. */
+const tiles = (opts, cols = 2) => `<div class="ch" style="--cols:${cols}">${opts.map(o => `<button class="ch-b${o.on ? ' on' : ''}" ${o.attr} aria-pressed="${!!o.on}"${o.title ? ` title="${esc(o.title)}"` : ''}>
+  ${o.icon ? ic(o.icon) : ''}<span><b>${esc(o.label)}${o.tag || ''}</b>${o.small ? `<small>${esc(o.small)}</small>` : ''}</span></button>`).join('')}</div>`;
+/** Un seul choix parmi des tuiles : [valeur, nom, explication, icône, étiquette]. L'explication du choix fait s'affiche dessous. */
+const choice = (key, val, opts, cols = 2) => {
+  const cur = opts.find(o => String(o[0]) === String(val));
+  return tiles(opts.map(([v, label, hint, icon, tag]) => ({ attr: `data-seg="${key}" data-v="${esc(v)}"`, on: cur?.[0] === v, label, title: hint, icon, tag })), cols)
+    + (cur?.[2] ? `<p class="ch-d">${esc(cur[2])}</p>` : '');
+};
+const chips = (list) => `<div class="tiers">${list.join('')}</div>`;
+const same = (a, d) => JSON.stringify(a ?? d ?? null) === JSON.stringify(d ?? null);
+/** Les extensions affichées, par « bloc:extension » : le clic sur « + » ou « × » y retrouve ses réglages. */
+const EXT = new Map();
+const extOn = (b, e) => S.ext.has(`${b.id}:${e.id}`) || (e.active ? !!e.active() : e.keys.some(k => !same(b[k], BLOCKS[b.type].defaults[k])));
+function exts(b, list) {
+  for (const e of list) EXT.set(`${b.id}:${e.id}`, e);
+  const x = (e) => `<button class="mini ext-x" data-extrm="${esc(e.id)}" title="${esc(tt('Retirer cette extension'))}" aria-label="${esc(tt('Retirer cette extension'))}">${ic('x')}</button>`;
+  const off = list.filter(e => !extOn(b, e));
+  return list.filter(e => extOn(b, e)).map(e => (e.control ? row(e.icon, e.label, e.control() + x(e), e.help || '') : group(e.icon, e.label, e.html(), e.help || '', x(e)))).join('')
+    + (off.length ? `<div class="exts"><span class="exts-h">${esc(tt('Extensions'))}</span>${off.map(e =>
+      `<button class="ext-add" data-ext="${esc(e.id)}" title="${esc(e.help || e.label)}">${ic(e.icon)}<span>${esc(e.name || e.label)}</span>${ic('plus')}</button>`).join('')}</div>` : '');
+}
+const ownersKind = (b) => row('user', tt('Owners'), `<div class="seg">${[['rolimons', 'Actifs récemment'], ['owners', 'Tous les owners']].map(([k, l]) =>
+  `<button class="${b.type === k ? 'on' : ''}" data-ownk="${k}" aria-pressed="${b.type === k}">${esc(tt(l))}</button>`).join('')}</div>`);
+const GIVE_ICONS = { all: 'layers', pool: 'list', fixed: 'lock', proj: 'sparkle' };
+const STRAT_ICONS = { standard: 'scale', projected: 'sparkle', flip: 'refresh', upgrade: 'upload', downgrade: 'download', freeup: 'star' };
 function bodyOf(b, kind = null) {
-  const def = BLOCKS[b.type];
-  const limit = (help) => card(tt('Limite'), numField('max', tt('Joueurs contactés, au plus'), b.max, { min: 1, max: SOURCE_CAP, inc: 10, help }), 'flag');
+  const D = BLOCKS[b.type].defaults;
+  const limit = (label, help = '') => ({ id: 'max', name: tt('Limite de joueurs'), keys: ['max'], icon: 'flag', label, help, control: () => numIn('max', b.max ?? D.max ?? SOURCE_CAP, { min: 1, max: SOURCE_CAP, inc: 10 }) });
+  const minv = () => chips(MIN_VALUES.map(v => `<button class="tier${Number(b.min) === v ? ' on' : ''}" data-minv="${v}">${esc(v ? fmtNum(v) + '+' : tt('Tout'))}</button>`));
   let body = '';
   switch (b.type) {
-    case 'account':
-      if (!S.me) { body = card('', `<p class="err-t">${esc(tt('Connecte-toi sur roblox.com, puis recharge cette page.'))}</p>`); break; }
-      {
-        // Le stock d'où partent les offres : ce qui est échangeable, ce qui est bloqué (hold), et le RAP en jeu.
-        const free = (S.mine || []).filter(i => !i.onHold && !i.unknown && Number(i.value) > 0);
-        const hold = (S.mine || []).filter(i => i.onHold).length;
-        const top = [...free].sort((a, c) => (Number(c.rap) || 0) - (Number(a.rap) || 0)).slice(0, 8);
-        body = card(tt('Ton compte'), `<p class="card-p">${esc(tt('Connecté en tant que'))} <b>${esc(S.meName || String(S.me))}</b>.</p>
-          ${S.mine ? `<div class="acc-stats">
-              <div><b class="num">${free.length}</b><small>${esc(tt('échangeables'))}</small></div>
-              <div><b class="num">${hold}</b><small>${esc(tt('en hold'))}</small></div>
-              <div><b class="num">${fmtNum(sumRap(free))}</b><small>${esc(tt('RAP échangeable'))}</small></div></div>`
-          : `<p class="muted">${esc(S.mineErr || tt('Chargement de ton inventaire…'))}</p>`}`, 'user')
-          + (S.mine && top.length ? card(tt('Tes plus gros items'), `<div class="tiles">${top.map(i => tileHtml(i)).join('')}</div>`, 'star') : '')
-          + note(tt("Les trades partent de ce compte, depuis ta session Roblox. Pour en changer, connecte-toi à un autre compte sur roblox.com."));
-      }
-      body += card(tt('Code 2FA'), `<label class="check"><input type="checkbox" data-chk="twofa" ${b.twofa ? 'checked' : ''}> ${esc(tt('Code 2FA rempli tout seul'))}</label>
-        <small class="card-s">${esc(tt(BLOCKS.auth.hint))}</small>`, 'lock') + (b.twofa ? authCards() : '');
+    case 'account': {
+      if (!S.me) { body = `<p class="err-t">${esc(tt('Connecte-toi sur roblox.com, puis recharge cette page.'))}</p>`; break; }
+      // Le stock d'où partent les offres : ce qui est échangeable, ce qui est bloqué (hold), et le RAP en jeu.
+      const free = (S.mine || []).filter(i => !i.onHold && !i.unknown && Number(i.value) > 0);
+      const hold = (S.mine || []).filter(i => i.onHold).length;
+      body = row('user', tt('Connecté en tant que'), `<b class="rw-v">${esc(S.meName || String(S.me))}</b>`,
+          tt("Les trades partent de ce compte, depuis ta session Roblox. Pour en changer, connecte-toi à un autre compte sur roblox.com."))
+        + (S.mine ? `<div class="acc-stats">
+            <div><b class="num">${free.length}</b><small>${esc(tt('échangeables'))}</small></div>
+            <div><b class="num">${hold}</b><small>${esc(tt('en hold'))}</small></div>
+            <div><b class="num">${fmtNum(sumRap(free))}</b><small>${esc(tt('RAP échangeable'))}</small></div></div>`
+          : `<p class="muted">${esc(S.mineErr || tt('Chargement de ton inventaire…'))}</p>`)
+        + row('lock', tt('Code 2FA rempli tout seul'), toggle('twofa', b.twofa), tt(BLOCKS.auth.hint))
+        + (b.twofa ? authCards() : '');
       break;
+    }
     case 'give': {
       // « Tout mon inventaire » d'abord : c'est le plus simple (rien à choisir, des exclusions au besoin).
       const modes = kind === 'flip' ? [] : kind === 'calc' ? ['all', 'pool', 'fixed'] : ['all', 'pool', 'fixed', 'proj'];
-      body = !modes.length ? '' : card(tt('Comment choisir'), `<div class="opts">${modes.map(k => {
-        const [n, h] = GIVE_MODES[k], soon = false;
-        return `<button class="opt${b.mode === k ? ' on' : ''}${soon ? ' soon' : ''}" data-seg="mode" data-v="${k}"${soon ? ' disabled' : ''}>
-          <span><b>${esc(tt(n))}${soon ? ` <em class="soon-t">${esc(tt('Bientôt'))}</em>` : ''}${k === 'proj' ? ` ${eliteTag()}` : ''}</b><small>${esc(tt(h))}</small></span></button>`;
-      }).join('')}</div>`, 'list');
+      body = modes.length ? choice('mode', b.mode, modes.map(k => [k, tt(GIVE_MODES[k][0]), tt(GIVE_MODES[k][1]), GIVE_ICONS[k], k === 'proj' ? ` ${eliteTag()}` : '']), modes.length === 3 ? 3 : 2) : '';
+      const perTrade = row('send', tt('Items donnés par trade, au plus'), numIn('max', b.max, { min: 1, max: MAX_SIDE }));
       if (b.mode === 'all') {
         const out = new Set((b.except || []).map(i => String(i.uaid)));
         const grp = ITEM_GROUPS[b.group] ? b.group : 'all';
         const left = S.mine ? S.mine.filter(i => !i.onHold && !i.unknown && Number(i.value) > 0 && !out.has(String(i.uaid)) && inGroup(i, grp)).length : null;
-        body += card(tt('Par trade'), numField('max', tt('Items donnés par trade, au plus'), b.max, { min: 1, max: MAX_SIDE }), 'send')
-          + card(tt('Exclusions : jamais données'), invPicker(b, 'except', { label: '', add: tt('Ajouter une exclusion'), empty: tt('Aucune exclusion : tout ton inventaire échangeable peut partir.') })
-            + (left != null ? `<p class="muted">${esc(tt('{n} items peuvent partir. Chaque joueur reçoit une offre différente, dans ta fourchette de profit.', { n: left }))}</p>` : ''), 'ban')
-          + more(b, card(tt('Seulement'), `<div class="tiers">${Object.entries(ITEM_GROUPS).map(([k, [n, f]]) => {
-            const c = S.mine ? S.mine.filter(i => !i.onHold && !i.unknown && f(i)).length : null;
-            return `<button class="tier${grp === k ? ' on' : ''}" data-grp="${k}">${esc(tt(n))}${c != null ? ` <span class="num tier-c">${c}</span>` : ''}</button>`;
-          }).join('')}</div>
-          <small class="card-s">${esc(tt('Le groupe suit ton inventaire : un projected reçu demain en fera partie tout seul.'))}</small>`, 'filter'), grp !== 'all' ? 1 : 0);
+        body += perTrade + (left != null ? note(tt('{n} items peuvent partir. Chaque joueur reçoit une offre différente, dans ta fourchette de profit.', { n: left })) : '')
+          + exts(b, [
+            { id: 'except', name: tt('Exclusions'), keys: ['except'], icon: 'ban', label: tt('Exclusions : jamais données'),
+              html: () => invPicker(b, 'except', { label: '', add: tt('Ajouter une exclusion'), empty: tt('Aucune exclusion : tout ton inventaire échangeable peut partir.') }) },
+            { id: 'group', name: tt('Groupe d’items'), keys: ['group'], icon: 'filter', label: tt('Seulement'), help: tt('Le groupe suit ton inventaire : un projected reçu demain en fera partie tout seul.'),
+              html: () => chips(Object.entries(ITEM_GROUPS).map(([k, [n, f]]) => {
+                const c = S.mine ? S.mine.filter(i => !i.onHold && !i.unknown && f(i)).length : null;
+                return `<button class="tier${grp === k ? ' on' : ''}" data-grp="${k}">${esc(tt(n))}${c != null ? ` <span class="num tier-c">${c}</span>` : ''}</button>`;
+              })) }
+          ]);
       } else if (b.mode === 'proj') {
         const n = (b.items || []).length;
-        body += card(tt('Tes projecteds'), projList(b), 'sparkle', S.mine?.some(i => i.projected)
-          ? `<button class="link-btn" data-pjall="${n ? '0' : '1'}">${esc(tt(n ? 'Aucun' : 'Tout prendre'))}</button>` : '')
-          + note(tt('Un projected par trade. Pour chaque joueur, RoNote prend celui dont le prix tombe le mieux, et demande en échange des items qui se revendent (Items demandés).'))
-          + ((b.items || []).some(i => i.aim === 'smart' && (i.on || 'value') === 'value') ? card(tt('Smart : partage du gain'), `<div class="field">
-              ${seg('share', String(b.share ?? 0), [['0', tt('Tout pour toi')], ['25', '25'], ['50', tt('Équilibré')], ['75', '75'], ['100', tt('Win claire pour lui')]])}
-              <small>${esc(tt(Number(b.share || 0)
-                ? 'Toujours une win en value pour toi (jamais sous l’égalité). Plus le curseur va à droite, plus RoNote préfère les offres où il voit un gros gain au RAP, quitte à te laisser un peu moins de value.'
-                : 'RoNote prend le plus de value pour toi, tant que le joueur gagne au moins 5 % au RAP.'))}</small></div>`, 'scale') : '')
-          + card(tt('Habiller l’offre'), `<label class="check"><input type="checkbox" data-chk="dress" ${b.dress ? 'checked' : ''}> ${esc(tt('Noyer le projected parmi d’autres items, des deux côtés'))}</label>
-            ${b.dress ? `<div class="field"><label>${esc(tt('Items ajoutés à côté du projected, au plus'))}</label>
+        body += group('sparkle', tt('Tes projecteds'), projList(b),
+          tt('Un projected par trade. Pour chaque joueur, RoNote prend celui dont le prix tombe le mieux, et demande en échange des items qui se revendent (Items demandés).'),
+          S.mine?.some(i => i.projected) ? `<button class="link-btn" data-pjall="${n ? '0' : '1'}">${esc(tt(n ? 'Aucun' : 'Tout prendre'))}</button>` : '')
+          + ((b.items || []).some(i => i.aim === 'smart' && (i.on || 'value') === 'value') ? group('scale', tt('Smart : partage du gain'),
+            seg('share', String(b.share ?? 0), [['0', tt('Tout pour toi')], ['25', '25'], ['50', tt('Équilibré')], ['75', '75'], ['100', tt('Win claire pour lui')]]),
+            tt(Number(b.share || 0)
+              ? 'Toujours une win en value pour toi (jamais sous l’égalité). Plus le curseur va à droite, plus RoNote préfère les offres où il voit un gros gain au RAP, quitte à te laisser un peu moins de value.'
+              : 'RoNote prend le plus de value pour toi, tant que le joueur gagne au moins 5 % au RAP.')) : '')
+          // `dress` seul : retirer l'extension garde l'accompagnement et les exclusions déjà choisis.
+          + exts(b, [{ id: 'dress', keys: ['dress'], active: () => !!b.dress, add: (x) => { x.dress = true; }, icon: 'layers', label: tt('Habiller l’offre'),
+            help: tt('Ton projected part avec quelques-uns de tes items, contre plusieurs items de son côté : le calcul est moins évident pour lui.'),
+            html: () => `<div class="field"><span class="lab">${esc(tt('Items ajoutés à côté du projected, au plus'))}</span>
                 ${seg('fillMax', b.fillMax ?? 2, [...Array(DRESS_MAX).keys()].map(k => [String(k + 1), String(k + 1)]).concat([['smart', 'Smart']]))}</div>`
               + note(b.fillMax === 'smart'
                 ? tt('Smart : RoNote essaie 1 à {n} items et garde le nombre qui fait la meilleure offre. Il mêle des items à value et des items RAP seulement (le joueur lit le RAP), jamais un projected ni un rare, chacun pas plus de la moitié du RAP du projected. Le prix du projected vaut pour tout le trade.', { n: DRESS_MAX })
@@ -1247,11 +1292,10 @@ function bodyOf(b, kind = null) {
               + invPicker(b, 'companions', { label: tt('Accompagnement : seulement ces items'), add: tt('Choisir les items'),
                 empty: tt('Vide : RoNote choisit lui-même dans ton inventaire, hors exclusions. Choisis des items pour qu’il ne prenne qu’eux.') })
               + invPicker(b, 'except', { label: tt('Exclusions : jamais données'), add: tt('Ajouter une exclusion'),
-                empty: tt('Aucune exclusion : tout item qui se revend bien peut accompagner un projected.') })
-              : `<small class="card-s">${esc(tt('Ton projected part avec quelques-uns de tes items, contre plusieurs items de son côté : le calcul est moins évident pour lui.'))}</small>`}`, 'layers');
+                empty: tt('Aucune exclusion : tout item qui se revend bien peut accompagner un projected.') }) }]);
       } else if (b.mode !== 'smart') {
-        body += (b.mode === 'fixed' ? '' : card(tt('Par trade'), numField('max', tt('Items donnés par trade, au plus'), b.max, { min: 1, max: MAX_SIDE }), 'send'))
-          + card(tt(b.mode === 'fixed' ? 'Le lot' : 'La réserve'), invPicker(b, 'items', { label: '', add: tt('Ajouter un de tes items'), empty: tt('Aucun item : ajoute ceux que tu veux donner.') }), 'box');
+        body += (b.mode === 'fixed' ? '' : perTrade)
+          + group('box', b.mode === 'fixed' ? tt('Le lot') : tt('La réserve'), invPicker(b, 'items', { label: '', add: tt('Ajouter un de tes items'), empty: tt('Aucun item : ajoute ceux que tu veux donner.') }));
       }
       break;
     }
@@ -1259,144 +1303,137 @@ function bodyOf(b, kind = null) {
       const worth = (list) => (list || []).reduce((n, i) => n + (Number(i.value) || 0), 0);
       const gv = worth(b.items), wv = worth(b.wants);
       const rx = (v) => (Number(v) > 0 ? ` + ${fmtNum(v)} R$` : '');
-      body = card(tt('Tu donnes'), invPicker(b, 'items', { label: '', add: tt('Ajouter un de tes items'), empty: tt('Aucun item : ajoute ceux que tu donnes.') })
-          + robuxField('robux', tt('Robux en plus'), b.robux), 'send')
-        + card(tt('Tu demandes'), itemPicker(b, tt('Une copie de chaque item, prise dans son inventaire. Un joueur qui n’a pas tout est sauté.'), 'wants')
-          + robuxField('askRobux', tt('Robux demandés'), b.askRobux), 'inbox')
-        + ((b.items || []).length && (b.wants || []).length ? card(tt('Bilan en value'), `<p class="card-p num">${esc(fmtNum(gv) + rx(b.robux))} → ${esc(fmtNum(wv) + rx(b.askRobux))}
-            <span class="${wv >= gv ? 'up' : 'down'}">${esc(signed(wv - gv))}</span></p>`, 'scale') : '')
+      body = group('send', tt('Tu donnes'), invPicker(b, 'items', { label: '', add: tt('Ajouter un de tes items'), empty: tt('Aucun item : ajoute ceux que tu donnes.') })
+          + robuxField('robux', tt('Robux en plus'), b.robux))
+        + group('inbox', tt('Tu demandes'), itemPicker(b, '', 'wants') + robuxField('askRobux', tt('Robux demandés'), b.askRobux),
+          tt('Une copie de chaque item, prise dans son inventaire. Un joueur qui n’a pas tout est sauté.'))
+        + ((b.items || []).length && (b.wants || []).length ? row('scale', tt('Bilan en value'), `<span class="rw-v num">${esc(fmtNum(gv) + rx(b.robux))} → ${esc(fmtNum(wv) + rx(b.askRobux))}
+            <b class="${wv >= gv ? 'up' : 'down'}">${esc(signed(wv - gv))}</b></span>`) : '')
         + note(tt('Le trade part tel quel à chaque joueur : ni Profit, ni Stratégie, ni Repli. Roblox garde 30 % des Robux reçus, et peut refuser un trade avec trop de Robux.'));
       break;
     }
     case 'deals':
       body = (S.neuronal ? '' : `<p class="warn-t">${esc(tt('Active « Fiches Neuronal » dans Réglages › Valeurs : les Trade ads passent par Neuronal, comme l’onglet Deals.'))}</p>`)
-        + card(tt('Annonces'), `<div class="field"><span class="lab">${esc(tt('Annonces des'))}</span><div class="tiers">${DEAL_SINCE.map(v =>
-          `<button class="tier${Number(b.since) === v ? ' on' : ''}" data-since="${v}">${esc(sinceShort(v))}</button>`).join('')}</div></div>
-        <div class="field"><span class="lab">${esc(tt('Note du deal'))}</span><div class="tiers">
-          <button class="tier${(b.grades || []).length ? '' : ' on'}" data-grade="">${esc(tt('Toutes'))}</button>${DEAL_GRADES.map(g =>
-            `<button class="tier g-${g}${(b.grades || []).includes(g) ? ' on' : ''}" data-grade="${g}">${g}</button>`).join('')}</div>
-          <small>${esc(tt('La note que Neuronal donne à l’annonce, comme dans l’onglet Deals.'))}</small></div>
-        `, 'flame')
-        + more(b, card(tt('Filtres'), `<div class="field"><span class="lab">${esc(tt('Valeur offerte, au moins'))}</span><div class="tiers">${MIN_VALUES.map(v =>
-          `<button class="tier${Number(b.min) === v ? ' on' : ''}" data-minv="${v}">${esc(v ? fmtNum(v) + '+' : tt('Tout'))}</button>`).join('')}</div></div>
-        <label class="check"><input type="checkbox" data-chk="robux" ${b.robux ? 'checked' : ''}> ${esc(tt('Inclure ceux qui vendent contre des Robux'))}</label>`, 'filter')
-        + card(tt('Items'), itemPicker(b, tt('Seulement les annonces qui proposent un de ces items. Vide : toutes.'), 'offers', tt('Il propose : ce que tu veux recevoir'))
-          + itemPicker(b, tt('Seulement les annonces qui demandent un de ces items. Vide : toutes.'), 'wants', tt('Il demande : ce que tu peux donner')), 'box')
-        + limit(tt('Cette source s’arrête après ce nombre de joueurs, les plus récents d’abord.')),
-          (Number(b.min) > 0) + !!b.robux + (b.offers || []).length + (b.wants || []).length);
+        + group('clock', tt('Annonces des'), chips(DEAL_SINCE.filter(Boolean).map(v => `<button class="tier${(Number(b.since) || 15) === v ? ' on' : ''}" data-since="${v}">${esc(sinceShort(v))}</button>`)))
+        + group('star', tt('Note du deal'), chips([`<button class="tier${(b.grades || []).length ? '' : ' on'}" data-grade="">${esc(tt('Toutes'))}</button>`,
+          ...DEAL_GRADES.map(g => `<button class="tier g-${g}${(b.grades || []).includes(g) ? ' on' : ''}" data-grade="${g}">${g}</button>`)]),
+          tt('La note que Neuronal donne à l’annonce, comme dans l’onglet Deals.'))
+        + exts(b, [
+          { id: 'min', name: tt('Valeur minimum'), keys: ['min'], icon: 'scale', label: tt('Valeur offerte, au moins'), html: minv },
+          { id: 'robux', name: tt('Vendeurs en Robux'), keys: ['robux'], add: (x) => { x.robux = true; }, icon: 'coin', label: tt('Inclure ceux qui vendent contre des Robux'), control: () => `<span class="rw-v up">${ic('check')}</span>` },
+          { id: 'offers', name: tt('Items proposés'), keys: ['offers'], icon: 'inbox', label: tt('Il propose : ce que tu veux recevoir'), help: tt('Seulement les annonces qui proposent un de ces items. Vide : toutes.'), html: () => itemPicker(b, '', 'offers') },
+          { id: 'wants', name: tt('Items demandés'), keys: ['wants'], icon: 'send', label: tt('Il demande : ce que tu peux donner'), help: tt('Seulement les annonces qui demandent un de ces items. Vide : toutes.'), html: () => itemPicker(b, '', 'wants') },
+          limit(tt('Joueurs contactés, au plus'), tt('Cette source s’arrête après ce nombre de joueurs, les plus récents d’abord.'))
+        ]);
       break;
     case 'owners':
-      body = ownersKind(b) + card(tt('Item'), itemPicker(b, tt('Seuls les inventaires publics donnent leur propriétaire. Les visages (bundles) ne se listent pas.')), 'box');
+      body = ownersKind(b) + group('box', tt('Item'), itemPicker(b, ''), tt('Seuls les inventaires publics donnent leur propriétaire. Les visages (bundles) ne se listent pas.'));
       break;
     case 'rolimons':
-      // L'activité d'abord, sans la replier : c'est ce qui fait de cette source des owners qui répondent.
-      body = ownersKind(b) + card(tt('Item'), itemPicker(b, tt("Sur les très gros items, Rolimon's ne publie que les copies des comptes Premium.")), 'box')
-        + card(tt('Actifs'), numField('days', tt('Vus en ligne depuis moins de'), b.days, { min: 1, max: 365, unit: tt('j'), help: tt('Les owners vus en ligne le plus récemment d’abord.') }), 'clock')
-        + more(b, card(tt('Filtres'), numField('held', tt('Ont reçu leur copie depuis moins de'), b.held, { min: 0, max: 3650, unit: tt('j'), help: tt('0 = peu importe') }), 'filter')
-        + card(tt('Limite'), numField('max', tt('Joueurs contactés par item, au plus'), b.max, { min: 1, max: SOURCE_CAP, inc: 10 }), 'flag'),
-          (Number(b.held) > 0 ? 1 : 0) + (Number(b.max) !== 100 ? 1 : 0));
+      // L'activité d'abord : c'est ce qui fait de cette source des owners qui répondent.
+      body = ownersKind(b) + group('box', tt('Item'), itemPicker(b, ''), tt("Sur les très gros items, Rolimon's ne publie que les copies des comptes Premium."))
+        + row('clock', tt('Vus en ligne depuis moins de'), numIn('days', b.days, { min: 1, max: 365, unit: tt('j') }), tt('Les owners vus en ligne le plus récemment d’abord.'))
+        + exts(b, [
+          { id: 'held', name: tt('Ancienneté de la copie'), keys: ['held'], icon: 'calendar', label: tt('Ont reçu leur copie depuis moins de'), help: tt('0 = peu importe'), control: () => numIn('held', b.held, { min: 0, max: 3650, unit: tt('j') }) },
+          limit(tt('Joueurs contactés par item, au plus'))
+        ]);
       break;
     case 'discovery':
       body = (S.neuronal ? '' : `<p class="warn-t">${esc(tt('Active « Fiches Neuronal » dans Réglages › Valeurs : Profile discovery passe par Neuronal (Premium).'))}</p>`)
-        + card(tt('Qui'), `<div class="field"><span class="lab">${esc(tt('Liste'))}</span>${seg('kind', b.kind, Object.entries(DISCOVERY_KINDS).map(([k, v]) => [k, tt(v)]))}</div>
-        <div class="field"><span class="lab">${esc(tt('Paliers'))}</span><div class="tiers">
-          <button class="tier${(b.tiers || []).length ? '' : ' on'}" data-tier="">${esc(tt('Tous'))}</button>${TIERS.map(k =>
-            `<button class="tier t-${k}${(b.tiers || []).includes(k) ? ' on' : ''}" data-tier="${k}"${k === 'ghost' && b.kind === 'classic' ? ' disabled' : ''}>${esc(k)}</button>`).join('')}</div>
-          <small>${esc(tt('Ghost : seulement dans la liste Neuronal.'))}</small></div>`, 'radar')
-        + card(tt('Filtres'), `<div class="field"><span class="lab">${esc(tt('Inventaire minimum'))}</span><div class="tiers">${MIN_VALUES.map(v =>
-          `<button class="tier${Number(b.min) === v ? ' on' : ''}" data-minv="${v}">${esc(v ? fmtNum(v) + '+' : tt('Tout'))}</button>`).join('')}</div></div>
-        <label class="check"><input type="checkbox" data-chk="noStorage" ${b.noStorage !== false ? 'checked' : ''}> ${esc(tt('Exclure les comptes de stockage'))}</label>`, 'filter')
-        + card(tt('En continu'), `<label class="check"><input type="checkbox" data-chk="watch" ${b.watch !== false ? 'checked' : ''}> ${esc(tt('Attendre les nouveaux profils, sans s’arrêter'))}</label>
-          <small class="card-s">${esc(tt(b.watch !== false
-            ? 'RoNote commence par les profils les plus récents, puis relit la liste toutes les 2 minutes et envoie à chaque nouveau profil, sans s’arrêter : seulement quand tu l’arrêtes. À 100 trades sur 24 h (la limite de Roblox), il attend qu’une place se libère.'
-            : 'Décoché : la source s’arrête une fois la liste vidée.'))}</small>`, 'pulse')
-        + more(b, limit(tt(b.watch !== false ? 'Au départ, ce nombre de joueurs au plus, les plus récents d’abord ; ensuite, chaque nouveau profil.' : 'Cette source s’arrête après ce nombre de joueurs, les plus récents d’abord.')));
+        + row('list', tt('Liste'), seg('kind', b.kind, Object.entries(DISCOVERY_KINDS).map(([k, v]) => [k, tt(v)])))
+        + group('layers', tt('Paliers'), chips([`<button class="tier${(b.tiers || []).length ? '' : ' on'}" data-tier="">${esc(tt('Tous'))}</button>`,
+          ...TIERS.map(k => `<button class="tier t-${k}${(b.tiers || []).includes(k) ? ' on' : ''}" data-tier="${k}"${k === 'ghost' && b.kind === 'classic' ? ' disabled' : ''}>${esc(k)}</button>`)]),
+          tt('Ghost : seulement dans la liste Neuronal.'))
+        + group('coin', tt('Inventaire minimum'), minv())
+        + row('pulse', tt('Attendre les nouveaux profils, sans s’arrêter'), toggle('watch', b.watch !== false), tt(b.watch !== false
+          ? 'RoNote commence par les profils les plus récents, puis relit la liste toutes les 2 minutes et envoie à chaque nouveau profil, sans s’arrêter : seulement quand tu l’arrêtes. À 100 trades sur 24 h (la limite de Roblox), il attend qu’une place se libère.'
+          : 'Décoché : la source s’arrête une fois la liste vidée.'))
+        + row('ban', tt('Exclure les comptes de stockage'), toggle('noStorage', b.noStorage !== false))
+        + exts(b, [limit(tt('Joueurs contactés, au plus'), tt(b.watch !== false ? 'Au départ, ce nombre de joueurs au plus, les plus récents d’abord ; ensuite, chaque nouveau profil.' : 'Cette source s’arrête après ce nombre de joueurs, les plus récents d’abord.'))]);
       break;
     case 'list': body = usersCards(b); break;
     case 'deny': body = excludeCards(b); break;
     case 'partners': {
       const kinds = Array.isArray(b.kinds) ? b.kinds : Object.keys(PARTNER_KINDS);
-      body = card(tt('Qui compte comme partenaire'), `<div class="opts">${Object.entries(PARTNER_KINDS).map(([k, [n, h]]) =>
-          `<button class="opt chk${kinds.includes(k) ? ' on' : ''}" data-pkind="${k}" aria-pressed="${kinds.includes(k)}"><span><b>${esc(tt(n))}</b><small>${esc(tt(h))}</small></span></button>`).join('')}</div>
-          ${kinds.includes('out') ? `<p class="warn-t" style="margin-top:10px">${esc(tt('Avec « Offres envoyées », les joueurs déjà contactés par un mass send reviennent : garde un délai de relance dans le bloc Rythme.'))}</p>` : ''}`, 'swap')
-        + card(tt('Période'), `<div class="field"><span class="lab">${esc(tt('Sur les derniers'))}</span><div class="tiers">${[7, 30, 90, 365].map(d =>
-            `<button class="tier${Number(b.days) === d ? ' on' : ''}" data-pdays="${d}">${esc(tt('{n} j', { n: d }))}</button>`).join('')}</div></div>`, 'calendar')
-        + card(tt('Aperçu'), `<div id="pt-prev">${partnersPreview(b)}</div>`, 'eye')
-        + more(b, card(tt('Période et fréquence'), `${numField('days', tt('Ou un nombre de jours précis'), b.days, { min: 1, max: 365, unit: tt('j') })}
-          ${numField('minTrades', tt('Au moins, sur la période'), b.minTrades ?? 1, { min: 1, max: 50, unit: tt('trades'), help: tt('1 = un seul échange suffit ; plus haut = seulement tes habitués.') })}`, 'calendar')
-        + card(tt('Ordre et limite'), `<div class="field"><span class="lab">${esc(tt('Contacter d’abord'))}</span>${seg('sort', b.sort || 'recent', Object.entries(PARTNER_SORTS).map(([k, v]) => [k, tt(v)]))}</div>
-          ${numField('max', tt('Joueurs contactés, au plus'), b.max ?? SOURCE_CAP, { min: 1, max: SOURCE_CAP, inc: 10 })}`, 'flag')
-        + note(tt('D’après le journal de RoNote : seulement les trades vus depuis que l’extension tourne sur ce navigateur, avec ce compte.')),
-          (Number(b.minTrades) > 1) + (b.sort === 'often'));
+      body = group('swap', tt('Qui compte comme partenaire'), tiles(Object.entries(PARTNER_KINDS).map(([k, [n, h]]) => ({ attr: `data-pkind="${k}"`, on: kinds.includes(k), label: tt(n), small: tt(h) })), 3)
+          + (kinds.includes('out') ? `<p class="warn-t" style="margin-top:10px">${esc(tt('Avec « Offres envoyées », les joueurs déjà contactés par un mass send reviennent : garde un délai de relance dans le bloc Rythme.'))}</p>` : ''))
+        + group('calendar', tt('Sur les derniers'), chips([7, 30, 90, 365].map(d => `<button class="tier${Number(b.days) === d ? ' on' : ''}" data-pdays="${d}">${esc(tt('{n} j', { n: d }))}</button>`)))
+        + group('eye', tt('Aperçu'), `<div id="pt-prev">${partnersPreview(b)}</div>`,
+          tt('D’après le journal de RoNote : seulement les trades vus depuis que l’extension tourne sur ce navigateur, avec ce compte.'))
+        + exts(b, [
+          { id: 'days', name: tt('Jours précis'), keys: ['days'], active: () => ![7, 30, 90, 365].includes(Number(b.days)), icon: 'calendar', label: tt('Ou un nombre de jours précis'), control: () => numIn('days', b.days, { min: 1, max: 365, unit: tt('j') }) },
+          { id: 'minTrades', name: tt('Trades minimum'), keys: ['minTrades'], icon: 'refresh', label: tt('Au moins, sur la période'), help: tt('1 = un seul échange suffit ; plus haut = seulement tes habitués.'),
+            control: () => numIn('minTrades', b.minTrades ?? 1, { min: 1, max: 50, unit: tt('trades') }) },
+          { id: 'sort', name: tt('Ordre de contact'), keys: ['sort'], icon: 'filter', label: tt('Contacter d’abord'), control: () => seg('sort', b.sort || 'recent', Object.entries(PARTNER_SORTS).map(([k, v]) => [k, tt(v)])) },
+          limit(tt('Joueurs contactés, au plus'))
+        ]);
       break;
     }
     case 'strategy':
-      body = card(tt('Stratégie'), `<div class="opts">${Object.entries(STRATEGIES).map(([k, [n, h]]) =>
-        `<button class="opt${b.kind === k ? ' on' : ''}" data-seg="kind" data-v="${k}"><span><b>${esc(tt(n))}${k === 'freeup' ? ` ${eliteTag()}` : ''}</b><small>${esc(tt(h))}</small></span></button>`).join('')}</div>`, 'sparkle')
-        + (b.kind === 'freeup' ? card(tt('Free upgrade'), numField('minGive', tt('Items RAP donnés par trade, au moins'), b.minGive ?? 2, { min: 1, max: MAX_SIDE })
-          + note(tt('RoNote tire au hasard parmi tes items RAP (sans value), un lot différent à chaque joueur, et demande un item à value dont le RAP est plus bas que ta mise : il voit un overpay au RAP, tu gagnes en value (bloc Profit). Le plafond se règle dans Items donnés.')), 'layers') : '')
-        // Visible (plus dans les réglages avancés) : c'est ce qui décide si un trade est gagnant. Imposée par la stratégie : une ligne, pas de choix.
-        + card(tt('Ton gain se mesure en'), BASE_LOCKED.has(b.kind)
-          ? `<p class="card-s">${ic('lock')} ${esc(tt('Value pour toi, RAP pour lui : c’est le principe de cette stratégie.'))}</p>`
-          : `<div class="field">${seg('basis', b.basis || 'value', Object.entries(BASES).map(([k, v]) => [k, tt(k === 'both' ? 'Les deux' : v)]))}
-          <small>${esc(tt(BASE_HINTS[b.basis] || BASE_HINTS.value))}</small></div>`, 'scale');
+      body = choice('kind', b.kind, Object.entries(STRATEGIES).map(([k, [n, h]]) => [k, tt(n), tt(h), STRAT_ICONS[k], k === 'freeup' ? ` ${eliteTag()}` : '']), 3)
+        + (b.kind === 'freeup' ? row('layers', tt('Items RAP donnés par trade, au moins'), numIn('minGive', b.minGive ?? 2, { min: 1, max: MAX_SIDE }),
+          tt('RoNote tire au hasard parmi tes items RAP (sans value), un lot différent à chaque joueur, et demande un item à value dont le RAP est plus bas que ta mise : il voit un overpay au RAP, tu gagnes en value (bloc Profit). Le plafond se règle dans Items donnés.')) : '')
+        // Ce qui décide si un trade est gagnant. Imposé par la stratégie : une ligne, pas de choix.
+        + (BASE_LOCKED.has(b.kind) ? row('scale', tt('Ton gain se mesure en'), `<span class="rw-v">${ic('lock')}${esc(tt('toi à la value, lui au RAP'))}</span>`, tt('Value pour toi, RAP pour lui : c’est le principe de cette stratégie.'))
+          : row('scale', tt('Ton gain se mesure en'), seg('basis', b.basis || 'value', Object.entries(BASES).map(([k, v]) => [k, tt(k === 'both' ? 'Les deux' : v)])), tt(BASE_HINTS[b.basis] || BASE_HINTS.value)));
       break;
     case 'fallback': {
       // Essayés dans l'ordre pour un joueur où la stratégie ne trouve rien (common/mass.js FALLBACKS, fallbackCfg).
       const kinds = (b.kinds || []).filter(k => FALLBACKS[k]), main = activeBlocks(S.flow).find(x => x.type === 'strategy')?.kind;
-      body = card(tt('Replis, dans l’ordre'), `<div class="opts">${Object.entries(FALLBACKS).map(([k, [n, h]]) => {
+      const rng = (a, c) => `<span class="rng">${a}<i>–</i>${c}</span>`;
+      body = group('refresh', tt('Replis, dans l’ordre'), tiles(Object.entries(FALLBACKS).map(([k, [n, h]]) => {
           const at = kinds.indexOf(k);
-          return `<button class="opt chk${at >= 0 ? ' on' : ''}" data-then="${k}" aria-pressed="${at >= 0}"><span><b>${at >= 0 && kinds.length > 1 ? `<em class="fb-n num">${at + 1}</em>` : ''}${esc(tt(n))}${k === 'freeup' ? ` ${eliteTag()}` : ''}</b><small>${esc(tt(h))}</small></span></button>`;
-        }).join('')}</div>
-        ${kinds.length > 1 ? `<button class="btn ghost fb-swap" data-fbswap>${ic('swap')}<span>${esc(tt('Inverser l’ordre'))}</span></button>` : ''}
-        ${main && kinds.includes(main) ? `<small class="card-s">${esc(tt('{s} est déjà ta stratégie principale : ce repli est sauté.', { s: tt(FALLBACKS[main][0]) }))}</small>` : ''}`, 'refresh')
-        + (kinds.includes('freeup') ? card(tt('Free upgrade'), `<div class="duo">${numField('giveMin', tt('Items RAP donnés, au moins'), b.giveMin ?? 2, { min: 1, max: MAX_SIDE })}${numField('giveMax', tt('Au plus'), b.giveMax ?? 4, { min: 1, max: MAX_SIDE })}</div>`
-          + note(tt('Tirés au hasard parmi tes items RAP, contre un seul item à value.')), 'layers') : '')
-        + (kinds.includes('downgrade') ? card(tt('Downgrade RAP'), numField('getMax', tt('Items demandés par trade, au plus'), b.getMax ?? 3, { min: 2, max: MAX_SIDE })
-          + note(tt('Contre un seul de tes gros items RAP.')), 'layers') : '')
-        + card(tt('Profit du repli'), `<div class="field">${seg('profit', b.profit || 'same', [['same', tt('Comme le bloc Profit')], ['own', tt('Sa propre fourchette')]])}</div>
-          ${b.profit === 'own' ? `<div class="duo">${numField('min', tt('Au pire'), b.min ?? 0, { min: -89, max: 500, unit: '%' })}${numField('max', tt('Au mieux'), b.max ?? 30, { min: -89, max: 500, unit: '%' })}</div>` : ''}`, 'percent')
-        + note(tt('Essayé seulement pour un joueur où la stratégie ne trouve aucune offre. Sur tes items RAP (sans value), hors exclusions et hors items choisis dans Items donnés.'));
+          return { attr: `data-then="${k}"`, on: at >= 0, label: tt(n), small: tt(h), tag: (at >= 0 && kinds.length > 1 ? ` <em class="fb-n num">${at + 1}</em>` : '') + (k === 'freeup' ? ` ${eliteTag()}` : '') };
+        }), 2)
+        + (main && kinds.includes(main) ? `<small class="card-s">${esc(tt('{s} est déjà ta stratégie principale : ce repli est sauté.', { s: tt(FALLBACKS[main][0]) }))}</small>` : ''),
+        tt('Essayé seulement pour un joueur où la stratégie ne trouve aucune offre. Sur tes items RAP (sans value), hors exclusions et hors items choisis dans Items donnés.'),
+        kinds.length > 1 ? `<button class="link-btn" data-fbswap>${esc(tt('Inverser l’ordre'))}</button>` : '')
+        + (kinds.includes('freeup') ? row('layers', tt('Free upgrade : items RAP donnés'), rng(numIn('giveMin', b.giveMin ?? 2, { min: 1, max: MAX_SIDE }), numIn('giveMax', b.giveMax ?? 4, { min: 1, max: MAX_SIDE })),
+          tt('Tirés au hasard parmi tes items RAP, contre un seul item à value.')) : '')
+        + (kinds.includes('downgrade') ? row('inbox', tt('Downgrade RAP : items demandés, au plus'), numIn('getMax', b.getMax ?? 3, { min: 2, max: MAX_SIDE }), tt('Contre un seul de tes gros items RAP.')) : '')
+        + row('percent', tt('Profit du repli'), seg('profit', b.profit || 'same', [['same', tt('Comme le bloc Profit')], ['own', tt('Sa propre fourchette')]]))
+        + (b.profit === 'own' ? row('scale', tt('Fourchette'), rng(numIn('min', b.min ?? 0, { min: -89, max: 500, unit: '%' }), numIn('max', b.max ?? 30, { min: -89, max: 500, unit: '%' }))) : '');
       break;
     }
     case 'request':
-      body = card(tt('Quoi demander'), `<div class="opts">
-          <button class="opt${b.mode === 'best' ? ' on' : ''}" data-seg="mode" data-v="best"><span><b>${esc(tt('Le meilleur de son inventaire'))}</b><small>${esc(tt('RoNote choisit chez lui ce qui passe tes règles.'))}</small></span></button>
-          <button class="opt${b.mode === 'owned' ? ' on' : ''}" data-seg="mode" data-v="owned"><span><b>${esc(tt("L'item qu'il possède"))}</b><small>${esc(tt('Seulement l’item de la source (Rolimons ou Roblox).'))}</small></span></button></div>
-        ${numField('max', tt('Items demandés par trade, au plus'), b.max, { min: 1, max: MAX_SIDE })}`, 'inbox')
-        + more(b, card(tt('Ce que tu refuses de recevoir'), `<div class="field"><label for="f-demand">${esc(tt('Demande minimale'))}</label><select class="inp" id="f-demand" data-k="demand">
-          <option value="-1" ${b.demand == null || Number(b.demand) < 0 ? 'selected' : ''}>${esc(tt('Toutes'))}</option>${DEMANDS.map((d, n) =>
-          `<option value="${n}" ${n === Number(b.demand) ? 'selected' : ''}>${esc(tt(d))}</option>`).join('')}</select></div>
-        <div class="duo">${numField('vmin', tt('Valeur minimale'), b.vmin || 0, { min: 0, step: 100, inc: 1000 })}${numField('vmax', tt('Valeur maximale'), b.vmax || 0, { min: 0, step: 100, inc: 1000 })}</div>
-        <small class="card-s">${esc(tt('0 = sans limite'))}</small>
-        ${[['noProjected', tt('Les projecteds')], ['noRare', tt('Les rares')], ['noFalling', tt('Les items en baisse')]].map(([k, l]) =>
-          `<label class="check"><input type="checkbox" data-chk="${k}" ${b[k] ? 'checked' : ''}> ${esc(tt('Refuser : {x}', { x: l }))}</label>`).join('')}`, 'ban'),
-          (Number(b.demand) >= 0) + (Number(b.vmin) > 0) + (Number(b.vmax) > 0) + !!b.noProjected + !!b.noRare + !!b.noFalling);
+      body = choice('mode', b.mode, [['best', tt('Le meilleur de son inventaire'), tt('RoNote choisit chez lui ce qui passe tes règles.'), 'sparkle'],
+          ['owned', tt("L'item qu'il possède"), tt('Seulement l’item de la source (Rolimons ou Roblox).'), 'box']], 2)
+        + row('inbox', tt('Items demandés par trade, au plus'), numIn('max', b.max, { min: 1, max: MAX_SIDE }))
+        + group('ban', tt('Ce que tu refuses de recevoir'), chips([['noProjected', tt('Les projecteds')], ['noRare', tt('Les rares')], ['noFalling', tt('Les items en baisse')]].map(([k, l]) =>
+          `<button class="tier${b[k] ? ' on' : ''}" data-tog="${k}" aria-pressed="${!!b[k]}">${esc(l)}</button>`)))
+        + exts(b, [
+          { id: 'demand', keys: ['demand'], icon: 'flame', label: tt('Demande minimale'), control: () => `<select class="inp" id="f-demand" data-k="demand">
+            <option value="-1" ${b.demand == null || Number(b.demand) < 0 ? 'selected' : ''}>${esc(tt('Toutes'))}</option>${DEMANDS.map((d, n) =>
+            `<option value="${n}" ${n === Number(b.demand) ? 'selected' : ''}>${esc(tt(d))}</option>`).join('')}</select>` },
+          { id: 'range', keys: ['vmin', 'vmax'], icon: 'scale', label: tt('Valeur par item'), help: tt('0 = sans limite'),
+            html: () => `<div class="duo">${numField('vmin', tt('Valeur minimale'), b.vmin || 0, { min: 0, step: 100, inc: 1000 })}${numField('vmax', tt('Valeur maximale'), b.vmax || 0, { min: 0, step: 100, inc: 1000 })}</div>` }
+        ]);
       break;
     case 'margin': {
       const proj = activeBlocks(S.flow).some(x => x.type === 'strategy' && (x.kind === 'projected' || x.kind === 'freeup'));
       const abs = b.unit === 'abs';
       const pg = projMode() && activeBlocks(S.flow).find(x => x.type === 'give');
       const lim = abs ? { min: -1e7, max: 1e7, step: 100, inc: 1000, unit: 'R$' } : { min: -89, max: 500, unit: '%' };
-      body = pg ? card(tt('Fourchette'), `<p class="muted">${esc(tt('Avec « Mes projecteds », chaque projected a son propre prix : perte acceptée, égal ou overpay. Il se règle dans Items donnés ; ici ne comptent que les garde-fous.'))}</p>
-        <button class="btn" data-step="${esc(pg.id)}">${ic('send')}<span>${esc(tt('Régler les prix'))}</span></button>`, 'percent') : card(tt('Fourchette'), `<div class="field"><span class="lab">${esc(tt('Compter en'))}</span>${seg('unit', abs ? 'abs' : 'pct', [['pct', tt('% de ton lot')], ['abs', tt('R$ de value')]])}</div>
-        <div class="duo">${numField('min', tt('Au pire'), b.min, lim)}${numField('max', tt('Au mieux'), b.max, lim)}</div>
-        <p class="m-ex" id="m-ex">${marginExample(b)}</p>
-        <small class="card-s">${esc(abs
-          ? tt('Négatif = ce que tu acceptes de perdre. Ex. pour écouler un item à 60,000 contre 45,000 à 50,000 : au pire −15,000, au mieux −10,000.')
-          : tt('Un minimum négatif = une perte maximale acceptée (ex. −10 % pour un item très demandé). Au-delà du maximum, le joueur refuse presque toujours.'))}</small>
-        ${proj ? numField('theirMin', tt('Gain du joueur au RAP, au moins'), b.theirMin, { min: -50, max: 200, unit: '%', help: tt('Projected mass et Free upgrade : ce que le joueur voit en lisant le RAP.') }) : ''}`, 'percent')
-        + card(tt('Garde-fous'), `<label class="check"><input type="checkbox" data-chk="cancel" ${b.cancel !== false ? 'checked' : ''}> ${esc(tt('Annuler tout seul un trade envoyé qui devient perdant'))}</label>
-        <small class="card-s">${esc(tt('Après l’envoi, chaque trade est réévalué quand les values bougent : s’il passe sous ton minimum (ou en perte), RoNote l’annule avant que le joueur ne l’accepte.'))}</small>
-        <button class="lnk g-more" data-guide="how">${ic('shield')}<span>${esc(tt('Ce que RoNote vérifie toujours, avant chaque envoi'))}</span></button>`, 'shield');
+      body = (pg ? group('percent', tt('Fourchette'), `<p class="muted">${esc(tt('Avec « Mes projecteds », chaque projected a son propre prix : perte acceptée, égal ou overpay. Il se règle dans Items donnés ; ici ne comptent que les garde-fous.'))}</p>
+          <button class="btn" data-step="${esc(pg.id)}">${ic('send')}<span>${esc(tt('Régler les prix'))}</span></button>`)
+        : row('percent', tt('Compter en'), seg('unit', abs ? 'abs' : 'pct', [['pct', tt('% de ton lot')], ['abs', tt('R$ de value')]]))
+          + row('download', tt('Au pire'), numIn('min', b.min, lim), abs
+            ? tt('Négatif = ce que tu acceptes de perdre. Ex. pour écouler un item à 60,000 contre 45,000 à 50,000 : au pire −15,000, au mieux −10,000.')
+            : tt('Un minimum négatif = une perte maximale acceptée (ex. −10 % pour un item très demandé). Au-delà du maximum, le joueur refuse presque toujours.'))
+          + row('upload', tt('Au mieux'), numIn('max', b.max, lim))
+          + `<p class="m-ex" id="m-ex">${marginExample(b)}</p>`
+          + (proj ? row('user', tt('Gain du joueur au RAP, au moins'), numIn('theirMin', b.theirMin, { min: -50, max: 200, unit: '%' }), tt('Projected mass et Free upgrade : ce que le joueur voit en lisant le RAP.')) : ''))
+        + row('shield', tt('Annuler tout seul un trade envoyé qui devient perdant'), toggle('cancel', b.cancel !== false),
+          tt('Après l’envoi, chaque trade est réévalué quand les values bougent : s’il passe sous ton minimum (ou en perte), RoNote l’annule avant que le joueur ne l’accepte.'))
+        + `<button class="lnk g-more" data-guide="how">${ic('shield')}<span>${esc(tt('Ce que RoNote vérifie toujours, avant chaque envoi'))}</span></button>`;
       break;
     }
     case 'auth': body = authCards(); break;
     case 'pace':
-      body = card(tt('Rythme'), numField('delay', tt('Délai entre deux trades'), b.delay, { min: MIN_DELAY, max: 3600, inc: 10, unit: 's', help: tt('30 s au moins. Le délai varie de ±20 % pour ne pas tomber pile.') })
-        + (endlessFlow() ? `<p class="card-s">${esc(tt('Pas de nombre de trades : Profile discovery est en continu, l’envoi tourne jusqu’à ce que tu l’arrêtes (et attend quand Roblox est à 100 sur 24 h).'))}</p>`
-          : numField('maxTrades', tt('Trades par lancement, au plus'), b.maxTrades, { min: 1, max: MAX_TRADES })), 'clock')
-        + card(tt('Relances'), numField('skipDays', tt('Ne pas relancer un joueur avant'), b.skipDays, { min: 0, max: 90, unit: tt('j'), help: tt('0 = relancer sans attendre') }), 'refresh');
+      body = row('clock', tt('Délai entre deux trades'), numIn('delay', b.delay, { min: MIN_DELAY, max: 3600, inc: 10, unit: 's' }), tt('30 s au moins. Le délai varie de ±20 % pour ne pas tomber pile.'))
+        + (endlessFlow() ? note(tt('Pas de nombre de trades : Profile discovery est en continu, l’envoi tourne jusqu’à ce que tu l’arrêtes (et attend quand Roblox est à 100 sur 24 h).'))
+          : row('flag', tt('Trades par lancement, au plus'), numIn('maxTrades', b.maxTrades, { min: 1, max: MAX_TRADES })))
+        + row('refresh', tt('Ne pas relancer un joueur avant'), numIn('skipDays', b.skipDays, { min: 0, max: 90, unit: tt('j') }), tt('0 = relancer sans attendre'));
       break;
   }
   return body;
@@ -1404,13 +1441,13 @@ function bodyOf(b, kind = null) {
 /** Coller, importer, la liste et ses actions : la Liste définie et Ne pas contacter. */
 function usersCards(b) {
   const n = (b.users || []).length;
-  return card(tt('Ajouter des joueurs'), `<div class="field"><textarea class="inp users-in" id="user-q" rows="3" spellcheck="false" aria-label="${esc(tt('Ajouter des joueurs'))}" placeholder="${esc(tt('Colle une liste : pseudos, IDs ou liens de profil, un par ligne ou séparés par des espaces'))}"></textarea>
+  return group('plus', tt('Ajouter des joueurs'), `<div class="field"><textarea class="inp users-in" id="user-q" rows="3" spellcheck="false" aria-label="${esc(tt('Ajouter des joueurs'))}" placeholder="${esc(tt('Colle une liste : pseudos, IDs ou liens de profil, un par ligne ou séparés par des espaces'))}"></textarea>
           <div class="users-bar"><button class="btn primary" id="user-add">${esc(tt('Ajouter'))}</button>
             <button class="btn" id="user-file" title="${esc(tt('Importer un fichier .txt, .csv ou .json'))}">${ic('upload')}<span>${esc(tt('Importer'))}</span></button>
             <input type="file" id="user-file-in" accept=".txt,.csv,.json,text/plain,application/json" hidden></div>
-          <div id="user-err" class="err-t" aria-live="polite"></div></div>`, 'plus')
-        + card(`${tt('{n} joueurs', { n })} / ${SOURCE_CAP}`, n ? `<div class="chips users">${(b.users || []).map((u, i) => `<span class="chip">${esc(u.name || String(u.id))}<button data-rmu="${i}" title="${esc(tt('Retirer'))}">${ic('x')}</button></span>`).join('')}</div>`
-          : `<p class="muted">${esc(tt('Aucun joueur'))}</p>`, 'list', n ? `<span class="users-act"><button class="mini" id="user-copy" title="${esc(tt('Copier la liste'))}">${ic('copy')}</button>
+          <div id="user-err" class="err-t" aria-live="polite"></div></div>`)
+        + group('list', `${tt('{n} joueurs', { n })} / ${SOURCE_CAP}`, n ? `<div class="chips users">${(b.users || []).map((u, i) => `<span class="chip">${esc(u.name || String(u.id))}<button data-rmu="${i}" title="${esc(tt('Retirer'))}">${ic('x')}</button></span>`).join('')}</div>`
+          : `<p class="muted">${esc(tt('Aucun joueur'))}</p>`, '', n ? `<span class="users-act"><button class="mini" id="user-copy" title="${esc(tt('Copier la liste'))}">${ic('copy')}</button>
           <button class="mini" id="user-export" title="${esc(tt('Exporter en .txt'))}">${ic('download')}</button>
           <button class="mini" id="user-clean" title="${esc(tt('Nettoyer : retire les comptes bannis ou supprimés et met à jour les pseudos'))}">${ic('sparkle')}</button>
           <button class="mini" id="user-clear" title="${esc(tt('Tout retirer'))}">${ic('x')}</button></span>` : '');
@@ -1418,8 +1455,7 @@ function usersCards(b) {
 
 /** Ne pas contacter : les bots de Neuronal (avec ce qu'on en sait), puis ta liste. */
 function excludeCards(b) {
-  return card(tt('Bots de trade'), `<label class="check"><input type="checkbox" data-chk="bots" ${b.bots !== false ? 'checked' : ''}> ${esc(tt('Écarter les bots de trade connus de Neuronal'))}</label>
-      <p class="insp-note" id="bot-st">${botStatus()}</p>`, 'alert')
+  return row('alert', tt('Écarter les bots de trade connus de Neuronal'), toggle('bots', b.bots !== false)) + `<p class="insp-note" id="bot-st">${botStatus()}</p>`
     + usersCards(b)
     + note(tt('Vaut pour toutes les sources du scénario. Ton propre compte n’est jamais contacté de toute façon.'));
 }
@@ -1519,12 +1555,6 @@ function footBtn(b) {
     ${next ? `<button class="btn primary" data-step="${esc(next.id)}"><span>${esc(tt('Suivant : {name}', { name: tt(BLOCKS[next.type].title) }))}</span>${ic('chevron')}</button>`
       : `<button class="btn primary" data-close-insp>${ic('check')}<span>${esc(tt('Terminé'))}</span></button>`}</footer>`;
 }
-/** Les réglages rarement utiles, repliés. `n` : combien sont changés (montré replié, pour ne rien cacher). */
-const more = (b, html, n = 0) => `<details class="more" data-more="${esc(b.type)}"${S.more.has(b.type) ? ' open' : ''}>
-    <summary>${ic('filter')}<span>${esc(tt('Réglages avancés'))}</span>${n ? `<em class="more-n">${esc(tt(n > 1 ? '{n} changés' : '1 changé', { n }))}</em>` : ''}${ic('chevron')}</summary>
-    <div class="more-b">${html}</div></details>`;
-/** Une carte de réglages, titrée (icône à la couleur du bloc). `right` : des actions à droite du titre. */
-const card = (title, html, icon = '', right = '') => `<section class="card">${title ? `<header class="card-h">${icon ? ic(icon) : ''}<span>${esc(title)}</span>${right ? `<span class="grow"></span>${right}` : ''}</header>` : ''}${html}</section>`;
 const note = (text) => `<p class="insp-note">${esc(text)}</p>`;
 
 /* ----------------------------- Authentificateur -----------------------------
@@ -1550,17 +1580,17 @@ const authLink = (then = '') => S.auth.open
      <button class="btn primary" type="button" data-auth-link="${then}">${esc(then ? tt('Lier et reprendre') : tt('Lier'))}</button></div>
      <small class="auth-err" role="alert"></small>`;
 function authCards() {
-  if (!S.me) return card('', `<p class="err-t">${esc(tt('Connecte-toi sur roblox.com, puis recharge cette page.'))}</p>`);
+  if (!S.me) return `<p class="err-t">${esc(tt('Connecte-toi sur roblox.com, puis recharge cette page.'))}</p>`;
   if (!S.auth.vault) {
-    return card(tt('Code 2FA automatique'), `<p class="card-p">${esc(tt('Pas encore activé sur ce compte. Active-le une fois : la page Sécurité de Roblox s’ouvre, et l’assistant de RoNote dans la barre latérale, à côté.'))}</p>
-      <button class="btn primary" type="button" data-auth-setup>${ic('sidebar')}<span>${esc(tt('Activer à côté de Roblox'))}</span></button>`, 'lock')
+    return group('lock', tt('Code 2FA automatique'), `<p class="card-p">${esc(tt('Pas encore activé sur ce compte. Active-le une fois : la page Sécurité de Roblox s’ouvre, et l’assistant de RoNote dans la barre latérale, à côté.'))}</p>
+      <button class="btn primary" type="button" data-auth-setup>${ic('sidebar')}<span>${esc(tt('Activer à côté de Roblox'))}</span></button>`)
       + note(tt('Sans code automatique, l’envoi se met en pause quand Roblox demande le code.'));
   }
-  return card(tt('Code 2FA automatique'), S.auth.held
+  return group('lock', tt('Code 2FA automatique'), S.auth.held
     ? `<p class="card-p">${ic('check')} <b>${esc(tt('Lié à l’envoi.'))}</b> ${esc(tt('Quand Roblox demande le code, RoNote le remplit tout seul et l’envoi continue.'))}</p>
        <button class="btn ghost" type="button" data-auth-unlink>${esc(tt('Délier'))}</button>`
     : `<p class="card-p">${esc(S.auth.open ? tt('Un clic : RoNote remplira le code 2FA à chaque fois que Roblox le demande, jusqu’à la fin de l’envoi.')
-      : tt('Tape ton mot de passe RoNote une fois : RoNote remplira le code 2FA à chaque fois que Roblox le demande, jusqu’à la fin de l’envoi.'))}</p>${authLink()}`, 'lock')
+      : tt('Tape ton mot de passe RoNote une fois : RoNote remplira le code 2FA à chaque fois que Roblox le demande, jusqu’à la fin de l’envoi.'))}</p>${authLink()}`)
     + note(tt('La clé reste dans la mémoire du navigateur pendant l’envoi, jamais sur le disque, et n’est rendue qu’au Mass send : elle s’efface à la fin de l’envoi, avec « Délier » ou à la fermeture du navigateur.'));
 }
 async function linkAuth(btn) {
@@ -2235,7 +2265,6 @@ function bind() {
     const k = ev.target.dataset.k;
     if (k) { b[k] = ev.target.type === 'number' || ev.target.tagName === 'SELECT' ? Number(ev.target.value) : ev.target.value; touch({ merge: ev.target.tagName !== 'SELECT' }); }
     if (k && b.type === 'margin' && $('#m-ex')) $('#m-ex').innerHTML = marginExample(b);
-    if (k && $('#insp-sum')) $('#insp-sum').textContent = summary(blockById(S.sel) || b);
     if (k && b.type === 'partners' && $('#pt-prev')) $('#pt-prev').innerHTML = partnersPreview(b);
     if (ev.target.dataset.catq) searchCatalog(ev.target.dataset.catq, ev.target.value);
     const amt = ev.target.dataset.pjamt;
@@ -2247,7 +2276,6 @@ function bind() {
         if (say) say.innerHTML = priceSay(e, e);
       }
       touch({ merge: true });
-      $('#insp-sum').textContent = summary(blockById(S.sel) || b);
     }
   });
   insp.addEventListener('change', async (ev) => {
@@ -2271,16 +2299,11 @@ function bind() {
       if (b.same && b.items?.length) b.items.forEach(i => copyPrice(b.items[0], i));
       touch(); renderInspector(); return;
     }
-    if (b && k) { b[k] = ev.target.checked; touch(); if (k === 'dress' || k === 'watch' || k === 'twofa') { renderCanvas(); renderInspector(); renderButtons(); return; } if ($('#insp-sum')) $('#insp-sum').textContent = summary(blockById(S.sel) || b); }
+    if (b && k) { b[k] = ev.target.checked; touch(); renderCanvas(); renderInspector(); renderButtons(); }
   });
   insp.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter' && !ev.shiftKey && ev.target.id === 'user-q') { ev.preventDefault(); addUsers(ev.target.value); }
   });
-  // « Réglages avancés » : déplié ou replié, il le reste pour ce type de bloc.
-  insp.addEventListener('toggle', (ev) => {
-    const d = ev.target.closest?.('[data-more]');
-    if (d) d.open ? S.more.add(d.dataset.more) : S.more.delete(d.dataset.more);
-  }, true);
   insp.addEventListener('click', (ev) => {
     // Un clic sur le fond assombri ferme la fiche (le bloc reste choisi).
     if (ev.target === insp || ev.target.closest('[data-close-insp]')) { S.open = false; renderCanvas(); renderInspector(); return; }
@@ -2289,9 +2312,24 @@ function bind() {
     const b = block();
     if (!b) return;
     if (ev.target.closest('[data-rm]')) { removeSelected(); return; }
+    // Une explication dépliée au « i » ; une extension ajoutée (« + ») ou retirée (« × » : ses réglages reviennent à zéro).
+    const hp = ev.target.closest('[data-hp]');
+    if (hp) { S.help.has(hp.dataset.hp) ? S.help.delete(hp.dataset.hp) : S.help.add(hp.dataset.hp); renderInspector(); return; }
+    const ex = ev.target.closest('[data-ext],[data-extrm]');
+    const ext = ex && EXT.get(`${b.id}:${ex.dataset.ext || ex.dataset.extrm}`);
+    if (ext) {
+      const key = `${b.id}:${ext.id}`;
+      if (ex.dataset.ext) { S.ext.add(key); ext.add?.(b); }
+      else { S.ext.delete(key); for (const k of ext.keys) { const v = BLOCKS[b.type].defaults[k]; if (v === undefined) delete b[k]; else b[k] = structuredClone(v); } }
+      touch(); renderCanvas(); renderInspector(); renderButtons(); return;
+    }
+    const tog = ev.target.closest('[data-tog]');
+    if (tog) { b[tog.dataset.tog] = !b[tog.dataset.tog]; touch(); renderInspector(); return; }
     // Le type d'Offre : chacun garde ses réglages.
     const ok = ev.target.closest('[data-okind]');
-    if (ok && b.type === 'offer') { b.kind = ok.dataset.okind; touch(); renderButtons(); renderInspector(); return; }
+    if (ok && b.type === 'offer') { b.kind = ok.dataset.okind; S.otab = null; touch(); renderButtons(); renderInspector(); return; }
+    const ot = ev.target.closest('[data-otab]');
+    if (ot) { S.otab = ot.dataset.otab; renderInspector(); return; }
     // Owners d'un item : actifs récemment (Rolimon's) ou tous (Roblox), le même bloc.
     const own = ev.target.closest('[data-ownk]');
     if (own && (b.type === 'rolimons' || b.type === 'owners') && b.type !== own.dataset.ownk) {
