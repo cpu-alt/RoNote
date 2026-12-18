@@ -46,7 +46,7 @@ const ta = await import('../src/background/tradeads.js');
 
 let passed = 0, failed = 0;
 const check = (label, ok) => { if (ok) { passed++; console.log('  ✓ ' + label); } else { failed++; console.error('  ✗ ' + label); } };
-const ROLI = 'https://api.rolimons.com/tradeads/v1/createad';
+const ROLI = 'https://api.rolimons.com/tradeads/v2/createad';
 const RU = 'https://routility.io/api/ads/';
 const ME = 'https://routility.io/api/auth/me';
 const PREMIUM = { token: 't', exp: 4e9, me: { features: { tradeads: true }, roblox: { id: 42 } } };
@@ -86,8 +86,8 @@ console.log('\nEnvoi : format de chaque site');
   const roli = calls.find(c => c.url === ROLI);
   const ru = calls.find(c => c.url === RU && c.method === 'POST');
   check('deux sites publiés', r.results.rolimons === 'ok' && r.results.routility === 'ok');
-  check('Rolimon\'s : player_id, offer_item_ids, request_item_ids, request_tags',
-    JSON.stringify(roli.body) === '{"player_id":42,"offer_item_ids":[111,222],"request_item_ids":[333],"request_tags":["any"]}');
+  check('Rolimon\'s v2 : player_id, offer.items, request.items et tags ({ item_id, item_type })',
+    JSON.stringify(roli.body) === '{"player_id":42,"offer":{"items":[{"item_id":111,"item_type":1},{"item_id":222,"item_type":1}]},"request":{"items":[{"item_id":333,"item_type":1}],"tags":["any"]}}');
   check('RoUtility : offering / looking_for (items puis tags)',
     JSON.stringify(ru.body) === '{"offering":[{"asset_id":"111"},{"asset_id":"222"}],"looking_for":[{"asset_id":"333"},{"type":"tag","tag":"any"}],"note":"","show_as":"roblox"}');
   check('session du navigateur réutilisée (credentials include)', calls.every(c => c.credentials === 'include'));
@@ -102,6 +102,25 @@ console.log('\nEnvoi : format de chaque site');
   check('intervalle 15 min passé (20 min) → nouvel envoi', calls.filter(c => c.method === 'POST').length === 2);
 }
 
+console.log('\nVisages (bundles) : createad v2');
+{
+  // Super Super Happy Face : ancien asset 494291269, bundle 158380697314856 (exemple de l'annonce de Rolimon's)
+  const bundleOf = { 494291269: '158380697314856' };
+  const body = ta.rolimonsBody({ offer: [494291269, 111], items: [], tags: ['upgrade'], robux: 0, bundleOf }, 42);
+  check('le visage part en bundle, type 2 ; un asset reste type 1',
+    JSON.stringify(body.offer.items) === '[{"item_id":158380697314856,"item_type":2},{"item_id":111,"item_type":1}]');
+  check('un champ vide ne part pas (ni items demandés, ni Robux à 0)', !('items' in body.request) && !('robux' in body.offer) && body.request.tags[0] === 'upgrade');
+  check('sans pont connu, l\'id part tel quel en asset', ta.rolimonsBody({ offer: [5], items: [6], tags: [], robux: 0 }, 1).request.items[0].item_type === 1);
+  reset();
+  await ta.saveTradeAds({ on: true, interval: 15, offer: [494291269], items: [494291269], tags: [], sites: { rolimons: true, routility: true } });
+  routes[ROLI] = [201, {}];
+  routes[RU] = [201, { id: 'a1' }];
+  await ta.runTradeAds({ me: 42, now: 1e12, inputs: async () => ({ me: 42, offerable: null, inventaire: null, demandables: null, bundleOf }) });
+  const roli = calls.find(c => c.url === ROLI), ru = calls.find(c => c.url === RU && c.method === 'POST');
+  check('worker : le pont des visages arrive jusqu\'à Rolimon\'s', roli?.body?.offer?.items?.[0]?.item_type === 2 && roli.body.request.items[0].item_id === 158380697314856);
+  check('RoUtility garde l\'ancien asset du visage', ru?.body?.offering?.[0]?.asset_id === '494291269');
+}
+
 console.log('\nAléatoire : retiré à chaque envoi');
 {
   reset();
@@ -113,7 +132,7 @@ console.log('\nAléatoire : retiré à chaque envoi');
   for (let k = 0; k < 4; k++) {
     calls = [];
     await ta.runTradeAds({ me: 42, now: 1e12 + k * 20 * MIN, inventaire: inv, offerable: new Set(inv.map(i => i.id)), rnd });
-    offres.push(calls.find(c => c.url === ROLI).body.offer_item_ids);
+    offres.push(calls.find(c => c.url === ROLI).body.offer.items.map(i => i.item_id));
   }
   check('chaque envoi : 4 items de 1 000 et plus, ni miette ni projected', offres.every(o => o.length === 4 && o.every(id => id >= 10 && id <= 17)));
   check('les envois ne partent pas tous avec les mêmes items', new Set(offres.map(o => [...o].sort().join())).size > 1);
@@ -127,8 +146,10 @@ console.log('\nRefus et limites');
   routes[ROLI] = [422, {}];
   const r = await ta.runTradeAds({ me: 42, now: 1e12 });
   check('422 Rolimon\'s → connexion à refaire', r.results.rolimons === 'login' && (await ta.getConfig()).status.rolimons === 'login');
+  routes[ROLI] = [401, { success: false, code: 4, message: 'Missing verification cookie' }];   // relevé le 18 déc.
+  check('401 Rolimon\'s (cookie de vérification absent) → connexion à refaire', (await ta.runTradeAds({ me: 42, now: 1e12 + 16 * MIN })).results.rolimons === 'login');
   routes[ROLI] = [400, {}];
-  check('400 → délai du site', (await ta.runTradeAds({ me: 42, now: 1e12 + 16 * MIN })).results.rolimons === 'cooldown');
+  check('400 → délai du site', (await ta.runTradeAds({ me: 42, now: 1e12 + 32 * MIN })).results.rolimons === 'cooldown');
 
   reset();
   await ta.saveTradeAds({ on: true, interval: 15, offer: [1], tags: ['demand'] });
@@ -302,7 +323,7 @@ console.log('\nModèles d\'annonce');
   await ta.saveTradeAds({ on: true, interval: 15, offer: [1], reqAlea: true, op: 10, tags: ['any'], sites: { rolimons: true, routility: false } });
   routes[ROLI] = [201, {}];
   await ta.runTradeAds({ me: 42, inventaire: [{ id: 1, value: 10000 }], demandables: pool, rnd, now: 1e12 });
-  const sentReq = calls.find(c => c.url === ROLI)?.body?.request_item_ids || [];
+  const sentReq = (calls.find(c => c.url === ROLI)?.body?.request?.items || []).map(i => i.item_id);
   const totReq = sentReq.reduce((x, id) => x + pool.find(i => i.id === id).value, 0);
   check('worker : la demande tirée part avec l\'annonce', sentReq.length >= 1 && sentReq.length <= 3 && Math.abs(totReq - 11000) / 11000 <= 0.08);
 
@@ -421,7 +442,7 @@ console.log('\nRobux offerts en plus des items (Rolimon\'s, 4 déc.)');
   await ta.runTradeAds({ me: 42, now: 1e12, inventaire: [{ id: 111, rap: 3000, value: 3000 }, { id: 222, rap: 1000, value: 1000 }] });
   const roli = calls.find(c => c.url === ROLI);
   const ru = calls.find(c => c.url === RU && c.method === 'POST');
-  check('Rolimon\'s reçoit offer_robux, ramené à 50 % du RAP offert', roli?.body?.offer_robux === 2000 && roli.body.offer_item_ids.length === 2);
+  check('Rolimon\'s reçoit offer_robux, ramené à 50 % du RAP offert', roli?.body?.offer?.robux === 2000 && roli.body.offer.items.length === 2);
   check('RoUtility ne reçoit pas de Robux (le site n\'a pas ce champ)', ru && !JSON.stringify(ru.body).includes('robux'));
   check('les Robux font partie d\'une configuration exportée', ta.pickAd(await ta.getConfig()).robux === 2500);
 }

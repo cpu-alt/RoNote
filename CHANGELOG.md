@@ -5,6 +5,8 @@ l'utilisateur, pas la liste des commits.
 
 ## En préparation
 
+- **Trade ads, les visages** : l'annonce part sur Rolimon's par la nouvelle API (v2), où un visage est un bundle : tes visages s'offrent et se demandent correctement. Un visage se cherche et se demande enfin à la main, et la demande aléatoire peut en tirer.
+- **Trade ads, « connecte-toi » au lieu d'une erreur** : quand la vérification Rolimon's manque, RoNote le dit (et le relais serveur aussi), au lieu d'un échec sans explication.
 - **Mass send, un bloc Repli** : « Si rien ne passe, essayer ensuite » sort de la Stratégie et devient un bloc à part : Free upgrade et Downgrade RAP dans l'ordre voulu, combien d'items RAP donnés (au moins, au plus), combien d'items demandés, et le profit du bloc Profit ou une fourchette à lui. Les scénarios existants sont convertis tout seuls.
 - **Mass send, modifier pendant l'envoi** : un avertissement dit que l'envoi tourne encore sur les anciens réglages ; « Continuer avec les nouveaux réglages » les applique sans repartir de zéro (trades envoyés, joueurs vus et file gardés).
 - **Mass send, les copies d'un item** : dès 2 copies d'un même item choisies, les autres s'encadrent en bleu et « Toutes les copies » les ajoute d'un clic. Nouveau groupe « En plusieurs exemplaires » dans le sélecteur.

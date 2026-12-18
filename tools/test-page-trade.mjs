@@ -19,7 +19,16 @@ import { pageDetail, samePageOffers, analyzePage, addKnownInstances, demandOf, d
   assert.deepEqual(goneItems([{ assetId: 5, uaid: B }, { assetId: 5 }], copies), [false, false], 'a pinned copy reserves its inventory entry, the other still finds C');
 }
 
-import { analyze, netRobux } from '../src/common/analysis.js';
+import { analyze, netRobux, resolveItem } from '../src/common/analysis.js';
+
+// 18 déc. : l'ancien asset d'un visage que la table v3 ne cote plus se retrouve par le pont (trade ads : demander un visage).
+{
+  const cat = { assets: {}, bundles: { 900: ['Super Super Happy Face', 'SSHF', 104664, 55000] }, faceOf: { 900: '300' }, bundleOf: { 300: '900' } };
+  const i = resolveItem({ assetId: 300 }, cat);
+  assert.equal(i.bundleId, 900, 'old face asset id resolves to its bundle');
+  assert.equal(i.name, 'Super Super Happy Face');
+  assert.equal(resolveItem({ assetId: 301 }, cat).bundleId, 0, 'an unknown asset stays unknown');
+}
 
 // La demande Neuronal : note du classement, N/A pour un projected ou un petit objet.
 {

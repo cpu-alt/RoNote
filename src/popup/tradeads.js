@@ -610,7 +610,8 @@ export function renderTradeAds(listEl, portfolioReport, hideAmounts = false) {
         const seq = ++searchSeq;
         const r = await send({ type: 'ronote:catalog-search', query }).catch(() => null);
         if (seq !== searchSeq) return;   // la réponse d'une frappe dépassée n'écrase pas la plus récente
-        found = (r?.items || []).filter(i => i.assetId > 0);
+        // un visage (bundle) se demande sous son ancien asset, comme il s'offre : avant le 18 déc., il était écarté
+        found = (r?.items || []).map(i => ({ ...i, assetId: i.assetId || i.legacyAssetId || 0 })).filter(i => i.assetId > 0);
         paint(listEl);
       }, 250);
     });

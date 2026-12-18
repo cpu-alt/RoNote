@@ -1115,16 +1115,20 @@ compte), messages `ronote:tradeads-get|save|post`, état sous `tradeads` dans `s
 requêtes avec `credentials: 'include'`, le navigateur joint la session que l'utilisateur a ouverte lui-même
 sur le site (host permission requise). Aucun mot de passe, aucun cookie lu, rien vers un autre domaine.
 Les items offerts sont refiltrés par le dernier portefeuille au moment d'envoyer (un item vendu ne part pas ;
-un visage part sous son ancien asset, `faceAssetId`). « Publier maintenant » saute l'intervalle, jamais le
+un visage part sous son ancien asset, `faceAssetId`, sauf chez Rolimon's v2 qui le veut en bundle : voir plus bas). « Publier maintenant » saute l'intervalle, jamais le
 délai du site. Un échec compte comme un envoi pour le délai : pas de relance en boucle.
 
-- **Rolimon's** : `POST https://api.rolimons.com/tradeads/v1/createad`, JSON `{ player_id, offer_item_ids,
-  request_item_ids, request_tags }` (tags : any demand rares robux upgrade downgrade rap wishlist projecteds
-  adds), 4 + 4 au plus. **Robux** (2.19.2) : `offer_robux` en plus, seulement s'il vaut plus de 0, comme
-  `tradeadcatalog4.js` ; le site refuse plus de 50 % du RAP offert (`robuxFor` ramène le montant au plafond
+- **Rolimon's** : `POST https://api.rolimons.com/tradeads/v2/createad` depuis le 18 déc. (annonce de Rolimon's
+  dans l'API Lounge ; la v1 reste ouverte), JSON `{ player_id, offer: { items, robux }, request: { items, tags } }`,
+  chaque item `{ item_id, item_type }` (1 asset, 2 bundle), un champ vide omis (`rolimonsBody`). L'annonce garde un
+  visage sous son ancien asset (RoUtility le veut ainsi) ; `bundleOf` (pont de `roli.js`, plus les visages de
+  l'inventaire) le rend en bundle pour Rolimon's. Un visage se cherche dans le popup (son `legacyAssetId`) et la
+  demande aléatoire tire aussi parmi les bundles qui ont un ancien asset. Tags : any demand rares robux upgrade
+  downgrade rap wishlist projecteds adds, 4 + 4 au plus. **Robux** (2.19.2) : `offer.robux`, seulement s'il vaut
+  plus de 0, comme `tradeadcatalog4.js` ; le site refuse plus de 50 % du RAP offert (`robuxFor` ramène le montant au plafond
   quand le RAP de chaque item offert est connu). Le relais Neuronal ne l'envoie pas encore. Auth = cookie `_RoliVerification`, posé après la vérification du compte Roblox sur
   rolimons.com/tradeads (code dans la description du profil). Réponses : 201 publié, 400 délai pas écoulé,
-  422 vérification invalide ou expirée, 429 trop de requêtes. Limites : 15 min, **55 annonces / 24 h**
+  401 cookie de vérification absent (« Missing verification cookie », mesuré le 18 déc.), 422 vérification invalide ou expirée, 429 trop de requêtes. Limites : 15 min, **55 annonces / 24 h**
   (comptées côté RoNote). Source : la crate Rust `roli` (non officielle), pas de doc Rolimon's. Pas de
   « qui suis-je » connu : l'état vient du dernier envoi. **Non vérifié en vrai** : que le cookie soit
   posé sur `.rolimons.com` (sinon il ne part pas vers `api.`) et que l'API accepte l'`Origin`

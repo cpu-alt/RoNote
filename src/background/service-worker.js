@@ -271,19 +271,24 @@ async function tradeAdsInputs({ pool = false } = {}) {
     const id = i.kind === 'bundle' ? i.faceAssetId : i.id;
     if (offerable && id > 0) offerable.set(id, (offerable.get(id) || 0) + (i.count || 1));
   }
-  // Aucune requête en plus : la table Rolimon's déjà en cache, sans projected, œuf, ni item sans vraie value.
+  // La table Rolimon's déjà en cache (celle du portefeuille) : ancien asset d'un visage → son bundle, que
+  // createad v2 veut (18 déc.) ; les visages de l'inventaire le disent eux-mêmes, même sans la table.
+  const cat = await safe(async () => getCatalog(await getSettings()), null);
+  const bundleOf = { ...(cat?.bundleOf || {}) };
+  for (const i of report?.items || []) if (i.kind === 'bundle' && i.faceAssetId > 0) bundleOf[i.faceAssetId] = i.id;
+  // Sans projected, œuf, ni item sans vraie value. Les visages aussi (sous leur ancien asset, comme partout dans
+  // l'annonce) : avant le 18 déc., la demande aléatoire n'en tirait jamais, seuls les assets étaient lus.
   let demandables = null;
-  if (pool || (await getTradeAdsConfig()).reqAlea) {
-    const cat = await safe(async () => getCatalog(await getSettings()), null);
-    if (cat?.ready) {
-      demandables = [];
-      for (const [id, entry] of Object.entries(cat.assets || {})) {
-        const e = readEntry(entry);
-        if (e && !e.noValue && !e.projected && !/\begg/i.test(e.name || '')) demandables.push({ id: Number(id), value: e.value });
-      }
-    }
+  if ((pool || (await getTradeAdsConfig()).reqAlea) && cat?.ready) {
+    demandables = [];
+    const take = (id, entry) => {
+      const e = readEntry(entry);
+      if (id > 0 && e && !e.noValue && !e.projected && !/\begg/i.test(e.name || '')) demandables.push({ id, value: e.value });
+    };
+    for (const [id, entry] of Object.entries(cat.assets || {})) take(Number(id), entry);
+    for (const [id, entry] of Object.entries(cat.bundles || {})) take(Number(cat.faceOf?.[id]) || 0, entry);
   }
-  return { me: Number(state.userId) || 0, inventaire, offerable, demandables };
+  return { me: Number(state.userId) || 0, inventaire, offerable, demandables, bundleOf };
 }
 
 /** Un tour d'auto-post (tradeads.js) : le compte suivi, et seulement les items encore dans l'inventaire. */
@@ -1870,7 +1875,7 @@ async function handleMessage(msg, sender = null) {
       const thumbs = await safe(() => resolveThumbs(items.map(thumbKeysFor)), []);
       return {
         ready: true,
-        items: items.map((i, n) => ({ assetId: i.assetId, bundleId: i.bundleId, name: i.name, acronym: i.acronym,
+        items: items.map((i, n) => ({ assetId: i.assetId, bundleId: i.bundleId, legacyAssetId: i.legacyAssetId, name: i.name, acronym: i.acronym,
           value: i.value, projected: i.projected, thumb: thumbs?.[n] || null }))
       };
     }

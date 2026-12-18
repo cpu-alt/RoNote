@@ -64,7 +64,8 @@ export function resolveItem(raw, cat, extra = null, bundleIds = null) {
       legacyAssetId = Number(faceOf[String(assetId)]) || 0;
       viaBundle = true;
     } else {
-      const b = Number(bundleIds?.[String(assetId)]) || 0;
+      // l'ancien asset d'un visage que la table v3 ne cote plus : son bundle (pont faceOf / bundleOf de roli.js)
+      const b = Number(bundleIds?.[String(assetId)]) || Number(bundleOf[String(assetId)]) || 0;
       if (b) {
         bundleId = b;
         entry = bundles[String(b)] || null;

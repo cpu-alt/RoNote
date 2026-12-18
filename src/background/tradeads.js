@@ -52,14 +52,10 @@ export const SITES = {
     // Pas de « qui suis-je » connu chez Rolimon's : l'état vient du dernier envoi (422 = vérification à refaire).
     async status(cfg) { return cfg.status?.rolimons || 'unknown'; },
     async post(ad, me) {
-      const res = await fetch('https://api.rolimons.com/tradeads/v1/createad', { signal: AbortSignal.timeout(15000),
-        method: 'POST', credentials: 'include', headers: json,
-        body: JSON.stringify({ player_id: me, offer_item_ids: ad.offer, request_item_ids: ad.items, request_tags: ad.tags,
-          // 4 déc. (MYd) : des Robux en plus des items, comme le champ « Robux » de rolimons.com/tradeadcreate
-          // (le site n'envoie `offer_robux` que s'il vaut plus de 0).
-          ...(ad.robux > 0 ? { offer_robux: ad.robux } : {}) })
-      });
-      return outcome(res.status, { 201: 'ok', 400: 'cooldown', 422: 'login', 429: 'limit' });
+      const res = await fetch('https://api.rolimons.com/tradeads/v2/createad', { signal: AbortSignal.timeout(15000),
+        method: 'POST', credentials: 'include', headers: json, body: JSON.stringify(rolimonsBody(ad, me)) });
+      // 401 « Missing verification cookie » (relevé le 18 déc.) : comme 422, une vérification à refaire
+      return outcome(res.status, { 201: 'ok', 400: 'cooldown', 401: 'login', 422: 'login', 429: 'limit' });
     }
   },
   routility: {
@@ -105,6 +101,21 @@ export const SITES = {
     }
   }
 };
+
+/**
+ * Le corps de createad v2 (annonce de Rolimon's du 18 déc.) : chaque item est `{ item_id, item_type }` (1 asset,
+ * 2 bundle). L'annonce garde un visage sous son ancien asset (celui que RoUtility attend) : `ad.bundleOf` le
+ * rend en bundle, comme la v2 le veut. Un champ vide ne part pas, comme dans les exemples de Rolimon's.
+ * Robux (4 déc., MYd) : seulement s'ils valent plus de 0, comme le champ « Robux » de rolimons.com/tradeadcreate.
+ */
+export function rolimonsBody(ad, me) {
+  const items = (ids) => ids.map(id => {
+    const b = Number(ad.bundleOf?.[id]) || 0;
+    return b ? { item_id: b, item_type: 2 } : { item_id: id, item_type: 1 };
+  });
+  const request = { ...(ad.items.length ? { items: items(ad.items) } : {}), ...(ad.tags.length ? { tags: ad.tags } : {}) };
+  return { player_id: me, offer: { items: items(ad.offer), ...(ad.robux > 0 ? { robux: ad.robux } : {}) }, request };
+}
 
 /** Le modèle Aléatoire : quatre items tirés au hasard parmi ceux qui valent au moins ALEA_MIN, jamais un œuf,
  *  un projected ni un item exclu. Le popup s'en sert au clic, le worker à chaque envoi quand `alea` est allumé. */
@@ -357,7 +368,7 @@ export async function scheduleTradeAds(cfg) {
  * `offerable` : les ids encore dans l'inventaire (un item vendu n'est pas offert).
  * `inventaire` : ces items avec leur value, leur nom et `projected` : le tirage du modèle Aléatoire.
  */
-export async function runTradeAds({ me, offerable = null, inventaire = null, demandables = null, inputs = null, force = false, now = Date.now(), rnd = Math.random } = {}) {
+export async function runTradeAds({ me, offerable = null, inventaire = null, demandables = null, bundleOf = null, inputs = null, force = false, now = Date.now(), rnd = Math.random } = {}) {
   const cfg = await getConfig();
   if (!cfg.on && !force) return { skipped: 'off' };
   if (cfg.relay) return { skipped: 'relay' };          // le serveur publie : le navigateur ne double pas
@@ -366,7 +377,7 @@ export async function runTradeAds({ me, offerable = null, inventaire = null, dem
   const waitOf = (site) => (force ? site.cooldown : cfg.interval ? Math.max(site.cooldown, cfg.interval) : smartGap(site)) * MIN;
   const due = Object.entries(SITES).filter(([k, site]) => cfg.sites[k] && now - (cfg.last[k] || 0) >= waitOf(site) - 30e3);   // l'alarme peut sonner quelques secondes en avance
   if (!due.length) return { skipped: 'wait', results: {} };
-  if (inputs) ({ me, offerable, inventaire, demandables } = await inputs());
+  if (inputs) ({ me, offerable, inventaire, demandables, bundleOf = null } = await inputs());
   if (!me) return { skipped: 'me' };
   const locked = await tradeAdsLocked(me);
   if (locked) return { skipped: 'premium', locked };
@@ -374,7 +385,7 @@ export async function runTradeAds({ me, offerable = null, inventaire = null, dem
   applyDraws(cfg, { inventaire, demandables, rnd });
   const offer = ownedOnly(cfg.offer, offerable);
   if (!offer.length || !(cfg.items.length + cfg.tags.length)) return { skipped: 'empty' };
-  const ad = { offer, items: cfg.items, tags: cfg.tags, note: cfg.note, robux: robuxFor(cfg.robux, offer, inventaire) };
+  const ad = { offer, items: cfg.items, tags: cfg.tags, note: cfg.note, robux: robuxFor(cfg.robux, offer, inventaire), bundleOf };
   const results = {};
   for (const [k, site] of due) {
     const day = (cfg.sent[k] || []).filter(at => now - at < 24 * 60 * MIN);
