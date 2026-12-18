@@ -540,7 +540,8 @@ export function validateFlow(flow) {
   const chain = chainOf(flow);
   for (let i = 1; i < chain.length; i++) {
     if (stageOf(chain[i]) < stageOf(chain[i - 1])) {
-      err(chain[i].id, '« {name} » doit venir avant « {prev} »', { name: BLOCKS[chain[i].type].title, prev: BLOCKS[chain[i - 1].type].title });
+      // Un bloc inconnu (page plus récente que le service worker) est déjà signalé plus haut : pas de plantage ici.
+      if (BLOCKS[chain[i].type] && BLOCKS[chain[i - 1].type]) err(chain[i].id, '« {name} » doit venir avant « {prev} »', { name: BLOCKS[chain[i].type].title, prev: BLOCKS[chain[i - 1].type].title });
     }
   }
   const active = activeBlocks(flow);
@@ -551,14 +552,15 @@ export function validateFlow(flow) {
   for (const [type, def] of Object.entries(BLOCKS)) {
     if (!def.required || filled.has(slotOf(type))) continue;
     filled.add(slotOf(type));
-    if (active.some(b => slotOf(b.type) === slotOf(type) && BLOCKS[b.type].required)) continue;
-    const loose = all.find(b => slotOf(b.type) === slotOf(type) && BLOCKS[b.type].required);
+    if (active.some(b => slotOf(b.type) === slotOf(type) && BLOCKS[b.type]?.required)) continue;
+    const loose = all.find(b => slotOf(b?.type) === slotOf(type) && BLOCKS[b.type]?.required);
     if (loose) err(loose.id, '« {name} » n’est pas relié à la chaîne du Compte', { name: BLOCKS[loose.type].title });
     else err(null, 'Il manque le bloc « {name} »', { name: def.title });
   }
   const bySlot = {};
   for (const b of active) {
     const def = BLOCKS[b.type];
+    if (!def) continue;
     if (def.soon) { err(b.id, '« {name} » arrive bientôt : il ne fait encore rien', { name: def.title }); continue; }
     if (!def.slot) continue;
     if (bySlot[def.slot]) err(b.id, '« {name} » et « {prev} » se remplacent : garde-en un seul', { name: def.title, prev: BLOCKS[bySlot[def.slot].type].title });

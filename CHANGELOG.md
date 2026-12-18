@@ -5,6 +5,7 @@ l'utilisateur, pas la liste des commits.
 
 ## En préparation
 
+- **Mass send, des fenêtres RoNote** : lancer, arrêter, supprimer ou nommer un modèle passe par une fenêtre aux couleurs de RoNote au lieu de la popup du navigateur. Une erreur dit ce qui se passe et quoi faire (envoi déjà en cours, scénario incomplet point par point, RoNote à recharger après une mise à jour), le détail technique à un clic. Corrige « Cannot read properties of undefined (reading 'title') » au lancement d'un scénario avec un bloc Repli juste après une mise à jour.
 - **Trade ads, les visages** : l'annonce part sur Rolimon's par la nouvelle API (v2), où un visage est un bundle : tes visages s'offrent et se demandent correctement. Un visage se cherche et se demande enfin à la main, et la demande aléatoire peut en tirer.
 - **Trade ads, « connecte-toi » au lieu d'une erreur** : quand la vérification Rolimon's manque, RoNote le dit (et le relais serveur aussi), au lieu d'un échec sans explication.
 - **Mass send, un bloc Repli** : « Si rien ne passe, essayer ensuite » sort de la Stratégie et devient un bloc à part : Free upgrade et Downgrade RAP dans l'ordre voulu, combien d'items RAP donnés (au moins, au plus), combien d'items demandés, et le profit du bloc Profit ou une fourchette à lui. Les scénarios existants sont convertis tout seuls.

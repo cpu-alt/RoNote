@@ -1804,6 +1804,66 @@ function simCard(e) {
 const eliteTag = () => `<em class="elite-t">${esc(tt('Elite'))}</em>`;
 const eliteLocked = () => !S.elite && eliteUses(S.flow);
 const ELITE_MSG = 'Réservé à RoNote Elite : Projected flip et Free upgrade. Tu peux monter et régler le scénario, mais pas le tester ni le lancer.';
+
+/**
+ * La fenêtre de la page, à la place de alert/confirm/prompt du navigateur. Résout true/false, ou le texte saisi
+ * (null si annulé) quand `input` est donné. Sans `cancel`, c'est un simple message.
+ */
+function dialog({ title, text = '', ok = tt('OK'), cancel = '', danger = false, input = null, details = '' }) {
+  return new Promise((done) => {
+    const sheet = document.createElement('div');
+    sheet.className = 'sheet dlg';
+    sheet.innerHTML = `<div class="sheet-card dlg-card" role="${cancel ? 'alertdialog' : 'dialog'}" aria-modal="true" aria-labelledby="dlg-t" aria-describedby="dlg-x">
+      <b id="dlg-t" class="dlg-t">${esc(title)}</b>
+      ${text ? `<p id="dlg-x" class="dlg-x">${esc(text)}</p>` : ''}
+      ${input !== null ? `<input class="dlg-in" maxlength="60" value="${esc(input)}" aria-labelledby="dlg-t">` : ''}
+      ${details ? `<details class="dlg-det"><summary>${esc(tt('Détails techniques'))}</summary><code>${esc(details)}</code></details>` : ''}
+      <div class="dlg-foot">${cancel ? `<button class="btn ghost" data-v="0">${esc(cancel)}</button>` : ''}
+        <button class="btn ${danger ? 'danger-fill' : 'primary'}" data-v="1">${esc(ok)}</button></div></div>`;
+    const back = document.activeElement;
+    const field = sheet.querySelector('.dlg-in');
+    const close = (yes) => {
+      sheet.remove(); back?.focus?.();
+      done(input !== null ? (yes ? field.value.trim() || null : null) : yes);
+    };
+    sheet.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-v]');
+      if (b) close(b.dataset.v === '1'); else if (ev.target === sheet) close(false);
+    });
+    // Les touches restent dans la fenêtre : Échap ne ferme pas aussi l'inspecteur derrière elle.
+    sheet.addEventListener('keydown', (ev) => {
+      ev.stopPropagation();
+      if (ev.key === 'Escape') close(false);
+      else if (ev.key === 'Enter' && field && ev.target === field) close(true);
+    });
+    document.body.append(sheet);
+    (field || sheet.querySelector('[data-v="1"]')).focus();
+    field?.select();
+  });
+}
+
+const RELOAD_FIX = 'Recharge RoNote : ouvre la page des extensions du navigateur, clique sur ↻ sous RoNote, puis rafraîchis cette page (F5) et réessaie.';
+/**
+ * Une réponse refusée du service worker, dite pour l'utilisateur : ce qui se passe et quoi faire. Une erreur
+ * technique (souvent une page plus récente que le service worker, juste après une mise à jour) garde son texte brut
+ * dans « Détails techniques ».
+ */
+function explain(r) {
+  const err = r?.error;
+  if (!r) return { title: tt('RoNote ne répond pas'), text: tt(RELOAD_FIX) };
+  if (err === 'busy') return { title: tt('Un envoi tourne déjà'), text: tt('Tous tes emplacements d’envoi sont pris. Arrête ou termine l’envoi en cours (panneau à droite), puis relance. RoNote Elite en fait tourner deux à la fois.') };
+  if (err === 'same') return { title: tt('Ce scénario tourne déjà'), text: tt('Il est déjà en cours ou en pause : reprends-le dans le panneau de l’envoi, ou duplique-le pour en lancer une copie.') };
+  if (err === 'elite') return { title: tt('RoNote Elite'), text: tt(ELITE_MSG) };
+  if (err === 'not-logged') return { title: tt('Pas connecté à Roblox.'), text: tt('Connecte-toi sur roblox.com dans ce navigateur, puis réessaie.') };
+  if (err === 'values') return { title: tt("Values Rolimon's indisponibles"), text: tt(WHY.values) };
+  if (err === 'unavailable') return { title: tt('Mass send indisponible'), text: tt('Cette version de RoNote n’a pas le Mass send.') };
+  if (err === 'invalid') {
+    const list = (r.problems || []).filter(p => p.level === 'error').map(p => `• ${tt(p.msg, translateVars(p.vars))}`);
+    const stale = (r.problems || []).some(p => p.msg === 'Bloc inconnu');
+    return { title: tt('Le scénario n’est pas prêt'), text: [...list, ...(stale ? ['', tt(RELOAD_FIX)] : [])].join('\n') || tt('Règle d’abord ce qui est signalé') };
+  }
+  return { title: tt('RoNote a rencontré un problème'), text: tt('Souvent juste après une mise à jour de RoNote, quand le navigateur garde l’ancienne version en mémoire.') + '\n\n' + tt(RELOAD_FIX), details: String(err) };
+}
 const isLive = (j) => j?.status === 'running' || j?.status === 'paused';
 function renderButtons() {
   // Plus de place : un envoi en cours, ou deux avec RoNote Elite.
@@ -1828,7 +1888,11 @@ async function preview() {
   box.innerHTML = `<p class="muted">${esc(tt('RoNote lit les premières cibles et monte les offres, sans rien envoyer…'))}</p>`;
   $('#preview-sheet').hidden = false;
   const r = await send('preview', { flow: S.flow });
-  if (!r || r.error) { box.innerHTML = `<p class="err-t">${esc(r?.error === 'not-logged' ? tt('Pas connecté à Roblox.') : r?.error === 'values' ? tt(WHY.values) : r?.error === 'elite' ? tt(ELITE_MSG) : tt("L'aperçu a échoué : {e}", { e: r?.error || tt("pas de réponse") }))}</p>`; return; }
+  if (!r || r.error) {
+    const x = explain(r);
+    box.innerHTML = `<p class="err-t"><b>${esc(x.title)}</b></p><p class="dlg-x">${esc(x.text)}</p>${x.details ? `<details class="dlg-det"><summary>${esc(tt('Détails techniques'))}</summary><code>${esc(x.details)}</code></details>` : ''}`;
+    return;
+  }
   const offers = r.log.filter(e => e.kind === 'offer').length;
   box.innerHTML = `<p class="pv-sum">${esc(tt('{o} offres sur {n} joueurs regardés.', { o: offers, n: r.log.filter(e => e.uid).length }))}
       ${r.more || r.queued ? esc(tt('Il reste d’autres cibles.')) : ''}</p>
@@ -1843,16 +1907,19 @@ async function preview() {
 async function launch(confirmEach) {
   const n = activeBlocks(S.flow).find(b => b.type === 'pace')?.maxTrades ?? 25;
   if (!(await authReady(S.flow))) return;
-  if (!confirm(endlessFlow() ? tt(confirmEach ? 'Lancer en continu, en confirmant chaque trade ? Rien ne part sans ton clic sur « Envoyer » ; l’envoi attend les nouveaux profils jusqu’à ce que tu l’arrêtes.'
+  const go = await dialog({
+    title: tt('Lancer « {name} » ?', { name: S.flow.name || tt('Mon mass send') }),
+    text: endlessFlow() ? tt(confirmEach ? 'Lancer en continu, en confirmant chaque trade ? Rien ne part sans ton clic sur « Envoyer » ; l’envoi attend les nouveaux profils jusqu’à ce que tu l’arrêtes.'
     : 'Lancer en continu ? Les trades partiront de ton compte un par un, à chaque nouveau profil, jusqu’à ce que tu arrêtes l’envoi.') : tt(confirmEach ? 'Lancer en confirmant chaque trade ? Rien ne part sans ton clic sur « Envoyer », jusqu’à {n} trades.'
-    : 'Lancer l’envoi ? Jusqu’à {n} trades partiront de ton compte, un par un.', { n }))) return;
+    : 'Lancer l’envoi ? Jusqu’à {n} trades partiront de ton compte, un par un.', { n }),
+    ok: tt('Lancer'), cancel: tt('Annuler')
+  });
+  if (!go) return;
   clearTimeout(saveTimer); await send('save', { flow: S.flow });
   const r = await send('start', { flow: S.flow, confirm: confirmEach });
-  if (r?.error === 'busy') alert(tt('Un envoi tourne déjà.'));
-  else if (r?.error === 'same') alert(tt('Ce scénario tourne déjà.'));
-  else if (r?.error === 'elite') { S.elite = false; renderButtons(); alert(tt(ELITE_MSG)); }
-  else if (r?.error) alert(tt('Impossible de lancer : {e}', { e: r.error }));
-  if (r?.job) { S.jobs[r.job.slot || 0] = r.job; S.view = r.job.slot || 0; renderRun(); renderButtons(); }
+  if (r?.error === 'elite') { S.elite = false; renderButtons(); }
+  if (!r?.job) { const x = explain(r); await dialog(x); return; }
+  S.jobs[r.job.slot || 0] = r.job; S.view = r.job.slot || 0; renderRun(); renderButtons();
 }
 
 /* -------------------------------- événements -------------------------------- */
@@ -1862,7 +1929,7 @@ function bind() {
   $('#new-flow').addEventListener('click', () => { openFlow(starterFlow(uniqName(tt('Mon mass send')))); touch(); });
   $('#my-tpls').addEventListener('click', async (ev) => {
     if (ev.target.closest('#save-preset')) {
-      const name = prompt(tt('Nom du modèle'), S.flow.name)?.trim();
+      const name = await dialog({ title: tt('Nom du modèle'), input: S.flow.name || '', ok: tt('Enregistrer'), cancel: tt('Annuler') });
       if (!name) return;
       const flow = structuredClone(S.flow); delete flow.id;
       S.presets = [{ id: freshId(), name: name.slice(0, 60), flow, at: Date.now() }, ...(S.presets || []).filter(p => p.name !== name)].slice(0, PRESET_MAX);
@@ -1871,7 +1938,7 @@ function bind() {
     const del = ev.target.closest('[data-pdel]');
     if (del) {
       ev.stopPropagation();
-      if (!confirm(tt('Supprimer ce modèle ?'))) return;
+      if (!(await dialog({ title: tt('Supprimer ce modèle ?'), ok: tt('Supprimer'), cancel: tt('Annuler'), danger: true }))) return;
       S.presets = S.presets.filter(p => p.id !== del.dataset.pdel); await storePresets(); return;
     }
     const p = ev.target.closest('[data-preset]');
@@ -1889,8 +1956,8 @@ function bind() {
     const del = ev.target.closest('[data-del]');
     if (del) {
       ev.stopPropagation();
-      if (jobOf(del.dataset.del)) { alert(tt('Ce scénario tourne : arrête l’envoi avant de le supprimer.')); return; }
-      if (!confirm(tt('Supprimer ce scénario ?'))) return;
+      if (jobOf(del.dataset.del)) { await dialog({ title: tt('Ce scénario tourne'), text: tt('Ce scénario tourne : arrête l’envoi avant de le supprimer.') }); return; }
+      if (!(await dialog({ title: tt('Supprimer ce scénario ?'), ok: tt('Supprimer'), cancel: tt('Annuler'), danger: true }))) return;
       const r = await send('delete', { id: del.dataset.del });
       S.flows = r?.flows || S.flows.filter(f => f.id !== del.dataset.del);
       if (S.flow?.id === del.dataset.del) openFlow(S.flows[0] || starterFlow(tt('Mon mass send')));
@@ -1934,7 +2001,7 @@ function bind() {
     if (go) { const f = S.flows.find(x => x.id === go.dataset.openFlow); if (f) openFlow(f); return; }
     const b = ev.target.closest('[data-ctl]');
     if (!b) return;
-    if (b.dataset.ctl === 'stop' && !confirm(tt('Arrêter l’envoi ?'))) return;
+    if (b.dataset.ctl === 'stop' && !(await dialog({ title: tt('Arrêter l’envoi ?'), text: tt('Les trades déjà envoyés restent envoyés ; plus rien ne part ensuite.'), ok: tt('Arrêter'), cancel: tt('Continuer'), danger: true }))) return;
     // Reprendre un envoi avec Authentificateur : la clé liée d'abord (le panneau montre le champ).
     if (b.dataset.ctl === 'resume' && S.job?.cfg?.auth && !S.auth.held) {
       if (S.auth.open) { const sec = await openSecret(S.me).catch(() => null); if (sec) await holdForMass(S.me, sec).catch(() => {}); await refreshAuth(); }

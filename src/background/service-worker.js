@@ -1240,7 +1240,7 @@ B.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === 'ronote:play-sound') return; // destine au document offscreen
   (async () => {
     try { sendResponse(await handleMessage(msg, _sender)); }
-    catch (e) { sendResponse({ error: String(e?.message || e) }); }
+    catch (e) { console.error('[RoNote]', msg.type, msg.op || '', e); sendResponse({ error: String(e?.message || e) }); }
   })();
   return true;
 });

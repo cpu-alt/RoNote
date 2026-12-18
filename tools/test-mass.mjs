@@ -34,6 +34,12 @@ const idOf = (f, type) => f.blocks.find(b => b.type === type).id;
 
 console.log('Assemblage des blocs');
 {
+  // Un bloc que ce code ne connaît pas (page plus récente que le service worker) : signalé, sans plantage.
+  const u = build([['list'], ['account'], ['give', { items: [{ uaid: 'u1' }] }], ['strategy'], ['request'], ['pace']]);
+  u.blocks.find(b => b.type === 'strategy').type = 'futur';
+  let probs = null; try { probs = M.validateFlow(u); } catch { /* plantage */ }
+  check('un bloc inconnu sur la chaîne est signalé au lieu de faire planter la validation', !!probs?.some(p => p.msg === 'Bloc inconnu'));
+
   const f = M.starterFlow();
   const errs = M.validateFlow(f).filter(p => p.level === 'error');
   check('un scénario neuf est relié et signale ce qui manque (items à donner, joueurs de la liste)', errs.length === 2 && f.links.length === f.blocks.length - 1);
