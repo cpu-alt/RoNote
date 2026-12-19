@@ -527,6 +527,8 @@ const fitView = () => S.cv?.fit();
 const toWorld = (ev) => S.cv.toWorld(ev.clientX, ev.clientY);
 
 /** Ce que la toile affiche : un bloc = une carte, une liaison = une courbe, déjà mis en forme. */
+/** L'icône d'un bloc ; le Compte montre la tête du joueur connecté dès qu'on l'a. */
+const faceOf = (b) => (b.type === 'account' && S.meHead ? `<img class="mass-face" src="${esc(S.meHead)}" alt="">` : ic(BLOCKS[b.type].icon));
 function canvasModel(probs) {
   const byBlock = new Map();
   for (const p of probs) if (p.block) (byBlock.get(p.block) || byBlock.set(p.block, []).get(p.block)).push(p);
@@ -543,7 +545,7 @@ function canvasModel(probs) {
     const e = ps.find(p => p.level === 'error'), w = ps.find(p => p.level === 'warn');
     return {
       id: b.id, x: b.x, y: b.y, w: NODE_W, portY: PORT_Y, tone: tone(def), sel: multi ? S.picked.has(b.id) : b.id === S.sel, err: !!e, warn: !!w, off: !live.has(b.id),
-      icon: ic(def.icon), stage: (isAlt.has(b.id) ? tt('Sinon') + ' · ' : '') + tt(def.label || STAGES[def.stage]), title: tt(def.title),
+      icon: faceOf(b), stage: (isAlt.has(b.id) ? tt('Sinon') + ' · ' : '') + tt(def.label || STAGES[def.stage]), title: b.type === 'account' && S.meName ? S.meName : tt(def.title),
       rows: rowsOf(b), tray: trayOf(b),
       problem: e ? { level: 'error', text: e.text } : w ? { level: 'warn', text: w.text } : null,
       // Un remplaçant (« Sinon ») n'a pas de sortie vers la chaîne : elle continue après le bloc qu'il remplace.
@@ -1214,6 +1216,24 @@ function bindPicker() {
   });
 }
 
+/**
+ * 19 déc. (MYd) : passer d'un bloc à l'autre sans à-coup. La fiche est réécrite d'un coup ; on repose l'état d'avant
+ * (l'ancienne étape ouverte, l'ancienne hauteur), puis celui d'après : les transitions CSS font le reste.
+ */
+function glide(el, from) {
+  const card = el.querySelector('.insp-card'), nav = card.querySelector('.insp-steps');
+  const steps = [...nav.querySelectorAll('.st')], on = nav.querySelector('.st.on'), old = steps.find(s => s.dataset.step === from.id);
+  if (!on) return;
+  card.dataset.swap = old && steps.indexOf(old) > steps.indexOf(on) ? 'back' : 'fwd';
+  const to = card.offsetHeight;
+  nav.scrollLeft = from.left;
+  // L'état d'avant se pose sans transition (.snap) : sinon elle partirait de l'état d'arrivée et s'annulerait.
+  nav.classList.add('snap'); on.classList.remove('on'); old?.classList.add('on'); card.style.height = from.h + 'px';
+  void card.offsetHeight;
+  nav.classList.remove('snap'); old?.classList.remove('on'); on.classList.add('on'); card.style.height = to + 'px';
+  on.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  setTimeout(() => { card.style.height = ''; delete card.dataset.swap; }, 320);
+}
 /** L'inspecteur glisse par-dessus la toile quand un bloc, une liaison ou l'aide est choisi. */
 function renderInspector() {
   const el = $('#inspector');
@@ -1232,10 +1252,14 @@ function renderInspector() {
   // Une case ou un « i » re-rend la fiche : le clavier reste sur le même réglage.
   const at = document.activeElement, d = at?.dataset || {};
   const back = el.dataset.for === b.id && el.contains(at) && (at.id ? '#' + CSS.escape(at.id) : d.chk ? `[data-chk="${d.chk}"]` : d.hp ? `[data-hp="${CSS.escape(d.hp)}"]` : '');
+  // On passe d'un bloc à un autre, fiche déjà ouverte : d'où l'on part, pour glisser (glide).
+  const prev = el.dataset.for !== b.id && el.querySelector('.insp-card');
+  const from = prev ? { id: el.dataset.for, h: prev.offsetHeight, left: prev.querySelector('.insp-steps')?.scrollLeft || 0 } : null;
   el.innerHTML = `<div class="insp-card" role="dialog" aria-modal="true" aria-labelledby="insp-title">${head(b, def)}${stepper(b)}<div class="insp-body">${body}</div>${footBtn(b)}</div>`;
   el.dataset.for = b.id;
   el.style.setProperty('--sc', def.deny ? 'var(--loss)' : `var(--s${def.stage})`);
   el.querySelector('.insp-body').scrollTop = keep;
+  if (from) glide(el, from);
   if (back) el.querySelector(back)?.focus({ preventScroll: true });
   if (!keep && !el.contains(document.activeElement)) el.querySelector('.insp-x')?.focus({ preventScroll: true });
 }
@@ -1581,7 +1605,7 @@ const altRoot = (b) => altsOf(S.flow).find(a => a.block.id === b.id)?.root || nu
 /** Le nom d'un bloc dans la fiche : un remplaçant s'annonce (« Sinon · Profit »). */
 const stepName = (b) => (altRoot(b) ? tt('Sinon') + ' · ' : '') + tt(BLOCKS[b.type].title);
 const head = (b, def) => `<header class="insp-h ${tone(def)}">
-    <div class="insp-top"><span class="ico">${ic(def.icon)}</span>
+    <div class="insp-top"><span class="ico">${faceOf(b)}</span>
       <span class="insp-t"><small>${esc((altRoot(b) ? tt('Sinon') + ' · ' : '') + tt(def.label || STAGES[def.stage]))}</small><b id="insp-title">${esc(tt(def.title))}</b></span>
       <span class="grow"></span><button class="mini insp-help" data-guide="blocks" data-guide-at="${esc(b.type)}" title="${esc(tt('Ce bloc dans le guide'))}">${ic('help')}</button>${closeBtn()}</div>
     <p class="insp-hint">${esc(tt(def.hint))}</p>
@@ -1600,7 +1624,7 @@ function stepper(b) {
   return `<nav class="insp-steps" aria-label="${esc(tt('Les blocs du scénario'))}">${blockSeq().map(x => {
     const d = BLOCKS[x.type];
     return `<button class="st ${tone(d)}${x.id === b.id ? ' on' : ''}${bad.has(x.id) ? ' bad' : ''}" data-step="${esc(x.id)}" title="${esc(stepName(x))}"
-      ${x.id === b.id ? 'aria-current="step"' : ''}>${ic(d.icon)}<span>${esc(stepName(x))}</span></button>`;
+      ${x.id === b.id ? 'aria-current="step"' : ''}>${ic(d.icon)}<span><span>${esc(stepName(x))}</span></span></button>`;
   }).join('<i class="st-sep"></i>')}</nav>`;
 }
 // En bas : retirer le bloc (le Compte ne se retire pas), revenir, passer au suivant.
@@ -2632,6 +2656,8 @@ async function boot() {
   S.jobs = [r?.jobs?.[0] || null, r?.jobs?.[1] || null];
   S.me = r?.me || null;
   S.meName = r?.meName || '';
+  // Une demande par ouverture de la page ; sans réponse, le bloc garde son icône.
+  if (S.me) ask({ type: 'ronote:headshot', userId: S.me }).then(h => { if (!h?.url) return; S.meHead = h.url; renderCanvas(); if (block()?.type === 'account') renderInspector(); }).catch(() => {});
   S.elite = !!r?.elite;
   const want = new URLSearchParams(location.search).get('tpl');
   mountFlow();

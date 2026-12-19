@@ -68,6 +68,7 @@ const mock = {
   runtime: {
     getURL: (p) => p, getManifest: () => ({ version: '2.19.5' }),
     async sendMessage(msg) {
+      if (msg.type === 'ronote:headshot') return { url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%23f2c94c'/%3E%3Ccircle cx='14' cy='16' r='3'/%3E%3Ccircle cx='26' cy='16' r='3'/%3E%3Cpath d='M12 26q8 7 16 0' fill='none' stroke='%23000' stroke-width='2.5'/%3E%3C/svg%3E" };
       if (msg.type !== 'ronote:mass') return { ok: true };
       switch (msg.op) {
         case 'state': return { flows, jobs: [job, job && /two=1/.test(location.search) ? { ...job, id: 'j2', slot: 1, name: 'Projected flip', status: 'paused', reason: 'confirm', confirm: true, ask: { uid: 77, name: 'Builderman', at: now, items: { give: [{ n: 'Bluesteel Bathelm', v: 9200, r: 15000, p: 1 }], get: [{ n: 'Shaggy', v: 9800, r: 9900 }] } } } : null], me: 2778878982, meName: 'wars_choing', elite: !/elite=0/.test(location.search) };   // ?elite=0 : sans Elite

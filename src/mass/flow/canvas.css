@@ -1668,10 +1668,11 @@
   opacity: 0;
   font-size: 10px;
   font-weight: 600;
+  line-height: 12px;
   transition: opacity .12s;
   position: absolute;
-  top: -9px;
-  left: calc(50% + 14px);
+  top: -19px;
+  left: calc(50% + 11px);
 }
 
 .mass-node:hover .mass-alt-l {

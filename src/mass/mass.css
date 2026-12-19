@@ -64,6 +64,14 @@ code, .num { font-variant-numeric: tabular-nums; }
 .flow > svg { flex: none; }
 /* La marque d'un scénario : son icône ou l'image d'un item, dans la liste et devant son nom ; la grille pour la choisir. */
 .fl-pic { flex: none; width: 22px; height: 22px; border-radius: 6px; object-fit: contain; background: var(--surface-3); }
+/* D'un bloc à l'autre (glide) : le contenu glisse du côté où l'on va, la fiche change de hauteur en douceur. */
+.insp-card[data-swap] .insp-body { overflow-y: hidden; }
+.insp-card[data-swap] .insp-body, .insp-card[data-swap] .insp-h .ico, .insp-card[data-swap] .insp-t, .insp-card[data-swap] .insp-hint { animation: insp-glide .26s var(--ease) backwards; }
+.insp-card[data-swap="back"] { --gx: -18px; }
+@keyframes insp-glide { from { opacity: 0; transform: translateX(var(--gx, 18px)); } }
+@media (prefers-reduced-motion: reduce) { .insp-card[data-swap] * { animation: none !important; } .insp-steps .st, .insp-steps .st > span { transition: none; } }
+/* La tête du compte Roblox, à la place de l'icône du bloc Compte (toile et fiche). */
+.mass-face { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 /* La fiche d'un remplaçant (« Sinon ») dit ce qu'il remplace. */
 .insp-alt { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; color: var(--sc); }
 .insp-alt svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
@@ -125,7 +133,7 @@ code, .num { font-variant-numeric: tabular-nums; }
 .inspector.open { opacity: 1; visibility: visible; transition: opacity .16s ease; }
 .insp-card { width: min(720px, 100%); max-height: min(880px, calc(100vh - 48px)); display: flex; flex-direction: column; overflow: hidden;
   background: var(--panel); border: 1px solid var(--line-2); border-radius: 16px; box-shadow: 0 30px 80px rgba(0, 0, 0, .55);
-  transform: translateY(10px) scale(.985); transition: transform .2s var(--ease); }
+  transform: translateY(10px) scale(.985); transition: transform .2s var(--ease), height .26s var(--ease); }
 .inspector.open .insp-card { transform: none; }
 .insp-h { position: relative; flex: none; padding: 16px 16px 14px; border-bottom: 1px solid var(--line);
   background: linear-gradient(180deg, color-mix(in srgb, var(--sc) 13%, var(--panel)) 0%, var(--panel) 100%); }
@@ -143,11 +151,15 @@ code, .num { font-variant-numeric: tabular-nums; }
 .insp-steps { flex: none; display: flex; align-items: center; gap: 2px; padding: 8px 14px; overflow-x: auto; border-bottom: 1px solid var(--line);
   background: var(--surface); scrollbar-width: none; }
 .insp-steps .st { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 0;
-  border-radius: 8px; background: none; color: var(--faint); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+  border-radius: 8px; background: none; color: var(--faint); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  transition: background-color .2s var(--ease), color .2s var(--ease), box-shadow .2s var(--ease); }
 .insp-steps .st .ic { width: 14px; height: 14px; color: var(--sc); }
-.insp-steps .st span { max-width: 0; overflow: hidden; white-space: nowrap; transition: max-width .2s var(--ease); }
+/* Le nom s'ouvre à sa vraie largeur (0fr → 1fr) : avec un max-width, il se repliait après un temps mort. */
+.insp-steps .st > span { display: grid; grid-template-columns: 0fr; transition: grid-template-columns .26s var(--ease); }
+.insp-steps .st > span > span { min-width: 0; overflow: hidden; white-space: nowrap; }
+.insp-steps.snap .st, .insp-steps.snap .st > span { transition: none; }
 .insp-steps .st:hover { background: var(--surface-3); color: var(--fg); }
-.insp-steps .st:hover span, .insp-steps .st.on span { max-width: 180px; }
+.insp-steps .st:hover > span, .insp-steps .st.on > span { grid-template-columns: 1fr; }
 .insp-steps .st.on { background: color-mix(in srgb, var(--sc) 16%, transparent); color: var(--fg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sc) 40%, transparent); }
 .insp-steps .st.bad::after { content: ''; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--loss); }
 .insp-steps .st-sep { flex: none; width: 8px; height: 1px; background: var(--line-2); }
