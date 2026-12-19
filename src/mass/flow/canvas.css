@@ -1633,12 +1633,18 @@
 @keyframes mass-in {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(.96);
+    transform: translateY(8px);
   }
 
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+@keyframes mass-fade {
+  from {
+    opacity: 0;
   }
 }
 
@@ -1654,8 +1660,12 @@
   }
 }
 
-.mass-node {
+.mass-card, .mass-tray, .mass-tree {
   animation: .3s cubic-bezier(.2, .8, .2, 1) both mass-in;
+}
+
+.mass-node .react-flow__handle {
+  animation: .3s both mass-fade;
 }
 
 .mass-card {
@@ -1858,7 +1868,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mass-node, .mass-multi, .flow-host .mass-map {
+  .mass-card, .mass-tray, .mass-tree, .mass-node .react-flow__handle, .mass-multi, .flow-host .mass-map {
     animation: none;
   }
 }

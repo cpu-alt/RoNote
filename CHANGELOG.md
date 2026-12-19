@@ -5,6 +5,7 @@ l'utilisateur, pas la liste des commits.
 
 ## En préparation
 
+- **Mass send, les liaisons sur leurs ronds** : une liaison s’accrochait un peu sous le rond de son bloc (jusqu’à 14 px). Elle arrive maintenant pile dessus.
 - **Mass send, « réglages modifiés » à tort** : pendant un envoi, la page annonçait toujours des modifications à appliquer, même juste après les avoir appliquées ou après un simple rafraîchissement. Elle ne le dit plus que quand un réglage a vraiment changé. Et appliquer des modifications ne fait plus repartir les sources de zéro : chacune reprend où elle en était.
 - **Mass send, habillage obligatoire** : dans « Habiller l’offre », la case **Jamais le projected seul**. Sans item à mettre à côté, le joueur est sauté au lieu de recevoir ton projected seul.
 - **Mass send, les exemplaires alternent** : quand tu as plusieurs fois le même item, chaque trade part avec l’exemplaire le moins envoyé. Un trade accepté n’invalide plus tous les autres.
