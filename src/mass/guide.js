@@ -29,6 +29,7 @@ export const START = [
 
 export const HOW = [
   ['La chaîne', 'Seuls les blocs reliés à la chaîne du Compte comptent. Une liaison part du rond de droite d’un bloc vers le bloc suivant ; un bloc grisé n’est pas relié.'],
+  ['Les « Sinon »', 'Le rond en haut d’un bloc de l’offre (Items donnés, Trade composé, Stratégie, Items demandés, Profit) est sa sortie « Sinon ». Relie-la à un autre bloc du même genre, ou à un Repli : quand RoNote ne trouve aucune offre pour un joueur, il réessaie avec ce bloc à la place, le reste de la chaîne gardé. Un remplaçant a son propre « Sinon » : ils s’essaient dans l’ordre.'],
   ['Pour chaque joueur', 'RoNote prend le joueur suivant des sources (sans ceux de « Ne pas contacter » ni ceux contactés récemment), lit son inventaire, monte l’offre qui tient dans ta fourchette de profit, la vérifie, l’envoie, puis attend le délai du Rythme.'],
   ['Les vérifications', 'Toujours actifs : juste avant chaque envoi, ton inventaire est relu (item parti ou en hold : il ne part pas), chaque item que tu reçois doit avoir une value Rolimon’s (les tiens sans value comptent à leur RAP), et le trade ne perd jamais plus de value que ton minimum, même comparé au RAP. Sans values Rolimon’s fraîches, l’envoi se met en pause.'],
   ['Les pauses', 'L’envoi se met en pause tout seul si Roblox freine (trop de requêtes), s’il demande le code 2FA sans bloc Authentificateur, ou s’il manque des values fraîches. Reprends quand tu veux.'],
@@ -63,9 +64,6 @@ export const BLOCK_DOC = {
   account: [['Rien à régler', 'Le compte connecté sur roblox.com. Pour en changer, connecte-toi à un autre compte puis recharge la page.']]
   // Le 2FA est une case du Compte depuis le 18 déc. (l'ancien bloc Authentificateur y est converti).
   .concat([['Code 2FA', "Roblox demande parfois le code 2FA pendant un envoi : RoNote le remplit avec ton code 2FA automatique, et l'envoi continue sans toi."]]),
-  offer: [['Trade fixe', 'Tes items et des Robux contre les siens, envoyé tel quel.'],
-    ['Flip de projecteds', 'Tes projecteds, chacun à son prix, contre des items qui se revendent.'],
-    ['Calculée', 'RoNote monte une offre pour chaque joueur, dans ta fourchette de profit.']],
   auth: [['Lier', 'Ton mot de passe RoNote une fois : la clé reste dans la mémoire du navigateur le temps de l’envoi, puis s’efface.']],
   give: [
     ['Tout mon inventaire', 'RoNote pioche dans tout ton inventaire échangeable, sauf tes exclusions : une offre différente à chaque joueur.'],

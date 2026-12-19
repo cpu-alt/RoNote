@@ -1626,6 +1626,80 @@
   opacity: 1;
 }
 
+.flow-host .react-flow__edge-path.wire.alt {
+  stroke: var(--s3);
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .flow-host .react-flow__edge-path.wire.alt {
+    stroke: color-mix(in srgb, var(--s3) 60%, var(--line-2));
+  }
+}
+
+.flow-host .react-flow__edge-path.wire.alt {
+  stroke-dasharray: 2 7;
+  stroke-linecap: round;
+}
+
+.flow-host .react-flow__handle.mass-alt {
+  opacity: .5;
+}
+
+.mass-node:hover .react-flow__handle.mass-alt, .react-flow__node.selected .react-flow__handle.mass-alt, .drop-ok .react-flow__handle.mass-alt {
+  opacity: 1;
+}
+
+.flow-host .react-flow__handle.mass-altin {
+  bottom: -10px;
+}
+
+.flow-host .react-flow__handle.mass-hide {
+  pointer-events: none;
+  opacity: 0 !important;
+}
+
+.mass-alt-l {
+  z-index: 2;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--sc);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  font-size: 10px;
+  font-weight: 600;
+  transition: opacity .12s;
+  position: absolute;
+  top: -9px;
+  left: calc(50% + 14px);
+}
+
+.mass-node:hover .mass-alt-l {
+  opacity: .9;
+}
+
+.mass-else {
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+  height: 20px;
+  font: inherit;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted, var(--dim));
+  cursor: pointer;
+  border-radius: 10px;
+  align-items: center;
+  padding: 0 9px;
+  font-size: 10px;
+  font-weight: 600;
+  display: inline-flex;
+}
+
+.mass-else:hover {
+  border-color: var(--accent);
+  color: var(--fg);
+}
+
 .flow-host .react-flow__edgelabel-renderer {
   z-index: 1001;
 }

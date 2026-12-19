@@ -87,6 +87,20 @@
 .flow-host .react-flow__edge-path.wire.off { stroke-dasharray: 5 6; opacity: .55; }
 .flow-host .react-flow__edge-path.wire.bad { stroke: var(--loss); stroke-dasharray: 6 5; }
 .flow-host .react-flow__edge-path.wire.on { stroke: var(--accent); stroke-width: 3; opacity: 1; }
+/* 19 déc. (MYd) : le « Sinon ». Sa sortie en haut d'un bloc de l'offre (discrète tant qu'on ne survole pas le bloc), sa liaison
+   en pointillés qui monte vers le bloc essayé à la place, et son nom au milieu. */
+.flow-host .react-flow__edge-path.wire.alt { stroke: color-mix(in srgb, var(--s3) 60%, var(--line-2)); stroke-dasharray: 2 7; stroke-linecap: round; }
+.flow-host .react-flow__handle.mass-alt { opacity: .5; }
+.mass-node:hover .react-flow__handle.mass-alt, .react-flow__node.selected .react-flow__handle.mass-alt, .drop-ok .react-flow__handle.mass-alt { opacity: 1; }
+/* Sous le bloc, un peu détaché de sa dernière branche. */
+.flow-host .react-flow__handle.mass-altin { bottom: -10px; }
+.flow-host .react-flow__handle.mass-hide { opacity: 0 !important; pointer-events: none; }
+.mass-alt-l { position: absolute; left: calc(50% + 14px); top: -9px; z-index: 2; font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--sc); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s; }
+.mass-node:hover .mass-alt-l { opacity: .9; }
+.mass-else { display: inline-flex; align-items: center; height: 20px; padding: 0 9px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel);
+  font: inherit; font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted, var(--dim)); cursor: pointer; }
+.mass-else:hover { border-color: var(--accent); color: var(--fg); }
 
 /* Le × d'une liaison passe au-dessus des poignées de ses bouts. */
 .flow-host .react-flow__edgelabel-renderer { z-index: 1001; }

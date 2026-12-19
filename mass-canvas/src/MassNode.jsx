@@ -1,6 +1,8 @@
 /**
  * Un bloc du scénario sur la toile : une carte React Flow UI (BaseNode) à la couleur de son étape,
  * ses deux ronds (entrée à gauche, sortie à droite) et, dessous, le tiroir de ses items puis les branches de ses réglages.
+ * Un bloc de l'offre a aussi sa sortie « Sinon » en haut (`alt`), et une entrée en bas (`altin`) où arrive le « Sinon » qu'il remplace.
+ * Ces ronds existent toujours (React Flow les mesure à la pose) : celui qui ne sert pas est seulement caché.
  * Les textes et les icônes arrivent déjà traduits et échappés de mass.js (`data`).
  */
 import { memo } from 'react';
@@ -18,7 +20,7 @@ function MassNode({ id, data, selected }) {
   const drop = useConnection((c) => {
     if (!c.inProgress || !c.fromNode || c.fromNode.id === id) return null;
     const out = c.fromHandle?.type === 'source';
-    return bridge.canConnect(out ? c.fromNode.id : id, out ? id : c.fromNode.id) ? 'ok' : 'bad';
+    return bridge.canConnect(out ? c.fromNode.id : id, out ? id : c.fromNode.id, !!c.fromHandle?.id) ? 'ok' : 'bad';
   });
   const L = bridge.labels;
   return (
@@ -53,7 +55,10 @@ function MassNode({ id, data, selected }) {
             : <span className="v">{v}</span>}
         </div>))}</div>}
       {data.hasIn && <BaseHandle type="target" position={Position.Left} title={L.input} className={handleCls} style={{ top: data.portY }} />}
-      {data.hasOut && <BaseHandle type="source" position={Position.Right} title={L.output} className={handleCls} style={{ top: data.portY }} />}
+      {data.hasOut && <BaseHandle type="source" position={Position.Right} title={L.output} className={cn(handleCls, data.isAlt && 'mass-hide')} style={{ top: data.portY }} />}
+      {data.hasAlt && <BaseHandle id="alt" type="source" position={Position.Top} title={L.alt} className={cn(handleCls, 'mass-alt')} />}
+      {data.hasAlt && <span className="mass-alt-l" aria-hidden="true">{L.altShort}</span>}
+      {data.hasAlt && <BaseHandle id="altin" type="target" position={Position.Bottom} className={cn(handleCls, 'mass-altin', !data.isAlt && 'mass-hide')} />}
     </div>
   );
 }

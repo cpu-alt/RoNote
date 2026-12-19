@@ -28742,6 +28742,8 @@ var bridge = {
 /**
 * Un bloc du scénario sur la toile : une carte React Flow UI (BaseNode) à la couleur de son étape,
 * ses deux ronds (entrée à gauche, sortie à droite) et, dessous, le tiroir de ses items puis les branches de ses réglages.
+* Un bloc de l'offre a aussi sa sortie « Sinon » en haut (`alt`), et une entrée en bas (`altin`) où arrive le « Sinon » qu'il remplace.
+* Ces ronds existent toujours (React Flow les mesure à la pose) : celui qui ne sert pas est seulement caché.
 * Les textes et les icônes arrivent déjà traduits et échappés de mass.js (`data`).
 */
 var handleCls = "mass-port !size-3.5 !border-2 !border-[var(--sc)] !bg-[var(--panel)] hover:!bg-[var(--sc)] hover:scale-125";
@@ -28749,7 +28751,7 @@ function MassNode({ id, data, selected }) {
 	const drop = sr((c) => {
 		if (!c.inProgress || !c.fromNode || c.fromNode.id === id) return null;
 		const out = c.fromHandle?.type === "source";
-		return bridge.canConnect(out ? c.fromNode.id : id, out ? id : c.fromNode.id) ? "ok" : "bad";
+		return bridge.canConnect(out ? c.fromNode.id : id, out ? id : c.fromNode.id, !!c.fromHandle?.id) ? "ok" : "bad";
 	});
 	const L = bridge.labels;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -28829,8 +28831,26 @@ function MassNode({ id, data, selected }) {
 				type: "source",
 				position: Position.Right,
 				title: L.output,
-				className: handleCls,
+				className: cn(handleCls, data.isAlt && "mass-hide"),
 				style: { top: data.portY }
+			}),
+			data.hasAlt && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BaseHandle, {
+				id: "alt",
+				type: "source",
+				position: Position.Top,
+				title: L.alt,
+				className: cn(handleCls, "mass-alt")
+			}),
+			data.hasAlt && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "mass-alt-l",
+				"aria-hidden": "true",
+				children: L.altShort
+			}),
+			data.hasAlt && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BaseHandle, {
+				id: "altin",
+				type: "target",
+				position: Position.Bottom,
+				className: cn(handleCls, "mass-altin", !data.isAlt && "mass-hide")
 			})
 		]
 	});
@@ -28859,7 +28879,7 @@ function ButtonEdge({ sourceX, sourceY, sourcePosition, targetX, targetY, target
 	}) })] });
 }
 // mass-canvas/src/MassEdge.jsx
-/** Une liaison : la Button Edge de React Flow UI, avec son × quand elle est choisie. */
+/** Une liaison : la Button Edge de React Flow UI, avec son × quand elle est choisie. Un « Sinon » porte son nom. */
 function MassEdge(props) {
 	const { data, selected } = props;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ButtonEdge, {
@@ -28877,6 +28897,14 @@ function MassEdge(props) {
 				bridge.h.removeLink(data.i);
 			},
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "size-3" })
+		}) : data.alt ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+			type: "button",
+			className: "mass-else",
+			onClick: (ev) => {
+				ev.stopPropagation();
+				bridge.h.selectLink(data.i);
+			},
+			children: bridge.labels.altShort
 		}) : null
 	});
 }
@@ -28989,6 +29017,8 @@ function mergeEdges(prev, model) {
 			data: d,
 			sig,
 			deletable: false,
+			sourceHandle: d.alt ? "alt" : null,
+			targetHandle: d.alt ? "altin" : null,
 			reconnectable: "target"
 		};
 	});
@@ -29068,13 +29098,13 @@ function MassCanvas({ model, onReady }) {
 		return document.elementFromPoint(p.clientX, p.clientY)?.closest(".react-flow__node")?.dataset.id || null;
 	};
 	const point = (ev) => "changedTouches" in ev ? ev.changedTouches[0] : ev;
-	const onConnect = (0, import_react.useCallback)((c) => bridge.h.connect(c.source, c.target), []);
+	const onConnect = (0, import_react.useCallback)((c) => bridge.h.connect(c.source, c.target, c.sourceHandle === "alt"), []);
 	const onConnectEnd = (0, import_react.useCallback)((ev, st) => {
 		if (st.isValid || !st.fromNode) return;
-		const out = st.fromHandle?.type === "source";
+		const out = st.fromHandle?.type === "source", alt = !!st.fromHandle?.id;
 		const over = nodeAt(ev);
 		if (over && over !== st.fromNode.id) {
-			out ? bridge.h.connect(st.fromNode.id, over) : bridge.h.connect(over, st.fromNode.id);
+			out ? bridge.h.connect(st.fromNode.id, over, alt) : bridge.h.connect(over, st.fromNode.id, alt);
 			return;
 		}
 		if (!over) {
@@ -29082,6 +29112,7 @@ function MassCanvas({ model, onReady }) {
 			bridge.h.quickAdd({
 				from: out ? st.fromNode.id : null,
 				to: out ? null : st.fromNode.id,
+				alt,
 				clientX: p.clientX,
 				clientY: p.clientY
 			});
@@ -29153,7 +29184,7 @@ function MassCanvas({ model, onReady }) {
 		onSelectionEnd,
 		onConnect,
 		onConnectEnd,
-		isValidConnection: (c) => bridge.canConnect(c.source, c.target),
+		isValidConnection: (c) => bridge.canConnect(c.source, c.target, c.sourceHandle === "alt"),
 		edgesReconnectable: true,
 		onReconnect,
 		onReconnectEnd,

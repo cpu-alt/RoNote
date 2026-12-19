@@ -64,6 +64,9 @@ code, .num { font-variant-numeric: tabular-nums; }
 .flow > svg { flex: none; }
 /* La marque d'un scénario : son icône ou l'image d'un item, dans la liste et devant son nom ; la grille pour la choisir. */
 .fl-pic { flex: none; width: 22px; height: 22px; border-radius: 6px; object-fit: contain; background: var(--surface-3); }
+/* La fiche d'un remplaçant (« Sinon ») dit ce qu'il remplace. */
+.insp-alt { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; color: var(--sc); }
+.insp-alt svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
 .mini.flow-mark { flex: none; width: 34px; height: 34px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--line-2); color: var(--fg); }
 .mini.flow-mark:hover { border-color: var(--accent); }
 .flow-mark .fl-pic { width: 26px; height: 26px; background: none; }

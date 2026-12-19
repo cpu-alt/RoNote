@@ -2539,6 +2539,37 @@ celles du haut qui n'existaient pas prennent `.tc-new` (entrée + halo). Une car
 `data-id` : le halo passe de l'une à l'autre (`.tc-lit`, `patchRows`). Coût : une dizaine de `getBoundingClientRect`
 par arrivée, aucune animation permanente.
 
+## Mass send : quatre blocs pour l'offre, et les « Sinon » (19 déc.)
+
+**Retour aux blocs.** L'Offre unique du 18 déc. (un bloc à trois types, qui tenait ses « parts ») n'est jamais sortie :
+MYd a préféré plusieurs blocs (maquette D). `unfoldOffer` (`migrateFlow`) la redéplie là où elle était : Items donnés,
+Stratégie, Items demandés, Profit (ou un Trade composé), reliés à la suite, ce qui suivait poussé à droite. Seul le type
+choisi est gardé. `compileFlow` rend exactement la même chose avant et après (vérifié modèle par modèle contre l'ancien
+moteur) : un envoi en cours ne passe pas pour modifié.
+
+**Le « Sinon ».** Une liaison porte `alt: true` quand elle part de la sortie du haut d'un bloc de l'offre. Elle mène au
+bloc qui le **remplace** quand aucune offre n'est trouvée pour un joueur : même genre (`ALT_SLOT` : Items donnés et
+Trade composé se remplacent l'un l'autre), ou un Repli, qui se branche partout. Le remplaçant a sa propre sortie : la
+branche s'essaie dans l'ordre. Pourquoi « remplacer un bloc » plutôt qu'une seconde chaîne entière : un seul bloc à
+poser pour « sinon, une fourchette plus large », et rien à relier derrière.
+
+- `chainOf` ignore les liaisons `alt` ; `altsOf(flow)` rend `[{ root, block }]` dans l'ordre d'essai ; `usedBlocks` = ce
+  qui compte + les remplaçants (un remplaçant n'est pas « non relié »).
+- `compileFlow` : pour chaque remplaçant, `compileOnce(swapped(flow, root, block))` (la chaîne avec lui à la place),
+  ajouté à `cfg.then`, la liste que les replis utilisaient déjà. `planOffer` essaie `then` avant le cas du Trade composé :
+  un trade fixe peut donc avoir un « Sinon » lui aussi.
+- `validateFlow` valide chaque remplaçant de la même façon (le scénario « échangé ») et ne garde que ses problèmes.
+- Le Repli ne va plus sur la chaîne (`linkProblem` le refuse) : `hoistFallback` le passe sur le « Sinon » de la Stratégie
+  (à défaut, du premier bloc de l'offre). Après un Trade composé il était ignoré : il reste à part, pour ne rien changer
+  à ce qui part.
+- Les blocs de l'offre ne sont plus `single`. Deux du même type sur la chaîne = erreur ; la palette ouvre celui qui
+  existe, et un second se crée en tirant le « Sinon » (ou se branche tout seul dessus : `altTail`, « Relier »).
+
+**Sur la toile.** Le rond du haut est une sortie React Flow d'id `alt`, l'entrée correspondante un rond `altin` en bas
+du remplaçant. Les deux existent toujours dans le DOM, cachés quand ils ne servent pas : React Flow mesure les ronds à
+la pose et ne remesure pas un rond ajouté après coup (la liaison partirait du mauvais). `tidy` empile les remplaçants
+au-dessus du bloc remplacé, un étage par rang.
+
 ## Mass send : modifier un scénario pendant son envoi (19 déc.)
 
 L'envoi tourne sur une copie compilée (`job.cfg`) ; la page compare `compileFlow(S.flow)` à cette copie (`editedJob`) :

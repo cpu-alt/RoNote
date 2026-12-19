@@ -42,9 +42,17 @@ const area = (mem) => ({
 });
 const flow = M.fromTemplate('projected');
 M.findBlock(flow, 'give').items = mine.filter(i => i.projected);
-// ?fb=1 : un bloc Repli (Free upgrade puis Downgrade RAP) après la Stratégie.
-if (q.has('fb')) { const fb = M.newBlock('fallback', { x: 900, y: 300 }); fb.kinds = ['freeup', 'downgrade']; const off = M.findBlock(flow, 'offer'), nx = flow.links.find(l => l.from === off.id).to;
-  Object.assign(flow, M.connect(M.connect({ ...flow, blocks: [...flow.blocks, fb] }, off.id, fb.id), fb.id, nx)); flows = [flow]; }
+// ?fb=1 : un Repli (Free upgrade puis Downgrade RAP) sur le « Sinon » de la Stratégie. ?alt=1 : en plus, un second Profit et un Trade composé en « Sinon ».
+if (q.has('fb') || q.has('alt')) {
+  const at = (t) => M.findBlock(flow, t), up = (t, dy = 190) => ({ x: at(t).x, y: at(t).y - dy });
+  const fb = { ...M.newBlock('fallback', up('strategy')), kinds: ['freeup', 'downgrade'] };
+  let f = M.connect({ ...flow, blocks: [...flow.blocks, fb] }, at('strategy').id, fb.id, true);
+  if (q.has('alt')) {
+    const mg = { ...M.newBlock('margin', up('margin')), min: 0, max: 60 }, co = { ...M.newBlock('compose', up('give', 330)), items: mine.slice(0, 2), wants: mine.slice(2, 3), robux: 500 };
+    f = M.connect(M.connect({ ...f, blocks: [...f.blocks, mg, co] }, at('margin').id, mg.id, true), at('give').id, co.id, true);
+  }
+  Object.assign(flow, f); flows = [flow];
+}
 let job = q.get('run') ? {
   name: 'Projected mass', status: 'running', cfg: M.compileFlow(flow), nextAt: now + 41000, pauseUntil: 0,
   stats: { sent: 7, skipped: 12, examined: 19, errors: 0 },

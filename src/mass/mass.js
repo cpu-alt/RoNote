@@ -30,7 +30,7 @@ import {
   PARTNER_KINDS, PARTNER_SORTS, PRICE_AIMS, SMART_RAP, SMART_MAX, SMART_BOTH, EQUAL_PCT, DRESS_MAX, priceRange, pickPartners, compileSource,
   newBlock, starterFlow, fromTemplate, compileFlow, parseUserList, formatUserList, validateFlow, isRunnable, sameCfg, ensureGraph, tidy, eliteUses,
   chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock, removeBlocks, copyBlocks, pasteBlocks,
-  sendRoom, dayKey, OFFER_KINDS, offerKind, partsOf, ownerId, allBlocks, FLOW_ICONS, cleanMark
+  sendRoom, dayKey, ownerId, allBlocks, FLOW_ICONS, cleanMark, hasAlt, altsOf, usedBlocks
 } from '../common/mass.js';
 import { SEND_LIMIT, sentWindow } from '../common/state.js';
 import { vaultOf, openSecret, massSecret, holdForMass, releaseMass, secretFromPassword } from '../common/totp.js';
@@ -46,12 +46,10 @@ const S = {
   // Les deux emplacements d'envoi (le 2e : RoNote Elite) ; `view` : celui que montre le panneau de l'envoi.
   jobs: [null, null], view: 0,
   // open : la fiche du bloc choisi est ouverte (un clic choisit, un double-clic ou Entrée ouvre). help : les explications dépliées ; ext : les extensions ajoutées (« bloc:extension »).
-  neuronal: false, open: false, help: new Set(), ext: new Set(), otab: null, guide: null, cv: null,
+  neuronal: false, open: false, help: new Set(), ext: new Set(), guide: null, cv: null,
   // La toile : plusieurs blocs choisis (au-delà d'un, S.sel est vide), le mode Main, la mini-carte, le presse-papiers.
   picked: new Set(), hand: false, minimap: localStorage.getItem('ronote.mass.minimap') === '1', clip: null, pasteN: 0, mouse: null,
-  auth: { vault: false, held: false, open: false },  // le code 2FA automatique : activé, lié à l'envoi, déverrouillé
-  // La part de l'Offre (Items donnés, Stratégie…) qu'on règle dans sa fiche : celle du dernier geste dans la fiche.
-  part: null
+  auth: { vault: false, held: false, open: false }   // le code 2FA automatique : activé, lié à l'envoi, déverrouillé
 };
 let windowId = null;
 B.windows?.getCurrent?.().then(w => { windowId = w.id; }, () => {});
@@ -66,8 +64,8 @@ const translateVars = (v) => v && Object.fromEntries(Object.entries(v).map(([k, 
 const problems = () => validateFlow(S.flow).map(p => ({ ...p, text: tt(p.msg, translateVars(p.vars)) }));
 const thumb = (url) => url ? `<img src="${esc(url)}" alt="" loading="lazy">` : '<span class="ph"></span>';
 const blockById = (id) => allBlocks(S.flow).find(b => b.id === id);
-/** Le bloc que règlent les gestes de la fiche : la part de l'Offre touchée, sinon le bloc choisi. */
-const block = () => (S.part && ownerId(S.part) === S.sel && blockById(S.part)) || blockById(S.sel);
+/** Le bloc que règlent les gestes de la fiche : le bloc choisi. */
+const block = () => blockById(S.sel);
 const SNAP = 10;
 const snap = (v) => Math.round(v / SNAP) * SNAP;
 
@@ -127,10 +125,8 @@ const sinceShort = (v) => (!Number(v) ? '15 min' : Number(v) < 60 ? `${Number(v)
 const sinceLabel = (v) => (!Number(v) ? tt('15 dernières minutes') : Number(v) < 60 ? tt('{n} dernières minutes', { n: v })
   : Number(v) === 60 ? tt('dernière heure') : tt('{n} dernières heures', { n: v / 60 }));
 const itemNames = (b) => (b.items || []).length ? b.items.map(i => i.name).join(', ') : tt('Aucun item choisi');
-const offerMain = (b) => partsOf(b)[0];
 function summary(b) {
   switch (b.type) {
-    case 'offer': return `${tt(OFFER_KINDS[offerKind(b)][0])} · ${summary(offerMain(b))}`;
     case 'account': return S.me ? tt('{name} · {n} items échangeables', { name: S.meName || S.me, n: S.mine ? S.mine.filter(i => !i.onHold).length : '…' }) : tt('Pas connecté à Roblox');
     case 'compose': {
       const n = (b.items || []).length, w = (b.wants || []).length;
@@ -212,7 +208,6 @@ function paramsOf(b) {
     if (b[key] !== undefined && b[key] !== D[key]) out.push({ g, label: label(b[key]), rm: () => { b[key] = structuredClone(D[key]); } });
   };
   const days = (v) => tt('{n} j', { n: v });
-  if (b.type === 'offer') return partsOf(b).flatMap(paramsOf);
   switch (b.type) {
     case 'list': list('users', u => u.name || String(u.id)); break;
     case 'deny': set('bots', () => tt('bots non écartés')); list('users', u => u.name || String(u.id)); break;
@@ -331,36 +326,40 @@ function rowsOf(b) {
     case 'account': return [[tt('Échangeables'), S.mine ? String(S.mine.filter(i => !i.onHold).length) : '…'], [tt('Code 2FA'), tt(b.twofa ? 'automatique' : 'à la main')]];
     case 'fallback': { const ks = (b.kinds || []).filter(k => FALLBACKS[k]).map(k => tt(FALLBACKS[k][0])); return [[tt('Essaie'), ks.length ? ks : tt('rien')]]; }
     case 'pace': return [[tt('Un trade'), tt('toutes les {n} s', { n: b.delay })], [tt('Durée'), endlessFlow() ? tt('sans fin') : tt('{n} trades au plus', { n: b.maxTrades })]];
-    case 'offer': {
-      const kind = offerKind(b), [p0] = partsOf(b), get = (t) => partsOf(b).find(x => x.type === t);
-      if (kind === 'fixed') return [];   // tout est dans le tiroir : les items et les Robux de chaque côté
-      const st = get('strategy'), mg = get('margin');
+    case 'give': {
       // Les exclusions ne comptent que là où RoNote choisit lui-même quoi donner.
-      const except = p0.mode === 'all' || (p0.mode === 'proj' && p0.dress) ? pics(tt('Sauf'), p0.except) : [];
-      const asked = paramsOf(get('request') || {}).filter(x => x.g !== 'mode').map(x => x.label);   // le mode est déjà dit dans le tiroir
-      const want = asked.length ? [[tt('Demandés'), asked.length > CHIPS_MAX ? [...asked.slice(0, CHIPS_MAX - 1), '+' + (asked.length - CHIPS_MAX + 1)] : asked]] : [];
-      if (kind === 'flip') return [[tt('Habillé'), tt(!p0.dress ? 'non' : p0.dressMust ? 'toujours' : 'oui')], ...except, ...want];
-      return [[tt('Méthode'), tt(STRATEGIES[st?.kind]?.[0] || 'Standard')], [tt('Profit'), summary(mg)], [tt('Par trade'), tt('{n} items au plus', { n: p0.max })], ...except, ...want];
+      const except = b.mode === 'all' || (b.mode === 'proj' && b.dress) ? pics(tt('Sauf'), b.except) : [];
+      if (b.mode === 'proj') return [[tt('Habillé'), tt(!b.dress ? 'non' : b.dressMust ? 'toujours' : 'oui')], ...except];
+      return [...(b.mode === 'all' && ITEM_GROUPS[b.group] && b.group !== 'all' ? [[tt('Genre'), tt(ITEM_GROUPS[b.group][0])]] : []),
+        ...(b.mode === 'fixed' ? [] : [[tt('Par trade'), tt('{n} items au plus', { n: b.max })]]), ...except];
     }
+    case 'strategy': return [[tt('Méthode'), tt(STRATEGIES[b.kind]?.[0] || 'Standard')], [tt('Gain en'), BASE_LOCKED.has(b.kind) ? tt('value, lui au RAP') : tt(BASES[b.basis] || 'Value')]];
+    case 'request': {
+      const asked = paramsOf(b).filter(x => x.g !== 'mode').map(x => x.label);   // le mode est déjà dit dans le tiroir
+      return asked.length ? [[tt('Demandés'), asked.length > CHIPS_MAX ? [...asked.slice(0, CHIPS_MAX - 1), '+' + (asked.length - CHIPS_MAX + 1)] : asked]] : [];
+    }
+    case 'margin': return [[tt('Fourchette'), projMode() ? tt('par projected') : tt('De {min} à {max}', { min: gapTxt(b, b.min), max: gapTxt(b, b.max) })],
+      [tt('Devenu perdant'), tt(b.cancel !== false ? 'annulé' : 'laissé')]];
   }
   return [];
 }
-/** Le tiroir sous le bloc : ses items en grandes tuiles. Pour l'Offre, une rangée par côté du trade (4 tuiles chacune). */
+/** Le tiroir sous le bloc : ses items en grandes tuiles (4 par rangée). Le Trade composé a une rangée par côté du trade. */
+const GIVE_TRAY = { pool: 'La réserve', fixed: 'Le lot, tel quel', proj: 'Tes projecteds' };
 function trayOf(b) {
   const named = (list) => `<div class="tr-l">${itemTiles(list)}${list.length === 1 ? `<span class="tr-n">${esc(list[0].name || '')}</span>` : ''}</div>`;
-  if (b.type === 'rolimons' || b.type === 'owners') return (b.items || []).length ? named(b.items) : '';
-  if (b.type !== 'offer') return '';
-  const kind = offerKind(b), [p0] = partsOf(b), rq = partsOf(b).find(x => x.type === 'request');
   const side = (label, list, text, robux = 0) => {
     const k = (list || []).length, rx = Number(robux) > 0 ? `<span class="tr-r">+ ${esc(fmtNum(Number(robux)))} R$</span>` : '';
     return `<div class="tr-h"><span>${esc(label)}</span>${k ? `<span>${esc(tt(k > 1 ? '{n} items' : '1 item', { n: k }))}</span>` : ''}</div>`
       + (k ? named(list).replace(/<\/div>$/, rx + '</div>') : rx ? `<div class="tr-l">${rx}</div>` : `<div class="tr-x">${esc(text)}</div>`);
   };
-  const give = kind === 'fixed' ? side(tt('Tu donnes'), p0.items, tt('Rien de choisi'), p0.robux)
-    : side(tt('Tu donnes'), p0.mode === 'all' ? [] : p0.items, tt(p0.mode === 'all' ? 'Tout ton inventaire' : 'Rien de choisi'));
-  const ask = kind === 'fixed' ? side(tt('Tu demandes'), p0.wants, tt('Rien de choisi'), p0.askRobux)
-    : side(tt('Tu demandes'), [], rq?.mode === 'owned' ? tt("L'item qu'il possède") : kind === 'flip' ? tt('Des items qui se revendent') : tt('Le meilleur de son inventaire'));
-  return `${give}<div class="tr-d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M7 14l5 5 5-5"/></svg></div>${ask}`;
+  const say = (text) => `<div class="tr-x">${esc(text)}</div>`;
+  switch (b.type) {
+    case 'rolimons': case 'owners': return (b.items || []).length ? named(b.items) : '';
+    case 'give': return b.mode === 'all' ? say(tt('Tout ton inventaire')) : side(tt(GIVE_TRAY[b.mode] || GIVE_TRAY.pool), b.items, tt(b.mode === 'proj' ? 'Aucun projected choisi' : 'Rien de choisi'));
+    case 'request': return say(b.mode === 'owned' ? tt("L'item qu'il possède") : activeBlocks(S.flow).some(x => x.type === 'strategy' && x.kind === 'flip') ? tt('Des items qui se revendent') : tt('Le meilleur de son inventaire'));
+    case 'compose': return `${side(tt('Tu donnes'), b.items, tt('Rien de choisi'), b.robux)}<div class="tr-d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M7 14l5 5 5-5"/></svg></div>${side(tt('Tu demandes'), b.wants, tt('Rien de choisi'), b.askRobux)}`;
+  }
+  return '';
 }
 
 /* ---------------------------------- côté ---------------------------------- */
@@ -475,10 +474,14 @@ const PALETTE = [
     ['deny', 'Ne pas contacter', 'Ta liste noire, et les bots']
   ]],
   ['Quoi ?', [
-    ['offer', 'Offre', 'Trade fixe, flip de projecteds ou calculée']
+    ['give', 'Items donnés', 'Des items, ou tout ton inventaire'],
+    ['compose', 'Trade composé', 'Tes items et des Robux contre les siens'],
+    ['strategy', 'Stratégie', 'Type d’offre, value ou RAP'],
+    ['request', 'Items demandés', 'Ses items, et ce que tu refuses'],
+    ['margin', 'Profit', 'Ta fourchette de gain']
   ]],
   ['Sinon · quand', [
-    ['fallback', 'Repli', 'Si l’offre calculée ne trouve rien'],
+    ['fallback', 'Repli', 'Sur un « Sinon » : d’autres offres à essayer'],
     ['pace', 'Rythme', 'Délai et nombre de trades']
   ]]
 ];
@@ -490,8 +493,8 @@ const PAL_NAME = { ...Object.fromEntries(PALETTE.flatMap(([, rows]) => rows.map(
 /** La couleur d'un bloc : celle de son étape, rouge pour Ne pas contacter. */
 const tone = (def) => (def.deny ? 'sx' : `s${def.stage}`);
 
-/** Une étape (un bloc unique) déjà posée : la palette la coche. */
-const placed = (type) => BLOCKS[type]?.single && S.flow.blocks.find(b => b.type === type);
+/** Un bloc de la chaîne déjà posé : la palette le coche et l'ouvre. Un second (un « Sinon ») se tire du rond en haut du premier. */
+const placed = (type) => (BLOCKS[type]?.single || !BLOCKS[type]?.target) && S.flow.blocks.find(b => b.type === type);
 function renderPalette() {
   for (const el of document.querySelectorAll('.pal-b')) el.classList.toggle('on', !!placed(el.dataset.type));
 }
@@ -527,8 +530,8 @@ const toWorld = (ev) => S.cv.toWorld(ev.clientX, ev.clientY);
 function canvasModel(probs) {
   const byBlock = new Map();
   for (const p of probs) if (p.block) (byBlock.get(p.block) || byBlock.set(p.block, []).get(p.block)).push(p);
-  const live = new Set(activeBlocks(S.flow).map(b => b.id));
-  const onChain = new Set(chainOf(S.flow).map(b => b.id));
+  const live = new Set(usedBlocks(S.flow).map(b => b.id));
+  const isAlt = new Set(altsOf(S.flow).map(a => a.block.id));
   const badTo = new Set(probs.filter(p => p.level === 'error' && p.vars?.prev).map(p => p.block));
   // Un bloc choisi seul met fin à la sélection multiple ; un bloc disparu (Ctrl+Z, retrait) en sort.
   if (S.sel) S.picked.clear();
@@ -540,18 +543,19 @@ function canvasModel(probs) {
     const e = ps.find(p => p.level === 'error'), w = ps.find(p => p.level === 'warn');
     return {
       id: b.id, x: b.x, y: b.y, w: NODE_W, portY: PORT_Y, tone: tone(def), sel: multi ? S.picked.has(b.id) : b.id === S.sel, err: !!e, warn: !!w, off: !live.has(b.id),
-      icon: ic(def.icon), stage: tt(def.label || STAGES[def.stage]) + (b.type === 'offer' ? ' · ' + tt(OFFER_KINDS[offerKind(b)][0]) : ''), title: tt(def.title),
+      icon: ic(def.icon), stage: (isAlt.has(b.id) ? tt('Sinon') + ' · ' : '') + tt(def.label || STAGES[def.stage]), title: tt(def.title),
       rows: rowsOf(b), tray: trayOf(b),
       problem: e ? { level: 'error', text: e.text } : w ? { level: 'warn', text: w.text } : null,
-      removable: b.type !== 'account', hasIn: !!ports.in, hasOut: !!ports.out
+      // Un remplaçant (« Sinon ») n'a pas de sortie vers la chaîne : elle continue après le bloc qu'il remplace.
+      removable: b.type !== 'account', hasIn: !!ports.in, hasOut: !!ports.out && !isAlt.has(b.id) && b.type !== 'fallback', hasAlt: hasAlt(b.type), isAlt: isAlt.has(b.id)
     };
   });
   const edges = [];
   S.flow.links.forEach((l, i) => {
     const a = blockById(l.from), b = blockById(l.to);
     if (!a || !b) return;
-    const cls = [isSource(a) ? 'src' : '', BLOCKS[a.type]?.deny ? 'deny' : '', onChain.has(b.id) ? '' : 'off', badTo.has(b.id) && !isSource(a) ? 'bad' : ''].join(' ').trim();
-    edges.push({ id: `l${i}:${l.from}>${l.to}`, i, from: l.from, to: l.to, cls, sel: i === S.selLink });
+    const cls = [l.alt ? 'alt' : '', isSource(a) ? 'src' : '', BLOCKS[a.type]?.deny ? 'deny' : '', live.has(b.id) ? '' : 'off', badTo.has(b.id) && !isSource(a) ? 'bad' : ''].join(' ').trim();
+    edges.push({ id: `l${i}:${l.from}>${l.to}`, i, from: l.from, to: l.to, alt: !!l.alt, cls, sel: i === S.selLink });
   });
   return { nodes, edges, canUndo: H.past.length > 0, canRedo: H.future.length > 0, hand: S.hand, minimap: S.minimap,
     multi: multi ? { ids: [...S.picked], label: tt('{n} blocs', { n: S.picked.size }) } : null,
@@ -608,24 +612,24 @@ const canvasHandlers = {
   setHand(on) { S.hand = !!on; renderCanvas(); },
   toggleMap() { S.minimap = !S.minimap; localStorage.setItem('ronote.mass.minimap', S.minimap ? '1' : '0'); renderCanvas(); },
   keys() { openGuide('keys'); },
-  connect(a, b) {
-    const bad = linkProblem(S.flow, a, b);
+  connect(a, b, alt = false) {
+    const bad = linkProblem(S.flow, a, b, alt);
     if (bad) { toast(tt(bad.msg, translateVars(bad.vars))); renderCanvas(); return; }
-    S.flow = connect(S.flow, a, b);
+    S.flow = connect(S.flow, a, b, alt);
     touch();
   },
   reconnect(i, a, b) {
     const l = S.flow.links[i];
     if (!l) return;
     const g = disconnect(S.flow, l.from, l.to);
-    const bad = linkProblem(g, a, b);
+    const bad = linkProblem(g, a, b, !!l.alt);
     if (bad) { toast(tt(bad.msg, translateVars(bad.vars))); renderCanvas(); return; }
-    S.flow = connect(g, a, b); S.selLink = null;
+    S.flow = connect(g, a, b, !!l.alt); S.selLink = null;
     touch();
   },
   removeLink(i) { S.selLink = i; removeSelected(); renderInspector(); },
   remove(id) { S.sel = id; S.selLink = null; removeSelected(); },
-  quickAdd({ from = null, to = null, clientX, clientY }) { openQuickAdd({ clientX, clientY }, from, to); },
+  quickAdd({ from = null, to = null, alt = false, clientX, clientY }) { openQuickAdd({ clientX, clientY }, from, to, alt); },
   undo: () => histGo(-1),
   redo: () => histGo(1),
   tidy() { S.flow = tidy(S.flow, S.cv.heights()); touch(); requestAnimationFrame(() => S.cv.fit(300)); }
@@ -640,8 +644,9 @@ function mountFlow() {
     minimap: tt('Mini-carte (M)'), keys: tt('Raccourcis clavier (?)'),
     dupe: tt('Dupliquer (Ctrl+D)'), dupeShort: tt('Dupliquer'), align: tt('Aligner sur une ligne'), alignShort: tt('Aligner'),
     removeMany: tt('Retirer ces blocs (Suppr)'), removeShort: tt('Retirer'),
-    settings: tt('Régler'), settingsTip: tt('Ouvrir les réglages (double-clic ou Entrée)'), removeOne: tt('Retirer ce bloc (Suppr)')
-  }, (a, b) => a !== b && !linkProblem(S.flow, a, b));
+    settings: tt('Régler'), settingsTip: tt('Ouvrir les réglages (double-clic ou Entrée)'), removeOne: tt('Retirer ce bloc (Suppr)'),
+    alt: tt('Sinon : tire une liaison vers le bloc à essayer à la place quand aucune offre n’est trouvée'), altShort: tt('Sinon')
+  }, (a, b, alt = false) => a !== b && !linkProblem(S.flow, a, b, alt));
 }
 
 function renderProblems(probs) {
@@ -758,8 +763,7 @@ function cycleBlock(dir) {
 function focusBlock(id, open = true) {
   const b = blockById(ownerId(id));
   if (!b) return;
-  S.sel = b.id; S.part = b.id !== id ? id : null; S.selLink = null; S.open = open;
-  if (b.id !== id) S.otab = blockById(id)?.type;   // une part de l'Offre : son onglet
+  S.sel = b.id; S.selLink = null; S.open = open;
   S.cv?.focus(b.x + NODE_W / 2, b.y + 50);
   renderCanvas(); renderInspector();
 }
@@ -782,14 +786,26 @@ function freeSpot(x, y) {
  * Relie un bloc à sa place logique : une source vers le Compte ; un autre bloc après le dernier bloc de la
  * chaîne d'une étape inférieure ou égale, et avant celui qui le suivait. Rend le scénario (inchangé si rien ne va).
  */
+/**
+ * Un bloc de l'offre que la chaîne a déjà (un second Profit…), ou un Repli (sur la Stratégie, sinon le premier bloc de
+ * l'offre) : le bout de la branche « Sinon » où il se branche. Rien si sa place est sur la chaîne.
+ */
+function altTail(f, b) {
+  const chain = chainOf(f).filter(c => c.id !== b.id);
+  let at = b.type === 'fallback' ? chain.find(c => c.type === 'strategy') || chain.find(c => hasAlt(c.type)) : hasAlt(b.type) ? chain.find(c => c.type === b.type) : null;
+  for (let n = 0, l; at && n < 50 && (l = f.links.find(x => x.alt && x.from === at.id)); n++) at = f.blocks.find(x => x.id === l.to) || at;
+  return at || null;
+}
 function linkLogical(f, b) {
   const def = BLOCKS[b.type];
   const chain = chainOf(f).filter(c => c.id !== b.id);
   if (!chain.length || def.soon) return f;
   if (def.target) return connect(f, b.id, chain[0].id);
+  const tail = altTail(f, b);
+  if (tail) return connect(f, tail.id, b.id, true);
   const after = chain.filter(c => BLOCKS[c.type].stage <= def.stage && c.type !== 'pace').at(-1);
   if (!after) return f;
-  const next = f.links.find(l => l.from === after.id)?.to;
+  const next = f.links.find(l => l.from === after.id && !l.alt)?.to;
   let g = connect(f, after.id, b.id);
   if (g === f) return f;
   if (next && next !== b.id && !linkProblem(g, b.id, next)) g = connect(g, b.id, next);
@@ -805,9 +821,9 @@ function dropBlock(type, at) {
   const g = linkLogical(f, nb);
   S.flow = g; S.sel = nb.id; S.selLink = null; S.open = true;
   if (g !== f) {
-    const to = g.links.find(l => l.from === nb.id)?.to, from = g.links.find(l => l.to === nb.id)?.from;
-    const other = blockById(BLOCKS[type].target ? to : from);
-    if (other) toast(tt('Relié à « {name} »', { name: tt(BLOCKS[other.type].title) }));
+    const to = g.links.find(l => l.from === nb.id)?.to, inn = g.links.find(l => l.to === nb.id);
+    const other = blockById(BLOCKS[type].target ? to : inn?.from);
+    if (other) toast(tt(inn?.alt ? 'Branché sur le « Sinon » de « {name} »' : 'Relié à « {name} »', { name: tt(BLOCKS[other.type].title) }), inn?.alt ? 'ok' : '');
   }
   touch(); renderInspector();
 }
@@ -821,7 +837,7 @@ function swapInChain(type) {
   const old = slot && chainOf(S.flow).find(b => BLOCKS[b.type].slot === slot && b.type !== type);
   if (!old) return false;
   const nb = newBlock(type, { x: old.x, y: old.y });
-  const links = S.flow.links.map(l => ({ from: l.from === old.id ? nb.id : l.from, to: l.to === old.id ? nb.id : l.to }));
+  const links = S.flow.links.map(l => ({ ...l, from: l.from === old.id ? nb.id : l.from, to: l.to === old.id ? nb.id : l.to }));
   S.flow = { ...S.flow, blocks: [...S.flow.blocks.filter(b => b.id !== old.id), nb], links };
   S.sel = nb.id; S.selLink = null; S.open = true;
   toast(tt('« {a} » remplace « {b} » (Ctrl+Z pour revenir)', { a: tt(BLOCKS[type].title), b: tt(BLOCKS[old.type].title) }));
@@ -841,11 +857,16 @@ function insertSmart(type) {
     nb = newBlock(type, freeSpot((acc?.x ?? 340) - 300, top));
     f = { ...f, blocks: [...f.blocks, nb] };
     if (acc) f = connect(f, nb.id, acc.id);
+  } else if (altTail(f, { id: '', type })) {
+    // Le Repli : au-dessus du bloc dont il prend le « Sinon ».
+    const tail = altTail(f, { id: '', type });
+    nb = newBlock(type, freeSpot(tail.x, tail.y - 190));
+    f = connect({ ...f, blocks: [...f.blocks, nb] }, tail.id, nb.id, true);
   } else {
     const sel = chain.find(b => b.id === S.sel);
     const after = sel && sel.type !== 'pace' && BLOCKS[sel.type].stage <= def.stage ? sel
       : chain.filter(b => BLOCKS[b.type].stage <= def.stage && b.type !== 'pace').at(-1);
-    const next = after && S.flow.links.find(l => l.from === after.id)?.to;
+    const next = after && S.flow.links.find(l => l.from === after.id && !l.alt)?.to;
     nb = newBlock(type, freeSpot(after ? after.x + 150 : 340, after ? after.y + 130 : 300));
     f = { ...f, blocks: [...f.blocks, nb] };
     if (after) {
@@ -861,11 +882,23 @@ function insertSmart(type) {
  * Pose un bloc. Tiré d'une sortie déjà reliée (ou vers une entrée déjà
  * reliée), il s'intercale : l'ancien voisin est rattaché au nouveau bloc.
  */
-function addAt(type, at, linkFrom = null, linkTo = null) {
+function addAt(type, at, linkFrom = null, linkTo = null, alt = false) {
   const nb = newBlock(type, { x: snap(at.x), y: snap(at.y) });
   let f = { ...S.flow, blocks: [...S.flow.blocks, nb] };
-  const oldNext = linkFrom && f.links.find(l => l.from === linkFrom)?.to;
-  const oldPrev = linkTo && f.links.find(l => l.to === linkTo && !isSource(blockById(l.from)))?.from;
+  if (alt) {
+    // Lâché à peu près au-dessus du bloc : pile au-dessus, la liaison monte droit.
+    const root = blockById(linkFrom);
+    if (root && Math.abs(nb.x - root.x) < 70) nb.x = root.x;
+    // Tiré d'un « Sinon » déjà relié : le nouveau bloc s'essaie avant l'ancien remplaçant.
+    const was = f.links.find(l => l.alt && l.from === linkFrom)?.to;
+    f = connect(f, linkFrom, nb.id, true);
+    if (was && !linkProblem(f, nb.id, was, true)) f = connect(f, nb.id, was, true);
+    S.flow = f; S.sel = nb.id; S.selLink = null; S.open = true;
+    touch(); renderInspector();
+    return;
+  }
+  const oldNext = linkFrom && f.links.find(l => l.from === linkFrom && !l.alt)?.to;
+  const oldPrev = linkTo && f.links.find(l => l.to === linkTo && !l.alt && !isSource(blockById(l.from)))?.from;
   if (linkFrom) f = connect(f, linkFrom, nb.id);
   if (linkTo) f = connect(f, nb.id, linkTo);
   if (oldNext && !linkProblem(f, nb.id, oldNext)) f = connect(f, nb.id, oldNext);
@@ -875,15 +908,18 @@ function addAt(type, at, linkFrom = null, linkTo = null) {
 }
 
 /** Liaison lâchée dans le vide : les blocs qui peuvent la prolonger. */
-function openQuickAdd(ev, from, to) {
+function openQuickAdd(ev, from, to, alt = false) {
   const at = toWorld(ev);
   const has = new Set(S.flow.blocks.map(b => b.type));
   const ref = blockById(from || to);
   // Sans liaison (double-clic sur le fond, touche A) : tous les blocs qu'on peut encore poser.
   const fits = Object.entries(BLOCKS).filter(([type, d]) => {
     if (type === 'account' || !PLACEABLE.has(type) || d.soon || (d.single && has.has(type))) return false;
+    // D'un « Sinon » : ce qui peut remplacer ce bloc (le même genre, ou un Repli).
+    if (alt) return !linkProblem({ ...S.flow, blocks: [...S.flow.blocks, { id: '?', type }] }, from, '?', true);
     const p = portsOf(type);
     if (!ref) return true;
+    if (type === 'fallback' || placed(type)) return false;   // déjà sur la chaîne : un second se tire d'un « Sinon »
     return from ? p.in && d.stage >= BLOCKS[ref.type].stage : p.out && d.stage <= BLOCKS[ref.type].stage;
   });
   if (!fits.length) return;
@@ -891,14 +927,15 @@ function openQuickAdd(ev, from, to) {
   const r = $('#canvas').getBoundingClientRect();
   el.style.left = `${Math.min(ev.clientX - r.left, r.width - 250)}px`;
   el.style.top = `${Math.min(ev.clientY - r.top, r.height - 320)}px`;
-  el.innerHTML = `<div class="qadd-h">${esc(tt(from ? 'Ajouter après' : to ? 'Ajouter avant' : 'Ajouter ici'))}</div>
+  el.innerHTML = `<div class="qadd-h">${esc(tt(alt ? 'Sinon, à la place' : from ? 'Ajouter après' : to ? 'Ajouter avant' : 'Ajouter ici'))}</div>
     <div class="add-box qadd-q">${ic('search')}<input class="inp" id="qadd-q" autocomplete="off" spellcheck="false" placeholder="${esc(tt('Chercher un bloc'))}"></div>
     <div class="qadd-list">${fits.map(([type, d]) =>
     `<button class="qa ${tone(d)}" data-qa="${type}" data-q="${esc((tt(d.title) + ' ' + d.title).toLowerCase())}"><span class="ico">${ic(d.icon)}</span>${esc(tt(d.title))}</button>`).join('')}</div>`;
   el.hidden = false;
   el.querySelector('#qadd-q').focus({ preventScroll: true });
-  S.quick = { at: from ? { x: at.x, y: at.y - PORT_Y } : to ? { x: at.x - NODE_W, y: at.y - PORT_Y } : { x: at.x - NODE_W / 2, y: at.y - PORT_Y },
-    from, to, free: !ref, t: Date.now() };
+  // D'un « Sinon » : le bloc se pose au-dessus du point lâché (la liaison arrive par son bas).
+  S.quick = { at: alt ? { x: at.x - NODE_W / 2, y: at.y - 130 } : from ? { x: at.x, y: at.y - PORT_Y } : to ? { x: at.x - NODE_W, y: at.y - PORT_Y } : { x: at.x - NODE_W / 2, y: at.y - PORT_Y },
+    from, to, alt, free: !ref, t: Date.now() };
 }
 const closeQuick = () => { $('#qadd').hidden = true; S.quick = null; };
 
@@ -1189,40 +1226,18 @@ function renderInspector() {
   const b = blockById(S.sel);
   if (!b) return;
   const def = BLOCKS[b.type];
-  const body = b.type === 'offer' ? offerBody(b) : bodyOf(b);
+  const body = bodyOf(b);
   // Le même bloc re-rendu (un palier cliqué…) garde sa position de défilement.
   const keep = el.dataset.for === b.id ? el.querySelector('.insp-body')?.scrollTop || 0 : 0;
   // Une case ou un « i » re-rend la fiche : le clavier reste sur le même réglage.
   const at = document.activeElement, d = at?.dataset || {};
-  const back = el.dataset.for === b.id && el.contains(at) && (at.id ? '#' + CSS.escape(at.id) : d.chk ? `[data-chk="${d.chk}"]` : d.hp ? `[data-hp="${CSS.escape(d.hp)}"]` : d.otab ? `[data-otab="${d.otab}"]` : '');
+  const back = el.dataset.for === b.id && el.contains(at) && (at.id ? '#' + CSS.escape(at.id) : d.chk ? `[data-chk="${d.chk}"]` : d.hp ? `[data-hp="${CSS.escape(d.hp)}"]` : '');
   el.innerHTML = `<div class="insp-card" role="dialog" aria-modal="true" aria-labelledby="insp-title">${head(b, def)}${stepper(b)}<div class="insp-body">${body}</div>${footBtn(b)}</div>`;
   el.dataset.for = b.id;
   el.style.setProperty('--sc', def.deny ? 'var(--loss)' : `var(--s${def.stage})`);
   el.querySelector('.insp-body').scrollTop = keep;
   if (back) el.querySelector(back)?.focus({ preventScroll: true });
   if (!keep && !el.contains(document.activeElement)) el.querySelector('.insp-x')?.focus({ preventScroll: true });
-}
-/**
- * L'Offre : son type (trois cartes), puis les réglages de ses parts, chacune dans sa section (`data-part` : les gestes
- * qui s'y font règlent cette part). Trade fixe : la fenêtre de trade. Flip de projecteds : les projecteds et leur prix.
- * Calculée : ce que tu donnes, la méthode, ce que tu demandes, le profit.
- */
-const OFFER_ICONS = { fixed: 'swap', flip: 'sparkle', calc: 'workflow' };
-const OFFER_TAGS = { fixed: 'Simple', flip: 'Elite', calc: 'Auto' };
-const PART_TITLES = { give: 'Ce que tu donnes', strategy: 'Méthode', request: 'Ce que tu demandes', margin: 'Profit', compose: '' };
-function offerBody(b) {
-  const kind = offerKind(b);
-  const types = `<div class="otypes" role="radiogroup" aria-label="${esc(tt('Type d’offre'))}">${Object.entries(OFFER_KINDS).map(([k, [n, h]]) =>
-    `<button class="otype${k === kind ? ' on' : ''}" role="radio" aria-checked="${k === kind}" data-okind="${k}">${ic(OFFER_ICONS[k])}
-      <span><b>${esc(tt(n))}</b><small>${esc(tt(h))}</small></span><em class="o-tag t-${k}">${esc(tt(OFFER_TAGS[k]))}</em></button>`).join('')}</div>`;
-  // Flip de projecteds : la méthode est le Flip, rien à y choisir.
-  const parts = partsOf(b).filter(p => !(kind === 'flip' && p.type === 'strategy'));
-  // Une part à la fois (onglets) : la fiche reste courte. D'office, la part à régler, sinon la première.
-  const bad = new Set(problems().filter(p => p.level === 'error' && p.part).map(p => p.part));
-  const cur = parts.find(p => p.type === S.otab) || parts.find(p => bad.has(p.id)) || parts[0];
-  const tabs = parts.length > 1 ? `<nav class="otabs" role="tablist" aria-label="${esc(tt('Les réglages de l’offre'))}">${parts.map(p =>
-    `<button class="otab${p === cur ? ' on' : ''}${bad.has(p.id) ? ' bad' : ''}" role="tab" aria-selected="${p === cur}" data-otab="${p.type}">${ic(BLOCKS[p.type].icon)}<span>${esc(tt(PART_TITLES[p.type]))}</span></button>`).join('')}</nav>` : '';
-  return types + tabs + `<div class="opart" data-part="${esc(cur.id)}">${bodyOf(cur, kind)}</div>`;
 }
 /* ------------------------------------------------------------------------------------------------
    Les fiches (refonte du 18 déc.). Trois briques : une LIGNE (icône, libellé, réglage à droite), un
@@ -1264,7 +1279,7 @@ const ownersKind = (b) => row('user', tt('Owners'), `<div class="seg">${[['rolim
   `<button class="${b.type === k ? 'on' : ''}" data-ownk="${k}" aria-pressed="${b.type === k}">${esc(tt(l))}</button>`).join('')}</div>`);
 const GIVE_ICONS = { all: 'layers', pool: 'list', fixed: 'lock', proj: 'sparkle' };
 const STRAT_ICONS = { standard: 'scale', projected: 'sparkle', flip: 'refresh', upgrade: 'upload', downgrade: 'download', freeup: 'star' };
-function bodyOf(b, kind = null) {
+function bodyOf(b) {
   const D = BLOCKS[b.type].defaults;
   const limit = (label, help = '') => ({ id: 'max', name: tt('Limite de joueurs'), keys: ['max'], icon: 'flag', label, help, control: () => numIn('max', b.max ?? D.max ?? SOURCE_CAP, { min: 1, max: SOURCE_CAP, inc: 10 }) });
   const minv = () => chips(MIN_VALUES.map(v => `<button class="tier${Number(b.min) === v ? ' on' : ''}" data-minv="${v}">${esc(v ? fmtNum(v) + '+' : tt('Tout'))}</button>`));
@@ -1288,7 +1303,7 @@ function bodyOf(b, kind = null) {
     }
     case 'give': {
       // « Tout mon inventaire » d'abord : c'est le plus simple (rien à choisir, des exclusions au besoin).
-      const modes = kind === 'flip' ? [] : kind === 'calc' ? ['all', 'pool', 'fixed'] : ['all', 'pool', 'fixed', 'proj'];
+      const modes = ['all', 'pool', 'fixed', 'proj'];
       body = modes.length ? choice('mode', b.mode, modes.map(k => [k, tt(GIVE_MODES[k][0]), tt(GIVE_MODES[k][1]), GIVE_ICONS[k], k === 'proj' ? ` ${eliteTag()}` : '']), modes.length === 3 ? 3 : 2) : '';
       const perTrade = row('send', tt('Items donnés par trade, au plus'), numIn('max', b.max, { min: 1, max: MAX_SIDE }));
       if (b.mode === 'all') {
@@ -1561,14 +1576,21 @@ function marginExample(b) {
 
 const closeBtn = () => `<button class="mini insp-x" data-close-insp title="${esc(tt('Fermer'))}">${ic('x')}</button>`;
 // L'en-tête de la fiche : à quoi sert le bloc, en clair (plus caché dans une bulle), et son entrée du guide.
+/** Le bloc de la chaîne que ce bloc remplace (« Sinon »), s'il est branché sur une de ces sorties. */
+const altRoot = (b) => altsOf(S.flow).find(a => a.block.id === b.id)?.root || null;
+/** Le nom d'un bloc dans la fiche : un remplaçant s'annonce (« Sinon · Profit »). */
+const stepName = (b) => (altRoot(b) ? tt('Sinon') + ' · ' : '') + tt(BLOCKS[b.type].title);
 const head = (b, def) => `<header class="insp-h ${tone(def)}">
     <div class="insp-top"><span class="ico">${ic(def.icon)}</span>
-      <span class="insp-t"><small>${esc(tt(def.label || STAGES[def.stage]))}</small><b id="insp-title">${esc(tt(def.title))}</b></span>
+      <span class="insp-t"><small>${esc((altRoot(b) ? tt('Sinon') + ' · ' : '') + tt(def.label || STAGES[def.stage]))}</small><b id="insp-title">${esc(tt(def.title))}</b></span>
       <span class="grow"></span><button class="mini insp-help" data-guide="blocks" data-guide-at="${esc(b.type)}" title="${esc(tt('Ce bloc dans le guide'))}">${ic('help')}</button>${closeBtn()}</div>
-    <p class="insp-hint">${esc(tt(def.hint))}</p></header>`;
+    <p class="insp-hint">${esc(tt(def.hint))}</p>
+    ${altRoot(b) ? `<p class="insp-hint insp-alt">${ic('refresh')}<span>${esc(tt('Essayé à la place de « {name} » quand aucune offre n’est trouvée pour un joueur. Le reste de la chaîne est gardé.', { name: tt(BLOCKS[altRoot(b).type].title) }))}</span></p>` : ''}</header>`;
 /** L'ordre de la fiche : les sources, puis la chaîne du Compte ; un bloc isolé se met au bout. */
 function blockSeq() {
-  const seq = [...S.flow.blocks.filter(isSource), ...chainOf(S.flow)];
+  // Chaque remplaçant (« Sinon ») juste après le bloc qu'il remplace.
+  const alts = altsOf(S.flow);
+  const seq = [...S.flow.blocks.filter(isSource), ...chainOf(S.flow).flatMap(b => [b, ...alts.filter(a => a.root === b).map(a => a.block)])];
   for (const b of S.flow.blocks) if (!seq.includes(b)) seq.push(b);
   return seq;
 }
@@ -1577,8 +1599,8 @@ function stepper(b) {
   const bad = new Set(problems().filter(p => p.level === 'error' && p.block).map(p => p.block));
   return `<nav class="insp-steps" aria-label="${esc(tt('Les blocs du scénario'))}">${blockSeq().map(x => {
     const d = BLOCKS[x.type];
-    return `<button class="st ${tone(d)}${x.id === b.id ? ' on' : ''}${bad.has(x.id) ? ' bad' : ''}" data-step="${esc(x.id)}" title="${esc(tt(d.title))}"
-      ${x.id === b.id ? 'aria-current="step"' : ''}>${ic(d.icon)}<span>${esc(tt(d.title))}</span></button>`;
+    return `<button class="st ${tone(d)}${x.id === b.id ? ' on' : ''}${bad.has(x.id) ? ' bad' : ''}" data-step="${esc(x.id)}" title="${esc(stepName(x))}"
+      ${x.id === b.id ? 'aria-current="step"' : ''}>${ic(d.icon)}<span>${esc(stepName(x))}</span></button>`;
   }).join('<i class="st-sep"></i>')}</nav>`;
 }
 // En bas : retirer le bloc (le Compte ne se retire pas), revenir, passer au suivant.
@@ -1587,9 +1609,9 @@ function footBtn(b) {
   const prev = seq[at - 1], next = seq[at + 1];
   return `<footer class="insp-foot">${b.type === 'account' ? '' : `<button class="btn ghost danger" data-rm="${esc(b.id)}">${ic('x')}<span>${esc(tt('Retirer'))}</span></button>`}
     <span class="grow"></span>
-    ${prev ? `<button class="btn ghost" data-step="${esc(prev.id)}" title="${esc(tt(BLOCKS[prev.type].title))}"><span>${esc(tt('Précédent'))}</span></button>` : ''}
+    ${prev ? `<button class="btn ghost" data-step="${esc(prev.id)}" title="${esc(stepName(prev))}"><span>${esc(tt('Précédent'))}</span></button>` : ''}
     ${next ? `<button class="btn" data-close-insp title="${esc(tt('Fermer la fiche sans passer les autres blocs'))}">${ic('check')}<span>${esc(tt('Terminé'))}</span></button>
-      <button class="btn primary" data-step="${esc(next.id)}"><span>${esc(tt('Suivant : {name}', { name: tt(BLOCKS[next.type].title) }))}</span>${ic('chevron')}</button>`
+      <button class="btn primary" data-step="${esc(next.id)}"><span>${esc(tt('Suivant : {name}', { name: stepName(next) }))}</span>${ic('chevron')}</button>`
       : `<button class="btn primary" data-close-insp>${ic('check')}<span>${esc(tt('Terminé'))}</span></button>`}</footer>`;
 }
 const note = (text) => `<p class="insp-note">${esc(text)}</p>`;
@@ -1692,7 +1714,7 @@ function guideBlocks(q = '') {
     if (q && !text.includes(q)) continue;
     if (!q && d.stage !== stage) { stage = d.stage; out.push(`<h4 class="g-stage">${esc(tt(STAGES[d.stage]))}</h4>`); }
     out.push(`<article class="g-block ${tone(d)}" id="g-${type}"><header><span class="ico">${ic(d.icon)}</span><div><b>${esc(tt(d.title))}</b>
-      <small>${esc(tt(d.required ? 'Obligatoire' : d.single ? 'Un seul par scénario' : 'Autant que tu veux'))}</small></div></header>
+      <small>${esc(tt(d.required ? 'Obligatoire' : d.single ? 'Un seul par scénario' : hasAlt(type) ? 'Un sur la chaîne, d’autres en « Sinon »' : 'Autant que tu veux'))}</small></div></header>
       <p>${esc(tt(d.hint))}</p>${rows.length ? `<dl>${rows.map(([n, x]) => `<dt>${esc(tt(n))}</dt><dd>${esc(tt(x))}</dd>`).join('')}</dl>` : ''}</article>`);
   }
   return out.join('');
@@ -1809,7 +1831,7 @@ function logRow(e) {
   const why = e.kind === 'skip' ? tt(SKIP_LABEL[e.reason] || e.reason || '') + missSay(e) + (e.pre ? ` · ${tt('vu chez Rolimon’s')}` : '') : e.msg ? tt(e.msg)
     : e.tradeId ? `#${Number(e.tradeId)}${e.retried ? ' · ' + tt('offre remontée après un refus') : ''}` : '';
   const why2 = why + (e.relaxed ? ` · ${tt('Smart : gain en value seulement, rien sur les deux à la fois')}` : '')
-    + (FALLBACKS[e.alt] ? ` · ${tt('repli : {s}', { s: tt(FALLBACKS[e.alt][0]) })}` : '')
+    + (FALLBACKS[e.alt] ? ` · ${tt('repli : {s}', { s: tt(FALLBACKS[e.alt][0]) })}` : e.alt ? ` · ${tt('sinon')}` : '')
     + (e.asked ? ` · ${tt('{n} item(s) de son annonce ajouté(s)', { n: e.asked })}` : '');
   return `<tr><td class="num">${when}</td><td>${who}</td><td>${what}</td><td>${m}</td><td class="k-${esc(e.kind)}">${esc(kind)} <span class="muted">${esc(why2)}</span></td></tr>`;
 }
@@ -2113,15 +2135,17 @@ function sentence() {
   const bs = activeBlocks(S.flow);
   const w = (b, text) => b ? `<button class="sw ${tone(BLOCKS[b.type])}${b.id === S.sel ? ' on' : ''}" data-step="${esc(b.id)}">${esc(text)}</button>` : '';
   const srcs = bs.filter(x => isSource(x) && !BLOCKS[x.type].deny);
-  const deny = bs.find(x => x.type === 'deny'), acc = bs.find(x => x.type === 'account'), offer = bs.find(x => x.type === 'offer'), pace = bs.find(x => x.type === 'pace');
-  if (!srcs.length && !offer) return esc(tt('Pose une source et une Offre : le scénario se lit ici.'));
+  const deny = bs.find(x => x.type === 'deny'), acc = bs.find(x => x.type === 'account'), offer = bs.find(x => x.type === 'give' || x.type === 'compose'), pace = bs.find(x => x.type === 'pace');
+  if (!srcs.length && !offer) return esc(tt('Pose une source et tes Items donnés : le scénario se lit ici.'));
+  const alts = altsOf(S.flow);
   const who = srcs.length ? srcs.map(x => w(x, tt(PAL_NAME[x.type] || BLOCKS[x.type].title).toLowerCase())).join(` ${esc(tt('et'))} `) : esc(tt('personne'));
   const n = (deny?.users || []).length + (deny?.bots ? 1 : 0);
   return [
     `${esc(tt('Envoyer à'))} ${who}`,
     deny ? `${esc(tt('sauf'))} ${w(deny, deny.bots ? tt('les bots') + ((deny.users || []).length ? ` + ${deny.users.length}` : '') : tt('{n} joueurs', { n }))}` : '',
     acc ? `${esc(tt('depuis'))} ${w(acc, S.meName || tt('ton compte'))}` : '',
-    offer ? `: ${w(offer, tt(OFFER_KINDS[offerKind(offer)][0]).toLowerCase())}` : '',
+    offer ? `: ${w(offer, tt(offer.type === 'compose' ? 'Trade fixe' : offer.mode === 'proj' ? 'Flip de projecteds' : 'Calculée').toLowerCase())}`
+      + (alts.length ? `, ${esc(tt('sinon'))} ${alts.map(a => w(a.block, tt(BLOCKS[a.block.type].title).toLowerCase())).join(', ')}` : '') : '',
     pace ? `· ${w(pace, tt('un toutes les {n} s', { n: pace.delay }))}` : ''
   ].filter(Boolean).join(' ');
 }
@@ -2310,7 +2334,7 @@ function bind() {
     const go = ev.target.closest('[data-goto]');
     if (go) { focusBlock(go.dataset.goto); return; }
     const qa = ev.target.closest('[data-qa]');
-    if (qa && S.quick) { const q = S.quick; closeQuick(); q.free ? dropBlock(qa.dataset.qa, q.at) : addAt(qa.dataset.qa, q.at, q.from, q.to); }
+    if (qa && S.quick) { const q = S.quick; closeQuick(); q.free ? dropBlock(qa.dataset.qa, q.at) : addAt(qa.dataset.qa, q.at, q.from, q.to, q.alt); }
   });
   $('#z-help').addEventListener('click', () => openGuide());
   $('#stats-btn').addEventListener('click', () => {
@@ -2342,9 +2366,6 @@ function bind() {
 
   $('#flow-say').addEventListener('click', (ev) => { const w = ev.target.closest('[data-step]'); if (w) focusBlock(w.dataset.step); });
   const insp = $('#inspector');
-  for (const t of ['pointerdown', 'focusin', 'input', 'change', 'click', 'keydown']) {
-    insp.addEventListener(t, (ev) => { S.part = ev.target.closest?.('[data-part]')?.dataset.part || null; }, true);
-  }
   insp.addEventListener('input', (ev) => {
     const b = block();
     if (!b) return;
@@ -2411,11 +2432,6 @@ function bind() {
     }
     const tog = ev.target.closest('[data-tog]');
     if (tog) { b[tog.dataset.tog] = !b[tog.dataset.tog]; touch(); renderInspector(); return; }
-    // Le type d'Offre : chacun garde ses réglages.
-    const ok = ev.target.closest('[data-okind]');
-    if (ok && b.type === 'offer') { b.kind = ok.dataset.okind; S.otab = null; touch(); renderButtons(); renderInspector(); return; }
-    const ot = ev.target.closest('[data-otab]');
-    if (ot) { S.otab = ot.dataset.otab; renderInspector(); return; }
     // Owners d'un item : actifs récemment (Rolimon's) ou tous (Roblox), le même bloc.
     const own = ev.target.closest('[data-ownk]');
     if (own && (b.type === 'rolimons' || b.type === 'owners') && b.type !== own.dataset.ownk) {

@@ -48,6 +48,8 @@ const SCAN = 60;                    // combinaisons regardées par fenêtre
 export const NODE_W = 280;   // 19 déc. : 4 grandes tuiles d'items tiennent dans le tiroir du bloc
 export const PORT_Y = 27;
 const GAP_X = 330, GAP_Y = 150;
+// Un remplaçant (« Sinon ») se pose juste au-dessus du bloc remplacé : la liaison monte tout droit, de son haut au bas du remplaçant.
+const ALT_DY = 190;
 
 /** Les étapes, dans l'ordre de lecture du chemin. */
 export const STAGES = ['Source', 'Compte', 'Je donne', 'Méthode', 'Je demande', 'Règles', 'Envoi'];
@@ -88,72 +90,43 @@ export const BLOCKS = {
     defaults: { users: [], bots: true } },
   account:   { stage: 1, icon: 'user',    title: 'Compte',              required: true,  single: true,
     hint: 'Le compte Roblox connecté : ses items échangeables servent de réserve.', defaults: { twofa: false } },
-  // 18 déc. (refonte, maquette V4 validée par MYd) : une seule Offre, de trois types, qui tient les anciens blocs
-  // Items donnés, Stratégie, Items demandés, Profit et Trade composé (ses « parts », voir partsOf).
-  offer:     { stage: 2, icon: 'swap',    title: 'Offre',               required: true,  single: true, slot: 'give', label: 'Quoi',
-    hint: 'Ce que tu proposes à chaque joueur : un trade fixe, tes projecteds chacun à son prix, ou une offre que RoNote calcule pour lui.',
-    defaults: { kind: 'calc' } },
+  // 19 déc. (MYd, maquette D) : l'Offre unique du 18 déc. est redevenue ses blocs. Ceux de l'offre (Items donnés, Trade composé,
+  // Stratégie, Items demandés, Profit) ne sont plus uniques : un second se branche sur une sortie « Sinon » (altsOf).
   // Juste après le Compte. Rien à régler : il lie le code 2FA automatique à l'envoi (mass/mass.js, totp.js holdForMass).
   auth:      { stage: 1, icon: 'lock',    title: 'Authentificateur',    single: true, label: '2FA',
     hint: "Roblox demande parfois le code 2FA pendant un envoi : RoNote le remplit avec ton code 2FA automatique, et l'envoi continue sans toi.",
     defaults: {} },
-  give:      { stage: 2, icon: 'send',    title: 'Items donnés',        required: true,  single: true, slot: 'give',
+  give:      { stage: 2, icon: 'send',    title: 'Items donnés',        required: true,  slot: 'give',
     hint: 'Ce que tu offres : un lot fixe, une réserve où RoNote choisit, ou tout ton inventaire sauf tes exclusions.',
     defaults: { mode: 'pool', items: [], except: [], max: 2, group: 'all' } },
   // 18 déc. (MYd) : le trade écrit à la main, envoyé tel quel. Il tient la place d'Items donnés ET d'Items demandés.
-  compose:   { stage: 2, icon: 'tool',    title: 'Trade composé',       required: true,  single: true, slot: 'give',
+  compose:   { stage: 2, icon: 'tool',    title: 'Trade composé',       required: true,  slot: 'give',
     hint: "Tu écris le trade toi-même : tes items, des Robux si tu veux, contre les items que tu demandes. RoNote l'envoie tel quel à chaque joueur qui a tout ce que tu demandes.",
     defaults: { items: [], robux: 0, wants: [], askRobux: 0 } },
-  strategy:  { stage: 3, icon: 'sparkle', title: 'Stratégie',           single: true,
+  strategy:  { stage: 3, icon: 'sparkle', title: 'Stratégie',
     hint: 'Comment monter chaque offre, et sur quel chiffre comparer les deux côtés (value, RAP ou les deux).',
     defaults: { kind: 'standard', basis: 'value' } },
-  // Les replis (16 déc., MYd : « pourquoi pas un bloc directement, plus stratégique ») : sortis de la Stratégie, avec leurs réglages.
+  // Les replis (16 déc., MYd : « pourquoi pas un bloc directement, plus stratégique »). Depuis le 19 déc. il se branche sur une sortie « Sinon ».
   fallback:  { stage: 3, icon: 'refresh', title: 'Repli',               single: true,
     hint: 'Pour un joueur où la stratégie ne trouve aucune offre : RoNote essaie ces autres offres, dans l’ordre, avec tes items RAP (sans value).',
     defaults: { kinds: ['freeup'], giveMin: 2, giveMax: 4, getMax: 3, profit: 'same', min: 0, max: 30 } },
-  request:   { stage: 4, icon: 'inbox',   title: 'Items demandés',      required: true,  single: true,
+  request:   { stage: 4, icon: 'inbox',   title: 'Items demandés',      required: true,
     hint: "Ce que tu demandes à chaque joueur, et les items que tu refuses de recevoir.",
     defaults: { mode: 'best', max: 2, demand: -1, vmin: 0, vmax: 0, noProjected: true, noRare: false, noFalling: false } },
-  margin:    { stage: 5, icon: 'percent', title: 'Profit',              single: true,
+  margin:    { stage: 5, icon: 'percent', title: 'Profit',
     hint: 'Ce que tu acceptes de gagner ou de perdre sur chaque trade, en % de ton lot ou en R$ de value. Un minimum négatif = une perte maximale.',
     defaults: { unit: 'pct', min: 5, max: 30, theirMin: 0, cancel: true } },
   pace:      { stage: 6, icon: 'clock',   title: 'Rythme',              single: true,
     hint: 'Le temps entre deux envois, le nombre de trades, et qui ne pas relancer.', defaults: { delay: 60, maxTrades: 25, skipDays: 7 } }
 };
 
-/**
- * Les trois types d'Offre et les blocs qu'elle tient pour chacun (ses parts), dans l'ordre. Chaque type garde ses
- * propres réglages (`offer.fixed`, `offer.flip`, `offer.calc`) : passer de l'un à l'autre ne perd rien.
- */
-export const OFFER_KINDS = {
-  fixed: ['Trade fixe', 'Tes items et des Robux contre les siens, envoyé tel quel.', ['compose']],
-  // Le Profit reste pour ses garde-fous (annuler un trade devenu perdant) : la fourchette, elle, est le prix de chaque projected.
-  flip:  ['Flip de projecteds', 'Tes projecteds, chacun à son prix, contre des items qui se revendent.', ['give', 'strategy', 'request', 'margin']],
-  calc:  ['Calculée', 'RoNote monte une offre pour chaque joueur, dans ta fourchette de profit.', ['give', 'strategy', 'request', 'margin']]
-};
-const PART_START = {
-  flip: { give: { mode: 'proj' }, strategy: { kind: 'flip', basis: 'value' }, request: { mode: 'best', max: 4, demand: 3, noProjected: true, noRare: true, noFalling: true } }
-};
-export const offerKind = (o) => (OFFER_KINDS[o?.kind] ? o.kind : 'calc');
-/** Les parts du type choisi, créées au besoin. Leur id suit celui de l'Offre (`<offre>.<type>.<bloc>`) : une copie collée a les siennes. */
-export function partsOf(o) {
-  const kind = offerKind(o);
-  const bag = (o[kind] && typeof o[kind] === 'object') ? o[kind] : (o[kind] = {});
-  return OFFER_KINDS[kind][2].map(type => {
-    const p = bag[type] && typeof bag[type] === 'object' ? bag[type]
-      : (bag[type] = { ...structuredClone(BLOCKS[type].defaults), ...structuredClone(PART_START[kind]?.[type] || {}) });
-    p.id = `${o.id}.${kind}.${type}`; p.type = type;
-    return p;
-  });
-}
-/** L'Offre dépliée en ses parts, et le Compte suivi de l'Authentificateur quand son 2FA est coché. */
-const unfold = (list) => list.flatMap(b => (b?.type === 'offer' ? [b, ...partsOf(b)]
-  : b?.type === 'account' && b.twofa ? [b, { id: `${b.id}.auth`, type: 'auth' }] : [b]));
-/** L'id du bloc posé sur la toile qui tient ce bloc (lui-même, ou l'Offre d'une part). */
+/** Le Compte suivi de l'Authentificateur quand son 2FA est coché. */
+const unfold = (list) => list.flatMap(b => (b?.type === 'account' && b.twofa ? [b, { id: `${b.id}.auth`, type: 'auth' }] : [b]));
+/** L'id du bloc posé sur la toile qui tient ce bloc (lui-même, ou le Compte de l'Authentificateur). */
 export const ownerId = (id) => (typeof id === 'string' && id.includes('.') ? id.split('.')[0] : id);
-/** Tous les blocs, parts de l'Offre comprises. */
+/** Tous les blocs, l'Authentificateur du Compte compris. */
 export const allBlocks = (flow) => unfold(Array.isArray(flow?.blocks) ? flow.blocks : []);
-/** Le bloc d'un type, posé ou part de l'Offre (le premier qui compte). */
+/** Le bloc d'un type (le premier qui compte). */
 export const findBlock = (flow, type) => activeBlocks(flow).find(b => b.type === type) || allBlocks(flow).find(b => b.type === type);
 
 export const STRATEGIES = {
@@ -304,7 +277,7 @@ export function chainOf(flow) {
   const start = (flow.blocks || []).find(b => b.type === 'account');
   const out = [];
   const seen = new Set();
-  for (let b = start; b && !seen.has(b.id); b = map.get(linksOf(flow).find(l => l.from === b.id)?.to)) {
+  for (let b = start; b && !seen.has(b.id); b = map.get(linksOf(flow).find(l => l.from === b.id && !l.alt)?.to)) {
     seen.add(b.id);
     out.push(b);
   }
@@ -319,15 +292,57 @@ export function activeBlocks(flow) {
   return unfold([...sources, ...chain]);
 }
 
+/*
+ * Les « Sinon » (19 déc., MYd : « une branche qui sort vers le haut, c'est else : à la place, je fais ça »). Une liaison
+ * `alt` part du haut d'un bloc de l'offre vers le bloc qui le REMPLACE quand aucune offre n'est trouvée pour un joueur :
+ * tout le reste de la chaîne est gardé. Le remplaçant a sa propre sortie « Sinon » : ils s'essaient dans l'ordre.
+ * Un Repli se branche sur n'importe laquelle.
+ */
+const ALT_SLOT = { give: 'give', compose: 'give', strategy: 'strategy', request: 'request', margin: 'margin' };
+/** Ce type de bloc a-t-il une sortie « Sinon » ? */
+export const hasAlt = (type) => !!ALT_SLOT[type] || type === 'fallback';
+const altFits = (root, x) => x.type === 'fallback' || (!!ALT_SLOT[x.type] && ALT_SLOT[x.type] === ALT_SLOT[root.type]);
+const altNext = (flow, map, b) => map.get(linksOf(flow).find(l => l.alt && l.from === b.id)?.to);
+/** Les remplaçants, dans l'ordre où ils s'essaient : `root` est le bloc de la chaîne, `block` ce qui prend sa place. */
+export function altsOf(flow) {
+  const map = byId(flow), chain = chainOf(flow), skip = new Set(chain.map(b => b.id)), out = [];
+  for (const root of chain) {
+    if (!ALT_SLOT[root.type]) continue;
+    for (let x = altNext(flow, map, root); x && !skip.has(x.id); x = altNext(flow, map, x)) { skip.add(x.id); out.push({ root, block: x }); }
+  }
+  return out;
+}
+/** Le scénario où `block` tient la place de `root` sur la chaîne, sans les « Sinon » : ce que le moteur lit pour ce remplaçant. */
+const swapped = (flow, root, block) => ({ ...flow, links: linksOf(flow).filter(l => !l.alt && l.from !== block.id && l.to !== block.id)
+  .map(l => ({ from: l.from === root.id ? block.id : l.from, to: l.to === root.id ? block.id : l.to })) });
+/** Les blocs qui servent : ceux qui comptent, et les remplaçants branchés sur un « Sinon ». */
+export const usedBlocks = (flow) => [...activeBlocks(flow), ...altsOf(flow).map(a => a.block)];
+
 /**
  * Peut-on tirer une liaison de `from` à `to` ? null si oui, sinon la raison
  * (texte à traduire, et ses variables). La toile refuse la liaison et
  * l'affiche ; `connect` ne l'applique jamais.
  */
-export function linkProblem(flow, from, to) {
+export function linkProblem(flow, from, to, alt = false) {
   const map = byId(flow);
   const a = map.get(from), b = map.get(to);
   if (!a || !b || a.id === b.id) return { msg: 'Liaison impossible' };
+  if (alt) {
+    if (!hasAlt(a.type)) return { msg: 'Liaison impossible' };
+    if (chainOf(flow).some(x => x.id === b.id)) return { msg: '« Sinon » mène à un bloc à part : pose-en un autre, hors de la chaîne' };
+    // Le bloc de la chaîne que `a` remplace déjà (lui-même s'il n'est branché nulle part) dit ce qui peut suivre.
+    let root = a;
+    for (const seen = new Set(); !seen.has(root.id);) { seen.add(root.id); root = map.get(linksOf(flow).find(l => l.alt && l.to === root.id)?.from) || root; }
+    if (!(b.type === 'fallback' || (ALT_SLOT[b.type] && (!ALT_SLOT[root.type] || altFits(root, b))))) {
+      return { msg: '« {name} » ne remplace pas « {prev} » : branche un bloc du même genre, ou un Repli', vars: { name: BLOCKS[b.type].title, prev: BLOCKS[root.type].title } };
+    }
+    for (let x = b, seen = new Set(); x && !seen.has(x.id); x = altNext(flow, map, x)) {
+      if (x.id === a.id) return { msg: 'Cette liaison ferait une boucle' };
+      seen.add(x.id);
+    }
+    return null;
+  }
+  if (a.type === 'fallback' || b.type === 'fallback') return { msg: 'Le Repli se branche sur une sortie « Sinon », en haut d’un bloc' };
   if (!portsOf(a.type).out) return { msg: '« {name} » termine la chaîne : il n’a pas de sortie', vars: { name: BLOCKS[a.type].title } };
   if (!portsOf(b.type).in) return { msg: 'Une source ne reçoit rien : relie-la vers la chaîne', vars: {} };
   if (stageOf(a) > stageOf(b)) {
@@ -335,7 +350,7 @@ export function linkProblem(flow, from, to) {
   }
   // Une boucle : `to` mène déjà à `from`.
   const seen = new Set();
-  for (let x = to; x && !seen.has(x); x = linksOf(flow).find(l => l.from === x)?.to) {
+  for (let x = to; x && !seen.has(x); x = linksOf(flow).find(l => l.from === x && !l.alt)?.to) {
     if (x === from) return { msg: 'Cette liaison ferait une boucle' };
     seen.add(x);
   }
@@ -346,13 +361,15 @@ export function linkProblem(flow, from, to) {
  * Relie deux blocs. Une sortie ne mène qu'à un bloc : l'ancienne liaison de
  * `from` est remplacée. Une entrée accepte toutes les sources, mais un seul
  * bloc de la chaîne : l'ancienne liaison non-source vers `to` est remplacée.
+ * `alt` : la sortie « Sinon » de `from`. Elle a sa propre liaison, et le bloc branché dessus perd sa sortie normale
+ * (il remplace, la chaîne continue après le bloc remplacé).
  */
-export function connect(flow, from, to) {
-  if (linkProblem(flow, from, to)) return flow;
+export function connect(flow, from, to, alt = false) {
+  if (linkProblem(flow, from, to, alt)) return flow;
   const map = byId(flow);
   const fromSource = isSource(map.get(from));
-  const links = linksOf(flow).filter(l => l.from !== from && (fromSource || l.to !== to || isSource(map.get(l.from))));
-  return { ...flow, links: [...links, { from, to }] };
+  const links = linksOf(flow).filter(l => !(l.from === from && !!l.alt === !!alt) && (fromSource || l.to !== to || isSource(map.get(l.from))) && !(alt && l.from === to && !l.alt));
+  return { ...flow, links: [...links, alt ? { from, to, alt: true } : { from, to }] };
 }
 
 export const disconnect = (flow, from, to) => ({ ...flow, links: linksOf(flow).filter(l => !(l.from === from && l.to === to)) });
@@ -361,9 +378,10 @@ export const disconnect = (flow, from, to) => ({ ...flow, links: linksOf(flow).f
 export function removeBlock(flow, id) {
   const links = linksOf(flow);
   const before = links.find(l => l.to === id && !isSource(byId(flow).get(l.from)));
-  const after = links.find(l => l.from === id);
+  // Un remplaçant retiré : le « Sinon » d'avant mène au remplaçant d'après.
+  const after = links.find(l => l.from === id && !!l.alt === !!before?.alt);
   let next = { ...flow, blocks: (flow.blocks || []).filter(b => b.id !== id), links: links.filter(l => l.from !== id && l.to !== id) };
-  if (before && after) next = connect(next, before.from, after.to);
+  if (before && after) next = connect(next, before.from, after.to, !!before.alt);
   return next;
 }
 
@@ -395,7 +413,7 @@ export function pasteBlocks(flow, clip, dx = 40, dy = 40) {
     ids.set(b.id, nb.id); has.add(b.type); blocks.push(nb);
   }
   let next = { ...flow, blocks: [...(flow.blocks || []), ...blocks] };
-  for (const l of clip?.links || []) if (ids.has(l.from) && ids.has(l.to)) next = connect(next, ids.get(l.from), ids.get(l.to));
+  for (const l of clip?.links || []) if (ids.has(l.from) && ids.has(l.to)) next = connect(next, ids.get(l.from), ids.get(l.to), !!l.alt);
   return { flow: next, ids: [...ids.values()], skipped };
 }
 
@@ -410,7 +428,8 @@ export function tidy(flow, heights = null) {
   const chain = chainOf(flow);
   const onChain = new Set(chain.map(b => b.id));
   const sources = (flow.blocks || []).filter(isSource);
-  const loose = (flow.blocks || []).filter(b => !onChain.has(b.id) && !isSource(b));
+  const alts = altsOf(flow), isAlt = new Set(alts.map(a => a.block.id));
+  const loose = (flow.blocks || []).filter(b => !onChain.has(b.id) && !isSource(b) && !isAlt.has(b.id));
   const pos = new Map();
   const top = 60, gap = 28;
   let y = top;
@@ -421,7 +440,20 @@ export function tidy(flow, heights = null) {
   const chainBottom = Math.max(rowY, ...chain.map(b => rowY + h(b)));
   const lowY = Math.max(srcBottom, chainBottom) + gap * 2;
   loose.forEach((b, i) => pos.set(b.id, { x: 40 + GAP_X * (i + 1), y: lowY }));
-  return { ...flow, blocks: (flow.blocks || []).map(b => ({ ...b, ...(pos.get(b.id) || {}) })) };
+  // Les « Sinon » s'empilent au-dessus du bloc remplacé : un étage par rang.
+  const rank = new Map(), floors = [];
+  for (const { root, block } of alts) {
+    const k = (rank.get(root.id) || 0) + 1;
+    rank.set(root.id, k);
+    (floors[k] ||= []).push([block, pos.get(root.id).x]);
+  }
+  let floorY = rowY;
+  for (const row of floors.filter(Boolean)) {
+    floorY -= gap * 3 + Math.max(...row.map(([b]) => h(b)));
+    for (const [b, x] of row) pos.set(b.id, { x, y: floorY });
+  }
+  const lift = Math.max(0, top - floorY);   // rien au-dessus du haut de la toile
+  return { ...flow, blocks: (flow.blocks || []).map(b => (pos.has(b.id) ? { ...b, x: pos.get(b.id).x, y: pos.get(b.id).y + lift } : { ...b })) };
 }
 
 /**
@@ -453,22 +485,37 @@ function splitFallback(flow, st) {
   const links = flow.links.map(l => (l.from === st.id ? { ...l, from: fb.id } : l));
   return { ...flow, blocks: [...blocks, fb], links: [...links, { from: st.id, to: fb.id }] };
 }
-const FOLD_OFFER = ['compose', 'give', 'strategy', 'request', 'margin'];
 const strip = ({ id, type, x, y, ...rest }) => rest;
-function foldOffer(f) {
-  const olds = f.blocks.filter(b => FOLD_OFFER.includes(b?.type));
-  if (!olds.length || f.blocks.some(b => b?.type === 'offer')) return f;
-  const chain = Array.isArray(f.links) ? chainOf(f) : olds;
-  const pick = (t) => olds.find(b => b.type === t && chain.includes(b)) || olds.find(b => b.type === t);
-  const co = pick('compose'), gv = pick('give');
-  const kind = co && (chain.includes(co) || !gv) ? 'fixed' : gv?.mode === 'proj' ? 'flip' : 'calc';
-  const anchor = (kind === 'fixed' ? co : gv) || olds.find(b => chain.includes(b)) || olds[0];
-  const offer = { id: anchor.id, type: 'offer', x: num(anchor.x), y: num(anchor.y), kind };
-  const bag = Object.fromEntries(['give', 'strategy', 'request', 'margin'].map(t => [t, pick(t)]).filter(([, b]) => b).map(([t, b]) => [t, strip(b)]));
-  if (co) offer.fixed = { compose: strip(co) };
-  if (Object.keys(bag).length) offer[kind === 'flip' ? 'flip' : 'calc'] = bag;
-  for (const b of olds) if (b.id !== anchor.id) f = splice(f, b.id);
-  return { ...f, blocks: f.blocks.map(b => (b.id === anchor.id ? offer : b)) };
+/**
+ * 19 déc. (MYd, maquette D) : l'Offre unique du 18 déc. redevient ses blocs, à la suite sur la chaîne, là où elle était
+ * (ce qui la suit est poussé à droite). Seuls les réglages du type choisi sont gardés.
+ */
+const OFFER_PARTS = { fixed: ['compose'], flip: ['give', 'strategy', 'request', 'margin'], calc: ['give', 'strategy', 'request', 'margin'] };
+const FLIP_START = { give: { mode: 'proj' }, strategy: { kind: 'flip', basis: 'value' }, request: { mode: 'best', max: 4, demand: 3, noProjected: true, noRare: true, noFalling: true } };
+function unfoldOffer(f) {
+  for (const o of f.blocks.filter(b => b?.type === 'offer')) {
+    const kind = OFFER_PARTS[o.kind] ? o.kind : 'calc', bag = o[kind] && typeof o[kind] === 'object' ? o[kind] : {};
+    const parts = OFFER_PARTS[kind].map((type, i) => ({
+      ...structuredClone(BLOCKS[type].defaults), ...structuredClone((kind === 'flip' && !bag[type] && FLIP_START[type]) || {}), ...strip(structuredClone(bag[type] || {})),
+      id: i ? `${o.id}_${type}` : o.id, type, x: num(o.x) + GAP_X * i, y: num(o.y)
+    }));
+    const last = parts[parts.length - 1].id, push = GAP_X * (parts.length - 1);
+    f = { ...f,
+      blocks: f.blocks.flatMap(b => (b === o ? parts : [num(b.x) > num(o.x) ? { ...b, x: num(b.x) + push } : b])),
+      links: Array.isArray(f.links) ? [...f.links.map(l => (l.from === o.id ? { ...l, from: last } : l)), ...parts.slice(1).map((p, i) => ({ from: parts[i].id, to: p.id }))] : f.links };
+  }
+  return f;
+}
+/** 19 déc. : le Repli quitte la chaîne pour la sortie « Sinon » de la Stratégie (à défaut, du premier bloc de l'offre). */
+function hoistFallback(f) {
+  if (!Array.isArray(f.links)) return f;
+  const chain = chainOf(f), fb = chain.find(b => b.type === 'fallback');
+  if (!fb) return f;
+  // Après un Trade composé il était ignoré : il reste à part, sans rien changer à ce qui part.
+  const root = chain.some(b => b.type === 'compose') ? null : chain.find(b => b.type === 'strategy') || chain.find(b => ALT_SLOT[b.type]);
+  const g = splice(f, fb.id);
+  const at = root ? { x: num(root.x), y: num(root.y) - ALT_DY } : {};
+  return { ...g, blocks: [...g.blocks, { ...fb, ...at }], links: root ? [...g.links, { from: root.id, to: fb.id, alt: true }] : g.links };
 }
 function foldAuth(f) {
   const auth = f.blocks.filter(b => b?.type === 'auth');
@@ -479,7 +526,7 @@ function foldAuth(f) {
 export function migrateFlow(flow) {
   flow = migrateOld(flow);
   if (!Array.isArray(flow?.blocks)) return flow;
-  return foldAuth(foldOffer(flow));
+  return hoistFallback(foldAuth(unfoldOffer(flow)));
 }
 function migrateOld(flow) {
   const st = (flow?.blocks || []).find(b => b?.type === 'strategy' && Array.isArray(b.then));
@@ -538,7 +585,7 @@ export function ensureGraph(flow) {
   for (let i = 1; i < kept.length; i++) links.push({ from: kept[i - 1].id, to: kept[i].id });
   const head = kept.find(b => b.type === 'account') || kept[0];
   if (head) for (const s of blocks.filter(isSource)) links.push({ from: s.id, to: head.id });
-  return tidy({ ...flow, blocks, links });
+  return tidy(hoistFallback({ ...flow, blocks, links }));
 }
 
 /** Le scénario de départ : une source, la chaîne obligatoire et les réglages courants, déjà reliés. */
@@ -601,7 +648,7 @@ export function fromTemplate(key) {
  * ou au scénario entier (`block: null`) : `level` « error » bloque le
  * lancement, « warn » prévient seulement.
  */
-export function validateFlow(flow) {
+export function validateFlow(flow, sub = false) {
   const all = allBlocks(flow);
   const out = [];
   const err = (block, msg, vars) => out.push({ level: 'error', block, msg, vars });
@@ -613,7 +660,13 @@ export function validateFlow(flow) {
     if (def.single && count[b.type]) err(b.id, 'Un seul bloc « {name} » par scénario', { name: def.title });
     count[b.type] = (count[b.type] || 0) + 1;
   }
-  const chain = chainOf(flow);
+  const chain = chainOf(flow), alts = sub ? [] : altsOf(flow);
+  const once = new Set();
+  for (const b of chain) {
+    if (b.type === 'fallback' && !sub) err(b.id, 'Le Repli se branche sur une sortie « Sinon », en haut d’un bloc');
+    if (ALT_SLOT[b.type] && once.has(b.type)) err(b.id, '« {name} » est deux fois sur la chaîne : branche le second sur une sortie « Sinon »', { name: BLOCKS[b.type].title });
+    once.add(b.type);
+  }
   for (let i = 1; i < chain.length; i++) {
     if (stageOf(chain[i]) < stageOf(chain[i - 1])) {
       // Un bloc inconnu (page plus récente que le service worker) est déjà signalé plus haut : pas de plantage ici.
@@ -621,7 +674,7 @@ export function validateFlow(flow) {
     }
   }
   const active = activeBlocks(flow);
-  const live = new Set(active.map(b => b.id));
+  const live = new Set([...active, ...alts.map(a => a.block)].map(b => b.id));
   // Un emplacement (« Je donne ») se remplit avec l'un de ses blocs : Items donnés OU Items aléatoires.
   const slotOf = (type) => BLOCKS[type]?.slot || type;
   const filled = new Set();
@@ -640,7 +693,7 @@ export function validateFlow(flow) {
     const def = BLOCKS[b.type];
     if (!def) continue;
     if (def.soon) { err(b.id, '« {name} » arrive bientôt : il ne fait encore rien', { name: def.title }); continue; }
-    if (!def.slot || b.type === 'offer') continue;
+    if (!def.slot) continue;
     if (bySlot[def.slot]) err(b.id, '« {name} » et « {prev} » se remplacent : garde-en un seul', { name: def.title, prev: BLOCKS[bySlot[def.slot].type].title });
     else bySlot[def.slot] = b;
   }
@@ -701,15 +754,21 @@ export function validateFlow(flow) {
     if (!(composed.wants || []).length) err(composed.id, 'Ajoute au moins un item à demander : Roblox veut un item de chaque côté');
     if ((composed.wants || []).length > MAX_SIDE) err(composed.id, 'Demande {n} items au plus', { n: MAX_SIDE });
     if (num(composed.robux) < 0 || num(composed.askRobux) < 0) err(composed.id, 'Des Robux en négatif ne veulent rien dire');
-    for (const x of [request, strategy, margin, get('fallback')]) if (x) warn(x.id, 'Ignoré : le Trade composé envoie le trade tel quel');
+    // Sauf s'ils servent à un remplaçant : « Trade composé, sinon une offre calculée ».
+    if (!alts.some(a => a.root === composed && a.block.type !== 'compose')) for (const x of [request, strategy, margin]) if (x) warn(x.id, 'Ignoré : le Trade composé envoie le trade tel quel');
   }
-  const fb = get('fallback');
+  const fb = alts.find(a => a.block.type === 'fallback')?.block;
   if (fb && !(fb.kinds || []).some(k => FALLBACKS[k] && k !== kind)) warn(fb.id, 'Aucun repli à essayer : ce bloc ne fait rien');
   if (fb && (fb.kinds || []).includes('freeup') && num(fb.giveMin, 2) > num(fb.giveMax, 4)) err(fb.id, 'Le minimum dépasse le maximum');
   if (fb?.profit === 'own' && num(fb.min) > num(fb.max)) err(fb.id, 'Le profit minimum dépasse le maximum');
   if (margin && margin.unit !== 'abs' && num(margin.min) <= -90) err(margin.id, 'Une perte de 90 % ou plus ne se règle pas ici');
   if (request && num(request.vmax) > 0 && num(request.vmin) > num(request.vmax)) err(request.id, 'Le minimum dépasse le maximum');
-  // Un problème d'une part de l'Offre s'affiche sur l'Offre (`block`) ; `part` dit laquelle.
+  // Un remplaçant (« Sinon ») se vérifie à la place du bloc qu'il remplace : seuls ses propres problèmes sont gardés.
+  for (const { root, block } of alts) {
+    if (!altFits(root, block)) err(block.id, '« {name} » ne remplace pas « {prev} » : branche un bloc du même genre, ou un Repli', { name: BLOCKS[block.type].title, prev: BLOCKS[root.type].title });
+    else if (block.type !== 'fallback') out.push(...validateFlow(swapped(flow, root, block), true).filter(p => p.block === block.id));
+  }
+  // Un problème de l'Authentificateur s'affiche sur le Compte (`block`) ; `part` dit lequel.
   return out.map(p => (ownerId(p.block) !== p.block ? { ...p, block: ownerId(p.block), part: p.block } : p));
 }
 
@@ -778,17 +837,18 @@ export const FALLBACKS = {
 function fallbackCfg(cfg, kind, give, fb) {
   const except = [...new Set([...(give.except || []).map(i => String(i.uaid)), ...(give.items || []).map(i => String(i.uaid))])].filter(Boolean);
   const up = kind === 'freeup', least = up ? clampInt(fb.giveMin, 1, MAX_SIDE, 2) : 1;
-  return { ...cfg, then: null, strategy: kind, basis: 'value', minGive: least,
+  return { ...cfg, then: null, compose: null, strategy: kind, basis: 'value', minGive: least,
     give: { mode: 'random', items: [], group: 'rap', except, max: up ? clampInt(fb.giveMax, least, MAX_SIDE, 4) : 1 },
     request: { ...cfg.request, max: up ? 1 : clampInt(fb.getMax, 2, MAX_SIDE, 3) },
     margin: fb.profit === 'own' ? { ...cfg.margin, unit: 'pct', min: num(fb.min, 0), max: num(fb.max, 30) } : cfg.margin };
 }
 
 export function compileFlow(flow) {
-  const cfg = compileOnce(flow), blocks = activeBlocks(flow);
-  const fb = blocks.find(b => b.type === 'fallback');
-  const kinds = [...new Set(fb?.kinds || [])].filter(k => FALLBACKS[k] && k !== cfg.strategy);
-  if (kinds.length && !cfg.compose) cfg.then = kinds.map(k => fallbackCfg(cfg, k, blocks.find(b => b.type === 'give') || {}, fb));
+  const cfg = compileOnce(flow), give = chainOf(flow).find(b => b.type === 'give') || {};
+  // Chaque « Sinon » : la même chaîne avec le remplaçant à la place de son bloc. Un Repli donne un essai par repli coché.
+  const then = altsOf(flow).filter(a => altFits(a.root, a.block)).flatMap(({ root, block }) => (block.type !== 'fallback' ? [{ ...compileOnce(swapped(flow, root, block)), then: null }]
+    : [...new Set(block.kinds || [])].filter(k => FALLBACKS[k] && k !== cfg.strategy).map(k => fallbackCfg(cfg, k, give, block))));
+  if (then.length) cfg.then = then;
   return cfg;
 }
 function compileOnce(flow) {
@@ -1118,16 +1178,16 @@ function planComposed(mine, theirs, c) {
 }
 
 export function planOffer(mine, theirs, cfg, wanted = null, rand = Math.random) {
-  if (cfg.compose) return planComposed(mine, theirs, cfg.compose);
   if (cfg.then?.length) {
     const main = planOffer(mine, theirs, { ...cfg, then: null }, wanted, rand);
     if (!main.skip) return main;
     for (const [k, alt] of cfg.then.entries()) {
       const p = planOffer(mine, theirs, alt, wanted, rand);
-      if (!p.skip) return { ...p, alt: k + 1, altKind: alt.strategy };
+      if (!p.skip) return { ...p, alt: k + 1, altKind: alt.compose ? 'fixed' : alt.strategy };
     }
     return main;
   }
+  if (cfg.compose) return planComposed(mine, theirs, cfg.compose);
   if (cfg.give.prices) return planPriced(mine, theirs, cfg, wanted);
   const gp = givePool(mine, cfg, rand);
   if (!gp.length || (cfg.give.mode === 'fixed' && gp.length < cfg.give.items.length)) return { skip: 'no-give' };

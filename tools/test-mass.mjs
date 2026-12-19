@@ -31,7 +31,7 @@ const item = (uaid, assetId, value, extra = {}) => ({ uaid, assetId, name: 'I' +
 
 // Un scénario relié dans l'ordre donné (les sources vers le Compte), comme un ancien scénario migré.
 const build = (spec) => M.ensureGraph({ id: 'f', name: 'f', blocks: spec.map(([type, over]) => ({ ...M.newBlock(type), ...(over || {}) })) });
-// Un bloc posé, ou une part de l'Offre (Items donnés, Stratégie…), et l'id du bloc posé qui le tient.
+// Un bloc, et l'id du bloc posé qui le tient (le Compte pour l'Authentificateur).
 const blk = (f, type) => M.findBlock(f, type);
 const idOf = (f, type) => M.ownerId(blk(f, type).id);
 
@@ -65,21 +65,16 @@ console.log('Assemblage des blocs');
   blk(f, 'give').items = [{ uaid: 'u1' }];
   blk(f, 'list').users = [{ id: 5, name: 'X' }];
   check('rempli, il se lance', M.isRunnable(f));
-  check('l’Offre tient Items donnés, Stratégie, Items demandés et Profit, et s’affiche comme un seul bloc',
-    M.chainOf(f).map(b => b.type).join() === 'account,offer,pace' && M.activeBlocks(f).map(b => b.type).join() === 'list,account,offer,give,strategy,request,margin,pace');
+  check('l’offre est faite de ses blocs, à la suite sur la chaîne (maquette D)',
+    M.chainOf(f).map(b => b.type).join() === 'account,give,request,margin,pace' && M.activeBlocks(f).map(b => b.type).join() === 'list,account,give,request,margin,pace');
 
-  const off = idOf(f, 'offer');
+  const off = idOf(f, 'give');
   const cut = M.disconnect(f, idOf(f, 'account'), off);
-  check('une liaison coupée : l’Offre ne compte plus, le lancement est refusé',
+  check('une liaison coupée : Items donnés ne compte plus, le lancement est refusé',
     !M.isRunnable(cut) && M.validateFlow(cut).some(p => p.block === off && p.level === 'error'));
   check('… et la relier de nouveau suffit', M.isRunnable(M.connect(cut, idOf(f, 'account'), off)));
-  check('un problème d’une part s’affiche sur l’Offre et dit laquelle', (() => {
-    const g = structuredClone(f); blk(g, 'give').items = [];
-    const p = M.validateFlow(g).find(x => x.level === 'error');
-    return p.block === M.ownerId(blk(g, 'give').id) && p.part === blk(g, 'give').id;
-  })());
 
-  check('liaison à contresens des étapes : refusée, avec le nom des blocs', M.linkProblem(f, off, idOf(f, 'account'))?.vars?.prev === M.BLOCKS.offer.title);
+  check('liaison à contresens des étapes : refusée, avec le nom des blocs', M.linkProblem(f, off, idOf(f, 'account'))?.vars?.prev === M.BLOCKS.give.title);
   check('une source ne reçoit pas de liaison', !!M.linkProblem(f, idOf(f, 'account'), idOf(f, 'list')));
   check('le Rythme termine la chaîne : pas de sortie', !!M.linkProblem(f, idOf(f, 'pace'), off));
 
@@ -87,25 +82,61 @@ console.log('Assemblage des blocs');
   check('un bloc posé mais pas relié : prévenu et ignoré', M.isRunnable(extra)
     && M.validateFlow(extra).some(p => p.level === 'warn' && p.msg.includes('non relié')) && !M.compileFlow(extra).then);
   const fbid = extra.blocks.at(-1).id;
-  const linked = M.connect(M.connect(extra, off, fbid), fbid, idOf(f, 'pace'));
-  check('relié entre deux blocs, il compte (une sortie mène à un seul bloc)', M.isRunnable(linked) && M.compileFlow(linked).then?.length === 1
-    && M.chainOf(linked).map(b => b.type).join() === 'account,offer,fallback,pace');
-  const gone = M.removeBlock(linked, fbid);
-  check('retirer un bloc recoud la chaîne', M.isRunnable(gone) && M.chainOf(gone).length === 3);
+  check('le Repli ne se relie pas à la chaîne : il se branche sur un « Sinon »', !!M.linkProblem(extra, off, fbid) && !M.linkProblem(extra, off, fbid, true));
+  const linked = M.connect(extra, off, fbid, true);
+  check('branché sur le « Sinon » d’Items donnés, il compte, et la chaîne ne bouge pas', M.isRunnable(linked) && M.compileFlow(linked).then?.length === 1
+    && M.chainOf(linked).map(b => b.type).join() === 'account,give,request,margin,pace' && !M.validateFlow(linked).some(p => p.msg.includes('non relié')));
+  const gone = M.removeBlock(linked, idOf(f, 'request'));
+  check('retirer un bloc recoud la chaîne', M.chainOf(gone).map(b => b.type).join() === 'account,give,margin,pace');
+
+  // Les « Sinon » : un bloc branché sur le haut d'un autre le remplace quand aucune offre n'est trouvée.
+  const mg2 = { ...M.newBlock('margin'), min: -5, max: 60 }, co2 = { ...M.newBlock('compose'), items: [{ uaid: 'u9' }], wants: [{ id: 300 }] }, rq2 = M.newBlock('request');
+  const base = { ...f, blocks: [...f.blocks, mg2, co2, rq2] };
+  check('« Sinon » : un bloc du même genre, hors de la chaîne', !M.linkProblem(base, idOf(f, 'margin'), mg2.id, true) && !M.linkProblem(base, off, co2.id, true)
+    && !!M.linkProblem(base, off, mg2.id, true) && !!M.linkProblem(base, off, idOf(f, 'request'), true) && !!M.linkProblem(base, idOf(f, 'account'), mg2.id, true));
+  const alt = M.connect(M.connect(M.connect(base, idOf(f, 'margin'), mg2.id, true), off, co2.id, true), co2.id, fbid2(base), true);
+  function fbid2(g) { const b = { ...M.newBlock('fallback'), kinds: ['freeup'] }; g.blocks.push(b); return b.id; }
+  const ac = M.compileFlow(alt);
+  check('« Sinon » : chaque remplaçant donne un essai, dans l’ordre de la chaîne puis de la branche',
+    M.altsOf(alt).map(a => a.root.type + '>' + a.block.type).join() === 'give>compose,give>fallback,margin>margin'
+    && ac.then.length === 3 && !!ac.then[0].compose && ac.then[1].strategy === 'freeup' && ac.then[2].margin.min === -5 && ac.then[2].give.items.join() === 'u1' && ac.margin.min === 5);
+  check('« Sinon » : la chaîne et ce qu’elle envoie d’abord ne changent pas', M.sameCfg({ ...ac, then: undefined }, M.compileFlow(f)) && M.isRunnable(alt));
+  const mineA = [item('u1', 100, 5000), item('u9', 109, 400)], theirsA = [item('t1', 300, 450)];
+  const pa = M.planOffer(mineA, theirsA, ac);
+  check('« Sinon » : l’offre calculée ne trouve rien, le trade écrit à la main part à sa place', pa.composed && pa.alt === 1 && pa.altKind === 'fixed' && pa.give[0].uaid === 'u9');
+  check('« Sinon » : quand la chaîne trouve, elle passe d’abord', !M.planOffer(mineA, [item('t2', 200, 5600)], ac).alt);
+  const badAlt = structuredClone(alt); badAlt.blocks.find(b => b.id === co2.id).items = [];
+  check('« Sinon » : un remplaçant mal réglé bloque le lancement, sur son bloc', M.validateFlow(badAlt).some(p => p.level === 'error' && p.block === co2.id) && !M.isRunnable(badAlt));
+  const noMid = M.removeBlock(alt, co2.id);
+  check('« Sinon » : retirer un remplaçant relie le suivant à sa place', M.altsOf(noMid).map(a => a.root.type + '>' + a.block.type).join() === 'give>fallback,margin>margin');
+  const twoGive = M.connect(M.connect({ ...f, blocks: [...f.blocks, rq2] }, idOf(f, 'request'), rq2.id), rq2.id, idOf(f, 'margin'));
+  check('deux Items demandés à la suite sur la chaîne : refusé (le second va sur un « Sinon »)', !M.isRunnable(twoGive));
+  const tidied = M.tidy(alt), at = (id) => tidied.blocks.find(b => b.id === id);
+  check('ranger empile les remplaçants au-dessus de leur bloc', at(co2.id).y < at(off).y && at(co2.id).x === at(off).x && at(alt.blocks.at(-1).id).y < at(co2.id).y
+    && JSON.stringify(tidied.links) === JSON.stringify(alt.links));
 
   const two = { ...f, blocks: [...f.blocks, { ...M.newBlock('discovery'), tiers: ['rookie'] }] };
   const both = M.connect(two, two.blocks.at(-1).id, idOf(f, 'account'));
   const auth = build([['list', { users: [{ id: 5 }] }], ['account'], ['auth'], ['give', { items: [{ uaid: 'u1' }] }], ['request'], ['pace']]);
   check('Authentificateur : un ancien bloc devient le 2FA du Compte et passe dans les réglages compilés',
-    M.isRunnable(auth) && M.chainOf(auth).map(b => b.type).join() === 'account,offer,pace' && blk(auth, 'account').twofa === true
+    M.isRunnable(auth) && M.chainOf(auth).map(b => b.type).join() === 'account,give,request,pace' && blk(auth, 'account').twofa === true
     && M.compileFlow(auth).auth === true && M.compileFlow(M.starterFlow()).auth === false);
   check('plusieurs sources entrent dans le même bloc', M.compileFlow(both).targets.map(t => t.source).join() === 'list,discovery');
 
-  // L'Offre change de type sans perdre les réglages de l'autre.
-  const sw = structuredClone(f); blk(sw, 'offer').kind = 'fixed';
-  check('Offre en Trade fixe : seul le trade écrit compte', M.activeBlocks(sw).map(b => b.type).join() === 'list,account,offer,compose,pace');
-  blk(sw, 'offer').kind = 'calc';
-  check('… et revenir en Calculée retrouve les items choisis', blk(sw, 'give').items[0]?.uaid === 'u1');
+  // 19 déc. : l'Offre unique du 18 déc. redevient ses blocs, sans changer ce que l'envoi lit ; un Repli de la chaîne passe sur un « Sinon ».
+  const offer = (kind, bag, fbk) => M.ensureGraph(JSON.parse(JSON.stringify({ id: 'o', name: 'o', blocks: [{ id: 'l', type: 'list', x: 40, y: 60, users: [{ id: 5 }] }, { id: 'a', type: 'account', x: 370, y: 60 },
+    { id: 'of', type: 'offer', x: 700, y: 60, kind, [kind]: bag }, ...(fbk ? [{ id: 'fb', type: 'fallback', x: 1030, y: 60, kinds: fbk }] : []), { id: 'p', type: 'pace', x: 1360, y: 60, delay: 60, maxTrades: 25, skipDays: 7 }],
+    links: [{ from: 'l', to: 'a' }, { from: 'a', to: 'of' }, ...(fbk ? [{ from: 'of', to: 'fb' }, { from: 'fb', to: 'p' }] : [{ from: 'of', to: 'p' }])] })));
+  const calc = offer('calc', { give: { mode: 'pool', items: [{ uaid: 'u1' }], max: 3 }, strategy: { kind: 'projected' }, request: { mode: 'best', max: 2, noRare: true }, margin: { unit: 'pct', min: 7, max: 22 } }, ['freeup']);
+  const cc = M.compileFlow(calc);
+  check('ancienne Offre calculée : quatre blocs sur la chaîne, ses réglages gardés', M.chainOf(calc).map(b => b.type).join() === 'account,give,strategy,request,margin,pace'
+    && M.isRunnable(calc) && cc.give.items.join() === 'u1' && cc.give.max === 3 && cc.strategy === 'projected' && cc.filters.noRare && cc.margin.min === 7 && cc.margin.max === 22);
+  check('… son Repli passe sur le « Sinon » de la Stratégie, au-dessus', M.altsOf(calc).map(a => a.root.type + '>' + a.block.type).join() === 'strategy>fallback' && cc.then?.length === 1
+    && blk(calc, 'fallback').y < blk(calc, 'strategy').y && calc.blocks.find(b => b.id === 'p').x > blk(calc, 'margin').x);
+  const fixed = offer('fixed', { compose: { items: [{ uaid: 'm1' }], wants: [{ id: 200 }], robux: 10 } }, ['freeup']);
+  check('ancienne Offre en Trade fixe : un Trade composé, et le Repli qu’elle ignorait reste à part', M.chainOf(fixed).map(b => b.type).join() === 'account,compose,pace'
+    && M.isRunnable(fixed) && M.compileFlow(fixed).compose.robux === 10 && !M.compileFlow(fixed).then && !M.altsOf(fixed).length);
+  check('ancienne Offre Flip jamais ouverte : ses blocs de départ (Mes projecteds, Flip)', blk(offer('flip'), 'give').mode === 'proj' && blk(offer('flip'), 'strategy').kind === 'flip');
 
   const twice = { ...f, blocks: [...f.blocks, M.newBlock('pace')] };
   check('deux blocs Rythme : refusé', !M.isRunnable(twice));
@@ -342,7 +373,7 @@ console.log('\nItems donnés « Tout mon inventaire », anciens blocs convertis,
   const rnd = base(['give', { mode: 'all', except: [{ uaid: 'g1' }], max: 2 }]);
   check('« Tout mon inventaire » se lance sans liste d\'items', M.isRunnable(rnd));
   const none = build([['list', { users: [{ id: 5 }] }], ['account'], ['pace']]);
-  check('sans Offre : il manque le bloc', M.validateFlow(none).some(p => p.msg === 'Il manque le bloc « {name} »' && p.vars.name === 'Offre'));
+  check('sans Items donnés : il manque le bloc', M.validateFlow(none).some(p => p.msg === 'Il manque le bloc « {name} »' && p.vars.name === 'Items donnés'));
 
   const cfg = M.compileFlow(rnd);
   check('compilé : tirage dans l\'inventaire, exclusions par uaid', cfg.give.mode === 'random' && cfg.give.except.join() === 'g1' && cfg.give.max === 2);
@@ -373,7 +404,7 @@ console.log('\nItems donnés « Tout mon inventaire », anciens blocs convertis,
   old.links = [['s', 'a'], ['a', 'r'], ['r', 'b'], ['b', 'q'], ['q', 'm'], ['m', 'd'], ['d', 'v'], ['v', 'x'], ['x', 'p']].map(([from, to]) => ({ from, to }));
   const mig = M.ensureGraph(old);
   check('ancien scénario : la chaîne est recousue sans les blocs fusionnés',
-    M.chainOf(mig).map(b => b.type).join() === 'account,offer,pace' && M.isRunnable(mig));
+    M.chainOf(mig).map(b => b.type).join() === 'account,give,strategy,request,margin,pace' && M.isRunnable(mig));
   const mc = M.compileFlow(mig);
   check('… et ses réglages sont gardés (aléatoire, base RAP, demande, fourchette, exclusions)',
     mc.give.mode === 'random' && mc.give.except.join() === 'g1' && mc.give.max === 3 && mc.basis === 'rap'
@@ -768,26 +799,25 @@ hé ho !`);
 console.log('\nToile : plusieurs blocs à la fois (copier, coller, retirer)');
 {
   const f0 = M.starterFlow();
-  const acc = idOf(f0, 'account'), off = idOf(f0, 'offer'), list = idOf(f0, 'list'), pace = idOf(f0, 'pace');
+  const acc = idOf(f0, 'account'), off = idOf(f0, 'give'), list = idOf(f0, 'list'), pace = idOf(f0, 'pace');
   const fbb = M.newBlock('fallback');
-  const f = M.connect(M.connect({ ...f0, blocks: [...f0.blocks, fbb] }, off, fbb.id), fbb.id, pace);
+  const f = M.connect({ ...f0, blocks: [...f0.blocks, fbb] }, off, fbb.id, true);
   const clip = M.copyBlocks(f, [acc, list, off, fbb.id]);
   check('copier laisse le Compte et garde la liaison entre les blocs copiés', clip.blocks.length === 3 && !clip.blocks.some(b => b.type === 'account')
-    && clip.links.length === 1 && clip.links[0].from === off && clip.links[0].to === fbb.id);
+    && clip.links.length === 1 && clip.links[0].from === off && clip.links[0].to === fbb.id && clip.links[0].alt === true);
   clip.blocks.find(b => b.type === 'list').users = [{ id: 1, name: 'a' }];
   check('la copie est détachée du scénario', !f.blocks.find(b => b.id === list).users?.length);
   const r = M.pasteBlocks(f, clip, 40, 40);
   const pasted = r.flow.blocks.find(b => b.id === r.ids[0]);
-  check('coller : seule la source revient (l’Offre et le Repli sont uniques), décalée, avec un nouvel ID',
-    r.ids.length === 1 && pasted.type === 'list' && pasted.id !== list && pasted.users[0].name === 'a'
-    && pasted.x === f.blocks.find(b => b.id === list).x + 40 && r.skipped.sort().join() === 'fallback,offer');
+  check('coller : la source et Items donnés reviennent (le Repli est unique), décalés, avec un nouvel ID',
+    r.ids.length === 2 && pasted.type === 'list' && pasted.id !== list && pasted.users[0].name === 'a'
+    && pasted.x === f.blocks.find(b => b.id === list).x + 40 && r.skipped.join() === 'fallback');
   const g = M.removeBlocks({ ...f, blocks: f.blocks.filter(b => b.type !== 'list'), links: f.links.filter(l => l.from !== list) }, [acc, off, fbb.id]);
-  check('retirer plusieurs blocs garde le Compte et recoud la chaîne', g.blocks.map(b => b.type).join() === 'account,pace'
-    && g.links.length === 1 && g.links[0].from === acc);
+  check('retirer plusieurs blocs garde le Compte et recoud la chaîne', g.blocks.map(b => b.type).join() === 'account,request,margin,pace'
+    && g.links.length === 3 && g.links.some(l => l.from === acc && l.to === idOf(f0, 'request')));
   const two = M.pasteBlocks({ ...f, blocks: [f.blocks.find(b => b.id === acc)], links: [] }, M.copyBlocks(f, [off, fbb.id]));
-  const pastedOffer = two.flow.blocks.find(b => b.id === two.ids[0]);
-  check('coller deux blocs reliés recrée leur liaison entre les copies, et l’Offre collée a ses propres parts', two.ids.length === 2 && two.flow.links.length === 1
-    && two.flow.links[0].from === two.ids[0] && two.flow.links[0].to === two.ids[1] && M.partsOf(pastedOffer)[0].id.startsWith(pastedOffer.id + '.'));
+  check('coller deux blocs reliés par un « Sinon » recrée cette liaison entre les copies', two.ids.length === 2 && two.flow.links.length === 1
+    && two.flow.links[0].from === two.ids[0] && two.flow.links[0].to === two.ids[1] && two.flow.links[0].alt === true);
 }
 
 console.log('\nProjected flip : chaque projected à son prix');
@@ -816,7 +846,7 @@ console.log('\nProjected flip : chaque projected à son prix');
   check('validation : au moins un projected, et un montant pour une perte ou un overpay', /projecteds/.test(bad([])) && /montant/.test(bad([{ uaid: 'p1', name: 'X', aim: 'loss', amt: 0 }]))
     && !/montant/.test(bad([{ uaid: 'p1', aim: 'equal' }])));
   const tpl = M.fromTemplate('pflip');
-  check('modèle Projected flip : une Offre Flip de projecteds (Mes projecteds, stratégie Flip)', blk(tpl, 'offer').kind === 'flip'
+  check('modèle Projected flip : Mes projecteds, stratégie Flip', M.chainOf(tpl).map(b => b.type).join() === 'account,give,strategy,request,pace'
     && blk(tpl, 'give').mode === 'proj' && blk(tpl, 'strategy').kind === 'flip');
 }
 
@@ -903,10 +933,10 @@ console.log('\nReplis : flip de projected, puis Free upgrade, puis Downgrade RAP
   // 16 déc. : les replis sont un bloc à part. Un ancien `then` de la Stratégie devient ce bloc, relié juste après elle.
   const old = build([['account'], ['give'], ['strategy', { kind: 'flip', then: ['downgrade', 'freeup'] }], ['request'], ['pace']]);
   const fb = blk(old, 'fallback'), st = blk(old, 'strategy');
-  check('ancien scénario : le repli devient un bloc Repli sur la chaîne, juste après l’Offre', fb && !('then' in st) && fb.kinds.join() === 'downgrade,freeup'
-    && M.chainOf(old).map(b => b.type).join() === 'account,offer,fallback,pace');
+  check('ancien scénario : le repli devient un bloc Repli, branché sur le « Sinon » de la Stratégie', fb && !('then' in st) && fb.kinds.join() === 'downgrade,freeup'
+    && M.chainOf(old).map(b => b.type).join() === 'account,give,strategy,request,pace' && M.altsOf(old)[0]?.root === st && M.altsOf(old)[0]?.block === fb);
   const linked = M.ensureGraph({ id: 'f', name: 'f', blocks: [['account'], ['give'], ['strategy', { kind: 'flip', then: ['freeup'] }], ['request'], ['pace']].map(([t, o]) => ({ ...M.newBlock(t), ...(o || {}) })) });
-  check('… comme dans un scénario relié avant', M.chainOf(linked).map(b => b.type).join() === 'account,offer,fallback,pace');
+  check('… comme dans un scénario relié avant', M.chainOf(linked).map(b => b.type).join() === 'account,give,strategy,request,pace' && M.altsOf(linked)[0]?.block.type === 'fallback');
   const tuned = (over) => M.compileFlow(build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'],
     ['give', { mode: 'proj', items: [{ uaid: 'p1', aim: 'smart' }] }], ['strategy', { kind: 'flip' }], ['fallback', over], ['request', { max: 2 }], ['margin', { min: 5, max: 30 }], ['pace']]));
   const c = tuned({ kinds: ['freeup', 'downgrade'], giveMin: 3, giveMax: 3, getMax: 4, profit: 'own', min: 10, max: 50 });
