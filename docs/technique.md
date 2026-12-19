@@ -2552,3 +2552,10 @@ l'envoi concerné.
 « Annuler » a besoin du scénario d'avant, que `cfg` ne permet pas de retrouver : le job garde donc `job.flow`, le
 scénario tel qu'il le suit (au lancement, puis à chaque `updateJob`). Un envoi lancé avant cette version n'en a pas :
 le bouton n'est simplement pas proposé. L'annulation passe par `touch()`, donc Ctrl+Z la défait.
+
+**Les clés triées de chrome.storage.** Le navigateur rend les objets relus du stockage avec leurs clés par ordre
+alphabétique (vu dans le LevelDB de Brave : `auth, basis, compose…` là où `compileFlow` écrit `give, targets, compose…`).
+Comparer deux textes JSON disait donc toujours « modifié » dès que l'envoi revenait du stockage, et `retarget` ne
+retrouvait jamais une source restée la même (elle repartait de zéro à chaque application). Toute comparaison de réglages
+passe par `sameCfg` / `cfgKey` (`common/mass.js`), qui trient les clés à tous les niveaux. Le faux stockage de
+`tools/test-mass.mjs` trie lui aussi ses clés, pour que ce genre d'écart casse un test.

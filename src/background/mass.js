@@ -30,7 +30,7 @@
  */
 import { B, safe } from '../common/shim.js';
 import { releaseMass } from '../common/totp.js';
-import { cfgOfPlan, compileFlow, dayKey, eliteUses, ensureGraph, gapOf, guardPlan, isRunnable, pct, pickDeals, pickPartners, pickProfiles, pickRecentOwners, planOffer, pricedOf, validateFlow, valueFloor } from '../common/mass.js';
+import { cfgKey, cfgOfPlan, compileFlow, dayKey, eliteUses, ensureGraph, gapOf, guardPlan, isRunnable, pct, pickDeals, pickPartners, pickProfiles, pickRecentOwners, planOffer, pricedOf, validateFlow, valueFloor } from '../common/mass.js';
 
 export const ALARM = 'ronote:mass';
 export const FLOWS = 'massFlows';
@@ -443,7 +443,8 @@ async function adopt(job) {
 
 /** Les réglages d'un envoi remplacés en route : une source restée la même garde où elle en était. */
 function retarget(job, cfg) {
-  const key = (t) => JSON.stringify(t), old = new Map(job.src.map((x, k) => [key(job.cfg.targets[k]), x]));
+  // cfgKey : les cibles relues du stockage ont leurs clés triées ; comparées telles quelles, chaque source repartait de zéro.
+  const key = cfgKey, old = new Map(job.src.map((x, k) => [key(job.cfg.targets[k]), x]));
   job.src = cfg.targets.map(t => old.get(key(t)) || { ...t, at: 0, cursor: '', done: false });
   job.cfg = cfg;
 }

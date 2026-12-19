@@ -28,7 +28,7 @@ import {
   BLOCKS, STAGES, STRATEGIES, BASES, BASE_HINTS, BASE_LOCKED, FALLBACKS, DEMANDS, GIVE_MODES, TEMPLATES, TIERS, DISCOVERY_KINDS, MIN_VALUES, DEAL_GRADES, DEAL_SINCE,
   MAX_SIDE, MIN_DELAY, MAX_TRADES, SOURCE_CAP, SKIP_LABEL, NODE_W, PORT_Y, ITEM_GROUPS, POOL_CAP, inGroup,
   PARTNER_KINDS, PARTNER_SORTS, PRICE_AIMS, SMART_RAP, SMART_MAX, SMART_BOTH, EQUAL_PCT, DRESS_MAX, priceRange, pickPartners, compileSource,
-  newBlock, starterFlow, fromTemplate, compileFlow, parseUserList, formatUserList, validateFlow, isRunnable, ensureGraph, tidy, eliteUses,
+  newBlock, starterFlow, fromTemplate, compileFlow, parseUserList, formatUserList, validateFlow, isRunnable, sameCfg, ensureGraph, tidy, eliteUses,
   chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock, removeBlocks, copyBlocks, pasteBlocks,
   sendRoom, dayKey, OFFER_KINDS, offerKind, partsOf, ownerId, allBlocks
 } from '../common/mass.js';
@@ -87,7 +87,7 @@ function touch({ canvas = true, merge = false, record = true } = {}) {
 }
 
 /** L'envoi en cours de ce scénario tourne encore sur ses réglages d'avant les modifications (déplacer un bloc ne compte pas). */
-const editedJob = () => { const j = jobOf(S.flow?.id); return j && JSON.stringify(compileFlow(S.flow)) !== JSON.stringify(j.cfg) ? j : null; };
+const editedJob = () => { const j = jobOf(S.flow?.id); return j && !sameCfg(compileFlow(S.flow), j.cfg) ? j : null; };
 
 /* ----------------------------- annuler / rétablir -----------------------------
    Chaque changement passe par touch() : on y garde l'état d'avant (100 pas, par scénario). Taper dans un

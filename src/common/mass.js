@@ -713,6 +713,14 @@ export function validateFlow(flow) {
   return out.map(p => (ownerId(p.block) !== p.block ? { ...p, block: ownerId(p.block), part: p.block } : p));
 }
 
+/**
+ * Deux réglages compilés sont-ils les mêmes ? chrome.storage rend les objets avec leurs clés rangées par ordre
+ * alphabétique (constaté le 19 déc. dans le stockage de Brave) : comparer les textes JSON tels quels disait toujours
+ * « modifié » pour un envoi relu du stockage. On compare donc clés triées, à tous les niveaux.
+ */
+const sorted = (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v);
+export const cfgKey = (v) => JSON.stringify(v, sorted);
+export const sameCfg = (a, b) => cfgKey(a) === cfgKey(b);
 export const isRunnable = (flow) => !validateFlow(flow).some(p => p.level === 'error');
 
 const itemsOf = (b) => (b.items || []).map(i => ({ id: Number(i.id), name: String(i.name || '') })).filter(i => i.id > 0);

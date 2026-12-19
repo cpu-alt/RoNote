@@ -3,7 +3,8 @@
 // contactés sautés, pause sur 429 et sur la vérification en deux étapes, l'aperçu n'envoie rien.
 // Aucun réseau : les dépendances sont simulées. Usage : node tools/test-mass.mjs
 const store = new Map();
-const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+// Comme le vrai chrome.storage : une copie, aux clés rangées par ordre alphabétique (ce qui a caché deux bugs jusqu'au 19 déc.).
+const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v), (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(n => [n, x[n]])) : x)));
 const alarms = new Map();
 globalThis.chrome = {
   storage: { local: {
@@ -233,7 +234,11 @@ const ready = () => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['ac
     const u = await R.updateJob(f, clock);
     const after = await R.getJob();
     // « Annuler » remet le scénario comme l'envoi le connaît : l'envoi garde donc le scénario qu'il suit, au lancement puis à chaque mise à jour.
-    check('l’envoi garde le scénario qu’il suit', before.flow?.id === f.id && JSON.stringify(M.compileFlow(after.flow)) === JSON.stringify(after.cfg));
+    // chrome.storage rend les clés triées : l'envoi relu du stockage ne doit pas passer pour « modifié ».
+    const abc = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, abc(v[k])])) : Array.isArray(v) ? v.map(abc) : v);
+    check('réglages relus du stockage (clés triées) : pas « modifié »', JSON.stringify(abc(after.cfg)) !== JSON.stringify(M.compileFlow(f)) && M.sameCfg(M.compileFlow(f), abc(after.cfg)));
+    check('… et un vrai changement se voit toujours', !M.sameCfg(M.compileFlow(f), { ...abc(after.cfg), pace: { ...after.cfg.pace, maxTrades: 6 } }));
+    check('l’envoi garde le scénario qu’il suit', before.flow?.id === f.id && M.sameCfg(M.compileFlow(after.flow), after.cfg));
     check('modifié en route : nouveaux réglages, compteurs et page de la source gardés', u.ok && after.cfg.pace.maxTrades === 5
       && after.stats.examined === before.stats.examined && JSON.stringify(after.src) === JSON.stringify(before.src) && after.status === 'running');
     check('un autre scénario ne change pas l\'envoi en cours', (await R.updateJob({ ...f, id: 'autre' }, clock)).error === 'gone');

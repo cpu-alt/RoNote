@@ -5,6 +5,7 @@ l'utilisateur, pas la liste des commits.
 
 ## En préparation
 
+- **Mass send, « réglages modifiés » à tort** : pendant un envoi, la page annonçait toujours des modifications à appliquer, même juste après les avoir appliquées ou après un simple rafraîchissement. Elle ne le dit plus que quand un réglage a vraiment changé. Et appliquer des modifications ne fait plus repartir les sources de zéro : chacune reprend où elle en était.
 - **Mass send, habillage obligatoire** : dans « Habiller l’offre », la case **Jamais le projected seul**. Sans item à mettre à côté, le joueur est sauté au lieu de recevoir ton projected seul.
 - **Mass send, les exemplaires alternent** : quand tu as plusieurs fois le même item, chaque trade part avec l’exemplaire le moins envoyé. Un trade accepté n’invalide plus tous les autres.
 - **Mass send, modifier pendant l’envoi, refait** : la ligne orange et son long bouton « Continuer avec les nouveaux réglages » disparaissent. Une barre se pose en haut de la toile (« Modifications pas encore appliquées », avec **Annuler** et **Appliquer à l’envoi**), sans rien déplacer dans la page. L’en-tête dit l’état à la place des deux boutons de lancement : **Envoi à jour**, **Appliquer les modifications**, ou **1 réglage à corriger**, qui ouvre le bloc en cause au lieu d’un bouton gris. « Annuler » remet le scénario comme l’envoi le connaît (Ctrl+Z pour revenir). Avec deux envois, l’état suit le scénario ouvert, plus l’onglet regardé, et le journal ne remonte plus en haut à chaque réglage.
