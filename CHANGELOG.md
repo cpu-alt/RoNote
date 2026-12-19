@@ -5,6 +5,7 @@ l'utilisateur, pas la liste des commits.
 
 ## En préparation
 
+- **Trades terminés, plus de marques inutiles** : dans le popup, un trade terminé ne montre plus l’interdit rouge « plus dans l’inventaire » ni l’horloge du hold sur ses items. Une fois le trade fait, l’objet a forcément changé de main. Les deux marques restent sur les trades reçus et envoyés encore ouverts, où elles servent.
 - **Mass send, les « Sinon »** : chaque bloc de l’offre (Items donnés, Trade composé, Stratégie, Items demandés, Profit) a un rond en haut, sa sortie **Sinon**. Tire-la vers un autre bloc du même genre, ou vers un Repli : quand RoNote ne trouve aucune offre pour un joueur, il réessaie avec ce bloc à la place, le reste de la chaîne gardé (un second Profit plus large, d’autres items à donner, un trade écrit à la main…). Le bloc se pose au-dessus, relié par une liaison en pointillés marquée « Sinon », et il a son propre « Sinon » : ils s’essaient dans l’ordre. Le Repli se branche désormais là, plus sur la chaîne (les scénarios existants sont convertis), et il marche aussi après un Trade composé. Le journal note « sinon » sur un trade parti par cette voie.
 - **Mass send, une icône par scénario** : le petit bouton devant le nom du scénario ouvre un choix de 16 icônes, ou l’image d’un des items du scénario. Elle s’affiche dans la liste des scénarios.
 - **Mass send, « Terminé » à tout moment** : dans la fiche d’un bloc, le bouton **Terminé** est toujours là, à côté de « Suivant » : plus besoin de passer chaque bloc pour fermer.

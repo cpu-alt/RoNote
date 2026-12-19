@@ -450,14 +450,17 @@ const goneMark = () => `<i class="ctr-hold gone" title="${escapeHtml(t("plus dan
 const goneSeen = new Map();   // tradeId → [[bool…] ce que je donne, [bool…] ce que je reçois] ; null = demandé
 let goneChain = Promise.resolve();
 const goneSides = (c) => [[Number(data.state?.userId), c.analysis.give?.items || []], [Number(c.partner?.id), c.analysis.get?.items || []]];
-function markGone(c) {
-  const got = c?.analysis && goneSeen.get(c.tradeId);
+const stillOpen = (kind, c) => (kind === 'inbound' || kind === 'outbound') && (!c?.status || ['Open', 'Unknown', 'Pending'].includes(c.status));
+function markGone(c, kind) {
+  if (!c?.analysis) return c;
+  // Trade terminé : l'objet a changé de main (et part en hold), c'est normal. Ni « parti » ni horloge.
+  if (!stillOpen(kind, c)) { goneSides(c).forEach(([, items]) => items.forEach(i => { i.gone = false; i.onHold = false; })); return c; }
+  const got = goneSeen.get(c.tradeId);
   if (got) goneSides(c).forEach(([, items], s) => items.forEach((i, n) => { i.gone = !!got[s]?.[n]; }));
   return c;
 }
 function askGone(kind, c) {
-  const open = !c?.status || ['Open', 'Unknown', 'Pending'].includes(c.status);
-  if (!c?.analysis || !open || (kind !== 'inbound' && kind !== 'outbound') || goneSeen.has(c.tradeId)) return;
+  if (!c?.analysis || !stillOpen(kind, c) || goneSeen.has(c.tradeId)) return;
   goneSeen.set(c.tradeId, null);
   goneChain = goneChain.then(async () => {
     const sides = goneSides(c).map(([owner, items]) => ({ owner,
@@ -466,7 +469,7 @@ function askGone(kind, c) {
     if (!Array.isArray(res?.gone)) return;
     goneSeen.set(c.tradeId, res.gone);
     if (!res.gone.some(s => (s || []).some(Boolean))) return;
-    markGone(cards[kind].get(c.tradeId));
+    markGone(cards[kind].get(c.tradeId), kind);
     if (zoomed) return;   // le zoom se relit à sa prochaine ouverture (zoomHtml repasse par markGone)
     lastListSig = '';
     renderList();
@@ -927,7 +930,7 @@ function zoomSideHtml(title, side, a, incoming) {
 }
 
 function zoomHtml(c, kind) {
-  const a = markGone(c).analysis;
+  const a = markGone(c, kind).analysis;
   const outbound = kind === 'outbound';
   const tone = cardTone(a);
   const expires = c.expiration ? timeUntil(c.expiration) : '';
@@ -3406,7 +3409,7 @@ async function pumpHydrate(kind) {
       if (!res) {
         for (const id of ids) failures[kind].set(id, t('réponse vide'));
       } else {
-        for (const c of res.cards || []) { cards[kind].set(c.tradeId, markGone(c)); askGone(kind, c); }
+        for (const c of res.cards || []) { cards[kind].set(c.tradeId, markGone(c, kind)); askGone(kind, c); }
         for (const f of res.failed || []) failures[kind].set(f.tradeId, f.error);
         if (res.links) data.state.links = res.links;
         if (res.tracked) data.state.tracked = res.tracked;

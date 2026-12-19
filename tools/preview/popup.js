@@ -125,6 +125,8 @@ const CARDS = {
 
 // La suite de « Terminés », au-delà des 25 du relevé : de quoi voir la liste
 // se charger page par page en la faisant défiler.
+// Roblox met en hold ce qui vient d'être échangé : un trade terminé ne doit pas le marquer.
+CARDS.completed[0].analysis?.get?.items?.forEach(i => { i.onHold = true; });
 const OLDER_COMPLETED = Array.from({ length: 60 }, (_, i) => makeCard('completed', i % 2 ? alice : bob,
   [asset(1048037, 3114, 'Bighead')],
   i % 4 === 0 ? [bundle(74870047635131, 13601, 'Snowman Face')] : [asset(1037673, 24448, "Jester's Cap")],
