@@ -45,9 +45,9 @@ const AIM = 0.25;                   // où viser dans la fourchette de profit
 const SCAN = 60;                    // combinaisons regardées par fenêtre
 
 /** La toile : largeur d'un bloc, hauteur de ses ports, écart du rangement. */
-export const NODE_W = 240;
+export const NODE_W = 280;   // 19 déc. : 4 grandes tuiles d'items tiennent dans le tiroir du bloc
 export const PORT_Y = 27;
-const GAP_X = 290, GAP_Y = 150;
+const GAP_X = 330, GAP_Y = 150;
 
 /** Les étapes, dans l'ordre de lecture du chemin. */
 export const STAGES = ['Source', 'Compte', 'Je donne', 'Méthode', 'Je demande', 'Règles', 'Envoi'];

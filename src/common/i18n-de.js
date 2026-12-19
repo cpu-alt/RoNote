@@ -2047,6 +2047,7 @@ export const DE = {
   "Actifs récemment, ou tous": "Kürzlich aktiv, oder alle",
   "À qui ?": "Wem?",
   "Sauf": "Außer",
+  "Demandés": "Angefragt",
   "Quoi ?": "Was?",
   "Sinon · quand": "Sonst · wann",
   "Trade fixe, flip de projecteds ou calculée": "Fester Trade, Projected-Flip oder berechnet",

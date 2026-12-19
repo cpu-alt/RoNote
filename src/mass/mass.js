@@ -202,7 +202,6 @@ function summary(b) {
  * et chaque réglage qui n'est plus celui d'un bloc neuf. Le × d'une pastille
  * retire l'élément ou remet le réglage par défaut. `g` : la branche.
  */
-const BRANCH_ROWS = 5, BRANCH_PILLS = 4;
 function paramsOf(b) {
   const D = BLOCKS[b.type]?.defaults || {};
   const out = [];
@@ -299,59 +298,70 @@ function paramsOf(b) {
 }
 
 /**
- * Ce que le bloc montre sur la toile (maquette V5) : deux ou trois lignes « clé · valeur », et pour l'Offre un aperçu
- * du trade (ce que tu donnes → ce que tu demandes). Les réglages détaillés restent dans sa fiche.
+ * Ce que le bloc montre sur la toile (maquette N2, 19 déc.) : la carte ne garde que son nom. Ses items sortent dans un
+ * tiroir (`trayOf`), ses réglages en branches (`rowsOf`) : [nom, valeur], la valeur étant un texte, une liste de
+ * pastilles, ou `{ html }` pour des tuiles d'items. Les réglages détaillés restent dans sa fiche.
  */
+const CHIPS_MAX = 4;
+/** Des items en tuiles : les copies d'un même item empilées avec leur nombre, `cap` tuiles au plus (la dernière devient « +N »). */
+function itemTiles(list, cap = MAX_SIDE) {
+  const groups = new Map();
+  for (const i of list || []) {
+    const k = String(i.assetId ?? i.bundleId ?? i.id ?? i.name);
+    if (groups.has(k)) groups.get(k).n++; else groups.set(k, { i, n: 1 });
+  }
+  const all = [...groups.values()], shown = all.length > cap ? all.slice(0, cap - 1) : all;
+  const rest = (list || []).length - shown.reduce((sum, g) => sum + g.n, 0);
+  return shown.map(({ i, n }) => `<span class="mt${n > 1 ? ' stk' : ''}" title="${esc(i.name || '')}">${i.thumb ? `<img src="${esc(i.thumb)}" alt="${esc(i.name || '')}">` : ''}${n > 1 ? `<b>×${n}</b>` : ''}</span>`).join('')
+    + (rest > 0 ? `<span class="mt more">+${rest}</span>` : '');
+}
 function rowsOf(b) {
   const n = (x) => (x || []).length;
   const j = (v) => tt('{n} j', { n: v });
+  const pics = (label, list) => (n(list) ? [[label, { html: itemTiles(list, 3) }]] : []);
   switch (b.type) {
     case 'list': return [[tt('Joueurs'), n(b.users) ? String(n(b.users)) : tt('Aucun joueur')]];
     case 'deny': return [[tt('Bots de trade'), tt(b.bots !== false ? 'écartés' : 'contactés')], [tt('Ta liste'), tt('{n} joueurs', { n: n(b.users) })]];
-    case 'rolimons': return [[tt('Item'), itemNames(b)], [tt('En ligne depuis'), j(b.days)]];
-    case 'owners': return [[tt('Item'), itemNames(b)], [tt('Owners'), tt('tous')]];
-    case 'discovery': return [[tt('Paliers'), n(b.tiers) ? b.tiers.join(', ') : tt('tous')], [tt('Inventaire'), Number(b.min) > 0 ? '≥ ' + fmtNum(b.min) : tt('tous')]];
-    case 'deals': return [[tt('Annonces'), sinceShort(b.since)], [tt('Note'), n(b.grades) ? b.grades.join(', ') : tt('toutes')]];
+    // Les items choisis sont dans le tiroir : la ligne « Item » ne reste que pour dire qu'il en manque un.
+    case 'rolimons': return [...(n(b.items) ? [] : [[tt('Item'), itemNames(b)]]), [tt('En ligne depuis'), j(b.days)]];
+    case 'owners': return [...(n(b.items) ? [] : [[tt('Item'), itemNames(b)]]), [tt('Owners'), tt('tous')]];
+    case 'discovery': return [[tt('Paliers'), n(b.tiers) ? [...b.tiers] : tt('tous')], [tt('Inventaire'), Number(b.min) > 0 ? '≥ ' + fmtNum(b.min) : tt('tous')]];
+    case 'deals': return [[tt('Annonces'), sinceShort(b.since)], [tt('Note'), n(b.grades) ? [...b.grades] : tt('toutes')],
+      ...pics(tt('il propose'), b.offers), ...pics(tt('il demande'), b.wants)];
     case 'partners': return [[tt('Période'), j(b.days)], [tt('Au plus'), String(b.max)]];
     case 'account': return [[tt('Échangeables'), S.mine ? String(S.mine.filter(i => !i.onHold).length) : '…'], [tt('Code 2FA'), tt(b.twofa ? 'automatique' : 'à la main')]];
-    case 'fallback': return [[tt('Essaie'), (b.kinds || []).filter(k => FALLBACKS[k]).map(k => tt(FALLBACKS[k][0])).join(' → ') || tt('rien')]];
+    case 'fallback': { const ks = (b.kinds || []).filter(k => FALLBACKS[k]).map(k => tt(FALLBACKS[k][0])); return [[tt('Essaie'), ks.length ? ks : tt('rien')]]; }
     case 'pace': return [[tt('Un trade'), tt('toutes les {n} s', { n: b.delay })], [tt('Durée'), endlessFlow() ? tt('sans fin') : tt('{n} trades au plus', { n: b.maxTrades })]];
     case 'offer': {
       const kind = offerKind(b), [p0] = partsOf(b), get = (t) => partsOf(b).find(x => x.type === t);
-      if (kind === 'fixed') return [[tt('Robux'), `${fmtNum(Number(p0.robux) || 0)} → ${fmtNum(Number(p0.askRobux) || 0)}`]];
+      if (kind === 'fixed') return [];   // tout est dans le tiroir : les items et les Robux de chaque côté
       const st = get('strategy'), mg = get('margin');
-      if (kind === 'flip') return [[tt('Projecteds'), String(n(p0.items))], [tt('Habillé'), tt(p0.dress ? 'oui' : 'non')]];
-      return [[tt('Méthode'), tt(STRATEGIES[st?.kind]?.[0] || 'Standard')], [tt('Profit'), summary(mg)], [tt('Par trade'), tt('{n} items au plus', { n: p0.max })]];
+      // Les exclusions ne comptent que là où RoNote choisit lui-même quoi donner.
+      const except = p0.mode === 'all' || (p0.mode === 'proj' && p0.dress) ? pics(tt('Sauf'), p0.except) : [];
+      const asked = paramsOf(get('request') || {}).filter(x => x.g !== 'mode').map(x => x.label);   // le mode est déjà dit dans le tiroir
+      const want = asked.length ? [[tt('Demandés'), asked.length > CHIPS_MAX ? [...asked.slice(0, CHIPS_MAX - 1), '+' + (asked.length - CHIPS_MAX + 1)] : asked]] : [];
+      if (kind === 'flip') return [[tt('Habillé'), tt(p0.dress ? 'oui' : 'non')], ...except, ...want];
+      return [[tt('Méthode'), tt(STRATEGIES[st?.kind]?.[0] || 'Standard')], [tt('Profit'), summary(mg)], [tt('Par trade'), tt('{n} items au plus', { n: p0.max })], ...except, ...want];
     }
   }
   return [];
 }
-function miniOf(b) {
+/** Le tiroir sous le bloc : ses items en grandes tuiles. Pour l'Offre, une rangée par côté du trade (4 tuiles chacune). */
+function trayOf(b) {
+  const named = (list) => `<div class="tr-l">${itemTiles(list)}${list.length === 1 ? `<span class="tr-n">${esc(list[0].name || '')}</span>` : ''}</div>`;
+  if (b.type === 'rolimons' || b.type === 'owners') return (b.items || []).length ? named(b.items) : '';
   if (b.type !== 'offer') return '';
   const kind = offerKind(b), [p0] = partsOf(b), rq = partsOf(b).find(x => x.type === 'request');
-  const thumbs = (list) => (list || []).length ? `<span class="mm-side">${list.slice(0, 4).map(i => `<span class="mm-t">${i.thumb ? `<img src="${esc(i.thumb)}" alt="">` : ''}</span>`).join('')}${list.length > 4 ? `<span class="mm-n">+${list.length - 4}</span>` : ''}</span>` : '';
-  const text = (t) => `<span class="mm-x">${esc(t)}</span>`;
-  const left = p0.mode === 'all' ? text(tt('Tout ton inventaire')) : thumbs(p0.items) || text(tt('Rien de choisi'));
-  const right = kind === 'fixed' ? thumbs(p0.wants) || text(tt('Rien de choisi'))
-    : text(rq?.mode === 'owned' ? tt("L'item qu'il possède") : kind === 'flip' ? tt('Des items qui se revendent') : tt('Le meilleur de son inventaire'));
-  return `${left}<svg class="mm-a" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M14 7l5 5-5 5"/></svg>${right}`;
-}
-
-function branchHtml(b) {
-  const ps = paramsOf(b);
-  if (!ps.length) return '';
-  const rows = new Map();
-  ps.forEach((p, i) => { if (!rows.has(p.g)) rows.set(p.g, []); rows.get(p.g).push({ ...p, i }); });
-  const pill = (p) => (p.img !== undefined
-    ? `<span class="br pic" title="${esc(p.label)}">${p.img ? `<img src="${esc(p.img)}" alt="">` : `<span class="ph"></span>`}<button class="nodrag" data-prm="${esc(b.id)}:${p.i}" title="${esc(tt('Retirer'))}">${ic('x')}</button></span>`
-    : `<span class="br" title="${esc(p.label)}"><span>${esc(p.label)}</span><button class="nodrag" data-prm="${esc(b.id)}:${p.i}" title="${esc(tt('Retirer'))}">${ic('x')}</button></span>`);
-  const list = [...rows.values()];
-  const row = (r) => {
-    const cap = r[0].img !== undefined ? 6 : BRANCH_PILLS;   // des photos : on en montre plus
-    return `<div class="bl">${r[0].lead ? `<span class="bl-l">${esc(r[0].lead)}</span>` : ''}${r.slice(0, cap).map(pill).join('')}${r.length > cap ? `<span class="br more">+${r.length - cap}</span>` : ''}</div>`;
+  const side = (label, list, text, robux = 0) => {
+    const k = (list || []).length, rx = Number(robux) > 0 ? `<span class="tr-r">+ ${esc(fmtNum(Number(robux)))} R$</span>` : '';
+    return `<div class="tr-h"><span>${esc(label)}</span>${k ? `<span>${esc(tt(k > 1 ? '{n} items' : '1 item', { n: k }))}</span>` : ''}</div>`
+      + (k ? named(list).replace(/<\/div>$/, rx + '</div>') : rx ? `<div class="tr-l">${rx}</div>` : `<div class="tr-x">${esc(text)}</div>`);
   };
-  const hidden = list.slice(BRANCH_ROWS).reduce((n, r) => n + r.length, 0);
-  return `<div class="branch">${list.slice(0, BRANCH_ROWS).map(row).join('')}${hidden ? `<div class="bl"><span class="br more">+${hidden}</span></div>` : ''}</div>`;
+  const give = kind === 'fixed' ? side(tt('Tu donnes'), p0.items, tt('Rien de choisi'), p0.robux)
+    : side(tt('Tu donnes'), p0.mode === 'all' ? [] : p0.items, tt(p0.mode === 'all' ? 'Tout ton inventaire' : 'Rien de choisi'));
+  const ask = kind === 'fixed' ? side(tt('Tu demandes'), p0.wants, tt('Rien de choisi'), p0.askRobux)
+    : side(tt('Tu demandes'), [], rq?.mode === 'owned' ? tt("L'item qu'il possède") : kind === 'flip' ? tt('Des items qui se revendent') : tt('Le meilleur de son inventaire'));
+  return `${give}<div class="tr-d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M7 14l5 5 5-5"/></svg></div>${ask}`;
 }
 
 /* ---------------------------------- côté ---------------------------------- */
@@ -507,9 +517,9 @@ function canvasModel(probs) {
     return {
       id: b.id, x: b.x, y: b.y, w: NODE_W, portY: PORT_Y, tone: tone(def), sel: multi ? S.picked.has(b.id) : b.id === S.sel, err: !!e, warn: !!w, off: !live.has(b.id),
       icon: ic(def.icon), stage: tt(def.label || STAGES[def.stage]) + (b.type === 'offer' ? ' · ' + tt(OFFER_KINDS[offerKind(b)][0]) : ''), title: tt(def.title),
-      rows: rowsOf(b), mini: miniOf(b),
+      rows: rowsOf(b), tray: trayOf(b),
       problem: e ? { level: 'error', text: e.text } : w ? { level: 'warn', text: w.text } : null,
-      branch: '', removable: b.type !== 'account', hasIn: !!ports.in, hasOut: !!ports.out
+      removable: b.type !== 'account', hasIn: !!ports.in, hasOut: !!ports.out
     };
   });
   const edges = [];

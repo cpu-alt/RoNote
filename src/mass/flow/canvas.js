@@ -28741,7 +28741,7 @@ var bridge = {
 // mass-canvas/src/MassNode.jsx
 /**
 * Un bloc du scénario sur la toile : une carte React Flow UI (BaseNode) à la couleur de son étape,
-* ses deux ronds (entrée à gauche, sortie à droite) et, dessous, la branche de ses réglages.
+* ses deux ronds (entrée à gauche, sortie à droite) et, dessous, le tiroir de ses items puis les branches de ses réglages.
 * Les textes et les icônes arrivent déjà traduits et échappés de mass.js (`data`).
 */
 var handleCls = "mass-port !size-3.5 !border-2 !border-[var(--sc)] !bg-[var(--panel)] hover:!bg-[var(--sc)] hover:scale-125";
@@ -28759,7 +28759,7 @@ function MassNode({ id, data, selected }) {
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(BaseNode, {
 				className: cn("mass-card bg-[var(--surface)] border-[var(--line-2)] rounded-[10px] shadow-[0_2px_6px_rgba(0,0,0,.3)]", "hover:ring-0 hover:border-[color-mix(in_srgb,var(--sc)_45%,var(--line-2))] transition-[border-color]", data.err && "border-[color-mix(in_srgb,var(--loss)_70%,transparent)]", !data.err && data.warn && "border-[color-mix(in_srgb,var(--warn)_55%,transparent)]", selected && "!border-[var(--accent)] shadow-[0_0_0_3px_var(--accent-soft)]"),
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(BaseNodeHeader, {
-					className: "px-3 pt-2.5 pb-0 mb-0 gap-2.5",
+					className: "px-3 py-2.5 mb-0 gap-2.5",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 							className: "mass-ico",
@@ -28787,34 +28787,36 @@ function MassNode({ id, data, selected }) {
 							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "size-3.5" })
 						})
 					]
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(BaseNodeContent, {
-					className: "px-0 pt-2 pb-0 gap-y-0",
-					children: [
-						data.mini && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "mass-mini",
-							dangerouslySetInnerHTML: { __html: data.mini }
-						}),
-						data.rows?.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "mass-rows",
-							children: data.rows.map(([k, v], i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "mass-row",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: k }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", {
-									title: v,
-									children: v
-								})]
-							}, i))
-						}),
-						data.problem && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: cn("px-3.5 py-2 text-[11.5px] leading-snug", data.problem.level === "error" ? "text-[var(--loss)]" : "text-[var(--warn)]"),
-							children: data.problem.text
-						}),
-						!data.rows?.length && !data.problem && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "pb-1" })
-					]
+				}), data.problem && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: cn("px-3.5 pb-2.5 text-[11.5px] leading-snug", data.problem.level === "error" ? "text-[var(--loss)]" : "text-[var(--warn)]"),
+					children: data.problem.text
 				})]
 			}),
-			data.branch && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-				className: "mass-branch",
-				dangerouslySetInnerHTML: { __html: data.branch }
+			data.tray && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "mass-tray",
+				dangerouslySetInnerHTML: { __html: data.tray }
+			}),
+			data.rows?.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "mass-tree",
+				children: data.rows.map(([k, v], i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "mass-tw",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "k",
+						children: k
+					}), v?.html ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "v",
+						dangerouslySetInnerHTML: { __html: v.html }
+					}) : Array.isArray(v) ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "v",
+						children: v.map((c, j) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", {
+							className: "c",
+							children: c
+						}, j))
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "v",
+						children: v
+					})]
+				}, i))
 			}),
 			data.hasIn && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BaseHandle, {
 				type: "target",

@@ -1,12 +1,12 @@
 /**
  * Un bloc du scénario sur la toile : une carte React Flow UI (BaseNode) à la couleur de son étape,
- * ses deux ronds (entrée à gauche, sortie à droite) et, dessous, la branche de ses réglages.
+ * ses deux ronds (entrée à gauche, sortie à droite) et, dessous, le tiroir de ses items puis les branches de ses réglages.
  * Les textes et les icônes arrivent déjà traduits et échappés de mass.js (`data`).
  */
 import { memo } from 'react';
 import { Position, useConnection } from '@xyflow/react';
 import { X } from 'lucide-react';
-import { BaseNode, BaseNodeHeader, BaseNodeHeaderTitle, BaseNodeContent } from '@/components/base-node';
+import { BaseNode, BaseNodeHeader, BaseNodeHeaderTitle } from '@/components/base-node';
 import { BaseHandle } from '@/components/base-handle';
 import { cn } from '@/lib/utils';
 import { bridge } from './bridge';
@@ -29,7 +29,7 @@ function MassNode({ id, data, selected }) {
         data.err && 'border-[color-mix(in_srgb,var(--loss)_70%,transparent)]',
         !data.err && data.warn && 'border-[color-mix(in_srgb,var(--warn)_55%,transparent)]',
         selected && '!border-[var(--accent)] shadow-[0_0_0_3px_var(--accent-soft)]')}>
-        <BaseNodeHeader className="px-3 pt-2.5 pb-0 mb-0 gap-2.5">
+        <BaseNodeHeader className="px-3 py-2.5 mb-0 gap-2.5">
           <span className="mass-ico" dangerouslySetInnerHTML={{ __html: data.icon }} />
           <BaseNodeHeaderTitle className="grid min-w-0 leading-tight m-0">
             <span className="text-[10px] font-semibold uppercase tracking-[.06em] text-[var(--sc)] opacity-90">{data.stage}</span>
@@ -42,16 +42,16 @@ function MassNode({ id, data, selected }) {
             </button>
           )}
         </BaseNodeHeader>
-        <BaseNodeContent className="px-0 pt-2 pb-0 gap-y-0">
-          {/* 18 déc. (maquette V5) : l'aperçu du trade (Offre), puis les réglages en lignes « clé · valeur » dans la carte. */}
-          {data.mini && <div className="mass-mini" dangerouslySetInnerHTML={{ __html: data.mini }} />}
-          {data.rows?.length > 0 && <div className="mass-rows">{data.rows.map(([k, v], i) => (
-            <div key={i} className="mass-row"><span>{k}</span><b title={v}>{v}</b></div>))}</div>}
-          {data.problem && <div className={cn('px-3.5 py-2 text-[11.5px] leading-snug', data.problem.level === 'error' ? 'text-[var(--loss)]' : 'text-[var(--warn)]')}>{data.problem.text}</div>}
-          {!data.rows?.length && !data.problem && <div className="pb-1" />}
-        </BaseNodeContent>
+        {data.problem && <div className={cn('px-3.5 pb-2.5 text-[11.5px] leading-snug', data.problem.level === 'error' ? 'text-[var(--loss)]' : 'text-[var(--warn)]')}>{data.problem.text}</div>}
       </BaseNode>
-      {data.branch && <div className="mass-branch" dangerouslySetInnerHTML={{ __html: data.branch }} />}
+      {/* 19 déc. (maquette N2) : la carte ne garde que son nom. Les items sortent dans un tiroir, les réglages en branches. */}
+      {data.tray && <div className="mass-tray" dangerouslySetInnerHTML={{ __html: data.tray }} />}
+      {data.rows?.length > 0 && <div className="mass-tree">{data.rows.map(([k, v], i) => (
+        <div key={i} className="mass-tw"><span className="k">{k}</span>
+          {v?.html ? <span className="v" dangerouslySetInnerHTML={{ __html: v.html }} />
+            : Array.isArray(v) ? <span className="v">{v.map((c, j) => <i key={j} className="c">{c}</i>)}</span>
+            : <span className="v">{v}</span>}
+        </div>))}</div>}
       {data.hasIn && <BaseHandle type="target" position={Position.Left} title={L.input} className={handleCls} style={{ top: data.portY }} />}
       {data.hasOut && <BaseHandle type="source" position={Position.Right} title={L.output} className={handleCls} style={{ top: data.portY }} />}
     </div>

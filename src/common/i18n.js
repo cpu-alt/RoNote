@@ -2210,6 +2210,7 @@ const EN = {
   "Actifs récemment, ou tous": "Recently active, or all",
   "À qui ?": "Who?",
   "Sauf": "Except",
+  "Demandés": "Requested",
   "Quoi ?": "What?",
   "Sinon · quand": "Otherwise · when",
   "Trade fixe, flip de projecteds ou calculée": "Fixed trade, projected flip or calculated",
