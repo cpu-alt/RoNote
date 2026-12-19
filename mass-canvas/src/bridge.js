@@ -5,5 +5,7 @@
 export const bridge = {
   h: {},
   labels: {},
-  canConnect: () => true
+  canConnect: () => true,
+  /** Le genre d'une liaison d'après le rond d'où elle part : 'plus' (« Avec »), true (« Sinon »), false (la chaîne). */
+  kindOf: (handle) => (String(handle || '').startsWith('plus') ? 'plus' : !!handle)
 };

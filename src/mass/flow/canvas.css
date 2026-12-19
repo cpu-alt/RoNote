@@ -1679,6 +1679,94 @@
   opacity: .9;
 }
 
+.flow-host .react-flow__handle.mass-plus {
+  opacity: .5;
+}
+
+.mass-node:hover .react-flow__handle.mass-plus, .react-flow__node.selected .react-flow__handle.mass-plus, .drop-ok .react-flow__handle.mass-plus {
+  opacity: 1;
+}
+
+.flow-host .react-flow__handle.mass-plus.side {
+  left: 22%;
+}
+
+.mass-plus-l {
+  z-index: 2;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--sc);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 12px;
+  transition: opacity .12s;
+  position: absolute;
+  bottom: -19px;
+  left: calc(50% + 11px);
+}
+
+.mass-plus-l.side {
+  left: calc(22% + 11px);
+}
+
+.mass-node:hover .mass-plus-l {
+  opacity: .9;
+}
+
+.flow-host .react-flow__edge-path.wire.plus {
+  stroke: var(--s2);
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .flow-host .react-flow__edge-path.wire.plus {
+    stroke: color-mix(in srgb, var(--s2) 70%, var(--line-2));
+  }
+}
+
+.flow-host .react-flow__edge-path.wire.plus {
+  stroke-dasharray: 2 7;
+  stroke-linecap: round;
+}
+
+.mt.gh {
+  border: 1.5px dashed var(--s2);
+  background: none;
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .mt.gh {
+    border: 1.5px dashed color-mix(in srgb, var(--s2) 55%, var(--line-2));
+  }
+}
+
+.mt.gh {
+  box-shadow: none;
+}
+
+.mass-tray .tr-g {
+  margin-top: 8px;
+}
+
+.mass-tray .tr-g .mt {
+  --z: 30px;
+  border-radius: 9px;
+}
+
+.mass-tray .tr-p {
+  color: var(--dim);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.mass-tray .tr-gl {
+  color: var(--dim);
+  margin-left: 2px;
+  font-size: 11.5px;
+}
+
 .mass-else {
   border: 1px solid var(--line-2);
   background: var(--panel);

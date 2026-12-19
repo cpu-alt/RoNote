@@ -69,7 +69,8 @@ function mergeEdges(prev, model) {
     if (o && o.sig === sig) return o;
     return { id: d.id, source: d.from, target: d.to, type: 'mass', selected: !!d.sel, data: d, sig, deletable: false,
       // Un « Sinon » part du haut d'un bloc et arrive sous son remplaçant.
-      sourceHandle: d.alt ? 'alt' : null, targetHandle: d.alt ? 'altin' : null,
+      // Un « Avec » part du bas d'Items donnés et arrive sur le haut de l'Habillage.
+      sourceHandle: d.alt ? 'alt' : d.plus ? 'plus' : null, targetHandle: d.alt ? 'altin' : d.plus ? 'plusin' : null,
       // Seul le bout d'arrivée se déplace : tirer d'une sortie crée toujours une liaison (et propose d'intercaler un bloc).
       reconnectable: 'target' };
   });
@@ -126,10 +127,10 @@ export default function MassCanvas({ model, onReady }) {
 
   // Lâchée sur un rond valable : React Flow relie. Lâchée sur le corps d'un bloc : on relie aussi
   // (mass.js dit pourquoi si c'est refusé). Lâchée dans le vide : les blocs qui peuvent suivre.
-  const onConnect = useCallback((c) => bridge.h.connect(c.source, c.target, c.sourceHandle === 'alt'), []);
+  const onConnect = useCallback((c) => bridge.h.connect(c.source, c.target, bridge.kindOf(c.sourceHandle)), []);
   const onConnectEnd = useCallback((ev, st) => {
     if (st.isValid || !st.fromNode) return;
-    const out = st.fromHandle?.type === 'source', alt = !!st.fromHandle?.id;
+    const out = st.fromHandle?.type === 'source', alt = bridge.kindOf(st.fromHandle?.id);
     const over = nodeAt(ev);
     if (over && over !== st.fromNode.id) { out ? bridge.h.connect(st.fromNode.id, over, alt) : bridge.h.connect(over, st.fromNode.id, alt); return; }
     if (!over) { const p = point(ev); bridge.h.quickAdd({ from: out ? st.fromNode.id : null, to: out ? null : st.fromNode.id, alt, clientX: p.clientX, clientY: p.clientY }); }
@@ -177,7 +178,7 @@ export default function MassCanvas({ model, onReady }) {
       onDoubleClick={(ev) => { if (ev.target.closest?.('.react-flow__pane') && !ev.target.closest('.react-flow__node')) bridge.h.quickAdd({ clientX: ev.clientX, clientY: ev.clientY }); }}
       onSelectionEnd={onSelectionEnd}
       onConnect={onConnect} onConnectEnd={onConnectEnd}
-      isValidConnection={(c) => bridge.canConnect(c.source, c.target, c.sourceHandle === 'alt')}
+      isValidConnection={(c) => bridge.canConnect(c.source, c.target, bridge.kindOf(c.sourceHandle))}
       edgesReconnectable onReconnect={onReconnect} onReconnectEnd={onReconnectEnd}
       connectionRadius={28} reconnectRadius={8}
       connectionLineStyle={{ stroke: 'var(--accent)', strokeWidth: 2.4, strokeDasharray: '6 6' }}

@@ -70,8 +70,16 @@ export const BLOCK_DOC = {
     ['Parmi ces items', 'Tu choisis une réserve, RoNote monte la meilleure offre avec.'],
     ['Ces items exactement', 'Le même lot part à chaque joueur.'],
     ['Mes projecteds, chacun à son prix', 'Un projected par trade : pour chacun, la perte que tu acceptes, l’égalité ou l’overpay voulu, en value ou en RAP.'],
-    ['Habiller l’offre', 'Ton projected part avec quelques-uns de tes items, contre plusieurs items de son côté : le calcul est moins évident pour lui.'],
+    ['Habiller l’offre', 'Ton projected part avec des items à côté. Ils se règlent dans le bloc Habillage, branché sous celui-ci.'],
     ['Par trade', 'Combien de tes items, au plus, dans une offre (4 au maximum chez Roblox).'],
+    ['Exclusions', 'Les items qui ne partent jamais.']],
+  dress: [
+    ['Avec', 'L’Habillage se branche sous Items donnés, sur sa sortie « Avec »'],
+    ['Items ajoutés à côté du projected, au plus', 'RoNote choisit lui-même l’accompagnement dans ton inventaire, jamais un projected ni un rare. Le prix du projected vaut pour tout le trade.'],
+    ['Jamais le projected seul', 'Sans item à mettre à côté, le joueur est sauté au lieu de recevoir ton projected seul.'],
+    ['Poids de chaque item', 'Chaque item ajouté vaut au plus cette part du projected : il reste la pièce principale.'],
+    ['Demande minimale', 'La demande Rolimon’s des items à value ajoutés. Un item en baisse n’est jamais pris.'],
+    ['Genre d’items', 'Un item « RAP seulement » n’a pas de value : le joueur lit son RAP.'],
     ['Exclusions', 'Les items qui ne partent jamais.']],
   strategy: [
     ['Standard', 'La marge se calcule sur la base choisie, rien de plus.'],

@@ -30,7 +30,8 @@ import {
   PARTNER_KINDS, PARTNER_SORTS, PRICE_AIMS, SMART_RAP, SMART_MAX, SMART_BOTH, EQUAL_PCT, DRESS_MAX, priceRange, pickPartners, compileSource,
   newBlock, starterFlow, fromTemplate, compileFlow, parseUserList, formatUserList, validateFlow, isRunnable, sameCfg, ensureGraph, tidy, eliteUses,
   chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock, removeBlocks, copyBlocks, pasteBlocks,
-  sendRoom, dayKey, ownerId, allBlocks, FLOW_ICONS, cleanMark, hasAlt, altsOf, usedBlocks
+  sendRoom, dayKey, ownerId, allBlocks, FLOW_ICONS, cleanMark, hasAlt, altsOf, usedBlocks,
+  dressOf, dressPreview, DRESS_DY, DRESS_SHARES, DRESS_KINDS, DRESS_ORDERS
 } from '../common/mass.js';
 import { SEND_LIMIT, sentWindow } from '../common/state.js';
 import { vaultOf, openSecret, massSecret, holdForMass, releaseMass, secretFromPassword, keepOpen } from '../common/totp.js';
@@ -139,7 +140,8 @@ function summary(b) {
       if (b.mode === 'proj') {
         const n = (b.items || []).length;
         const say = n ? tt(n > 1 ? (samePrice(b) ? '{n} projecteds, au même prix' : '{n} projecteds, chacun à son prix') : '1 projected, à son prix', { n }) : tt('Aucun projected choisi');
-        return b.dress ? `${say} · ${tt(b.fillMax === 'smart' ? 'offre habillée (Smart)' : 'offre habillée')}` : say;
+        const d = dressOf(S.flow, b);
+        return d ? `${say} · ${tt(d.fillMax === 'smart' ? 'offre habillée (Smart)' : 'offre habillée')}` : say;
       }
       if (b.mode === 'all') {
         const x = (b.except || []).length;
@@ -245,7 +247,6 @@ function paramsOf(b) {
     case 'give':
       set('mode', v => tt(GIVE_MODES[v]?.[0] || v));
       if (b.mode === 'all') { set('group', v => tt(ITEM_GROUPS[v]?.[0] || v)); pics('except', tt('sauf')); } else pics('items');
-      if (b.mode === 'proj' && b.dress) pics('except', tt('sauf'));
       if (b.mode !== 'fixed' && b.mode !== 'proj') set('max', v => tt('≤ {n} par trade', { n: v }));
       break;
     case 'strategy':
@@ -326,10 +327,16 @@ function rowsOf(b) {
     case 'account': return [[tt('Échangeables'), S.mine ? String(S.mine.filter(i => !i.onHold).length) : '…'], [tt('Code 2FA'), tt(b.twofa ? 'automatique' : 'à la main')]];
     case 'fallback': { const ks = (b.kinds || []).filter(k => FALLBACKS[k]).map(k => tt(FALLBACKS[k][0])); return [[tt('Essaie'), ks.length ? ks : tt('rien')]]; }
     case 'pace': return [[tt('Un trade'), tt('toutes les {n} s', { n: b.delay })], [tt('Durée'), endlessFlow() ? tt('sans fin') : tt('{n} trades au plus', { n: b.maxTrades })]];
+    case 'dress': return [[tt('Nombre'), b.fillMax === 'smart' ? tt('Smart : 1 à {n}', { n: DRESS_MAX }) : tt('{n} items au plus', { n: dressMax(b) })],
+      ...(b.must ? [[tt('Projected seul'), tt('jamais')]] : []),
+      [tt('Poids'), tt('≤ {n} % du projected', { n: dressShare(b) })],
+      ...(dressDemand(b) !== 3 ? [[tt('Demande'), tt('{d} ou mieux', { d: tt(DEMANDS[dressDemand(b)]) })]] : []),
+      ...(DRESS_KINDS[b.kinds] ? [[tt('Genre'), tt(DRESS_KINDS[b.kinds])]] : []),
+      ...pics(tt('Seulement'), b.companions), ...pics(tt('Sauf'), b.except)];
     case 'give': {
       // Les exclusions ne comptent que là où RoNote choisit lui-même quoi donner.
-      const except = b.mode === 'all' || (b.mode === 'proj' && b.dress) ? pics(tt('Sauf'), b.except) : [];
-      if (b.mode === 'proj') return [[tt('Habillé'), tt(!b.dress ? 'non' : b.dressMust ? 'toujours' : 'oui')], ...except];
+      const except = b.mode === 'all' ? pics(tt('Sauf'), b.except) : [];
+      if (b.mode === 'proj') return [];
       return [...(b.mode === 'all' && ITEM_GROUPS[b.group] && b.group !== 'all' ? [[tt('Genre'), tt(ITEM_GROUPS[b.group][0])]] : []),
         ...(b.mode === 'fixed' ? [] : [[tt('Par trade'), tt('{n} items au plus', { n: b.max })]]), ...except];
     }
@@ -345,6 +352,17 @@ function rowsOf(b) {
 }
 /** Le tiroir sous le bloc : ses items en grandes tuiles (4 par rangée). Le Trade composé a une rangée par côté du trade. */
 const GIVE_TRAY = { pool: 'La réserve', fixed: 'Le lot, tel quel', proj: 'Tes projecteds' };
+/** Les réglages d'un Habillage, ramenés à leurs valeurs permises (ce que compileFlow lit). */
+const dressMax = (d) => (d.fillMax === 'smart' ? DRESS_MAX : Math.min(DRESS_MAX, Math.max(1, Math.round(Number(d.fillMax) || 2))));
+const dressShare = (d) => (DRESS_SHARES.includes(Number(d.share)) ? Number(d.share) : 50);
+const dressDemand = (d) => ([2, 4].includes(Number(d.demand)) ? Number(d.demand) : 3);
+/** Le bloc Items donnés sous lequel cet Habillage est branché. */
+const hostOf = (d) => S.flow.blocks.find(g => g.type === 'give' && dressOf(S.flow, g) === d) || null;
+/** Celui qui reçoit un nouvel Habillage : le bloc choisi, sinon le premier sans habillage (les projecteds d'abord). */
+function dressHost(f) {
+  const gives = usedBlocks(f).filter(g => g.type === 'give' && !dressOf(f, g));
+  return gives.find(g => g.id === S.sel) || gives.find(g => g.mode === 'proj') || gives[0] || null;
+}
 function trayOf(b) {
   const named = (list) => `<div class="tr-l">${itemTiles(list)}${list.length === 1 ? `<span class="tr-n">${esc(list[0].name || '')}</span>` : ''}</div>`;
   const side = (label, list, text, robux = 0) => {
@@ -355,7 +373,20 @@ function trayOf(b) {
   const say = (text) => `<div class="tr-x">${esc(text)}</div>`;
   switch (b.type) {
     case 'rolimons': case 'owners': return (b.items || []).length ? named(b.items) : '';
-    case 'give': return b.mode === 'all' ? say(tt('Tout ton inventaire')) : side(tt(GIVE_TRAY[b.mode] || GIVE_TRAY.pool), b.items, tt(b.mode === 'proj' ? 'Aucun projected choisi' : 'Rien de choisi'));
+    case 'give': {
+      if (b.mode === 'all') return say(tt('Tout ton inventaire'));
+      const html = side(tt(GIVE_TRAY[b.mode] || GIVE_TRAY.pool), b.items, tt(b.mode === 'proj' ? 'Aucun projected choisi' : 'Rien de choisi'));
+      // Habillé : les places à côté du projected, en pointillés (le bloc Habillage, dessous, dit avec quoi).
+      const d = b.mode === 'proj' && (b.items || []).length ? dressOf(S.flow, b) : null;
+      return d ? `${html}<div class="tr-l tr-g"><span class="tr-p" aria-hidden="true">+</span>${'<span class="mt gh"></span>'.repeat(dressMax(d))}<span class="tr-gl">${esc(tt('Habillage'))}</span></div>` : html;
+    }
+    case 'dress': {
+      const g = hostOf(b), pv = g && dressPreview(S.flow, g, S.mine);
+      if (!pv) return say(tt(!g ? 'À brancher sous Items donnés' : g.mode !== 'proj' ? 'Seulement avec tes projecteds' : !S.mine ? 'Chargement de ton inventaire…' : 'Choisis d’abord un projected'));
+      const n = pv.items.length;
+      return `<div class="tr-h"><span>${esc(tt('À côté du projected'))}</span>${n ? `<span>${esc(tt(n > 1 ? '{n} possibles' : '1 possible', { n: n >= POOL_CAP - 1 ? n + '+' : n }))}</span>` : ''}</div>`
+        + (n ? `<div class="tr-l">${itemTiles(pv.items)}</div>` : say(tt('Aucun de tes items ne convient')));
+    }
     case 'request': return say(b.mode === 'owned' ? tt("L'item qu'il possède") : activeBlocks(S.flow).some(x => x.type === 'strategy' && x.kind === 'flip') ? tt('Des items qui se revendent') : tt('Le meilleur de son inventaire'));
     case 'compose': return `${side(tt('Tu donnes'), b.items, tt('Rien de choisi'), b.robux)}<div class="tr-d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M7 14l5 5 5-5"/></svg></div>${side(tt('Tu demandes'), b.wants, tt('Rien de choisi'), b.askRobux)}`;
   }
@@ -476,6 +507,7 @@ const PALETTE = [
   ['Quoi ?', [
     ['give', 'Items donnés', 'Des items, ou tout ton inventaire'],
     ['compose', 'Trade composé', 'Tes items et des Robux contre les siens'],
+    ['dress', 'Habillage', 'Des items à côté de ton projected'],
     ['strategy', 'Stratégie', 'Type d’offre, value ou RAP'],
     ['request', 'Items demandés', 'Ses items, et ce que tu refuses'],
     ['margin', 'Profit', 'Ta fourchette de gain']
@@ -545,19 +577,21 @@ function canvasModel(probs) {
     const e = ps.find(p => p.level === 'error'), w = ps.find(p => p.level === 'warn');
     return {
       id: b.id, x: b.x, y: b.y, w: NODE_W, portY: PORT_Y, tone: tone(def), sel: multi ? S.picked.has(b.id) : b.id === S.sel, err: !!e, warn: !!w, off: !live.has(b.id),
-      icon: faceOf(b), stage: (isAlt.has(b.id) ? tt('Sinon') + ' · ' : '') + tt(def.label || STAGES[def.stage]), title: b.type === 'account' && S.meName ? S.meName : tt(def.title),
+      icon: faceOf(b), stage: (isAlt.has(b.id) ? tt('Sinon') + ' · ' : b.type === 'dress' && hostOf(b) ? tt('Avec') + ' · ' : '') + tt(def.label || STAGES[def.stage]), title: b.type === 'account' && S.meName ? S.meName : tt(def.title),
       rows: rowsOf(b), tray: trayOf(b),
       problem: e ? { level: 'error', text: e.text } : w ? { level: 'warn', text: w.text } : null,
       // Un remplaçant (« Sinon ») n'a pas de sortie vers la chaîne : elle continue après le bloc qu'il remplace.
-      removable: b.type !== 'account', hasIn: !!ports.in, hasOut: !!ports.out && !isAlt.has(b.id) && b.type !== 'fallback', hasAlt: hasAlt(b.type), isAlt: isAlt.has(b.id)
+      removable: b.type !== 'account', hasIn: !!ports.in, hasOut: !!ports.out && !isAlt.has(b.id) && b.type !== 'fallback', hasAlt: hasAlt(b.type), isAlt: isAlt.has(b.id),
+      // « Avec » : la sortie du bas d'Items donnés (montrée pour des projecteds, ou déjà reliée), l'entrée du haut de l'Habillage.
+      hasPlus: b.type === 'give', plusOn: b.type === 'give' && (b.mode === 'proj' || !!dressOf(S.flow, b)), isPlus: b.type === 'dress'
     };
   });
   const edges = [];
   S.flow.links.forEach((l, i) => {
     const a = blockById(l.from), b = blockById(l.to);
     if (!a || !b) return;
-    const cls = [l.alt ? 'alt' : '', isSource(a) ? 'src' : '', BLOCKS[a.type]?.deny ? 'deny' : '', live.has(b.id) ? '' : 'off', badTo.has(b.id) && !isSource(a) ? 'bad' : ''].join(' ').trim();
-    edges.push({ id: `l${i}:${l.from}>${l.to}`, i, from: l.from, to: l.to, alt: !!l.alt, cls, sel: i === S.selLink });
+    const cls = [l.alt ? 'alt' : '', l.plus ? 'plus' : '', isSource(a) ? 'src' : '', BLOCKS[a.type]?.deny ? 'deny' : '', live.has(b.id) ? '' : 'off', badTo.has(b.id) && !isSource(a) ? 'bad' : ''].join(' ').trim();
+    edges.push({ id: `l${i}:${l.from}>${l.to}`, i, from: l.from, to: l.to, alt: !!l.alt, plus: !!l.plus, cls, sel: i === S.selLink });
   });
   return { nodes, edges, canUndo: H.past.length > 0, canRedo: H.future.length > 0, hand: S.hand, minimap: S.minimap,
     multi: multi ? { ids: [...S.picked], label: tt('{n} blocs', { n: S.picked.size }) } : null,
@@ -569,6 +603,26 @@ function renderCanvas() {
   S.cv?.update(canvasModel(probs));
   renderProblems(probs);
   renderPalette();
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(settleDress, 140);   // une fois les blocs mesurés par la toile
+}
+/**
+ * Items donnés grandit avec son tiroir (un projected de plus, les places de l'habillage) : l'Habillage rangé
+ * dessous descend d'autant, pour ne jamais passer sous le bloc. Il ne remonte pas tout seul.
+ */
+let settleTimer = 0;
+const DRESS_GAP = 56;
+function settleDress() {
+  const hs = S.cv?.heights?.();
+  if (!hs || !S.flow) return;
+  let moved = false;
+  for (const g of S.flow.blocks) {
+    const d = g.type === 'give' && dressOf(S.flow, g), h = hs.get(g.id);
+    if (!d?.id || !h || Math.abs(d.x - g.x) >= NODE_W) continue;
+    const y = Math.round(g.y + h + DRESS_GAP);
+    if (d.y < y && d.y + (hs.get(d.id) || 0) > g.y) { d.y = y; moved = true; }
+  }
+  if (moved) { S.cv.update(canvasModel(problems())); touch({ canvas: false, record: false }); }
 }
 
 /** Les gestes sur la toile React Flow : chacun modifie le scénario ici, puis la toile est redessinée. */
@@ -624,14 +678,19 @@ const canvasHandlers = {
     const l = S.flow.links[i];
     if (!l) return;
     const g = disconnect(S.flow, l.from, l.to);
-    const bad = linkProblem(g, a, b, !!l.alt);
+    const kind = l.plus ? 'plus' : !!l.alt;
+    const bad = linkProblem(g, a, b, kind);
     if (bad) { toast(tt(bad.msg, translateVars(bad.vars))); renderCanvas(); return; }
-    S.flow = connect(g, a, b, !!l.alt); S.selLink = null;
+    S.flow = connect(g, a, b, kind); S.selLink = null;
     touch();
   },
   removeLink(i) { S.selLink = i; removeSelected(); renderInspector(); },
   remove(id) { S.sel = id; S.selLink = null; removeSelected(); },
-  quickAdd({ from = null, to = null, alt = false, clientX, clientY }) { openQuickAdd({ clientX, clientY }, from, to, alt); },
+  quickAdd({ from = null, to = null, alt = false, clientX, clientY }) {
+    // « Avec » lâché dans le vide : un seul bloc possible, il se pose là.
+    if (alt === 'plus') { const at = toWorld({ clientX, clientY }); addAt('dress', { x: at.x - NODE_W / 2, y: at.y }, from, null, 'plus'); return; }
+    openQuickAdd({ clientX, clientY }, from, to, alt);
+  },
   undo: () => histGo(-1),
   redo: () => histGo(1),
   tidy() { S.flow = tidy(S.flow, S.cv.heights()); touch(); requestAnimationFrame(() => S.cv.fit(300)); }
@@ -647,7 +706,8 @@ function mountFlow() {
     dupe: tt('Dupliquer (Ctrl+D)'), dupeShort: tt('Dupliquer'), align: tt('Aligner sur une ligne'), alignShort: tt('Aligner'),
     removeMany: tt('Retirer ces blocs (Suppr)'), removeShort: tt('Retirer'),
     settings: tt('Régler'), settingsTip: tt('Ouvrir les réglages (double-clic ou Entrée)'), removeOne: tt('Retirer ce bloc (Suppr)'),
-    alt: tt('Sinon : tire une liaison vers le bloc à essayer à la place quand aucune offre n’est trouvée'), altShort: tt('Sinon')
+    alt: tt('Sinon : tire une liaison vers le bloc à essayer à la place quand aucune offre n’est trouvée'), altShort: tt('Sinon'),
+    plus: tt('Avec : tire une liaison vers l’Habillage, les items qui partent à côté de ton projected'), plusShort: tt('Avec')
   }, (a, b, alt = false) => a !== b && !linkProblem(S.flow, a, b, alt));
 }
 
@@ -803,6 +863,7 @@ function linkLogical(f, b) {
   const chain = chainOf(f).filter(c => c.id !== b.id);
   if (!chain.length || def.soon) return f;
   if (def.target) return connect(f, b.id, chain[0].id);
+  if (b.type === 'dress') { const g = dressHost(f); return g ? connect(f, g.id, b.id, 'plus') : f; }
   const tail = altTail(f, b);
   if (tail) return connect(f, tail.id, b.id, true);
   const after = chain.filter(c => BLOCKS[c.type].stage <= def.stage && c.type !== 'pace').at(-1);
@@ -859,6 +920,12 @@ function insertSmart(type) {
     nb = newBlock(type, freeSpot((acc?.x ?? 340) - 300, top));
     f = { ...f, blocks: [...f.blocks, nb] };
     if (acc) f = connect(f, nb.id, acc.id);
+  } else if (type === 'dress') {
+    // L'Habillage : sous le bloc Items donnés qu'il habille.
+    const g = dressHost(f);
+    nb = newBlock(type, freeSpot(g ? g.x : 340, g ? g.y + (S.cv?.heights?.().get(g.id) || DRESS_DY - DRESS_GAP) + DRESS_GAP : 300));
+    f = { ...f, blocks: [...f.blocks, nb] };
+    if (g) f = connect(f, g.id, nb.id, 'plus');
   } else if (altTail(f, { id: '', type })) {
     // Le Repli : au-dessus du bloc dont il prend le « Sinon ».
     const tail = altTail(f, { id: '', type });
@@ -887,6 +954,14 @@ function insertSmart(type) {
 function addAt(type, at, linkFrom = null, linkTo = null, alt = false) {
   const nb = newBlock(type, { x: snap(at.x), y: snap(at.y) });
   let f = { ...S.flow, blocks: [...S.flow.blocks, nb] };
+  if (alt === 'plus') {
+    const root = blockById(linkFrom), had = dressOf(S.flow, root);
+    if (had?.id) { focusBlock(had.id); return; }   // déjà habillé : on ouvre le sien
+    if (root && Math.abs(nb.x - root.x) < 70) nb.x = root.x;
+    S.flow = connect(f, linkFrom, nb.id, 'plus'); S.sel = nb.id; S.selLink = null; S.open = true;
+    touch(); renderInspector();
+    return;
+  }
   if (alt) {
     // Lâché à peu près au-dessus du bloc : pile au-dessus, la liaison monte droit.
     const root = blockById(linkFrom);
@@ -1237,7 +1312,7 @@ function glide(el, from) {
 /** L'inspecteur glisse par-dessus la toile quand un bloc, une liaison ou l'aide est choisi. */
 function renderInspector() {
   const el = $('#inspector');
-  if (S.pick && (ownerId(S.pick.block) !== S.sel || !['give', 'compose'].includes(block()?.type) || block().mode !== S.pick.mode)) closePicker();
+  if (S.pick && (ownerId(S.pick.block) !== S.sel || !['give', 'compose', 'dress'].includes(block()?.type) || block().mode !== S.pick.mode)) closePicker();
   else if (S.pick) fillPicker();   // Ctrl+Z, une vignette retirée dans l'inspecteur…
   // Une liaison choisie n'ouvre rien : son × sur la toile, ou Suppr, la coupe.
   const open = !!(S.open && block());
@@ -1354,20 +1429,7 @@ function bodyOf(b) {
             tt(Number(b.share || 0)
               ? 'Toujours une win en value pour toi (jamais sous l’égalité). Plus le curseur va à droite, plus RoNote préfère les offres où il voit un gros gain au RAP, quitte à te laisser un peu moins de value.'
               : 'RoNote prend le plus de value pour toi, tant que le joueur gagne au moins 5 % au RAP.')) : '')
-          // `dress` seul : retirer l'extension garde l'accompagnement et les exclusions déjà choisis.
-          + exts(b, [{ id: 'dress', keys: ['dress'], active: () => !!b.dress, add: (x) => { x.dress = true; }, icon: 'layers', label: tt('Habiller l’offre'),
-            help: tt('Ton projected part avec quelques-uns de tes items, contre plusieurs items de son côté : le calcul est moins évident pour lui.'),
-            html: () => `<div class="field"><span class="lab">${esc(tt('Items ajoutés à côté du projected, au plus'))}</span>
-                ${seg('fillMax', b.fillMax ?? 2, [...Array(DRESS_MAX).keys()].map(k => [String(k + 1), String(k + 1)]).concat([['smart', 'Smart']]))}</div>`
-              + note(b.fillMax === 'smart'
-                ? tt('Smart : RoNote essaie 1 à {n} items et garde le nombre qui fait la meilleure offre. Il mêle des items à value et des items RAP seulement (le joueur lit le RAP), jamais un projected ni un rare, chacun pas plus de la moitié du RAP du projected. Le prix du projected vaut pour tout le trade.', { n: DRESS_MAX })
-                : tt('RoNote choisit lui-même l’accompagnement dans ton inventaire : des items qui se revendent bien (demande Bonne ou mieux, pas en baisse), jamais un projected ni un rare, et pas plus de la moitié du projected. Le prix du projected vaut pour tout le trade.'))
-              + row('lock', tt('Jamais le projected seul'), toggle('dressMust', !!b.dressMust),
-                tt('Sans item à mettre à côté, le joueur est sauté au lieu de recevoir ton projected seul.'))
-              + invPicker(b, 'companions', { label: tt('Accompagnement : seulement ces items'), add: tt('Choisir les items'),
-                empty: tt('Vide : RoNote choisit lui-même dans ton inventaire, hors exclusions. Choisis des items pour qu’il ne prenne qu’eux.') })
-              + invPicker(b, 'except', { label: tt('Exclusions : jamais données'), add: tt('Ajouter une exclusion'),
-                empty: tt('Aucune exclusion : tout item qui se revend bien peut accompagner un projected.') }) }]);
+          + dressCard(b);
       } else if (b.mode !== 'smart') {
         body += (b.mode === 'fixed' ? '' : perTrade)
           + group('box', b.mode === 'fixed' ? tt('Le lot') : tt('La réserve'), invPicker(b, 'items', { label: '', add: tt('Ajouter un de tes items'), empty: tt('Aucun item : ajoute ceux que tu veux donner.') }));
@@ -1427,6 +1489,7 @@ function bodyOf(b) {
         + exts(b, [limit(tt('Joueurs contactés, au plus'), tt(b.watch !== false ? 'Au départ, ce nombre de joueurs au plus, les plus récents d’abord ; ensuite, chaque nouveau profil.' : 'Cette source s’arrête après ce nombre de joueurs, les plus récents d’abord.'))]);
       break;
     case 'list': body = usersCards(b); break;
+    case 'dress': body = dressBody(b); break;
     case 'deny': body = excludeCards(b); break;
     case 'partners': {
       const kinds = Array.isArray(b.kinds) ? b.kinds : Object.keys(PARTNER_KINDS);
@@ -1603,7 +1666,7 @@ const closeBtn = () => `<button class="mini insp-x" data-close-insp title="${esc
 /** Le bloc de la chaîne que ce bloc remplace (« Sinon »), s'il est branché sur une de ces sorties. */
 const altRoot = (b) => altsOf(S.flow).find(a => a.block.id === b.id)?.root || null;
 /** Le nom d'un bloc dans la fiche : un remplaçant s'annonce (« Sinon · Profit »). */
-const stepName = (b) => (altRoot(b) ? tt('Sinon') + ' · ' : '') + tt(BLOCKS[b.type].title);
+const stepName = (b) => (altRoot(b) ? tt('Sinon') + ' · ' : b.type === 'dress' && hostOf(b) ? tt('Avec') + ' · ' : '') + tt(BLOCKS[b.type].title);
 const head = (b, def) => `<header class="insp-h ${tone(def)}">
     <div class="insp-top"><span class="ico">${faceOf(b)}</span>
       <span class="insp-t"><small>${esc((altRoot(b) ? tt('Sinon') + ' · ' : '') + tt(def.label || STAGES[def.stage]))}</small><b id="insp-title">${esc(tt(def.title))}</b></span>
@@ -1614,7 +1677,8 @@ const head = (b, def) => `<header class="insp-h ${tone(def)}">
 function blockSeq() {
   // Chaque remplaçant (« Sinon ») juste après le bloc qu'il remplace.
   const alts = altsOf(S.flow);
-  const seq = [...S.flow.blocks.filter(isSource), ...chainOf(S.flow).flatMap(b => [b, ...alts.filter(a => a.root === b).map(a => a.block)])];
+  const own = (b) => { const d = dressOf(S.flow, b); return d?.id ? [b, d] : [b]; };   // l'Habillage juste après son bloc
+  const seq = [...S.flow.blocks.filter(isSource), ...chainOf(S.flow).flatMap(b => [...own(b), ...alts.filter(a => a.root === b).flatMap(a => own(a.block))])];
   for (const b of S.flow.blocks) if (!seq.includes(b)) seq.push(b);
   return seq;
 }
@@ -1639,6 +1703,40 @@ function footBtn(b) {
       : `<button class="btn primary" data-close-insp>${ic('check')}<span>${esc(tt('Terminé'))}</span></button>`}</footer>`;
 }
 const note = (text) => `<p class="insp-note">${esc(text)}</p>`;
+/** Dans la fiche d'Items donnés (projecteds) : l'habillage est un bloc à part, branché dessous. D'ici on l'ajoute ou on l'ouvre. */
+function dressCard(b) {
+  const d = dressOf(S.flow, b);
+  return group('layers', tt('Habiller l’offre'), `<p class="muted">${esc(tt(d ? 'Ton projected part avec des items à côté. Ils se règlent dans le bloc Habillage, branché sous celui-ci.'
+    : 'Ton projected part avec quelques-uns de tes items, contre plusieurs items de son côté : le calcul est moins évident pour lui.'))}</p>
+    <button class="btn" ${d?.id ? `data-step="${esc(d.id)}"` : 'data-dress-add'}>${ic(d ? 'settings' : 'plus')}<span>${esc(tt(d ? 'Régler l’habillage' : 'Ajouter un Habillage'))}</span></button>`);
+}
+/** La fiche de l'Habillage : combien d'items, lesquels, et ce que RoNote mettrait aujourd'hui à côté du projected. */
+function dressBody(b) {
+  const g = hostOf(b), smart = b.fillMax === 'smart';
+  const pv = g && S.mine ? dressPreview(S.flow, g, S.mine) : null;
+  const why = !g ? tt('Ce bloc n’est branché sous aucun bloc Items donnés : tire la sortie « Avec », en bas d’Items donnés, jusqu’ici.')
+    : g.mode !== 'proj' ? tt('L’Habillage ne sert qu’avec tes projecteds : passe Items donnés sur « Mes projecteds ».')
+    : !S.mine ? (S.mineErr || tt('Chargement de ton inventaire…')) : !pv ? tt('Choisis d’abord un projected dans Items donnés.') : '';
+  return row('layers', tt('Items ajoutés à côté du projected, au plus'), seg('fillMax', b.fillMax ?? 2, [...Array(DRESS_MAX).keys()].map(k => [String(k + 1), String(k + 1)]).concat([['smart', 'Smart']])),
+      tt(smart ? 'Smart : RoNote essaie 1 à {n} items et garde le nombre qui fait la meilleure offre. Le prix du projected vaut pour tout le trade.'
+        : 'RoNote choisit lui-même l’accompagnement dans ton inventaire, jamais un projected ni un rare. Le prix du projected vaut pour tout le trade.', { n: DRESS_MAX }))
+    + row('lock', tt('Jamais le projected seul'), toggle('must', !!b.must), tt('Sans item à mettre à côté, le joueur est sauté au lieu de recevoir ton projected seul.'))
+    + row('scale', tt('Poids de chaque item'), seg('share', String(dressShare(b)), DRESS_SHARES.map(n => [String(n), `${n} %`])),
+      tt('Chaque item ajouté vaut au plus cette part du projected : il reste la pièce principale.'))
+    + row('chart', tt('Demande minimale'), seg('demand', String(dressDemand(b)), [2, 3, 4].map(n => [String(n), tt(DEMANDS[n])])),
+      tt('La demande Rolimon’s des items à value ajoutés. Un item en baisse n’est jamais pris.'))
+    + row('box', tt('Genre d’items'), seg('kinds', DRESS_KINDS[b.kinds] ? b.kinds : smart ? 'both' : 'value', Object.entries(DRESS_KINDS).map(([k, v]) => [k, tt(v)])),
+      tt('Un item « RAP seulement » n’a pas de value : le joueur lit son RAP.'))
+    + row('list', tt('Lesquels d’abord'), seg('order', DRESS_ORDERS[b.order] ? b.order : 'top', Object.entries(DRESS_ORDERS).map(([k, v]) => [k, tt(v)])),
+      tt('Quand plus de {n} de tes items conviennent, ceux que RoNote garde pour monter l’offre.', { n: POOL_CAP - 1 }))
+    + group('eye', tt('Aperçu'), why ? `<p class="muted">${esc(why)}</p>` : pv.items.length
+      ? `<p class="muted">${esc(tt(pv.items.length > 1 ? 'Avec ces réglages, {n} de tes items peuvent partir à côté de « {name} ».' : 'Avec ces réglages, 1 de tes items peut partir à côté de « {name} ».', { n: pv.items.length >= POOL_CAP - 1 ? pv.items.length + '+' : pv.items.length, name: pv.proj.name || '?' }))}</p><div class="tiles">${pv.items.map(i => tileHtml(i)).join('')}</div>`
+      : `<p class="warn-t">${esc(tt('Avec ces réglages, aucun de tes items ne peut partir à côté de « {name} » : élargis le poids, la demande ou le genre.', { name: pv.proj.name || '?' }))}</p>`)
+    + invPicker(b, 'companions', { label: tt('Accompagnement : seulement ces items'), add: tt('Choisir les items'),
+      empty: tt('Vide : RoNote choisit lui-même dans ton inventaire, hors exclusions. Choisis des items pour qu’il ne prenne qu’eux.') })
+    + invPicker(b, 'except', { label: tt('Exclusions : jamais données'), add: tt('Ajouter une exclusion'),
+      empty: tt('Aucune exclusion : tout item qui se revend bien peut accompagner un projected.') });
+}
 
 /* ----------------------------- Authentificateur -----------------------------
    Le bloc lie le code 2FA automatique (totp.js) à l'envoi : le mot de passe RoNote tapé une fois, la clé
@@ -2483,6 +2581,7 @@ function bind() {
   insp.addEventListener('click', (ev) => {
     // Un clic sur le fond assombri ferme la fiche (le bloc reste choisi).
     if (ev.target === insp || ev.target.closest('[data-close-insp]')) { S.open = false; renderCanvas(); renderInspector(); return; }
+    if (ev.target.closest('[data-dress-add]')) { insertSmart('dress'); return; }
     const st = ev.target.closest('[data-step]');
     if (st) { focusBlock(st.dataset.step); return; }
     const b = block();
@@ -2740,7 +2839,7 @@ async function boot() {
     if (m?.items) S.mine = m.items.sort((a, b) => (b.value || 0) - (a.value || 0));
     else S.mineErr = tt("Ton inventaire n'a pas pu être lu : {e}", { e: m?.error || tt('pas de réponse') });
     renderCanvas();
-    if (['give', 'account', 'compose'].includes(block()?.type)) renderInspector();
+    if (['give', 'account', 'compose', 'dress'].includes(block()?.type)) renderInspector();
   }
 }
 

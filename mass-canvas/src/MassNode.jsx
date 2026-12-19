@@ -2,6 +2,7 @@
  * Un bloc du scénario sur la toile : une carte React Flow UI (BaseNode) à la couleur de son étape,
  * ses deux ronds (entrée à gauche, sortie à droite) et, dessous, le tiroir de ses items puis les branches de ses réglages.
  * Un bloc de l'offre a aussi sa sortie « Sinon » en haut (`alt`), et une entrée en bas (`altin`) où arrive le « Sinon » qu'il remplace.
+ * Items donnés a en plus une sortie « Avec » en bas (`plus`), vers l'entrée du haut de l'Habillage (`plusin`).
  * Ces ronds existent toujours (React Flow les mesure à la pose) : celui qui ne sert pas est seulement caché.
  * Les textes et les icônes arrivent déjà traduits et échappés de mass.js (`data`).
  */
@@ -20,7 +21,7 @@ function MassNode({ id, data, selected }) {
   const drop = useConnection((c) => {
     if (!c.inProgress || !c.fromNode || c.fromNode.id === id) return null;
     const out = c.fromHandle?.type === 'source';
-    return bridge.canConnect(out ? c.fromNode.id : id, out ? id : c.fromNode.id, !!c.fromHandle?.id) ? 'ok' : 'bad';
+    return bridge.canConnect(out ? c.fromNode.id : id, out ? id : c.fromNode.id, bridge.kindOf(c.fromHandle?.id)) ? 'ok' : 'bad';
   });
   const L = bridge.labels;
   return (
@@ -59,6 +60,9 @@ function MassNode({ id, data, selected }) {
       {data.hasAlt && <BaseHandle id="alt" type="source" position={Position.Top} title={L.alt} className={cn(handleCls, 'mass-alt')} />}
       {data.hasAlt && <span className="mass-alt-l" aria-hidden="true">{L.altShort}</span>}
       {data.hasAlt && <BaseHandle id="altin" type="target" position={Position.Bottom} className={cn(handleCls, 'mass-altin', !data.isAlt && 'mass-hide')} />}
+      {data.hasPlus && <BaseHandle id="plus" type="source" position={Position.Bottom} title={L.plus} className={cn(handleCls, 'mass-plus', data.isAlt && 'side', !data.plusOn && 'mass-hide')} />}
+      {data.hasPlus && data.plusOn && <span className={cn('mass-plus-l', data.isAlt && 'side')} aria-hidden="true">{L.plusShort}</span>}
+      {data.isPlus && <BaseHandle id="plusin" type="target" position={Position.Top} className={cn(handleCls, 'mass-plusin')} />}
     </div>
   );
 }

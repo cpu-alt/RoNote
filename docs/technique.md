@@ -2590,3 +2590,27 @@ Comparer deux textes JSON disait donc toujours « modifié » dès que l'envoi r
 retrouvait jamais une source restée la même (elle repartait de zéro à chaque application). Toute comparaison de réglages
 passe par `sameCfg` / `cfgKey` (`common/mass.js`), qui trient les clés à tous les niveaux. Le faux stockage de
 `tools/test-mass.mjs` trie lui aussi ses clés, pour que ce genre d'écart casse un test.
+
+## Mass send : l'Habillage en bloc, la liaison « Avec » (19 déc.)
+
+L'habillage (les items qui partent à côté d'un projected) était trois réglages du bloc Items donnés (`dress`,
+`fillMax`, `dressMust`, plus `companions` et `except`). C'est un bloc `dress`, relié par un troisième genre de
+liaison : `{from: give, to: dress, plus: true}`, « Avec ».
+
+- **Hors de la chaîne, comme un « Sinon »** : `side(l) = l.alt || l.plus`. `chainOf`, la détection de boucle et
+  `removeBlock` ignorent ces liaisons ; `usedBlocks(flow)` ajoute les Habillages des blocs qui servent.
+  `linkProblem/connect(flow, from, to, kind)` : `kind` vaut `false` (la chaîne), `true` (« Sinon ») ou `'plus'`
+  (« Avec », seulement de `give` vers `dress` ; un Habillage par bloc, un bloc par Habillage).
+- **Même config compilée qu'avant** : `dressOf(flow, give)` rend le bloc branché, et `compileOnce` en tire
+  `cfg.give.dress = {except, only, smart, max, must?}`. Les réglages nouveaux (`share`, `demand`, `kinds`,
+  `order`) n'y entrent **que réglés autrement que le défaut** : sinon `sameCfg` verrait une modification sur un
+  envoi lancé avant la mise à jour. `pricedCfg` les passe dans `give.fill`, `fillersFor` les lit.
+- **Conversion** : `hoistDress` (dans `migrateFlow` et `ensureGraph`) sort l'habillage d'un `give` en mode `proj`
+  vers un bloc `${give.id}_dress`. `dressOf` lit encore les réglages hérités d'un `give` non converti.
+- **Sur la toile** : rond `plus` en bas d'Items donnés (décalé à gauche quand l'entrée `altin` occupe le milieu),
+  rond `plusin` en haut de l'Habillage ; `bridge.kindOf(handle)` rend le genre de la liaison d'après le rond.
+  Items donnés grandit avec son tiroir : `settleDress` (page) fait descendre l'Habillage rangé dessous une fois
+  les blocs mesurés, sans jamais le remonter.
+- **L'aperçu** : `dressPreview(flow, give, mine)` compile le scénario (avec le remplaçant à sa place si le bloc
+  est un « Sinon ») et rend `fillersFor` pour le premier projected disponible. Le tiroir du bloc et sa fiche
+  montrent ces items : ce sont ceux du vrai envoi.

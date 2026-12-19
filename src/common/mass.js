@@ -99,6 +99,10 @@ export const BLOCKS = {
   give:      { stage: 2, icon: 'send',    title: 'Items donnés',        required: true,  slot: 'give',
     hint: 'Ce que tu offres : un lot fixe, une réserve où RoNote choisit, ou tout ton inventaire sauf tes exclusions.',
     defaults: { mode: 'pool', items: [], except: [], max: 2, group: 'all' } },
+  // 20 déc. (MYd, maquette D) : l'habillage sort d'Items donnés. Il se branche dessous, sur sa sortie « Avec » (dressOf).
+  dress:     { stage: 2, icon: 'layers',  title: 'Habillage',           label: 'J’ajoute',
+    hint: 'Ton projected part avec quelques-uns de tes items, contre plusieurs items de son côté : le calcul est moins évident pour lui.',
+    defaults: { fillMax: 2, must: false, companions: [], except: [] } },
   // 18 déc. (MYd) : le trade écrit à la main, envoyé tel quel. Il tient la place d'Items donnés ET d'Items demandés.
   compose:   { stage: 2, icon: 'tool',    title: 'Trade composé',       required: true,  slot: 'give',
     hint: "Tu écris le trade toi-même : tes items, des Robux si tu veux, contre les items que tu demandes. RoNote l'envoie tel quel à chaque joueur qui a tout ce que tu demandes.",
@@ -178,6 +182,10 @@ export const DRESS_MAX = 3, SPREAD = 0.06;
 /** L'accompagnement, choisi par RoNote : un item qui se revend (demande Bonne ou mieux, pas en baisse), ni projected
  * ni rare, hors exclusions, et pas plus de la moitié du projected : le projected reste la pièce principale. */
 export const FILL_SHARE = 0.5;
+/** Ce que l'Habillage laisse régler : le poids de chaque item (en % du projected), le genre d'items, lesquels garder. */
+export const DRESS_SHARES = [25, 50, 75];
+export const DRESS_KINDS = { value: 'À value', rap: 'RAP seulement', both: 'Les deux' };
+export const DRESS_ORDERS = { top: 'Les plus gros', demand: 'Les plus demandés', small: 'Les plus petits' };
 /**
  * Habillage Smart (16 déc., MYd) : RoNote choisit aussi le nombre d'items ajoutés (1 à DRESS_MAX), celui qui fait la
  * meilleure offre, et peut mêler des items à value et des items RAP seulement (le joueur lit le RAP). Le plafond suit
@@ -185,16 +193,20 @@ export const FILL_SHARE = 0.5;
  */
 export function fillersFor(mine, cfg, proj) {
   if (!proj) return [];
-  const smart = !!cfg.give.fill?.smart;
-  const except = new Set(cfg.give.fill?.except || []);
-  const only = cfg.give.fill?.only?.length ? new Set(cfg.give.fill.only) : null;
+  const f = cfg.give.fill || {}, smart = !!f.smart;
+  const except = new Set(f.except || []);
+  const only = f.only?.length ? new Set(f.only) : null;
   if (only) mine = (mine || []).filter(i => only.has(String(i.uaid)));
-  const cap = (smart ? Math.max(worthOf(proj, cfg.basis), rapOf(proj)) : worthOf(proj, cfg.basis)) * FILL_SHARE;
-  const sells = (i) => num(i.demand, -1) >= 3 && num(i.trend, -1) !== 0;
-  const by = (a, b) => worthOf(b, cfg.basis) - worthOf(a, cfg.basis);
+  // 20 déc. (MYd : « pas assez complet ») : ce qui était fixé se règle. Sans réglage, les valeurs d'avant.
+  const rapToo = f.kinds ? f.kinds !== 'value' : smart, valToo = f.kinds !== 'rap';
+  const cap = (rapToo ? Math.max(worthOf(proj, cfg.basis), rapOf(proj)) : worthOf(proj, cfg.basis)) * (num(f.share) || FILL_SHARE);
+  const sells = (i) => num(i.demand, -1) >= num(f.demand, 3) && num(i.trend, -1) !== 0;
+  const big = (a, b) => worthOf(b, cfg.basis) - worthOf(a, cfg.basis);
+  // Lesquels garder quand plus de POOL_CAP − 1 conviennent : les plus gros, les plus petits, ou les plus demandés.
+  const by = f.order === 'small' ? (a, b) => big(b, a) : f.order === 'demand' ? (a, b) => num(b.demand, -1) - num(a.demand, -1) || big(a, b) : big;
   const ok = (mine || []).filter(i => String(i.uaid) !== String(proj.uaid) && usable(i, cfg.basis, true) && !i.projected && !i.rare
-    && !except.has(String(i.uaid)) && worthOf(i, cfg.basis) <= cap && (!smart || rapOf(i) <= cap) && (sells(i) || (smart && i.noValue)));
-  if (!smart) return ok.sort(by).slice(0, POOL_CAP - 1);
+    && !except.has(String(i.uaid)) && worthOf(i, cfg.basis) <= cap && (!rapToo || rapOf(i) <= cap) && ((valToo && sells(i)) || (rapToo && i.noValue)));
+  if (!(rapToo && valToo)) return ok.sort(by).slice(0, POOL_CAP - 1);
   // Les deux genres dans la réserve : sinon les plus gros items à value prenaient toutes les places.
   const half = Math.ceil((POOL_CAP - 1) / 2);
   const val = ok.filter(i => !i.noValue).sort(by), rap = ok.filter(i => i.noValue).sort(by);
@@ -254,7 +266,7 @@ export const isSource = (b) => !!BLOCKS[b?.type]?.target;
 export const isTarget = (b) => isSource(b) && !BLOCKS[b.type].deny;
 
 /** Les ports d'un type de bloc : une source n'a pas d'entrée, le Rythme pas de sortie. */
-export const portsOf = (type) => ({ in: !!BLOCKS[type] && !BLOCKS[type].target, out: !!BLOCKS[type] && type !== 'pace' });
+export const portsOf = (type) => ({ in: !!BLOCKS[type] && !BLOCKS[type].target && type !== 'dress', out: !!BLOCKS[type] && type !== 'pace' && type !== 'dress' });
 
 /** Un bloc neuf, avec un identifiant propre au scénario et sa place sur la toile. */
 export function newBlock(type, at = null, id = null) {
@@ -267,6 +279,19 @@ export function newBlock(type, at = null, id = null) {
 
 const byId = (flow) => new Map((flow.blocks || []).map(b => [b.id, b]));
 const linksOf = (flow) => (Array.isArray(flow?.links) ? flow.links : []);
+/** Une liaison de branche, hors de la chaîne : « Sinon » (`alt`, vers le haut) ou « Avec » (`plus`, vers le bas). */
+const side = (l) => !!(l.alt || l.plus);
+/**
+ * L'habillage d'un bloc Items donnés (20 déc., MYd : « ça pourrait être une branche à part ») : le bloc Habillage branché
+ * sur sa sortie « Avec ». Un scénario d'avant gardait ces réglages dans Items donnés (`dress`) : lus tels quels tant
+ * qu'il n'est pas converti (hoistDress).
+ */
+export function dressOf(flow, give) {
+  if (!give || give.type !== 'give') return null;
+  const to = linksOf(flow).find(l => l.plus && l.from === give.id)?.to;
+  const b = to && (flow.blocks || []).find(x => x.id === to && x.type === 'dress');
+  return b || (give.dress ? { fillMax: give.fillMax, must: give.dressMust, companions: give.companions, except: give.except } : null);
+}
 
 /**
  * La chaîne : du Compte, en suivant les sorties. Une boucle (impossible
@@ -277,7 +302,7 @@ export function chainOf(flow) {
   const start = (flow.blocks || []).find(b => b.type === 'account');
   const out = [];
   const seen = new Set();
-  for (let b = start; b && !seen.has(b.id); b = map.get(linksOf(flow).find(l => l.from === b.id && !l.alt)?.to)) {
+  for (let b = start; b && !seen.has(b.id); b = map.get(linksOf(flow).find(l => l.from === b.id && !side(l))?.to)) {
     seen.add(b.id);
     out.push(b);
   }
@@ -313,10 +338,13 @@ export function altsOf(flow) {
   return out;
 }
 /** Le scénario où `block` tient la place de `root` sur la chaîne, sans les « Sinon » : ce que le moteur lit pour ce remplaçant. */
-const swapped = (flow, root, block) => ({ ...flow, links: linksOf(flow).filter(l => !l.alt && l.from !== block.id && l.to !== block.id)
-  .map(l => ({ from: l.from === root.id ? block.id : l.from, to: l.to === root.id ? block.id : l.to })) });
-/** Les blocs qui servent : ceux qui comptent, et les remplaçants branchés sur un « Sinon ». */
-export const usedBlocks = (flow) => [...activeBlocks(flow), ...altsOf(flow).map(a => a.block)];
+const swapped = (flow, root, block) => ({ ...flow, links: linksOf(flow).filter(l => !l.alt && (l.plus ? l.from !== root.id : l.from !== block.id && l.to !== block.id))
+  .map(l => (l.plus ? l : { from: l.from === root.id ? block.id : l.from, to: l.to === root.id ? block.id : l.to })) });
+/** Les blocs qui servent : ceux qui comptent, les remplaçants branchés sur un « Sinon », et leurs habillages (« Avec »). */
+export function usedBlocks(flow) {
+  const used = [...activeBlocks(flow), ...altsOf(flow).map(a => a.block)];
+  return [...used, ...used.map(b => dressOf(flow, b)).filter(d => d?.id)];
+}
 
 /**
  * Peut-on tirer une liaison de `from` à `to` ? null si oui, sinon la raison
@@ -327,6 +355,9 @@ export function linkProblem(flow, from, to, alt = false) {
   const map = byId(flow);
   const a = map.get(from), b = map.get(to);
   if (!a || !b || a.id === b.id) return { msg: 'Liaison impossible' };
+  // « Avec » (`alt` = 'plus') : d'Items donnés à son Habillage, et rien d'autre.
+  if (alt === 'plus') return a.type === 'give' && b.type === 'dress' ? null : { msg: 'L’Habillage se branche sous Items donnés, sur sa sortie « Avec »' };
+  if (a.type === 'dress' || (b.type === 'dress' && !alt)) return { msg: 'L’Habillage se branche sous Items donnés, sur sa sortie « Avec »' };
   if (alt) {
     if (!hasAlt(a.type)) return { msg: 'Liaison impossible' };
     if (chainOf(flow).some(x => x.id === b.id)) return { msg: '« Sinon » mène à un bloc à part : pose-en un autre, hors de la chaîne' };
@@ -350,7 +381,7 @@ export function linkProblem(flow, from, to, alt = false) {
   }
   // Une boucle : `to` mène déjà à `from`.
   const seen = new Set();
-  for (let x = to; x && !seen.has(x); x = linksOf(flow).find(l => l.from === x && !l.alt)?.to) {
+  for (let x = to; x && !seen.has(x); x = linksOf(flow).find(l => l.from === x && !side(l))?.to) {
     if (x === from) return { msg: 'Cette liaison ferait une boucle' };
     seen.add(x);
   }
@@ -366,9 +397,11 @@ export function linkProblem(flow, from, to, alt = false) {
  */
 export function connect(flow, from, to, alt = false) {
   if (linkProblem(flow, from, to, alt)) return flow;
+  // Un Habillage par bloc Items donnés, et un seul propriétaire par Habillage.
+  if (alt === 'plus') return { ...flow, links: [...linksOf(flow).filter(l => !(l.plus && (l.from === from || l.to === to))), { from, to, plus: true }] };
   const map = byId(flow);
   const fromSource = isSource(map.get(from));
-  const links = linksOf(flow).filter(l => !(l.from === from && !!l.alt === !!alt) && (fromSource || l.to !== to || isSource(map.get(l.from))) && !(alt && l.from === to && !l.alt));
+  const links = linksOf(flow).filter(l => l.plus || (!(l.from === from && !!l.alt === !!alt) && (fromSource || l.to !== to || isSource(map.get(l.from))) && !(alt && l.from === to && !l.alt)));
   return { ...flow, links: [...links, alt ? { from, to, alt: true } : { from, to }] };
 }
 
@@ -379,7 +412,7 @@ export function removeBlock(flow, id) {
   const links = linksOf(flow);
   const before = links.find(l => l.to === id && !isSource(byId(flow).get(l.from)));
   // Un remplaçant retiré : le « Sinon » d'avant mène au remplaçant d'après.
-  const after = links.find(l => l.from === id && !!l.alt === !!before?.alt);
+  const after = !before?.plus && links.find(l => l.from === id && !l.plus && !!l.alt === !!before?.alt);
   let next = { ...flow, blocks: (flow.blocks || []).filter(b => b.id !== id), links: links.filter(l => l.from !== id && l.to !== id) };
   if (before && after) next = connect(next, before.from, after.to, !!before.alt);
   return next;
@@ -413,7 +446,7 @@ export function pasteBlocks(flow, clip, dx = 40, dy = 40) {
     ids.set(b.id, nb.id); has.add(b.type); blocks.push(nb);
   }
   let next = { ...flow, blocks: [...(flow.blocks || []), ...blocks] };
-  for (const l of clip?.links || []) if (ids.has(l.from) && ids.has(l.to)) next = connect(next, ids.get(l.from), ids.get(l.to), !!l.alt);
+  for (const l of clip?.links || []) if (ids.has(l.from) && ids.has(l.to)) next = connect(next, ids.get(l.from), ids.get(l.to), l.plus ? 'plus' : !!l.alt);
   return { flow: next, ids: [...ids.values()], skipped };
 }
 
@@ -429,7 +462,11 @@ export function tidy(flow, heights = null) {
   const onChain = new Set(chain.map(b => b.id));
   const sources = (flow.blocks || []).filter(isSource);
   const alts = altsOf(flow), isAlt = new Set(alts.map(a => a.block.id));
-  const loose = (flow.blocks || []).filter(b => !onChain.has(b.id) && !isSource(b) && !isAlt.has(b.id));
+  // Un Habillage se range sous son bloc Items donnés : la colonne compte les deux.
+  const under = new Map([...chain, ...alts.map(a => a.block)].map(b => [b.id, dressOf(flow, b)]).filter(([, d]) => d?.id));
+  const isDress = new Set([...under.values()].map(d => d.id));
+  const col = (b) => h(b) + (under.has(b.id) ? gap * 2 + h(under.get(b.id)) : 0);
+  const loose = (flow.blocks || []).filter(b => !onChain.has(b.id) && !isSource(b) && !isAlt.has(b.id) && !isDress.has(b.id));
   const pos = new Map();
   const top = 60, gap = 28;
   let y = top;
@@ -437,7 +474,7 @@ export function tidy(flow, heights = null) {
   const srcBottom = sources.length ? y - gap : top;
   const rowY = sources.length ? top + Math.max(0, Math.round((srcBottom - top) / 2 - 40)) : top;
   chain.forEach((b, i) => pos.set(b.id, { x: 40 + GAP_X * (i + 1), y: rowY }));
-  const chainBottom = Math.max(rowY, ...chain.map(b => rowY + h(b)));
+  const chainBottom = Math.max(rowY, ...chain.map(b => rowY + col(b)));
   const lowY = Math.max(srcBottom, chainBottom) + gap * 2;
   loose.forEach((b, i) => pos.set(b.id, { x: 40 + GAP_X * (i + 1), y: lowY }));
   // Les « Sinon » s'empilent au-dessus du bloc remplacé : un étage par rang.
@@ -449,9 +486,11 @@ export function tidy(flow, heights = null) {
   }
   let floorY = rowY;
   for (const row of floors.filter(Boolean)) {
-    floorY -= gap * 3 + Math.max(...row.map(([b]) => h(b)));
+    floorY -= gap * 3 + Math.max(...row.map(([b]) => col(b)));
     for (const [b, x] of row) pos.set(b.id, { x, y: floorY });
   }
+  // shortcut: sous un remplaçant, l'Habillage passe devant sa liaison « Sinon » ; à décaler si le cas devient courant.
+  for (const [id, d] of under) pos.set(d.id, { x: pos.get(id).x, y: pos.get(id).y + h(byId(flow).get(id)) + gap * 2 });
   const lift = Math.max(0, top - floorY);   // rien au-dessus du haut de la toile
   return { ...flow, blocks: (flow.blocks || []).map(b => (pos.has(b.id) ? { ...b, x: pos.get(b.id).x, y: pos.get(b.id).y + lift } : { ...b })) };
 }
@@ -517,6 +556,21 @@ function hoistFallback(f) {
   const at = root ? { x: num(root.x), y: num(root.y) - ALT_DY } : {};
   return { ...g, blocks: [...g.blocks, { ...fb, ...at }], links: root ? [...g.links, { from: root.id, to: fb.id, alt: true }] : g.links };
 }
+/**
+ * 20 déc. (MYd, maquette D) : l'habillage, extension d'Items donnés, devient un bloc branché sous lui (« Avec »).
+ * Les mêmes réglages, donc la même compilation : un envoi en cours ne passe pas pour modifié.
+ */
+export const DRESS_DY = 260;
+function hoistDress(f) {
+  if (!Array.isArray(f.links)) return f;
+  for (const g of f.blocks.filter(b => b?.type === 'give' && b.dress && b.mode === 'proj')) {
+    const { dress, fillMax, dressMust, companions, ...rest } = g;
+    const d = { ...structuredClone(BLOCKS.dress.defaults), id: `${g.id}_dress`, type: 'dress', x: num(g.x), y: num(g.y) + DRESS_DY,
+      ...(fillMax !== undefined ? { fillMax } : {}), must: !!dressMust, companions: structuredClone(companions || []), except: structuredClone(g.except || []) };
+    f = { ...f, blocks: [...f.blocks.map(b => (b === g ? rest : b)), d], links: [...f.links.filter(l => !(l.plus && l.from === g.id)), { from: g.id, to: d.id, plus: true }] };
+  }
+  return f;
+}
 function foldAuth(f) {
   const auth = f.blocks.filter(b => b?.type === 'auth');
   if (!auth.length) return f;
@@ -526,7 +580,7 @@ function foldAuth(f) {
 export function migrateFlow(flow) {
   flow = migrateOld(flow);
   if (!Array.isArray(flow?.blocks)) return flow;
-  return hoistFallback(foldAuth(unfoldOffer(flow)));
+  return hoistDress(hoistFallback(foldAuth(unfoldOffer(flow))));
 }
 function migrateOld(flow) {
   const st = (flow?.blocks || []).find(b => b?.type === 'strategy' && Array.isArray(b.then));
@@ -572,7 +626,7 @@ export function ensureGraph(flow) {
   flow = migrateFlow(flow);
   if (Array.isArray(flow?.links)) return flow;
   const blocks = (flow?.blocks || []).filter(b => BLOCKS[b?.type]);
-  const chain = blocks.filter(b => !isSource(b)).map((b, i) => [b, i])
+  const chain = blocks.filter(b => !isSource(b) && b.type !== 'dress').map((b, i) => [b, i])
     .sort((a, b) => stageOf(a[0]) - stageOf(b[0]) || a[1] - b[1]).map(x => x[0]);
   const links = [];
   const seenSingle = new Set();
@@ -585,7 +639,7 @@ export function ensureGraph(flow) {
   for (let i = 1; i < kept.length; i++) links.push({ from: kept[i - 1].id, to: kept[i].id });
   const head = kept.find(b => b.type === 'account') || kept[0];
   if (head) for (const s of blocks.filter(isSource)) links.push({ from: s.id, to: head.id });
-  return tidy(hoistFallback({ ...flow, blocks, links }));
+  return tidy(hoistDress(hoistFallback({ ...flow, blocks, links })));
 }
 
 /** Le scénario de départ : une source, la chaîne obligatoire et les réglages courants, déjà reliés. */
@@ -675,6 +729,12 @@ export function validateFlow(flow, sub = false) {
   }
   const active = activeBlocks(flow);
   const live = new Set([...active, ...alts.map(a => a.block)].map(b => b.id));
+  for (const l of linksOf(flow)) {
+    const g = l.plus && live.has(l.from) && all.find(b => b.id === l.from);
+    if (!g) continue;
+    live.add(l.to);
+    if (!sub && g.mode !== 'proj') warn(l.to, 'L’Habillage ne sert qu’avec tes projecteds : passe Items donnés sur « Mes projecteds », ou retire ce bloc');
+  }
   // Un emplacement (« Je donne ») se remplit avec l'un de ses blocs : Items donnés OU Items aléatoires.
   const slotOf = (type) => BLOCKS[type]?.slot || type;
   const filled = new Set();
@@ -862,6 +922,7 @@ function compileOnce(flow) {
   const margin = get('margin') || BLOCKS.margin.defaults;
   const pace = get('pace') || BLOCKS.pace.defaults;
   const strategy = get('strategy');
+  const dress = dressOf(flow, get('give'));
   return {
     give: co ? { mode: 'fixed', items: (co.items || []).map(i => String(i.uaid)).filter(Boolean), max: MAX_SIDE } : give.mode === 'all' ? {
       mode: 'random', items: [], group: ITEM_GROUPS[give.group] ? give.group : 'all',
@@ -873,14 +934,19 @@ function compileOnce(flow) {
       prices: Object.fromEntries((give.items || []).filter(i => i.uaid).map(i => [String(i.uaid), priceRange({ ...i, share: give.share })])),
       // Habillée : l'accompagnement est choisi par RoNote (fillersFor), hors des exclusions du bloc.
       // `fillMax: 'smart'` : RoNote choisit le nombre (1 à DRESS_MAX) et mêle items à value et items RAP.
-      dress: give.dress ? {
-        except: (give.except || []).map(i => String(i.uaid)).filter(Boolean),
+      dress: dress ? {
+        except: (dress.except || []).map(i => String(i.uaid)).filter(Boolean),
         // Seulement ces items à côté du projected (16 déc., MYd : « ça suggère des items que je n'ai pas cochés »).
-        only: (give.companions || []).map(i => String(i.uaid)).filter(Boolean),
-        smart: give.fillMax === 'smart',
-        max: give.fillMax === 'smart' ? DRESS_MAX : clampInt(give.fillMax, 1, DRESS_MAX, 2),
+        only: (dress.companions || []).map(i => String(i.uaid)).filter(Boolean),
+        smart: dress.fillMax === 'smart',
+        max: dress.fillMax === 'smart' ? DRESS_MAX : clampInt(dress.fillMax, 1, DRESS_MAX, 2),
         // Jamais le projected seul (19 déc., MYd). La clé n'existe que cochée : un envoi lancé avant ne passe pas pour « modifié ».
-        ...(give.dressMust ? { must: true } : {})
+        ...(dress.must ? { must: true } : {}),
+        // 20 déc. : poids, demande, genre, ordre. Chaque clé n'existe que réglée autrement qu'avant, pour la même raison.
+        ...(DRESS_SHARES.includes(Number(dress.share)) && Number(dress.share) !== 50 ? { share: Number(dress.share) / 100 } : {}),
+        ...([2, 4].includes(Number(dress.demand)) ? { demand: Number(dress.demand) } : {}),
+        ...(DRESS_KINDS[dress.kinds] && dress.kinds !== (dress.fillMax === 'smart' ? 'both' : 'value') ? { kinds: dress.kinds } : {}),
+        ...(dress.order === 'small' || dress.order === 'demand' ? { order: dress.order } : {})
       } : null
     } : {
       mode: give.mode === 'fixed' ? 'fixed' : 'pool',
@@ -1308,11 +1374,20 @@ export function pricedCfg(cfg, uaid) {
   if (!p) return cfg;
   const d = cfg.give.dress;
   return { ...cfg, basis: p.basis,
-    give: d ? { mode: 'pool', items: [String(uaid)], max: 1 + d.max, must: String(uaid), fill: { except: d.except, only: d.only, smart: !!d.smart }, minFill: d.smart || d.must ? 1 : 0, ...(d.must ? { strictFill: true } : {}) }
+    give: d ? { mode: 'pool', items: [String(uaid)], max: 1 + d.max, must: String(uaid), fill: { except: d.except, only: d.only, smart: !!d.smart, ...Object.fromEntries(['share', 'demand', 'kinds', 'order'].filter(k => d[k] !== undefined).map(k => [k, d[k]])) }, minFill: d.smart || d.must ? 1 : 0, ...(d.must ? { strictFill: true } : {}) }
       : { mode: 'fixed', items: [String(uaid)], max: 1 },
     // Smart : pas de bonus par item ajouté, le nombre est celui de la meilleure offre.
     margin: { ...cfg.margin, unit: p.unit, min: p.min, max: p.max, theirRap: p.theirRap ?? null, theirValue: p.theirValue ?? null,
       greedy: !!p.greedy, share: p.share || 0, spread: !!d && !d.smart } };
+}
+/** L'aperçu d'un Habillage : ce que RoNote peut mettre à côté du premier projected disponible de son bloc, avec ces réglages. */
+export function dressPreview(flow, give, mine) {
+  const alt = altsOf(flow).find(a => a.block.id === give?.id);
+  const on = alt ? swapped(flow, alt.root, give) : flow;
+  if (!give || !chainOf(on).some(b => b.id === give.id)) return null;
+  const cfg = compileOnce(on);
+  const proj = cfg.give.dress && (mine || []).find(i => !i.onHold && cfg.give.prices?.[String(i.uaid)]);
+  return proj ? { proj, items: fillersFor(mine, pricedCfg(cfg, proj.uaid), proj) } : null;
 }
 /** La config du trade `give` (une offre faite) : celle de son projected à prix, s'il en a un. */
 /** La config qui a fait une offre : celle d'un repli (plan.alt), sinon la principale. */

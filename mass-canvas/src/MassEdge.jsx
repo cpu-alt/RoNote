@@ -16,8 +16,8 @@ function MassEdge(props) {
           onClick={(ev) => { ev.stopPropagation(); bridge.h.removeLink(data.i); }}>
           <X className="size-3" />
         </Button>
-      ) : data.alt ? (
-        <button type="button" className="mass-else" onClick={(ev) => { ev.stopPropagation(); bridge.h.selectLink(data.i); }}>{bridge.labels.altShort}</button>
+      ) : data.alt || data.plus ? (
+        <button type="button" className="mass-else" onClick={(ev) => { ev.stopPropagation(); bridge.h.selectLink(data.i); }}>{data.plus ? bridge.labels.plusShort : bridge.labels.altShort}</button>
       ) : null}
     </ButtonEdge>
   );

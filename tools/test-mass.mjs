@@ -1067,6 +1067,39 @@ console.log('\nProjected flip habillé');
     sum(so.get, 'rap') < sum(so.give, 'rap') && sum(so.get, 'value') >= sum(so.give, 'value') * 0.97 - 1e-9);
   check('… le prix du projected tient au contrôle d’avant envoi', M.guardPlan(so, sm, st, smartFlow) === null);
   check('l’ancien accompagnement choisi à la main disparaît du scénario', !M.migrateFlow({ blocks: [{ id: 'g', type: 'give', fill: [{ uaid: 'x' }] }] }).blocks[0].fill);
+
+  // L'Habillage est un bloc, branché sous Items donnés par sa sortie « Avec » (19 déc.).
+  const old = build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'], ['give', { mode: 'proj', ...equal, dress: true, dressMust: true, fillMax: 2, except: [{ uaid: 'ex' }] }],
+    ['strategy', { kind: 'flip' }], ['request'], ['pace']]);
+  const og = blk(old, 'give'), od = blk(old, 'dress');
+  check('un ancien habillage devient un bloc Habillage, relié par « Avec »', od && od.must === true && od.fillMax === 2 && od.except.length === 1
+    && !('dress' in og) && !('dressMust' in og) && old.links.some(l => l.plus && l.from === og.id && l.to === od.id) && M.dressOf(old, og) === od);
+  check('… hors de la chaîne, mais compté parmi les blocs qui servent', !M.chainOf(old).includes(od) && M.usedBlocks(old).includes(od) && !M.validateFlow(old).some(x => x.block === od.id));
+  check('… converti une seule fois', M.ensureGraph(old).blocks.filter(b => b.type === 'dress').length === 1);
+  const bare2 = build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'], ['give', { mode: 'proj', ...equal }], ['strategy', { kind: 'flip' }], ['request'], ['pace']]);
+  const g2 = blk(bare2, 'give'), nd = M.newBlock('dress');
+  const withBlock = { ...bare2, blocks: [...bare2.blocks, nd] };
+  check('sans liaison « Avec », le bloc posé n’habille rien', !M.compileFlow(withBlock).give.dress);
+  check('une liaison ordinaire vers l’Habillage est refusée, « Avec » depuis un autre bloc aussi',
+    !!M.linkProblem(withBlock, g2.id, nd.id) && !!M.linkProblem(withBlock, blk(bare2, 'strategy').id, nd.id, 'plus') && !M.linkProblem(withBlock, g2.id, nd.id, 'plus'));
+  const linked = M.connect(withBlock, g2.id, nd.id, 'plus');
+  const dc = M.compileFlow(linked).give.dress;
+  check('branché : l’offre est habillée, sans aucune clé nouvelle tant que rien n’est réglé',
+    Object.keys(dc).sort().join() === 'except,max,only,smart' && dc.max === 2 && M.chainOf(linked).length === M.chainOf(bare2).length);
+  check('… une seconde liaison « Avec » remplace la première', (() => { const n2 = M.newBlock('dress'); const f = M.connect({ ...linked, blocks: [...linked.blocks, n2] }, g2.id, n2.id, 'plus'); return f.links.filter(l => l.plus).length === 1 && M.dressOf(f, g2).id === n2.id; })());
+  check('… le bloc retiré, l’offre repart seule', !M.compileFlow(M.removeBlock(linked, nd.id)).give.dress);
+  check('… hors de « Mes projecteds », un avertissement', M.validateFlow({ ...linked, blocks: linked.blocks.map(b => (b.id === g2.id ? { ...b, mode: 'all' } : b)) }).some(x => x.block === nd.id && x.level === 'warn'));
+  const tuned = (over, inv = mine) => { const f = { ...linked, blocks: linked.blocks.map(b => (b.id === nd.id ? { ...b, ...over } : b)) }; const cfg = M.compileFlow(f); return { cfg, ids: M.fillersFor(inv, M.pricedCfg(cfg, 'p1'), inv[0]).map(i => i.uaid) }; };
+  check('poids 50 % : comme avant (le gros item reste dehors)', !('share' in tuned({ share: 50 }).cfg.give.dress) && !tuned({}).ids.includes('big'));
+  check('poids 75 % : le gros item peut partir ; 25 % : plus que les petits', tuned({ share: 75 }).ids.includes('big') && tuned({ share: 25 }).ids.join() === 'f1,f2,ex'
+    && tuned({ share: 25, except: [{ uaid: 'f1' }] }).ids.join() === 'f2,ex');
+  check('demande Normale : l’item à demande 2 passe ; Élevée : plus aucun des items à demande 3',
+    tuned({ demand: 2 }, [...mine, item('d2', 20, 1200, { demand: 2 })]).ids.includes('d2') && !tuned({}, [...mine, item('d2', 20, 1200, { demand: 2 })]).ids.includes('d2') && tuned({ demand: 4 }).ids.length === 0);
+  check('genre : RAP seulement, ou les deux sans Smart', tuned({ kinds: 'rap' }, sm).ids.sort().join() === 'r1,r2' && tuned({ kinds: 'both' }, sm).ids.sort().join() === 'f1,f2,r1,r2'
+    && tuned({}, sm).ids.sort().join() === 'f1,f2' && !('kinds' in tuned({ kinds: 'value' }).cfg.give.dress));
+  check('lesquels d’abord : les plus petits en tête', tuned({ order: 'small' }).ids[0] === 'ex' && tuned({}).ids[0] === 'f1' && !('order' in tuned({ order: 'top' }).cfg.give.dress));
+  const pv = M.dressPreview(linked, g2, mine);
+  check('aperçu : le projected et ce qui peut partir à côté', pv.proj.uaid === 'p1' && pv.items.map(i => i.uaid).join() === 'f1,f2,ex' && M.dressPreview(withBlock, g2, mine) === null);
 }
 
 console.log('\nFree upgrade');
