@@ -84,7 +84,6 @@ function touch({ canvas = true, merge = false, record = true } = {}) {
   }, 600);
   if (canvas) renderCanvas();
   renderSide(); renderButtons();
-  if (jobOf(S.flow?.id)) renderRun();
 }
 
 /** L'envoi en cours de ce scénario tourne encore sur ses réglages d'avant les modifications (déplacer un bloc ne compte pas). */
@@ -376,7 +375,7 @@ function flowSummary(f) {
 }
 /** L'envoi qui fait tourner ce scénario, s'il y en a un (en cours ou en pause). */
 const jobOf = (id) => S.jobs.find(j => isLive(j) && j.flowId === id) || null;
-const liveTag = (j) => j ? `<span class="st ${j.status === 'running' ? 'st-run' : 'st-pause'}"><i></i>${esc(tt(j.status === 'running' ? 'En cours' : 'En pause'))}</span>` : '';
+const liveTag = (j, edited = false) => j ? `<span class="st ${edited ? 'st-edit' : j.status === 'running' ? 'st-run' : 'st-pause'}"><i></i>${esc(tt(j.status === 'running' ? 'En cours' : 'En pause'))}${edited ? `<em> · ${esc(tt('réglages modifiés'))}</em>` : ''}</span>` : '';
 /** Un nom libre : « Projected flip », puis « Projected flip 2 »… (les copies ne se confondent plus). */
 function uniqName(base) {
   const taken = new Set(S.flows.map(f => f.name));
@@ -629,7 +628,7 @@ function renderProblems(probs) {
     return;
   }
   if (!shown.length) {
-    el.className = 'cv-probs ok';
+    el.className = `cv-probs ok${jobOf(S.flow?.id) ? ' mute' : ''}`;
     el.innerHTML = `${ic('check')} ${esc(tt('Le scénario est bien relié : fais un aperçu, puis lance.'))}`;
     return;
   }
@@ -1913,8 +1912,6 @@ function renderRun() {
       ${j.status === 'running' || j.status === 'paused' ? `<button class="btn danger" data-ctl="stop">${ic('x')}<span>${esc(tt('Arrêter'))}</span></button>`
         : `<button class="btn ghost" data-ctl="clear">${esc(tt('Effacer'))}</button>`}
     </div>
-    ${editedJob() ? `<div class="run-why run-edit">${ic('alert')}<span>${esc(tt('Tu as modifié ce scénario : l’envoi continue avec les anciens réglages tant que tu ne valides pas.'))}</span>
-      <button class="btn primary" data-ctl="update"${isRunnable(S.flow) ? '' : ` disabled title="${esc(tt('Règle d’abord ce qui est signalé'))}"`}>${ic('check')}<span>${esc(tt('Continuer avec les nouveaux réglages'))}</span></button></div>` : ''}
     ${j.status === 'paused' && j.reason === '2sv' && j.cfg?.auth ? `<div class="run-why run-auth">${esc(tt(S.auth.held
       ? 'Roblox a refusé le code automatique, ou demande un code par e-mail ou SMS : vérifie que l’heure de ton PC est réglée sur automatique et que ta 2FA Roblox passe par l’application d’authentification, puis reprends.'
       : 'Roblox demande le code 2FA, et la clé n’est plus liée (navigateur relancé, ou verrouillée) : lie-la pour reprendre.'))}
@@ -2023,9 +2020,62 @@ function renderButtons() {
   $('#dev').title = locked ? tt(ELITE_MSG) : tt('Un vrai envoi, mais chaque trade attend ton clic sur « Envoyer » avant de partir');
   $('#preview').title = locked ? tt(ELITE_MSG) : '';
   // Le scénario ouvert tourne-t-il ? Dit à côté de son nom, pour ne plus confondre ce qu'on règle avec ce qui part.
-  const live = $('#flow-live'); if (live) live.innerHTML = liveTag(jobOf(S.flow?.id));
+  renderApply();
   const say = $('#flow-say'); if (say) say.innerHTML = S.flow ? sentence() : '';
 }
+/* Modifier un scénario pendant son envoi (refait le 19 déc., MYd : l'ancienne ligne orange du panneau poussait la toile,
+   son bouton devenait gris sans dire pourquoi et, avec deux envois, elle s'affichait sous le mauvais onglet).
+   L'en-tête dit l'état (à jour, à appliquer, à corriger) à la place des lancements, qu'un scénario déjà parti refuse ;
+   une barre se pose sur la toile tant que des modifications attendent. Rien ne bouge dans la page. */
+let appliedAt = 0;
+function renderApply() {
+  const job = jobOf(S.flow?.id), ej = job && editedJob();
+  const errs = ej ? validateFlow(S.flow).filter(p => p.level === 'error').length : 0;
+  const done = !!job && !ej && Date.now() - appliedAt < 3000;
+  const undo = ej?.flow ? `<button class="btn ghost" data-live="undo" aria-label="${esc(tt('Annuler'))}" title="${esc(tt('Remet le scénario comme l’envoi le connaît'))}">${ic('undo')}<span class="lg">${esc(tt('Annuler'))}</span></button>` : '';
+  // `short` : le texte de l'en-tête quand la fenêtre est étroite (le long reste lu par les lecteurs d'écran).
+  const apply = (text, short = '') => `<button class="btn primary" data-live="apply"${short ? ` aria-label="${esc(tt(text))}"` : ''}>${ic('check')}<span class="lg">${esc(tt(text))}</span>${short ? `<span class="sm">${esc(tt(short))}</span>` : ''}</button>`;
+  const fixSay = tt(errs > 1 ? '{n} réglages à corriger' : '1 réglage à corriger', { n: errs });
+  $('#flow-live').innerHTML = liveTag(job, !!ej);
+  $('#dev').hidden = $('#start').hidden = !!job;
+  const ctl = $('#live-ctl');
+  ctl.hidden = !job;
+  ctl.innerHTML = !job ? '' : !ej ? `<span class="live-ok">${ic('check')}<span>${esc(tt('Envoi à jour'))}</span></span>`
+    : undo + (errs ? `<button class="btn live-fix" data-live="fix" aria-label="${esc(fixSay)}" title="${esc(fixSay)}">${ic('alert')}<span class="lg">${esc(fixSay)}</span><span class="sm">${errs}</span></button>`
+      : apply('Appliquer les modifications', 'Appliquer'));
+  const bar = $('#apply');
+  bar.hidden = !done && !(ej && !errs);
+  bar.className = `apply-bar${done ? ' ok' : ''}`;
+  bar.innerHTML = done ? `<i></i><b>${esc(tt('Appliqué : l’envoi suit ces réglages'))}</b>`
+    : bar.hidden ? '' : `<i></i><b>${esc(tt('Modifications pas encore appliquées'))}</b><span>${esc(tt('l’envoi tourne sur les réglages d’avant'))}</span>${undo}${apply('Appliquer à l’envoi')}`;
+  // « Fais un aperçu, puis lance » n'a plus de sens une fois le scénario parti (et la barre se pose au même endroit).
+  $('#probs').classList.toggle('mute', !!job);
+}
+async function liveAction(kind) {
+  const ej = editedJob();
+  if (!ej) return;
+  if (kind === 'fix') {
+    // Le bloc en cause, ouvert ; un problème sans bloc (il en manque un) : l'encart de la toile, qui a le bouton pour l'ajouter.
+    const p = validateFlow(S.flow).find(x => x.level === 'error'), el = $('#probs');
+    if (p?.block) focusBlock(p.part || p.block);
+    else { el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge'); }
+    return;
+  }
+  if (kind === 'undo') {
+    if (!ej.flow) return;
+    S.flow = ensureGraph(structuredClone(ej.flow));
+    if (!blockById(S.sel)) S.sel = null;
+    S.selLink = null; $('#flow-name').value = S.flow.name; closeQuick();
+    touch(); renderInspector();
+    toast(tt('Modifications annulées (Ctrl+Z pour revenir)'), 'ok');
+    return;
+  }
+  const r = await send('update', { flow: S.flow, slot: ej.slot || 0 });
+  if (r?.job) { S.jobs[ej.slot || 0] = r.job; appliedAt = Date.now(); setTimeout(renderApply, 3100); }
+  else if (r) toast(tt(r.error === 'elite' ? ELITE_MSG : 'Pas appliqué : l’envoi est fini ou le scénario n’est pas prêt'));
+  renderRun(); renderButtons();
+}
+
 /**
  * Le scénario en une phrase, sous son nom : à qui, sauf qui, depuis quel compte, quelle offre, à quel rythme.
  * Chaque mot réglable est souligné à la couleur de son étape ; un clic ouvre son bloc.
@@ -2182,15 +2232,11 @@ function bind() {
     const slot = S.job?.slot || 0;
     // La fenêtre du code 2FA, fermée trop tôt : rouverte (le défi attend encore, 5 min).
     if (b.dataset.ctl === 'code') { await send('code', { slot }); return; }
-    if (b.dataset.ctl === 'update') {
-      const ej = editedJob(), r = ej && await send('update', { flow: S.flow, slot: ej.slot || 0 });
-      if (r?.job) { S.jobs[ej.slot || 0] = r.job; toast(tt('L’envoi continue avec les nouveaux réglages')); }
-      else if (r) toast(tt(r.error === 'elite' ? ELITE_MSG : 'Pas appliqué : l’envoi est fini ou le scénario n’est pas prêt'));
-      renderRun(); renderButtons(); return;
-    }
     const r = await send('control', { action: b.dataset.ctl, slot });
     S.jobs[slot] = r?.job ?? null; renderRun(); renderButtons();
   });
+
+  for (const id of ['#live-ctl', '#apply']) $(id).addEventListener('click', (ev) => { const b = ev.target.closest('[data-live]'); if (b) liveAction(b.dataset.live); });
 
   // La colonne des blocs : clic = insertion reliée ; glisser = posé là où on lâche.
   $('#pal').addEventListener('click', (ev) => {

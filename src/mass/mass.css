@@ -74,7 +74,7 @@ code, .num { font-variant-numeric: tabular-nums; }
 .st i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .st-run { color: var(--win); background: color-mix(in srgb, var(--win) 14%, transparent); }
 .st-run i { animation: st-pulse 1.6s ease-in-out infinite; }
-.st-pause { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.st-pause, .st-edit { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
 @keyframes st-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .st-run i { animation: none; } }
 .flow-live:empty { display: none; }
@@ -214,6 +214,34 @@ code, .num { font-variant-numeric: tabular-nums; }
 .toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: var(--surface-3); border: 1px solid var(--loss);
   color: var(--fg); padding: 7px 12px; border-radius: 8px; font-size: 12.5px; pointer-events: none; }
 .toast[hidden], .qadd[hidden] { display: none; }
+/* Modifier pendant l'envoi : l'état dans l'en-tête, et la barre posée en haut de la toile tant que des modifications attendent. */
+.live-ctl { display: flex; align-items: center; gap: 8px; }
+.live-ctl[hidden], .apply-bar[hidden], .cv-probs.ok.mute { display: none; }
+.live-ok { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 8px; font-weight: 550; color: var(--win);
+  background: color-mix(in srgb, var(--win) 12%, transparent); border: 1px solid color-mix(in srgb, var(--win) 30%, transparent); }
+.live-ok .ic { width: 15px; height: 15px; }
+.btn.live-fix { background: none; color: var(--loss); border-color: color-mix(in srgb, var(--loss) 45%, transparent); }
+.btn.live-fix:hover { background: color-mix(in srgb, var(--loss) 12%, transparent); }
+.apply-bar { position: absolute; z-index: 6; left: 50%; top: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; box-sizing: border-box;
+  max-width: calc(100% - 28px); height: 48px; padding: 0 8px 0 16px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--surface-3);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .5); font-size: 13px; white-space: nowrap; cursor: default; animation: toast-in .2s cubic-bezier(.2, .8, .2, 1); }
+.apply-bar > i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--warn); }
+.apply-bar > b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.apply-bar > span { color: var(--dim); min-width: 0; flex: 0 9999 auto; overflow: hidden; text-overflow: ellipsis; }
+.apply-bar .btn { flex: none; padding: 5px 10px; }
+.apply-bar.ok { padding-right: 16px; border-color: color-mix(in srgb, var(--win) 40%, transparent); }
+.apply-bar.ok > i { background: var(--win); }
+/* Un message bref (refus, annulation) passe sous la barre au lieu de la recouvrir ; l'encart « à vérifier » à gauche la pousse à droite. */
+.apply-bar:not([hidden]) ~ .toast { top: 72px; }
+.cv-probs:not(.ok) + .apply-bar { left: auto; right: 14px; transform: none; max-width: calc(100% - 402px); animation: none; }
+.cv-probs.nudge { animation: probs-nudge .5s ease-out; }
+@keyframes probs-nudge { 30% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--loss) 45%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .apply-bar, .cv-probs.nudge { animation: none; } }
+.st { white-space: nowrap; }
+.st em { font-style: normal; }
+/* Fenêtre étroite : la pastille garde sa couleur sans son texte en plus, et les boutons de l'en-tête raccourcissent (« Annuler » en icône). */
+.live-ctl .sm { display: none; }
+@media (max-width: 1250px) { .st em, .live-ctl .lg { display: none; } .live-ctl .sm { display: inline; } }
 .qadd { position: absolute; width: 240px; max-height: 320px; overflow: auto; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r);
   padding: 6px; box-shadow: 0 12px 30px rgba(0,0,0,.45); cursor: default; z-index: 3; }
 .qadd-h { color: var(--faint); font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .05em; padding: 4px 6px 6px; }
@@ -328,7 +356,6 @@ select.inp { height: 36px; cursor: pointer; }
 .bar-p i { display: block; height: 100%; background: var(--accent); }
 .run-why { color: var(--warn); font-size: 13px; margin-top: 6px; }
 .run-why:has(.btn) { display: flex; align-items: center; gap: 12px; }
-.run-edit .btn { margin-left: auto; flex: none; }
 .log { margin-top: 10px; max-height: 210px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
 .log table, .pv table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .log td, .log th, .pv td, .pv th { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }

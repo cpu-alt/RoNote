@@ -232,6 +232,8 @@ const ready = () => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['ac
     f.blocks.find(b => b.type === 'pace').maxTrades = 5;
     const u = await R.updateJob(f, clock);
     const after = await R.getJob();
+    // « Annuler » remet le scénario comme l'envoi le connaît : l'envoi garde donc le scénario qu'il suit, au lancement puis à chaque mise à jour.
+    check('l’envoi garde le scénario qu’il suit', before.flow?.id === f.id && JSON.stringify(M.compileFlow(after.flow)) === JSON.stringify(after.cfg));
     check('modifié en route : nouveaux réglages, compteurs et page de la source gardés', u.ok && after.cfg.pace.maxTrades === 5
       && after.stats.examined === before.stats.examined && JSON.stringify(after.src) === JSON.stringify(before.src) && after.status === 'running');
     check('un autre scénario ne change pas l\'envoi en cours', (await R.updateJob({ ...f, id: 'autre' }, clock)).error === 'gone');

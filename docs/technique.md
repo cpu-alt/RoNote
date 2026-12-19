@@ -2539,3 +2539,16 @@ celles du haut qui n'existaient pas prennent `.tc-new` (entrée + halo). Une car
 `data-id` : le halo passe de l'une à l'autre (`.tc-lit`, `patchRows`). Coût : une dizaine de `getBoundingClientRect`
 par arrivée, aucune animation permanente.
 
+## Mass send : modifier un scénario pendant son envoi (19 déc.)
+
+L'envoi tourne sur une copie compilée (`job.cfg`) ; la page compare `compileFlow(S.flow)` à cette copie (`editedJob`) :
+déplacer un bloc ou renommer le scénario ne compte donc pas. Tant qu'elles diffèrent, `renderApply` (appelé par
+`renderButtons`, donc à chaque modification) pose une barre sur la toile (`#apply`) et remplace dans l'en-tête les deux
+boutons de lancement, inutiles ici puisque `startJob` refuse un scénario déjà parti (`same`), par l'état de l'envoi
+(`#live-ctl`) : à jour, à appliquer, ou « N réglages à corriger » qui ouvre le premier bloc en erreur. Rien n'est écrit
+dans le panneau de l'envoi : l'ancienne ligne y poussait la toile et s'affichait sous l'onglet regardé plutôt que sous
+l'envoi concerné.
+
+« Annuler » a besoin du scénario d'avant, que `cfg` ne permet pas de retrouver : le job garde donc `job.flow`, le
+scénario tel qu'il le suit (au lancement, puis à chaque `updateJob`). Un envoi lancé avant cette version n'en a pas :
+le bouton n'est simplement pas proposé. L'annulation passe par `touch()`, donc Ctrl+Z la défait.

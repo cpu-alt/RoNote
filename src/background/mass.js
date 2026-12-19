@@ -112,7 +112,8 @@ function log(job, entry, now) {
 
 function newJob(flow, cfg, now, preview = false, test = false, confirm = false, slot = 0) {
   return {
-    id: `j${now.toString(36)}${slot ? `s${slot}` : ''}`, slot, flowId: flow.id, name: flow.name, cfg, preview, test, confirm,
+    // `flow` : le scénario tel que l'envoi le suit ; la page y revient d'un clic (« Annuler » des modifications en route).
+    id: `j${now.toString(36)}${slot ? `s${slot}` : ''}`, slot, flowId: flow.id, name: flow.name, cfg, flow, preview, test, confirm,
     status: 'running', reason: null, startedAt: now, endedAt: null, nextAt: now, pauseUntil: 0,
     queue: [], seen: {}, src: cfg.targets.map(t => ({ ...t, at: 0, cursor: '', done: false })),
     stats: { sent: 0, skipped: 0, examined: 0, errors: 0, cancelled: 0, why: {} }, streak: 0, limits: 0, sentAt: [], log: [], fails: {}, bad: {}
@@ -457,7 +458,7 @@ export async function updateJob(flow, clock = Date.now, slot = 0) {
     if (!isLive(job) || job.flowId !== flow?.id) return { error: 'gone' };
     if (!isRunnable(flow)) return { error: 'invalid', problems: validateFlow(flow) };
     retarget(job, compileFlow(flow));
-    job.name = flow.name;
+    job.name = flow.name; job.flow = flow;
     job.cfgAt = clock();
     job.ctl = (job.ctl || 0) + 1;           // un tour en cours s'arrête au joueur suivant et reprend ces réglages (adopt)
     log(job, { kind: 'info', msg: 'Scénario modifié : l’envoi continue avec les nouveaux réglages' }, job.cfgAt);

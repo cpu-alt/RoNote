@@ -100,6 +100,7 @@ const mock = {
             stats: { sent: sims.length, skipped: 0, examined: sims.length }, log: sims };
           return { ok: true, job };
         }
+        case 'update': if (job) Object.assign(job, { cfg: M.compileFlow(msg.flow), flow: msg.flow, name: msg.flow.name }); return { ok: true, job };
         case 'control': if (job) { job.status = msg.action === 'pause' ? 'paused' : msg.action === 'resume' ? 'running' : 'stopped'; if (msg.action === 'resume') job.reason = null; } return { job };
         default: return {};
       }
@@ -136,7 +137,9 @@ if (q.has('scen')) {
   flow.id = 'frun'; flow.name = 'Projected flip';
   const other = M.fromTemplate('flip'); other.id = 'fflip'; other.name = 'Projected flip 2';
   flows = [M.starterFlow('Mon mass send'), other, flow];
-  if (job) job.flowId = 'frun';
+  if (job) { job.flowId = 'frun'; job.flow = structuredClone(flow); }
+  // ?edit=1 : le scénario modifié pendant son envoi (barre « Modifications pas encore appliquées ») ; ?edit=bad : et incomplet.
+  if (q.has('edit')) { M.findBlock(flow, 'pace').delay = 95; if (q.get('edit') === 'bad') M.findBlock(flow, 'give').items = []; }
   local.massPresets = [{ id: 'p1', name: 'Mon flip du soir', flow: M.fromTemplate('flip'), at: now }];
 }
 window.__ronoteMock = mock;
