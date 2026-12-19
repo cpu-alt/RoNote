@@ -1174,7 +1174,8 @@ export function planOffer(mine, theirs, cfg, wanted = null, rand = Math.random) 
     if (z < gives.length) nearTo(gives[z], r);   // juste au-dessus
     for (let k = a, n = 0; k < gives.length && gives[k][primary] <= hi + 1e-9 && n < SCAN; k++, n++) {
       const g = gives[k];
-      if (g.items.some(x => r.items.some(y => itemKey(x) === itemKey(y) && x.uaid === y.uaid))) continue;
+      // Jamais le même item des deux côtés (19 déc., MYd : une 8-Bit Crown contre une 8-Bit Crown, même entourée, ça ne sert à rien).
+      if (g.items.some(x => r.items.some(y => itemKey(x) === itemKey(y)))) continue;
       const m = ok(g, r);
       if (m == null) continue;
       // Smart : le plus de gain possible ; en value et en RAP, le plus petit des deux gains

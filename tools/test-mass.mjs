@@ -165,6 +165,11 @@ const cfgOf = (over = {}) => M.compileFlow(build([
   // Rien dans la fourchette : le journal dit l'offre la plus proche (2 000 contre 1 800 = −10 %, il faut de 5 % à 30 %).
   const far = M.planOffer([item('g1', 1, 2000)], [item('t9', 109, 1800)], cfgOf({ give: ['g1'] }));
   check('aucune offre : la plus proche et la fourchette sont rendues', far.skip === 'no-match' && far.why === 'range' && far.near?.m === -10 && far.near.min === 5);
+  // Le même item des deux côtés ne sert à rien, même entouré d'autres items (1 300 contre 1 400 passait avant).
+  const twin = [item('g1', 7, 1000), item('g2', 2, 300)], cg = cfgOf({ give: ['g1', 'g2'] });
+  check('jamais le même item des deux côtés : sauté s’il n’y a que ça', M.planOffer(twin, [item('t1', 7, 1000), item('t2', 8, 400)], cg).skip === 'no-match');
+  const other = M.planOffer(twin, [item('t1', 7, 1000), item('t2', 8, 400), item('t3', 9, 1100)], cg);
+  check('… et une autre offre est prise quand elle existe', !other.skip && !other.give.some(x => other.get.some(y => y.assetId === x.assetId)));
   check('un profit minimum négatif accepte une perte bornée', !loss.skip && loss.margin >= -15 && loss.margin <= 0);
   const noProj = M.planOffer(mine, [item('t5', 104, 1100, { projected: true })], cfgOf({ request: { noProjected: true } }));
   check('exclusion des projecteds respectée', noProj.skip === 'no-candidates');
