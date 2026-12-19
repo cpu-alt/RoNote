@@ -804,7 +804,9 @@ function compileOnce(flow) {
         // Seulement ces items à côté du projected (16 déc., MYd : « ça suggère des items que je n'ai pas cochés »).
         only: (give.companions || []).map(i => String(i.uaid)).filter(Boolean),
         smart: give.fillMax === 'smart',
-        max: give.fillMax === 'smart' ? DRESS_MAX : clampInt(give.fillMax, 1, DRESS_MAX, 2)
+        max: give.fillMax === 'smart' ? DRESS_MAX : clampInt(give.fillMax, 1, DRESS_MAX, 2),
+        // Jamais le projected seul (19 déc., MYd). La clé n'existe que cochée : un envoi lancé avant ne passe pas pour « modifié ».
+        ...(give.dressMust ? { must: true } : {})
       } : null
     } : {
       mode: give.mode === 'fixed' ? 'fixed' : 'pool',
@@ -1123,10 +1125,14 @@ export function planOffer(mine, theirs, cfg, wanted = null, rand = Math.random) 
   // `must` (offre habillée) : le projected est dans chaque offre, l'accompagnement autour.
   const must = cfg.give.must;
   // Habillage Smart : au moins un item à côté du projected dès qu'il y en a un à ajouter ; le nombre, c'est le score qui le choisit.
-  const minSize = cfg.give.minFill && gp.length > 1 ? 1 + cfg.give.minFill : 1;
+  // `strictFill` (habillage obligatoire) : rien à mettre à côté, le joueur est sauté au lieu de recevoir le projected seul.
+  const minSize = cfg.give.minFill && (cfg.give.strictFill || gp.length > 1) ? 1 + cfg.give.minFill : 1;
   const gives = combos(gp, gs).filter(c => (!must || c.some(i => String(i.uaid) === must)) && c.length >= minSize)
     .map(pack).sort((a, b) => a[primary] - b[primary]);
-  if (!gives.length) return { skip: 'no-give' };
+  if (!gives.length) return { skip: cfg.give.strictFill && gp.some(i => String(i.uaid) === must) ? 'no-fill' : 'no-give' };
+  // À offre égale, les exemplaires les moins envoyés d'abord (cfg.used, tenu par l'envoi) : avec plusieurs fois le même
+  // item, chaque trade part avec un exemplaire différent, et un trade accepté n'invalide pas tous les autres.
+  const usedOf = (p) => p.items.reduce((n, i) => n + num(cfg.used?.[i.uaid]), 0);
   const gets = combos(tp, ts).map(pack);
   if (!gets.length) return { skip: 'no-candidates' };
 
@@ -1183,7 +1189,8 @@ export function planOffer(mine, theirs, cfg, wanted = null, rand = Math.random) 
       // Partage : un mélange de mon gain en value et de son gain au RAP (ce qu'il lit), au lieu de mon seul gain.
       const w = cfg.margin.share || 0;
       const score = (cfg.margin.greedy ? -((1 - w) * got + w * pct(r.rap, g.rap)) : Math.abs(m - aim)) - many(g, r);
-      if (!best || score < best.score - 1e-9 || (Math.abs(score - best.score) < 1e-9 && r[primary] > best.r[primary])) {
+      if (!best || score < best.score - 1e-9 || (Math.abs(score - best.score) < 1e-9
+        && (r[primary] > best.r[primary] || (r[primary] === best.r[primary] && usedOf(g) < usedOf(best.g))))) {
         best = { g, r, m, score };
       }
     }
@@ -1227,7 +1234,7 @@ export function pricedCfg(cfg, uaid) {
   if (!p) return cfg;
   const d = cfg.give.dress;
   return { ...cfg, basis: p.basis,
-    give: d ? { mode: 'pool', items: [String(uaid)], max: 1 + d.max, must: String(uaid), fill: { except: d.except, only: d.only, smart: !!d.smart }, minFill: d.smart ? 1 : 0 }
+    give: d ? { mode: 'pool', items: [String(uaid)], max: 1 + d.max, must: String(uaid), fill: { except: d.except, only: d.only, smart: !!d.smart }, minFill: d.smart || d.must ? 1 : 0, ...(d.must ? { strictFill: true } : {}) }
       : { mode: 'fixed', items: [String(uaid)], max: 1 },
     // Smart : pas de bonus par item ajouté, le nombre est celui de la meilleure offre.
     margin: { ...cfg.margin, unit: p.unit, min: p.min, max: p.max, theirRap: p.theirRap ?? null, theirValue: p.theirValue ?? null,
@@ -1238,7 +1245,7 @@ export function pricedCfg(cfg, uaid) {
 export const cfgOfPlan = (cfg, plan) => (plan?.alt && cfg.then?.[plan.alt - 1]) || cfg;
 export const pricedOf = (cfg, give) => pricedCfg(cfg, (give || []).map(i => String(i.uaid)).find(id => cfg.give.prices?.[id]));
 
-const SKIP_RANK = { 'no-give': 0, 'no-candidates': 1, 'no-match': 2 };
+const SKIP_RANK = { 'no-give': 0, 'no-fill': 0.5, 'no-candidates': 1, 'no-match': 2 };
 /** Projected flip : chaque projected essayé à son prix ; garde l'offre la plus près de sa cible. */
 /**
  * Smart doit trouver un envoi (16 déc., MYd : « si tu fais smart, il y a toujours un moyen »). Rien dans la fourchette
@@ -1317,6 +1324,7 @@ export function guardPlan(plan, mine, theirs, cfg) {
 
 export const SKIP_LABEL = {
   'no-give': 'aucun de tes items disponible',
+  'no-fill': 'aucun item à mettre à côté du projected',
   'no-candidates': 'rien chez lui ne passe tes règles',
   'no-match': 'aucune offre dans ta fourchette de profit',
   missing: "il n'a pas tout ce que tu demandes",

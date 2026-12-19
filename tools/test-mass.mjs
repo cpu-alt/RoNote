@@ -995,6 +995,17 @@ console.log('\nProjected flip habillé');
     M.guardPlan({ ...d, give: [...d.give].reverse() }, mine, theirs, dressed) === null);
   const bare = M.planOffer([mine[0], mine[3], mine[8]], theirs, pf({ ...equal, dress: true, except: [{ uaid: 'ex' }] }));
   check('rien à ajouter : le projected seul, mais son côté garni', !bare.skip && bare.give.length === 1 && bare.get.length >= 2);
+  // Habillage obligatoire (19 déc.) : rien à ajouter, le joueur est sauté ; sinon le projected n'est jamais seul.
+  const must = { ...equal, dress: true, dressMust: true, except: [{ uaid: 'ex' }], fillMax: 2 };
+  check('habillage obligatoire : rien à ajouter, sauté (no-fill)', M.planOffer([mine[0], mine[3], mine[8]], theirs, pf(must)).skip === 'no-fill');
+  const md = M.planOffer(mine, theirs, pf(must));
+  check('… et avec de quoi habiller, jamais le projected seul', !md.skip && md.give.length > 1 && md.give.some(i => i.uaid === 'p1'));
+  check('… sans la case, les réglages compilés ne changent pas (un envoi en cours ne passe pas pour modifié)', !('must' in dressed.give.dress) && !('strictFill' in c.give));
+  // Plusieurs fois le même item : l'exemplaire le moins envoyé part, pour qu'un trade accepté n'invalide pas tous les autres.
+  const twins = [mine[0], item('c1', 2, 2000), item('c2', 2, 2000)];
+  const first = M.planOffer(twins, theirs, pf(must)), copy = first.give.find(i => i.uaid !== 'p1').uaid;
+  const next = M.planOffer(twins, theirs, { ...pf(must), used: { [copy]: 1 } });
+  check('même item en plusieurs exemplaires : on alterne', first.give.length === 2 && next.give.length === 2 && next.give.find(i => i.uaid !== 'p1').uaid !== copy);
   const held = M.planOffer(mine.map(i => i.uaid === 'p1' ? { ...i, onHold: true } : i), theirs, dressed);
   check('projected en hold : pas d’offre avec l’accompagnement seul', held.skip === 'no-give');
   // Smart (16 déc.) : le nombre choisi par RoNote, des items à value ET des items RAP seulement ; le projected compte à

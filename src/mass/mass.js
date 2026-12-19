@@ -339,7 +339,7 @@ function rowsOf(b) {
       const except = p0.mode === 'all' || (p0.mode === 'proj' && p0.dress) ? pics(tt('Sauf'), p0.except) : [];
       const asked = paramsOf(get('request') || {}).filter(x => x.g !== 'mode').map(x => x.label);   // le mode est déjà dit dans le tiroir
       const want = asked.length ? [[tt('Demandés'), asked.length > CHIPS_MAX ? [...asked.slice(0, CHIPS_MAX - 1), '+' + (asked.length - CHIPS_MAX + 1)] : asked]] : [];
-      if (kind === 'flip') return [[tt('Habillé'), tt(p0.dress ? 'oui' : 'non')], ...except, ...want];
+      if (kind === 'flip') return [[tt('Habillé'), tt(!p0.dress ? 'non' : p0.dressMust ? 'toujours' : 'oui')], ...except, ...want];
       return [[tt('Méthode'), tt(STRATEGIES[st?.kind]?.[0] || 'Standard')], [tt('Profit'), summary(mg)], [tt('Par trade'), tt('{n} items au plus', { n: p0.max })], ...except, ...want];
     }
   }
@@ -1298,6 +1298,8 @@ function bodyOf(b, kind = null) {
               + note(b.fillMax === 'smart'
                 ? tt('Smart : RoNote essaie 1 à {n} items et garde le nombre qui fait la meilleure offre. Il mêle des items à value et des items RAP seulement (le joueur lit le RAP), jamais un projected ni un rare, chacun pas plus de la moitié du RAP du projected. Le prix du projected vaut pour tout le trade.', { n: DRESS_MAX })
                 : tt('RoNote choisit lui-même l’accompagnement dans ton inventaire : des items qui se revendent bien (demande Bonne ou mieux, pas en baisse), jamais un projected ni un rare, et pas plus de la moitié du projected. Le prix du projected vaut pour tout le trade.'))
+              + row('lock', tt('Jamais le projected seul'), toggle('dressMust', !!b.dressMust),
+                tt('Sans item à mettre à côté, le joueur est sauté au lieu de recevoir ton projected seul.'))
               + invPicker(b, 'companions', { label: tt('Accompagnement : seulement ces items'), add: tt('Choisir les items'),
                 empty: tt('Vide : RoNote choisit lui-même dans ton inventaire, hors exclusions. Choisis des items pour qu’il ne prenne qu’eux.') })
               + invPicker(b, 'except', { label: tt('Exclusions : jamais données'), add: tt('Ajouter une exclusion'),
