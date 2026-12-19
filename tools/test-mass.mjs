@@ -1097,7 +1097,25 @@ console.log('\nProjected flip habillé');
     tuned({ demand: 2 }, [...mine, item('d2', 20, 1200, { demand: 2 })]).ids.includes('d2') && !tuned({}, [...mine, item('d2', 20, 1200, { demand: 2 })]).ids.includes('d2') && tuned({ demand: 4 }).ids.length === 0);
   check('genre : RAP seulement, ou les deux sans Smart', tuned({ kinds: 'rap' }, sm).ids.sort().join() === 'r1,r2' && tuned({ kinds: 'both' }, sm).ids.sort().join() === 'f1,f2,r1,r2'
     && tuned({}, sm).ids.sort().join() === 'f1,f2' && !('kinds' in tuned({ kinds: 'value' }).cfg.give.dress));
-  check('lesquels d’abord : les plus petits en tête', tuned({ order: 'small' }).ids[0] === 'ex' && tuned({}).ids[0] === 'f1' && !('order' in tuned({ order: 'top' }).cfg.give.dress));
+  check('lesquels : les plus petits en tête ; « Au hasard » (le défaut) n’ajoute aucune clé', tuned({ order: 'small' }).ids[0] === 'ex' && tuned({}).ids[0] === 'f1'
+    && !('order' in tuned({}).cfg.give.dress) && !('order' in tuned({ order: 'random' }).cfg.give.dress) && tuned({ order: 'top' }).cfg.give.dress.order === 'top');
+  // Au hasard (20 déc.) : une main tirée pour chaque joueur parmi tout ce qui convient.
+  const rng = (seed) => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const lots = [mine[0], ...Array.from({ length: 20 }, (_, k) => item('s' + k, 200 + k, 100 + k)), item('two', 300, 2000)];
+  const rc = M.pricedCfg(tuned({}).cfg, 'p1'), tc = M.pricedCfg(tuned({ order: 'top' }).cfg, 'p1');
+  const hands = [1, 2, 3, 4, 5, 6].map(k => M.fillersFor(lots, rc, lots[0], rng(k)).map(i => i.uaid).join());
+  check('au hasard : une main de quelques items, différente d’un joueur à l’autre', hands.every(h => h.split(',').length === 5) && new Set(hands).size >= 5);
+  check('… sans tirage, ou avec « Les plus gros » : toujours les mêmes', M.fillersFor(lots, rc, lots[0]).length === 11 && M.fillersFor(lots, rc, lots[0])[0].uaid === 'two'
+    && M.fillersFor(lots, tc, lots[0], rng(1)).map(i => i.uaid).join() === M.fillersFor(lots, tc, lots[0], rng(2)).map(i => i.uaid).join());
+  const pvr = M.dressPreview(linked, g2, lots);
+  check('… l’aperçu montre tout ce qui convient, pas une main', pvr.random && pvr.total === 21 && pvr.items.length === 21);
+  // Un seul item fait tenir l'offre (il faut ~2 000 à côté du projected) : la main ne l'a pas toujours, le repli si.
+  const one = [item('t', 500, 12000)];
+  const plans = Array.from({ length: 30 }, (_, k) => M.planOffer(lots, one, tuned({}).cfg, null, rng(k + 1)));
+  check('… aucune offre avec la main tirée : RoNote réessaie avec tout ce qui convient', plans.every(pl => !pl.skip && pl.give.some(i => i.uaid === 'two') && pl.give.some(i => i.uaid === 'p1')));
+  const many2 = [item('t', 500, 10250)];
+  const sets = new Set(Array.from({ length: 30 }, (_, k) => M.planOffer(lots, many2, tuned({}).cfg, null, rng(k + 1))).map(pl => pl.skip || pl.give.map(i => i.uaid).sort().join()));
+  check('… et d’un joueur à l’autre, l’accompagnement change', sets.size >= 5 && ![...sets].some(x => M.SKIP_LABEL[x]));
   const pv = M.dressPreview(linked, g2, mine);
   check('aperçu : le projected et ce qui peut partir à côté', pv.proj.uaid === 'p1' && pv.items.map(i => i.uaid).join() === 'f1,f2,ex' && M.dressPreview(withBlock, g2, mine) === null);
 }

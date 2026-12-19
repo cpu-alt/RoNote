@@ -2611,6 +2611,12 @@ liaison : `{from: give, to: dress, plus: true}`, « Avec ».
   rond `plusin` en haut de l'Habillage ; `bridge.kindOf(handle)` rend le genre de la liaison d'après le rond.
   Items donnés grandit avec son tiroir : `settleDress` (page) fait descendre l'Habillage rangé dessous une fois
   les blocs mesurés, sans jamais le remonter.
+- **Au hasard, le défaut (20 déc.)** : sans `fill.order`, `fillersFor(mine, cfg, proj, rand)` tire une main de
+  `give.max + 2` items parmi tout ce qui convient (`dressable`), au lieu des onze plus gros : deux offres ne se
+  ressemblent pas. `planOffer` essaie cette main (`fill.drawn`), et sans offre recommence sans tirage (`rand` nul,
+  les plus gros) : le tirage ne fait sauter personne (25 joueurs sur 30 sans ce repli dans le test). En mode
+  confirmation le tirage est celui de `seeded(job:joueur)` : le trade validé repart à l'identique. `order: 'top'`
+  (compilé seulement s'il est choisi) remet l'ancien choix.
 - **L'aperçu** : `dressPreview(flow, give, mine)` compile le scénario (avec le remplaçant à sa place si le bloc
-  est un « Sinon ») et rend `fillersFor` pour le premier projected disponible. Le tiroir du bloc et sa fiche
-  montrent ces items : ce sont ceux du vrai envoi.
+  est un « Sinon ») pour le premier projected disponible. Au hasard : tout `dressable` ; sinon les items que
+  `fillersFor` garde.

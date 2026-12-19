@@ -185,13 +185,36 @@ export const FILL_SHARE = 0.5;
 /** Ce que l'Habillage laisse régler : le poids de chaque item (en % du projected), le genre d'items, lesquels garder. */
 export const DRESS_SHARES = [25, 50, 75];
 export const DRESS_KINDS = { value: 'À value', rap: 'RAP seulement', both: 'Les deux' };
-export const DRESS_ORDERS = { top: 'Les plus gros', demand: 'Les plus demandés', small: 'Les plus petits' };
+// Au hasard (le défaut, 20 déc., MYd : « tout le temps envoyer les mêmes… ») : absent des réglages compilés.
+export const DRESS_ORDERS = { random: 'Au hasard', top: 'Les plus gros', demand: 'Les plus demandés', small: 'Les plus petits' };
 /**
  * Habillage Smart (16 déc., MYd) : RoNote choisit aussi le nombre d'items ajoutés (1 à DRESS_MAX), celui qui fait la
  * meilleure offre, et peut mêler des items à value et des items RAP seulement (le joueur lit le RAP). Le plafond suit
  * le RAP du projected, ce que le joueur voit : le projected reste la pièce principale.
  */
-export function fillersFor(mine, cfg, proj) {
+export function fillersFor(mine, cfg, proj, rand = null) {
+  const f = cfg.give.fill || {};
+  const ok = dressable(mine, cfg, proj);
+  const big = (a, b) => worthOf(b, cfg.basis) - worthOf(a, cfg.basis);
+  const by = f.order === 'small' ? (a, b) => big(b, a) : f.order === 'demand' ? (a, b) => num(b.demand, -1) - num(a.demand, -1) || big(a, b) : big;
+  // Au hasard (sans `order`) : une main tirée pour ce joueur parmi tout ce qui convient, quelques items de plus que
+  // les places à remplir, pour que deux offres ne se ressemblent pas. Sans tirage (`rand` absent) : les plus gros.
+  const draw = !f.order && rand;
+  const room = draw ? Math.min(POOL_CAP - 1, num(cfg.give.max, 2) + 2) : POOL_CAP - 1;
+  const pick = (list) => {
+    if (!draw) return list.sort(by);
+    for (let n = list.length - 1; n > 0; n--) { const k = Math.floor(rand() * (n + 1)); [list[n], list[k]] = [list[k], list[n]]; }
+    return list;
+  };
+  const val = ok.filter(i => !i.noValue), rap = ok.filter(i => i.noValue);
+  if (!val.length || !rap.length) return pick(ok).slice(0, room).sort(by);
+  // Les deux genres dans la réserve : sinon les plus gros items à value prenaient toutes les places.
+  const half = Math.ceil(room / 2);
+  pick(val); pick(rap);
+  return [...val.slice(0, Math.max(half, room - rap.length)), ...rap.slice(0, Math.max(room - half, room - val.length))].slice(0, room).sort(by);
+}
+/** Tout ce qui peut partir à côté d'un projected avec ces réglages, du plus gros au plus petit (l'aperçu les montre tous). */
+export function dressable(mine, cfg, proj) {
   if (!proj) return [];
   const f = cfg.give.fill || {}, smart = !!f.smart;
   const except = new Set(f.except || []);
@@ -201,17 +224,9 @@ export function fillersFor(mine, cfg, proj) {
   const rapToo = f.kinds ? f.kinds !== 'value' : smart, valToo = f.kinds !== 'rap';
   const cap = (rapToo ? Math.max(worthOf(proj, cfg.basis), rapOf(proj)) : worthOf(proj, cfg.basis)) * (num(f.share) || FILL_SHARE);
   const sells = (i) => num(i.demand, -1) >= num(f.demand, 3) && num(i.trend, -1) !== 0;
-  const big = (a, b) => worthOf(b, cfg.basis) - worthOf(a, cfg.basis);
-  // Lesquels garder quand plus de POOL_CAP − 1 conviennent : les plus gros, les plus petits, ou les plus demandés.
-  const by = f.order === 'small' ? (a, b) => big(b, a) : f.order === 'demand' ? (a, b) => num(b.demand, -1) - num(a.demand, -1) || big(a, b) : big;
-  const ok = (mine || []).filter(i => String(i.uaid) !== String(proj.uaid) && usable(i, cfg.basis, true) && !i.projected && !i.rare
-    && !except.has(String(i.uaid)) && worthOf(i, cfg.basis) <= cap && (!rapToo || rapOf(i) <= cap) && ((valToo && sells(i)) || (rapToo && i.noValue)));
-  if (!(rapToo && valToo)) return ok.sort(by).slice(0, POOL_CAP - 1);
-  // Les deux genres dans la réserve : sinon les plus gros items à value prenaient toutes les places.
-  const half = Math.ceil((POOL_CAP - 1) / 2);
-  const val = ok.filter(i => !i.noValue).sort(by), rap = ok.filter(i => i.noValue).sort(by);
-  const keep = [...val.slice(0, Math.max(half, POOL_CAP - 1 - rap.length)), ...rap.slice(0, Math.max(POOL_CAP - 1 - half, POOL_CAP - 1 - val.length))];
-  return keep.slice(0, POOL_CAP - 1).sort(by);
+  return (mine || []).filter(i => String(i.uaid) !== String(proj.uaid) && usable(i, cfg.basis, true) && !i.projected && !i.rare
+    && !except.has(String(i.uaid)) && worthOf(i, cfg.basis) <= cap && (!rapToo || rapOf(i) <= cap) && ((valToo && sells(i)) || (rapToo && i.noValue)))
+    .sort((a, b) => worthOf(b, cfg.basis) - worthOf(a, cfg.basis));
 }
 /** La fourchette d'un projected à son prix, comme la donnerait un bloc Profit : base, unité, bornes. */
 export function priceRange(p) {
@@ -946,7 +961,7 @@ function compileOnce(flow) {
         ...(DRESS_SHARES.includes(Number(dress.share)) && Number(dress.share) !== 50 ? { share: Number(dress.share) / 100 } : {}),
         ...([2, 4].includes(Number(dress.demand)) ? { demand: Number(dress.demand) } : {}),
         ...(DRESS_KINDS[dress.kinds] && dress.kinds !== (dress.fillMax === 'smart' ? 'both' : 'value') ? { kinds: dress.kinds } : {}),
-        ...(dress.order === 'small' || dress.order === 'demand' ? { order: dress.order } : {})
+        ...(['top', 'small', 'demand'].includes(dress.order) ? { order: dress.order } : {})
       } : null
     } : {
       mode: give.mode === 'fixed' ? 'fixed' : 'pool',
@@ -1179,7 +1194,7 @@ export function givePool(mine, cfg, rand = Math.random) {
   let pool = (mine || []).filter(i => usable(i, cfg.basis, true) && chosen.has(String(i.uaid)));
   if (cfg.strategy === 'projected' && cfg.give.mode !== 'fixed') pool = pool.filter(i => i.projected);
   if (cfg.strategy === 'freeup' && cfg.give.mode !== 'fixed') pool = pool.filter(i => i.noValue);
-  if (cfg.give.fill) pool = [...pool, ...fillersFor(mine, cfg, pool.find(i => String(i.uaid) === cfg.give.must))];
+  if (cfg.give.fill) pool = [...pool, ...fillersFor(mine, cfg, pool.find(i => String(i.uaid) === cfg.give.must), rand)];
   return pool.sort((a, b) => worthOf(b, cfg.basis) - worthOf(a, cfg.basis)).slice(0, cfg.give.mode === 'fixed' ? MAX_SIDE : POOL_CAP);
 }
 
@@ -1254,7 +1269,12 @@ export function planOffer(mine, theirs, cfg, wanted = null, rand = Math.random) 
     return main;
   }
   if (cfg.compose) return planComposed(mine, theirs, cfg.compose);
-  if (cfg.give.prices) return planPriced(mine, theirs, cfg, wanted);
+  if (cfg.give.prices) return planPriced(mine, theirs, cfg, wanted, rand);
+  // Habillage au hasard : aucune offre avec la main tirée pour ce joueur, on réessaie avec les plus gros de tout ce qui convient.
+  if (rand && cfg.give.fill && !cfg.give.fill.order && !cfg.give.fill.drawn) {
+    const hand = planOffer(mine, theirs, { ...cfg, give: { ...cfg.give, fill: { ...cfg.give.fill, drawn: true } } }, wanted, rand);
+    return hand.skip ? planOffer(mine, theirs, cfg, wanted, null) : hand;
+  }
   const gp = givePool(mine, cfg, rand);
   if (!gp.length || (cfg.give.mode === 'fixed' && gp.length < cfg.give.items.length)) return { skip: 'no-give' };
   const tp = getPool(theirs, cfg, wanted);
@@ -1387,7 +1407,10 @@ export function dressPreview(flow, give, mine) {
   if (!give || !chainOf(on).some(b => b.id === give.id)) return null;
   const cfg = compileOnce(on);
   const proj = cfg.give.dress && (mine || []).find(i => !i.onHold && cfg.give.prices?.[String(i.uaid)]);
-  return proj ? { proj, items: fillersFor(mine, pricedCfg(cfg, proj.uaid), proj) } : null;
+  if (!proj) return null;
+  // Au hasard : tous ceux qui conviennent (une main en est tirée à chaque joueur). Sinon : ceux que RoNote garde.
+  const c = pricedCfg(cfg, proj.uaid), all = dressable(mine, c, proj);
+  return { proj, total: all.length, random: !c.give.fill.order, items: c.give.fill.order ? fillersFor(mine, c, proj) : all };
 }
 /** La config du trade `give` (une offre faite) : celle de son projected à prix, s'il en a un. */
 /** La config qui a fait une offre : celle d'un repli (plan.alt), sinon la principale. */
@@ -1408,25 +1431,25 @@ const SMART_STEPS = [
   (m) => ({ ...m, ...priceRange({ aim: 'smart', on: 'value' }) }),
   (m) => ({ ...m, ...priceRange({ aim: 'smart', on: 'value' }), theirRap: 0 })
 ];
-function planPriced(mine, theirs, cfg, wanted) {
-  const strict = planPricedOnce(mine, theirs, cfg, wanted);
+function planPriced(mine, theirs, cfg, wanted, rand) {
+  const strict = planPricedOnce(mine, theirs, cfg, wanted, rand);
   if (!strict.skip || strict.skip !== 'no-match') return strict;
   const smart = Object.entries(cfg.give.prices || {}).filter(([, p]) => p.greedy);
   if (!smart.length) return strict;
   for (const [k, step] of SMART_STEPS.entries()) {
     const prices = Object.fromEntries(smart.map(([id, p]) => [id, step(p)]));
-    const plan = planPricedOnce(mine, theirs, { ...cfg, give: { ...cfg.give, prices } }, wanted);
+    const plan = planPricedOnce(mine, theirs, { ...cfg, give: { ...cfg.give, prices } }, wanted, rand);
     if (!plan.skip) return { ...plan, relaxed: k + 1 };
   }
   return strict;
 }
-function planPricedOnce(mine, theirs, cfg, wanted) {
+function planPricedOnce(mine, theirs, cfg, wanted, rand) {
   let best = null, skip = 'no-give', miss = {};
   const dist = (n) => (n.m < n.min ? n.min - n.m : n.m - n.max);
   for (const id of cfg.give.items) {
     const c = pricedCfg(cfg, id);
     if (c === cfg) continue;
-    const plan = planOffer(mine, theirs, c, wanted);
+    const plan = planOffer(mine, theirs, c, wanted, rand);
     if (plan.skip) {
       if (SKIP_RANK[plan.skip] > SKIP_RANK[skip]) { skip = plan.skip; miss = plan; }
       else if (plan.skip === 'no-match' && plan.near && (!miss.near || Math.abs(plan.near.m) < Infinity && dist(plan.near) < dist(miss.near))) miss = plan;
