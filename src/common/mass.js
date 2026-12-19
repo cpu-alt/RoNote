@@ -40,6 +40,7 @@ export const MAX_SIDE = 4;          // Roblox : 4 items par côté
 export const POOL_CAP = 12;         // candidats gardés par côté
 export const MIN_DELAY = 30;        // secondes entre deux envois (plancher des alarmes de Chrome)
 export const MAX_TRADES = 200;      // par lancement
+export const DAY_LIMIT = 100;       // Roblox : 100 trades envoyés sur 24 h glissantes
 export const SOURCE_CAP = 500;      // joueurs tirés d'une source, au plus
 const AIM = 0.25;                   // où viser dans la fourchette de profit
 const SCAN = 60;                    // combinaisons regardées par fenêtre
@@ -110,8 +111,8 @@ export const BLOCKS = {
   strategy:  { stage: 3, icon: 'sparkle', title: 'Stratégie',
     hint: 'Comment monter chaque offre, et sur quel chiffre comparer les deux côtés (value, RAP ou les deux).',
     defaults: { kind: 'standard', basis: 'value' } },
-  // Les replis (16 déc., MYd : « pourquoi pas un bloc directement, plus stratégique »). Depuis le 19 déc. il se branche sur une sortie « Sinon ».
-  fallback:  { stage: 3, icon: 'refresh', title: 'Repli',               single: true,
+  // Les plans B (16 déc., MYd : « pourquoi pas un bloc directement, plus stratégique »). Depuis le 19 déc. il se branche sur une sortie « Sinon ».
+  fallback:  { stage: 3, icon: 'refresh', title: 'Plan B',              single: true,
     hint: 'Pour un joueur où la stratégie ne trouve aucune offre : RoNote essaie ces autres offres, dans l’ordre, avec tes items RAP (sans value).',
     defaults: { kinds: ['freeup'], giveMin: 2, giveMax: 4, getMax: 3, profit: 'same', min: 0, max: 30 } },
   request:   { stage: 4, icon: 'inbox',   title: 'Items demandés',      required: true,
@@ -120,8 +121,10 @@ export const BLOCKS = {
   margin:    { stage: 5, icon: 'percent', title: 'Profit',
     hint: 'Ce que tu acceptes de gagner ou de perdre sur chaque trade, en % de ton lot ou en R$ de value. Un minimum négatif = une perte maximale.',
     defaults: { unit: 'pct', min: 5, max: 30, theirMin: 0, cancel: true } },
-  pace:      { stage: 6, icon: 'clock',   title: 'Rythme',              single: true,
-    hint: 'Le temps entre deux envois, le nombre de trades, et qui ne pas relancer.', defaults: { delay: 60, maxTrades: 25, skipDays: 7 } }
+  // « Limites » (20 déc., MYd : « un trade toutes les 60 s, ce serait mentir ») : le délai est un minimum, pas un rythme.
+  pace:      { stage: 6, icon: 'clock',   title: 'Limites',             single: true,
+    hint: 'L’attente entre deux trades, quand l’envoi s’arrête, combien de trades sur 24 h, et qui ne pas relancer.',
+    defaults: { delay: 60, maxTrades: 25, skipDays: 7, dayMax: DAY_LIMIT, maxHours: 0 } }
 };
 
 /** Le Compte suivi de l'Authentificateur quand son 2FA est coché. */
@@ -337,7 +340,7 @@ export function activeBlocks(flow) {
  * Les « Sinon » (19 déc., MYd : « une branche qui sort vers le haut, c'est else : à la place, je fais ça »). Une liaison
  * `alt` part du haut d'un bloc de l'offre vers le bloc qui le REMPLACE quand aucune offre n'est trouvée pour un joueur :
  * tout le reste de la chaîne est gardé. Le remplaçant a sa propre sortie « Sinon » : ils s'essaient dans l'ordre.
- * Un Repli se branche sur n'importe laquelle.
+ * Un Plan B se branche sur n'importe laquelle.
  */
 const ALT_SLOT = { give: 'give', compose: 'give', strategy: 'strategy', request: 'request', margin: 'margin' };
 /** Ce type de bloc a-t-il une sortie « Sinon » ? */
@@ -381,7 +384,7 @@ export function linkProblem(flow, from, to, alt = false) {
     let root = a;
     for (const seen = new Set(); !seen.has(root.id);) { seen.add(root.id); root = map.get(linksOf(flow).find(l => l.alt && l.to === root.id)?.from) || root; }
     if (!(b.type === 'fallback' || (ALT_SLOT[b.type] && (!ALT_SLOT[root.type] || altFits(root, b))))) {
-      return { msg: '« {name} » ne remplace pas « {prev} » : branche un bloc du même genre, ou un Repli', vars: { name: BLOCKS[b.type].title, prev: BLOCKS[root.type].title } };
+      return { msg: '« {name} » ne remplace pas « {prev} » : branche un bloc du même genre, ou un Plan B', vars: { name: BLOCKS[b.type].title, prev: BLOCKS[root.type].title } };
     }
     for (let x = b, seen = new Set(); x && !seen.has(x.id); x = altNext(flow, map, x)) {
       if (x.id === a.id) return { msg: 'Cette liaison ferait une boucle' };
@@ -389,7 +392,7 @@ export function linkProblem(flow, from, to, alt = false) {
     }
     return null;
   }
-  if (a.type === 'fallback' || b.type === 'fallback') return { msg: 'Le Repli se branche sur une sortie « Sinon », en haut d’un bloc' };
+  if (a.type === 'fallback' || b.type === 'fallback') return { msg: 'Le Plan B se branche sur une sortie « Sinon », en haut d’un bloc' };
   if (!portsOf(a.type).out) return { msg: '« {name} » termine la chaîne : il n’a pas de sortie', vars: { name: BLOCKS[a.type].title } };
   if (!portsOf(b.type).in) return { msg: 'Une source ne reçoit rien : relie-la vers la chaîne', vars: {} };
   if (stageOf(a) > stageOf(b)) {
@@ -530,7 +533,7 @@ function splice(f, id) {
   if (after) for (const l of f.links) if (l.to === id && isSource(map.get(l.from))) links.push({ from: l.from, to: after.to });
   return { ...f, blocks: f.blocks.filter(b => b.id !== id), links };
 }
-/** 16 déc. : les replis de la Stratégie (`then`) deviennent un bloc Repli, relié juste après elle. */
+/** 16 déc. : les plans B de la Stratégie (`then`) deviennent un bloc Plan B, relié juste après elle. */
 function splitFallback(flow, st) {
   const kinds = st.then.filter(k => FALLBACKS[k]);
   const blocks = flow.blocks.map(b => (b === st ? (({ then, ...x }) => x)(b) : b));
@@ -561,7 +564,7 @@ function unfoldOffer(f) {
   }
   return f;
 }
-/** 19 déc. : le Repli quitte la chaîne pour la sortie « Sinon » de la Stratégie (à défaut, du premier bloc de l'offre). */
+/** 19 déc. : le Plan B quitte la chaîne pour la sortie « Sinon » de la Stratégie (à défaut, du premier bloc de l'offre). */
 function hoistFallback(f) {
   if (!Array.isArray(f.links)) return f;
   const chain = chainOf(f), fb = chain.find(b => b.type === 'fallback');
@@ -733,7 +736,7 @@ export function validateFlow(flow, sub = false) {
   const chain = chainOf(flow), alts = sub ? [] : altsOf(flow);
   const once = new Set();
   for (const b of chain) {
-    if (b.type === 'fallback' && !sub) err(b.id, 'Le Repli se branche sur une sortie « Sinon », en haut d’un bloc');
+    if (b.type === 'fallback' && !sub) err(b.id, 'Le Plan B se branche sur une sortie « Sinon », en haut d’un bloc');
     if (ALT_SLOT[b.type] && once.has(b.type)) err(b.id, '« {name} » est deux fois sur la chaîne : branche le second sur une sortie « Sinon »', { name: BLOCKS[b.type].title });
     once.add(b.type);
   }
@@ -834,14 +837,14 @@ export function validateFlow(flow, sub = false) {
     if (!alts.some(a => a.root === composed && a.block.type !== 'compose')) for (const x of [request, strategy, margin]) if (x) warn(x.id, 'Ignoré : le Trade composé envoie le trade tel quel');
   }
   const fb = alts.find(a => a.block.type === 'fallback')?.block;
-  if (fb && !(fb.kinds || []).some(k => FALLBACKS[k] && k !== kind)) warn(fb.id, 'Aucun repli à essayer : ce bloc ne fait rien');
+  if (fb && !(fb.kinds || []).some(k => FALLBACKS[k] && k !== kind)) warn(fb.id, 'Aucun plan B à essayer : ce bloc ne fait rien');
   if (fb && (fb.kinds || []).includes('freeup') && num(fb.giveMin, 2) > num(fb.giveMax, 4)) err(fb.id, 'Le minimum dépasse le maximum');
   if (fb?.profit === 'own' && num(fb.min) > num(fb.max)) err(fb.id, 'Le profit minimum dépasse le maximum');
   if (margin && margin.unit !== 'abs' && num(margin.min) <= -90) err(margin.id, 'Une perte de 90 % ou plus ne se règle pas ici');
   if (request && num(request.vmax) > 0 && num(request.vmin) > num(request.vmax)) err(request.id, 'Le minimum dépasse le maximum');
   // Un remplaçant (« Sinon ») se vérifie à la place du bloc qu'il remplace : seuls ses propres problèmes sont gardés.
   for (const { root, block } of alts) {
-    if (!altFits(root, block)) err(block.id, '« {name} » ne remplace pas « {prev} » : branche un bloc du même genre, ou un Repli', { name: BLOCKS[block.type].title, prev: BLOCKS[root.type].title });
+    if (!altFits(root, block)) err(block.id, '« {name} » ne remplace pas « {prev} » : branche un bloc du même genre, ou un Plan B', { name: BLOCKS[block.type].title, prev: BLOCKS[root.type].title });
     else if (block.type !== 'fallback') out.push(...validateFlow(swapped(flow, root, block), true).filter(p => p.block === block.id));
   }
   // Un problème de l'Authentificateur s'affiche sur le Compte (`block`) ; `part` dit lequel.
@@ -901,15 +904,15 @@ export function compileSource(b) {
 
 /** Les réglages d'un scénario valide : ce que le moteur et l'envoi lisent (les seuls blocs reliés). */
 /**
- * Les replis d'un envoi (16 déc., MYd : « flip de projected, et s'il ne trouve pas de compo, Free upgrade avec mes
+ * Les plans B d'un envoi (16 déc., MYd : « flip de projected, et s'il ne trouve pas de compo, Free upgrade avec mes
  * petits items RAP, ou downgrade de mes gros items RAP »). Pour un joueur où la stratégie principale ne trouve rien,
- * chaque repli est essayé dans l'ordre, sur tout mon inventaire RAP (sans value), mes exclusions gardées.
+ * chaque plan B est essayé dans l'ordre, sur tout mon inventaire RAP (sans value), mes exclusions gardées.
  */
 export const FALLBACKS = {
   freeup:    ['Free upgrade', 'Plusieurs de tes petits items RAP contre un item à value.'],
   downgrade: ['Downgrade RAP', 'Un de tes gros items RAP contre plusieurs items à value.']
 };
-/** Un repli tel que le moteur le lit : réglé par le bloc Repli (`fb`), sur mes items RAP hors exclusions et hors Items donnés. */
+/** Un plan B tel que le moteur le lit : réglé par le bloc Plan B (`fb`), sur mes items RAP hors exclusions et hors Items donnés. */
 function fallbackCfg(cfg, kind, give, fb) {
   const except = [...new Set([...(give.except || []).map(i => String(i.uaid)), ...(give.items || []).map(i => String(i.uaid))])].filter(Boolean);
   const up = kind === 'freeup', least = up ? clampInt(fb.giveMin, 1, MAX_SIDE, 2) : 1;
@@ -921,7 +924,7 @@ function fallbackCfg(cfg, kind, give, fb) {
 
 export function compileFlow(flow) {
   const cfg = compileOnce(flow), give = chainOf(flow).find(b => b.type === 'give') || {};
-  // Chaque « Sinon » : la même chaîne avec le remplaçant à la place de son bloc. Un Repli donne un essai par repli coché.
+  // Chaque « Sinon » : la même chaîne avec le remplaçant à la place de son bloc. Un Plan B donne un essai par plan B coché.
   const then = altsOf(flow).filter(a => altFits(a.root, a.block)).flatMap(({ root, block }) => (block.type !== 'fallback' ? [{ ...compileOnce(swapped(flow, root, block)), then: null }]
     : [...new Set(block.kinds || [])].filter(k => FALLBACKS[k] && k !== cfg.strategy).map(k => fallbackCfg(cfg, k, give, block))));
   if (then.length) cfg.then = then;
@@ -1002,7 +1005,10 @@ function compileOnce(flow) {
       // Profile discovery en continu : l'envoi ne finit pas au nombre de trades, il tourne jusqu'à ce qu'on l'arrête
       // (la limite de Roblox, 100 sur 24 h, le fait attendre : background/mass.js).
       endless: blocks.some(b => b.type === 'discovery' && b.watch !== false),
-      skipDays: clampInt(pace.skipDays, 0, 90, 7)
+      skipDays: clampInt(pace.skipDays, 0, 90, 7),
+      // Plafond sur 24 h plus bas que celui de Roblox, durée maximale : ces clés n'existent que réglées (sameCfg d'un envoi en cours).
+      ...(clampInt(pace.dayMax, 1, DAY_LIMIT, DAY_LIMIT) < DAY_LIMIT ? { dayMax: clampInt(pace.dayMax, 1, DAY_LIMIT, DAY_LIMIT) } : {}),
+      ...(clampInt(pace.maxHours, 0, 72, 0) > 0 ? { hours: clampInt(pace.maxHours, 0, 72, 0) } : {})
     }
   };
 }
@@ -1414,7 +1420,7 @@ export function dressPreview(flow, give, mine) {
   return { proj, total: all.length, random: !c.give.fill.order, all, items: c.give.fill.order ? fillersFor(mine, c, proj) : all };
 }
 /** La config du trade `give` (une offre faite) : celle de son projected à prix, s'il en a un. */
-/** La config qui a fait une offre : celle d'un repli (plan.alt), sinon la principale. */
+/** La config qui a fait une offre : celle d'un plan B (plan.alt), sinon la principale. */
 export const cfgOfPlan = (cfg, plan) => (plan?.alt && cfg.then?.[plan.alt - 1]) || cfg;
 export const pricedOf = (cfg, give) => pricedCfg(cfg, (give || []).map(i => String(i.uaid)).find(id => cfg.give.prices?.[id]));
 
@@ -1535,6 +1541,14 @@ export const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}
  *   planned  ce que les envois en cours enverront d'ici minuit à leur rythme, sans dépasser `room`
  *   nextFree l'heure où la prochaine place revient (0 si aucun envoi sur 24 h)
  */
+/**
+ * Le rythme réel d'un envoi : le temps moyen entre deux de ses trades partis (0 tant qu'il y en a moins de 3).
+ * Le délai du bloc Limites n'est qu'un minimum : un trade ne part que pour un joueur qui passe les règles.
+ */
+export function paceSeen(job) {
+  const at = job?.sentAt || [];
+  return at.length >= 3 ? (at[at.length - 1] - at[0]) / (at.length - 1) : 0;
+}
 export function sendRoom(sent, jobs, now = Date.now(), limit = 100) {
   const DAY = 864e5;
   const mid = new Date(now); mid.setHours(24, 0, 0, 0);
@@ -1548,7 +1562,7 @@ export function sendRoom(sent, jobs, now = Date.now(), limit = 100) {
   const queued = live.reduce((n, j) => n + rest(j), 0);
   const pace = live.filter(j => j.status === 'running').reduce((n, j) => {
     const from = Math.max(now, num(j.pauseUntil), num(j.nextAt));
-    const step = Math.max(30, num(j.cfg?.pace?.delay, 60)) * 1000;
+    const step = Math.max(Math.max(30, num(j.cfg?.pace?.delay, 60)) * 1000, paceSeen(j));   // au rythme constaté, pas au délai
     return n + (from >= end ? 0 : Math.min(rest(j), 1 + Math.floor((end - from) / step)));
   }, 0);
   return { sent: times.length, limit, left, freed, room, queued, planned: Math.min(room, pace), nextFree: times.length ? times[0] + DAY : 0,

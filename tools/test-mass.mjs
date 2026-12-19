@@ -322,6 +322,30 @@ const ready = () => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['ac
     await R.controlJob('stop', dq, clock); await R.controlJob('clear', dq, clock); store.delete('massSent');
   }
   {
+    // Bloc Limites (20 déc.) : un plafond sur 24 h plus bas que celui de Roblox, et une durée maximale.
+    const lim = (pace) => build([['list', { users: [{ id: 21, name: 'a' }, { id: 22, name: 'b' }] }], ['account'], ['give', { items: [{ uaid: 'g1' }, { uaid: 'g2' }] }], ['request'], ['margin'], ['pace', pace]]);
+    const cp = M.compileFlow(lim({ dayMax: 40, maxHours: 8 })).pace, cd = M.compileFlow(lim({})).pace;
+    check('Limites : plafond sur 24 h et durée compilés, absents tant qu’ils ne sont pas réglés', cp.dayMax === 40 && cp.hours === 8 && !('dayMax' in cd) && !('hours' in cd)
+      && !('dayMax' in M.compileFlow(lim({ dayMax: 100, maxHours: 0 })).pace));
+    const some = Array.from({ length: 40 }, (_, k) => now - 20 * 3600e3 + k * 1000);
+    const dl = deps({ sent24: async () => some });
+    await R.startJob(lim({ dayMax: 40 }), dl, clock);
+    await new Promise(res => setTimeout(res, 10));
+    const jl = await R.getJob();
+    check('… ton plafond atteint (40 sur 24 h) : rien ne part, l’envoi attend la place qui revient', dl.sent.length === 0 && jl.status === 'running' && jl.quota === 40 && jl.pauseUntil === some[0] + 864e5 + 60e3);
+    await R.controlJob('stop', dl, clock); await R.controlJob('clear', dl, clock); store.delete('massSent');
+    const dh = deps({});
+    let t = now;
+    await R.startJob(lim({ maxHours: 1, delay: 30 }), dh, () => t);
+    await new Promise(res => setTimeout(res, 10));
+    const sentBefore = dh.sent.length;
+    t = now + 3600e3 + 1000;
+    await R.massTick(dh, () => t);
+    const jh = await R.getJob();
+    check('… durée atteinte : l’envoi se termine sans rien envoyer de plus', sentBefore === 1 && dh.sent.length === 1 && jh.status === 'done' && jh.reason === 'time');
+    await R.controlJob('clear', dh, () => t); store.delete('massSent');
+  }
+  {
     const watchFlow = build([['discovery', { watch: true }], ['account'], ['give', { items: [{ uaid: 'g1' }, { uaid: 'g2' }] }],
       ['request'], ['margin'], ['pace', { maxTrades: 5 }]]);
     const dw = deps({ profiles: async () => [] });
@@ -1000,6 +1024,10 @@ console.log('\nStats : ce qui peut encore partir aujourd’hui');
   const run = { status: 'running', cfg: { pace: { maxTrades: 25, delay: 600 } }, stats: { sent: 5 }, nextAt: now };
   const r = M.sendRoom(sent, [run, null], now, 100);
   check('limite Roblox : 98 envois sur 24 h (un plus vieux ne compte plus), 2 places libres', r.sent === 98 && r.left === 2);
+  // Le délai n'est qu'un minimum : avec un rythme constaté (un trade toutes les 40 min), la prévision le suit.
+  const slow = { ...run, sentAt: [now - 80 * 60e3, now - 40 * 60e3, now] };
+  check('rythme réel : 40 min entre deux trades constatées, pas les 10 min du délai', M.paceSeen(slow) === 40 * 60e3 && M.paceSeen(run) === 0
+    && M.sendRoom([], [slow, null], now, 100).planned === 7 && M.sendRoom([], [run, null], now, 100).planned === 20);
   check('… 3 places reviennent avant minuit : 5 trades au plus aujourd’hui', r.freed === 3 && r.room === 5);
   check('reste à envoyer : 20 ; à 1 trade / 10 min jusqu’à minuit, plafonné par la limite', r.queued === 20 && r.planned === 5);
   check('la prochaine place revient 24 h après le plus vieil envoi', r.nextFree === at(21, 0, 15) + 864e5);

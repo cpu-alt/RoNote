@@ -2620,3 +2620,15 @@ liaison : `{from: give, to: dress, plus: true}`, « Avec ».
 - **L'aperçu** : `dressPreview(flow, give, mine)` compile le scénario (avec le remplaçant à sa place si le bloc
   est un « Sinon ») pour le premier projected disponible. Au hasard : tout `dressable` ; sinon les items que
   `fillersFor` garde.
+
+## Mass send : le bloc Limites (ex-Rythme) et le Plan B (ex-Repli) (20 déc.)
+
+Deux renommages d'affichage : les types restent `pace` et `fallback` (scénarios enregistrés, `FALLBACKS`, `cfg.pace`).
+
+- **Le délai est un minimum** : un tour (`tickOnce`) regarde des joueurs jusqu'au premier trade parti, puis attend
+  `pace.delay` ±20 % ; sans trade, il repasse 30 s plus tard. « Un trade toutes les N s » était donc faux dès qu'une
+  stratégie saute des joueurs. `paceSeen(job)` rend le temps moyen entre deux trades partis (`job.sentAt`, 0 sous
+  3 envois) : la fiche l'affiche, et `sendRoom` s'en sert pour « d'ici minuit » au lieu du délai.
+- **Deux limites en plus**, compilées seulement si elles sont réglées (`sameCfg` d'un envoi en cours) :
+  `pace.dayMax` (plafond sur 24 h sous les 100 de Roblox ; `job.quota` porte alors ce nombre, `true` pour la limite
+  Roblox) et `pace.hours` (durée depuis `startedAt`, pauses comprises ; fin `done` / `time`, vérifiée en tête de tour).

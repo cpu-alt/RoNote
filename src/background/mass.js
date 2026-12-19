@@ -472,6 +472,8 @@ export async function updateJob(flow, clock = Date.now, slot = 0) {
 async function tickOnce(deps, clock, rnd, slot = 0) {
   const job = await getJob(slot);
   if (!job || job.status !== 'running') return job;
+  // Durée du bloc Limites atteinte, comptée depuis le lancement (pauses comprises) : l'envoi se termine.
+  if (job.cfg.pace.hours && clock() - job.startedAt >= job.cfg.pace.hours * 3600e3) { finish(job, 'done', 'time', clock()); await saveJob(job); return job; }
   const lim = await get(LIMIT_UNTIL, 0);
   if (lim > clock() && lim > (job.pauseUntil || 0)) job.pauseUntil = lim;
   if (job.pauseUntil > clock()) { await schedule(job, job.pauseUntil); await saveJob(job); return job; }
@@ -481,8 +483,10 @@ async function tickOnce(deps, clock, rnd, slot = 0) {
   if (!job.test && deps.sent24) {
     const sent = (await safe(() => deps.sent24(), null)) || [];
     const day = sent.filter(t => clock() - t < 864e5).sort((a, b) => a - b);
-    if (day.length >= SEND_LIMIT) {
-      job.pauseUntil = day[day.length - SEND_LIMIT] + 864e5 + 60_000; job.quota = true;
+    // Le plafond du bloc Limites, s'il est plus bas (garder des trades pour soi) : `quota` porte alors ce nombre.
+    const cap = Math.min(SEND_LIMIT, job.cfg.pace.dayMax || SEND_LIMIT);
+    if (day.length >= cap) {
+      job.pauseUntil = day[day.length - cap] + 864e5 + 60_000; job.quota = cap < SEND_LIMIT ? cap : true;
       await schedule(job, job.pauseUntil); await saveJob(job); return job;
     }
   }

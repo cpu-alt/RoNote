@@ -18,7 +18,7 @@
  *   ?lang=en   interface en anglais
  *   ?run=1     un envoi en cours, avec son journal
  *   ?tpl=flip  ouvre un modèle
- *   ?fb=1      un bloc Repli après la Stratégie
+ *   ?fb=1      un bloc Plan B après la Stratégie
  */
 const M = await import('../../src/common/mass.js');
 const q = new URLSearchParams(location.search);
@@ -42,7 +42,7 @@ const area = (mem) => ({
 });
 const flow = M.fromTemplate('projected');
 M.findBlock(flow, 'give').items = mine.filter(i => i.projected);
-// ?fb=1 : un Repli (Free upgrade puis Downgrade RAP) sur le « Sinon » de la Stratégie. ?alt=1 : en plus, un second Profit et un Trade composé en « Sinon ».
+// ?fb=1 : un Plan B (Free upgrade puis Downgrade RAP) sur le « Sinon » de la Stratégie. ?alt=1 : en plus, un second Profit et un Trade composé en « Sinon ».
 if (q.has('fb') || q.has('alt')) {
   const at = (t) => M.findBlock(flow, t), up = (t, dy = 190) => ({ x: at(t).x, y: at(t).y - dy });
   const fb = { ...M.newBlock('fallback', up('strategy')), kinds: ['freeup', 'downgrade'] };

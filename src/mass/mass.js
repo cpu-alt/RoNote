@@ -31,7 +31,7 @@ import {
   newBlock, starterFlow, fromTemplate, compileFlow, parseUserList, formatUserList, validateFlow, isRunnable, sameCfg, ensureGraph, tidy, eliteUses,
   chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock, removeBlocks, copyBlocks, pasteBlocks,
   sendRoom, dayKey, ownerId, allBlocks, FLOW_ICONS, cleanMark, hasAlt, altsOf, usedBlocks,
-  dressOf, dressPreview, DRESS_DY, DRESS_SHARES, DRESS_KINDS, DRESS_ORDERS
+  dressOf, dressPreview, DRESS_DY, DRESS_SHARES, DRESS_KINDS, DRESS_ORDERS, DAY_LIMIT, paceSeen
 } from '../common/mass.js';
 import { SEND_LIMIT, sentWindow } from '../common/state.js';
 import { vaultOf, openSecret, massSecret, holdForMass, releaseMass, secretFromPassword, keepOpen } from '../common/totp.js';
@@ -181,11 +181,11 @@ function summary(b) {
       : gainSay(b.basis));
     case 'fallback': {
       const kinds = (b.kinds || []).filter(k => FALLBACKS[k]);
-      return kinds.length ? kinds.map(k => tt(FALLBACKS[k][0])).join(tt(' puis ')) + (b.profit === 'own' ? ' · ' + tt('Profit de {min} % à {max} %', { min: b.min, max: b.max }) : '') : tt('Aucun repli choisi');
+      return kinds.length ? kinds.map(k => tt(FALLBACKS[k][0])).join(tt(' puis ')) + (b.profit === 'own' ? ' · ' + tt('Profit de {min} % à {max} %', { min: b.min, max: b.max }) : '') : tt('Aucun plan B choisi');
     }
     case 'request': return b.mode === 'owned' ? tt("L'item qu'il possède") : tt('Le meilleur de son inventaire · jusqu’à {max}', { max: b.max });
     case 'margin': return projMode() ? tt('Prix réglé projected par projected (Items donnés)') : b.unit === 'abs' ? tt('De {min} à {max}', { min: gapTxt(b, b.min), max: gapTxt(b, b.max) }) : tt('Profit de {min} % à {max} %', { min: b.min, max: b.max });
-    case 'pace': return endlessFlow() ? tt('Un trade toutes les {d} s · sans fin', { d: b.delay }) : tt('Un trade toutes les {d} s · {m} au plus', { d: b.delay, m: b.maxTrades });
+    case 'pace': return `${tt('{n} s au moins entre deux trades', { n: b.delay })} · ${stopSay(b)}`;
     case 'auth': return S.auth.held ? tt('Lié : le code part tout seul') : S.auth.vault ? tt('À lier avec ton mot de passe RoNote') : tt('Code 2FA automatique pas encore activé');
     default: return '';
   }
@@ -287,6 +287,8 @@ function paramsOf(b) {
       set('delay', v => tt('{n} s', { n: v }));
       set('maxTrades', v => tt('{n} trades', { n: v }));
       set('skipDays', v => tt('relance après {d}', { d: days(v) }));
+      set('dayMax', v => tt('{n} sur 24 h', { n: v }));
+      set('maxHours', v => tt('{n} h au plus', { n: v }));
       break;
   }
   return out;
@@ -326,7 +328,8 @@ function rowsOf(b) {
     case 'partners': return [[tt('Période'), j(b.days)], [tt('Au plus'), String(b.max)]];
     case 'account': return [[tt('Échangeables'), S.mine ? String(S.mine.filter(i => !i.onHold).length) : '…'], [tt('Code 2FA'), tt(b.twofa ? 'automatique' : 'à la main')]];
     case 'fallback': { const ks = (b.kinds || []).filter(k => FALLBACKS[k]).map(k => tt(FALLBACKS[k][0])); return [[tt('Essaie'), ks.length ? ks : tt('rien')]]; }
-    case 'pace': return [[tt('Un trade'), tt('toutes les {n} s', { n: b.delay })], [tt('Durée'), endlessFlow() ? tt('sans fin') : tt('{n} trades au plus', { n: b.maxTrades })]];
+    case 'pace': return [[tt('Entre deux trades'), tt('{n} s au moins', { n: b.delay })], [tt('Arrêt'), stopSay(b)],
+      ...(dayCap(b) < DAY_LIMIT ? [[tt('Sur 24 h'), tt('{n} trades au plus', { n: dayCap(b) })]] : [])];
     case 'dress': return [[tt('Nombre'), b.fillMax === 'smart' ? tt('Smart : 1 à {n}', { n: DRESS_MAX }) : tt('{n} items au plus', { n: dressMax(b) })],
       ...(b.must ? [[tt('Projected seul'), tt('jamais')]] : []),
       [tt('Poids'), tt('≤ {n} % du projected', { n: dressShare(b) })],
@@ -367,6 +370,15 @@ function dressHost(f) {
   const gives = usedBlocks(f).filter(g => g.type === 'give' && !dressOf(f, g));
   return gives.find(g => g.id === S.sel) || gives.find(g => g.mode === 'proj') || gives[0] || null;
 }
+/** Les limites d'un bloc Limites, telles que compileFlow les lit, et la phrase de son arrêt. */
+const dayCap = (b) => Math.min(DAY_LIMIT, Math.max(1, Math.round(Number(b.dayMax) || DAY_LIMIT)));
+const stopSay = (b) => {
+  const h = Math.max(0, Math.round(Number(b.maxHours) || 0));
+  const parts = [endlessFlow() ? '' : tt('après {n} trades', { n: b.maxTrades }), h ? tt('après {n} h', { n: h }) : ''].filter(Boolean);
+  return parts.length ? parts.join(` ${tt('ou')} `) : tt('quand tu l’arrêtes');
+};
+/** Une durée en clair : secondes sous 90 s, minutes ensuite. */
+const spanSay = (ms) => (ms < 90e3 ? tt('{n} s', { n: Math.round(ms / 1000) }) : tt('{n} min', { n: Math.round(ms / 60e3) }));
 function trayOf(b) {
   const named = (list) => `<div class="tr-l">${itemTiles(list)}${list.length === 1 ? `<span class="tr-n">${esc(list[0].name || '')}</span>` : ''}</div>`;
   const side = (label, list, text, robux = 0) => {
@@ -517,8 +529,8 @@ const PALETTE = [
     ['margin', 'Profit', 'Ta fourchette de gain']
   ]],
   ['Sinon · quand', [
-    ['fallback', 'Repli', 'Sur un « Sinon » : d’autres offres à essayer'],
-    ['pace', 'Rythme', 'Délai et nombre de trades']
+    ['fallback', 'Plan B', 'Sur un « Sinon » : d’autres offres à essayer'],
+    ['pace', 'Limites', 'Attente, arrêt, trades sur 24 h']
   ]]
 ];
 
@@ -853,7 +865,7 @@ function freeSpot(x, y) {
  * chaîne d'une étape inférieure ou égale, et avant celui qui le suivait. Rend le scénario (inchangé si rien ne va).
  */
 /**
- * Un bloc de l'offre que la chaîne a déjà (un second Profit…), ou un Repli (sur la Stratégie, sinon le premier bloc de
+ * Un bloc de l'offre que la chaîne a déjà (un second Profit…), ou un Plan B (sur la Stratégie, sinon le premier bloc de
  * l'offre) : le bout de la branche « Sinon » où il se branche. Rien si sa place est sur la chaîne.
  */
 function altTail(f, b) {
@@ -931,7 +943,7 @@ function insertSmart(type) {
     f = { ...f, blocks: [...f.blocks, nb] };
     if (g) f = connect(f, g.id, nb.id, 'plus');
   } else if (altTail(f, { id: '', type })) {
-    // Le Repli : au-dessus du bloc dont il prend le « Sinon ».
+    // Le Plan B : au-dessus du bloc dont il prend le « Sinon ».
     const tail = altTail(f, { id: '', type });
     nb = newBlock(type, freeSpot(tail.x, tail.y - 190));
     f = connect({ ...f, blocks: [...f.blocks, nb] }, tail.id, nb.id, true);
@@ -996,7 +1008,7 @@ function openQuickAdd(ev, from, to, alt = false) {
   // Sans liaison (double-clic sur le fond, touche A) : tous les blocs qu'on peut encore poser.
   const fits = Object.entries(BLOCKS).filter(([type, d]) => {
     if (type === 'account' || !PLACEABLE.has(type) || d.soon || (d.single && has.has(type))) return false;
-    // D'un « Sinon » : ce qui peut remplacer ce bloc (le même genre, ou un Repli).
+    // D'un « Sinon » : ce qui peut remplacer ce bloc (le même genre, ou un Plan B).
     if (alt) return !linkProblem({ ...S.flow, blocks: [...S.flow.blocks, { id: '?', type }] }, from, '?', true);
     const p = portsOf(type);
     if (!ref) return true;
@@ -1450,7 +1462,7 @@ function bodyOf(b) {
           tt('Une copie de chaque item, prise dans son inventaire. Un joueur qui n’a pas tout est sauté.'))
         + ((b.items || []).length && (b.wants || []).length ? row('scale', tt('Bilan en value'), `<span class="rw-v num">${esc(fmtNum(gv) + rx(b.robux))} → ${esc(fmtNum(wv) + rx(b.askRobux))}
             <b class="${wv >= gv ? 'up' : 'down'}">${esc(signed(wv - gv))}</b></span>`) : '')
-        + note(tt('Le trade part tel quel à chaque joueur : ni Profit, ni Stratégie, ni Repli. Roblox garde 30 % des Robux reçus, et peut refuser un trade avec trop de Robux.'));
+        + note(tt('Le trade part tel quel à chaque joueur : ni Profit, ni Stratégie, ni Plan B. Roblox garde 30 % des Robux reçus, et peut refuser un trade avec trop de Robux.'));
       break;
     }
     case 'deals':
@@ -1498,7 +1510,7 @@ function bodyOf(b) {
     case 'partners': {
       const kinds = Array.isArray(b.kinds) ? b.kinds : Object.keys(PARTNER_KINDS);
       body = group('swap', tt('Qui compte comme partenaire'), tiles(Object.entries(PARTNER_KINDS).map(([k, [n, h]]) => ({ attr: `data-pkind="${k}"`, on: kinds.includes(k), label: tt(n), small: tt(h) })), 3)
-          + (kinds.includes('out') ? `<p class="warn-t" style="margin-top:10px">${esc(tt('Avec « Offres envoyées », les joueurs déjà contactés par un mass send reviennent : garde un délai de relance dans le bloc Rythme.'))}</p>` : ''))
+          + (kinds.includes('out') ? `<p class="warn-t" style="margin-top:10px">${esc(tt('Avec « Offres envoyées », les joueurs déjà contactés par un mass send reviennent : garde un délai de relance dans le bloc Limites.'))}</p>` : ''))
         + group('calendar', tt('Sur les derniers'), chips([7, 30, 90, 365].map(d => `<button class="tier${Number(b.days) === d ? ' on' : ''}" data-pdays="${d}">${esc(tt('{n} j', { n: d }))}</button>`)))
         + group('eye', tt('Aperçu'), `<div id="pt-prev">${partnersPreview(b)}</div>`,
           tt('D’après le journal de RoNote : seulement les trades vus depuis que l’extension tourne sur ce navigateur, avec ce compte.'))
@@ -1523,21 +1535,21 @@ function bodyOf(b) {
       // Essayés dans l'ordre pour un joueur où la stratégie ne trouve rien (common/mass.js FALLBACKS, fallbackCfg).
       const kinds = (b.kinds || []).filter(k => FALLBACKS[k]), main = activeBlocks(S.flow).find(x => x.type === 'strategy')?.kind;
       const mm = !projMode() && activeBlocks(S.flow).find(x => x.type === 'margin'), mainMargin = mm || null;
-      body = group('refresh', tt('Replis, dans l’ordre'), tiles(Object.entries(FALLBACKS).map(([k, [n, h]]) => {
+      body = group('refresh', tt('Plans B, dans l’ordre'), tiles(Object.entries(FALLBACKS).map(([k, [n, h]]) => {
           const at = kinds.indexOf(k);
           return { attr: `data-then="${k}"`, on: at >= 0, label: tt(n), small: tt(h), tag: (at >= 0 && kinds.length > 1 ? ` <em class="fb-n num">${at + 1}</em>` : '') + (k === 'freeup' ? ` ${eliteTag()}` : '') };
         }), 2)
-        + (main && kinds.includes(main) ? `<small class="card-s">${esc(tt('{s} est déjà ta stratégie principale : ce repli est sauté.', { s: tt(FALLBACKS[main][0]) }))}</small>` : ''),
+        + (main && kinds.includes(main) ? `<small class="card-s">${esc(tt('{s} est déjà ta stratégie principale : ce plan B est sauté.', { s: tt(FALLBACKS[main][0]) }))}</small>` : ''),
         tt('Essayé seulement pour un joueur où la stratégie ne trouve aucune offre. Sur tes items RAP (sans value), hors exclusions et hors items choisis dans Items donnés.'),
         kinds.length > 1 ? `<button class="link-btn" data-fbswap>${esc(tt('Inverser l’ordre'))}</button>` : '')
-        // Chaque repli dit ce que tu donnes et ce que tu reçois (20 déc., MYd : « pas très claire »).
+        // Chaque plan B dit ce que tu donnes et ce que tu reçois (20 déc., MYd : « pas très claire »).
         + (kinds.includes('freeup') ? sec('', tt('Free upgrade'), tt('Plusieurs de tes items RAP, tirés au hasard, contre un seul item à value.'))
           + row('send', tt('Tu donnes'), words(tt('de {a} à {b} items RAP'), { a: numIn('giveMin', b.giveMin ?? 2, { min: 1, max: MAX_SIDE }), b: numIn('giveMax', b.giveMax ?? 4, { min: 1, max: MAX_SIDE }) }))
           + row('inbox', tt('Tu reçois'), words(tt('1 item à value'))) : '')
         + (kinds.includes('downgrade') ? sec('', tt('Downgrade RAP'), tt('Un seul de tes gros items RAP contre plusieurs items à value.'))
           + row('send', tt('Tu donnes'), words(tt('1 item RAP')))
           + row('inbox', tt('Tu reçois'), words(tt('jusqu’à {n} items à value'), { n: numIn('getMax', b.getMax ?? 3, { min: 2, max: MAX_SIDE }) })) : '')
-        + sec('', tt('Profit visé avec un repli'), tt(b.profit === 'own' ? 'Un repli vise sa propre fourchette, en % de ton lot.' : 'Un repli vise le même profit que ta stratégie.'))
+        + sec('', tt('Profit visé avec un plan B'), tt(b.profit === 'own' ? 'Un plan B vise sa propre fourchette, en % de ton lot.' : 'Un plan B vise le même profit que ta stratégie.'))
         + row('percent', tt('Profit'), seg('profit', b.profit || 'same', [['same', tt('Celui du bloc Profit')], ['own', tt('Un autre')]]))
         + (b.profit === 'own' ? row('download', tt('Au pire'), numIn('min', b.min ?? 0, { min: -89, max: 500, unit: '%' })) + row('upload', tt('Au mieux'), numIn('max', b.max ?? 30, { min: -89, max: 500, unit: '%' }))
           : mainMargin ? row('scale', tt('Soit'), words(summary(mainMargin))) : '');
@@ -1577,12 +1589,24 @@ function bodyOf(b) {
       break;
     }
     case 'auth': body = authCards(); break;
-    case 'pace':
-      body = row('clock', tt('Délai entre deux trades'), numIn('delay', b.delay, { min: MIN_DELAY, max: 3600, inc: 10, unit: 's' }), tt('30 s au moins. Le délai varie de ±20 % pour ne pas tomber pile.'))
-        + (endlessFlow() ? note(tt('Pas de nombre de trades : Profile discovery est en continu, l’envoi tourne jusqu’à ce que tu l’arrêtes (et attend quand Roblox est à 100 sur 24 h).'))
-          : row('flag', tt('Trades par lancement, au plus'), numIn('maxTrades', b.maxTrades, { min: 1, max: MAX_TRADES })))
-        + row('refresh', tt('Ne pas relancer un joueur avant'), numIn('skipDays', b.skipDays, { min: 0, max: 90, unit: tt('j') }), tt('0 = relancer sans attendre'));
+    case 'pace': {
+      // Le délai est un minimum, pas un rythme (20 déc., MYd) : la fiche le dit, et donne le rythme constaté s'il y en a un.
+      const j = jobOf(S.flow.id), seen = j ? paceSeen(j) : 0, endless = endlessFlow();
+      const real = seen ? tt('Sur cet envoi : un trade toutes les {t} environ ({s} envoyés pour {e} joueurs regardés).', { t: spanSay(seen), s: j.stats.sent, e: j.stats.examined })
+        : tt('Soit {n} trades par heure au plus. En vrai moins : RoNote regarde les joueurs un par un, et un trade ne part que pour celui qui passe tes règles.', { n: Math.round(3600 / Math.max(MIN_DELAY, Number(b.delay) || 60)) });
+      body = sec('', tt('Entre deux trades'), real)
+        + row('clock', tt('Attendre au moins'), numIn('delay', b.delay, { min: MIN_DELAY, max: 3600, inc: 10, unit: 's' }),
+          tt('30 s au moins. L’attente varie de ±20 % pour ne pas tomber pile. Elle suit un trade parti : les joueurs sautés s’enchaînent sans elle.'))
+        + sec('', tt('Quand l’envoi s’arrête'), tt(endless ? 'Profile discovery est en continu : l’envoi tourne jusqu’à ce que tu l’arrêtes, ou jusqu’à la durée ci-dessous.'
+          : 'À la première limite atteinte, ou quand il n’y a plus personne à contacter. Tu peux l’arrêter à tout moment.'))
+        + (endless ? '' : row('flag', tt('Nombre de trades'), words(tt('{n} au plus'), { n: numIn('maxTrades', b.maxTrades, { min: 1, max: MAX_TRADES }) })))
+        + row('calendar', tt('Durée'), words(tt('{n} h au plus'), { n: numIn('maxHours', b.maxHours ?? 0, { min: 0, max: 72 }) }), tt('Comptée depuis le lancement, pauses comprises. 0 = pas de limite de durée.'))
+        + sec('', tt('Sur 24 heures'), tt('Roblox en accepte 100, ceux faits à la main compris. Baisse cette limite pour garder des trades pour toi : une fois atteinte, l’envoi attend qu’une place se libère.'))
+        + row('shield', tt('Trades sur 24 h'), words(tt('{n} au plus'), { n: numIn('dayMax', b.dayMax ?? DAY_LIMIT, { min: 1, max: DAY_LIMIT, inc: 5 }) }))
+        + sec('', tt('Le même joueur'), tt('Un joueur déjà contacté par un mass send est sauté pendant ce temps.'))
+        + row('refresh', tt('Ne pas le relancer avant'), numIn('skipDays', b.skipDays, { min: 0, max: 90, unit: tt('j') }), tt('0 = relancer sans attendre'));
       break;
+    }
   }
   return body;
 }
@@ -2001,6 +2025,7 @@ const WHY = {
   'not-logged': 'Pas connecté à Roblox.',
   'no-targets': 'Plus personne à contacter.',
   max: 'Nombre de trades atteint.',
+  time: 'Durée atteinte.',
   values: "Les values Rolimon's ne sont pas à jour : rien ne part sur des chiffres faux. Reprends quand elles reviennent.",
   user: '',
   confirm: '',
@@ -2018,7 +2043,7 @@ function logRow(e) {
   const why = e.kind === 'skip' ? tt(SKIP_LABEL[e.reason] || e.reason || '') + missSay(e) + (e.pre ? ` · ${tt('vu chez Rolimon’s')}` : '') : e.msg ? tt(e.msg)
     : e.tradeId ? `#${Number(e.tradeId)}${e.retried ? ' · ' + tt('offre remontée après un refus') : ''}` : '';
   const why2 = why + (e.relaxed ? ` · ${tt('Smart : gain en value seulement, rien sur les deux à la fois')}` : '')
-    + (FALLBACKS[e.alt] ? ` · ${tt('repli : {s}', { s: tt(FALLBACKS[e.alt][0]) })}` : e.alt ? ` · ${tt('sinon')}` : '')
+    + (FALLBACKS[e.alt] ? ` · ${tt('plan B : {s}', { s: tt(FALLBACKS[e.alt][0]) })}` : e.alt ? ` · ${tt('sinon')}` : '')
     + (e.asked ? ` · ${tt('{n} item(s) de son annonce ajouté(s)', { n: e.asked })}` : '');
   return `<tr><td class="num">${when}</td><td>${who}</td><td>${what}</td><td>${m}</td><td class="k-${esc(e.kind)}">${esc(kind)} <span class="muted">${esc(why2)}</span></td></tr>`;
 }
@@ -2113,7 +2138,8 @@ const gainSay = (v) => tt(v === 'rap' ? 'gain en RAP' : v === 'both' ? 'gain sur
 /** Une source Profile discovery en continu dans le scénario : l'envoi n'a pas de nombre de trades. */
 const endlessFlow = () => !!S.flow && activeBlocks(S.flow).some(b => b.type === 'discovery' && b.watch !== false);
 /** Ce qu'attend un envoi en cours : la limite de Roblox, Roblox qui freine, de nouveaux profils (Profile discovery en continu), ou le délai. */
-const waitSay = (j, s) => (j.quota ? tt('Limite Roblox (100 trades sur 24 h) : reprise vers {t}', { t: hm(j.pauseUntil) })
+const waitSay = (j, s) => (j.quota > 1 ? tt('Ta limite ({n} trades sur 24 h) : reprise vers {t}', { n: j.quota, t: hm(j.pauseUntil) })
+  : j.quota ? tt('Limite Roblox (100 trades sur 24 h) : reprise vers {t}', { t: hm(j.pauseUntil) })
   : j.pauseUntil ? tt('Roblox freine : reprise dans {s} s', { s })
   : j.waitUntil > Date.now() ? tt('En attente de nouveaux profils · relecture dans {s} s', { s }) : tt('Prochain dans {s} s', { s }));
 
@@ -2332,8 +2358,8 @@ function sentence() {
     deny ? `${esc(tt('sauf'))} ${w(deny, deny.bots ? tt('les bots') + ((deny.users || []).length ? ` + ${deny.users.length}` : '') : tt('{n} joueurs', { n }))}` : '',
     acc ? `${esc(tt('depuis'))} ${w(acc, S.meName || tt('ton compte'))}` : '',
     offer ? `: ${w(offer, tt(offer.type === 'compose' ? 'Trade fixe' : offer.mode === 'proj' ? 'Flip de projecteds' : 'Calculée').toLowerCase())}`
-      + (alts.length ? `, ${esc(tt('sinon'))} ${alts.map(a => w(a.block, tt(BLOCKS[a.block.type].title).toLowerCase())).join(', ')}` : '') : '',
-    pace ? `· ${w(pace, tt('un toutes les {n} s', { n: pace.delay }))}` : ''
+      + (alts.length ? `, ${esc(tt('sinon'))} ${alts.map(a => w(a.block, a.block.type === 'fallback' ? tt(BLOCKS.fallback.title) : tt(BLOCKS[a.block.type].title).toLowerCase())).join(', ')}` : '') : '',
+    pace ? `· ${w(pace, tt('{n} s au moins entre deux trades', { n: pace.delay }))}` : ''
   ].filter(Boolean).join(' ');
 }
 

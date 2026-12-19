@@ -29,8 +29,8 @@ export const START = [
 
 export const HOW = [
   ['La chaîne', 'Seuls les blocs reliés à la chaîne du Compte comptent. Une liaison part du rond de droite d’un bloc vers le bloc suivant ; un bloc grisé n’est pas relié.'],
-  ['Les « Sinon »', 'Le rond en haut d’un bloc de l’offre (Items donnés, Trade composé, Stratégie, Items demandés, Profit) est sa sortie « Sinon ». Relie-la à un autre bloc du même genre, ou à un Repli : quand RoNote ne trouve aucune offre pour un joueur, il réessaie avec ce bloc à la place, le reste de la chaîne gardé. Un remplaçant a son propre « Sinon » : ils s’essaient dans l’ordre.'],
-  ['Pour chaque joueur', 'RoNote prend le joueur suivant des sources (sans ceux de « Ne pas contacter » ni ceux contactés récemment), lit son inventaire, monte l’offre qui tient dans ta fourchette de profit, la vérifie, l’envoie, puis attend le délai du Rythme.'],
+  ['Les « Sinon »', 'Le rond en haut d’un bloc de l’offre (Items donnés, Trade composé, Stratégie, Items demandés, Profit) est sa sortie « Sinon ». Relie-la à un autre bloc du même genre, ou à un Plan B : quand RoNote ne trouve aucune offre pour un joueur, il réessaie avec ce bloc à la place, le reste de la chaîne gardé. Un remplaçant a son propre « Sinon » : ils s’essaient dans l’ordre.'],
+  ['Pour chaque joueur', 'RoNote prend le joueur suivant des sources (sans ceux de « Ne pas contacter » ni ceux contactés récemment), lit son inventaire, monte l’offre qui tient dans ta fourchette de profit, la vérifie, l’envoie, puis attend le délai du bloc Limites.'],
   ['Les vérifications', 'Toujours actifs : juste avant chaque envoi, ton inventaire est relu (item parti ou en hold : il ne part pas), chaque item que tu reçois doit avoir une value Rolimon’s (les tiens sans value comptent à leur RAP), et le trade ne perd jamais plus de value que ton minimum, même comparé au RAP. Sans values Rolimon’s fraîches, l’envoi se met en pause.'],
   ['Les pauses', 'L’envoi se met en pause tout seul si Roblox freine (trop de requêtes), s’il demande le code 2FA sans bloc Authentificateur, ou s’il manque des values fraîches. Reprends quand tu veux.'],
   ['Après l’envoi', 'Avec « Annuler tout seul » (bloc Profit), un trade envoyé qui devient perdant quand les values bougent est annulé avant que le joueur ne l’accepte.'],
@@ -89,10 +89,10 @@ export const BLOCK_DOC = {
     ['Downgrade', 'Un de tes items contre plusieurs plus petits.'],
     ['Comparer sur', 'Value, RAP, ou les deux à la fois.']],
   fallback: [
-    ['Replis, dans l’ordre', 'Free upgrade, Downgrade RAP, ou les deux : essayés l’un après l’autre pour un joueur où la stratégie ne trouve rien.'],
+    ['Plans B, dans l’ordre', 'Free upgrade, Downgrade RAP, ou les deux : essayés l’un après l’autre pour un joueur où la stratégie ne trouve rien.'],
     ['Free upgrade', 'Combien de tes items RAP, au moins et au plus, contre un item à value.'],
     ['Downgrade RAP', 'Combien de ses items, au plus, contre un de tes gros items RAP.'],
-    ['Profit visé avec un repli', 'Le même que le bloc Profit, ou une fourchette à lui.']],
+    ['Profit visé avec un plan B', 'Le même que le bloc Profit, ou une fourchette à lui.']],
   request: [
     ['Le meilleur de son inventaire', 'RoNote choisit chez lui ce qui passe tes règles.'],
     ['L\'item qu\'il possède', 'Seulement l’item de la source (Rolimons ou Roblox).'],
@@ -103,9 +103,10 @@ export const BLOCK_DOC = {
     ['Au pire · Au mieux', 'Ce que chaque offre doit te rapporter. Un minimum négatif = une perte maximale acceptée.'],
     ['Annuler tout seul', 'Un trade envoyé qui devient perdant est annulé avant que le joueur ne l’accepte.']],
   pace: [
-    ['Délai entre deux trades', '30 s au moins. Le délai varie de ±20 % pour ne pas tomber pile.'],
-    ['Trades par lancement, au plus', 'L’envoi s’arrête tout seul après ce nombre.'],
-    ['Ne pas relancer un joueur avant', 'Un joueur déjà contacté est sauté pendant ce nombre de jours.']]
+    ['Attendre au moins', '30 s au moins. L’attente varie de ±20 % pour ne pas tomber pile. Elle suit un trade parti : les joueurs sautés s’enchaînent sans elle.'],
+    ['Quand l’envoi s’arrête', 'À la première limite atteinte, ou quand il n’y a plus personne à contacter. Tu peux l’arrêter à tout moment.'],
+    ['Trades sur 24 h', 'Roblox en accepte 100, ceux faits à la main compris. Baisse cette limite pour garder des trades pour toi : une fois atteinte, l’envoi attend qu’une place se libère.'],
+    ['Ne pas le relancer avant', 'Un joueur déjà contacté par un mass send est sauté pendant ce temps.']]
 };
 
 export const WORDS = [
