@@ -1610,6 +1610,47 @@
   stroke-dasharray: 5 4;
 }
 
+.flow-host .mass-fix {
+  border: 1px solid var(--warn);
+  margin-left: 6px;
+  padding: 1px 8px;
+  display: inline-block;
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .flow-host .mass-fix {
+    border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  }
+}
+
+.flow-host .mass-fix {
+  background: var(--warn);
+  border-radius: 999px;
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .flow-host .mass-fix {
+    background: color-mix(in srgb, var(--warn) 12%, transparent);
+  }
+}
+
+.flow-host .mass-fix {
+  color: var(--warn);
+  font: inherit;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.flow-host .mass-fix:hover {
+  background: var(--warn);
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .flow-host .mass-fix:hover {
+    background: color-mix(in srgb, var(--warn) 24%, transparent);
+  }
+}
+
 .flow-host .react-flow__edge-path.wire.off {
   stroke-dasharray: 5 6;
   opacity: .55;

@@ -28792,9 +28792,17 @@ function MassNode({ id, data, selected }) {
 							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "size-3.5" })
 						})
 					]
-				}), data.problem && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				}), data.problem && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: cn("px-3.5 pb-2.5 text-[11.5px] leading-snug", data.problem.level === "error" ? "text-[var(--loss)]" : "text-[var(--warn)]"),
-					children: data.problem.text
+					children: [data.problem.text, data.problem.fix && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						className: "mass-fix nodrag",
+						onClick: (ev) => {
+							ev.stopPropagation();
+							bridge.h.fix(id);
+						},
+						children: data.problem.fix
+					})]
 				})]
 			}),
 			data.tray && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -28827,7 +28835,7 @@ function MassNode({ id, data, selected }) {
 				type: "target",
 				position: Position.Left,
 				title: L.input,
-				className: handleCls,
+				className: cn(handleCls, data.inOff && "mass-hide"),
 				style: { top: data.portY }
 			}),
 			data.hasOut && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BaseHandle, {
@@ -28853,7 +28861,7 @@ function MassNode({ id, data, selected }) {
 				id: "altin",
 				type: "target",
 				position: Position.Bottom,
-				className: cn(handleCls, "mass-altin", !data.isAlt && "mass-hide")
+				className: cn(handleCls, "mass-altin", !data.altIn && "mass-hide")
 			}),
 			data.hasPlus && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BaseHandle, {
 				id: "plus",

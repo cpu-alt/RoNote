@@ -2344,6 +2344,8 @@ const EN = {
   "Ta limite ({n} trades sur 24 h) : reprise vers {t}": "Your limit ({n} trades per 24 h): resumes around {t}",
   "Avec « Offres envoyées », les joueurs déjà contactés par un mass send reviennent : garde un délai de relance dans le bloc Limites.": "With \"Sent offers\", players already contacted by a mass send come back: keep a re-send delay in the Limits block.",
   "RoNote prend le joueur suivant des sources (sans ceux de « Ne pas contacter » ni ceux contactés récemment), lit son inventaire, monte l’offre qui tient dans ta fourchette de profit, la vérifie, l’envoie, puis attend le délai du bloc Limites.": "RoNote takes the next player from the sources (minus those in \"Do not contact\" and those contacted recently), reads their inventory, builds the offer that fits your profit range, checks it, sends it, then waits for the delay of the Limits block.",
+  "Habillage pas branché : il se relie sous Items donnés": "Dressing not plugged in: it goes under Items given",
+  "Plan B pas branché : il se relie au « Sinon » d’un bloc": "Plan B not plugged in: it goes on a block’s \"Otherwise\"",
   "Quoi ?": "What?",
   "Sinon · quand": "Otherwise · when",
   "Prêt": "Ready",

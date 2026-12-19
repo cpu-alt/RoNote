@@ -599,7 +599,28 @@ function foldAuth(f) {
 export function migrateFlow(flow) {
   flow = migrateOld(flow);
   if (!Array.isArray(flow?.blocks)) return flow;
-  return hoistDress(hoistFallback(foldAuth(unfoldOffer(flow))));
+  return hoistDress(hoistFallback(healLinks(foldAuth(unfoldOffer(flow)))));
+}
+/**
+ * Du 19 au 20 déc., l'enregistrement ne gardait que `from` et `to` : les « Sinon » et les « Avec » revenaient en
+ * liaisons ordinaires, et leurs blocs « non reliés ». Une liaison ordinaire vers un Habillage, vers un Plan B en bout
+ * de course ou vers un bloc du même genre ne peut être que l'une d'elles : elle retrouve son genre.
+ */
+function healLinks(f) {
+  if (!Array.isArray(f.links)) return f;
+  const map = byId(f);
+  const ends = (id) => !f.links.some(x => x && x.from === id && !side(x));
+  let fixed = false;
+  const links = f.links.map(l => {
+    const a = !l || side(l) ? null : map.get(l.from), b = a && map.get(l.to);
+    if (!b) return l;
+    const kind = a.type === 'give' && b.type === 'dress' ? 'plus'
+      : hasAlt(a.type) && (b.type === 'fallback' ? ends(b.id) : !!ALT_SLOT[b.type] && ALT_SLOT[b.type] === ALT_SLOT[a.type]) ? 'alt' : '';
+    if (!kind) return l;
+    fixed = true;
+    return { from: l.from, to: l.to, [kind]: true };
+  });
+  return fixed ? { ...f, links } : f;
 }
 function migrateOld(flow) {
   const st = (flow?.blocks || []).find(b => b?.type === 'strategy' && Array.isArray(b.then));
@@ -778,7 +799,8 @@ export function validateFlow(flow, sub = false) {
   }
   for (const b of all) {
     if (!BLOCKS[b?.type] || live.has(b.id) || BLOCKS[b.type].required || ownerId(b.id) !== b.id) continue;
-    warn(b.id, isTarget(b) ? 'Source non reliée : relie sa sortie à la chaîne' : 'Bloc non relié : il sera ignoré');
+    warn(b.id, isTarget(b) ? 'Source non reliée : relie sa sortie à la chaîne' : b.type === 'dress' ? 'Habillage pas branché : il se relie sous Items donnés'
+      : b.type === 'fallback' ? 'Plan B pas branché : il se relie au « Sinon » d’un bloc' : 'Bloc non relié : il sera ignoré');
   }
   const targets = active.filter(isTarget);
   const ex = active.find(b => b.type === 'deny');

@@ -2181,6 +2181,8 @@ export const DE = {
   "Ta limite ({n} trades sur 24 h) : reprise vers {t}": "Deine Grenze ({n} Trades in 24 h): weiter gegen {t}",
   "Avec « Offres envoyées », les joueurs déjà contactés par un mass send reviennent : garde un délai de relance dans le bloc Limites.": "Mit „Gesendete Angebote“ kommen Spieler zurück, die ein Mass send schon kontaktiert hat: Behalte eine Wartezeit im Block „Limits“.",
   "RoNote prend le joueur suivant des sources (sans ceux de « Ne pas contacter » ni ceux contactés récemment), lit son inventaire, monte l’offre qui tient dans ta fourchette de profit, la vérifie, l’envoie, puis attend le délai du bloc Limites.": "RoNote nimmt den nächsten Spieler aus den Quellen (ohne die aus „Nicht kontaktieren“ und die kürzlich kontaktierten), liest sein Inventar, baut das Angebot, das in deine Profit-Spanne passt, prüft es, sendet es und wartet dann die Wartezeit des Blocks „Limits“ ab.",
+  "Habillage pas branché : il se relie sous Items donnés": "Verpackung nicht angeschlossen: Sie gehört unter „Gegebene Items“",
+  "Plan B pas branché : il se relie au « Sinon » d’un bloc": "Plan B nicht angeschlossen: Er gehört an das „Sonst“ eines Blocks",
   "Quoi ?": "Was?",
   "Sinon · quand": "Sonst · wann",
   "Prêt": "Bereit",

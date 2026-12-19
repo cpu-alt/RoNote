@@ -595,9 +595,9 @@ function canvasModel(probs) {
       id: b.id, x: b.x, y: b.y, w: NODE_W, portY: PORT_Y, tone: tone(def), sel: multi ? S.picked.has(b.id) : b.id === S.sel, err: !!e, warn: !!w, off: !live.has(b.id),
       icon: faceOf(b), stage: (isAlt.has(b.id) ? tt('Sinon') + ' · ' : b.type === 'dress' && hostOf(b) ? tt('Avec') + ' · ' : '') + tt(def.label || STAGES[def.stage]), title: b.type === 'account' && S.meName ? S.meName : tt(def.title),
       rows: rowsOf(b), tray: trayOf(b),
-      problem: e ? { level: 'error', text: e.text } : w ? { level: 'warn', text: w.text } : null,
+      problem: e ? { level: 'error', text: e.text } : w ? { level: 'warn', text: w.text, fix: fixOf(w)?.[0] === 'link' ? tt('Relier') : '' } : null,
       // Un remplaçant (« Sinon ») n'a pas de sortie vers la chaîne : elle continue après le bloc qu'il remplace.
-      removable: b.type !== 'account', hasIn: !!ports.in, hasOut: !!ports.out && !isAlt.has(b.id) && b.type !== 'fallback', hasAlt: hasAlt(b.type), isAlt: isAlt.has(b.id),
+      removable: b.type !== 'account', hasIn: !!ports.in && b.type !== 'fallback', inOff: isAlt.has(b.id), altIn: isAlt.has(b.id) || b.type === 'fallback', hasOut: !!ports.out && !isAlt.has(b.id) && b.type !== 'fallback', hasAlt: hasAlt(b.type), isAlt: isAlt.has(b.id),
       // « Avec » : la sortie du bas d'Items donnés (montrée pour des projecteds, ou déjà reliée), l'entrée du haut de l'Habillage.
       hasPlus: b.type === 'give', plusOn: b.type === 'give' && (b.mode === 'proj' || !!dressOf(S.flow, b)), isPlus: b.type === 'dress'
     };
@@ -642,6 +642,16 @@ function settleDress() {
 }
 
 /** Les gestes sur la toile React Flow : chacun modifie le scénario ici, puis la toile est redessinée. */
+/**
+ * Ce qu'une liaison tirée voulait dire (20 déc., MYd : « que ça se lie intelligemment ») : telle quelle si elle est
+ * possible ; sinon « Avec » (vers un Habillage) ou « Sinon » (vers un Plan B, un bloc du même genre), dans le sens
+ * tiré ou dans l'autre. On relie d'un rond ordinaire, du corps d'un bloc ou à l'envers : RoNote trouve le bon genre.
+ */
+function linkPlan(f, a, b, kind = false) {
+  // Tirée d'un rond ordinaire : « Avec » et « Sinon » d'abord, ils ne sont possibles que là où ils ont un sens.
+  const tries = kind ? [[a, b, kind], [b, a, kind]] : [[a, b, 'plus'], [a, b, true], [a, b, false], [b, a, 'plus'], [b, a, true]];
+  return tries.find(t => !linkProblem(f, ...t)) || null;
+}
 const canvasHandlers = {
   select(id) { closeQuick(); if (S.sel === id && S.selLink == null && !S.picked.size) return; S.sel = id; S.selLink = null; S.open = false; renderCanvas(); renderInspector(); },
   /** Double-clic, Entrée, bouton « Régler » : la fiche du bloc. */
@@ -685,9 +695,9 @@ const canvasHandlers = {
   toggleMap() { S.minimap = !S.minimap; localStorage.setItem('ronote.mass.minimap', S.minimap ? '1' : '0'); renderCanvas(); },
   keys() { openGuide('keys'); },
   connect(a, b, alt = false) {
-    const bad = linkProblem(S.flow, a, b, alt);
+    const plan = linkPlan(S.flow, a, b, alt), bad = !plan && linkProblem(S.flow, a, b, alt);
     if (bad) { toast(tt(bad.msg, translateVars(bad.vars))); renderCanvas(); return; }
-    S.flow = connect(S.flow, a, b, alt);
+    S.flow = connect(S.flow, ...plan);
     touch();
   },
   reconnect(i, a, b) {
@@ -695,13 +705,14 @@ const canvasHandlers = {
     if (!l) return;
     const g = disconnect(S.flow, l.from, l.to);
     const kind = l.plus ? 'plus' : !!l.alt;
-    const bad = linkProblem(g, a, b, kind);
+    const plan = linkPlan(g, a, b, kind), bad = !plan && linkProblem(g, a, b, kind);
     if (bad) { toast(tt(bad.msg, translateVars(bad.vars))); renderCanvas(); return; }
-    S.flow = connect(g, a, b, kind); S.selLink = null;
+    S.flow = connect(g, ...plan); S.selLink = null;
     touch();
   },
   removeLink(i) { S.selLink = i; removeSelected(); renderInspector(); },
   remove(id) { S.sel = id; S.selLink = null; removeSelected(); },
+  fix(id) { applyFix('link', id); },
   quickAdd({ from = null, to = null, alt = false, clientX, clientY }) {
     // « Avec » lâché dans le vide : un seul bloc possible, il se pose là.
     if (alt === 'plus') { const at = toWorld({ clientX, clientY }); addAt('dress', { x: at.x - NODE_W / 2, y: at.y }, from, null, 'plus'); return; }
@@ -724,7 +735,7 @@ function mountFlow() {
     settings: tt('Régler'), settingsTip: tt('Ouvrir les réglages (double-clic ou Entrée)'), removeOne: tt('Retirer ce bloc (Suppr)'),
     alt: tt('Sinon : tire une liaison vers le bloc à essayer à la place quand aucune offre n’est trouvée'), altShort: tt('Sinon'),
     plus: tt('Avec : tire une liaison vers l’Habillage, les items qui partent à côté de ton projected'), plusShort: tt('Avec')
-  }, (a, b, alt = false) => a !== b && !linkProblem(S.flow, a, b, alt));
+  }, (a, b, alt = false) => a !== b && !!linkPlan(S.flow, a, b, alt));
 }
 
 function renderProblems(probs) {
@@ -761,7 +772,7 @@ function fixOf(p) {
     return type ? ['add', type, tt('Ajouter')] : null;
   }
   if (p.msg === 'Relie au moins une source de cibles à la chaîne') return ['add', 'list', tt('Ajouter une source')];
-  if (p.block && /^(Source non reliée|Bloc non relié|« \{name\} » n’est pas relié)/.test(p.msg)) return ['link', p.block, tt('Relier')];
+  if (p.block && /^(Source non reliée|Bloc non relié|Habillage pas branché|Plan B pas branché|« \{name\} » n’est pas relié)/.test(p.msg)) return ['link', p.block, tt('Relier')];
   if (p.block) return ['goto', p.part || p.block, tt('Ouvrir')];
   return null;
 }
@@ -874,6 +885,14 @@ function altTail(f, b) {
   for (let n = 0, l; at && n < 50 && (l = f.links.find(x => x.alt && x.from === at.id)); n++) at = f.blocks.find(x => x.id === l.to) || at;
   return at || null;
 }
+/**
+ * Un Habillage ou un Plan B resté sans attache se rebranche tout seul dès qu'un bloc est ajouté ou retiré (20 déc.) :
+ * remettre un bloc Items donnés reprend l'Habillage qui attendait. Jamais après « Couper la liaison » : c'est voulu.
+ */
+function adopt(f) {
+  for (const b of f.blocks) if ((b.type === 'dress' || b.type === 'fallback') && !f.links.some(l => l.to === b.id)) f = linkLogical(f, b);
+  return f;
+}
 function linkLogical(f, b) {
   const def = BLOCKS[b.type];
   const chain = chainOf(f).filter(c => c.id !== b.id);
@@ -898,7 +917,7 @@ function dropBlock(type, at) {
   const nb = newBlock(type, pos);
   const f = { ...S.flow, blocks: [...S.flow.blocks, nb] };
   const g = linkLogical(f, nb);
-  S.flow = g; S.sel = nb.id; S.selLink = null; S.open = true;
+  S.flow = adopt(g); S.sel = nb.id; S.selLink = null; S.open = true;
   if (g !== f) {
     const to = g.links.find(l => l.from === nb.id)?.to, inn = g.links.find(l => l.to === nb.id);
     const other = blockById(BLOCKS[type].target ? to : inn?.from);
@@ -959,7 +978,7 @@ function insertSmart(type) {
       if (next && !linkProblem(f, nb.id, next)) f = connect(f, nb.id, next);
     }
   }
-  S.flow = f; S.sel = nb.id; S.selLink = null; S.open = true;
+  S.flow = adopt(f); S.sel = nb.id; S.selLink = null; S.open = true;
   touch(); renderInspector();
 }
 
@@ -996,7 +1015,7 @@ function addAt(type, at, linkFrom = null, linkTo = null, alt = false) {
   if (linkTo) f = connect(f, nb.id, linkTo);
   if (oldNext && !linkProblem(f, nb.id, oldNext)) f = connect(f, nb.id, oldNext);
   if (oldPrev && portsOf(type).in && !linkProblem(f, oldPrev, nb.id)) f = connect(f, oldPrev, nb.id);
-  S.flow = f; S.sel = nb.id; S.selLink = null; S.open = true;
+  S.flow = adopt(f); S.sel = nb.id; S.selLink = null; S.open = true;
   touch(); renderInspector();
 }
 
@@ -1041,14 +1060,14 @@ function removeSelected() {
   if (S.picked.size > 1) {
     const ids = [...S.picked].filter(id => blockById(id) && blockById(id).type !== 'account');
     if (!ids.length) return;
-    S.flow = removeBlocks(S.flow, ids); S.picked.clear();
+    S.flow = adopt(removeBlocks(S.flow, ids)); S.picked.clear();
     toast(tt(ids.length > 1 ? '{n} blocs retirés (Ctrl+Z pour revenir)' : '1 bloc retiré (Ctrl+Z pour revenir)', { n: ids.length }), 'ok');
     touch();
     return;
   }
   const b = block();
   if (!b || b.type === 'account') return;
-  S.flow = removeBlock(S.flow, b.id); S.sel = null;
+  S.flow = adopt(removeBlock(S.flow, b.id)); S.sel = null;
   touch(); renderInspector();
 }
 

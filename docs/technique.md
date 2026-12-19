@@ -2632,3 +2632,21 @@ Deux renommages d'affichage : les types restent `pace` et `fallback` (scénarios
 - **Deux limites en plus**, compilées seulement si elles sont réglées (`sameCfg` d'un envoi en cours) :
   `pace.dayMax` (plafond sur 24 h sous les 100 de Roblox ; `job.quota` porte alors ce nombre, `true` pour la limite
   Roblox) et `pace.hours` (durée depuis `startedAt`, pauses comprises ; fin `done` / `time`, vérifiée en tête de tour).
+
+## Mass send : des liaisons qui se font toutes seules (20 déc.)
+
+MYd : « il n'arrive pas à lier intelligemment […] que ça se lie automatiquement et que l'utilisateur ait le moins de
+travail à faire ». Quatre causes, quatre réponses :
+
+- **Le genre d'une liaison se perdait à l'enregistrement.** `saveFlow` (service worker) ne gardait que `from` et `to` :
+  un « Sinon » (`alt`) ou un « Avec » (`plus`) revenait en liaison ordinaire, et son bloc « non relié ». `saveFlow` garde
+  les deux drapeaux ; `healLinks` (`migrateFlow`, donc à chaque lecture) rend son genre à une liaison ordinaire qui ne
+  peut être que l'une d'elles : Items donnés → Habillage, un bloc à « Sinon » → un Plan B en bout de course ou un bloc du
+  même genre (`ALT_SLOT`).
+- **Il fallait viser le bon rond.** `linkPlan` (page) traduit le geste : une liaison tirée d'un rond ordinaire essaie
+  « Avec », puis « Sinon », puis la liaison ordinaire, puis les mêmes dans l'autre sens. `linkProblem` reste le seul juge.
+  Le Plan B n'a plus de rond à gauche (rien d'ordinaire n'y arrive) et montre toujours son entrée du bas.
+- **Un bloc retiré laissait des orphelins.** `adopt` rebranche un Habillage ou un Plan B sans attache après un ajout ou
+  un retrait de bloc, jamais après « Couper la liaison » (c'est voulu par l'utilisateur).
+- **Le message ne disait pas quoi faire.** « Habillage pas branché : il se relie sous Items donnés », et le bouton
+  « Relier » est aussi sur le bloc (`problem.fix`, `bridge.h.fix`).

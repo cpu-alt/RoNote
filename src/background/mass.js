@@ -81,7 +81,8 @@ export async function saveFlow(flow) {
   if (!flow?.id || !Array.isArray(flow.blocks)) throw new Error('scénario invalide');
   const list = (await listFlows()).filter(f => f.id !== flow.id);
   const g = ensureGraph(flow);
-  const links = g.links.filter(l => l && typeof l.from === 'string' && typeof l.to === 'string').map(l => ({ from: l.from, to: l.to }));
+  // Le genre de la liaison (« Sinon », « Avec ») se garde : sans lui, un Plan B ou un Habillage revenait « non relié » au rechargement.
+  const links = g.links.filter(l => l && typeof l.from === 'string' && typeof l.to === 'string').map(l => ({ from: l.from, to: l.to, ...(l.alt ? { alt: true } : {}), ...(l.plus ? { plus: true } : {}) }));
   const mark = cleanMark(flow.mark);
   const clean = { id: String(flow.id), name: String(flow.name || 'Mass send').slice(0, 60), ...(mark ? { mark } : {}), blocks: g.blocks, links, updatedAt: Date.now() };
   list.unshift(clean);

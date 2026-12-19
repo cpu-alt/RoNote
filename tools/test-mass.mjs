@@ -80,7 +80,7 @@ console.log('Assemblage des blocs');
 
   const extra = { ...f, blocks: [...f.blocks, { ...M.newBlock('fallback'), kinds: ['downgrade'] }] };
   check('un bloc posé mais pas relié : prévenu et ignoré', M.isRunnable(extra)
-    && M.validateFlow(extra).some(p => p.level === 'warn' && p.msg.includes('non relié')) && !M.compileFlow(extra).then);
+    && M.validateFlow(extra).some(p => p.level === 'warn' && p.msg.includes('pas branché')) && !M.compileFlow(extra).then);
   const fbid = extra.blocks.at(-1).id;
   check('le Repli ne se relie pas à la chaîne : il se branche sur un « Sinon »', !!M.linkProblem(extra, off, fbid) && !M.linkProblem(extra, off, fbid, true));
   const linked = M.connect(extra, off, fbid, true);
@@ -1104,6 +1104,22 @@ console.log('\nProjected flip habillé');
     && !('dress' in og) && !('dressMust' in og) && old.links.some(l => l.plus && l.from === og.id && l.to === od.id) && M.dressOf(old, og) === od);
   check('… hors de la chaîne, mais compté parmi les blocs qui servent', !M.chainOf(old).includes(od) && M.usedBlocks(old).includes(od) && !M.validateFlow(old).some(x => x.block === od.id));
   check('… converti une seule fois', M.ensureGraph(old).blocks.filter(b => b.type === 'dress').length === 1);
+  // 20 déc. : l'enregistrement perdait le genre des liaisons (« Sinon », « Avec » revenaient en liaisons ordinaires).
+  {
+    const f0 = build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'], ['give', { mode: 'proj', ...equal, dress: true }], ['strategy', { kind: 'flip' }], ['request'], ['margin'], ['pace']]);
+    const fb = M.newBlock('fallback'), m2 = M.newBlock('margin');
+    let full = { ...f0, id: 'heal', blocks: [...f0.blocks, fb, m2] };
+    full = M.connect(M.connect(full, blk(f0, 'strategy').id, fb.id, true), blk(f0, 'margin').id, m2.id, true);
+    const kinds = (f) => f.links.filter(l => l.alt || l.plus).map(l => (l.alt ? 'alt' : 'plus')).sort().join();
+    const saved = await R.saveFlow(full);
+    check('enregistrer garde les « Sinon » et les « Avec »', kinds(saved) === 'alt,alt,plus' && M.sameCfg(M.compileFlow(saved), M.compileFlow(full)));
+    const broken = { ...full, links: full.links.map(l => ({ from: l.from, to: l.to })) };
+    const healed = M.ensureGraph(broken);
+    check('un scénario enregistré sans le genre de ses liaisons les retrouve : rien n’est « non relié »', kinds(healed) === 'alt,alt,plus'
+      && M.sameCfg(M.compileFlow(healed), M.compileFlow(full)) && !M.validateFlow(healed).some(x => /relié/.test(x.msg)) && M.validateFlow(broken).some(x => /relié/.test(x.msg)));
+    check('… même si la liaison abîmée passait avant celle de la chaîne', kinds(M.ensureGraph({ ...broken, links: [...broken.links].reverse() })) === 'alt,alt,plus'
+      && M.chainOf(M.ensureGraph({ ...broken, links: [...broken.links].reverse() })).length === M.chainOf(full).length);
+  }
   const bare2 = build([['owners', { items: [{ id: 100, name: 'T' }] }], ['account'], ['give', { mode: 'proj', ...equal }], ['strategy', { kind: 'flip' }], ['request'], ['pace']]);
   const g2 = blk(bare2, 'give'), nd = M.newBlock('dress');
   const withBlock = { ...bare2, blocks: [...bare2.blocks, nd] };

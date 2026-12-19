@@ -84,6 +84,10 @@
 .flow-host .react-flow__edge:hover .react-flow__edge-path.wire:not(.on) { stroke: var(--dim); }
 .flow-host .react-flow__edge-path.wire.src { stroke: color-mix(in srgb, var(--s0) 70%, var(--line-2)); }
 .flow-host .react-flow__edge-path.wire.deny { stroke: color-mix(in srgb, var(--loss) 70%, var(--line-2)); stroke-dasharray: 5 4; }
+/* « Relier », sur le bloc resté sans attache : un clic et il trouve sa place. */
+.flow-host .mass-fix { display: inline-block; margin-left: 6px; padding: 1px 8px; border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); border-radius: 999px;
+  background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); font: inherit; font-weight: 700; cursor: pointer; }
+.flow-host .mass-fix:hover { background: color-mix(in srgb, var(--warn) 24%, transparent); }
 .flow-host .react-flow__edge-path.wire.off { stroke-dasharray: 5 6; opacity: .55; }
 .flow-host .react-flow__edge-path.wire.bad { stroke: var(--loss); stroke-dasharray: 6 5; }
 .flow-host .react-flow__edge-path.wire.on { stroke: var(--accent); stroke-width: 3; opacity: 1; }

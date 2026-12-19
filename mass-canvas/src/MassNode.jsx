@@ -45,7 +45,8 @@ function MassNode({ id, data, selected }) {
             </button>
           )}
         </BaseNodeHeader>
-        {data.problem && <div className={cn('px-3.5 pb-2.5 text-[11.5px] leading-snug', data.problem.level === 'error' ? 'text-[var(--loss)]' : 'text-[var(--warn)]')}>{data.problem.text}</div>}
+        {data.problem && <div className={cn('px-3.5 pb-2.5 text-[11.5px] leading-snug', data.problem.level === 'error' ? 'text-[var(--loss)]' : 'text-[var(--warn)]')}>{data.problem.text}
+          {data.problem.fix && <button type="button" className="mass-fix nodrag" onClick={(ev) => { ev.stopPropagation(); bridge.h.fix(id); }}>{data.problem.fix}</button>}</div>}
       </BaseNode>
       {/* 19 déc. (maquette N2) : la carte ne garde que son nom. Les items sortent dans un tiroir, les réglages en branches. */}
       {data.tray && <div className="mass-tray" dangerouslySetInnerHTML={{ __html: data.tray }} />}
@@ -55,11 +56,11 @@ function MassNode({ id, data, selected }) {
             : Array.isArray(v) ? <span className="v">{v.map((c, j) => <i key={j} className="c">{c}</i>)}</span>
             : <span className="v">{v}</span>}
         </div>))}</div>}
-      {data.hasIn && <BaseHandle type="target" position={Position.Left} title={L.input} className={handleCls} style={{ top: data.portY }} />}
+      {data.hasIn && <BaseHandle type="target" position={Position.Left} title={L.input} className={cn(handleCls, data.inOff && 'mass-hide')} style={{ top: data.portY }} />}
       {data.hasOut && <BaseHandle type="source" position={Position.Right} title={L.output} className={cn(handleCls, data.isAlt && 'mass-hide')} style={{ top: data.portY }} />}
       {data.hasAlt && <BaseHandle id="alt" type="source" position={Position.Top} title={L.alt} className={cn(handleCls, 'mass-alt')} />}
       {data.hasAlt && <span className="mass-alt-l" aria-hidden="true">{L.altShort}</span>}
-      {data.hasAlt && <BaseHandle id="altin" type="target" position={Position.Bottom} className={cn(handleCls, 'mass-altin', !data.isAlt && 'mass-hide')} />}
+      {data.hasAlt && <BaseHandle id="altin" type="target" position={Position.Bottom} className={cn(handleCls, 'mass-altin', !data.altIn && 'mass-hide')} />}
       {data.hasPlus && <BaseHandle id="plus" type="source" position={Position.Bottom} title={L.plus} className={cn(handleCls, 'mass-plus', data.isAlt && 'side', !data.plusOn && 'mass-hide')} />}
       {data.hasPlus && data.plusOn && <span className={cn('mass-plus-l', data.isAlt && 'side')} aria-hidden="true">{L.plusShort}</span>}
       {data.isPlus && <BaseHandle id="plusin" type="target" position={Position.Top} className={cn(handleCls, 'mass-plusin')} />}
