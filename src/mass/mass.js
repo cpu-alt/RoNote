@@ -330,7 +330,7 @@ function rowsOf(b) {
     case 'dress': return [[tt('Nombre'), b.fillMax === 'smart' ? tt('Smart : 1 à {n}', { n: DRESS_MAX }) : tt('{n} items au plus', { n: dressMax(b) })],
       ...(b.must ? [[tt('Projected seul'), tt('jamais')]] : []),
       [tt('Poids'), tt('≤ {n} % du projected', { n: dressShare(b) })],
-      ...(dressDemand(b) !== 3 ? [[tt('Demande'), tt('{d} ou mieux', { d: tt(DEMANDS[dressDemand(b)]) })]] : []),
+      ...(dressDemand(b) !== 3 && dressKinds(b) !== 'rap' ? [[tt('Demande'), dressDemand(b) < 0 ? tt('Toutes').toLowerCase() : tt('{d} ou mieux', { d: tt(DEMANDS[dressDemand(b)]) })]] : []),
       ...(DRESS_KINDS[b.kinds] ? [[tt('Genre'), tt(DRESS_KINDS[b.kinds])]] : []),
       [tt('Lesquels'), tt(DRESS_ORDERS[dressOrder(b)]).toLowerCase()],
       ...pics(tt('Seulement'), b.companions), ...pics(tt('Sauf'), b.except)];
@@ -356,8 +356,10 @@ const GIVE_TRAY = { pool: 'La réserve', fixed: 'Le lot, tel quel', proj: 'Tes p
 /** Les réglages d'un Habillage, ramenés à leurs valeurs permises (ce que compileFlow lit). */
 const dressMax = (d) => (d.fillMax === 'smart' ? DRESS_MAX : Math.min(DRESS_MAX, Math.max(1, Math.round(Number(d.fillMax) || 2))));
 const dressShare = (d) => (DRESS_SHARES.includes(Number(d.share)) ? Number(d.share) : 50);
-const dressOrder = (d) => (DRESS_ORDERS[d.order] ? d.order : 'random');
-const dressDemand = (d) => ([2, 4].includes(Number(d.demand)) ? Number(d.demand) : 3);
+// « Les plus demandés » n'a pas de sens sur des items RAP seulement (pas de demande) : ce sont alors les plus gros.
+const dressOrder = (d) => (!DRESS_ORDERS[d.order] ? 'random' : d.order === 'demand' && dressKinds(d) === 'rap' ? 'top' : d.order);
+const dressDemand = (d) => ([-1, 2, 4].includes(Number(d.demand)) ? Number(d.demand) : 3);
+const dressKinds = (d) => (DRESS_KINDS[d.kinds] ? d.kinds : d.fillMax === 'smart' ? 'both' : 'value');
 /** Le bloc Items donnés sous lequel cet Habillage est branché. */
 const hostOf = (d) => S.flow.blocks.find(g => g.type === 'give' && dressOf(S.flow, g) === d) || null;
 /** Celui qui reçoit un nouvel Habillage : le bloc choisi, sinon le premier sans habillage (les projecteds d'abord). */
@@ -1520,7 +1522,7 @@ function bodyOf(b) {
     case 'fallback': {
       // Essayés dans l'ordre pour un joueur où la stratégie ne trouve rien (common/mass.js FALLBACKS, fallbackCfg).
       const kinds = (b.kinds || []).filter(k => FALLBACKS[k]), main = activeBlocks(S.flow).find(x => x.type === 'strategy')?.kind;
-      const rng = (a, c) => `<span class="rng">${a}<i>–</i>${c}</span>`;
+      const mm = !projMode() && activeBlocks(S.flow).find(x => x.type === 'margin'), mainMargin = mm || null;
       body = group('refresh', tt('Replis, dans l’ordre'), tiles(Object.entries(FALLBACKS).map(([k, [n, h]]) => {
           const at = kinds.indexOf(k);
           return { attr: `data-then="${k}"`, on: at >= 0, label: tt(n), small: tt(h), tag: (at >= 0 && kinds.length > 1 ? ` <em class="fb-n num">${at + 1}</em>` : '') + (k === 'freeup' ? ` ${eliteTag()}` : '') };
@@ -1528,11 +1530,17 @@ function bodyOf(b) {
         + (main && kinds.includes(main) ? `<small class="card-s">${esc(tt('{s} est déjà ta stratégie principale : ce repli est sauté.', { s: tt(FALLBACKS[main][0]) }))}</small>` : ''),
         tt('Essayé seulement pour un joueur où la stratégie ne trouve aucune offre. Sur tes items RAP (sans value), hors exclusions et hors items choisis dans Items donnés.'),
         kinds.length > 1 ? `<button class="link-btn" data-fbswap>${esc(tt('Inverser l’ordre'))}</button>` : '')
-        + (kinds.includes('freeup') ? row('layers', tt('Free upgrade : items RAP donnés'), rng(numIn('giveMin', b.giveMin ?? 2, { min: 1, max: MAX_SIDE }), numIn('giveMax', b.giveMax ?? 4, { min: 1, max: MAX_SIDE })),
-          tt('Tirés au hasard parmi tes items RAP, contre un seul item à value.')) : '')
-        + (kinds.includes('downgrade') ? row('inbox', tt('Downgrade RAP : items demandés, au plus'), numIn('getMax', b.getMax ?? 3, { min: 2, max: MAX_SIDE }), tt('Contre un seul de tes gros items RAP.')) : '')
-        + row('percent', tt('Profit du repli'), seg('profit', b.profit || 'same', [['same', tt('Comme le bloc Profit')], ['own', tt('Sa propre fourchette')]]))
-        + (b.profit === 'own' ? row('scale', tt('Fourchette'), rng(numIn('min', b.min ?? 0, { min: -89, max: 500, unit: '%' }), numIn('max', b.max ?? 30, { min: -89, max: 500, unit: '%' }))) : '');
+        // Chaque repli dit ce que tu donnes et ce que tu reçois (20 déc., MYd : « pas très claire »).
+        + (kinds.includes('freeup') ? sec('', tt('Free upgrade'), tt('Plusieurs de tes items RAP, tirés au hasard, contre un seul item à value.'))
+          + row('send', tt('Tu donnes'), words(tt('de {a} à {b} items RAP'), { a: numIn('giveMin', b.giveMin ?? 2, { min: 1, max: MAX_SIDE }), b: numIn('giveMax', b.giveMax ?? 4, { min: 1, max: MAX_SIDE }) }))
+          + row('inbox', tt('Tu reçois'), words(tt('1 item à value'))) : '')
+        + (kinds.includes('downgrade') ? sec('', tt('Downgrade RAP'), tt('Un seul de tes gros items RAP contre plusieurs items à value.'))
+          + row('send', tt('Tu donnes'), words(tt('1 item RAP')))
+          + row('inbox', tt('Tu reçois'), words(tt('jusqu’à {n} items à value'), { n: numIn('getMax', b.getMax ?? 3, { min: 2, max: MAX_SIDE }) })) : '')
+        + sec('', tt('Profit visé avec un repli'), tt(b.profit === 'own' ? 'Un repli vise sa propre fourchette, en % de ton lot.' : 'Un repli vise le même profit que ta stratégie.'))
+        + row('percent', tt('Profit'), seg('profit', b.profit || 'same', [['same', tt('Celui du bloc Profit')], ['own', tt('Un autre')]]))
+        + (b.profit === 'own' ? row('download', tt('Au pire'), numIn('min', b.min ?? 0, { min: -89, max: 500, unit: '%' })) + row('upload', tt('Au mieux'), numIn('max', b.max ?? 30, { min: -89, max: 500, unit: '%' }))
+          : mainMargin ? row('scale', tt('Soit'), words(summary(mainMargin))) : '');
       break;
     }
     case 'request':
@@ -1705,6 +1713,10 @@ function footBtn(b) {
       : `<button class="btn primary" data-close-insp>${ic('check')}<span>${esc(tt('Terminé'))}</span></button>`}</footer>`;
 }
 const note = (text) => `<p class="insp-note">${esc(text)}</p>`;
+/** Un titre de partie dans une fiche (numéroté ou non), avec sa phrase toujours visible. */
+const sec = (n, title, text) => `<div class="sec">${n ? `<b class="sec-n num">${n}</b>` : ''}<span class="sec-t"><b>${esc(title)}</b><small>${esc(text)}</small></span></div>`;
+/** Un réglage écrit comme une phrase : « de {a} à {b} items RAP », chaque {nom} remplacé par son champ. */
+const words = (text, fields = {}) => `<span class="rng">${text.split(/\{(\w+)\}/).map((p, k) => (k % 2 ? fields[p] || '' : p.trim() ? `<i>${esc(p.trim())}</i>` : '')).join('')}</span>`;
 /** Dans la fiche d'Items donnés (projecteds) : l'habillage est un bloc à part, branché dessous. D'ici on l'ajoute ou on l'ouvre. */
 function dressCard(b) {
   const d = dressOf(S.flow, b);
@@ -1720,28 +1732,30 @@ function dressBody(b) {
   const why = !g ? tt('Ce bloc n’est branché sous aucun bloc Items donnés : tire la sortie « Avec », en bas d’Items donnés, jusqu’ici.')
     : g.mode !== 'proj' ? tt('L’Habillage ne sert qu’avec tes projecteds : passe Items donnés sur « Mes projecteds ».')
     : !S.mine ? (S.mineErr || tt('Chargement de ton inventaire…')) : !pv ? tt('Choisis d’abord un projected dans Items donnés.') : '';
+  const kinds = dressKinds(b), order = dressOrder(b), name = pv?.proj.name || '?';
+  const tilesOf = (list) => `<div class="tiles">${list.slice(0, PREVIEW_MAX).map(i => tileHtml(i)).join('')}</div>${list.length > PREVIEW_MAX ? `<p class="muted">${esc(tt('et {n} autres', { n: list.length - PREVIEW_MAX }))}</p>` : ''}`;
   return row('layers', tt('Items ajoutés à côté du projected, au plus'), seg('fillMax', b.fillMax ?? 2, [...Array(DRESS_MAX).keys()].map(k => [String(k + 1), String(k + 1)]).concat([['smart', 'Smart']])),
       tt(smart ? 'Smart : RoNote essaie 1 à {n} items et garde le nombre qui fait la meilleure offre. Le prix du projected vaut pour tout le trade.'
-        : 'RoNote choisit lui-même l’accompagnement dans ton inventaire, jamais un projected ni un rare. Le prix du projected vaut pour tout le trade.', { n: DRESS_MAX }))
+        : 'Le prix du projected vaut pour tout le trade.', { n: DRESS_MAX }))
     + row('lock', tt('Jamais le projected seul'), toggle('must', !!b.must), tt('Sans item à mettre à côté, le joueur est sauté au lieu de recevoir ton projected seul.'))
-    + row('scale', tt('Poids de chaque item'), seg('share', String(dressShare(b)), DRESS_SHARES.map(n => [String(n), `${n} %`])),
-      tt('Chaque item ajouté vaut au plus cette part du projected : il reste la pièce principale.'))
-    + row('chart', tt('Demande minimale'), seg('demand', String(dressDemand(b)), [2, 3, 4].map(n => [String(n), tt(DEMANDS[n])])),
-      tt('La demande Rolimon’s des items à value ajoutés. Un item en baisse n’est jamais pris.'))
-    + row('box', tt('Genre d’items'), seg('kinds', DRESS_KINDS[b.kinds] ? b.kinds : smart ? 'both' : 'value', Object.entries(DRESS_KINDS).map(([k, v]) => [k, tt(v)])),
+    // 1. Le filtre : ce qui a le droit de partir. 2. Le choix : ce que RoNote prend parmi eux (20 déc., MYd : « pas d'intérêt logique »).
+    + sec(1, tt('Ce qui peut partir'), tt('Les items de ton inventaire qui ont le droit d’accompagner le projected. Jamais un autre projected ni un rare.'))
+    + row('box', tt('Genre d’items'), seg('kinds', kinds, Object.entries(DRESS_KINDS).map(([k, v]) => [k, tt(v)])),
       tt('Un item « RAP seulement » n’a pas de value : le joueur lit son RAP.'))
-    + row('dice', tt('Lesquels'), seg('order', dressOrder(b), Object.entries(DRESS_ORDERS).map(([k, v]) => [k, tt(v)])),
-      tt(dressOrder(b) === 'random' ? 'Pour chaque joueur, RoNote tire quelques items au hasard parmi tous ceux qui conviennent : tes offres ne se ressemblent pas. Si aucune offre ne tient avec eux, il essaie avec les autres.'
-        : 'Les mêmes items à chaque joueur : quand plus de {n} conviennent, RoNote ne garde que ceux-là pour monter l’offre.', { n: POOL_CAP - 1 }))
-    + group('eye', tt('Aperçu'), why ? `<p class="muted">${esc(why)}</p>` : pv.items.length
-      ? `<p class="muted">${esc(tt(pv.total > 1 ? 'Avec ces réglages, {n} de tes items peuvent partir à côté de « {name} ».' : 'Avec ces réglages, 1 de tes items peut partir à côté de « {name} ».', { n: pv.total, name: pv.proj.name || '?' }))}
-          ${esc(pv.total < 2 ? '' : tt(pv.random ? 'RoNote en tire quelques-uns au hasard pour chaque joueur.' : pv.total > pv.items.length ? 'RoNote ne se sert que de ceux-ci.' : ''))}</p>
-        <div class="tiles">${pv.items.slice(0, PREVIEW_MAX).map(i => tileHtml(i)).join('')}</div>${pv.items.length > PREVIEW_MAX ? `<p class="muted">${esc(tt('et {n} autres', { n: pv.items.length - PREVIEW_MAX }))}</p>` : ''}`
-      : `<p class="warn-t">${esc(tt('Avec ces réglages, aucun de tes items ne peut partir à côté de « {name} » : élargis le poids, la demande ou le genre.', { name: pv.proj.name || '?' }))}</p>`)
+    + (kinds === 'rap' ? '' : row('chart', tt(kinds === 'both' ? 'Demande de ceux à value, au moins' : 'Demande, au moins'), seg('demand', String(dressDemand(b)), [[-1, 'Toutes'], [2, DEMANDS[2]], [3, DEMANDS[3]], [4, DEMANDS[4]]].map(([n, l]) => [String(n), tt(l)])),
+      tt('La demande Rolimon’s : un item demandé donne envie d’accepter. « Toutes » : n’importe lequel, même peu demandé ou en baisse ; sinon un item en baisse n’est jamais pris.')))
+    + row('scale', tt('Chaque item vaut au plus'), seg('share', String(dressShare(b)), DRESS_SHARES.map(n => [String(n), `${n} %`])),
+      tt('En part du projected : il reste la pièce principale du trade.'))
     + invPicker(b, 'companions', { label: tt('Accompagnement : seulement ces items'), add: tt('Choisir les items'),
-      empty: tt('Vide : RoNote choisit lui-même dans ton inventaire, hors exclusions. Choisis des items pour qu’il ne prenne qu’eux.') })
-    + invPicker(b, 'except', { label: tt('Exclusions : jamais données'), add: tt('Ajouter une exclusion'),
-      empty: tt('Aucune exclusion : tout item qui se revend bien peut accompagner un projected.') });
+      empty: tt('Vide : tout ton inventaire compte. Choisis des items pour que RoNote ne prenne qu’eux.') })
+    + invPicker(b, 'except', { label: tt('Exclusions : jamais données'), add: tt('Ajouter une exclusion'), empty: tt('Aucune exclusion.') })
+    + group('eye', why ? tt('Aperçu') : tt(pv.total > 1 ? '{n} de tes items conviennent' : pv.total ? '1 de tes items convient' : 'Aucun de tes items ne convient', { n: pv.total }),
+      why ? `<p class="muted">${esc(why)}</p>` : pv.total ? `<p class="muted">${esc(tt('À côté de « {name} », avec ces réglages.', { name }))}</p>${tilesOf(pv.all)}`
+        : `<p class="warn-t">${esc(tt('Rien ne peut partir à côté de « {name} » : élargis le genre, la demande ou la valeur.', { name }))}</p>`)
+    + sec(2, tt('Ceux que RoNote prend'), tt(order === 'random' ? 'Parmi eux, RoNote en tire quelques-uns au hasard pour chaque joueur : tes offres ne se ressemblent pas. Si aucune offre ne tient avec eux, il essaie avec les autres.'
+      : 'Les mêmes items à chaque joueur : quand plus de {n} conviennent, RoNote ne garde que ceux-là pour monter l’offre.', { n: POOL_CAP - 1 }))
+    + row('dice', tt('Lesquels'), seg('order', order, Object.entries(DRESS_ORDERS).filter(([k]) => k !== 'demand' || kinds !== 'rap').map(([k, v]) => [k, tt(v)])))
+    + (pv && !pv.random && pv.total > pv.items.length ? group('check', tt('RoNote ne se sert que de ceux-ci.'), tilesOf(pv.items)) : '');
 }
 
 /* ----------------------------- Authentificateur -----------------------------

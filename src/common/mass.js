@@ -223,7 +223,8 @@ export function dressable(mine, cfg, proj) {
   // 20 déc. (MYd : « pas assez complet ») : ce qui était fixé se règle. Sans réglage, les valeurs d'avant.
   const rapToo = f.kinds ? f.kinds !== 'value' : smart, valToo = f.kinds !== 'rap';
   const cap = (rapToo ? Math.max(worthOf(proj, cfg.basis), rapOf(proj)) : worthOf(proj, cfg.basis)) * (num(f.share) || FILL_SHARE);
-  const sells = (i) => num(i.demand, -1) >= num(f.demand, 3) && num(i.trend, -1) !== 0;
+  // Demande « Toutes » (−1) : n'importe quel item à value, même peu demandé ou en baisse.
+  const sells = (i) => f.demand === -1 || (num(i.demand, -1) >= num(f.demand, 3) && num(i.trend, -1) !== 0);
   return (mine || []).filter(i => String(i.uaid) !== String(proj.uaid) && usable(i, cfg.basis, true) && !i.projected && !i.rare
     && !except.has(String(i.uaid)) && worthOf(i, cfg.basis) <= cap && (!rapToo || rapOf(i) <= cap) && ((valToo && sells(i)) || (rapToo && i.noValue)))
     .sort((a, b) => worthOf(b, cfg.basis) - worthOf(a, cfg.basis));
@@ -959,7 +960,7 @@ function compileOnce(flow) {
         ...(dress.must ? { must: true } : {}),
         // 20 déc. : poids, demande, genre, ordre. Chaque clé n'existe que réglée autrement qu'avant, pour la même raison.
         ...(DRESS_SHARES.includes(Number(dress.share)) && Number(dress.share) !== 50 ? { share: Number(dress.share) / 100 } : {}),
-        ...([2, 4].includes(Number(dress.demand)) ? { demand: Number(dress.demand) } : {}),
+        ...([-1, 2, 4].includes(Number(dress.demand)) ? { demand: Number(dress.demand) } : {}),
         ...(DRESS_KINDS[dress.kinds] && dress.kinds !== (dress.fillMax === 'smart' ? 'both' : 'value') ? { kinds: dress.kinds } : {}),
         ...(['top', 'small', 'demand'].includes(dress.order) ? { order: dress.order } : {})
       } : null
@@ -1410,7 +1411,7 @@ export function dressPreview(flow, give, mine) {
   if (!proj) return null;
   // Au hasard : tous ceux qui conviennent (une main en est tirée à chaque joueur). Sinon : ceux que RoNote garde.
   const c = pricedCfg(cfg, proj.uaid), all = dressable(mine, c, proj);
-  return { proj, total: all.length, random: !c.give.fill.order, items: c.give.fill.order ? fillersFor(mine, c, proj) : all };
+  return { proj, total: all.length, random: !c.give.fill.order, all, items: c.give.fill.order ? fillersFor(mine, c, proj) : all };
 }
 /** La config du trade `give` (une offre faite) : celle de son projected à prix, s'il en a un. */
 /** La config qui a fait une offre : celle d'un repli (plan.alt), sinon la principale. */

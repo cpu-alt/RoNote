@@ -1095,6 +1095,8 @@ console.log('\nProjected flip habillé');
     && tuned({ share: 25, except: [{ uaid: 'f1' }] }).ids.join() === 'f2,ex');
   check('demande Normale : l’item à demande 2 passe ; Élevée : plus aucun des items à demande 3',
     tuned({ demand: 2 }, [...mine, item('d2', 20, 1200, { demand: 2 })]).ids.includes('d2') && !tuned({}, [...mine, item('d2', 20, 1200, { demand: 2 })]).ids.includes('d2') && tuned({ demand: 4 }).ids.length === 0);
+  check('demande « Toutes » : même l’item peu demandé et celui en baisse peuvent partir, jamais le rare ni l’autre projected',
+    tuned({ demand: -1 }).ids.join() === 'f1,down,f2,low,ex' && tuned({ demand: -1 }).cfg.give.dress.demand === -1);
   check('genre : RAP seulement, ou les deux sans Smart', tuned({ kinds: 'rap' }, sm).ids.sort().join() === 'r1,r2' && tuned({ kinds: 'both' }, sm).ids.sort().join() === 'f1,f2,r1,r2'
     && tuned({}, sm).ids.sort().join() === 'f1,f2' && !('kinds' in tuned({ kinds: 'value' }).cfg.give.dress));
   check('lesquels : les plus petits en tête ; « Au hasard » (le défaut) n’ajoute aucune clé', tuned({ order: 'small' }).ids[0] === 'ex' && tuned({}).ids[0] === 'f1'

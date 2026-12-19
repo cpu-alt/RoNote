@@ -75,11 +75,10 @@ export const BLOCK_DOC = {
     ['Exclusions', 'Les items qui ne partent jamais.']],
   dress: [
     ['Avec', 'L’Habillage se branche sous Items donnés, sur sa sortie « Avec »'],
-    ['Items ajoutés à côté du projected, au plus', 'RoNote choisit lui-même l’accompagnement dans ton inventaire, jamais un projected ni un rare. Le prix du projected vaut pour tout le trade.'],
+    ['Items ajoutés à côté du projected, au plus', 'Le prix du projected vaut pour tout le trade.'],
     ['Jamais le projected seul', 'Sans item à mettre à côté, le joueur est sauté au lieu de recevoir ton projected seul.'],
-    ['Poids de chaque item', 'Chaque item ajouté vaut au plus cette part du projected : il reste la pièce principale.'],
-    ['Demande minimale', 'La demande Rolimon’s des items à value ajoutés. Un item en baisse n’est jamais pris.'],
-    ['Genre d’items', 'Un item « RAP seulement » n’a pas de value : le joueur lit son RAP.'],
+    ['Ce qui peut partir', 'Les items de ton inventaire qui ont le droit d’accompagner le projected. Jamais un autre projected ni un rare.'],
+    ['Ceux que RoNote prend', 'Parmi eux, RoNote en tire quelques-uns au hasard pour chaque joueur : tes offres ne se ressemblent pas. Si aucune offre ne tient avec eux, il essaie avec les autres.'],
     ['Exclusions', 'Les items qui ne partent jamais.']],
   strategy: [
     ['Standard', 'La marge se calcule sur la base choisie, rien de plus.'],
@@ -93,7 +92,7 @@ export const BLOCK_DOC = {
     ['Replis, dans l’ordre', 'Free upgrade, Downgrade RAP, ou les deux : essayés l’un après l’autre pour un joueur où la stratégie ne trouve rien.'],
     ['Free upgrade', 'Combien de tes items RAP, au moins et au plus, contre un item à value.'],
     ['Downgrade RAP', 'Combien de ses items, au plus, contre un de tes gros items RAP.'],
-    ['Profit du repli', 'Le même que le bloc Profit, ou une fourchette à lui.']],
+    ['Profit visé avec un repli', 'Le même que le bloc Profit, ou une fourchette à lui.']],
   request: [
     ['Le meilleur de son inventaire', 'RoNote choisit chez lui ce qui passe tes règles.'],
     ['L\'item qu\'il possède', 'Seulement l’item de la source (Rolimons ou Roblox).'],
