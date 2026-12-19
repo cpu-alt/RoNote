@@ -5,6 +5,7 @@ l'utilisateur, pas la liste des commits.
 
 ## En préparation
 
+- **Mass send, le code 2FA sans y penser** : tu tapes ton mot de passe RoNote et **Entrée** suffit (dans la fiche du Compte, la touche ne faisait rien, et la fiche ne montrait pas qu’elle était liée). La clé reste ensuite déverrouillée le temps choisi dans tes réglages : les envois suivants se lient tout seuls, sans bouton « Lier ». Et si elle ne l’est pas au moment de lancer, une petite fenêtre demande le mot de passe, puis l’envoi continue.
 - **Mass send, le bloc Compte à ta tête** : il montre l’avatar et le pseudo du compte Roblox connecté, au lieu de « Compte » et d’une icône. L’avatar est aussi en tête de sa fiche.
 - **Mass send, d’un bloc à l’autre en douceur** : dans la fiche, passer à un autre bloc (les étapes du haut, Précédent, Suivant) ne saute plus. L’étape quittée se replie pendant que la nouvelle s’ouvre, le contenu glisse du côté où tu vas, et la fiche change de hauteur progressivement.
 - **Mass send, l’étiquette « Sinon » lisible** : au survol d’un bloc, elle s’affichait à cheval sur son bord. Elle se pose juste au-dessus.

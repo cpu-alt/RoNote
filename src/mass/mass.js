@@ -33,7 +33,7 @@ import {
   sendRoom, dayKey, ownerId, allBlocks, FLOW_ICONS, cleanMark, hasAlt, altsOf, usedBlocks
 } from '../common/mass.js';
 import { SEND_LIMIT, sentWindow } from '../common/state.js';
-import { vaultOf, openSecret, massSecret, holdForMass, releaseMass, secretFromPassword } from '../common/totp.js';
+import { vaultOf, openSecret, massSecret, holdForMass, releaseMass, secretFromPassword, keepOpen } from '../common/totp.js';
 import { pwField } from '../common/pwfield.js';
 import { openSetupBeside } from '../common/autocode-beside.js';
 import { GUIDE_SECTIONS, INTRO, START, HOW, BLOCK_DOC, WORDS } from './guide.js';
@@ -1653,7 +1653,8 @@ async function refreshAuth() {
   S.auth = { vault, held, open };
   if (JSON.stringify(S.auth) === was || !S.flow) return;
   renderCanvas(); renderRun();
-  if (block()?.type === 'auth') renderInspector();
+  // Le code 2FA se règle dans la fiche du Compte depuis le 18 déc. : sans elle ici, « Lier » ne montrait aucun résultat.
+  if (['auth', 'account'].includes(block()?.type)) renderInspector();
 }
 /** Le champ du mot de passe et son bouton ; `then` : « resume » relance l'envoi une fois lié. */
 const authLink = (then = '') => S.auth.open
@@ -1672,12 +1673,13 @@ function authCards() {
   return group('lock', tt('Code 2FA automatique'), S.auth.held
     ? `<p class="card-p">${ic('check')} <b>${esc(tt('Lié à l’envoi.'))}</b> ${esc(tt('Quand Roblox demande le code, RoNote le remplit tout seul et l’envoi continue.'))}</p>
        <button class="btn ghost" type="button" data-auth-unlink>${esc(tt('Délier'))}</button>`
-    : `<p class="card-p">${esc(S.auth.open ? tt('Un clic : RoNote remplira le code 2FA à chaque fois que Roblox le demande, jusqu’à la fin de l’envoi.')
-      : tt('Tape ton mot de passe RoNote une fois : RoNote remplira le code 2FA à chaque fois que Roblox le demande, jusqu’à la fin de l’envoi.'))}</p>${authLink()}`)
+    // Déjà déverrouillé (20 déc., MYd : « pas obligé de mettre link chaque fois ») : rien à cliquer, authReady lie au lancement.
+    : S.auth.open ? `<p class="card-p">${ic('check')} <b>${esc(tt('Prêt.'))}</b> ${esc(tt('Ton code 2FA est déverrouillé : RoNote le lie tout seul au lancement de l’envoi. Rien à faire.'))}</p>`
+    : `<p class="card-p">${esc(tt('Tape ton mot de passe RoNote, puis Entrée : RoNote remplira le code 2FA à chaque fois que Roblox le demande. Sans ça, il te sera demandé au lancement.'))}</p>${authLink()}`)
     + note(tt('La clé reste dans la mémoire du navigateur pendant l’envoi, jamais sur le disque, et n’est rendue qu’au Mass send : elle s’efface à la fin de l’envoi, avec « Délier » ou à la fermeture du navigateur.'));
 }
 async function linkAuth(btn) {
-  const id = Number(S.me) || 0, box = btn.closest('.card, .run-auth') || document;
+  const id = Number(S.me) || 0, box = btn.closest('.gp, .run-auth') || document;
   const pw = box.querySelector('.auth-pw'), err = box.querySelector('.auth-err');
   let secret = await openSecret(id).catch(() => null);
   if (!secret) {
@@ -1687,6 +1689,9 @@ async function linkAuth(btn) {
     btn.disabled = false;
     pw.value = '';
     if (!secret) { if (err) err.textContent = tt('Mot de passe incorrect.'); pw.focus(); return false; }
+    // Comme partout où l'on tape ce mot de passe : la clé reste ouverte le temps choisi dans les réglages, et le
+    // prochain envoi se lie tout seul.
+    await keepOpen(id, secret);
   }
   if (!(await holdForMass(id, secret).catch(() => false))) { if (err) err.textContent = tt('Ton navigateur ne peut pas garder la clé ouverte.'); return false; }
   await refreshAuth();
@@ -1699,10 +1704,50 @@ async function authReady(flow) {
   await refreshAuth();
   if (S.auth.held) return true;
   if (S.auth.open) { const s = await openSecret(S.me).catch(() => null); if (s && await holdForMass(S.me, s).catch(() => false)) { await refreshAuth(); return true; } }
+  // Le mot de passe se demande ici, au moment de lancer : Entrée, et l'envoi continue.
+  if (S.auth.vault) {
+    const secret = await askSecret();
+    if (!secret) return false;
+    await keepOpen(S.me, secret);
+    if (await holdForMass(S.me, secret).catch(() => false)) { await refreshAuth(); return true; }
+    toast(tt('Ton navigateur ne peut pas garder la clé ouverte.'));
+    return false;
+  }
   if (flow === S.flow) focusBlock(b.id);
-  toast(S.auth.vault ? tt('Lie d’abord l’Authentificateur : ton mot de passe RoNote, une fois.') : tt('Active d’abord le code 2FA automatique.'));
-  setTimeout(() => $('#inspector .auth-pw')?.focus(), 80);
+  toast(tt('Active d’abord le code 2FA automatique.'));
   return false;
+}
+/** La fenêtre du mot de passe RoNote : Entrée valide, un mot de passe faux se retape sur place. Rend la clé, ou null. */
+function askSecret() {
+  return new Promise((done) => {
+    const sheet = document.createElement('div');
+    sheet.className = 'sheet dlg';
+    sheet.innerHTML = `<div class="sheet-card dlg-card" role="dialog" aria-modal="true" aria-labelledby="dlg-t" aria-describedby="dlg-x">
+      <b id="dlg-t" class="dlg-t">${esc(tt('Ton mot de passe RoNote'))}</b>
+      <p id="dlg-x" class="dlg-x">${esc(tt('Pour que RoNote remplisse le code 2FA tout seul pendant l’envoi. Tape-le, puis Entrée.'))}</p>
+      <div class="auth-row">${pwField(`<input class="inp" type="password" autocomplete="off" spellcheck="false" aria-labelledby="dlg-t">`)}</div>
+      <small class="auth-err" role="alert"></small>
+      <div class="dlg-foot"><button class="btn ghost" data-v="0">${esc(tt('Annuler'))}</button><button class="btn primary" data-v="1">${esc(tt('Continuer'))}</button></div></div>`;
+    const back = document.activeElement, pw = sheet.querySelector('input'), err = sheet.querySelector('.auth-err'), ok = sheet.querySelector('[data-v="1"]');
+    const close = (secret) => { sheet.remove(); back?.focus?.(); done(secret); };
+    const submit = async () => {
+      if (!pw.value || ok.disabled) { pw.focus(); return; }
+      ok.disabled = true;
+      const secret = await secretFromPassword(Number(S.me) || 0, pw.value).catch(() => null);
+      if (secret) { close(secret); return; }
+      ok.disabled = false; err.textContent = tt('Mot de passe incorrect.'); pw.select();
+    };
+    sheet.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-v]');
+      if (b?.dataset.v === '1') submit(); else if (b || ev.target === sheet) close(null);
+    });
+    sheet.addEventListener('keydown', (ev) => {
+      ev.stopPropagation();
+      if (ev.key === 'Escape') close(null); else if (ev.key === 'Enter' && ev.target === pw) submit();
+    });
+    document.body.append(sheet);
+    pw.focus();
+  });
 }
 
 /* --------------------------------- clavier --------------------------------- */
@@ -2291,7 +2336,7 @@ function bind() {
   document.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Enter' || !ev.target.matches?.('.auth-pw')) return;
     ev.preventDefault();
-    ev.target.closest('.card, .run-auth')?.querySelector('[data-auth-link]')?.click();
+    ev.target.closest('.gp, .run-auth')?.querySelector('[data-auth-link]')?.click();
   });
   $('#run').addEventListener('click', async (ev) => {
     const tab = ev.target.closest('[data-slot]');
