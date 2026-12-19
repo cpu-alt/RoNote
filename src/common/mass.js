@@ -714,6 +714,12 @@ export function validateFlow(flow) {
 }
 
 /**
+ * La marque d'un scénario dans la liste (19 déc., MYd) : une icône de RoNote, ou l'image d'un de ses items (son adresse https).
+ * Tout le reste est refusé : la valeur revient du stockage et finit dans un `src`.
+ */
+export const FLOW_ICONS = ['send', 'star', 'sparkle', 'flame', 'coin', 'dice', 'refresh', 'scale', 'layers', 'shield', 'radar', 'megaphone', 'trend-up', 'flag', 'box', 'skull'];
+export const cleanMark = (m) => (FLOW_ICONS.includes(m) || (typeof m === 'string' && /^https:\/\/[^\s"'<>]{1,300}$/.test(m)) ? m : null);
+/**
  * Deux réglages compilés sont-ils les mêmes ? chrome.storage rend les objets avec leurs clés rangées par ordre
  * alphabétique (constaté le 19 déc. dans le stockage de Brave) : comparer les textes JSON tels quels disait toujours
  * « modifié » pour un envoi relu du stockage. On compare donc clés triées, à tous les niveaux.

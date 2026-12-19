@@ -62,6 +62,16 @@ code, .num { font-variant-numeric: tabular-nums; }
 .flow:hover { background: var(--surface); }
 .flow.on { background: var(--sel); border-color: var(--line-2); }
 .flow > svg { flex: none; }
+/* La marque d'un scénario : son icône ou l'image d'un item, dans la liste et devant son nom ; la grille pour la choisir. */
+.fl-pic { flex: none; width: 22px; height: 22px; border-radius: 6px; object-fit: contain; background: var(--surface-3); }
+.mini.flow-mark { flex: none; width: 34px; height: 34px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--line-2); color: var(--fg); }
+.mini.flow-mark:hover { border-color: var(--accent); }
+.flow-mark .fl-pic { width: 26px; height: 26px; background: none; }
+.mk-g { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.mk { display: grid; place-items: center; aspect-ratio: 1; border-radius: 9px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--fg); cursor: pointer; padding: 0; }
+.mk:hover { border-color: var(--accent); }
+.mk.on { border-color: var(--accent); background: var(--accent-soft); }
+.mk img { width: 80%; height: 80%; object-fit: contain; }
 .flow .ft { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .flow .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .flow .ft small { color: var(--faint); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

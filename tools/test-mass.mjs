@@ -234,6 +234,11 @@ const ready = () => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['ac
     const u = await R.updateJob(f, clock);
     const after = await R.getJob();
     // « Annuler » remet le scénario comme l'envoi le connaît : l'envoi garde donc le scénario qu'il suit, au lancement puis à chaque mise à jour.
+    // La marque d'un scénario (icône ou image d'item) est gardée à l'enregistrement ; toute autre valeur est refusée.
+    check('marque du scénario : icône et image https gardées, le reste refusé', (await R.saveFlow({ ...f, id: 'mk1', mark: 'star' })).mark === 'star'
+      && (await R.saveFlow({ ...f, id: 'mk1', mark: 'https://tr.rbxcdn.com/a/150/150/Hat/Png' })).mark.startsWith('https://tr.')
+      && !('mark' in await R.saveFlow({ ...f, id: 'mk1', mark: 'javascript:alert(1)' })) && !('mark' in await R.saveFlow({ ...f, id: 'mk1', mark: 'https://a.b/"x' })));
+    await R.deleteFlow('mk1');
     // chrome.storage rend les clés triées : l'envoi relu du stockage ne doit pas passer pour « modifié ».
     const abc = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, abc(v[k])])) : Array.isArray(v) ? v.map(abc) : v);
     check('réglages relus du stockage (clés triées) : pas « modifié »', JSON.stringify(abc(after.cfg)) !== JSON.stringify(M.compileFlow(f)) && M.sameCfg(M.compileFlow(f), abc(after.cfg)));

@@ -30,7 +30,7 @@ import {
   PARTNER_KINDS, PARTNER_SORTS, PRICE_AIMS, SMART_RAP, SMART_MAX, SMART_BOTH, EQUAL_PCT, DRESS_MAX, priceRange, pickPartners, compileSource,
   newBlock, starterFlow, fromTemplate, compileFlow, parseUserList, formatUserList, validateFlow, isRunnable, sameCfg, ensureGraph, tidy, eliteUses,
   chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock, removeBlocks, copyBlocks, pasteBlocks,
-  sendRoom, dayKey, OFFER_KINDS, offerKind, partsOf, ownerId, allBlocks
+  sendRoom, dayKey, OFFER_KINDS, offerKind, partsOf, ownerId, allBlocks, FLOW_ICONS, cleanMark
 } from '../common/mass.js';
 import { SEND_LIMIT, sentWindow } from '../common/state.js';
 import { vaultOf, openSecret, massSecret, holdForMass, releaseMass, secretFromPassword } from '../common/totp.js';
@@ -383,6 +383,31 @@ function uniqName(base) {
   let n = 2; while (taken.has(`${base} ${n}`)) n++;
   return `${base} ${n}`;
 }
+/** La marque d'un scénario : son icône, ou l'image d'un de ses items (l'avion en papier par défaut). */
+const markHtml = (f) => { const m = cleanMark(f?.mark); return m?.startsWith('https:') ? `<img class="fl-pic" src="${esc(m)}" alt="">` : ic(m || 'send'); };
+/** Choisir la marque du scénario ouvert : une icône, ou l'image d'un des items qu'il utilise. */
+function pickMark() {
+  const items = new Map(allBlocks(S.flow).flatMap(b => ['items', 'except', 'companions', 'wants', 'offers'].flatMap(k => b[k] || []))
+    .filter(i => cleanMark(i?.thumb)).map(i => [i.thumb, i.name || '']));
+  const cur = cleanMark(S.flow.mark) || 'send';
+  const cell = (m, inner, label) => `<button class="mk${m === cur ? ' on' : ''}" data-mark="${esc(m)}" title="${esc(label)}" aria-label="${esc(label)}" aria-pressed="${m === cur}">${inner}</button>`;
+  const sheet = document.createElement('div');
+  sheet.className = 'sheet dlg';
+  sheet.innerHTML = `<div class="sheet-card dlg-card" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
+    <b id="dlg-t" class="dlg-t">${esc(tt('Icône du scénario'))}</b>
+    <div class="mk-g">${FLOW_ICONS.map((k, n) => cell(k, ic(k), tt('Icône {n}', { n: n + 1 }))).join('')}</div>
+    ${items.size ? `<p class="dlg-x">${esc(tt('Ou l’image d’un item du scénario'))}</p>
+    <div class="mk-g">${[...items].slice(0, 16).map(([src, name]) => cell(src, `<img src="${esc(src)}" alt="">`, name)).join('')}</div>` : ''}
+    <div class="dlg-foot"><button class="btn ghost" data-v="0">${esc(tt('Annuler'))}</button></div></div>`;
+  const back = document.activeElement, close = () => { sheet.remove(); back?.focus?.(); };
+  sheet.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-mark]');
+    if (b) { S.flow.mark = b.dataset.mark; touch({ canvas: false }); close(); } else if (ev.target === sheet || ev.target.closest('[data-v]')) close();
+  });
+  sheet.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Escape') close(); });
+  document.body.append(sheet);
+  sheet.querySelector('.mk.on')?.focus();
+}
 const freshId = () => `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
 function renderSide() {
@@ -392,7 +417,7 @@ function renderSide() {
   fl.innerHTML = list.length ? list.map(f => {
     const j = jobOf(f.id), cur = f.id === S.flow?.id ? S.flow : f;
     return `<div class="flow${f.id === S.flow?.id ? ' on' : ''}${j ? ' live' : ''}" data-id="${esc(f.id)}" role="button" tabindex="0">
-      ${ic('send')}<span class="ft"><span class="t">${esc(cur.name)}</span><small>${liveTag(j)}${esc(flowSummary(cur))}</small></span>
+      ${markHtml(cur)}<span class="ft"><span class="t">${esc(cur.name)}</span><small>${liveTag(j)}${esc(flowSummary(cur))}</small></span>
       <span class="fa"><button class="mini" data-dup="${esc(f.id)}" title="${esc(tt('Dupliquer'))}" aria-label="${esc(tt('Dupliquer'))}">${ic('copy')}</button>
       <button class="mini del" data-del="${esc(f.id)}" title="${esc(tt('Supprimer'))}" aria-label="${esc(tt('Supprimer'))}">${ic('x')}</button></span>
     </div>`;
@@ -1563,7 +1588,8 @@ function footBtn(b) {
   return `<footer class="insp-foot">${b.type === 'account' ? '' : `<button class="btn ghost danger" data-rm="${esc(b.id)}">${ic('x')}<span>${esc(tt('Retirer'))}</span></button>`}
     <span class="grow"></span>
     ${prev ? `<button class="btn ghost" data-step="${esc(prev.id)}" title="${esc(tt(BLOCKS[prev.type].title))}"><span>${esc(tt('Précédent'))}</span></button>` : ''}
-    ${next ? `<button class="btn primary" data-step="${esc(next.id)}"><span>${esc(tt('Suivant : {name}', { name: tt(BLOCKS[next.type].title) }))}</span>${ic('chevron')}</button>`
+    ${next ? `<button class="btn" data-close-insp title="${esc(tt('Fermer la fiche sans passer les autres blocs'))}">${ic('check')}<span>${esc(tt('Terminé'))}</span></button>
+      <button class="btn primary" data-step="${esc(next.id)}"><span>${esc(tt('Suivant : {name}', { name: tt(BLOCKS[next.type].title) }))}</span>${ic('chevron')}</button>`
       : `<button class="btn primary" data-close-insp>${ic('check')}<span>${esc(tt('Terminé'))}</span></button>`}</footer>`;
 }
 const note = (text) => `<p class="insp-note">${esc(text)}</p>`;
@@ -2023,6 +2049,7 @@ function renderButtons() {
   $('#preview').title = locked ? tt(ELITE_MSG) : '';
   // Le scénario ouvert tourne-t-il ? Dit à côté de son nom, pour ne plus confondre ce qu'on règle avec ce qui part.
   renderApply();
+  $('#flow-mark').innerHTML = markHtml(S.flow);
   const say = $('#flow-say'); if (say) say.innerHTML = S.flow ? sentence() : '';
 }
 /* Modifier un scénario pendant son envoi (refait le 19 déc., MYd : l'ancienne ligne orange du panneau poussait la toile,
@@ -2238,6 +2265,7 @@ function bind() {
     S.jobs[slot] = r?.job ?? null; renderRun(); renderButtons();
   });
 
+  $('#flow-mark').addEventListener('click', pickMark);
   for (const id of ['#live-ctl', '#apply']) $(id).addEventListener('click', (ev) => { const b = ev.target.closest('[data-live]'); if (b) liveAction(b.dataset.live); });
 
   // La colonne des blocs : clic = insertion reliée ; glisser = posé là où on lâche.

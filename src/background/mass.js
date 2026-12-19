@@ -30,7 +30,7 @@
  */
 import { B, safe } from '../common/shim.js';
 import { releaseMass } from '../common/totp.js';
-import { cfgKey, cfgOfPlan, compileFlow, dayKey, eliteUses, ensureGraph, gapOf, guardPlan, isRunnable, pct, pickDeals, pickPartners, pickProfiles, pickRecentOwners, planOffer, pricedOf, validateFlow, valueFloor } from '../common/mass.js';
+import { cfgKey, cfgOfPlan, cleanMark, compileFlow, dayKey, eliteUses, ensureGraph, gapOf, guardPlan, isRunnable, pct, pickDeals, pickPartners, pickProfiles, pickRecentOwners, planOffer, pricedOf, validateFlow, valueFloor } from '../common/mass.js';
 
 export const ALARM = 'ronote:mass';
 export const FLOWS = 'massFlows';
@@ -82,7 +82,8 @@ export async function saveFlow(flow) {
   const list = (await listFlows()).filter(f => f.id !== flow.id);
   const g = ensureGraph(flow);
   const links = g.links.filter(l => l && typeof l.from === 'string' && typeof l.to === 'string').map(l => ({ from: l.from, to: l.to }));
-  const clean = { id: String(flow.id), name: String(flow.name || 'Mass send').slice(0, 60), blocks: g.blocks, links, updatedAt: Date.now() };
+  const mark = cleanMark(flow.mark);
+  const clean = { id: String(flow.id), name: String(flow.name || 'Mass send').slice(0, 60), ...(mark ? { mark } : {}), blocks: g.blocks, links, updatedAt: Date.now() };
   list.unshift(clean);
   await put(FLOWS, list.slice(0, FLOWS_MAX));
   return clean;
