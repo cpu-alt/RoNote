@@ -2650,3 +2650,16 @@ travail à faire ». Quatre causes, quatre réponses :
   un retrait de bloc, jamais après « Couper la liaison » (c'est voulu par l'utilisateur).
 - **Le message ne disait pas quoi faire.** « Habillage pas branché : il se relie sous Items donnés », et le bouton
   « Relier » est aussi sur le bloc (`problem.fix`, `bridge.h.fix`).
+
+## Mass send : le journal en fil, et ses images (20 déc.)
+
+Maquettes C + E choisies par MYd : à gauche un fil dans le temps (`feedRow`, un gros point par trade, une petite ligne
+par joueur sauté), à droite les raisons des sautés en barres (`whyBars`, lues dans `job.stats.why`). `logRow` (le
+tableau) ne sert plus qu'au résultat de « Tester ».
+
+- **Les images ne sont pas dans le journal.** Une entrée garde seulement les identifiants de ses items (`gi`, `ti` :
+  `{a, b, l, p}` pour asset, bundle, ancien asset, projected), posés par `entryOf`. La page demande les adresses par
+  l'opération `pics` : vignettes par `resolveThumbs` (cache de 7 jours), têtes par `getUserHeadshots` (une requête
+  pour tout le lot). Chaque item et chaque joueur n'est demandé qu'une fois par page ouverte (`S.pics`), et seulement
+  pour les trades, jamais pour les joueurs sautés : rien n'est demandé à Roblox tant que la page est fermée.
+- **Un envoi d'avant ce jour** n'a ni `gi` ni `ti` : sa ligne montre les noms des items, comme avant.

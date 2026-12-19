@@ -253,6 +253,8 @@ const ready = () => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['ac
   const job = await R.getJob();
   check('inventaire privé sauté, page suivante lue, arrêt au nombre de trades', d.sent.join() === '11,12' && job.status === 'done' && job.stats.sent === 2);
   check('le journal garde chaque envoi avec sa marge', job.log.filter(e => e.kind === 'sent').every(e => Number.isFinite(e.margin)));
+  check('… et de quoi montrer l’image de chaque item (ses identifiants, des deux côtés)', job.log.filter(e => e.kind === 'sent').every(e =>
+    e.gi?.length === e.give.length && e.ti?.length === e.get.length && [...e.gi, ...e.ti].every(r => r.a > 0 || r.b > 0)));
 
   await R.controlJob('clear', d, clock);
   {

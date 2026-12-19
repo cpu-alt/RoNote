@@ -1353,6 +1353,20 @@ export async function getChatConversations() {
 }
 
 const headshots = new Map();
+/** Plusieurs têtes en une seule requête (100 au plus) : celles déjà connues ne sont pas redemandées. */
+export async function getUserHeadshots(userIds) {
+  const ids = [...new Set((userIds || []).map(String))].slice(0, 100);
+  const miss = ids.filter(k => !headshots.has(k));
+  if (miss.length) {
+    try {
+      const q = new URLSearchParams({ userIds: miss.join(','), size: '150x150', format: 'Png', isCircular: 'false' });
+      const out = {};
+      readThumbs(await apiGet(`${THUMBS}/users/avatar-headshot?${q}`, { allowRelay: false }), out);
+      for (const k of miss) if (out[k]) capSet(headshots, k, out[k]);
+    } catch { /* sans tête : le fil montre un rond vide */ }
+  }
+  return Object.fromEntries(ids.filter(k => headshots.has(k)).map(k => [k, headshots.get(k)]));
+}
 
 export async function getUserHeadshot(userId) {
   const key = String(userId);

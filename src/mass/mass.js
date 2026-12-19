@@ -49,7 +49,7 @@ const S = {
   // open : la fiche du bloc choisi est ouverte (un clic choisit, un double-clic ou Entrée ouvre). help : les explications dépliées ; ext : les extensions ajoutées (« bloc:extension »).
   neuronal: false, open: false, help: new Set(), ext: new Set(), guide: null, cv: null,
   // La toile : plusieurs blocs choisis (au-delà d'un, S.sel est vide), le mode Main, la mini-carte, le presse-papiers.
-  picked: new Set(), hand: false, minimap: localStorage.getItem('ronote.mass.minimap') === '1', clip: null, pasteN: 0, mouse: null,
+  picked: new Set(), pics: new Map(), hand: false, minimap: localStorage.getItem('ronote.mass.minimap') === '1', clip: null, pasteN: 0, mouse: null,
   auth: { vault: false, held: false, open: false }   // le code 2FA automatique : activé, lié à l'envoi, déverrouillé
 };
 let windowId = null;
@@ -2079,10 +2079,63 @@ function runPace(j) {
   const end = j.status === 'running' && left ? Math.max(Date.now(), j.pauseUntil || j.nextAt || 0) + Math.max(0, left - 1) * gap : null;
   return { perHour, end };
 }
-/** Pourquoi les joueurs ont été sautés : les trois raisons les plus fréquentes. */
-function skipWhy(j) {
-  const top = Object.entries(j.stats.why || {}).sort((a, b) => b[1] - a[1]).slice(0, 3);
-  return top.map(([r, n]) => `${tt(SKIP_LABEL[r] || r)} ${n}`).join(' · ');
+/**
+ * Le fil de l'envoi (20 déc., maquettes C + E choisies par MYd) : une ligne dans le temps, un gros point par trade
+ * (joueur, items en image, gain), une petite ligne grise par joueur sauté, orange quand Roblox freine.
+ */
+const picKey = (r) => `i${r.a || 0}:${r.b || 0}:${r.l || 0}`;
+const feedThumbs = (refs, names) => refs.map((r, n) => `<span class="fd-th${r.p ? ' pj' : ''}" title="${esc(names[n] || '')}${r.p ? ' · ' + esc(tt('projected')) : ''}">${thumb(S.pics.get(picKey(r)))}</span>`).join('');
+function feedRow(e) {
+  const when = new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const link = (cls, inner) => (e.uid ? `<a class="${cls}" href="https://www.roblox.com/users/${Number(e.uid)}/profile" target="_blank" rel="noopener" title="${esc(e.name || String(e.uid))}">${inner}</a>` : '');
+  const name = esc(e.name || String(e.uid || ''));
+  if (!e.give) {
+    const kind = { error: tt('erreur'), challenge: tt('2 étapes'), limited: tt('freiné'), info: tt('à savoir'), 'me-blocked': tt('ton compte bloqué') }[e.kind];
+    const why = e.kind === 'skip' ? tt(SKIP_LABEL[e.reason] || e.reason || '') + missSay(e) + (e.pre ? ` · ${tt('vu chez Rolimon’s')}` : '') : e.msg ? tt(e.msg) : '';
+    return `<div class="fd s" data-k="${esc(e.kind)}"><time class="num">${when}</time>${link('fd-n', name)}${kind ? `<b>${esc(kind)}</b>` : ''}<span>${esc(why)}</span></div>`;
+  }
+  const rx = (v) => (Number(v) > 0 ? `<span class="fd-rx num">+ ${fmtNum(v)} R$</span>` : '');
+  const d = Number(e.getValue) - Number(e.giveValue);
+  const gain = Number.isFinite(e.margin) ? `<span class="fd-gain ${e.margin >= 0 ? 'up' : 'down'} num">${e.margin > 0 ? '+' : ''}${e.margin} %${Number.isFinite(d) ? `<em>${signed(d)}</em>` : ''}</span>` : '';
+  // Un envoi d'avant le 20 déc. n'a pas gardé les identifiants de ses items : leurs noms, comme avant.
+  const items = e.gi && e.ti ? `<span class="fd-it">${feedThumbs(e.gi, e.give)}${rx(e.giveRobux)}<i class="fd-ar">→</i>${feedThumbs(e.ti, e.get)}${rx(e.getRobux)}</span><span class="fd-nm">${esc(e.get.join(', '))}</span>`
+    : `<span class="fd-nm"><span class="items-l">${esc(e.give.join(', '))}</span> → ${esc(e.get.join(', '))}</span>`;
+  const kind = { sim: tt('simulé'), offer: tt('offre'), cancel: tt('annulé (devenu perdant)') }[e.kind];
+  const notes = [e.retried ? tt('offre remontée après un refus') : '', e.relaxed ? tt('Smart : gain en value seulement, rien sur les deux à la fois') : '', e.asked ? tt('{n} item(s) de son annonce ajouté(s)', { n: e.asked }) : ''].filter(Boolean).join(' · ');
+  const head = S.pics.get('u' + e.uid);
+  return `<div class="fd t" data-k="${esc(e.kind)}"><time class="num">${when}</time>${link('fd-who', `<span class="fd-av">${head ? `<img src="${esc(head)}" alt="">` : ''}</span><span>${name}</span>`)}
+    ${items}<span class="grow"></span>${kind ? `<span class="fd-tag k">${esc(kind)}</span>` : ''}
+    ${FALLBACKS[e.alt] ? `<span class="fd-tag">${esc(tt('plan B : {s}', { s: tt(FALLBACKS[e.alt][0]) }))}</span>` : e.alt ? `<span class="fd-tag">${esc(tt('sinon'))}</span>` : ''}
+    ${notes ? `<span class="fd-note" title="${esc(notes)}">${ic('help')}</span>` : ''}${gain}${e.tradeId ? `<span class="fd-id num">#${Number(e.tradeId)}</span>` : ''}</div>`;
+}
+/** Les images du fil : demandées une fois par item et par joueur, en un seul lot (le service worker a son cache). */
+async function loadPics(list) {
+  const items = [], users = [];
+  for (const e of list) {
+    if (!e.give) continue;
+    for (const r of [...(e.gi || []), ...(e.ti || [])]) if (!S.pics.has(picKey(r))) { S.pics.set(picKey(r), ''); items.push(r); }
+    if (e.uid && !S.pics.has('u' + e.uid)) { S.pics.set('u' + e.uid, ''); users.push(e.uid); }
+  }
+  if (!items.length && !users.length) return;
+  const r = await send('pics', { items, users }).catch(() => null);
+  if (!r) return;
+  items.forEach((it, n) => { if (r.items?.[n]) S.pics.set(picKey(it), r.items[n]); });
+  for (const [id, url] of Object.entries(r.users || {})) if (url) S.pics.set('u' + id, url);
+  repaintRun();
+}
+/** Redessine le panneau d'envoi sans perdre la position de lecture du fil. */
+function repaintRun() {
+  const top = $('#run .log')?.scrollTop || 0;
+  renderRun();
+  const log = $('#run .log'); if (log) log.scrollTop = top;
+}
+/** Pourquoi les joueurs ont été sautés : chaque raison et son nombre, la plus fréquente en haut. */
+function whyBars(j) {
+  const all = Object.entries(j.stats.why || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  if (!all.length) return '';
+  return `<aside class="run-side"><h4>${esc(tt('Pourquoi les joueurs sont sautés'))}</h4>
+    ${all.map(([r, n]) => `<div class="why-r" title="${esc(tt(SKIP_LABEL[r] || r))}"><span>${esc(tt(SKIP_LABEL[r] || r))}</span><u><i style="width:${Math.round((n / all[0][1]) * 100)}%"></i></u><b class="num">${n}</b></div>`).join('')}
+    ${j.stats.spared ? `<p class="why-f" title="${esc(tt('Écartés d’après leur inventaire Rolimon’s, sans aucune requête Roblox : autant de freinage évité.'))}">${esc(tt('Sans requête Roblox'))} <b class="num">${j.stats.spared}</b></p>` : ''}</aside>`;
 }
 
 /* ---------------------------------- stats ---------------------------------- */
@@ -2169,31 +2222,30 @@ function renderRun() {
   el.hidden = false;
   const max = j.cfg?.pace?.maxTrades || 1;
   const wait = j.status === 'running' ? Math.max(0, Math.round(((j.pauseUntil || j.nextAt || 0) - Date.now()) / 1000)) : 0;
-  const pace = runPace(j), why = skipWhy(j);
+  const pace = runPace(j), shown = j.log.slice(0, 120);
   const asking = j.status === 'paused' && j.reason === 'confirm' && j.ask;
   const both = S.jobs.filter(Boolean).length > 1;
   const tabs = both ? `<div class="run-tabs" role="tablist">${S.jobs.map((x, k) => x ? `<button role="tab" class="run-tab${(j.slot || 0) === k ? ' on' : ''}" data-slot="${k}"
       aria-selected="${(j.slot || 0) === k}"><i class="run-dot ${esc(x.status)}${x.reason === 'confirm' ? ' ask' : ''}"></i>${esc(tt('Envoi {n}', { n: k + 1 }))}<small>${esc(x.name || '')}</small></button>` : '').join('')}</div>` : '';
   el.innerHTML = `${tabs}
     <div class="run-top">
-      <span class="run-st ${esc(j.status)}">${j.confirm ? `<em class="dev-t">${esc(tt('Validé à la main'))}</em>` : ''}${esc(tt(asking ? 'À confirmer' : STATUS[j.status] || j.status))} · ${esc(j.name || '')}</span>
-      ${j.cfg?.pace?.endless ? `<span class="kv">${esc(tt('Trades envoyés'))} <b>${j.stats.sent}</b> · ${esc(tt('en continu'))}</span><span class="grow"></span>`
-        : `<span class="kv">${esc(tt('Trades envoyés'))} <b>${j.stats.sent}/${max}</b></span>
-      <span class="bar-p"><i style="width:${Math.min(100, (j.stats.sent / max) * 100)}%"></i></span>`}
-      <span class="kv">${esc(tt('Regardés'))} <b>${j.stats.examined}</b></span>
-      <span class="kv">${esc(tt('Sautés'))} <b>${j.stats.skipped}</b></span>
-      ${j.stats.spared ? `<span class="kv" title="${esc(tt('Écartés d’après leur inventaire Rolimon’s, sans aucune requête Roblox : autant de freinage évité.'))}">${esc(tt('Sans requête Roblox'))} <b>${j.stats.spared}</b></span>` : ''}
-      ${j.stats.cancelled ? `<span class="kv">${esc(tt('Annulés'))} <b>${j.stats.cancelled}</b></span>` : ''}
-      ${pace.perHour ? `<span class="kv">${esc(tt('Rythme'))} <b>${esc(tt('{n} / h', { n: pace.perHour }))}</b></span>` : ''}
-      ${pace.end ? `<span class="kv">${esc(tt('Fin estimée vers {t}', { t: new Date(pace.end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }))}</span>` : ''}
+      <span class="run-pill ${esc(j.status)}${asking ? ' ask' : ''}"><i></i>${esc(tt(asking ? 'À confirmer' : STATUS[j.status] || j.status))}</span>
+      <b class="run-name">${esc(j.name || '')}</b>${j.confirm ? `<em class="dev-t">${esc(tt('Validé à la main'))}</em>` : ''}
       ${j.status === 'running' ? `<span class="kv" id="run-wait">${esc(waitSay(j, wait))}</span>` : ''}
+      ${pace.end ? `<span class="kv">${esc(tt('Fin estimée vers {t}', { t: new Date(pace.end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }))}</span>` : ''}
       <span class="grow"></span>
+      <span class="run-t"><small>${esc(tt('Trades envoyés'))}</small><b class="num">${j.stats.sent}<em>${j.cfg?.pace?.endless ? esc(tt('en continu')) : '/ ' + max}</em></b></span>
+      <span class="run-t"><small>${esc(tt('Regardés'))}</small><b class="num">${j.stats.examined}</b></span>
+      <span class="run-t"><small>${esc(tt('Sautés'))}</small><b class="num">${j.stats.skipped}</b></span>
+      ${j.stats.cancelled ? `<span class="run-t"><small>${esc(tt('Annulés'))}</small><b class="num">${j.stats.cancelled}</b></span>` : ''}
+      ${pace.perHour ? `<span class="run-t"><small>${esc(tt('Rythme'))}</small><b class="num">${esc(tt('{n} / h', { n: pace.perHour }))}</b></span>` : ''}
       ${j.flowId && j.flowId !== S.flow?.id && S.flows.some(f => f.id === j.flowId) ? `<button class="btn ghost" data-open-flow="${esc(j.flowId)}" title="${esc(tt('Tu regardes un autre scénario : ouvre celui qui tourne'))}">${ic('eye')}<span>${esc(tt('Voir son scénario'))}</span></button>` : ''}
       ${j.status === 'running' ? `<button class="btn" data-ctl="pause">${ic('pause')}<span>${esc(tt('Pause'))}</span></button>` : ''}
       ${j.status === 'paused' && !asking ? `<button class="btn" data-ctl="resume">${ic('play')}<span>${esc(tt('Reprendre'))}</span></button>` : ''}
       ${j.status === 'running' || j.status === 'paused' ? `<button class="btn danger" data-ctl="stop">${ic('x')}<span>${esc(tt('Arrêter'))}</span></button>`
         : `<button class="btn ghost" data-ctl="clear">${esc(tt('Effacer'))}</button>`}
     </div>
+    ${j.cfg?.pace?.endless ? '' : `<div class="run-bar"><i style="width:${Math.min(100, (j.stats.sent / max) * 100)}%"></i></div>`}
     ${j.status === 'paused' && j.reason === '2sv' && j.cfg?.auth ? `<div class="run-why run-auth">${esc(tt(S.auth.held
       ? 'Roblox a refusé le code automatique, ou demande un code par e-mail ou SMS : vérifie que l’heure de ton PC est réglée sur automatique et que ta 2FA Roblox passe par l’application d’authentification, puis reprends.'
       : 'Roblox demande le code 2FA, et la clé n’est plus liée (navigateur relancé, ou verrouillée) : lie-la pour reprendre.'))}
@@ -2206,9 +2258,9 @@ function renderRun() {
       ${simCard(j.ask)}
       <div class="run-ask-f"><button class="btn" data-ctl="reject">${ic('x')}<span>${esc(tt('Passer ce joueur'))}</span></button>
         <button class="btn primary" data-ctl="approve">${ic('send')}<span>${esc(tt('Envoyer ce trade'))}</span></button></div></div>` : ''}
-    ${why ? `<div class="run-skip muted">${esc(tt('Sautés :'))} ${esc(why)}</div>` : ''}
-    <div class="log">${j.log.length ? `<table><tr><th>${esc(tt('Heure'))}</th><th>${esc(tt('Joueur'))}</th><th>${esc(tt('Tu donnes → tu reçois'))}</th><th>${esc(tt('Marge'))}</th><th>${esc(tt('Résultat'))}</th></tr>
-      ${j.log.slice(0, 120).map(logRow).join('')}</table>` : `<p class="muted" style="padding:8px 10px">${esc(tt('Premier tour en cours…'))}</p>`}</div>`;
+    <div class="run-cols"><div class="log feed">${shown.length ? `<div class="feed-in">${shown.map(feedRow).join('')}</div>` : `<p class="muted" style="padding:8px 10px">${esc(tt('Premier tour en cours…'))}</p>`}</div>
+      ${whyBars(j)}</div>`;
+  loadPics(shown);
 }
 
 /* La carte d'un trade (mode confirmation) : chaque item avec sa value et son RAP, et le bilan des deux côtés. */
@@ -2879,11 +2931,9 @@ async function boot() {
   bind();
   onStoredChange(['massJob', 'massJob2'], 250, (v) => {
     // Le journal est redessiné à chaque écriture : il garde sa position de lecture.
-    const top = $('#run .log')?.scrollTop || 0;
     if ('massJob' in v) S.jobs[0] = v.massJob ?? null;
     if ('massJob2' in v) S.jobs[1] = v.massJob2 ?? null;
-    renderRun(); renderButtons(); renderStats(); renderSide();
-    const log = $('#run .log'); if (log) log.scrollTop = top;
+    repaintRun(); renderButtons(); renderStats(); renderSide();
   });
   refreshAuth();
   S.statsOpen = !!localStorage.getItem('ronote.mass.stats');

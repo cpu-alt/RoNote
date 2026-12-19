@@ -55,12 +55,16 @@ if (q.has('fb') || q.has('alt')) {
 }
 let job = q.get('run') ? {
   name: 'Projected mass', status: 'running', cfg: M.compileFlow(flow), nextAt: now + 41000, pauseUntil: 0,
-  stats: { sent: 7, skipped: 12, examined: 19, errors: 0 },
+  stats: { sent: 7, skipped: 12, examined: 19, errors: 0, spared: 3, why: { 'no-match': 5, private: 4, recent: 2, 'cannot-trade': 1 } }, sentAt: [now - 300000, now - 85000, now - 20000],
   log: [
-    { at: now - 20000, kind: 'sent', uid: 55, name: 'k1ngcoby', give: ['Bluesteel Bathelm'], get: ['Gold Clockwork Headphones'], margin: 9.8, tradeId: 7123 },
+    { at: now - 20000, kind: 'sent', uid: 55, name: 'k1ngcoby', give: ['Bluesteel Bathelm'], get: ['Gold Clockwork Headphones'], gi: [{ a: 1, p: 1 }], ti: [{ a: 2 }], giveValue: 12600, getValue: 13840, margin: 9.8, tradeId: 7123 },
     { at: now - 22000, kind: 'skip', uid: 56, name: 'Robotarsooooo', reason: 'private' },
-    { at: now - 25000, kind: 'skip', uid: 57, name: 'AgeOldSilence', reason: 'no-match' },
-    { at: now - 85000, kind: 'sent', uid: 58, name: 'yeahwayne', give: ['Purple Banded Top Hat', 'Bluesteel Bathelm'], get: ['Dark Ice Crown', 'Shaggy'], margin: 6.2, tradeId: 7122 }
+    { at: now - 25000, kind: 'skip', uid: 57, name: 'AgeOldSilence', reason: 'no-match', near: { m: 2, min: 5, max: 30, unit: 'pct' } },
+    { at: now - 44000, kind: 'skip', uid: 60, name: 'vexxo_tr', reason: 'recent' },
+    { at: now - 85000, kind: 'sent', uid: 58, name: 'yeahwayne', give: ['Purple Banded Top Hat', 'Bluesteel Bathelm'], get: ['Dark Ice Crown', 'Shaggy'], gi: [{ a: 3 }, { a: 1, p: 1 }], ti: [{ a: 4 }, { a: 5 }], giveValue: 13900, getValue: 14760, margin: 6.2, tradeId: 7122, alt: 'freeup', asked: 1 },
+    { at: now - 150000, kind: 'limited', msg: 'Roblox freine : pause de 60 s' },
+    { at: now - 190000, kind: 'skip', uid: 61, name: 'noobmaster_tr', reason: 'cannot-trade' },
+    { at: now - 300000, kind: 'sent', uid: 59, name: 'Zyphr', give: ['Bluesteel Bathelm'], get: ['Shaggy', 'Red Grind'], giveValue: 12600, getValue: 14500, margin: 12.4, tradeId: 7121 }
   ]
 } : null;
 
@@ -74,6 +78,8 @@ const mock = {
         case 'state': return { flows, jobs: [job, job && /two=1/.test(location.search) ? { ...job, id: 'j2', slot: 1, name: 'Projected flip', status: 'paused', reason: 'confirm', confirm: true, ask: { uid: 77, name: 'Builderman', at: now, items: { give: [{ n: 'Bluesteel Bathelm', v: 9200, r: 15000, p: 1 }], get: [{ n: 'Shaggy', v: 9800, r: 9900 }] } } } : null], me: 2778878982, meName: 'wars_choing', elite: !/elite=0/.test(location.search) };   // ?elite=0 : sans Elite
         case 'save': flows = [msg.flow, ...flows.filter(f => f.id !== msg.flow.id)]; return { flow: msg.flow, flows };
         case 'delete': flows = flows.filter(f => f.id !== msg.id); return { flows };
+        case 'pics': { const sq = (c) => `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'%3E%3Crect width='4' height='4' fill='%23${c}'/%3E%3C/svg%3E`;
+          return { items: msg.items.map(i => sq(['2b3550', '4a3d1d', '3a2c55', '1f4436', '4a2433'][(i.a || 0) % 5])), users: Object.fromEntries(msg.users.map(u => [u, sq(['f2c94c', '7aa7ff', 'e88fb1'][u % 3])])) }; }
         case 'my-items': return { items: mine };
         // Faux journal : quelques partenaires, trades conclus, reçus ou envoyés, sur 6 mois.
         case 'partners': return { list: [['TradeKing', [[1, 'in', 1], [3, 'in', 0], [20, 'out', 0]]], ['lunaRoblox', [[2, 'out', 0]]], ['Zyphr', [[5, 'in', 1], [40, 'in', 1], [41, 'in', 0], [60, 'out', 1]]],

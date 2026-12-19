@@ -1698,6 +1698,16 @@ async function massMessage(msg) {
     case 'control': return { job: await massControl(String(msg.action || ''), deps, Date.now, Number(msg.slot) === 1 ? 1 : 0) };
     case 'preview': if (massNeedsElite(msg.flow) && !await safe(premiumElite, false)) return { error: 'elite' };
       return massPreview(msg.flow, deps, 5);
+    case 'pics': {
+      // Les images du fil des envois : vignettes des items (cache de 7 jours, thumbs.js) et têtes des joueurs, en un lot.
+      const items = (Array.isArray(msg.items) ? msg.items : []).slice(0, 400);
+      const users = (Array.isArray(msg.users) ? msg.users : []).map(Number).filter(n => n > 0).slice(0, 100);
+      const [urls, heads] = await Promise.all([
+        safe(() => resolveThumbs(items.map(i => thumbKeysFor({ assetId: Number(i?.a) || 0, bundleId: Number(i?.b) || 0, legacyAssetId: Number(i?.l) || 0 }))), []),
+        safe(() => api.getUserHeadshots(users), {})]);
+      await flushThumbs();
+      return { items: urls, users: heads };
+    }
     case 'my-items': {
       const state = await getState();
       if (!state.userId) return { error: 'non connecté' };

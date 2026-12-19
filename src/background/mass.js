@@ -204,6 +204,9 @@ function skipBroken(job) {
 }
 
 const names = (list) => list.map(i => i.name || '?');
+/** De quoi retrouver l'image d'un item dans le fil des envois : ses identifiants, et s'il est projected. */
+const picsOf = (list) => list.map(i => ({ ...(Number(i.assetId) ? { a: Number(i.assetId) } : {}), ...(Number(i.bundleId) ? { b: Number(i.bundleId) } : {}),
+  ...(Number(i.legacyAssetId) ? { l: Number(i.legacyAssetId) } : {}), ...(i.projected ? { p: 1 } : {}) }));
 /** Combien de fois chaque item est parti pendant cet envoi (planPriced fait tourner les projecteds). */
 const useItems = (job, plan) => { job.used ||= {}; for (const i of plan.give) job.used[i.uaid] = (job.used[i.uaid] || 0) + 1; };
 /** Un tirage fixe par clé (mulberry32 sur un hachage de la clé) : seeded(k)() rend chaque fois la même suite. */
@@ -375,7 +378,7 @@ function entryOf(tgt, r) {
   const base = { uid: tgt.id, name: tgt.name, from: tgt.from };
   if (r.plan && !r.plan.skip) {
     Object.assign(base, {
-      give: names(r.plan.give), get: names(r.plan.get), giveValue: r.plan.giveValue, getValue: r.plan.getValue,
+      give: names(r.plan.give), get: names(r.plan.get), gi: picsOf(r.plan.give), ti: picsOf(r.plan.get), giveValue: r.plan.giveValue, getValue: r.plan.getValue,
       ...(r.plan.giveRobux ? { giveRobux: r.plan.giveRobux } : {}), ...(r.plan.getRobux ? { getRobux: r.plan.getRobux } : {}),
       margin: r.plan.margin, theirRap: r.plan.theirRap, giveRap: r.plan.giveRap, getRap: r.plan.getRap,
       ...(r.plan.relaxed ? { relaxed: r.plan.relaxed } : {}), ...(r.plan.altKind ? { alt: r.plan.altKind } : {}), ...(r.plan.asked ? { asked: r.plan.asked } : {})

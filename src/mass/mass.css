@@ -360,12 +360,62 @@ select.inp { height: 36px; cursor: pointer; }
 
 /* --------------------------------- envoi --------------------------------- */
 .run { border-bottom: 1px solid var(--line); background: var(--surface); padding: 12px 18px; }
-.run-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.run-st { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; }
-.run-st::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--faint); }
-.run-st.running::before { background: var(--win); box-shadow: 0 0 0 4px color-mix(in srgb, var(--win) 25%, transparent); }
-.run-st.paused::before { background: var(--warn); }
-.run-st.stopped::before { background: var(--loss); }
+.run-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+/* 20 déc. : l'en-tête en pastille et compteurs, le journal en fil dans le temps, les raisons des sautés à côté. */
+.run-pill { display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 10px; border-radius: 12px; font-size: 11.5px; font-weight: 700;
+  color: var(--pc, var(--faint)); background: color-mix(in srgb, var(--pc, var(--faint)) 12%, transparent); border: 1px solid color-mix(in srgb, var(--pc, var(--faint)) 35%, transparent); }
+.run-pill i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.run-pill.running { --pc: var(--win); } .run-pill.paused, .run-pill.ask { --pc: var(--warn); } .run-pill.stopped { --pc: var(--loss); }
+.run-name { font-size: 15px; font-weight: 700; }
+.run-t { display: flex; flex-direction: column; gap: 1px; padding-left: 14px; border-left: 1px solid var(--line); }
+.run-t small { font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); white-space: nowrap; }
+.run-t b { font-size: 15px; font-weight: 700; white-space: nowrap; }
+.run-t b em { font-style: normal; font-weight: 500; font-size: 12.5px; color: var(--faint); margin-left: 5px; }
+.run-t + .btn { margin-left: 4px; }
+.run-bar { height: 3px; margin-top: 10px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
+.run-bar i { display: block; height: 100%; background: var(--accent); }
+.run-cols { display: flex; gap: 12px; flex-wrap: wrap; align-items: stretch; margin-top: 10px; }
+.run-cols .feed { flex: 1 1 560px; min-width: 0; margin-top: 0; max-height: 236px; }
+.feed-in { position: relative; padding: 6px 12px 6px 0; }
+.feed-in::before { content: ""; position: absolute; left: 81px; top: 12px; bottom: 12px; width: 2px; background: var(--line); }
+.fd { position: relative; display: flex; align-items: center; gap: 10px; min-height: 28px; padding: 5px 0 5px 100px; font-size: 12.5px; }
+.fd time { position: absolute; left: 0; width: 68px; text-align: right; color: var(--faint); font-size: 11.5px; }
+.fd::before { content: ""; position: absolute; left: 78px; width: 8px; height: 8px; border-radius: 50%; background: var(--line-2); box-shadow: 0 0 0 2px var(--surface); }
+.fd.t::before { left: 77px; width: 10px; height: 10px; background: var(--win); }
+.fd.t[data-k="sim"]::before, .fd.t[data-k="offer"]::before { background: var(--accent); }
+.fd.t[data-k="cancel"]::before, .fd[data-k="error"]::before, .fd[data-k="challenge"]::before, .fd[data-k="me-blocked"]::before { background: var(--loss); }
+.fd[data-k="limited"]::before { background: var(--warn); }
+.fd.s { min-height: 0; padding-top: 2px; padding-bottom: 2px; gap: 7px; font-size: 11.5px; color: var(--faint); }
+.fd.s span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fd.s[data-k="limited"], .fd.s[data-k="limited"] b { color: var(--warn); }
+.fd.s[data-k="error"] b, .fd.s[data-k="challenge"] b, .fd.s[data-k="me-blocked"] b { color: var(--loss); }
+.feed a.fd-n { color: var(--dim); font-weight: 600; flex: none; }
+.feed a.fd-who { display: inline-flex; align-items: center; gap: 8px; width: 138px; flex: none; color: var(--fg); font-weight: 600; }
+.fd-who span:last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fd-av { width: 22px; height: 22px; border-radius: 50%; background: var(--surface-3); overflow: hidden; flex: none; }
+.fd-av img { width: 100%; height: 100%; display: block; }
+.fd-it { display: inline-flex; align-items: center; gap: 5px; flex: none; }
+.fd-th { position: relative; width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--line-2); background: var(--surface-2); flex: none; }
+.fd-th img, .fd-th .ph { display: block; width: 100%; height: 100%; border-radius: 6px; }
+.fd-th.pj::after { content: ""; position: absolute; right: -4px; top: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--warn); border: 2px solid var(--surface); }
+.fd-ar { font-style: normal; color: var(--faint); margin: 0 3px; }
+.fd-rx { color: var(--win); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.fd-nm { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--dim); }
+.fd-tag { flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line-2); font-size: 10.5px; font-weight: 600; color: #b9a3f5; white-space: nowrap; }
+.fd-tag.k { color: var(--dim); }
+.fd-note { flex: none; display: inline-flex; color: var(--faint); cursor: help; } .fd-note .ic { width: 14px; height: 14px; }
+.fd-gain { flex: none; display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 11px; font-weight: 700; font-size: 12px; white-space: nowrap; background: color-mix(in srgb, currentColor 12%, transparent); }
+.fd-gain em { font-style: normal; font-weight: 500; opacity: .8; margin-left: 6px; }
+.fd-id { flex: none; min-width: 48px; text-align: right; color: var(--faint); font-size: 11.5px; }
+.run-side { flex: 1 1 260px; max-width: 380px; max-height: 236px; overflow: auto; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.run-side h4 { margin: 0 0 9px; font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--faint); }
+.why-r { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; font-size: 12px; color: var(--dim); }
+.why-r span { flex: 0 0 55%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.why-r span::first-letter { text-transform: uppercase; }
+.why-r u { flex: 1; height: 5px; border-radius: 3px; background: var(--surface-3); overflow: hidden; text-decoration: none; }
+.why-r u i { display: block; height: 100%; border-radius: 3px; background: var(--faint); }
+.why-r b { width: 24px; text-align: right; color: var(--fg); font-weight: 600; }
+.why-f { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--faint); } .why-f b { color: var(--dim); }
 /* Deux envois en parallèle (Elite) : un onglet par envoi au-dessus du panneau. */
 .run-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
 .run-tab { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 9px; border: 1px solid var(--line);
@@ -542,7 +592,6 @@ select.inp { height: 36px; cursor: pointer; }
 .sx { --sc: var(--loss); }
 
 /* Pourquoi les joueurs sont sautés (les trois raisons les plus fréquentes). */
-.run-skip { font-size: 12px; padding: 0 12px 8px; }
 
 /* Bloc Authentificateur : le mot de passe RoNote et son œil (common/pwfield.js). */
 .auth-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
@@ -670,7 +719,6 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 7px; border-radius: 6
 /* ---------- Mode confirmation (développeur) : le trade qui attend « Envoyer » ou « Passer » ---------- */
 .dev-t { font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #f0b44c;
   background: color-mix(in srgb, #f0b44c 16%, transparent); padding: 2px 6px; border-radius: 6px; }
-.run-st .dev-t { margin-right: 6px; }
 .dev-btn .dev-t { margin-left: 2px; }
 .run-ask { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; padding: 12px; border-radius: 12px;
   border: 1px solid color-mix(in srgb, #f0b44c 45%, var(--line)); background: color-mix(in srgb, #f0b44c 6%, transparent); }
