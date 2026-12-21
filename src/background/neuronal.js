@@ -73,6 +73,9 @@ async function cache() {
 // Best prices (tous les limiteds) et Deals par période en font partie : ils y étaient réécrits chaque minute.
 const VOLATILE = /^(profiles:|deals\d*$|demand$|bestprices$)/;
 
+/** Ce qui est déjà en mémoire pour `key` (même périmé), sans requête : le sommaire Premium du popup. */
+export async function neuronalPeek(key) { return (await cache())[key]?.value || null; }
+
 async function remember(key, value, ttl) {
   if (value?.limited) return;   // le compteur (rateBudget) refuse déjà sans réseau pendant la pause : rien à garder
   const m = await cache();

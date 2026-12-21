@@ -443,15 +443,24 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
   #rail .rail-prem { display: contents; }
 }
 
-/* ------------------------- le sommaire Premium (13 déc.) -------------------------
-   Huit cartes, deux par ligne (icône et nom sur une ligne, la phrase dessous), puis Mass send sur toute la largeur. Les couleurs sont celles des rangs Neuronal,
+/* ------------------------- le sommaire Premium (13 déc., refait le 21 déc.) -------------------------
+   Trois rubriques, une ligne par outil (icône, nom et phrase, son état à droite, l'épingle) ; les lignes se partagent
+   la hauteur du popup ou de la barre latérale, jamais sous leur contenu (un popup bas défile). Les couleurs sont celles des rangs Neuronal,
    déjà en place sur les cartes de joueur (content/profile-card.js, search-user.js) : le dégradé du rang de
    l'abonné (`.elite`, `.insider`, `.tracker`, posé par premiumHub), et celui d'Elite tant qu'on n'est pas abonné. */
 .pf-list.ph { gap: 6px; padding-bottom: 8px; --rk1: #5ce1e6; --rk2: #f5d27a; }
-/* Le sommaire remplit la hauteur du popup : les rangées de cartes se partagent l'espace (jamais sous leur contenu : le
-   popup bas défile comme avant). */
-.list > .pf-list.ph { flex: 1 0 auto; grid-template-rows: auto 1fr; }
-.ph-grid { grid-auto-rows: 1fr; }
+.list > .pf-list.ph { flex: 1 0 auto; display: flex; flex-direction: column; }
+.ph-sec { flex: 1 1 auto; display: flex; flex-direction: column; gap: 5px; min-height: 0; }
+.ph-sec h3 { margin: 6px 2px 0; color: var(--faint); font-size: 10.5px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; }
+.ph-rows { flex: 1; display: flex; flex-direction: column; gap: 5px; }
+/* 84 px au plus : dans une grande barre latérale, une ligne reste une ligne. */
+.ph-rows > .ph-cell { flex: 1 1 0; min-height: 50px; max-height: 84px; }
+/* Popup bas (600 px) : la phrase s'efface, les neuf lignes tiennent sans défiler. */
+@media (max-height: 700px) {
+  .ph-txt small { display: none; }
+  .ph-sec, .ph-rows { gap: 4px; } .ph-sec h3 { margin-top: 3px; }
+  .ph-rows > .ph-cell { min-height: 33px; } .ph-card { padding-block: 3px; } .ph-card .jr-ic { width: 26px; height: 26px; border-radius: 8px; }
+}
 .ph.insider { --rk1: #ff6b9d; --rk2: #ffc1d6; }
 .ph.tracker { --rk1: #00c2a8; --rk2: #8ff5e4; }
 .ph-hero {
@@ -475,20 +484,22 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
 }
 .ph-state:hover { filter: brightness(1.08); }
 .ph-state .ic { width: 12px; height: 12px; stroke-width: 3; }
-.ph-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .ph-cell { position: relative; display: grid; min-width: 0; }
-.ph-cell.ph-wide { grid-column: 1 / -1; }
-.ph-card {   /* serrées (7 px de marge, icône de 26 px) : les neuf cartes tiennent sans défiler */
-  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 6px 11px; text-align: left; cursor: pointer;
+.ph-card {
+  display: flex; align-items: center; gap: 11px; min-width: 0; padding: 6px 40px 6px 11px; text-align: left; cursor: pointer;
   border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit;
   transition: background var(--d-fast), border-color var(--d-fast), transform var(--d-mod) var(--spring-pop);
 }
 .ph-card:hover, .ph-card:focus-visible { background: var(--surface-2); border-color: var(--line-2); transform: translateY(-1px); }
 .ph-card:active { transform: scale(.98); }
-.ph-top { display: flex; align-items: center; gap: 9px; width: 100%; min-width: 0; margin-bottom: 4px; padding-right: 24px; }
-.ph-top b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ph-card .jr-ic { flex: none; box-sizing: border-box; width: 26px; height: 26px; border-radius: 8px; }
-.ph-card .jr-ic .ic { width: 14px; height: 14px; }
+.ph-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ph-txt :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-card .jr-ic { flex: none; box-sizing: border-box; width: 32px; height: 32px; border-radius: 10px; }
+.ph-card .jr-ic .ic { width: 16px; height: 16px; }
+/* L'état de l'outil (hubLive) : vide tant qu'on ne sait rien, sans place prise. */
+.ph-live { flex: none; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; color: var(--dim); }
+.ph-live:not(.on) { display: none; }
+.ph-live.up { color: var(--win); } .ph-live.warn { color: var(--warn); }
 .ph-card b { font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; }
 .ph-card small { color: var(--dim); font-size: 11.5px; line-height: 1.3; }
 /* Le statut de l'outil se lit sur la pastille de son icône, sans étiquette : pleine au dégradé du rang = Premium,
@@ -500,19 +511,16 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
 .ph-key span { display: inline-flex; align-items: center; gap: 5px; }
 .ph-key i { box-sizing: border-box; width: 9px; height: 9px; border-radius: 3px; }
 .ph-card.prem:hover, .ph-card.prem:focus-visible { border-color: color-mix(in srgb, var(--rk1) 45%, var(--line)); }
-/* Mass send : une carte sur toute la largeur, en ligne. Barrée dans le paquet publié sans lui (flags.js, MYd 7 déc.). */
-.ph-wide .ph-card { flex-direction: row; align-items: center; gap: 10px; padding: 7px 40px 7px 11px; }
-.ph-wide .ph-card > span:not(.jr-ic) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+/* Mass send barrée dans le paquet publié sans lui (flags.js, MYd 7 déc.). */
 .ph-card:disabled { opacity: .5; cursor: not-allowed; transform: none; }
 .ph-card:disabled b { text-decoration: line-through; }
 /* L'épingle : envoie l'outil sur le rail, sous l'étoile (renderPins). Hors de la carte, qui est déjà un bouton. */
-.ph-pin { position: absolute; top: 9px; right: 9px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; cursor: pointer;
+.ph-pin { position: absolute; top: calc(50% - 11px); right: 9px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; cursor: pointer;
   border-radius: 7px; border: 0; background: none; color: var(--faint); transition: background var(--d-fast), color var(--d-fast); }
 .ph-pin .ic { width: 13px; height: 13px; }
 .ph-pin:hover, .ph-pin:focus-visible { background: var(--surface-3); color: var(--fg); }
 .ph-pin.on { color: var(--rk2); }
 .ph-pin.on .ic { fill: currentColor; }
 .ph-pin:disabled { opacity: .35; cursor: not-allowed; }
-.ph-wide .ph-pin { top: calc(50% - 11px); }
-@media (max-width: 399.98px) { .ph-pin { display: none; } .ph-top { padding-right: 0; } .ph-wide .ph-card { padding-right: 11px; } }   /* pas de rail : rien à épingler */
+@media (max-width: 399.98px) { .ph-pin { display: none; } .ph-card { padding-right: 11px; } }   /* pas de rail : rien à épingler */
 @media (prefers-reduced-motion: reduce) { .ph-card { transition: none; } .ph-card:hover, .ph-card:active { transform: none; } }

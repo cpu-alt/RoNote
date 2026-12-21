@@ -1850,16 +1850,20 @@ function premiumHub() {
     return `<button class="ph-pin${on ? ' on' : ''}" data-pin="${key}" aria-pressed="${on}"${full ? ' disabled' : ''}
       title="${escapeHtml(t(on ? 'Retirer du rail' : full ? 'Quatre outils épinglés au plus' : 'Épingler sur le rail'))}">${ic('pin')}</button>`;
   };
+  // 21 déc. (maquettes C2 et C3, MYd) : trois rubriques, une ligne par outil avec son état à droite ; les lignes se
+  // partagent la hauteur du popup ou de la barre latérale (neuronal.css).
+  const tools = Object.fromEntries(premiumTools().map(x => [x[0], x]));
+  tools.mass = ['mass', 'workflow', 'Mass send', MASS_SEND ? t('Un trade, plusieurs joueurs') : t('Bientôt'), 'mix'];
+  const row = ([go, icon, name, sub, kind]) => `<div class="ph-cell"><button class="ph-card ${kind}" ${go === 'mass' ? `data-mm="mass"${MASS_SEND ? '' : ' disabled'}` : `data-go-tab="${go}"`}>
+      <span class="jr-ic" title="${KIND()[kind]}">${ic(icon)}</span><span class="ph-txt"><b>${name}</b><small>${escapeHtml(sub)}</small></span>
+      <span class="ph-live" data-live="${go}"></span></button>${go !== 'mass' || MASS_SEND ? pin(go) : ''}</div>`;
+  const SECTIONS = [['Trouver un trade', ['profiles', 'deals', 'rdeals', 'tradeads']], ['Suivre tes items', ['myitems', 'vchanges', 'watch']], ['Outils', ['mass', 'coin']]];
   listEl.innerHTML = `<div class="pf-list ph">
     <div class="ph-hero"><i class="ph-star">${ic('star')}</i><span><b>RoNote Premium</b><small class="ph-key"><span><i class="prem"></i>Premium</span><span><i class="mix"></i>Freemium</span></small></span>
       <button class="ph-state" data-settings="s-premium" hidden></button></div>
-    <div class="ph-grid">${premiumTools().map(([go, icon, name, sub, kind]) => `
-      <div class="ph-cell"><button class="ph-card ${kind}" data-go-tab="${go}">
-        <span class="ph-top"><span class="jr-ic" title="${KIND()[kind]}">${ic(icon)}</span><b>${name}</b></span>
-        <small>${escapeHtml(sub)}</small></button>${pin(go)}</div>`).join('')}
-      <div class="ph-cell ph-wide"><button class="ph-card mix" data-mm="mass"${MASS_SEND ? '' : ' disabled'}>
-        <span class="jr-ic" title="Freemium">${ic('workflow')}</span>
-        <span><b>Mass send</b><small>${escapeHtml(MASS_SEND ? t('Un trade, plusieurs joueurs') : t('Bientôt'))}</small></span></button>${MASS_SEND ? pin('mass') : ''}</div></div></div>`;
+    ${SECTIONS.map(([title, keys]) => `<section class="ph-sec" style="flex-grow: ${keys.length}"><h3>${escapeHtml(t(title))}</h3>
+      <div class="ph-rows">${keys.map(k => row(tools[k])).join('')}</div></section>`).join('')}</div>`;
+  hubLive();
   // L'état gardé par le worker, sans requête : la formule si on est connecté, sinon la porte d'entrée.
   send({ type: 'ronote:premium-status' }).catch(() => null).then((st) => {
     const b = listEl.querySelector('.ph-state');
@@ -1871,6 +1875,21 @@ function premiumHub() {
     b.innerHTML = plans ? ic('check') + escapeHtml(plans) : escapeHtml(t('Débloquer'));
     b.hidden = false;
   });
+}
+
+/** L'état de chaque outil, à droite de sa ligne : ce que le worker a déjà (aucune requête) et les réglages. */
+async function hubLive() {
+  const st = await send({ type: 'ronote:hub-state' }).catch(() => null);
+  const say = (key, text, tone = '') => {
+    const el = listEl.querySelector(`.ph [data-live="${key}"]`);
+    if (el && text) { el.textContent = text; el.className = `ph-live on ${tone}`; }
+  };
+  if (st?.profiles) say('profiles', t('{n} profils', { n: st.profiles }));
+  if (st?.deals) say('deals', t('{n} en ce moment', { n: st.deals }), 'up');
+  if (st?.ads) say('tradeads', t('auto-post actif'), 'up');
+  if (st?.mass) say('mass', st.mass.running ? t('en cours · {n} envoyés', { n: st.mass.sent }) : t('en pause'), st.mass.running ? 'up' : 'warn');
+  const watched = (data.settings?.watchList || []).length;
+  if (watched) say('watch', t('{n} surveillés', { n: watched }));
 }
 
 /** Les outils épinglés : leur onglet (caché sinon) se montre sur le rail, dans un tiroir sous l'étoile.

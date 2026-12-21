@@ -22,7 +22,7 @@ import { passesFilters } from '../common/filters.js';
 import { historyFor, thinSeries, playerFaces, partnerTimeline, partnerStats } from '../common/player.js';
 import { eachLimit, inQuietHours, newestEntries, serialQueue } from '../common/utils.js';
 import { pollStream, markSeen, directionOf } from './streams.js';
-import { neuronalPlayerTrades, neuronalLookup, neuronalProfiles, neuronalDeals, neuronalBots, neuronalBestPrices, neuronalProjected, neuronalDemand, shareWithNeuronal, sharePrices, notePrices, neuronalExternal, syncHelloScript, neuronalForget, neuronalWatch, neuronalRoop } from './neuronal.js';
+import { neuronalPlayerTrades, neuronalLookup, neuronalProfiles, neuronalDeals, neuronalBots, neuronalBestPrices, neuronalProjected, neuronalDemand, shareWithNeuronal, sharePrices, notePrices, neuronalExternal, syncHelloScript, neuronalForget, neuronalWatch, neuronalRoop, neuronalPeek } from './neuronal.js';
 import { premiumStatus, premiumConnect, premiumKey, premiumLink, premiumVerify, premiumRobloxOAuth, premiumCancel, premiumLogout, premiumShowcase, premiumGet, premiumHeaders, premiumHas, premiumTrial, premiumElite } from './premium.js';
 import { proofPrepare, proofShare, proofSave } from './proof.js';
 import { recordSent, sentHistory, clearSent, markHeld } from './sent.js';
@@ -2233,6 +2233,18 @@ async function handleMessage(msg, sender = null) {
       // rechargement de l'onglet. La page du jeu, elle, ne lance rien seule : content/hook.js lance une fois (`rnplay`).
       await B.tabs.create({ url: `https://www.roblox.com/games/${id}?rnplay=${id}` });
       return { ok: true };
+    }
+    // Le sommaire Premium (popup premiumHub) : l'état de quelques outils, seulement ce qui est déjà là, aucune requête.
+    case 'ronote:hub-state': {
+      const [deals, prof, ads, jobs] = await Promise.all([neuronalPeek('deals'), neuronalPeek('profiles:neuronal:'),
+        safe(getTradeAdsConfig, null), safe(massJobs, [])]);
+      const live = (jobs || []).filter(j => j && (j.status === 'running' || j.status === 'paused'));
+      return {
+        deals: Array.isArray(deals?.data?.deals) ? deals.data.deals.length : null,
+        profiles: Array.isArray(prof?.data?.profiles) ? prof.data.profiles.length : null,
+        ads: !!(ads?.on || ads?.relay),
+        mass: live.length ? { running: live.some(j => j.status === 'running'), sent: live.reduce((s, j) => s + (Number(j.stats?.sent) || 0), 0) } : null
+      };
     }
     case 'ronote:place-info': {
       const id = Number(msg.placeId);
