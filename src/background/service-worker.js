@@ -1655,6 +1655,8 @@ function massDeps() {
     partners: journalPartners,
     // Ne pas contacter : les bots de trade de Neuronal (IDs). Erreur = liste indisponible, le runner le note.
     bots: async () => {
+      // Mass send : tout ce qui vient de Neuronal est Elite (common/mass.js eliteUses).
+      if (!await safe(premiumElite, false)) throw Object.assign(new Error('elite'), { elite: true });
       const res = await neuronalBots(await getSettings());
       if (!Array.isArray(res?.data?.bots)) throw new Error('bots indisponibles');
       return res.data.bots.map(b => Number(b?.id)).filter(id => id > 0);

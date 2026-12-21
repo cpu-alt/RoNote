@@ -698,17 +698,17 @@ export const TEMPLATES = {
     blocks: [['rolimons'], ['account'], ['compose'], ['pace']]
   },
   pflip: {
-    elite: true, name: 'Projected flip', hint: 'Tes projecteds, chacun à son prix (perte acceptée, égal ou overpay, en value ou en RAP), contre des items qui se revendent.',
+    name: 'Projected flip', hint: 'Tes projecteds, chacun à son prix (perte acceptée, égal ou overpay, en value ou en RAP), contre des items qui se revendent.',
     blocks: [['discovery', { tiers: ['regular', 'active', 'experienced'], min: 50e3 }], ['account'], ['give', { mode: 'proj', items: [] }], ['strategy', { kind: 'flip', basis: 'value' }],
       ['request', { mode: 'best', max: 4, demand: 3, noProjected: true, noRare: true, noFalling: true }], ['pace']]
   },
   pflipDress: {
-    elite: true, name: 'Projected flip habillé', hint: 'Comme Projected flip, mais ton projected part noyé parmi quelques-uns de tes items qui se revendent, contre plusieurs items de son côté : le calcul est moins évident pour lui.',
+    name: 'Projected flip habillé', hint: 'Comme Projected flip, mais ton projected part noyé parmi quelques-uns de tes items qui se revendent, contre plusieurs items de son côté : le calcul est moins évident pour lui.',
     blocks: [['discovery', { tiers: ['regular', 'active', 'experienced'], min: 50e3 }], ['account'], ['give', { mode: 'proj', items: [], dress: true, fillMax: 2 }], ['strategy', { kind: 'flip', basis: 'value' }],
       ['request', { mode: 'best', max: 4, demand: 3, noProjected: true, noRare: true, noFalling: true }], ['pace']]
   },
   freeup: {
-    elite: true, name: 'Free upgrade', hint: 'Plusieurs de tes items RAP, tirés au hasard, contre un item à value : pour lui c’est un overpay au RAP, pour toi un gain en value.',
+    name: 'Free upgrade', hint: 'Plusieurs de tes items RAP, tirés au hasard, contre un item à value : pour lui c’est un overpay au RAP, pour toi un gain en value.',
     blocks: [['discovery', { tiers: ['regular', 'active', 'experienced'], min: 50e3 }], ['account'], ['give', { mode: 'all', group: 'rap', max: 4, except: [] }],
       ['strategy', { kind: 'freeup', basis: 'value', minGive: 2 }], ['request', { mode: 'best', max: 1, noProjected: true, noRare: true }],
       ['margin', { min: 5, max: 40, theirMin: 5 }], ['pace']]
@@ -726,10 +726,15 @@ export const TEMPLATES = {
 };
 
 /**
- * 9 déc. : RoNote Elite. Ses modèles (marqués `elite`), et ce qui les fait marcher : un scénario qui donne ses
- * projecteds à leur prix (Items donnés, mode proj) ou fait un Free upgrade ne part qu'avec Elite.
+ * 9 déc. : RoNote Elite. Un scénario qui donne ses projecteds à leur prix (Items donnés, mode proj) ou fait un
+ * Free upgrade ne part qu'avec Elite. 21 déc. (MYd : « tout ce qui est en rapport avec le serveur, seulement pour
+ * l'Elite ») : les sources servies par Neuronal aussi ; la liste des bots de Ne pas contacter est sautée sans Elite
+ * (background/mass.js nextTarget). Gratuit : Liste, owners d'un item, Partenaires récents, et toute l'offre hors Elite.
  */
-export const eliteUses = (flow) => activeBlocks(flow).some(b => (b.type === 'give' && b.mode === 'proj') || (b.type === 'strategy' && b.kind === 'freeup') || (b.type === 'fallback' && (b.kinds || []).includes('freeup')));
+export const ELITE_SOURCES = new Set(['discovery', 'deals']);
+export const eliteUses = (flow) => activeBlocks(flow).some(b => ELITE_SOURCES.has(b.type) || (b.type === 'give' && b.mode === 'proj') || (b.type === 'strategy' && b.kind === 'freeup') || (b.type === 'fallback' && (b.kinds || []).includes('freeup')));
+/** Un modèle qui ne part qu'avec Elite (le même calcul que pour un scénario). */
+export const eliteTemplate = (key) => eliteUses(fromTemplate(key));
 
 export function fromTemplate(key) {
   const tpl = TEMPLATES[key];

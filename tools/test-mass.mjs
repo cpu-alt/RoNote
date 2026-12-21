@@ -1201,10 +1201,13 @@ console.log('\nFree upgrade');
 
 console.log('\nRoNote Elite');
 {
-  check('modèles Elite : Projected flip, habillé, Free upgrade', Object.entries(M.TEMPLATES).filter(([, v]) => v.elite).map(([k]) => k).join() === 'pflip,pflipDress,freeup');
+  check('modèles Elite : ceux qui passent par Neuronal, Projected flip, Free upgrade', Object.keys(M.TEMPLATES).filter(M.eliteTemplate).join() === 'pflip,pflipDress,freeup,projected,flip');
   check('… et ce qui les fait marcher, même monté à la main', M.eliteUses(build([['list'], ['account'], ['give', { mode: 'proj' }], ['request'], ['pace']]))
     && M.eliteUses(build([['list'], ['account'], ['give'], ['strategy', { kind: 'freeup' }], ['request'], ['pace']])));
-  check('… le reste reste libre', !M.eliteUses(M.fromTemplate('flip')) && !M.eliteUses(M.fromTemplate('projected')) && !M.eliteUses(M.fromTemplate('owners')));
+  check('… le reste reste libre', !M.eliteUses(M.fromTemplate('owners')) && !M.eliteUses(M.fromTemplate('compose'))
+    && !M.eliteUses(build([['list'], ['partners'], ['deny', { bots: true }], ['account'], ['give'], ['strategy', { kind: 'flip' }], ['request'], ['margin'], ['pace']])));
+  check('… les sources Neuronal sont Elite', M.eliteUses(build([['discovery'], ['account'], ['give'], ['request'], ['pace']]))
+    && M.eliteUses(build([['deals'], ['account'], ['give'], ['request'], ['pace']])));
   check('… un bloc débranché ne compte pas', !M.eliteUses({ ...build([['list'], ['account'], ['give'], ['request'], ['pace']]),
     blocks: [...build([['list'], ['account'], ['give'], ['request'], ['pace']]).blocks, { ...M.newBlock('strategy'), id: 'loose', kind: 'freeup' }] }));
 }

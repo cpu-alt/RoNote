@@ -144,9 +144,10 @@ export async function nextTarget(job, deps, now = Date.now()) {
   // Ne pas contacter : marqués « déjà vus » avant la première cible, ils ne sont jamais mis en file.
   if (job.cfg.exclude && !job.denied) {
     job.denied = true;
-    const bots = job.cfg.exclude.bots ? await deps.bots().catch(() => null) : [];
-    for (const id of [...job.cfg.exclude.ids, ...(bots || [])]) job.seen[id] = 1;
-    if (bots === null) log(job, { kind: 'info', msg: 'Bots de trade : liste Neuronal indisponible, seule ta liste est écartée' }, Date.now());
+    const bots = job.cfg.exclude.bots ? await deps.bots().catch((e) => (e?.elite ? 'elite' : null)) : [];
+    for (const id of [...job.cfg.exclude.ids, ...(Array.isArray(bots) ? bots : [])]) job.seen[id] = 1;
+    if (bots === 'elite') log(job, { kind: 'info', msg: 'Bots de trade : la liste Neuronal est réservée à RoNote Elite, seule ta liste est écartée' }, Date.now());
+    else if (bots === null) log(job, { kind: 'info', msg: 'Bots de trade : liste Neuronal indisponible, seule ta liste est écartée' }, Date.now());
   }
   let guard = 0;
   while (!job.queue.length && guard++ < 5) {

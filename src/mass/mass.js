@@ -28,7 +28,7 @@ import {
   BLOCKS, STAGES, STRATEGIES, BASES, BASE_HINTS, BASE_LOCKED, FALLBACKS, DEMANDS, GIVE_MODES, TEMPLATES, TIERS, DISCOVERY_KINDS, MIN_VALUES, DEAL_GRADES, DEAL_SINCE,
   MAX_SIDE, MIN_DELAY, MAX_TRADES, SOURCE_CAP, SKIP_LABEL, NODE_W, PORT_Y, ITEM_GROUPS, POOL_CAP, inGroup,
   PARTNER_KINDS, PARTNER_SORTS, PRICE_AIMS, SMART_RAP, SMART_MAX, SMART_BOTH, EQUAL_PCT, DRESS_MAX, priceRange, pickPartners, compileSource,
-  newBlock, starterFlow, fromTemplate, compileFlow, parseUserList, formatUserList, validateFlow, isRunnable, sameCfg, ensureGraph, tidy, eliteUses,
+  newBlock, starterFlow, fromTemplate, eliteTemplate, ELITE_SOURCES, compileFlow, parseUserList, formatUserList, validateFlow, isRunnable, sameCfg, ensureGraph, tidy, eliteUses,
   chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock, removeBlocks, copyBlocks, pasteBlocks,
   sendRoom, dayKey, ownerId, allBlocks, FLOW_ICONS, cleanMark, hasAlt, altsOf, usedBlocks,
   dressOf, dressPreview, DRESS_DY, DRESS_SHARES, DRESS_KINDS, DRESS_ORDERS, DAY_LIMIT, paceSeen
@@ -494,13 +494,13 @@ function showTab(name) {
 
 function renderStatic() {
   $('#tpls').innerHTML = Object.entries(TEMPLATES).map(([k, v]) =>
-    `<button class="tpl" data-tpl="${k}"><b>${esc(tt(v.name))}${v.elite ? ` ${eliteTag()}` : ''}</b><small>${esc(tt(v.hint))}</small></button>`).join('');
+    `<button class="tpl" data-tpl="${k}"><b>${esc(tt(v.name))}${eliteTemplate(k) ? ` ${eliteTag()}` : ''}</b><small>${esc(tt(v.hint))}</small></button>`).join('');
   $('#pal').innerHTML = `<div class="add-box pal-q">${ic('search')}<input class="inp" id="pal-q" type="search" autocomplete="off"
       placeholder="${esc(tt('Chercher un bloc'))}" aria-label="${esc(tt('Chercher un bloc'))}"></div>`
     + PALETTE.map(([q, rows]) => `<div class="pal-g ${tone(BLOCKS[rows[0][0]])}"><h5><i class="pal-dot"></i>${esc(tt(q))}</h5><div class="pal-grid">${rows.map(([type, label, sub]) => {
       const d = BLOCKS[type];
       return `<button class="pal-b ${tone(d)}" data-type="${type}" draggable="true" title="${esc(tt(sub) + ' : ' + tt(d.hint))}">
-        <span class="ico">${ic(d.icon)}</span><span class="pal-t"><b>${esc(tt(label))}</b></span>
+        <span class="ico">${ic(d.icon)}</span><span class="pal-t"><b>${esc(tt(label))}</b>${ELITE_SOURCES.has(type) ? ` ${eliteTag()}` : ''}</span>
         <span class="pal-ok" title="${esc(tt('Déjà dans ton scénario : clique pour l’ouvrir'))}"></span></button>`;
     }).join('')}</div></div>`).join('');
 }
@@ -1679,7 +1679,7 @@ function usersCards(b) {
 
 /** Ne pas contacter : les bots de Neuronal (avec ce qu'on en sait), puis ta liste. */
 function excludeCards(b) {
-  return row('alert', tt('Écarter les bots de trade connus de Neuronal'), toggle('bots', b.bots !== false)) + `<p class="insp-note" id="bot-st">${botStatus()}</p>`
+  return row('alert', tt('Écarter les bots de trade connus de Neuronal'), toggle('bots', b.bots !== false)) + `<p class="insp-note" id="bot-st">${S.elite ? botStatus() : `${eliteTag()} ${esc(tt('Sans Elite, seule ta liste est écartée.'))}`}</p>`
     + usersCards(b)
     + note(tt('Vaut pour toutes les sources du scénario. Ton propre compte n’est jamais contacté de toute façon.'));
 }
@@ -2314,7 +2314,7 @@ function simCard(e) {
 // Les modèles Elite (projecteds à leur prix, Free upgrade) se montent et se règlent librement ; ils ne partent qu'avec Elite.
 const eliteTag = () => `<em class="elite-t">${esc(tt('Elite'))}</em>`;
 const eliteLocked = () => !S.elite && eliteUses(S.flow);
-const ELITE_MSG = 'Réservé à RoNote Elite : Projected flip et Free upgrade. Tu peux monter et régler le scénario, mais pas le tester ni le lancer.';
+const ELITE_MSG = 'Réservé à RoNote Elite : les sources Neuronal (Profile discovery, Trade ads), Projected flip et Free upgrade. Tu peux monter et régler le scénario, mais pas le tester ni le lancer.';
 
 /**
  * La fenêtre de la page, à la place de alert/confirm/prompt du navigateur. Résout true/false, ou le texte saisi
