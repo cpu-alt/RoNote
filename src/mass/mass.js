@@ -28,7 +28,7 @@ import {
   BLOCKS, STAGES, STRATEGIES, BASES, BASE_HINTS, BASE_LOCKED, FALLBACKS, DEMANDS, GIVE_MODES, TEMPLATES, TIERS, DISCOVERY_KINDS, MIN_VALUES, DEAL_GRADES, DEAL_SINCE,
   MAX_SIDE, MIN_DELAY, MAX_TRADES, SOURCE_CAP, SKIP_LABEL, NODE_W, PORT_Y, ITEM_GROUPS, POOL_CAP, inGroup,
   PARTNER_KINDS, PARTNER_SORTS, PRICE_AIMS, SMART_RAP, SMART_MAX, SMART_BOTH, EQUAL_PCT, DRESS_MAX, priceRange, pickPartners, compileSource,
-  newBlock, starterFlow, fromTemplate, eliteTemplate, ELITE_SOURCES, compileFlow, parseUserList, formatUserList, validateFlow, isRunnable, sameCfg, ensureGraph, tidy, eliteUses,
+  newBlock, starterFlow, fromTemplate, eliteTemplate, ELITE_SOURCES, ELITE_STRATEGIES, compileFlow, parseUserList, formatUserList, validateFlow, isRunnable, sameCfg, ensureGraph, tidy, eliteUses,
   chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock, removeBlocks, copyBlocks, pasteBlocks,
   sendRoom, dayKey, ownerId, allBlocks, FLOW_ICONS, cleanMark, hasAlt, altsOf, usedBlocks,
   dressOf, dressPreview, DRESS_DY, DRESS_SHARES, DRESS_KINDS, DRESS_ORDERS, DAY_LIMIT, paceSeen
@@ -1576,7 +1576,7 @@ function bodyOf(b) {
       break;
     }
     case 'strategy':
-      body = choice('kind', b.kind, Object.entries(STRATEGIES).map(([k, [n, h]]) => [k, tt(n), tt(h), STRAT_ICONS[k], k === 'freeup' ? ` ${eliteTag()}` : '']), 3)
+      body = choice('kind', b.kind, Object.entries(STRATEGIES).map(([k, [n, h]]) => [k, tt(n), tt(h), STRAT_ICONS[k], ELITE_STRATEGIES.has(k) ? ` ${eliteTag()}` : '']), 3)
         + (b.kind === 'freeup' ? row('layers', tt('Items RAP donnés par trade, au moins'), numIn('minGive', b.minGive ?? 2, { min: 1, max: MAX_SIDE }),
           tt('RoNote tire au hasard parmi tes items RAP (sans value), un lot différent à chaque joueur, et demande un item à value dont le RAP est plus bas que ta mise : il voit un overpay au RAP, tu gagnes en value (bloc Profit). Le plafond se règle dans Items donnés.')) : '')
         // Ce qui décide si un trade est gagnant. Imposé par la stratégie : une ligne, pas de choix.
@@ -1589,7 +1589,7 @@ function bodyOf(b) {
       const mm = !projMode() && activeBlocks(S.flow).find(x => x.type === 'margin'), mainMargin = mm || null;
       body = group('refresh', tt('Plans B, dans l’ordre'), tiles(Object.entries(FALLBACKS).map(([k, [n, h]]) => {
           const at = kinds.indexOf(k);
-          return { attr: `data-then="${k}"`, on: at >= 0, label: tt(n), small: tt(h), tag: (at >= 0 && kinds.length > 1 ? ` <em class="fb-n num">${at + 1}</em>` : '') + (k === 'freeup' ? ` ${eliteTag()}` : '') };
+          return { attr: `data-then="${k}"`, on: at >= 0, label: tt(n), small: tt(h), tag: (at >= 0 && kinds.length > 1 ? ` <em class="fb-n num">${at + 1}</em>` : '') + (ELITE_STRATEGIES.has(k) ? ` ${eliteTag()}` : '') };
         }), 2)
         + (main && kinds.includes(main) ? `<small class="card-s">${esc(tt('{s} est déjà ta stratégie principale : ce plan B est sauté.', { s: tt(FALLBACKS[main][0]) }))}</small>` : ''),
         tt('Essayé seulement pour un joueur où la stratégie ne trouve aucune offre. Sur tes items RAP (sans value), hors exclusions et hors items choisis dans Items donnés.'),
@@ -2314,7 +2314,7 @@ function simCard(e) {
 // Les modèles Elite (projecteds à leur prix, Free upgrade) se montent et se règlent librement ; ils ne partent qu'avec Elite.
 const eliteTag = () => `<em class="elite-t">${esc(tt('Elite'))}</em>`;
 const eliteLocked = () => !S.elite && eliteUses(S.flow);
-const ELITE_MSG = 'Réservé à RoNote Elite : les sources Neuronal (Profile discovery, Trade ads), Projected flip et Free upgrade. Tu peux monter et régler le scénario, mais pas le tester ni le lancer.';
+const ELITE_MSG = 'Réservé à RoNote Elite : les sources Neuronal (Profile discovery, Trade ads), les stratégies Projected mass, Flip, Downgrade et Free upgrade, les plans B et Projected flip. Tu peux monter et régler le scénario, mais pas le tester ni le lancer.';
 
 /**
  * La fenêtre de la page, à la place de alert/confirm/prompt du navigateur. Résout true/false, ou le texte saisi

@@ -1205,7 +1205,9 @@ console.log('\nRoNote Elite');
   check('… et ce qui les fait marcher, même monté à la main', M.eliteUses(build([['list'], ['account'], ['give', { mode: 'proj' }], ['request'], ['pace']]))
     && M.eliteUses(build([['list'], ['account'], ['give'], ['strategy', { kind: 'freeup' }], ['request'], ['pace']])));
   check('… le reste reste libre', !M.eliteUses(M.fromTemplate('owners')) && !M.eliteUses(M.fromTemplate('compose'))
-    && !M.eliteUses(build([['list'], ['partners'], ['deny', { bots: true }], ['account'], ['give'], ['strategy', { kind: 'flip' }], ['request'], ['margin'], ['pace']])));
+    && !M.eliteUses(build([['list'], ['partners'], ['deny', { bots: true }], ['account'], ['give'], ['strategy', { kind: 'upgrade' }], ['request'], ['margin'], ['pace']])));
+  check('… les stratégies qui rapportent sont Elite, Standard et Upgrade non', ['projected', 'flip', 'downgrade', 'freeup'].every(kind => M.eliteUses(build([['list'], ['account'], ['give'], ['strategy', { kind }], ['request'], ['pace']])))
+    && !['standard', 'upgrade'].some(kind => M.eliteUses(build([['list'], ['account'], ['give'], ['strategy', { kind }], ['request'], ['pace']]))));
   check('… les sources Neuronal sont Elite', M.eliteUses(build([['discovery'], ['account'], ['give'], ['request'], ['pace']]))
     && M.eliteUses(build([['deals'], ['account'], ['give'], ['request'], ['pace']])));
   check('… un bloc débranché ne compte pas', !M.eliteUses({ ...build([['list'], ['account'], ['give'], ['request'], ['pace']]),

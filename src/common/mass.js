@@ -729,10 +729,15 @@ export const TEMPLATES = {
  * 9 déc. : RoNote Elite. Un scénario qui donne ses projecteds à leur prix (Items donnés, mode proj) ou fait un
  * Free upgrade ne part qu'avec Elite. 21 déc. (MYd : « tout ce qui est en rapport avec le serveur, seulement pour
  * l'Elite ») : les sources servies par Neuronal aussi ; la liste des bots de Ne pas contacter est sautée sans Elite
- * (background/mass.js nextTarget). Gratuit : Liste, owners d'un item, Partenaires récents, et toute l'offre hors Elite.
+ * (background/mass.js nextTarget). Et les stratégies qui rapportent (ELITE_STRATEGIES), donc tout plan B.
+ * Gratuit : Liste, owners d'un item, Partenaires récents, stratégies Standard et Upgrade, Trade composé.
  */
 export const ELITE_SOURCES = new Set(['discovery', 'deals']);
-export const eliteUses = (flow) => activeBlocks(flow).some(b => ELITE_SOURCES.has(b.type) || (b.type === 'give' && b.mode === 'proj') || (b.type === 'strategy' && b.kind === 'freeup') || (b.type === 'fallback' && (b.kinds || []).includes('freeup')));
+/** 21 déc. (MYd : « ça pousse les gens à acheter Elite ») : Standard et Upgrade restent libres, les stratégies qui rapportent sont Elite. */
+export const ELITE_STRATEGIES = new Set(['projected', 'flip', 'downgrade', 'freeup']);
+// usedBlocks : les remplaçants d'un « Sinon » comptent aussi (une Stratégie Flip en second ne passe pas sans Elite).
+export const eliteUses = (flow) => usedBlocks(flow).some(b => ELITE_SOURCES.has(b.type) || (b.type === 'give' && b.mode === 'proj')
+  || (b.type === 'strategy' && ELITE_STRATEGIES.has(b.kind)) || (b.type === 'fallback' && (b.kinds || []).some(k => ELITE_STRATEGIES.has(k))));
 /** Un modèle qui ne part qu'avec Elite (le même calcul que pour un scénario). */
 export const eliteTemplate = (key) => eliteUses(fromTemplate(key));
 

@@ -2586,7 +2586,7 @@ export const DE = {
   "Mass send Elite": "Mass Send Elite",
   "Les modèles Projected flip et Free upgrade du Mass send (Elite).": "Die Vorlagen Projected-Flip und Free Upgrade im Mass Send (Elite).",
   "Elite": "Elite",
-  "Réservé à RoNote Elite : les sources Neuronal (Profile discovery, Trade ads), Projected flip et Free upgrade. Tu peux monter et régler le scénario, mais pas le tester ni le lancer.": "Nur für RoNote Elite: Neuronal-Quellen (Profile Discovery, Trade Ads), Projected-Flip und Free Upgrade. Du kannst das Szenario bauen und einstellen, aber nicht testen oder starten.",
+  "Réservé à RoNote Elite : les sources Neuronal (Profile discovery, Trade ads), les stratégies Projected mass, Flip, Downgrade et Free upgrade, les plans B et Projected flip. Tu peux monter et régler le scénario, mais pas le tester ni le lancer.": "Nur für RoNote Elite: Neuronal-Quellen (Profile Discovery, Trade Ads), die Strategien Projected Mass, Flip, Downgrade und Free Upgrade, Plan B und Projected-Flip. Du kannst das Szenario bauen und einstellen, aber nicht testen oder starten.",
   "Sans Elite, seule ta liste est écartée.": "Ohne Elite wird nur deine Liste ausgeschlossen.",
   "Bots de trade : la liste Neuronal est réservée à RoNote Elite, seule ta liste est écartée": "Trade-Bots: Die Neuronal-Liste ist nur für RoNote Elite, nur deine Liste wird ausgeschlossen",
   "Plusieurs de tes items RAP (sans value) contre un item à value : le joueur gagne au RAP, toi à la value.": "Mehrere deiner RAP-Items (ohne Value) gegen ein Item mit Value: Der Spieler gewinnt beim RAP, du bei der Value.",
