@@ -444,6 +444,10 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
    déjà en place sur les cartes de joueur (content/profile-card.js, search-user.js) : le dégradé du rang de
    l'abonné (`.elite`, `.insider`, `.tracker`, posé par premiumHub), et celui d'Elite tant qu'on n'est pas abonné. */
 .pf-list.ph { gap: 6px; padding-bottom: 8px; --rk1: #5ce1e6; --rk2: #f5d27a; }
+/* Le sommaire remplit la hauteur du popup : les rangées de cartes se partagent l'espace (jamais sous leur contenu : le
+   popup bas défile comme avant). */
+.list > .pf-list.ph { flex: 1 0 auto; grid-template-rows: auto 1fr; }
+.ph-grid { grid-auto-rows: 1fr; }
 .ph.insider { --rk1: #ff6b9d; --rk2: #ffc1d6; }
 .ph.tracker { --rk1: #00c2a8; --rk2: #8ff5e4; }
 .ph-hero {
@@ -471,7 +475,7 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
 .ph-cell { position: relative; display: grid; min-width: 0; }
 .ph-cell.ph-wide { grid-column: 1 / -1; }
 .ph-card {   /* serrées (7 px de marge, icône de 26 px) : les neuf cartes tiennent sans défiler */
-  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 11px; text-align: left; cursor: pointer;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 6px 11px; text-align: left; cursor: pointer;
   border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit;
   transition: background var(--d-fast), border-color var(--d-fast), transform var(--d-mod) var(--spring-pop);
 }
