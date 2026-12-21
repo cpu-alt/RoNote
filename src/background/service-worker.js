@@ -1564,7 +1564,8 @@ async function massItems(uid, mine, fresh = false) {
   const items = (inv?.items || []).map(raw => resolveItem(raw, cat));
   // 16 déc. (MYd) : un projected compte à son RAP actuel, pas à l'estimation de Neuronal. Le flip Smart se règle sur
   // ce que les deux joueurs lisent (le RAP du projected), l'estimation sous-cotait l'offre.
-  return { private: !!inv?.private, items };
+  // `complete` : faux quand Roblox n'a rendu qu'une partie de l'inventaire (une page en échec, plus de 15 pages).
+  return { private: !!inv?.private, items, complete: inv?.complete !== false };
 }
 
 
@@ -1590,7 +1591,8 @@ function massDeps() {
   return {
     me: async () => (await getState()).userId,
     // `fresh` : relu à l'instant, pour le contrôle juste avant l'envoi (garde-fous).
-    myItems: async (fresh = false) => (await massItems((await getState()).userId, true, fresh)).items,
+    // Le tableau porte `complete` : un item absent d'un inventaire incomplet n'est pas « parti » (background/mass.js).
+    myItems: async (fresh = false) => { const r = await massItems((await getState()).userId, true, fresh); return Object.assign(r.items, { complete: r.complete }); },
     theirItems: (uid, fresh = false) => massItems(uid, false, fresh),
     values: async () => { const c = await getCatalog(await getSettings()); return { ready: !!c.ready, stale: !!c.stale, ts: c.ts || 0 }; },
     // La value d'un côté d'un trade envoyé, avec le catalogue du moment ; null si un item n'est plus coté.
@@ -1713,10 +1715,11 @@ async function massMessage(msg) {
     case 'my-items': {
       const state = await getState();
       if (!state.userId) return { error: 'non connecté' };
-      const { items } = await massItems(state.userId, true);
+      const { items, complete } = await massItems(state.userId, true);
       const thumbs = await safe(() => resolveThumbs(items.map(thumbKeysFor)), []);
       await flushThumbs();
       return {
+        complete,
         items: items.map((i, n) => ({
           uaid: String(i.uaid), assetId: i.assetId, bundleId: i.bundleId, legacyAssetId: i.legacyAssetId, name: i.name, acronym: i.acronym,
           value: i.value, rap: i.rap, projected: i.projected, rare: i.rare, onHold: i.onHold, unknown: i.unknown, serial: i.serial,

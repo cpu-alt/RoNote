@@ -518,7 +518,7 @@ async function tickOnce(deps, clock, rnd, slot = 0) {
     // Un projected flippé (parti de l'inventaire) : planOffer ne le trouve plus ; le journal le dit une fois.
     const here = new Set(mine.map(i => String(i.uaid)));
     for (const id of Object.keys(c.give?.prices || {})) {
-      if (!mine.length || here.has(id) || (job.unproj ||= {})[id]) continue;
+      if (!mine.length || mine.complete === false || here.has(id) || (job.unproj ||= {})[id]) continue;
       job.unproj[id] = 1;
       const name = (job.flow?.blocks || []).flatMap(b => b.items || []).find(x => String(x.uaid) === id)?.name;
       log(job, { kind: 'info', msg: '{item} est parti de ton inventaire : il ne part plus', vars: { item: name || '#' + id } }, clock());

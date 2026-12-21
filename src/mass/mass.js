@@ -1195,7 +1195,9 @@ function pruneUnprojected() {
     // Plus dans l'inventaire : flippé (21 déc., MYd), il sort de la liste, même ajouté à la main.
     const keep = b.items.filter(i => {
       const m = now.get(String(i.uaid));
-      if (!m) { if (S.mine.length) sold.push(i.name || '?'); return !S.mine.length; }
+      // Absent d'un inventaire incomplet (Roblox n'a rendu qu'une partie) : on ne sait pas, il reste.
+      const known = S.mine.length && S.mineComplete;
+      if (!m) { if (known) sold.push(i.name || '?'); return !known; }
       if (i.manual || m.unknown || m.projected) return true;
       gone.push(i.name || '?'); return false;
     });
@@ -2985,7 +2987,7 @@ async function boot() {
   }, 1000);
   if (S.me) {
     const m = await send('my-items');
-    if (m?.items) { S.mine = m.items.sort((a, b) => (b.value || 0) - (a.value || 0)); pruneUnprojected(); }
+    if (m?.items) { S.mine = m.items.sort((a, b) => (b.value || 0) - (a.value || 0)); S.mineComplete = m.complete !== false; pruneUnprojected(); }
     else S.mineErr = tt("Ton inventaire n'a pas pu être lu : {e}", { e: m?.error || tt('pas de réponse') });
     renderCanvas();
     if (['give', 'account', 'compose', 'dress'].includes(block()?.type)) renderInspector();

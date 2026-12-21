@@ -1239,6 +1239,15 @@ console.log('\nProjecteds à leur prix : ils tournent');
   await new Promise(res => setTimeout(res, 10));
   const sims = (await R.getJob()).log.filter(e => e.kind === 'sim').map(e => e.items.give[0].u);
   check('sur un envoi : les deux projecteds partent tour à tour', sims.length === 4 && sims.filter(u => u === 'p1').length === 2 && sims.filter(u => u === 'p2').length === 2);
+  // p2 absent : flippé si l'inventaire est complet, inconnu s'il ne l'est pas (Roblox n'a rendu qu'une partie).
+  const gone = async (complete) => {
+    store.clear();
+    await R.startJob(flow, deps({ myItems: async () => Object.assign([mine[0]], complete ? {} : { complete: false }), theirItems: async () => ({ items: [item('t', 100, 10000)] }),
+      owners: async () => ({ owners: [{ id: 11 }], next: '' }) }), clock, { test: true });
+    await new Promise(res => setTimeout(res, 10));
+    return (await R.getJob()).log.some(e => /parti de ton inventaire/.test(e.msg || ''));
+  };
+  check('un projected parti de l’inventaire : dit une fois, sauf si l’inventaire est incomplet', await gone(true) && !(await gone(false)));
 }
 
 console.log('\nAvant chaque envoi : Roblox dit oui');

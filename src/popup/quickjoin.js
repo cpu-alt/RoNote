@@ -92,12 +92,13 @@ let thumbsTried = false;
 async function fillThumbs(list) {
   if (thumbsTried || !list.some(g => !g.thumb)) return;
   thumbsTried = true;
-  const filled = await Promise.all(list.map(async (g) => {
-    if (g.thumb) return g;
+  const found = new Map();
+  await Promise.all(list.filter(g => !g.thumb).map(async (g) => {
     const info = await send({ type: 'ronote:place-info', placeId: Number(g.placeId) }).catch(() => null);
-    return info?.thumb ? { ...g, name: String(info.name || g.name || '').slice(0, 60), thumb: info.thumb } : g;
+    if (info?.thumb) found.set(Number(g.placeId), { name: String(info.name || g.name || '').slice(0, 60), thumb: info.thumb });
   }));
-  if (filled.some((g, n) => g !== list[n])) await save(filled);
+  // Sur la liste du moment : un jeu ajouté ou retiré pendant la lecture n'est pas écrasé.
+  if (found.size) await save((getSettings()?.quickJoins || []).map(g => (!g.thumb && found.has(Number(g.placeId)) ? { ...g, ...found.get(Number(g.placeId)) } : g)));
 }
 
 async function save(list) {
