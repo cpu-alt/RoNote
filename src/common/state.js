@@ -40,7 +40,7 @@ export function withDefaults(s) {
     favUsers: Array.isArray(stored.favUsers) ? stored.favUsers : [],
     laterUsers: Array.isArray(stored.laterUsers) ? stored.laterUsers : [],
     watchList: Array.isArray(stored.watchList) ? stored.watchList : [],
-    quickJoins: Array.isArray(stored.quickJoins) ? stored.quickJoins : [],
+    quickJoins: Array.isArray(stored.quickJoins) ? stored.quickJoins : DEFAULTS.quickJoins.map(g => ({ ...g })),
     pinnedTools: Array.isArray(stored.pinnedTools) ? stored.pinnedTools : []
   };
 }

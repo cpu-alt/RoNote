@@ -83,7 +83,21 @@ export function renderQuickJoins(el, settingsOf, railEl = null) {
   lastSig = sig;
   el.innerHTML = Array.from({ length: QUICK_MAX }, (_, n) => slotHtml(list[n], n)).join('');
   renderRail(list);
+  fillThumbs(list);
   for (const host of [el, rail]) if (host && !host.dataset.bound) { host.dataset.bound = '1'; host.addEventListener('click', onClick); }
+}
+
+/** Un jeu sans image (les jeux mis d'office) : son nom et son image lus une fois, puis gardés. Un essai par ouverture du popup. */
+let thumbsTried = false;
+async function fillThumbs(list) {
+  if (thumbsTried || !list.some(g => !g.thumb)) return;
+  thumbsTried = true;
+  const filled = await Promise.all(list.map(async (g) => {
+    if (g.thumb) return g;
+    const info = await send({ type: 'ronote:place-info', placeId: Number(g.placeId) }).catch(() => null);
+    return info?.thumb ? { ...g, name: String(info.name || g.name || '').slice(0, 60), thumb: info.thumb } : g;
+  }));
+  if (filled.some((g, n) => g !== list[n])) await save(filled);
 }
 
 async function save(list) {
