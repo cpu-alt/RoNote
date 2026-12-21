@@ -21,8 +21,8 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
-    version: null,
-    title: item('En préparation', 'Coming next'),
+    version: '2.20.2',
+    title: item('Le Mass send arrive, l’onglet Premium refait', 'Mass send arrives, the Premium tab redone'),
     items: [
       item('Rail : un appui long sur un outil épinglé le décroche ; fais-le glisser pour choisir l’ordre des épinglés.', 'Rail: long-press a pinned tool to pick it up, then drag it to set the order of your pinned tools.'),
       item('Popup, onglet Premium refait : trois rubriques, une ligne par outil avec son état à droite (deals en ce moment, auto-post, mass send en cours…), sur toute la hauteur.', 'Popup, Premium tab redone: three sections, one row per tool with its status on the right (live deals, auto-post, running mass send…), using the full height.'),
@@ -54,13 +54,7 @@ const ALL_RELEASES = [
       item('Trade ads : quand la vérification Rolimon’s manque, RoNote te demande de te reconnecter au lieu d’afficher une erreur.', 'Trade ads: when your Rolimon’s verification is missing, RoNote asks you to reconnect instead of showing an error.'),
       item('Mass send : un bloc Plan B, à part de la Stratégie : Free upgrade et Downgrade RAP dans l’ordre voulu, combien d’items de chaque côté, et sa propre fourchette de profit. Tes scénarios existants sont convertis tout seuls.', 'Mass send: a Plan B block, separate from Strategy: Free upgrade and RAP downgrade in the order you want, how many items on each side, and its own profit range. Your existing scenarios are converted automatically.'),
       item('Mass send : modifier un scénario pendant son envoi affiche un avertissement ; « Continuer avec les nouveaux réglages » les applique sans repartir de zéro.', 'Mass send: editing a scenario while it runs shows a warning; “Continue with the new settings” applies them without starting over.'),
-      item('Mass send : dès 2 copies d’un item choisies, ses autres copies s’encadrent en bleu et « Toutes les copies » les prend d’un clic ; nouveau groupe « En plusieurs exemplaires ».', 'Mass send: once 2 copies of an item are picked, its other copies get a blue outline and “All copies” takes them in one click; new “Multiple copies” group.')
-    ]
-  },
-  {
-    version: '2.20.2',
-    title: item('Smart ne part plus à perte', 'Smart no longer sends at a loss'),
-    items: [
+      item('Mass send : dès 2 copies d’un item choisies, ses autres copies s’encadrent en bleu et « Toutes les copies » les prend d’un clic ; nouveau groupe « En plusieurs exemplaires ».', 'Mass send: once 2 copies of an item are picked, its other copies get a blue outline and “All copies” takes them in one click; new “Multiple copies” group.'),
       item('Smart en value ne descend plus sous l’égalité (il tolérait −3 %).', 'Smart on value never goes below even anymore (it allowed −3%).')
     ]
   },

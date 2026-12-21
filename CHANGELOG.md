@@ -3,7 +3,10 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
-## En préparation
+## v2.20.2 : le Mass send arrive, l’onglet Premium refait
+
+Première version publiée avec le **Mass send** : un trade monté une fois, envoyé à plein de joueurs, tout seul. Tout ce
+qui est arrivé depuis la 2.19.12 est détaillé dans le journal (CHANGELOG.md, sections 2.20.0 à 2.20.2).
 
 - **Rail, les outils épinglés se rangent** : un appui long sur un outil épinglé le décroche (cerclé d’or, il suit le pointeur) ; glisse-le sur un autre pour prendre sa place. L’ordre est gardé, et l’infobulle de chaque outil le rappelle.
 - **Popup, onglet Premium refait** : trois rubriques (**Trouver un trade**, **Suivre tes items**, **Outils**), une ligne par outil avec sa phrase et, à droite, où il en est quand RoNote le sait déjà (« 8 en ce moment », « auto-post actif », « en cours · 22 envoyés », « 3 surveillés »), sans aucune requête en plus. Les lignes se partagent toute la hauteur, du petit popup (la phrase s’efface pour que tout tienne) à la barre latérale.
@@ -44,9 +47,6 @@ l'utilisateur, pas la liste des commits.
 - **Mass send, un bloc Plan B** : « Si rien ne passe, essayer ensuite » sort de la Stratégie et devient un bloc à part : Free upgrade et Downgrade RAP dans l'ordre voulu, combien d'items RAP donnés (au moins, au plus), combien d'items demandés, et le profit du bloc Profit ou une fourchette à lui. Les scénarios existants sont convertis tout seuls.
 - **Mass send, modifier pendant l'envoi** : un avertissement dit que l'envoi tourne encore sur les anciens réglages ; « Continuer avec les nouveaux réglages » les applique sans repartir de zéro (trades envoyés, joueurs vus et file gardés).
 - **Mass send, les copies d'un item** : dès 2 copies d'un même item choisies, les autres s'encadrent en bleu et « Toutes les copies » les ajoute d'un clic. Nouveau groupe « En plusieurs exemplaires » dans le sélecteur.
-
-## v2.20.2 : Smart ne part plus à perte
-
 - **Smart en value ne descend plus sous l'égalité** : il tolérait jusqu'à −3 % de value pour toi ; un trade était parti à −2,8 %. Désormais toujours au moins à égalité.
 
 ## v2.20.1 : des scénarios qu'on retrouve

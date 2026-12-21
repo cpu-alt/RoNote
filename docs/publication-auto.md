@@ -17,11 +17,11 @@ Deux workflows GitHub Actions font le travail :
 2. Une section `## vX.Y.Z : titre` en tête de `CHANGELOG.md` : elle devient les notes
    de la Release (le workflow échoue s'il ne la trouve pas).
 3. Une entrée `version: 'X.Y.Z'` dans `src/common/changelog.js` (le « Quoi de neuf »).
-4. **Mass send hors des paquets publiés** (7 déc.) : `release.yml` pose `RONOTE_SANS_MASS: '1'`, donc
+4. **Mass send** : publié depuis la v2.20.2 (21 déc.). Du 7 au 21 déc., `release.yml` posait `RONOTE_SANS_MASS: '1'`, donc
    `tools/build.py` ne copie ni `mass/`, ni `common/mass.js`, ni le vrai `background/mass.js` (une coquille
    de `tools/release-sans-mass/` le remplace), l'entrée du menu reste visible mais barrée (« Bientôt »), sans clic possible, le « Quoi de neuf » et les notes de
-   la Release n'en parlent pas. `python tools/build.py` sans la variable (ton poste) garde tout. Pour publier
-   le Mass send : retirer cette ligne de `release.yml`. Essayer le paquet publié : `python tools/build.py --sans-mass`.
+   la Release n'en parlent pas. `python tools/build.py` sans la variable (ton poste) garde tout. Pour le retirer
+   d'une publication : remettre cette ligne dans `release.yml`. Essayer le paquet publié : `python tools/build.py --sans-mass`.
 5. Commit, puis le tag :
 
 ```bash
