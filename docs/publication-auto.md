@@ -53,6 +53,12 @@ invalid »). Une fois la fiche corrigée, ne refaire que la soumission :
 gh workflow run release.yml -f tag=v2.15.1 -f cws_publish_only=true
 ```
 
+Firefox seulement (une version déjà envoyée à Chrome, par exemple juste après avoir ajouté les clés AMO) :
+
+```bash
+gh workflow run release.yml -f tag=v2.15.1 -f skip_chrome=true
+```
+
 ---
 
 ## 2. Chrome Web Store (une fois)

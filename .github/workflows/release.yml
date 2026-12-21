@@ -26,6 +26,10 @@ on:
         description: 'Chrome : le zip est déjà sur le store, seulement soumettre à la review'
         type: boolean
         default: false
+      skip_chrome:
+        description: 'Ne pas toucher au Chrome Web Store (ex. publier sur Firefox une version déjà envoyée à Chrome)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -87,7 +91,7 @@ jobs:
           fi
 
       - name: Chrome Web Store
-        if: env.CWS_EXTENSION_ID != ''
+        if: env.CWS_EXTENSION_ID != '' && !inputs.skip_chrome
         env:
           CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
