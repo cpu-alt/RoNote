@@ -24,6 +24,7 @@ const ALL_RELEASES = [
     version: null,
     title: item('En préparation', 'Coming next'),
     items: [
+      item('Rail : un appui long sur un outil épinglé le décroche ; fais-le glisser pour choisir l’ordre des épinglés.', 'Rail: long-press a pinned tool to pick it up, then drag it to set the order of your pinned tools.'),
       item('Popup, onglet Premium : les cartes des outils prennent toute la hauteur au lieu de laisser un grand vide en bas.', 'Popup, Premium tab: the tool cards fill the whole height instead of leaving a big gap at the bottom.'),
       item('Mass send : Profile discovery, Trade ads, la liste des bots de Neuronal et les stratégies Projected mass, Flip, Downgrade et Free upgrade passent en RoNote Elite. La Liste, les owners d’un item, tes partenaires, le Trade composé et les stratégies Standard et Upgrade restent libres.', 'Mass send: Profile discovery, Trade ads, the Neuronal bot list and the Projected mass, Flip, Downgrade and Free upgrade strategies move to RoNote Elite. The List, an item’s owners, your partners, Trade composé and the Standard and Upgrade strategies stay free.'),
       item('Jeux favoris : Trade Hangout, Neuronal - Trade Tracker et Flex Avenue sont là d’office, à rejoindre en un clic.', 'Favorite games: Trade Hangout, Neuronal - Trade Tracker and Flex Avenue are there from the start, one click to join.'),

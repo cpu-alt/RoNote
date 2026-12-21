@@ -1890,17 +1890,58 @@ function foldable(btn, key, apply) {
   });
   try { if (localStorage.getItem(key)) set(true); } catch { /* privé */ }
 }
-function renderPins() {
-  const on = new Set(data.settings?.pinnedTools || []);
-  const any = [...on].some(k => k !== 'mass' || MASS_SEND);
+const pinKey = (el) => el?.dataset.tab || el?.dataset.mm;
+/** Les épinglés dans l'ordre de `list` (réglage pinnedTools, ou l'ordre en cours de glissement). */
+function renderPins(list = data.settings?.pinnedTools || []) {
+  const any = list.some(k => k !== 'mass' || MASS_SEND);
   $('#rail-prem').classList.toggle('has-pins', any);
   $('#btn-fold').hidden = !any;
   for (const el of document.querySelectorAll('#rail-pins > *')) {
-    const key = el.dataset.tab || el.dataset.mm;
-    const show = on.has(key) && (key !== 'mass' || MASS_SEND);
+    const key = pinKey(el), at = list.indexOf(key);
+    const show = at >= 0 && (key !== 'mass' || MASS_SEND);
     el.hidden = !show;
     el.tabIndex = show ? 0 : -1;
+    el.style.order = show ? at : '';
   }
+}
+/**
+ * 21 déc. (MYd) : un appui long (350 ms) sur un outil épinglé le décroche ; glissé sur un autre, il prend sa place.
+ * Lâché, l'ordre est gardé (pinnedTools). Le clic qui suit le lâcher n'ouvre pas l'outil.
+ */
+function bindPinDrag() {
+  const box = $('#rail-pins');
+  let quietUntil = 0;
+  box.addEventListener('click', (c) => { if (Date.now() < quietUntil) { c.preventDefault(); c.stopPropagation(); } }, true);
+  box.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('#rail-pins > *');
+    if (!el || e.button) return;
+    const x0 = e.clientX, y0 = e.clientY;
+    let list = null;
+    const timer = setTimeout(() => {
+      list = [...(data.settings?.pinnedTools || [])];
+      box.setPointerCapture(e.pointerId);
+      el.classList.add('pin-drag'); box.classList.add('sorting');
+    }, 350);
+    const move = (ev) => {
+      if (!list) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 6) end(); return; }
+      const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('#rail-pins > *');
+      const from = list.indexOf(pinKey(el)), to = list.indexOf(pinKey(over));
+      if (!over || over === el || from < 0 || to < 0) return;
+      list.splice(to, 0, ...list.splice(from, 1));
+      renderPins(list);
+    };
+    const end = async () => {
+      clearTimeout(timer);
+      box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', end); box.removeEventListener('pointercancel', end);
+      if (!list) return;
+      el.classList.remove('pin-drag'); box.classList.remove('sorting');
+      quietUntil = Date.now() + 400;
+      const res = await send({ type: 'ronote:settings', patch: { pinnedTools: list } }).catch(() => null);
+      if (res?.settings) data.settings = res.settings;
+      renderPins();
+    };
+    box.addEventListener('pointermove', move); box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+  });
 }
 async function togglePin(key) {
   const now = data.settings?.pinnedTools || [];
@@ -3759,6 +3800,7 @@ document.querySelectorAll('.tab').forEach(el => {
 });
 
 foldable($('#btn-fold'), 'ronote.pinsFolded', setFolded);
+bindPinDrag();
 // Le rail entier. Avant chaque repli ou dépli, on mesure pour chaque entrée la distance jusqu'au bouton du bandeau
 // (`--fy`) et son rang (`--fi`) : le CSS les y aspire, ou les en fait sortir, l'une après l'autre. `rail-anim`
 // n'arrive qu'au premier clic, pour qu'un rail gardé replié s'ouvre sans rien animer.

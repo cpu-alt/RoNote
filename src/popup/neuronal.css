@@ -316,6 +316,10 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
   #rail .rail-pins { min-height: 0; overflow: hidden; display: grid; grid-template-columns: repeat(2, 30px); gap: 2px; justify-content: center; }
   #rail .rail-pins > * { width: 30px; height: 28px; padding: 0; justify-content: center; border-radius: 9px; }
   #rail .rail-pins > [hidden] { display: none; }
+  /* Glisser pour ranger (popup.js bindPinDrag) : l'outil décroché se soulève, les autres suivent. */
+  #rail .rail-pins > * { touch-action: none; }
+  #rail .rail-pins.sorting > * { cursor: grabbing; }
+  #rail .rail-pins > .pin-drag { background: var(--surface-3); color: var(--fg); transform: scale(1.12); box-shadow: 0 4px 14px #0008; z-index: 1; }
   #rail .rail-pins .ic { width: 16px; height: 16px; }
   #rail .rail-pins > :hover { background: var(--surface-3); }
   #rail .rail-pins .tab.active { background: #f5d27a24; color: #f5d27a; }
