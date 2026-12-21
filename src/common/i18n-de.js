@@ -2698,6 +2698,7 @@ export const DE = {
   "en cours · {n} envoyés": "läuft · {n} gesendet",
   "en pause": "pausiert",
   "{n} surveillés": "{n} beobachtet",
+  "appui long pour déplacer": "lange drücken zum Verschieben",
   "ajouté à la main": "von Hand hinzugefügt",
   "Ajouter un autre item": "Weiteres Item hinzufügen",
   "{n} items ne sont plus projected : retirés de tes projecteds ({names})": "{n} Items sind nicht mehr projected: aus deinen Projecteds entfernt ({names})",

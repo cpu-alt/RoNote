@@ -2866,6 +2866,7 @@ const EN = {
   "en cours · {n} envoyés": "running · {n} sent",
   "en pause": "paused",
   "{n} surveillés": "{n} watched",
+  "appui long pour déplacer": "long-press to move",
   "ajouté à la main": "added by hand",
   "Ajouter un autre item": "Add another item",
   "{n} items ne sont plus projected : retirés de tes projecteds ({names})": "{n} items are no longer projected: removed from your projecteds ({names})",

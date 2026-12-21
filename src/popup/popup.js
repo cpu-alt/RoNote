@@ -1921,6 +1921,8 @@ function renderPins(list = data.settings?.pinnedTools || []) {
     el.hidden = !show;
     el.tabIndex = show ? 0 : -1;
     el.style.order = show ? at : '';
+    el.dataset.name ||= el.title;
+    el.title = `${t(el.dataset.name)} · ${t('appui long pour déplacer')}`;
   }
 }
 /**
@@ -1935,24 +1937,34 @@ function bindPinDrag() {
     const el = e.target.closest('#rail-pins > *');
     if (!el || e.button) return;
     const x0 = e.clientX, y0 = e.clientY;
-    let list = null;
+    let list = null, grab = null;
+    // L'outil décroché suit le pointeur : sa place (sans décalage) moins l'endroit où on l'a saisi.
+    const follow = (x, y) => {
+      el.style.transform = '';
+      const r = el.getBoundingClientRect();
+      el.style.transform = `translate(${x - grab.x - r.left}px, ${y - grab.y - r.top}px) scale(1.1)`;
+    };
     const timer = setTimeout(() => {
       list = [...(data.settings?.pinnedTools || [])];
+      const r = el.getBoundingClientRect();
+      grab = { x: x0 - r.left, y: y0 - r.top };
       box.setPointerCapture(e.pointerId);
       el.classList.add('pin-drag'); box.classList.add('sorting');
-    }, 350);
+      follow(x0, y0);
+    }, 300);
     const move = (ev) => {
       if (!list) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 6) end(); return; }
+      // L'outil décroché ne répond plus au pointeur (pin-drag) : on lit la place qu'il survole.
       const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('#rail-pins > *');
       const from = list.indexOf(pinKey(el)), to = list.indexOf(pinKey(over));
-      if (!over || over === el || from < 0 || to < 0) return;
-      list.splice(to, 0, ...list.splice(from, 1));
-      renderPins(list);
+      if (over && over !== el && from >= 0 && to >= 0) { list.splice(to, 0, ...list.splice(from, 1)); renderPins(list); }
+      follow(ev.clientX, ev.clientY);
     };
     const end = async () => {
       clearTimeout(timer);
       box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', end); box.removeEventListener('pointercancel', end);
       if (!list) return;
+      el.style.transform = '';
       el.classList.remove('pin-drag'); box.classList.remove('sorting');
       quietUntil = Date.now() + 400;
       const res = await send({ type: 'ronote:settings', patch: { pinnedTools: list } }).catch(() => null);
