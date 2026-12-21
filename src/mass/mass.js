@@ -1188,19 +1188,24 @@ const projAdd = (b, i) => {
 function pruneUnprojected() {
   if (!S.mine || !S.flow) return;
   const now = new Map(S.mine.map(i => [String(i.uaid), i]));
-  const gone = [];
+  const gone = [], sold = [];
   for (const b of S.flow.blocks) {
     if (b.type !== 'give' || b.mode !== 'proj' || !b.items?.length) continue;
-    // Absent de l'inventaire ou pas coté (Rolimon's injoignable) : on ne sait pas, il reste.
-    const keep = b.items.filter(i => { const m = now.get(String(i.uaid)); return i.manual || !m || m.unknown || m.projected; });
-    if (keep.length === b.items.length) continue;
-    gone.push(...b.items.filter(i => !keep.includes(i)).map(i => i.name || '?'));
-    b.items = keep;
+    // Pas coté (Rolimon's injoignable) : on ne sait pas, il reste. Inventaire lu vide : on ne sait pas non plus.
+    // Plus dans l'inventaire : flippé (21 déc., MYd), il sort de la liste, même ajouté à la main.
+    const keep = b.items.filter(i => {
+      const m = now.get(String(i.uaid));
+      if (!m) { if (S.mine.length) sold.push(i.name || '?'); return !S.mine.length; }
+      if (i.manual || m.unknown || m.projected) return true;
+      gone.push(i.name || '?'); return false;
+    });
+    if (keep.length !== b.items.length) b.items = keep;
   }
-  if (!gone.length) return;
+  if (!gone.length && !sold.length) return;
   touch();
-  toast(tt(gone.length > 1 ? '{n} items ne sont plus projected : retirés de tes projecteds ({names})' : '{names} n’est plus projected : retiré de tes projecteds',
-    { n: gone.length, names: gone.join(', ') }), 'ok');
+  const say = (list, one, many) => (list.length ? tt(list.length > 1 ? many : one, { n: list.length, names: list.join(', ') }) : '');
+  toast([say(sold, '{names} est parti de ton inventaire : retiré de tes projecteds', '{n} items sont partis de ton inventaire : retirés de tes projecteds ({names})'),
+    say(gone, '{names} n’est plus projected : retiré de tes projecteds', '{n} items ne sont plus projected : retirés de tes projecteds ({names})')].filter(Boolean).join(' · '), 'ok');
 }
 /** Un projected coché : au prix « égal en value » d'office. */
 const projEntry = (i) => ({ ...snapOf(i), aim: 'equal', on: 'value', amt: 0 });

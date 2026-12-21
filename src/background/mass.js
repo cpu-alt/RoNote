@@ -514,6 +514,14 @@ async function tickOnce(deps, clock, rnd, slot = 0) {
       job.unproj[i.uaid] = 1;
       log(job, { kind: 'info', msg: '{item} n’est plus projected : il ne part plus', vars: { item: i.name || '?' } }, clock());
     }
+    // Un projected flippé (parti de l'inventaire) : planOffer ne le trouve plus ; le journal le dit une fois.
+    const here = new Set(mine.map(i => String(i.uaid)));
+    for (const id of Object.keys(c.give?.prices || {})) {
+      if (!mine.length || here.has(id) || (job.unproj ||= {})[id]) continue;
+      job.unproj[id] = 1;
+      const name = (job.flow?.blocks || []).flatMap(b => b.items || []).find(x => String(x.uaid) === id)?.name;
+      log(job, { kind: 'info', msg: '{item} est parti de ton inventaire : il ne part plus', vars: { item: name || '#' + id } }, clock());
+    }
   }
   const sentMap = await get(SENT, {});
   const pending = await pendingSet(deps);
