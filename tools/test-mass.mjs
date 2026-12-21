@@ -871,6 +871,12 @@ console.log('\nProjected flip : chaque projected à son prix');
   const bad = (items) => M.validateFlow(build([['list', { users: [{ id: 1 }] }], ['account'], ['give', { mode: 'proj', items }], ['request'], ['pace']])).filter(x => x.level === 'error').map(x => x.msg || x.text || x.message).join('|');
   check('validation : au moins un projected, et un montant pour une perte ou un overpay', /projecteds/.test(bad([])) && /montant/.test(bad([{ uaid: 'p1', name: 'X', aim: 'loss', amt: 0 }]))
     && !/montant/.test(bad([{ uaid: 'p1', aim: 'equal' }])));
+  const lost = [{ ...mine[0], projected: false }, mine[1]], theirs = [item('t6', 105, 6200), item('t1', 100, 8500)];
+  check('plus projected : ce projected ne part plus, les autres si', M.planOffer(lost, theirs, both).give[0].uaid === 'p2'
+    && M.unprojected(lost, both.give).map(i => i.uaid).join() === 'p1');
+  const hand = pf([{ uaid: 'p1', aim: 'loss', amt: 2000, on: 'value', manual: true }]);
+  check('ajouté à la main : part sans être projected', hand.give.manual.join() === 'p1' && !M.unprojected(lost, hand.give).length
+    && M.planOffer(lost, [item('t1', 100, 8500)], hand).give[0].uaid === 'p1' && !('manual' in loss.give));
   const tpl = M.fromTemplate('pflip');
   check('modèle Projected flip : Mes projecteds, stratégie Flip', M.chainOf(tpl).map(b => b.type).join() === 'account,give,strategy,request,pace'
     && blk(tpl, 'give').mode === 'proj' && blk(tpl, 'strategy').kind === 'flip');

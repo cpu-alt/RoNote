@@ -973,6 +973,8 @@ function compileOnce(flow) {
       // Un projected par trade, chacun avec sa fourchette (planOffer les essaie un à un).
       mode: 'pool', items: (give.items || []).map(i => String(i.uaid)).filter(Boolean), max: 1,
       prices: Object.fromEntries((give.items || []).filter(i => i.uaid).map(i => [String(i.uaid), priceRange({ ...i, share: give.share })])),
+      // Ajoutés à la main (pas projected pour Rolimon's) : ils partent quand même. La clé n'existe que s'il y en a.
+      ...((give.items || []).some(i => i.manual) ? { manual: give.items.filter(i => i.manual).map(i => String(i.uaid)) } : {}),
       // Habillée : l'accompagnement est choisi par RoNote (fillersFor), hors des exclusions du bloc.
       // `fillMax: 'smart'` : RoNote choisit le nombre (1 à DRESS_MAX) et mêle items à value et items RAP.
       dress: dress ? {
@@ -1472,10 +1474,18 @@ function planPriced(mine, theirs, cfg, wanted, rand) {
   }
   return strict;
 }
+/**
+ * Projected flip : mes items cochés que Rolimon's ne compte plus comme projected (21 déc., MYd : « ça les enlève
+ * automatiquement »). Ils ne partent plus ; ceux ajoutés à la main (`give.manual`) ne le sont jamais.
+ */
+export const unprojected = (mine, give) => (give?.prices
+  ? (mine || []).filter(i => give.prices[String(i.uaid)] && !i.projected && !i.unknown && !(give.manual || []).includes(String(i.uaid))) : []);
 function planPricedOnce(mine, theirs, cfg, wanted, rand) {
   let best = null, skip = 'no-give', miss = {};
   const dist = (n) => (n.m < n.min ? n.min - n.m : n.m - n.max);
+  const out = new Set(unprojected(mine, cfg.give).map(i => String(i.uaid)));
   for (const id of cfg.give.items) {
+    if (out.has(id)) continue;
     const c = pricedCfg(cfg, id);
     if (c === cfg) continue;
     const plan = planOffer(mine, theirs, c, wanted, rand);

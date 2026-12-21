@@ -564,6 +564,7 @@ function openFlow(flow, { fit = true } = {}) {
   $('#flow-name').value = S.flow.name;
   histReset();
   renderAll();
+  pruneUnprojected();
   if (fit) setTimeout(fitView, 60);   // le temps que React Flow mesure les blocs
 }
 
@@ -1146,7 +1147,7 @@ function ruleHtml(p, id) {
 }
 function projRow(i, p, shared = false) {
   const id = esc(String(i.uaid));
-  const tag = i.gone ? tt('plus dans ton inventaire') : i.onHold ? tt('en hold') : '';
+  const tag = i.gone ? tt('plus dans ton inventaire') : i.onHold ? tt('en hold') : p?.manual ? tt('ajouté à la main') : '';
   const say = p ? `<p class="pj-say" data-pjsay="${id}">${priceSay(i, p)}</p>` : '';
   const rule = !p ? '' : shared ? `<div class="pj-rule">${say}</div>` : `<div class="pj-rule">${ruleHtml(p, id)}${say}</div>`;
   return `<div class="pj${p ? ' on' : ''}${i.gone ? ' gone' : ''}">
@@ -1165,14 +1166,41 @@ const copyPrice = (from, to) => { for (const k of PRICE_KEYS) to[k] = from[k]; r
 function projList(b) {
   if (!S.mine) return `<p class="muted">${esc(S.mineErr || tt('Chargement de ton inventaire…'))}</p>`;
   const chosen = new Map((b.items || []).map(i => [String(i.uaid), i]));
-  const mine = S.mine.filter(i => i.projected && !i.unknown).sort((x, y) => (Number(y.value) || 0) - (Number(x.value) || 0));
+  const mine = S.mine.filter(i => !i.unknown && (i.projected || chosen.get(String(i.uaid))?.manual)).sort((x, y) => (Number(y.value) || 0) - (Number(x.value) || 0));
   const here = new Set(mine.map(i => String(i.uaid)));
   const rows = [...mine, ...(b.items || []).filter(i => !here.has(String(i.uaid))).map(i => ({ ...i, gone: true }))];
+  const more = `<button class="btn pk-open${S.pick?.key === 'items' ? ' on' : ''}" data-open-picker="items">${ic('plus')}<span>${esc(tt('Ajouter un autre item'))}</span></button>`;
   const shared = samePrice(b), first = (b.items || [])[0];
   const head = rows.length ? `<label class="check pj-same"><input type="checkbox" data-pjsame ${shared ? 'checked' : ''}> ${esc(tt('Le même prix pour tous mes projecteds'))}</label>
     ${shared && first ? `<div class="pj-all"><div class="pj-rule">${ruleHtml(first, '*')}</div></div>` : ''}` : '';
-  return rows.length ? `${head}<div class="pj-list">${rows.map(i => projRow(i, chosen.get(String(i.uaid)), shared)).join('')}</div>`
-    : `<p class="muted sel-empty">${esc(tt('Aucun projected dans ton inventaire pour l’instant.'))}</p>`;
+  return (rows.length ? `${head}<div class="pj-list">${rows.map(i => projRow(i, chosen.get(String(i.uaid)), shared)).join('')}</div>`
+    : `<p class="muted sel-empty">${esc(tt('Aucun projected dans ton inventaire pour l’instant.'))}</p>`) + more;
+}
+/** Ajouté depuis le sélecteur : marqué « à la main » s'il n'est pas projected, pour ne pas être retiré tout seul. */
+const projAdd = (b, i) => {
+  const base = samePrice(b) && (b.items || [])[0], e = projEntry(i);
+  return Object.assign(base ? copyPrice(base, e) : e, i.projected ? {} : { manual: true });
+};
+/**
+ * Les projecteds cochés que Rolimon's ne compte plus comme projected : retirés du scénario ouvert, avec un mot
+ * (l'envoi en cours les saute déjà : common/mass.js unprojected). Ceux ajoutés à la main restent.
+ */
+function pruneUnprojected() {
+  if (!S.mine || !S.flow) return;
+  const now = new Map(S.mine.map(i => [String(i.uaid), i]));
+  const gone = [];
+  for (const b of S.flow.blocks) {
+    if (b.type !== 'give' || b.mode !== 'proj' || !b.items?.length) continue;
+    // Absent de l'inventaire ou pas coté (Rolimon's injoignable) : on ne sait pas, il reste.
+    const keep = b.items.filter(i => { const m = now.get(String(i.uaid)); return i.manual || !m || m.unknown || m.projected; });
+    if (keep.length === b.items.length) continue;
+    gone.push(...b.items.filter(i => !keep.includes(i)).map(i => i.name || '?'));
+    b.items = keep;
+  }
+  if (!gone.length) return;
+  touch();
+  toast(tt(gone.length > 1 ? '{n} items ne sont plus projected : retirés de tes projecteds ({names})' : '{names} n’est plus projected : retiré de tes projecteds',
+    { n: gone.length, names: gone.join(', ') }), 'ok');
 }
 /** Un projected coché : au prix « égal en value » d'office. */
 const projEntry = (i) => ({ ...snapOf(i), aim: 'equal', on: 'value', amt: 0 });
@@ -1196,7 +1224,7 @@ const copiesOf = (i) => {
 };
 const PICK_GROUPS = { ...ITEM_GROUPS, hold: ['En hold', (i) => !!i.onHold], copies: ['En plusieurs exemplaires', (i) => copiesOf(i) > 1] };
 const PICK_SORTS = { value: 'Value', rap: 'RAP', name: 'Nom' };
-const pickTitle = (b, key) => tt(key === 'companions' ? 'Accompagnement : seulement ces items' : key === 'except' ? 'Exclusions : jamais données' : b.mode === 'fixed' ? 'Le lot' : 'La réserve');
+const pickTitle = (b, key) => tt(key === 'companions' ? 'Accompagnement : seulement ces items' : key === 'except' ? 'Exclusions : jamais données' : b.mode === 'fixed' ? 'Le lot' : b.mode === 'proj' ? 'Tes projecteds' : 'La réserve');
 const pickOff = (key, i) => key === 'items' && (i.onHold || i.unknown);
 const snapOf = (i) => ({ uaid: i.uaid, name: i.name, assetId: i.assetId, bundleId: i.bundleId, value: i.value, rap: i.rap, projected: i.projected, thumb: i.thumb });
 
@@ -1296,7 +1324,7 @@ function pickToggle(uaids, add) {
     const i = (S.mine || []).find(x => String(x.uaid) === String(u));
     if (!i || has(u) || pickOff(P.key, i)) continue;
     if (list.length >= cap) { full = true; break; }
-    list.push(snapOf(i));
+    list.push(b.mode === 'proj' && P.key === 'items' ? projAdd(b, i) : snapOf(i));
   }
   b[P.key] = list;
   if (full) toast(tt('Un lot fixe compte {n} items au plus', { n: MAX_SIDE }));
@@ -2059,7 +2087,7 @@ function logRow(e) {
   const d = Number(e.getValue) - Number(e.giveValue);
   const m = Number.isFinite(e.margin) ? `<span class="${e.margin >= 0 ? 'up' : 'down'} num">${e.margin > 0 ? '+' : ''}${e.margin} %${Number.isFinite(d) ? ` · ${signed(d)}` : ''}</span>` : '';
   const kind = { sim: tt('simulé'), sent: tt('envoyé'), skip: tt('sauté'), error: tt('erreur'), challenge: tt('2 étapes'), limited: tt('freiné'), offer: tt('offre'), cancel: tt('annulé (devenu perdant)'), info: tt('à savoir'), 'me-blocked': tt('ton compte bloqué') }[e.kind] || e.kind;
-  const why = e.kind === 'skip' ? tt(SKIP_LABEL[e.reason] || e.reason || '') + missSay(e) + (e.pre ? ` · ${tt('vu chez Rolimon’s')}` : '') : e.msg ? tt(e.msg)
+  const why = e.kind === 'skip' ? tt(SKIP_LABEL[e.reason] || e.reason || '') + missSay(e) + (e.pre ? ` · ${tt('vu chez Rolimon’s')}` : '') : e.msg ? tt(e.msg, e.vars)
     : e.tradeId ? `#${Number(e.tradeId)}${e.retried ? ' · ' + tt('offre remontée après un refus') : ''}` : '';
   const why2 = why + (e.relaxed ? ` · ${tt('Smart : gain en value seulement, rien sur les deux à la fois')}` : '')
     + (FALLBACKS[e.alt] ? ` · ${tt('plan B : {s}', { s: tt(FALLBACKS[e.alt][0]) })}` : e.alt ? ` · ${tt('sinon')}` : '')
@@ -2091,7 +2119,7 @@ function feedRow(e) {
   const name = esc(e.name || String(e.uid || ''));
   if (!e.give) {
     const kind = { error: tt('erreur'), challenge: tt('2 étapes'), limited: tt('freiné'), info: tt('à savoir'), 'me-blocked': tt('ton compte bloqué') }[e.kind];
-    const why = e.kind === 'skip' ? tt(SKIP_LABEL[e.reason] || e.reason || '') + missSay(e) + (e.pre ? ` · ${tt('vu chez Rolimon’s')}` : '') : e.msg ? tt(e.msg) : '';
+    const why = e.kind === 'skip' ? tt(SKIP_LABEL[e.reason] || e.reason || '') + missSay(e) + (e.pre ? ` · ${tt('vu chez Rolimon’s')}` : '') : e.msg ? tt(e.msg, e.vars) : '';
     return `<div class="fd s" data-k="${esc(e.kind)}"><time class="num">${when}</time>${link('fd-n', name)}${kind ? `<b>${esc(kind)}</b>` : ''}<span>${esc(why)}</span></div>`;
   }
   const rx = (v) => (Number(v) > 0 ? `<span class="fd-rx num">+ ${fmtNum(v)} R$</span>` : '');
@@ -2746,7 +2774,8 @@ function bind() {
     const pall = ev.target.closest('[data-pjall]');
     if (pall) {
       const base = samePrice(b) && (b.items || [])[0];
-      b.items = pall.dataset.pjall === '1' ? (S.mine || []).filter(i => i.projected && !i.unknown).map(i => (base ? copyPrice(base, projEntry(i)) : projEntry(i))) : [];
+      // « Tout prendre » garde les items ajoutés à la main.
+      b.items = pall.dataset.pjall === '1' ? [...(b.items || []).filter(i => i.manual), ...(S.mine || []).filter(i => i.projected && !i.unknown).map(i => (base ? copyPrice(base, projEntry(i)) : projEntry(i)))] : [];
       touch(); renderInspector(); return;
     }
     const s = ev.target.closest('[data-seg]');
@@ -2951,7 +2980,7 @@ async function boot() {
   }, 1000);
   if (S.me) {
     const m = await send('my-items');
-    if (m?.items) S.mine = m.items.sort((a, b) => (b.value || 0) - (a.value || 0));
+    if (m?.items) { S.mine = m.items.sort((a, b) => (b.value || 0) - (a.value || 0)); pruneUnprojected(); }
     else S.mineErr = tt("Ton inventaire n'a pas pu être lu : {e}", { e: m?.error || tt('pas de réponse') });
     renderCanvas();
     if (['give', 'account', 'compose', 'dress'].includes(block()?.type)) renderInspector();

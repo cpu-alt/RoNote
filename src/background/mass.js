@@ -30,7 +30,7 @@
  */
 import { B, safe } from '../common/shim.js';
 import { releaseMass } from '../common/totp.js';
-import { cfgKey, cfgOfPlan, cleanMark, compileFlow, dayKey, eliteUses, ensureGraph, gapOf, guardPlan, isRunnable, pct, pickDeals, pickPartners, pickProfiles, pickRecentOwners, planOffer, pricedOf, validateFlow, valueFloor } from '../common/mass.js';
+import { cfgKey, cfgOfPlan, cleanMark, compileFlow, dayKey, eliteUses, ensureGraph, gapOf, guardPlan, isRunnable, pct, pickDeals, pickPartners, pickProfiles, pickRecentOwners, planOffer, pricedOf, unprojected, validateFlow, valueFloor } from '../common/mass.js';
 
 export const ALARM = 'ronote:mass';
 export const FLOWS = 'massFlows';
@@ -243,7 +243,8 @@ async function processTarget(job, tgt, ctx) {
     if (pre?.terminated) return { kind: 'skip', reason: 'terminated', pre: true };
     if (pre?.items) {
       const p = planOffer(mine, pre.items, cfg, tgt.wanted, rand());
-      if (p.skip === 'no-candidates' || p.skip === 'no-match' || p.skip === 'missing') return { kind: 'skip', reason: p.skip, pre: true, why: p.why, near: p.near };
+      // « no-give » : rien de mon côté (projecteds plus projecteds, items en hold) : inutile de lire chez Roblox.
+      if (p.skip === 'no-give' || p.skip === 'no-candidates' || p.skip === 'no-match' || p.skip === 'missing') return { kind: 'skip', reason: p.skip, pre: true, why: p.why, near: p.near };
     }
   }
   // Les lectures Roblox, espacées (robloxGap) : en rafale, Roblox répond 429.
@@ -505,6 +506,14 @@ async function tickOnce(deps, clock, rnd, slot = 0) {
       log(job, { kind: 'error', msg: String(e?.message || e) }, clock());
       await schedule(job, clock() + 60_000); await saveJob(job); return job;
     });
+  }
+  // Projected flip : un projected que Rolimon's ne compte plus ne part plus (common/mass.js) ; le journal le dit une fois.
+  for (const c of [job.cfg, ...(job.cfg.then || [])]) {
+    for (const i of unprojected(mine, c.give)) {
+      if ((job.unproj ||= {})[i.uaid]) continue;
+      job.unproj[i.uaid] = 1;
+      log(job, { kind: 'info', msg: '{item} n’est plus projected : il ne part plus', vars: { item: i.name || '?' } }, clock());
+    }
   }
   const sentMap = await get(SENT, {});
   const pending = await pendingSet(deps);
