@@ -9,6 +9,7 @@ l'utilisateur, pas la liste des commits.
 - **Code automatique plus fiable** : un code refusé est retenté avec le suivant avant de te déranger, et l’heure de Roblox sert à la place de celle du PC quand elles diffèrent.
 - **Mass send, un seul mot de passe par envoi** : tapé au lancement ou pendant l’envoi, il vaut jusqu’à la fin, même si la durée choisie dans les réglages passe (sauf si tu as choisi de ne jamais garder la clé). Déjà déverrouillé, rien n’est demandé. Une seule fenêtre de code par envoi, et la page ne redemande plus le mot de passe à côté.
 - **Photo de profil** : elle suit ton avatar quelques secondes après un changement sur Roblox, et se met à jour à l’ouverture du popup, pour tous les comptes du menu.
+- **Projected avec une value** : son vrai prix est maintenant sa value Rolimon’s, plus un chiffre en dessous tiré du RAP et des ventes, comme `/projected check` sur Discord.
 
 ## v2.20.2 : le Mass send arrive, l’onglet Premium refait
 

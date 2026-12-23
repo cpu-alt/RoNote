@@ -69,8 +69,8 @@ check('les ventes de pumpeurs ne comptent pas', e?.sales === 6, String(e?.sales)
 
 e = estimateProjected(hood, { bestNow: 15000, now: NOW_S });
 check('plafonné au best price', e?.fair === 15000 && e.high === 15000, JSON.stringify(e));
-e = estimateProjected(hood, { value: 30000, now: NOW_S });
-check('une vraie Value Rolimon’s passe devant', e?.basis === 'value' && e.base === 30000, JSON.stringify(e));
+e = estimateProjected(hood, { value: 30000, bestNow: 15000, now: NOW_S });
+check('une vraie Value Rolimon’s passe devant', e?.basis === 'value' && e.fair === 30000 && e.low === 24000 && e.high === 31500, JSON.stringify(e));
 e = estimateProjected(hood, { demand: 3, bestNow: 99999, now: NOW_S });
 check('la demande ajoute 5 %', e?.fair === 21000, JSON.stringify(e));
 

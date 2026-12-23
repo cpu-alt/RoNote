@@ -16,7 +16,7 @@
  *      on connaît sa date, sinon dans l'année, puis les deux ans ; sinon le
  *      dernier saut VIOLENT (×2,5) ; on recule sur les pumps enchaînés.
  *   2. La base : la médiane du RAP des 60 jours d'avant le pump. Une vraie
- *      Value Rolimon's passe devant.
+ *      Value Rolimon's passe devant et EST le Fair, sans ajustement ni plafond.
  *   3. Les ventes d'après pump (sans les pumpeurs, au-dessus de 80 % du RAP
  *      affiché, ni les dons, sous 20 % de la base) : où l'item retombe
  *      (médiane pondérée, demi-vie 30 jours), jamais sous la base.
@@ -169,7 +169,7 @@ export function estimateProjected(src, { value = 0, demand = -1, bestNow = 0, fl
   } else base = percentile(serie.map(([, r]) => r), 0.25);
   let basis = pumpTs != null ? 'pump' : 'distribution';
   if (base >= rapNow) { base = Math.min(percentile(serie.map(([, r]) => r), 0.10), rapNow); pumpTs = null; basis = 'distribution'; }
-  if (value && value > 0 && value < Math.max(rapNow, 1) * 1.5) { base = Math.trunc(value); pumpTs = null; basis = 'value'; }
+  if (value > 0) { base = Math.trunc(value); pumpTs = null; basis = 'value'; }
 
   // Les ventes réelles : plafond à 80 % du RAP affiché (le pumpeur), plancher à 20 % de la base (les dons).
   const cap = rapNow > base && base > 0 ? Math.trunc(rapNow * 0.8) : base ? 3 * base : 0;
@@ -211,12 +211,13 @@ export function estimateProjected(src, { value = 0, demand = -1, bestNow = 0, fl
   }
   if (target > 0) target *= PROJ_MARGIN;
   if (bestNow && bestNow > 0 && bestNow < target) target = bestNow;
+  if (basis === 'value') { target = base; bestNow = 0; }   // une annonce en Robux ne plafonne pas une value
   if (!(target > 0)) return null;
 
   let low = roundNice(target * PROJ_LOWBALL), high = roundNice(target * PROJ_MAX);
   if (bestNow && bestNow > 0 && bestNow < high) high = roundNice(bestNow);
   if (low > high) low = high;
-  const fair = Math.min(Math.max(roundNice(target), low), high);
+  const fair = basis === 'value' ? base : Math.min(Math.max(roundNice(target), low), high);
   return { fair, low, high, rap: rapNow, base: Math.trunc(base), basis, pumped: pumpTs != null, pumpTs,
     sales: post.length, trend: trend || '' };
 }
