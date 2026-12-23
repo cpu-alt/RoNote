@@ -254,9 +254,9 @@ journal de l'envoi et la liste des joueurs déjà contactés restent sur ton PC 
 
 Sur `roblox.com/my/avatar`, le panneau RoNote peut aussi **changer ce que porte ton
 avatar** (`avatar.roblox.com`), seulement sur ton clic : porter ou retirer un
-accessoire, remettre une tenue. Il lit pour cela tes accessoires sur
-`inventory.roblox.com` et leurs vignettes sur `thumbnails.roblox.com`. Les tenues
-enregistrées restent sur ton PC (`storage.local`) ; rien n'est envoyé à RoNote ni à Neuronal.
+accessoire, remettre une tenue. Quand tu te sers de sa recherche, il lit la
+liste de tes accessoires et vêtements sur `avatar.roblox.com`, et leurs vignettes sur
+`thumbnails.roblox.com`. Cette liste ne vit que dans la page ouverte ; rien n'est envoyé à RoNote ni à Neuronal.
 
 Quand tu utilises une **clé d'essai** offerte par le staff Neuronal, RoNote envoie à Neuronal la clé et
 les identifiants des comptes Roblox suivis par ton RoNote. Neuronal les garde avec ton compte Discord

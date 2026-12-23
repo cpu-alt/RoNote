@@ -1471,7 +1471,14 @@ React depuis la racine (~1 ms) **à chaque ordre**, jamais gardé : ses fonction
 sont nées. `avatar-plus.js` (monde isolé) envoie `avatar-edit` et reçoit `avatar-edited`. Contexte introuvable :
 rien ne change et l'encart le dit. « Annuler » a un seul cran ; il s'efface dès qu'un changement vient de l'éditeur,
 sauf si ce changement a fait tomber le plus ancien accessoire (`avatar-full`). Les values viennent de
-`ronote:item-values`, sans requête en plus.
+`ronote:item-values`, sans requête en plus. Les ordres passent un par un (`turn`) : deux clics rapides partiraient
+sinon de la même tenue. La réponse porte la tenue de l'éditeur, l'encart ne la redemande pas.
+
+**La recherche.** `avatar.roblox.com/v1/avatar-inventory` (l'adresse de l'éditeur lui-même) rend nom, type et date par
+pages de 100, mais ne sait pas chercher : tout est lu au premier usage, en quatre suites parallèles (28 pages pour
+2 400 items), gardé en mémoire de la page et affiché à mesure. Les tenues et les têtes (`Outfit`) n'y sont pas : elles
+ne se mettent pas comme un item. La colonne de gauche est `sticky` ; son parent ne contient pas ses flottants, d'où le
+`flow-root` posé par RoNote.
 
 ## L'aperçu 3D des miniatures d'avatar (`flex/avatar3d.js`, 1er déc.)
 

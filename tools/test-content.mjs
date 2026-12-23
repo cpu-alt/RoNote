@@ -261,14 +261,20 @@ console.log('\nhook.js : l\'éditeur d\'avatar (Next.js, morceaux Turbopack) emp
   const set = async (l) => { if (refuse) throw new Error('refusé'); porte = l; };
   const top = { stateNode: {} };
   Object.defineProperty(top.stateNode, 'current', { get: () => ({ child: { memoizedProps: { value: { currentlyWornAssetsList: porte } },
-    child: { memoizedProps: { value: { setWearingAssets: set, removeAsset: (a) => set(porte.filter(x => x !== a)) } } } } }) });
+    child: { memoizedProps: { value: { setWearingAssets: set, removeAsset: (a) => set(porte.filter(x => x !== a)), wearAsset: (a) => set([a, ...porte]) } } } } }) });
   w.ctx.document.querySelector = (sel) => (sel === '.avatar-back' ? { __reactFiberx: { return: top } } : null);
-  const edit = async (op, l) => { await w.say({ __ronote: 'avatar-edit', op, ids: l }); return [ids(porte), w.posted.at(-1).data.ok]; };
+  const edit = async (op, l, item) => { await w.say({ __ronote: 'avatar-edit', op, ids: l, item }); return [ids(porte), w.posted.at(-1).data.ok]; };
   check('retirer un item', await edit('remove', [2]), [[1, 3], true]);
   check('annuler le remet', await edit('undo'), [[1, 2, 3], true]);
   check('annuler deux fois : rien', await edit('undo'), [[1, 2, 3], false]);
   check('en retirer plusieurs d\'un coup', await edit('remove', [1, 3]), [[2], true]);
   check('un item pas porté : rien', await edit('remove', [99]), [[2], false]);
+  check('mettre un item', await edit('wear', [7], { id: 7, name: 'G', type: 8 }), [[7, 2], true]);
+  check('la réponse porte la tenue', w.posted.at(-1).data.worn.map(a => [a.id, a.assetType.id ?? 0]), [[7, 8], [2, 0]]);
+  check('déjà porté : rien', await edit('wear', [7], { id: 7, name: 'G', type: 8 }), [[7, 2], false]);
+  await Promise.all([edit('wear', [8], { id: 8, name: 'H', type: 8 }), edit('wear', [9], { id: 9, name: 'I', type: 8 })]);
+  check('deux clics de suite : les deux sont mis', ids(porte), [9, 8, 7, 2]);
+  await edit('remove', [7, 8, 9]);
   refuse = true;
   check('refusé par Roblox : le dit', await edit('remove', [2]), [[2], false]);
   w.ctx.document.querySelector = () => null;

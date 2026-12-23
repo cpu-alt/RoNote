@@ -9,16 +9,25 @@
 <style>
   body { margin: 0; padding: 24px; background: #111216; color: #fff; font: 14px system-ui, sans-serif; }
   .col { width: 320px; }
-  .av { width: 320px; height: 320px; border-radius: 10px; background: #2a2c33; }
+  .left-wrapper-placeholder { float: left; } .right-panel { float: left; width: calc(100% - 300px); margin-left: 16px; }
+  .right-wrapper { padding: 10px 14px; background: #2a2c33; border-radius: 6px; } .tab-content { height: 1600px; margin-top: 12px; background: #1a1b20; }
+  .avatar-thumbnail { position: relative; height: 100%; } .avatar-thumbnail button { position: absolute; right: 12px; bottom: 12px; height: 36px; }
+  .av { width: 100%; height: 260px; border-radius: 10px; background: #2a2c33; }
   .links { margin-top: 8px; display: flex; gap: 12px; }
 </style>
 </head>
 <body>
 <!-- Faux éditeur d'avatar : le lien « Redessiner » sert d'ancre à avatar-plus.js. Les appels Roblox sont simulés
      ci-dessous ; Enregistrer et Réinitialiser écrivent dans la console au lieu du compte. ?lang=en : en anglais. -->
-<div class="col">
-  <div class="av"></div>
-  <div class="links"><a href="#">2D</a><span>Redessiner</span></div>
+<div>
+  <div class="left-wrapper-placeholder"><div class="left-wrapper col">
+    <div class="av avatar-back"><div class="avatar-thumbnail"><button>2D</button></div></div>
+    <div class="links"><span>Redessiner</span></div>
+  </div></div>
+  <div class="right-panel">
+    <div class="right-wrapper-placeholder"><div class="right-wrapper">Récent · Corps · Vêtements · Accessoires</div></div>
+    <div class="tab-content">La grille de Roblox</div>
+  </div>
 </div>
 <script>
   if (new URLSearchParams(location.search).get('lang') === 'en') document.documentElement.lang = 'en';
@@ -35,9 +44,9 @@
   globalThis.chrome = { runtime: { getURL: p => p, sendMessage: async (m) => (m.type === 'ronote:item-values' ? { ready: true, items: m.items.map(i => ({ key: i.key, value: { 1: 226000, 4: 8450 }[i.key] || null })) } : null) } };
   addEventListener('message', (e) => {
     if (e.data?.__ronote !== 'avatar-edit') return;
-    const { op, ids = [] } = e.data;
-    if (op === 'undo') worn = before; else { before = worn; worn = worn.filter(a => !ids.includes(a.id)); }
-    setTimeout(() => { postMessage({ __ronote: 'avatar-changed' }); postMessage({ __ronote: 'avatar-edited', op, ok: true }); }, 300);
+    const { op, ids = [], item: it } = e.data;
+    if (op === 'undo') worn = before; else if (op === 'wear') { before = worn; worn = [item(it.id, it.type, it.name), ...worn]; } else { before = worn; worn = worn.filter(a => !ids.includes(a.id)); }
+    setTimeout(() => { postMessage({ __ronote: 'avatar-changed' }); postMessage({ __ronote: 'avatar-edited', op, ok: true, worn }); }, 300);
   });
   const saved = { avatarThumbnailCustomizations: [{ thumbnailType: 2, emoteAssetId: 10478377385, camera: { fieldOfViewDeg: 28.45, yRotDeg: -0.85, distanceScale: 1 } }] };
   const json = (v, s = 200) => new Response(JSON.stringify(v), { status: s, headers: { 'Content-Type': 'application/json' } });
@@ -51,7 +60,15 @@
     const m = (opts.method || 'GET').toUpperCase();
     if (m !== 'GET') console.log('[aperçu]', m, url, opts.body || '');
     if (url.includes('/v2/avatar/avatar')) return json({ assets: worn });
-    if (url.includes('/v1/assets?')) return json({ data: [] });
+    if (url.includes('/v1/assets?')) return json({ data: new URL(url).searchParams.get('assetIds').split(',').map(id => ({ targetId: Number(id), state: 'Completed', imageUrl: 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="30" fill="hsl(${id * 47 % 360} 70% 60%)"/></svg>`) })) });
+    // Trois pages par suite, 0,2 s chacune. ?panne : la deuxième échoue une fois sur deux.
+    if (url.includes('/v1/avatar-inventory')) {
+      const p = new URL(url).searchParams, page = Number(p.get('pageToken') || 0), types = [...p].filter(([k]) => k.endsWith('ItemSubType')).map(([, v]) => Number(v));
+      await new Promise(r => setTimeout(r, 200));
+      if (q.has('panne') && page === 1 && Math.random() < .5) return json({}, 500);
+      return json({ nextPageToken: page < 2 ? String(page + 1) : '', avatarInventoryItems: Array.from({ length: 100 }, (_, i) => { const t = types[i % types.length], n = page * 100 + i;
+        return { itemId: t * 1000 + n, itemName: ['Valkyrie', 'Dominus', 'Sparkle Time', 'Écharpe', 'Clockwork'][n % 5] + ' ' + t + '-' + n, itemCategory: { itemType: 1, itemSubType: t }, acquisitionTime: new Date(1.7e12 - n * 1e7).toISOString() }; }) });
+    }
     if (url.includes('thumbnail-customizations')) return json(saved);
     if (url.includes('/v1/emotes')) return json([{ assetId: 87740997180359, assetName: '[Limited] Body Explosion', position: 1 }, { assetId: 10147921916, assetName: 'LOLA ATTITUDE - REFLEX', position: 3 }]);
     if (url.includes('thumbnail-customization')) { draws++; return json({}); }

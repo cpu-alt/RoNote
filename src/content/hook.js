@@ -188,15 +188,21 @@
       }
       return null;
     };
-    window.addEventListener('message', async (e) => {
-      if (e.source !== window || e.data?.__ronote !== 'avatar-edit') return;
-      const { op, ids = [] } = e.data;
+    let turn = Promise.resolve();   // un ordre à la fois : deux clics rapides partiraient de la même tenue, le second effacerait le premier
+    window.addEventListener('message', (e) => {
+      if (e.source === window && e.data?.__ronote === 'avatar-edit') return (turn = turn.then(() => run(e.data)));
+    });
+    const run = async ({ op, ids = [], item }) => {
       let ok = false;
       try {
         const ed = editor();
         if (ed && op === 'undo' && wornBefore) {
           await ed.api.setWearingAssets(wornBefore);
           wornBefore = null; ok = true;
+        } else if (ed && op === 'wear' && item && !ed.worn.some(a => a.id === item.id)) {
+          const before = ed.worn;
+          await ed.api.wearAsset({ type: 'Asset', id: item.id, name: item.name, assetType: { id: item.type } });
+          wornBefore = before; ok = true;
         } else if (ed && op === 'remove') {
           const out = ed.worn.filter(a => ids.includes(a.id));
           if (out.length) {
@@ -206,8 +212,10 @@
           }
         }
       } catch { /* refusé par Roblox : l'éditeur remet sa tenue et le dit lui-même */ }
-      window.postMessage({ __ronote: 'avatar-edited', op, ok }, location.origin);
-    });
+      let worn = null;   // la tenue telle que l'éditeur la tient : l'encart n'a rien à redemander
+      try { worn = editor()?.worn.map(a => ({ id: a.id, name: a.name, assetType: { id: a.assetType?.id } })); } catch { /* il relira */ }
+      window.postMessage({ __ronote: 'avatar-edited', op, ok, worn }, location.origin);
+    };
   }
 
   XMLHttpRequest.prototype.send = (function (origSend) {
