@@ -35,7 +35,7 @@
   // Les couleurs suivent la page (thème clair ou sombre) : tout part de currentColor.
   const CSS = `:host{display:block;margin-top:14px;font:13px/1.3 "Builder Sans",system-ui,sans-serif;color:inherit}
     .card{border-radius:12px;padding:12px;background:color-mix(in srgb,currentColor 6%,transparent);border:1px solid color-mix(in srgb,currentColor 12%,transparent)}
-    .head{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+    .head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:10px;white-space:nowrap}
     .head b{font-size:14px;font-weight:700}
     .head small{opacity:.6;font-size:12px}
     .meter{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;opacity:.85;font-variant-numeric:tabular-nums}
@@ -132,7 +132,7 @@
   function mountPill() {
     if (pill?.isConnected) return true;
     const thumb = document.querySelector('.avatar-thumbnail');
-    btn3d = thumb && [...thumb.querySelectorAll('button')].find(b => b.textContent.trim() === '3D');
+    btn3d = thumb && [...thumb.querySelectorAll('button')].find(b => /^[23]D$/.test(b.textContent.trim()));   // « 2D » quand l'aperçu est déjà en 3D
     if (!btn3d) return false;
     if (!pill) {
       pill = document.createElement('div');
