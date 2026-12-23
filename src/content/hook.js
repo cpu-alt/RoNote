@@ -178,9 +178,10 @@
        Au moindre doute (forme changée chez Roblox, 429, délai dépassé), l'éditeur fait comme avant. */
     const later = window.setTimeout.bind(window), wait = (ms) => new Promise(r => later(r, ms));
     const urls = new Map();   // tenue → adresse de son modèle 3D
-    let model = null, shownKey = '', live = '', asked = [], bump = 0, saving = Promise.resolve(), savedAt = 0, quietUntil = 0;
+    let model = null, shownKey = '', live = '', asked = [], bump = 0, saving = Promise.resolve(), savedAt = 0, quietUntil = 0, madeN = 0;
     const keyOf = (m) => JSON.stringify([m.assets.map(a => [a.id, a.meta || 0]).sort((a, b) => a[0] - b[0]), m.bodyColors, m.scales, m.playerAvatarType]);
-    const known = (key, url) => { urls.set(key, url); if (urls.size > 60) urls.delete(urls.keys().next().value); return url; };
+    const keep = (map, key, value, max) => { map.delete(key); map.set(key, value); if (map.size > max) map.delete(map.keys().next().value); return value; };
+    const known = (m, url) => { study(m, url).catch(() => {}); return keep(urls, keyOf(m), url, 60); };
     // Roblox bloque vers 30 demandes par minute : 20 au plus, dont 8 pour les survols, et une pause d'une minute après un refus.
     const room = (max) => { const t = Date.now(); asked = asked.filter(x => t - x < 60e3); return t > quietUntil && asked.length < max; };
     async function render(m, max = 20) {
@@ -197,19 +198,79 @@
       if (token) { sendToken(token); r = await post(); }
       if (!r.ok) { quietUntil = Date.now() + 60e3; return null; }
       const j = await r.json();
-      return j.state === 'Completed' && j.imageUrl ? known(keyOf(m), j.imageUrl) : null;
+      return j.state === 'Completed' && j.imageUrl ? known(m, j.imageUrl) : null;
     }
-    /** Les fichiers du modèle, tous à la fois et avant de prévenir l'éditeur, qui les lit l'un après l'autre : il les trouve en cache. */
-    async function warm(url) {
+    /* Le modèle est un fichier OBJ fait de morceaux : un par accessoire (« g Handle6 »), et le corps. Deux tenues qui ne
+       diffèrent que d'un accessoire montrent quel morceau est le sien : il s'ajoute ou s'enlève ensuite ici, sans Roblox. */
+    const LIGHT = new Set([8, 42, 43, 44, 45, 46, 47]);   // les accessoires rigides : ils ne déforment ni le corps ni les autres
+    const types = new Map(), studied = new Map(), parts = new Map(), made = new Map(), files = new Map();
+    const isLight = (a) => LIGHT.has(types.get(a.id));
+    const partKey = (m, a) => keyOf({ ...m, assets: m.assets.filter(x => !isLight(x)) }) + a.id + JSON.stringify(a.meta || 0);
+    const baseOf = (m) => partKey(m, { id: '' });
+    const lightOf = (m) => new Map(m.assets.filter(isLight).map(a => [partKey(m, a), a]));
+    const shape = (block) => block.slice(block.indexOf('\nv '), block.indexOf('usemtl'));
+    const count = (blocks) => { const n = [0, 0, 0]; for (const b of blocks) ['v', 'vt', 'vn'].forEach((k, i) => { n[i] += b.split(`\n${k} `).length - 1; }); return n; };
+    const forget = () => { for (const map of [urls, studied, parts, made, files]) map.clear(); shownKey = ''; };
+    /** Lit un modèle, tous ses fichiers à la fois : l'éditeur, qui les lit l'un après l'autre, les trouve en cache. */
+    function study(m, url) {
+      const key = keyOf(m);
+      if (studied.has(key)) return studied.get(key).ready;
       const cdn = (hash) => { let i = 31; for (const c of hash) i ^= c.charCodeAt(0); return `https://t${i % 8}.rbxcdn.com/${hash}`; };
-      const get = (u) => origFetch.call(window, u).then(r => (r.ok ? r.blob() : null));
-      const j = JSON.parse(await (await get(url)).text());
-      await Promise.all([...new Set([j.obj, j.mtl, ...(j.textures || [])])].filter(Boolean).map(h => get(cdn(h))));
+      const get = async (u) => { const r = await origFetch.call(window, u); if (!r.ok) throw new Error(String(r.status)); return r.text(); };
+      const it = { m };
+      it.ready = (async () => {
+        const json = JSON.parse(await get(url));
+        const [obj, mtl] = await Promise.all([get(cdn(json.obj)), get(cdn(json.mtl)), ...[...new Set(json.textures || [])].map(h => get(cdn(h)).catch(() => ''))]);
+        Object.assign(it, { json, mtl, blocks: obj.split(/^(?=g )/m) });
+        for (const other of studied.values()) if (other.blocks && other !== it) { learn(it, other); learn(other, it); }
+      })();
+      it.ready.catch(() => studied.delete(key));
+      return keep(studied, key, it, 6).ready;
+    }
+    /** `big` = `small` et un accessoire de plus : garde son morceau. */
+    function learn(big, small) {
+      if (baseOf(big.m) !== baseOf(small.m)) return;
+      const a = lightOf(big.m), b = lightOf(small.m), more = [...a.keys()].filter(k => !b.has(k));
+      if (more.length !== 1 || a.size !== b.size + 1 || parts.has(more[0])) return;
+      const had = new Set(small.blocks.map(shape)), i = big.blocks.findIndex(x => !had.has(shape(x)));
+      // Un seul morceau d'écart, et c'est un accessoire : sinon la tenue a changé autrement, on ne devine pas.
+      if (i < 0 || big.blocks.length !== small.blocks.length + 1 || big.blocks.filter(x => !had.has(shape(x))).length !== 1) return;
+      const block = big.blocks[i], name = /^g (Handle\d+)\s/.exec(block)?.[1];
+      const mtl = name && big.mtl.split(/^(?=newmtl )/m).find(x => x.startsWith(`newmtl ${name}Mtl`));
+      if (mtl) keep(parts, more[0], { block, name, mtl, from: count(big.blocks.slice(0, i)), json: big.json }, 24);
+    }
+    /** La tenue faite à partir d'un modèle déjà lu et des morceaux connus. null : il en manque un. */
+    function compose(m) {
+      const key = keyOf(m), want = lightOf(m);
+      if (made.has(key)) return made.get(key);
+      for (const s of [...studied.values()].reverse()) {
+        if (!s.blocks || baseOf(s.m) !== baseOf(m)) continue;
+        const has = lightOf(s.m), add = [...want.keys()].filter(k => !has.has(k)), drop = [...has.keys()].filter(k => !want.has(k));
+        if (![...add, ...drop].every(k => parts.has(k))) continue;
+        const gone = new Set(drop.map(k => shape(parts.get(k).block)));
+        // Enlever : ses faces seulement, la numérotation des autres morceaux ne bouge pas.
+        const blocks = s.blocks.map(b => (gone.has(shape(b)) ? b.replace(/^f .*$/gm, '') : b));
+        let { json, mtl } = s;
+        const total = count(blocks), far = (j) => Math.hypot(j.camera.position.x, j.camera.position.z);
+        add.forEach((k, n) => {
+          const p = parts.get(k), name = `Handle${900 + n}`, by = total.map((t, i) => t - p.from[i]);
+          blocks.push('\n' + p.block.replace(/^f .*$/gm, l => l.replace(/(\d+)\/(\d*)\/(\d+)/g, (_, v, t, vn) => `${+v + by[0]}/${t && +t + by[1]}/${+vn + by[2]}`))
+            .replace(`g ${p.name}`, `g ${name}`).replace(`usemtl ${p.name}Mtl`, `usemtl ${name}Mtl`));
+          mtl += '\n' + p.mtl.replace(`newmtl ${p.name}Mtl`, `newmtl ${name}Mtl`);
+          count([p.block]).forEach((x, i) => { total[i] += x; });
+          json = { ...(far(p.json) > far(json) ? p.json : json), textures: [...new Set([...json.textures || [], ...p.json.textures || []])] };
+        });
+        const id = `ronote-${++madeN}`;
+        keep(files, id, { [id]: JSON.stringify({ ...json, obj: id + '-obj', mtl: id + '-mtl' }), [id + '-obj']: blocks.join(''), [id + '-mtl']: mtl }, 4);
+        return keep(made, key, `https://t0.rbxcdn.com/${id}`, 4);
+      }
+      return null;
     }
     /** Le modèle 3D d'une tenue : le rendu à l'essai et la vignette du compte, au premier prêt. null : à l'éditeur de jouer. */
     async function draw(m, current) {
       const key = keyOf(m), end = Date.now() + 20e3;
-      let done = urls.get(key);
+      for (const a of editor()?.worn || []) types.set(a.id, a.assetType?.id);
+      let done = urls.get(key) || compose(m);
       const trial = async () => {
         for (const pause of [0, 3500, 1600, 900, 800, 800, 1000, 1800, 3000]) {
           await wait(pause);
@@ -223,33 +284,36 @@
         while (!done && current() && live && Date.now() < end) {
           await wait(Date.now() - savedAt < 1500 ? 1500 : 900);   // juste après l'enregistrement, Roblox rend encore l'ancienne
           const j = await origFetch.call(window, live, { credentials: 'include' }).then(r => r.json()).catch(() => null);
-          if (!done && current() && keyOf(model) === key && j?.state === 'Completed' && j.imageUrl) done = known(key, j.imageUrl);
+          if (!done && current() && keyOf(model) === key && j?.state === 'Completed' && j.imageUrl) done = known(m, j.imageUrl);
         }
       };
-      if (done) return done;   // déjà vue : ses fichiers sont en cache
+      if (done) return done;   // déjà vue, ou assemblée ici
       trial(); account();
       while (!done && current() && Date.now() < end) await wait(80);
-      if (done) await Promise.race([warm(done).catch(() => {}), wait(2500)]);
+      if (done) await Promise.race([study(m, done).catch(() => {}), wait(2500)]);
       return done || null;
     }
     avatarFetch = (args) => {
       const url = String(args[0]?.url || args[0]?.href || args[0] || '');
+      const ours = /\.rbxcdn\.com\/((ronote-\d+)[\w-]*)$/.exec(url), file = ours && files.get(ours[2])?.[ours[1]];
+      if (file) return Promise.resolve(new Response(file, { status: 200 }));
       if (/\/\/thumbnails\.roblox\.com\/v1\/users\/avatar-3d/i.test(url)) {
         live = url;
-        const key = model && keyOf(model), hit = key && key === shownKey && urls.get(key);
+        const key = model && keyOf(model), hit = key && key === shownKey && (urls.get(key) || made.get(key));
         if (hit) return Promise.resolve(new Response(JSON.stringify({ targetId: Number(new URL(url).searchParams.get('userId')) || 0, state: 'Completed', imageUrl: hit, version: 'TN3' }), { status: 200, headers: { 'content-type': 'application/json' } }));
         const res = origFetch.apply(window, args);
         // La tenue du chargement : la garder, y revenir (« Annuler ») sera immédiat.
-        if (key && !savedAt) res.then(r => r.clone().json()).then(j => { if (!savedAt && j?.state === 'Completed') { known(key, j.imageUrl); shownKey = key; } }).catch(() => {});
+        const first = model;
+        if (key && !savedAt) res.then(r => r.clone().json()).then(j => { if (!savedAt && j?.state === 'Completed') { keep(urls, key, j.imageUrl, 60); shownKey = key; later(() => study(first, j.imageUrl).catch(() => {}), 2500); } }).catch(() => {});
         return res;
       }
       if (!/\/\/avatar\.roblox\.com\//i.test(url)) return;
       const method = String(args[1]?.method || args[0]?.method || 'GET').toUpperCase();
-      if (method === 'POST' && /redraw-thumbnail/.test(url)) { urls.clear(); shownKey = ''; return; }   // « Redraw » : tout est à refaire
+      if (method === 'POST' && /redraw-thumbnail/.test(url)) { forget(); return; }   // « Redraw » : tout est à refaire
       if (!AVATAR_SAVE_RE.test(url)) return;
       if (method === 'GET') {
         const res = origFetch.apply(window, args);
-        res.then(r => r.clone().json()).then(j => { if (j?.avatarModel?.assets) model = j.avatarModel; }).catch(() => {});
+        res.then(r => r.clone().json()).then(j => { if (!j?.avatarModel?.assets) return; model = j.avatarModel; for (const a of model.assets) types.set(a.id, a.assetType?.id); }).catch(() => {});
         return res;
       }
       const change = method === 'PATCH' && model && JSON.parse(args[1]?.body || '{}').avatarDefinition?.updateAvatarModel;
@@ -278,7 +342,6 @@
       }, 60);
     };
     // La souris s'arrête sur un accessoire (grille de Roblox, recherche ou encart de RoNote) : son dessin commence.
-    const LIGHT = new Set([8, 42, 43, 44, 45, 46, 47]);   // sans ordre de superposition : la tenue d'après est sûre
     let dwell = 0;
     document.addEventListener?.('pointerover', (e) => {
       clearTimeout(dwell);
@@ -293,10 +356,11 @@
             id = f?.memoizedProps?.item?.id; type = f?.memoizedProps?.item?.assetType?.id;
           }
           if (!id || !LIGHT.has(type)) return;
+          types.set(id, type);
           const has = model.assets.some(a => a.id === id);
           if (!has && (editor()?.worn || []).filter(a => LIGHT.has(a.assetType?.id) || a.assetType?.id === 41).length >= ACC_MAX) return;
           const next = { ...model, assets: has ? model.assets.filter(a => a.id !== id) : [{ id }, ...model.assets] };
-          if (!urls.has(keyOf(next))) render(next, 8).catch(() => {});
+          if (!urls.has(keyOf(next)) && !parts.has(partKey(next, { id }))) render(next, 8).catch(() => {});
         } catch { /* un survol sans effet */ }
       }, 220);
     }, { passive: true });

@@ -320,6 +320,46 @@ console.log('\nhook.js : l\'éditeur d\'avatar (Next.js, morceaux Turbopack) emp
     vm.runInContext('window.setTimeout(()=>{globalThis.autre=1},1000)', a.ctx);
     check('un autre délai de la page n\'est pas touché', delais.at(-1), 1000);
   }
+  // Assembler une tenue avec les morceaux déjà vus : chaque accessoire est un triangle à sa hauteur (son numéro).
+  {
+    const rep = (j) => new Response(typeof j === 'string' ? j : JSON.stringify(j));
+    const obj = (ids) => [...ids.map((id, i) => [`Handle${i + 1}`, id]), ['Player1', 0]].map(([g, y], i) =>
+      `g ${g}\n\nv 0 ${y} 0 1 1 1 1 \nv 1 ${y} 0 1 1 1 1 \nv 0 ${y} 1 1 1 1 1 \n\nvn 0 1 0\nvn 0 1 0\nvn 0 1 0\n\nvt 0 0\nvt 0 1\nvt 1 0\n\nusemtl ${g}Mtl\nf ${[1, 2, 3].map(k => `${k + i * 3}/${k + i * 3}/${k + i * 3}`).join(' ')} \n`).join('');
+    const mtl = (ids) => [...ids.map((id, i) => `newmtl Handle${i + 1}Mtl\nmap_Kd tex${id}\n`), 'newmtl Player1Mtl\nmap_Kd corps\n'].join('\n');
+    // Ce que la 3D dessinerait : la texture et la hauteur de chaque face.
+    const faces = (o, m) => { const v = [], out = []; let u = ''; for (const l of o.split('\n')) { const p = l.trim().split(/\s+/); if (p[0] === 'v') v.push(p[2]); if (p[0] === 'usemtl') u = p[1]; if (p[0] === 'f') out.push(m.split('newmtl ' + u + '\n')[1].split('\n')[0].slice(7) + '@' + new Set(p.slice(1).map(x => v[x.split('/')[0] - 1])).size + ':' + v[p[1].split('/')[0] - 1]); } return out.sort(); };
+    let rendus = 0;
+    const a = mainWorld({ fetchImpl: async (url, o = {}) => {
+      if (url.endsWith('/avatar/render')) { rendus++; const l = JSON.parse(o.body).avatarDefinition.assets.map(x => x.id).filter(i => i !== 99).sort(); return rep({ state: 'Completed', imageUrl: 'https://t0.rbxcdn.com/J' + l.join('_') }); }
+      const f = /rbxcdn\.com\/([JOM])([\d_]*)$/.exec(url);
+      if (f) { const l = f[2].split('_').filter(Boolean).map(Number); return rep(f[1] === 'J' ? { obj: 'O' + f[2], mtl: 'M' + f[2], textures: [], camera: { position: { x: 0, y: 0, z: -16 - l.length } } } : f[1] === 'O' ? obj(l) : mtl(l)); }
+      if (url.includes('avatar-3d')) return rep({ state: 'Completed', imageUrl: 'https://t0.rbxcdn.com/J11_12' });
+      return rep((o.method || 'GET') === 'GET' ? { avatarModel: { assets: [{ id: 99, assetType: { id: 27 } }, { id: 11, assetType: { id: 8 } }, { id: 12, assetType: { id: 8 } }], bodyColors: {}, scales: {}, playerAvatarType: 'R15' } } : {});
+    } });
+    // Le contexte React de l'éditeur : il donne le type de chaque item porté.
+    const worn = [11, 12, 13, 14].map(id => ({ id, assetType: { id: 8 } })), racine = { memoizedProps: { value: { setWearingAssets() {}, removeAsset() {} } }, child: { memoizedProps: { value: { currentlyWornAssetsList: worn } } } };
+    racine.stateNode = { current: racine };
+    Object.assign(a.ctx, { URL, Response, Date, Map, Set, Math, clearTimeout, setTimeout: (fn, ms) => setTimeout(fn, ms / 50), location: { origin: ORIGIN, href: ORIGIN + '/my/avatar', pathname: '/my/avatar' } });
+    a.ctx.document.querySelector = (s) => (s === '.toggle-three-dee' ? { textContent: '2D' } : s === '.avatar-back' ? { __reactFiberX: racine } : null);
+    vm.runInContext(src('hook.js'), a.ctx, { filename: 'hook.js' });
+    vm.runInContext('globalThis.n=0;globalThis.set=f=>{n=f(n)};globalThis.redemande=()=>window.setTimeout(()=>{set(e=>e+1)},1e3)', a.ctx);
+    const tick = (ms) => new Promise(r => setTimeout(r, ms)), V4 = 'https://avatar.roblox.com/v4/avatar', lire = async (u) => (await a.ctx.fetch(u)).text();
+    const voir = async () => {
+      const j = JSON.parse(await lire(JSON.parse(await lire('https://thumbnails.roblox.com/v1/users/avatar-3d?userId=5')).imageUrl));
+      return faces(await lire('https://t3.rbxcdn.com/' + j.obj), await lire('https://t3.rbxcdn.com/' + j.mtl));
+    };
+    const porter = async (...ids) => { a.ctx.fetch(V4, { method: 'PATCH', body: JSON.stringify({ avatarDefinition: { updateAvatarModel: { assets: [99, ...ids].map(id => ({ id })) } } }) }); a.ctx.redemande(); await tick(120); };
+    const attendu = (...ids) => ['corps@1:0', ...ids.map(i => `tex${i}@1:${i}`)].sort();
+    await a.ctx.fetch(V4 + '?selectionTypes=1'); await tick(5); await a.ctx.fetch('https://thumbnails.roblox.com/v1/users/avatar-3d?userId=5'); await tick(120);
+    await porter(11, 12, 13);
+    check('accessoire jamais vu : dessiné par Roblox', [rendus, await voir()], [1, attendu(11, 12, 13)]);
+    await porter(11, 12); await porter(11, 12, 14); await porter(12, 14);
+    check('un autre, puis un item du départ enlevé : deux dessins de plus', rendus, 3);
+    await porter(11, 12, 13, 14);
+    check('les deux ensemble : assemblés ici, sans Roblox', [rendus, await voir()], [3, attendu(11, 12, 13, 14)]);
+    await porter(12, 13);
+    check('un en moins, un en plus : pareil', [rendus, await voir()], [3, attendu(12, 13)]);
+  }
   const f = mainWorld({ fetchImpl: async () => ({ ok: true }) });
   await f.ctx.fetch('https://avatar.roblox.com/v4/avatar', { method: 'PATCH' });
   await f.ctx.fetch('https://avatar.roblox.com/v4/avatar');

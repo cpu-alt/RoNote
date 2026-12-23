@@ -1489,6 +1489,13 @@ requête `avatar-3d` reçoit l'adresse connue. Une tenue déjà vue : 0,14 s. Li
 minute, d'où 20 au plus, 8 pour les survols, et une minute de pause après un refus : l'éditeur fait alors comme avant.
 En 2D, rien n'est changé (le rendu à l'essai n'a pas le fond).
 
+**Assembler sans Roblox.** Le modèle est un OBJ en morceaux (`g Handle6` = un accessoire). Deux tenues lues qui ne
+diffèrent que d'un accessoire rigide (types 8, 42 à 47) donnent son morceau (`learn`) ; `compose` l'ajoute ou l'enlève
+ensuite à un modèle déjà lu, en 20 ms. Vérifié sur de vrais modèles : 19 940 faces sur 19 940 identiques à celles de
+Roblox. Les morceaux valent pour un même corps (couleurs, tailles, cheveux, vêtements) ; cheveux et vêtements
+changés, ou plus d'un morceau d'écart : on ne devine pas, Roblox dessine. Tout vit dans la page, avec un plafond
+(6 modèles, 24 morceaux, 4 assemblages), et « Redraw » vide tout.
+
 ## L'aperçu 3D des miniatures d'avatar (`flex/avatar3d.js`, 1er déc.)
 
 `thumbnails.roblox.com/v1/users/avatar-3d` (avec la session) rend un JSON sur le CDN : `camera` (position,

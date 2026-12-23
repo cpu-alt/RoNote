@@ -520,6 +520,8 @@ console.log('\nLe code 2FA : gardé, partagé, retenté, et la photo du compte (
   check('… une seule fois : au second refus, on demande à la main', ko?.badCode === true && refus === 0);
   route = ancien;
 
+  // Les workers des essais d'avant vivent encore ici (un seul dans Chrome) : leurs passages occupaient la file de requêtes.
+  store.set('settings', { ...store.get('settings'), enabled: false });
   head = 'https://tr.rbxcdn.com/apres';
   await send({ type: 'ronote:avatars' });
   check('à l’ouverture du popup, la photo du compte est relue', store.get('state')?.userAvatar === head);
