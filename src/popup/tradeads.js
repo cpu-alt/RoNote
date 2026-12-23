@@ -256,7 +256,8 @@ function localNext(cfg, sites) {
   return out;
 }
 
-const fact = (label, value, sub = '') => `<div class="w-fact"><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+// Une ligne par chiffre : le détail (« annonces publiées », le site) passe dans l'infobulle.
+const fact = (label, value, sub = '') => `<div class="w-fact"${sub ? ` title="${sub}"` : ''}><span>${label}</span><b>${value}</b></div>`;
 const todayCount = (cfg) => Object.values(cfg.sent || {}).reduce((n, list) => n + (list || []).filter(at => Date.now() - at < 864e5).length, 0);
 const logHtml = (cfg, sites) => (cfg.log.length
   ? `<ul class="ta-log">${cfg.log.slice(0, 15).map(l => `<li><i class="ta-dot ${l.result === 'ok' ? 'win' : 'loss'}"></i><b>${escapeHtml(sites[l.site]?.name || l.site)}</b>
@@ -264,7 +265,7 @@ const logHtml = (cfg, sites) => (cfg.log.length
   : `<p class="ta-why">${t('Rien d\'envoyé pour le moment.')}</p>`);
 // Les volets repliables gardent leur état d'un dessin à l'autre (chaque clic redessine l'onglet).
 const openSec = new Set();
-const sec = (id, icon, title, count, body) => `<details class="pf-card ta-card ta-hist" data-ta-sec="${id}"${openSec.has(id) ? ' open' : ''}>
+const sec = (id, icon, title, count, body) => `<details class="pf-card ta-card ta-hist ta-${id}-c" data-ta-sec="${id}"${openSec.has(id) ? ' open' : ''}>
     <summary>${ic(icon)}<b>${title}</b>${count == null ? '' : `<small>${count}</small>`}${ic('chevron')}</summary>${body}</details>`;
 
 /**
@@ -327,7 +328,7 @@ function relayView(cfg, sites, all) {
       <section class="pf-card ta-card"><h3>${t('Annonce en ligne')}</h3>
         ${adPreview(cfg, all, true)}
       </section>
-      <details class="pf-card ta-card ta-hist" open><summary>${ic('journal')}<b>${t('Derniers envois')}</b><small>${cfg.log.length}</small>${ic('chevron')}</summary>
+      <details class="pf-card ta-card ta-hist ta-log-c" open><summary>${ic('journal')}<b>${t('Derniers envois')}</b><small>${cfg.log.length}</small>${ic('chevron')}</summary>
         ${logHtml(cfg, sites)}
       </details>
     </div>`;
