@@ -26,7 +26,7 @@ import { fmtNum, fmtFull, fmtSigned, escapeHtml as esc } from '../common/utils.j
 import { mountCanvas } from './flow/canvas.js';
 import {
   BLOCKS, STAGES, STRATEGIES, BASES, BASE_HINTS, BASE_LOCKED, FALLBACKS, DEMANDS, GIVE_MODES, TEMPLATES, TIERS, DISCOVERY_KINDS, MIN_VALUES, DEAL_GRADES, DEAL_SINCE,
-  MAX_SIDE, MIN_DELAY, MAX_TRADES, SOURCE_CAP, SKIP_LABEL, NODE_W, PORT_Y, ITEM_GROUPS, POOL_CAP, inGroup,
+  MAX_SIDE, MIN_DELAY, HOUR_LIMIT, HOUR_MAX, MAX_TRADES, SOURCE_CAP, SKIP_LABEL, NODE_W, PORT_Y, ITEM_GROUPS, POOL_CAP, inGroup,
   PARTNER_KINDS, PARTNER_SORTS, PRICE_AIMS, SMART_RAP, SMART_MAX, SMART_BOTH, EQUAL_PCT, DRESS_MAX, priceRange, pickPartners, compileSource,
   newBlock, starterFlow, fromTemplate, eliteTemplate, ELITE_SOURCES, ELITE_STRATEGIES, compileFlow, parseUserList, formatUserList, validateFlow, isRunnable, sameCfg, ensureGraph, tidy, eliteUses,
   chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock, removeBlocks, copyBlocks, pasteBlocks,
@@ -285,6 +285,7 @@ function paramsOf(b) {
       break;
     case 'pace':
       set('delay', v => tt('{n} s', { n: v }));
+      set('hourMax', v => tt('{n} par heure', { n: v }));
       set('maxTrades', v => tt('{n} trades', { n: v }));
       set('skipDays', v => tt('relance après {d}', { d: days(v) }));
       set('dayMax', v => tt('{n} sur 24 h', { n: v }));
@@ -328,7 +329,7 @@ function rowsOf(b) {
     case 'partners': return [[tt('Période'), j(b.days)], [tt('Au plus'), String(b.max)]];
     case 'account': return [[tt('Échangeables'), S.mine ? String(S.mine.filter(i => !i.onHold).length) : '…'], [tt('Code 2FA'), tt(b.twofa || S.auth.open || S.auth.held ? 'automatique' : 'à la main')]];
     case 'fallback': { const ks = (b.kinds || []).filter(k => FALLBACKS[k]).map(k => tt(FALLBACKS[k][0])); return [[tt('Essaie'), ks.length ? ks : tt('rien')]]; }
-    case 'pace': return [[tt('Entre deux trades'), tt('{n} s au moins', { n: b.delay })], [tt('Arrêt'), stopSay(b)],
+    case 'pace': return [[tt('Entre deux trades'), tt('{n} s au moins', { n: b.delay })], [tt('Par heure'), tt('{n} trades au plus', { n: b.hourMax || HOUR_LIMIT })], [tt('Arrêt'), stopSay(b)],
       ...(dayCap(b) < DAY_LIMIT ? [[tt('Sur 24 h'), tt('{n} trades au plus', { n: dayCap(b) })]] : [])];
     case 'dress': return [[tt('Nombre'), b.fillMax === 'smart' ? tt('Smart : 1 à {n}', { n: DRESS_MAX }) : tt('{n} items au plus', { n: dressMax(b) })],
       ...(b.must ? [[tt('Projected seul'), tt('jamais')]] : []),
@@ -530,7 +531,7 @@ const PALETTE = [
   ]],
   ['Sinon · quand', [
     ['fallback', 'Plan B', 'Sur un « Sinon » : d’autres offres à essayer'],
-    ['pace', 'Limites', 'Attente, arrêt, trades sur 24 h']
+    ['pace', 'Limites', 'Attente, trades par heure et sur 24 h, arrêt']
   ]]
 ];
 
@@ -1647,10 +1648,11 @@ function bodyOf(b) {
       // Le délai est un minimum, pas un rythme (20 déc., MYd) : la fiche le dit, et donne le rythme constaté s'il y en a un.
       const j = jobOf(S.flow.id), seen = j ? paceSeen(j) : 0, endless = endlessFlow();
       const real = seen ? tt('Sur cet envoi : un trade toutes les {t} environ ({s} envoyés pour {e} joueurs regardés).', { t: spanSay(seen), s: j.stats.sent, e: j.stats.examined })
-        : tt('Soit {n} trades par heure au plus. En vrai moins : RoNote regarde les joueurs un par un, et un trade ne part que pour celui qui passe tes règles.', { n: Math.round(3600 / Math.max(MIN_DELAY, Number(b.delay) || 60)) });
+        : tt('Soit {n} trades par heure au plus. En vrai moins : RoNote regarde les joueurs un par un, et un trade ne part que pour celui qui passe tes règles.', { n: Math.min(b.hourMax || HOUR_LIMIT, Math.floor(3600 / Math.max(MIN_DELAY, Number(b.delay) || 0))) });
       body = sec('', tt('Entre deux trades'), real)
         + row('clock', tt('Attendre au moins'), numIn('delay', b.delay, { min: MIN_DELAY, max: 3600, inc: 10, unit: 's' }),
-          tt('30 s au moins. L’attente varie de ±20 % pour ne pas tomber pile. Elle suit un trade parti : les joueurs sautés s’enchaînent sans elle.'))
+          tt('2 min au moins. L’attente varie de ±20 % pour ne pas tomber pile. Elle suit un trade parti : les joueurs sautés s’enchaînent sans elle.'))
+        + row('shield', tt('Trades par heure'), words(tt('{n} au plus'), { n: numIn('hourMax', b.hourMax ?? HOUR_LIMIT, { min: 1, max: HOUR_MAX }) }), tt('Tes trades faits à la main et tes autres envois comptent aussi. Au-delà d’une quinzaine par heure, Roblox bloque et redemande le code 2FA.'))
         + sec('', tt('Quand l’envoi s’arrête'), tt(endless ? 'Profile discovery est en continu : l’envoi tourne jusqu’à ce que tu l’arrêtes, ou jusqu’à la durée ci-dessous.'
           : 'À la première limite atteinte, ou quand il n’y a plus personne à contacter. Tu peux l’arrêter à tout moment.'))
         + (endless ? '' : row('flag', tt('Nombre de trades'), words(tt('{n} au plus'), { n: numIn('maxTrades', b.maxTrades, { min: 1, max: MAX_TRADES }) })))
@@ -2116,7 +2118,7 @@ function logRow(e) {
 function runPace(j) {
   const at = (j.sentAt || []).slice().sort((a, b) => a - b);
   const left = j.cfg?.pace?.endless ? 0 : Math.max(0, (j.cfg?.pace?.maxTrades || 0) - j.stats.sent);
-  const gap = at.length >= 2 ? (at.at(-1) - at[0]) / (at.length - 1) : (j.cfg?.pace?.delay || 60) * 1000;
+  const gap = at.length >= 2 ? (at.at(-1) - at[0]) / (at.length - 1) : Math.max(MIN_DELAY, j.cfg?.pace?.delay || 0) * 1000;
   const perHour = at.length >= 2 && gap > 0 ? Math.round(3600e3 / gap) : null;
   const end = j.status === 'running' && left ? Math.max(Date.now(), j.pauseUntil || j.nextAt || 0) + Math.max(0, left - 1) * gap : null;
   return { perHour, end };
@@ -2252,7 +2254,8 @@ const gainSay = (v) => tt(v === 'rap' ? 'gain en RAP' : v === 'both' ? 'gain sur
 /** Une source Profile discovery en continu dans le scénario : l'envoi n'a pas de nombre de trades. */
 const endlessFlow = () => !!S.flow && activeBlocks(S.flow).some(b => b.type === 'discovery' && b.watch !== false);
 /** Ce qu'attend un envoi en cours : la limite de Roblox, Roblox qui freine, de nouveaux profils (Profile discovery en continu), ou le délai. */
-const waitSay = (j, s) => (j.quota > 1 ? tt('Ta limite ({n} trades sur 24 h) : reprise vers {t}', { n: j.quota, t: hm(j.pauseUntil) })
+const waitSay = (j, s) => (j.quota?.hour ? tt('Limite de {n} trades par heure : reprise vers {t}', { n: j.quota.hour, t: hm(j.pauseUntil) })
+  : j.quota > 1 ? tt('Ta limite ({n} trades sur 24 h) : reprise vers {t}', { n: j.quota, t: hm(j.pauseUntil) })
   : j.quota ? tt('Limite Roblox (100 trades sur 24 h) : reprise vers {t}', { t: hm(j.pauseUntil) })
   : j.pauseUntil ? tt('Roblox freine : reprise dans {s} s', { s })
   : j.waitUntil > Date.now() ? tt('En attente de nouveaux profils · relecture dans {s} s', { s }) : tt('Prochain dans {s} s', { s }));

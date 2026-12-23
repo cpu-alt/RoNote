@@ -1671,7 +1671,7 @@ ni vérifiée) avec ses branchements en patch : voir `archive/suggestions-de-tra
   « Value et RAP » exige la marge sur les deux chiffres ; Projected mass exige en plus que le joueur gagne au RAP.
 - **L'envoi** (`background/mass.js`) est un job en `storage.local` (`massJob`) : file des cibles, curseur de chaque
   source, compteurs, journal (300 lignes). Le service worker peut dormir : l'alarme `ronote:mass` le réveille.
-  Un tour regarde 6 cibles / 20 s au plus et envoie **un** trade, puis attend le délai (30 s au moins : plancher
+  Un tour regarde 6 cibles / 20 s au plus et envoie **un** trade, puis attend le délai (2 min au moins depuis le 23 déc. ; 30 s : plancher
   des alarmes de Chrome, ±20 %). 429 → pause de 10 min, la cible reste en tête ; vérification en deux étapes →
   job en pause (jamais contournée) ; 5 erreurs de suite → pause. `massSent` retient qui a été contacté (90 j).
 - **Les cibles** : `inventory.roblox.com/v2/assets/{id}/owners` (session de l'utilisateur, 100 copies par page,
@@ -2632,6 +2632,14 @@ Deux renommages d'affichage : les types restent `pace` et `fallback` (scénarios
 - **Deux limites en plus**, compilées seulement si elles sont réglées (`sameCfg` d'un envoi en cours) :
   `pace.dayMax` (plafond sur 24 h sous les 100 de Roblox ; `job.quota` porte alors ce nombre, `true` pour la limite
   Roblox) et `pace.hours` (durée depuis `startedAt`, pauses comprises ; fin `done` / `time`, vérifiée en tête de tour).
+
+## Mass send : 15 trades par heure pour tout le compte (23 déc.)
+
+Relevé sur un vrai envoi : 60 s entre deux trades donnait 10 trades en 10 min et 22 en une heure, et le défi 2FA est revenu
+à ce moment-là. Roblox ne publie pas ses seuils : 15 par heure est une marge prise sur ce relevé, pas une limite connue.
+`tickOnce` lit `sent24` (tous les envois du compte, autre envoi et trades à la main compris, sans requête) : `HOUR_LIMIT`
+(15, `pace.hourMax` compilé seulement si réglé, 30 au plus) puis `MIN_DELAY` (120 s) depuis le dernier trade du compte.
+`job.quota = { hour: n }` porte l'attente. Un ancien scénario au délai plus court est remonté par `ensureGraph`.
 
 ## Mass send : des liaisons qui se font toutes seules (20 déc.)
 

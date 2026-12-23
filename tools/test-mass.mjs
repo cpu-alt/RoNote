@@ -324,6 +324,25 @@ const ready = () => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['ac
     await R.controlJob('stop', dq, clock); await R.controlJob('clear', dq, clock); store.delete('massSent');
   }
   {
+    // 23 déc. : 15 trades par heure et 2 min entre deux trades, pour tout le compte (autre envoi et trades à la main compris).
+    const go = async (sent24, pace = {}) => {
+      const f = ready(); Object.assign(f.blocks.find(b => b.type === 'pace'), pace);
+      const dr = deps({ sent24: async () => sent24 });
+      await R.startJob(f, dr, clock);
+      await new Promise(res => setTimeout(res, 10));
+      const j = await R.getJob();
+      await R.controlJob('stop', dr, clock); await R.controlJob('clear', dr, clock); store.delete('massSent');
+      return { n: dr.sent.length, j };
+    };
+    const hour = Array.from({ length: 15 }, (_, k) => now - 50 * 60e3 + k * 120e3);
+    const full = await go(hour), more = await go(hour, { hourMax: 20 }), close = await go([now - 30e3]), free = await go([now - 200e3]);
+    check('15 trades dans l’heure : l’envoi attend la place qui revient', full.n === 0 && full.j.status === 'running' && full.j.quota?.hour === 15 && full.j.pauseUntil === hour[0] + 3600e3 + 1000);
+    check('… 20 par heure réglés : il part', more.n === 1);
+    check('un trade parti il y a 30 s : le suivant attend, même d’un autre envoi', close.n === 0 && close.j.nextAt === now - 30e3 + 96e3 && free.n === 1);
+    const old = M.ensureGraph({ ...ready(), blocks: ready().blocks.map(b => (b.type === 'pace' ? { ...b, delay: 60 } : b)) });
+    check('ancien scénario à 60 s : remonté à 2 min', old.blocks.find(b => b.type === 'pace').delay === 120 && M.compileFlow(old).pace.delay === 120);
+  }
+  {
     // Bloc Limites (20 déc.) : un plafond sur 24 h plus bas que celui de Roblox, et une durée maximale.
     const lim = (pace) => build([['list', { users: [{ id: 21, name: 'a' }, { id: 22, name: 'b' }] }], ['account'], ['give', { items: [{ uaid: 'g1' }, { uaid: 'g2' }] }], ['request'], ['margin'], ['pace', pace]]);
     const cp = M.compileFlow(lim({ dayMax: 40, maxHours: 8 })).pace, cd = M.compileFlow(lim({})).pace;

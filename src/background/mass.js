@@ -30,7 +30,7 @@
  */
 import { B, safe } from '../common/shim.js';
 import { releaseMass } from '../common/totp.js';
-import { cfgKey, cfgOfPlan, cleanMark, compileFlow, dayKey, eliteUses, ensureGraph, gapOf, guardPlan, isRunnable, pct, pickDeals, pickPartners, pickProfiles, pickRecentOwners, planOffer, pricedOf, unprojected, validateFlow, valueFloor } from '../common/mass.js';
+import { cfgKey, cfgOfPlan, cleanMark, compileFlow, dayKey, eliteUses, ensureGraph, gapOf, guardPlan, HOUR_LIMIT, isRunnable, MIN_DELAY, pct, pickDeals, pickPartners, pickProfiles, pickRecentOwners, planOffer, pricedOf, unprojected, validateFlow, valueFloor } from '../common/mass.js';
 
 export const ALARM = 'ronote:mass';
 export const FLOWS = 'massFlows';
@@ -495,6 +495,14 @@ async function tickOnce(deps, clock, rnd, slot = 0) {
       job.pauseUntil = day[day.length - cap] + 864e5 + 60_000; job.quota = cap < SEND_LIMIT ? cap : true;
       await schedule(job, job.pauseUntil); await saveJob(job); return job;
     }
+    // Le rythme du compte (23 déc.) : les deux envois et les trades faits à la main comptent ensemble.
+    const hour = day.filter(t => clock() - t < 3600e3), perHour = job.cfg.pace.hourMax || HOUR_LIMIT;
+    if (hour.length >= perHour) {
+      job.pauseUntil = hour[hour.length - perHour] + 3600e3 + 1000; job.quota = { hour: perHour };
+      await schedule(job, job.pauseUntil); await saveJob(job); return job;
+    }
+    const next = (day.at(-1) || 0) + Math.max(MIN_DELAY, job.cfg.pace.delay) * 800;   // 800 : le bas des ±20 %
+    if (next > clock()) { job.quota = false; await schedule(job, next); await saveJob(job); return job; }
   }
   job.quota = false;
   const me = Number(await deps.me()) || 0;
@@ -605,7 +613,7 @@ async function tickOnce(deps, clock, rnd, slot = 0) {
   const kept = await locked(async () => {
     if (!(await adopt(job))) return false;
     await testEnded(job, deps);
-    const delay = job.cfg.pace.delay * 1000 * (0.8 + 0.4 * rnd());
+    const delay = Math.max(MIN_DELAY, job.cfg.pace.delay) * 1000 * (0.8 + 0.4 * rnd());
     await schedule(job, job.pauseUntil || (sent ? clock() + delay : Math.max(clock() + 30_000, job.waitUntil || 0)));
     await saveJob(job);
     return true;
@@ -658,7 +666,7 @@ export async function twoStepDone(key, res, deps, clock = Date.now) {
     await testEnded(j, deps);
     await saveJob(j);
     // Le trade vient de partir : le suivant attend le délai choisi, comme après un envoi normal.
-    if (j.status === 'running') await schedule(j, clock() + (res?.ok ? j.cfg.pace.delay * 1000 : 0));
+    if (j.status === 'running') await schedule(j, clock() + (res?.ok ? Math.max(MIN_DELAY, j.cfg.pace.delay) * 1000 : 0));
     return j;
   });
   if (job?.status === 'running' && !res?.ok) massTick(deps, clock, Math.random, job.slot || 0).catch(() => {});

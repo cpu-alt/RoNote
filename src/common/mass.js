@@ -38,7 +38,10 @@
 
 export const MAX_SIDE = 4;          // Roblox : 4 items par côté
 export const POOL_CAP = 12;         // candidats gardés par côté
-export const MIN_DELAY = 30;        // secondes entre deux envois (plancher des alarmes de Chrome)
+// 23 déc. : 20 trades en une heure ou 10 en dix minutes, et Roblox bloque et redemande le code 2FA.
+export const MIN_DELAY = 120;       // secondes entre deux envois du compte
+export const HOUR_LIMIT = 15;       // trades du compte par heure glissante, sans réglage
+export const HOUR_MAX = 30;         // le plus haut réglable
 export const MAX_TRADES = 200;      // par lancement
 export const DAY_LIMIT = 100;       // Roblox : 100 trades envoyés sur 24 h glissantes
 export const SOURCE_CAP = 500;      // joueurs tirés d'une source, au plus
@@ -123,8 +126,8 @@ export const BLOCKS = {
     defaults: { unit: 'pct', min: 5, max: 30, theirMin: 0, cancel: true } },
   // « Limites » (20 déc., MYd : « un trade toutes les 60 s, ce serait mentir ») : le délai est un minimum, pas un rythme.
   pace:      { stage: 6, icon: 'clock',   title: 'Limites',             single: true,
-    hint: 'L’attente entre deux trades, quand l’envoi s’arrête, combien de trades sur 24 h, et qui ne pas relancer.',
-    defaults: { delay: 60, maxTrades: 25, skipDays: 7, dayMax: DAY_LIMIT, maxHours: 0 } }
+    hint: 'L’attente entre deux trades, combien par heure et sur 24 h, quand l’envoi s’arrête, et qui ne pas relancer.',
+    defaults: { delay: MIN_DELAY, hourMax: HOUR_LIMIT, maxTrades: 25, skipDays: 7, dayMax: DAY_LIMIT, maxHours: 0 } }
 };
 
 /** Le Compte suivi de l'Authentificateur quand son 2FA est coché. */
@@ -664,6 +667,9 @@ function migrateOld(flow) {
  */
 export function ensureGraph(flow) {
   flow = migrateFlow(flow);
+  // Un scénario enregistré avec un délai plus court que le minimum actuel : remonté, pour que sa fiche dise le vrai.
+  const quick = (b) => b?.type === 'pace' && num(b.delay, MIN_DELAY) < MIN_DELAY;
+  if (flow?.blocks?.some(quick)) flow = { ...flow, blocks: flow.blocks.map(b => (quick(b) ? { ...b, delay: MIN_DELAY } : b)) };
   if (Array.isArray(flow?.links)) return flow;
   const blocks = (flow?.blocks || []).filter(b => BLOCKS[b?.type]);
   const chain = blocks.filter(b => !isSource(b) && b.type !== 'dress').map((b, i) => [b, i])
@@ -1034,7 +1040,8 @@ function compileOnce(flow) {
       noProjected: !!request.noProjected, noRare: !!request.noRare, noFalling: !!request.noFalling
     },
     pace: {
-      delay: clampInt(pace.delay, MIN_DELAY, 3600, 60),
+      delay: clampInt(pace.delay, MIN_DELAY, 3600, MIN_DELAY),
+      ...(clampInt(pace.hourMax, 1, HOUR_MAX, HOUR_LIMIT) !== HOUR_LIMIT ? { hourMax: clampInt(pace.hourMax, 1, HOUR_MAX, HOUR_LIMIT) } : {}),
       maxTrades: clampInt(pace.maxTrades, 1, MAX_TRADES, 25),
       // Profile discovery en continu : l'envoi ne finit pas au nombre de trades, il tourne jusqu'à ce qu'on l'arrête
       // (la limite de Roblox, 100 sur 24 h, le fait attendre : background/mass.js).
@@ -1604,9 +1611,10 @@ export function sendRoom(sent, jobs, now = Date.now(), limit = 100) {
   const queued = live.reduce((n, j) => n + rest(j), 0);
   const pace = live.filter(j => j.status === 'running').reduce((n, j) => {
     const from = Math.max(now, num(j.pauseUntil), num(j.nextAt));
-    const step = Math.max(Math.max(30, num(j.cfg?.pace?.delay, 60)) * 1000, paceSeen(j));   // au rythme constaté, pas au délai
+    const step = Math.max(Math.max(MIN_DELAY, num(j.cfg?.pace?.delay)) * 1000, paceSeen(j));   // au rythme constaté, pas au délai
     return n + (from >= end ? 0 : Math.min(rest(j), 1 + Math.floor((end - from) / step)));
   }, 0);
-  return { sent: times.length, limit, left, freed, room, queued, planned: Math.min(room, pace), nextFree: times.length ? times[0] + DAY : 0,
+  const perHour = Math.max(0, ...live.filter(j => j.status === 'running').map(j => j.cfg?.pace?.hourMax || HOUR_LIMIT));
+  return { sent: times.length, limit, left, freed, room, queued, planned: Math.min(room, pace, Math.ceil((end - now) / 3600e3 * perHour)), nextFree: times.length ? times[0] + DAY : 0,
     endless: live.some(j => j.cfg?.pace?.endless) };
 }
