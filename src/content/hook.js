@@ -55,9 +55,10 @@
 
   // --- fetch ---------------------------------------------------------
   const origFetch = window.fetch;
+  let avatarFetch = null;   // l'éditeur d'avatar, plus bas : l'aperçu 3D déjà connu est rendu sans requête
   if (typeof origFetch === 'function') {
     window.fetch = function (...args) {
-      const res = origFetch.apply(this, args);
+      const res = avatarFetch?.(args) ?? origFetch.apply(this, args);
       try {
         // Depuis décembre 2026 l'éditeur d'avatar enregistre par fetch, plus par XHR.
         const req = args[0], method = args[1]?.method || req?.method || 'GET';
@@ -169,6 +170,136 @@
         set: (v) => { tp = wrapPush(v); }
       });
     } catch { /* propriété verrouillée : l'éditeur garde sa limite */ }
+
+    /* L'aperçu 3D, plus vite. Roblox met ~7 s à dessiner une tenue ; l'éditeur y ajoutait 1 s avant de demander, des essais
+       de plus en plus espacés, et un cadre vide pendant ce temps. Ici : le dessin part dès le clic (/v1/avatar/render, celui
+       de « Essayer » dans la boutique, rien n'est enregistré), ou quand la souris s'arrête sur un accessoire ; l'éditeur
+       n'est prévenu qu'une fois l'image prête (l'ancienne reste à l'écran), et une tenue déjà vue revient sans attendre.
+       Au moindre doute (forme changée chez Roblox, 429, délai dépassé), l'éditeur fait comme avant. */
+    const later = window.setTimeout.bind(window), wait = (ms) => new Promise(r => later(r, ms));
+    const urls = new Map();   // tenue → adresse de son modèle 3D
+    let model = null, shownKey = '', live = '', asked = [], bump = 0, saving = Promise.resolve(), savedAt = 0, quietUntil = 0;
+    const keyOf = (m) => JSON.stringify([m.assets.map(a => [a.id, a.meta || 0]).sort((a, b) => a[0] - b[0]), m.bodyColors, m.scales, m.playerAvatarType]);
+    const known = (key, url) => { urls.set(key, url); if (urls.size > 60) urls.delete(urls.keys().next().value); return url; };
+    // Roblox bloque vers 30 demandes par minute : 20 au plus, dont 8 pour les survols, et une pause d'une minute après un refus.
+    const room = (max) => { const t = Date.now(); asked = asked.filter(x => t - x < 60e3); return t > quietUntil && asked.length < max; };
+    async function render(m, max = 20) {
+      if (!room(max)) return null;
+      asked.push(Date.now());
+      const post = () => origFetch.call(window, 'https://avatar.roblox.com/v1/avatar/render', {
+        method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json', 'x-csrf-token': lastToken },
+        body: JSON.stringify({ thumbnailConfig: { thumbnailId: 1, thumbnailType: '3d', size: '420x420' }, avatarDefinition: {
+          assets: m.assets.map(a => ({ id: a.id, ...(a.meta ? { meta: a.meta } : {}) })), bodyColors: m.bodyColors, scales: m.scales,
+          playerAvatarType: { playerAvatarType: m.playerAvatarType } } })
+      });
+      let r = await post();
+      const token = r.status === 403 && r.headers.get('x-csrf-token');
+      if (token) { sendToken(token); r = await post(); }
+      if (!r.ok) { quietUntil = Date.now() + 60e3; return null; }
+      const j = await r.json();
+      return j.state === 'Completed' && j.imageUrl ? known(keyOf(m), j.imageUrl) : null;
+    }
+    /** Les fichiers du modèle, tous à la fois et avant de prévenir l'éditeur, qui les lit l'un après l'autre : il les trouve en cache. */
+    async function warm(url) {
+      const cdn = (hash) => { let i = 31; for (const c of hash) i ^= c.charCodeAt(0); return `https://t${i % 8}.rbxcdn.com/${hash}`; };
+      const get = (u) => origFetch.call(window, u).then(r => (r.ok ? r.blob() : null));
+      const j = JSON.parse(await (await get(url)).text());
+      await Promise.all([...new Set([j.obj, j.mtl, ...(j.textures || [])])].filter(Boolean).map(h => get(cdn(h))));
+    }
+    /** Le modèle 3D d'une tenue : le rendu à l'essai et la vignette du compte, au premier prêt. null : à l'éditeur de jouer. */
+    async function draw(m, current) {
+      const key = keyOf(m), end = Date.now() + 20e3;
+      let done = urls.get(key);
+      const trial = async () => {
+        for (const pause of [0, 3500, 1600, 900, 800, 800, 1000, 1800, 3000]) {
+          await wait(pause);
+          if (done || !current()) return;
+          const url = await render(m).catch(() => null);
+          if (url) done = url;
+        }
+      };
+      const account = async () => {
+        await saving;
+        while (!done && current() && live && Date.now() < end) {
+          await wait(Date.now() - savedAt < 1500 ? 1500 : 900);   // juste après l'enregistrement, Roblox rend encore l'ancienne
+          const j = await origFetch.call(window, live, { credentials: 'include' }).then(r => r.json()).catch(() => null);
+          if (!done && current() && keyOf(model) === key && j?.state === 'Completed' && j.imageUrl) done = known(key, j.imageUrl);
+        }
+      };
+      if (done) return done;   // déjà vue : ses fichiers sont en cache
+      trial(); account();
+      while (!done && current() && Date.now() < end) await wait(80);
+      if (done) await Promise.race([warm(done).catch(() => {}), wait(2500)]);
+      return done || null;
+    }
+    avatarFetch = (args) => {
+      const url = String(args[0]?.url || args[0]?.href || args[0] || '');
+      if (/\/\/thumbnails\.roblox\.com\/v1\/users\/avatar-3d/i.test(url)) {
+        live = url;
+        const key = model && keyOf(model), hit = key && key === shownKey && urls.get(key);
+        if (hit) return Promise.resolve(new Response(JSON.stringify({ targetId: Number(new URL(url).searchParams.get('userId')) || 0, state: 'Completed', imageUrl: hit, version: 'TN3' }), { status: 200, headers: { 'content-type': 'application/json' } }));
+        const res = origFetch.apply(window, args);
+        // La tenue du chargement : la garder, y revenir (« Annuler ») sera immédiat.
+        if (key && !savedAt) res.then(r => r.clone().json()).then(j => { if (!savedAt && j?.state === 'Completed') { known(key, j.imageUrl); shownKey = key; } }).catch(() => {});
+        return res;
+      }
+      if (!/\/\/avatar\.roblox\.com\//i.test(url)) return;
+      const method = String(args[1]?.method || args[0]?.method || 'GET').toUpperCase();
+      if (method === 'POST' && /redraw-thumbnail/.test(url)) { urls.clear(); shownKey = ''; return; }   // « Redraw » : tout est à refaire
+      if (!AVATAR_SAVE_RE.test(url)) return;
+      if (method === 'GET') {
+        const res = origFetch.apply(window, args);
+        res.then(r => r.clone().json()).then(j => { if (j?.avatarModel?.assets) model = j.avatarModel; }).catch(() => {});
+        return res;
+      }
+      const change = method === 'PATCH' && model && JSON.parse(args[1]?.body || '{}').avatarDefinition?.updateAvatarModel;
+      if (!change) return;
+      const before = model, mine = model = { ...model, ...change };
+      const res = origFetch.apply(window, args), undo = () => { if (model === mine) model = before; };
+      savedAt = Date.now();
+      saving = res.then(r => { savedAt = Date.now(); if (!r.ok) undo(); }, undo);
+      return res;
+    };
+    // L'éditeur redemande son aperçu 1 s après un changement, par `setTimeout(() => { set(e => e + 1) }, 1000)` : c'est cet appel qu'on retient.
+    window.setTimeout = function (fn, ms, ...rest) {
+      const ours = ms === 1000 && model && typeof fn === 'function' && /^\(\)=>\{\w+\(\w+=>\w+\+1\)\}$/.test(Function.prototype.toString.call(fn).replace(/\s/g, ''))
+        && document.querySelector('.toggle-three-dee')?.textContent.trim() === '2D';   // l'aperçu est en 3D
+      if (!ours) return later(fn, ms, ...rest);
+      const mine = ++bump, current = () => mine === bump;
+      return later(async () => {   // 60 ms : l'enregistrement part juste après
+        const m = model, key = keyOf(m);
+        if (key === shownKey) return void later(() => { if (current()) fn(); }, 940);
+        window.postMessage({ __ronote: 'avatar-draw', on: true }, location.origin);
+        const url = await draw(m, current).catch(() => null);
+        if (!current()) return;   // un autre changement a suivi : c'est lui qui prévient
+        shownKey = url && keyOf(model) === key ? key : '';
+        window.postMessage({ __ronote: 'avatar-draw', on: false }, location.origin);
+        fn();
+      }, 60);
+    };
+    // La souris s'arrête sur un accessoire (grille de Roblox, recherche ou encart de RoNote) : son dessin commence.
+    const LIGHT = new Set([8, 42, 43, 44, 45, 46, 47]);   // sans ordre de superposition : la tenue d'après est sûre
+    let dwell = 0;
+    document.addEventListener?.('pointerover', (e) => {
+      clearTimeout(dwell);
+      const el = e.composedPath().find(n => n.dataset?.it || n.classList?.contains('t') || n.classList?.contains('item-card-container'));
+      if (!el || !model) return;
+      dwell = later(() => {
+        try {
+          let id = Number(el.dataset.it || el.dataset.id), type = Number(el.dataset.type);
+          if (!id) {
+            let f = el[Object.keys(el).find(k => k.startsWith('__reactFiber'))], n = 0;
+            while (f && !f.memoizedProps?.item && n++ < 12) f = f.return;
+            id = f?.memoizedProps?.item?.id; type = f?.memoizedProps?.item?.assetType?.id;
+          }
+          if (!id || !LIGHT.has(type)) return;
+          const has = model.assets.some(a => a.id === id);
+          if (!has && (editor()?.worn || []).filter(a => LIGHT.has(a.assetType?.id) || a.assetType?.id === 41).length >= ACC_MAX) return;
+          const next = { ...model, assets: has ? model.assets.filter(a => a.id !== id) : [{ id }, ...model.assets] };
+          if (!urls.has(keyOf(next))) render(next, 8).catch(() => {});
+        } catch { /* un survol sans effet */ }
+      }, 220);
+    }, { passive: true });
 
     // Retirer depuis l'encart « Porté » (avatar-plus.js) : par les fonctions de l'éditeur lui-même. Une requête à part
     // laisserait l'éditeur sur l'ancienne tenue, et son prochain enregistrement la remettrait. Elles vivent dans un

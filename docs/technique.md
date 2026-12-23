@@ -1480,6 +1480,15 @@ pages de 100, mais ne sait pas chercher : tout est lu au premier usage, en quatr
 ne se mettent pas comme un item. La colonne de gauche est `sticky` ; son parent ne contient pas ses flottants, d'où le
 `flow-root` posé par RoNote.
 
+**L'aperçu 3D plus vite (24 déc.).** Mesuré : Roblox met 7 à 8 s à dessiner une tenue neuve (5 s en 2D) ; l'éditeur
+y ajoutait 1 s d'attente, des essais espacés et un cadre vide. `hook.js` suit la tenue (`GET` puis chaque `PATCH` de
+`/v4/avatar`) et demande son dessin à `POST /v1/avatar/render` dès le clic. Même modèle et même caméra que
+`users/avatar-3d` ; l'ordre des items ne compte pas, leur `meta` si ; une tenue déjà dessinée répond en 0,2 s. La
+minuterie de l'éditeur (`setTimeout(…, 1000)`, reconnue à sa forme) n'est rendue qu'une fois le modèle prêt, puis sa
+requête `avatar-3d` reçoit l'adresse connue. Une tenue déjà vue : 0,14 s. Limite de Roblox vers 30 demandes par
+minute, d'où 20 au plus, 8 pour les survols, et une minute de pause après un refus : l'éditeur fait alors comme avant.
+En 2D, rien n'est changé (le rendu à l'essai n'a pas le fond).
+
 ## L'aperçu 3D des miniatures d'avatar (`flex/avatar3d.js`, 1er déc.)
 
 `thumbnails.roblox.com/v1/users/avatar-3d` (avec la session) rend un JSON sur le CDN : `camera` (position,

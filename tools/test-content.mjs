@@ -231,6 +231,7 @@ console.log('\nhook.js : l\'éditeur d\'avatar (Next.js, morceaux Turbopack) emp
       "getAssetTypeById",0,I,"isAccessoryType",0,N],271333)}`;
   const w = mainWorld();
   w.ctx.location = { origin: ORIGIN, href: ORIGIN + '/fr/my/avatar', pathname: '/fr/my/avatar' };
+  Object.assign(w.ctx, { setTimeout, clearTimeout });
   vm.runInContext(src('hook.js'), w.ctx, { filename: 'hook.js' });
   const run = (code) => vm.runInContext(code, w.ctx);
   const other = run('globalThis.autre = e => { e.r = "intact" }');
@@ -279,6 +280,46 @@ console.log('\nhook.js : l\'éditeur d\'avatar (Next.js, morceaux Turbopack) emp
   check('refusé par Roblox : le dit', await edit('remove', [2]), [[2], false]);
   w.ctx.document.querySelector = () => null;
   check('éditeur introuvable : le dit', await edit('undo'), [[2], false]);
+  // L'aperçu 3D : dessin lancé au clic, l'éditeur prévenu une fois l'image prête, une tenue déjà vue rendue sans requête.
+  {
+    const calls = []; let ready = false, refus = 0;
+    const rep = (j, status = 200, headers = {}) => new Response(JSON.stringify(j), { status, headers });
+    const a = mainWorld({ fetchImpl: async (url, o = {}) => {
+      const m = o.method || 'GET'; calls.push(m + ' ' + new URL(url).pathname);
+      if (url.endsWith('/avatar/render')) {
+        if (!o.headers['x-csrf-token']) return rep({}, 403, { 'x-csrf-token': 'jeton' });
+        if (refus) return rep({}, refus);
+        const n = JSON.parse(o.body).avatarDefinition.assets.length;
+        return rep(ready ? { state: 'Completed', imageUrl: 'cdn/' + n } : { state: 'Pending' });
+      }
+      if (url.includes('avatar-3d')) return rep(calls.some(c => c.startsWith('PATCH')) ? { state: 'Pending' } : { state: 'Completed', imageUrl: 'cdn/depart' });
+      return rep(m === 'GET' ? { avatarModel: { assets: [{ id: 1 }], bodyColors: {}, scales: {}, playerAvatarType: 'R15' } } : {});
+    } });
+    const delais = [];
+    Object.assign(a.ctx, { URL, Response, Date, Map, Set, Math, clearTimeout, setTimeout: (fn, ms) => { delais.push(ms); return setTimeout(fn, ms / 50); },
+      location: { origin: ORIGIN, href: ORIGIN + '/my/avatar', pathname: '/my/avatar' } });
+    a.ctx.document.querySelector = (s) => (s === '.toggle-three-dee' ? { textContent: '2D' } : null);
+    vm.runInContext(src('hook.js'), a.ctx, { filename: 'hook.js' });
+    const T3 = 'https://thumbnails.roblox.com/v1/users/avatar-3d?userId=5', V4 = 'https://avatar.roblox.com/v4/avatar';
+    const tick = (ms) => new Promise(r => setTimeout(r, ms));
+    const save = (l) => a.ctx.fetch(V4, { method: 'PATCH', body: JSON.stringify({ avatarDefinition: { updateAvatarModel: { assets: l } } }) });
+    vm.runInContext('globalThis.n=0;globalThis.set=f=>{n=f(n)};globalThis.redemande=()=>window.setTimeout(()=>{set(e=>e+1)},1e3)', a.ctx);
+    const voir = async () => (await (await a.ctx.fetch(T3)).json()).imageUrl;
+    await a.ctx.fetch(V4 + '?selectionTypes=1'); await tick(5); await voir(); await tick(5);
+    save([{ id: 1 }, { id: 2 }]); a.ctx.redemande(); await tick(20);
+    check('image pas prête : l\'éditeur garde l\'ancienne', a.ctx.n, 0);
+    ready = true; await tick(150);
+    check('image prête : il est prévenu', a.ctx.n, 1);
+    calls.length = 0;
+    check('son modèle est rendu sans requête', [await voir(), calls.length], ['cdn/2', 0]);
+    save([{ id: 1 }]); a.ctx.redemande(); await tick(20);
+    check('retour à la tenue du départ : immédiat, rien à dessiner', [a.ctx.n, await voir(), calls.filter(c => /render|3d/.test(c)).length], [2, 'cdn/depart', 0]);
+    refus = 429; calls.length = 0;
+    save([{ id: 1 }, { id: 7 }]); a.ctx.redemande(); await tick(300);
+    check('refusé (429) : une seule demande, puis la pause', calls.filter(c => /render/.test(c)).length, 1);
+    vm.runInContext('window.setTimeout(()=>{globalThis.autre=1},1000)', a.ctx);
+    check('un autre délai de la page n\'est pas touché', delais.at(-1), 1000);
+  }
   const f = mainWorld({ fetchImpl: async () => ({ ok: true }) });
   await f.ctx.fetch('https://avatar.roblox.com/v4/avatar', { method: 'PATCH' });
   await f.ctx.fetch('https://avatar.roblox.com/v4/avatar');

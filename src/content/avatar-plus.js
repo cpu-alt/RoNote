@@ -34,7 +34,7 @@
       all: 'All', hat: 'Hats', hair: 'Hair', face: 'Face', neck: 'Neck', shoulder: 'Shoulders', front: 'Front', back: 'Back', waist: 'Waist', tops: 'Tops', bottoms: 'Bottoms', swapped: 'Replaced (10 max):', error: 'Nothing changed. Reload the page and try again.' };
   // Page Roblox en allemand : les libellés anglais passent par le dictionnaire de content/lang-de.js.
   if (!fr) for (const k in L) L[k] = globalThis.RoNoteDE?.(L[k]) ?? L[k];
-  if (!fr) L.back = globalThis.RoNoteDE?.('Back (accessory)') ?? 'Back';   // « Back » seul y veut dire « Zurück »
+  if (!fr) { const de = globalThis.RoNoteDE?.('Back (accessory)'); if (de === 'Rücken') L.back = de; }   // « Back » seul y veut dire « Zurück »
   const ACC_MAX = 10;              // la limite du serveur (hook.js)
   const ACC = new Set([8, 41, 42, 43, 44, 45, 46, 47]);
   const CLOTHES = new Set([2, 11, 12, 64, 65, 66, 67, 68, 69, 70, 71, 72]);
@@ -116,6 +116,18 @@
   const PAGE = `:has(> .left-wrapper-placeholder){display:flow-root}
     .left-wrapper-placeholder{position:sticky;top:var(--rn-top,52px);height:auto!important} .left-wrapper{height:auto!important}
     .rn-finding .right-panel .tab-content{display:none}`;
+  // Pendant que Roblox dessine : un trait qui glisse en bas de l'aperçu, l'ancien avatar reste visible.
+  const DRAW = `:host{position:absolute;left:0;right:0;bottom:0;height:3px;overflow:hidden;z-index:2;pointer-events:none;opacity:0;transition:opacity .2s} :host(.on){opacity:1}
+    i{display:block;width:35%;height:100%;border-radius:3px;background:#5b8cff;animation:g 1.1s ease-in-out infinite alternate} @keyframes g{from{transform:translateX(-20%)}to{transform:translateX(205%)}}
+    @media (prefers-reduced-motion:reduce){i{width:100%;animation:none}}`;
+  let line = null;
+  function drawing(on) {
+    const box = document.querySelector('.avatar-back');
+    if (!box) return;
+    if (!line) { line = document.createElement('div'); line.dataset.rn = 'avatar-draw'; line.attachShadow({ mode: 'open' }).innerHTML = `<style>${DRAW}</style><i></i>`; }
+    if (!line.isConnected) box.append(line);
+    line.classList.toggle('on', on);
+  }
   const PILL = `:host{position:absolute;z-index:2}
     button{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:6px;height:var(--h,40px);padding:0 14px 0 12px;border:0;border-radius:var(--r,8px);
       background:#335fff;color:#fff;font:600 14px/1 "Builder Sans",system-ui,sans-serif;cursor:pointer;white-space:nowrap;
@@ -180,7 +192,7 @@
   const face = (a) => { const src = thumbs.get(a.id); return src ? `<img alt="" src="${esc(src)}">` : `<span>${esc((a.name || '?').trim().charAt(0).toUpperCase())}</span>`; };
   function tile(a, off) {
     const v = values.get(a.id), name = esc(a.name) + (v ? ` · ${short(v)}` : '');
-    return `<div class="t${gone.has(a.id) ? ' out' : ''}" data-id="${Number(a.id)}"><a href="/catalog/${Number(a.id)}" target="_blank" rel="noopener" title="${name}" aria-label="${name}">${face(a)}</a>${
+    return `<div class="t${gone.has(a.id) ? ' out' : ''}" data-id="${Number(a.id)}" data-type="${Number(a.assetType?.id)}"><a href="/catalog/${Number(a.id)}" target="_blank" rel="noopener" title="${name}" aria-label="${name}">${face(a)}</a>${
       off ? `<button class="x" type="button" data-off="${Number(a.id)}" title="${esc(L.off)}" aria-label="${esc(L.off)} ${name}">${X}</button>` : ''}</div>`;
   }
 
@@ -285,7 +297,7 @@
   }
   function card(a) {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'it'; b.dataset.it = a.id; b.title = a.name;
+    b.type = 'button'; b.className = 'it'; b.dataset.it = a.id; b.dataset.type = a.type; b.title = a.name;
     b.append(document.createElement('span'), Object.assign(document.createElement('b'), { textContent: a.name }));
     return b;
   }
@@ -398,6 +410,8 @@
       if (!busy) { undo = full; if (!full) note = ''; }
       full = false;
       if (!busy) refresh();   // un ordre de RoNote : la réponse de l'éditeur suit, avec la tenue
+    } else if (d?.__ronote === 'avatar-draw') {
+      drawing(!!d.on);
     } else if (d?.__ronote === 'avatar-full') {
       full = true;
       note = `${L.swapped} ${(d.names || []).join(', ')}`;

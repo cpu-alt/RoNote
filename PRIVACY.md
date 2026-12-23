@@ -249,7 +249,8 @@ On `roblox.com/my/avatar`, the RoNote panel can also **change what your avatar
 wears** (`avatar.roblox.com`), only when you click: wear or remove an accessory,
 put an outfit back on. When you use its search, it reads the list of your
 accessories and clothing on `avatar.roblox.com`, and their thumbnails on `thumbnails.roblox.com`.
-That list only lives in the open page; nothing is sent to RoNote or Neuronal.
+That list only lives in the open page. To show the preview sooner, it asks `avatar.roblox.com` to draw
+the outfit you pick or the accessory you hover, without saving anything; nothing is sent to RoNote or Neuronal.
 
 When you use a **trial key** given by the Neuronal staff, RoNote sends Neuronal the key and the IDs of
 the Roblox accounts your RoNote follows. Neuronal keeps them with your Discord account to check that a
