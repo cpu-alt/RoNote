@@ -125,6 +125,7 @@ jobs:
 
       - name: Firefox Add-ons
         # Indépendant de l'étape Chrome : un refus du Web Store ne bloque pas Firefox.
+        # --approval-timeout 0 : la review de Mozilla peut durer des jours, on ne l'attend pas.
         if: ${{ !cancelled() && steps.release.outcome == 'success' && env.AMO_JWT_ISSUER != '' }}
         env:
           AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
@@ -132,5 +133,6 @@ jobs:
           npx --yes web-ext sign \
             --source-dir dist/firefox \
             --channel listed \
+            --approval-timeout 0 \
             --api-key "$AMO_JWT_ISSUER" \
             --api-secret "$AMO_JWT_SECRET"
