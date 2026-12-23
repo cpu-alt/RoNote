@@ -414,6 +414,14 @@ async function schedule(job, when) {
   await safe(() => B.alarms.create(alarmOf(job.slot), { when }));
 }
 
+/** Au démarrage et après une mise à jour : un envoi en cours dont l'alarme a disparu la retrouve, sinon il s'arrêtait en silence. */
+export async function rearmJobs(clock = Date.now) {
+  for (const j of await getJobs()) {
+    if (j?.status !== 'running' || await B.alarms.get(alarmOf(j.slot))) continue;
+    await safe(() => B.alarms.create(alarmOf(j.slot), { when: Math.max(j.nextAt || 0, clock() + 30_000) }));
+  }
+}
+
 /** Les joueurs qui ont déjà un trade de moi en attente (la liste des Envoyés déjà en mémoire : aucune requête). */
 async function pendingSet(deps) {
   const ids = deps.pendingWith ? await safe(() => deps.pendingWith(), null) : null;

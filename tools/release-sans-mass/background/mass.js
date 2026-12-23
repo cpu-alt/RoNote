@@ -6,6 +6,7 @@ export const ALARM = 'ronote:mass';
 const off = async () => ({ error: 'unavailable' });
 export const massTick = async () => {};
 export const massWatch = async () => {};
+export const rearmJobs = async () => {};
 export const startJob = off;
 export const controlJob = async () => null;
 export const updateJob = async () => ({ error: 'gone' });

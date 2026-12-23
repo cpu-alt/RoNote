@@ -48,7 +48,7 @@ import {
 } from './cards.js';
 import { alarmSlot as massAlarmSlot, massTick, startJob as massStart, controlJob as massControl, previewFlow as massPreview,
   getJobs as massJobs, listFlows as massFlows, saveFlow as massSaveFlow, deleteFlow as massDeleteFlow, massWatch, needsElite as massNeedsElite,
-  twoStepWaiting as massTwoStepWaiting, twoStepDone as massTwoStepDone, updateJob as massUpdate } from './mass.js';
+  twoStepWaiting as massTwoStepWaiting, twoStepDone as massTwoStepDone, updateJob as massUpdate, rearmJobs as massRearm } from './mass.js';
 import { updateInfo, checkForUpdate, installNow, onUpdateAvailable } from './update.js';
 
 const ALARM = 'ronote:poll';
@@ -153,6 +153,7 @@ B.runtime.onInstalled.addListener(async (details) => {
   await safe(() => syncAdFree(settings));
   // Les alarmes ne survivent pas toujours à une mise à jour de l'extension : sans ça, l'auto-post s'arrêtait en silence.
   await safe(() => scheduleTradeAds());
+  await safe(() => massRearm());
   if (details.reason === 'update') {
     // La version d'avant : « Quoi de neuf » déplie toutes les versions sautées depuis (options.js).
     if (details.previousVersion) await B.storage.local.set({ updatedFrom: details.previousVersion }).catch(() => {});
@@ -185,6 +186,7 @@ B.runtime.onStartup?.addListener(async () => {
   await applySidePanel(settings);
   await safe(() => syncAdFree(settings));
   await safe(() => scheduleTradeAds());
+  await safe(() => massRearm());
   await safe(syncFromCloud);
   safe(() => checkForUpdate());
   tick('startup');

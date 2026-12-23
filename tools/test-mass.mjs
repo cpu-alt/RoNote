@@ -17,7 +17,7 @@ globalThis.chrome = {
     async set(obj) { for (const [k, v] of Object.entries(obj)) store.set(k, clone(v)); },
     async remove(k) { for (const x of [].concat(k)) store.delete(x); }
   } },
-  alarms: { async clear(n) { alarms.delete(n); }, async create(n, o) { alarms.set(n, o); } },
+  alarms: { async get(n) { return alarms.get(n); }, async clear(n) { alarms.delete(n); }, async create(n, o) { alarms.set(n, o); } },
   runtime: { getManifest: () => ({ version: '9.9.9' }) }
 };
 
@@ -341,6 +341,20 @@ const ready = () => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['ac
     check('un trade parti il y a 30 s : le suivant attend, même d’un autre envoi', close.n === 0 && close.j.nextAt === now - 30e3 + 96e3 && free.n === 1);
     const old = M.ensureGraph({ ...ready(), blocks: ready().blocks.map(b => (b.type === 'pace' ? { ...b, delay: 60 } : b)) });
     check('ancien scénario à 60 s : remonté à 2 min', old.blocks.find(b => b.type === 'pace').delay === 120 && M.compileFlow(old).pace.delay === 120);
+  }
+  {
+    const dr = deps();
+    await R.startJob(ready(), dr, clock);
+    await new Promise(res => setTimeout(res, 10));
+    const at = alarms.get(R.ALARM).when;
+    await R.rearmJobs(clock);
+    const kept = alarms.get(R.ALARM).when === at;
+    alarms.delete(R.ALARM);
+    await R.rearmJobs(clock);
+    check('alarme perdue à une mise à jour : reposée à la même heure, une alarme en place reste', kept && alarms.get(R.ALARM)?.when === at);
+    await R.controlJob('stop', dr, clock); await R.controlJob('clear', dr, clock); store.delete('massSent');
+    await R.rearmJobs(clock);
+    check('… rien pour un envoi arrêté', !alarms.has(R.ALARM));
   }
   {
     // Bloc Limites (20 déc.) : un plafond sur 24 h plus bas que celui de Roblox, et une durée maximale.
