@@ -3,6 +3,13 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## En préparation
+
+- **Code 2FA, demandé une seule fois** : RoNote oubliait la demande au bout d’une trentaine de secondes sans activité, le temps de prendre ton téléphone, et recommençait. Elle est maintenant gardée, et une demande de trade restée ouverte longtemps est rouverte toute seule avec le même code. Deux trades bloqués en même temps ne demandent qu’un code ; déverrouiller RoNote quelque part termine les demandes ouvertes ailleurs.
+- **Code automatique plus fiable** : un code refusé est retenté avec le suivant avant de te déranger, et l’heure de Roblox sert à la place de celle du PC quand elles diffèrent.
+- **Mass send, un seul mot de passe par envoi** : tapé au lancement ou pendant l’envoi, il vaut jusqu’à la fin, même si la durée choisie dans les réglages passe (sauf si tu as choisi de ne jamais garder la clé). Déjà déverrouillé, rien n’est demandé. Une seule fenêtre de code par envoi, et la page ne redemande plus le mot de passe à côté.
+- **Photo de profil** : elle suit ton avatar quelques secondes après un changement sur Roblox, et se met à jour à l’ouverture du popup, pour tous les comptes du menu.
+
 ## v2.20.2 : le Mass send arrive, l’onglet Premium refait
 
 Première version publiée avec le **Mass send** : un trade monté une fois, envoyé à plein de joueurs, tout seul. Tout ce

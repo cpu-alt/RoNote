@@ -1,6 +1,6 @@
 # Politique de confidentialité : RoNote
 
-**Dernière mise à jour : 15 novembre 2026 · Version 2.17.0**
+**Dernière mise à jour : 23 décembre 2026 · Version 2.20.2**
 
 *[English version](PRIVACY.md)*
 
@@ -214,7 +214,9 @@ du navigateur (`storage.session` : jamais écrite sur le disque, effacée à la 
 *Verrouiller*), lisible par l'extension seule, pas par les pages web. Pendant ce temps, RoNote remplit le code tout
 seul : dans RoNote, et dans la fenêtre de vérification de Roblox sur roblox.com, où la page ne reçoit que le code à
 6 chiffres du moment, jamais la clé, et seulement si la première méthode de ton compte est l'application
-d'authentification. *Retirer* l'efface, sur tous tes PC. À savoir : la clé
+d'authentification. Quand tu lances un mass send avec le code déverrouillé, ou que tu tapes ton mot de passe pour lui, cet envoi
+garde la clé dans la même mémoire de session jusqu'à sa fin, même si la durée choisie passe (jamais si tu as choisi de ne pas la
+garder ouverte, sauf si tu lies toi-même le code à l'envoi). *Retirer* l'efface, sur tous tes PC. À savoir : la clé
 et ta session Roblox sont alors sur le même ordinateur, protégées par ce seul mot de
 passe ; choisis-en un solide, qui ne sert nulle part ailleurs.
 

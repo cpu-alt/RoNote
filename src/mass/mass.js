@@ -326,7 +326,7 @@ function rowsOf(b) {
     case 'deals': return [[tt('Annonces'), sinceShort(b.since)], [tt('Note'), n(b.grades) ? [...b.grades] : tt('toutes')],
       ...pics(tt('il propose'), b.offers), ...pics(tt('il demande'), b.wants)];
     case 'partners': return [[tt('Période'), j(b.days)], [tt('Au plus'), String(b.max)]];
-    case 'account': return [[tt('Échangeables'), S.mine ? String(S.mine.filter(i => !i.onHold).length) : '…'], [tt('Code 2FA'), tt(b.twofa ? 'automatique' : 'à la main')]];
+    case 'account': return [[tt('Échangeables'), S.mine ? String(S.mine.filter(i => !i.onHold).length) : '…'], [tt('Code 2FA'), tt(b.twofa || S.auth.open || S.auth.held ? 'automatique' : 'à la main')]];
     case 'fallback': { const ks = (b.kinds || []).filter(k => FALLBACKS[k]).map(k => tt(FALLBACKS[k][0])); return [[tt('Essaie'), ks.length ? ks : tt('rien')]]; }
     case 'pace': return [[tt('Entre deux trades'), tt('{n} s au moins', { n: b.delay })], [tt('Arrêt'), stopSay(b)],
       ...(dayCap(b) < DAY_LIMIT ? [[tt('Sur 24 h'), tt('{n} trades au plus', { n: dayCap(b) })]] : [])];
@@ -1852,12 +1852,9 @@ async function refreshAuth() {
   // Le code 2FA se règle dans la fiche du Compte depuis le 18 déc. : sans elle ici, « Lier » ne montrait aucun résultat.
   if (['auth', 'account'].includes(block()?.type)) renderInspector();
 }
-/** Le champ du mot de passe et son bouton ; `then` : « resume » relance l'envoi une fois lié. */
-const authLink = (then = '') => S.auth.open
-  ? `<div class="auth-row"><button class="btn primary" type="button" data-auth-link="${then}">${ic('lock')}<span>${esc(then ? tt('Lier et reprendre') : tt('Lier à l’envoi'))}</span></button></div>
-     <small class="auth-hint">${esc(tt('Ton code 2FA automatique est déjà déverrouillé : pas besoin du mot de passe.'))}</small>`
-  : `<div class="auth-row">${pwField(`<input class="inp auth-pw" type="password" autocomplete="off" spellcheck="false" placeholder="${esc(tt('Mot de passe RoNote'))}" aria-label="${esc(tt('Mot de passe RoNote'))}">`)}
-     <button class="btn primary" type="button" data-auth-link="${then}">${esc(then ? tt('Lier et reprendre') : tt('Lier'))}</button></div>
+/** Le champ du mot de passe et son bouton. */
+const authLink = () => `<div class="auth-row">${pwField(`<input class="inp auth-pw" type="password" autocomplete="off" spellcheck="false" placeholder="${esc(tt('Mot de passe RoNote'))}" aria-label="${esc(tt('Mot de passe RoNote'))}">`)}
+     <button class="btn primary" type="button" data-auth-link>${esc(tt('Lier'))}</button></div>
      <small class="auth-err" role="alert"></small>`;
 function authCards() {
   if (!S.me) return `<p class="err-t">${esc(tt('Connecte-toi sur roblox.com, puis recharge cette page.'))}</p>`;
@@ -1875,7 +1872,7 @@ function authCards() {
     + note(tt('La clé reste dans la mémoire du navigateur pendant l’envoi, jamais sur le disque, et n’est rendue qu’au Mass send : elle s’efface à la fin de l’envoi, avec « Délier » ou à la fermeture du navigateur.'));
 }
 async function linkAuth(btn) {
-  const id = Number(S.me) || 0, box = btn.closest('.gp, .run-auth') || document;
+  const id = Number(S.me) || 0, box = btn.closest('.gp') || document;
   const pw = box.querySelector('.auth-pw'), err = box.querySelector('.auth-err');
   let secret = await openSecret(id).catch(() => null);
   if (!secret) {
@@ -1893,22 +1890,32 @@ async function linkAuth(btn) {
   await refreshAuth();
   return true;
 }
-/** Avant de lancer : un bloc Authentificateur relié doit être lié (sans mot de passe si le code est déjà déverrouillé). */
-async function authReady(flow) {
-  const b = activeBlocks(flow).find(x => x.type === 'auth');
-  if (!b) return true;
+/**
+ * Lie le code 2FA à l'envoi, au lancement comme à la reprise : déverrouillé, il se lie sans rien demander, et tient
+ * jusqu'à la fin même si la durée choisie dans les réglages passe. `ask` : sinon, demander le mot de passe (une fois).
+ * Rend true, false (refusé) ou 'none' (code automatique pas activé).
+ */
+async function tieAuth(ask) {
   await refreshAuth();
   if (S.auth.held) return true;
-  if (S.auth.open) { const s = await openSecret(S.me).catch(() => null); if (s && await holdForMass(S.me, s).catch(() => false)) { await refreshAuth(); return true; } }
-  // Le mot de passe se demande ici, au moment de lancer : Entrée, et l'envoi continue.
-  if (S.auth.vault) {
-    const secret = await askSecret();
+  let secret = S.auth.open ? await openSecret(S.me).catch(() => null) : null;
+  if (!secret) {
+    if (!ask) return true;
+    if (!S.auth.vault) return 'none';
+    secret = await askSecret();
     if (!secret) return false;
     await keepOpen(S.me, secret);
-    if (await holdForMass(S.me, secret).catch(() => false)) { await refreshAuth(); return true; }
-    toast(tt('Ton navigateur ne peut pas garder la clé ouverte.'));
-    return false;
   }
+  const held = await holdForMass(S.me, secret).catch(() => false);
+  await refreshAuth();
+  if (!held && ask) toast(tt('Ton navigateur ne peut pas garder la clé ouverte.'));
+  return held || !ask;
+}
+/** Avant de lancer : le code 2FA lié s'il peut l'être ; exigé si le scénario le demande (bloc Compte). */
+async function authReady(flow) {
+  const b = activeBlocks(flow).find(x => x.type === 'auth');
+  const ok = await tieAuth(!!b);
+  if (ok !== 'none') return ok;
   if (flow === S.flow) focusBlock(b.id);
   toast(tt('Active d’abord le code 2FA automatique.'));
   return false;
@@ -2281,11 +2288,9 @@ function renderRun() {
         : `<button class="btn ghost" data-ctl="clear">${esc(tt('Effacer'))}</button>`}
     </div>
     ${j.cfg?.pace?.endless ? '' : `<div class="run-bar"><i style="width:${Math.min(100, (j.stats.sent / max) * 100)}%"></i></div>`}
-    ${j.status === 'paused' && j.reason === '2sv' && j.cfg?.auth ? `<div class="run-why run-auth">${esc(tt(S.auth.held
-      ? 'Roblox a refusé le code automatique, ou demande un code par e-mail ou SMS : vérifie que l’heure de ton PC est réglée sur automatique et que ta 2FA Roblox passe par l’application d’authentification, puis reprends.'
-      : 'Roblox demande le code 2FA, et la clé n’est plus liée (navigateur relancé, ou verrouillée) : lie-la pour reprendre.'))}
-      ${!S.auth.held && S.auth.vault ? authLink('resume') : ''}</div>`
-    : j.status === 'paused' && j.reason === '2sv' && j.tsv ? `<div class="run-why">${esc(tt('Roblox demande le code 2FA : tape-le dans la fenêtre RoNote qui vient de s’ouvrir. Le trade part et l’envoi reprend tout seul.'))}
+    ${j.status === 'paused' && j.reason === '2sv' && j.tsv ? `<div class="run-why">${esc(tt(j.tsv.autoFailed
+      ? 'Roblox a refusé le code automatique : la clé enregistrée n’est sans doute plus la bonne. Tape le code de ton application pour continuer.'
+      : 'Roblox demande le code 2FA : tape-le dans la fenêtre RoNote. L’envoi reprend tout seul ensuite.'))}
       <button class="btn" data-ctl="code">${ic('lock')}<span>${esc(tt('Taper le code'))}</span></button></div>`
     : WHY[j.reason] ? `<div class="run-why">${esc(tt(WHY[j.reason]))}</div>` : ''}
     ${asking ? `<div class="run-ask"><div class="run-ask-h">${ic('check')}<b>${esc(tt('Ce trade attend ton accord'))}</b>
@@ -2571,22 +2576,18 @@ function bind() {
   $('#preview').addEventListener('click', preview);
   $('#dev').addEventListener('click', () => launch(true));
   $('#start').addEventListener('click', () => launch(false));
-  // Le bloc Authentificateur : dans l'inspecteur, ou sous un envoi en pause (« Lier et reprendre »).
+  // Le code 2FA, dans la fiche du Compte.
   document.addEventListener('click', async (ev) => {
     const b = ev.target.closest('[data-auth-link], [data-auth-unlink], [data-auth-setup]');
     if (!b) return;
     if (b.matches('[data-auth-setup]')) { openSetupBeside(windowId); return; }
     if (b.matches('[data-auth-unlink]')) { await releaseMass(); await refreshAuth(); return; }
-    if (await linkAuth(b) && b.dataset.authLink === 'resume') {
-      const slot = S.job?.slot || 0;
-      const r = await send('control', { action: 'resume', slot });
-      S.jobs[slot] = r?.job ?? null; renderRun(); renderButtons();
-    }
+    await linkAuth(b);
   });
   document.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Enter' || !ev.target.matches?.('.auth-pw')) return;
     ev.preventDefault();
-    ev.target.closest('.gp, .run-auth')?.querySelector('[data-auth-link]')?.click();
+    ev.target.closest('.gp')?.querySelector('[data-auth-link]')?.click();
   });
   $('#run').addEventListener('click', async (ev) => {
     const tab = ev.target.closest('[data-slot]');
@@ -2596,13 +2597,9 @@ function bind() {
     const b = ev.target.closest('[data-ctl]');
     if (!b) return;
     if (b.dataset.ctl === 'stop' && !(await dialog({ title: tt('Arrêter l’envoi ?'), text: tt('Les trades déjà envoyés restent envoyés ; plus rien ne part ensuite.'), ok: tt('Arrêter'), cancel: tt('Continuer'), danger: true }))) return;
-    // Reprendre un envoi avec Authentificateur : la clé liée d'abord (le panneau montre le champ).
-    if (b.dataset.ctl === 'resume' && S.job?.cfg?.auth && !S.auth.held) {
-      if (S.auth.open) { const sec = await openSecret(S.me).catch(() => null); if (sec) await holdForMass(S.me, sec).catch(() => {}); await refreshAuth(); }
-      if (!S.auth.held) { $('#run .auth-pw')?.focus(); toast(tt('Lie d’abord l’Authentificateur : ton mot de passe RoNote, une fois.')); return; }
-    }
+    if (b.dataset.ctl === 'resume' && !(await tieAuth(!!S.job?.cfg?.auth))) return;
     const slot = S.job?.slot || 0;
-    // La fenêtre du code 2FA, fermée trop tôt : rouverte (le défi attend encore, 5 min).
+    // La fenêtre du code 2FA, fermée trop tôt : rouverte (le défi est gardé, ou rouvert).
     if (b.dataset.ctl === 'code') { await send('code', { slot }); return; }
     const r = await send('control', { action: b.dataset.ctl, slot });
     S.jobs[slot] = r?.job ?? null; renderRun(); renderButtons();

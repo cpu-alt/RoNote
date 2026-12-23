@@ -2,6 +2,7 @@ import { B, safe } from '../common/shim.js';
 import * as api from '../common/api.js';
 import { ApiError } from '../common/api.js';
 import { openSecret, useOpen, massSecret, codeNow } from '../common/totp.js';
+import { TWO_STEP_TTL, putPending, getPending, dropPending, noteVerified, verifiedSince, autoFinish } from './twostep.js';
 import {
   getSettings, saveSettings, replaceSettings, cleanSettings, getState, setState, getStreams, saveStreams,
   pushHistory, getHistory, keepWithToday, clearHistory, getPortfolio, savePortfolio,
@@ -20,7 +21,7 @@ import { buildPortfolio, portfolioThumbKeys, attachPortfolioThumbs } from '../co
 import { detectRevaluations, newestRevision } from '../common/revalue.js';
 import { passesFilters } from '../common/filters.js';
 import { historyFor, thinSeries, playerFaces, partnerTimeline, partnerStats } from '../common/player.js';
-import { eachLimit, inQuietHours, newestEntries, serialQueue } from '../common/utils.js';
+import { eachLimit, inQuietHours, newestEntries, serialQueue, sleep } from '../common/utils.js';
 import { pollStream, markSeen, directionOf } from './streams.js';
 import { neuronalPlayerTrades, neuronalLookup, neuronalProfiles, neuronalDeals, neuronalBots, neuronalBestPrices, neuronalProjected, neuronalDemand, shareWithNeuronal, sharePrices, notePrices, neuronalExternal, syncHelloScript, neuronalForget, neuronalWatch, neuronalRoop, neuronalPeek } from './neuronal.js';
 import { premiumStatus, premiumConnect, premiumKey, premiumLink, premiumVerify, premiumRobloxOAuth, premiumCancel, premiumLogout, premiumShowcase, premiumGet, premiumHeaders, premiumHas, premiumTrial, premiumElite } from './premium.js';
@@ -727,10 +728,42 @@ async function setIdentity(state, me) {
   const prev = (state.accounts || []).find(a => Number(a.id) === Number(me.id));
   // Identite gardee en memoire : rien de neuf a apprendre, sauf au premier passage.
   if (me.cached && prev) return;
-  const avatar = await safe(() => api.getUserHeadshot(me.id), null) || prev?.avatar || null;
+  // Relue avec l'identité (toutes les 15 min) : gardée en mémoire, la photo ne changeait plus tant que le worker vivait.
+  const avatar = (await safe(() => api.getUserHeadshots([me.id], true), {}))[me.id] || prev?.avatar || null;
   state.userAvatar = avatar;
   const entry = { id: Number(me.id), name: state.userLogin, displayName: me.displayName || me.name || '', avatar, at: Date.now() };
   state.accounts = [entry, ...(state.accounts || []).filter(a => Number(a.id) !== Number(me.id))].slice(0, ACCOUNTS_CAP);
+}
+
+/**
+ * Les photos des comptes du menu, en une requête : à l'ouverture du popup (5 min au moins entre deux) et juste après un
+ * changement d'avatar. Les liens de Roblox expirent : les autres comptes finissaient sans image.
+ */
+let avatarsAt = 0;
+async function refreshAvatars(force = false) {
+  if (!force && Date.now() - avatarsAt < 5 * 60e3) return;
+  const st = await getState();
+  const ids = [...new Set([st.userId, ...(st.accounts || []).map(a => a.id)].map(Number).filter(Boolean))];
+  if (!ids.length) return;
+  avatarsAt = Date.now();
+  const got = await safe(() => api.getUserHeadshots(ids, true), {});
+  const same = (got[st.userId] || st.userAvatar) === st.userAvatar && (st.accounts || []).every(a => (got[a.id] || a.avatar) === a.avatar);
+  if (same) return;
+  await editStore((s) => {
+    if (got[s.userId]) s.userAvatar = got[s.userId];
+    s.accounts = (s.accounts || []).map(a => (got[a.id] ? { ...a, avatar: got[a.id] } : a));
+  });
+}
+/** L'avatar vient de changer : Roblox met quelques secondes à redessiner la photo, on la relit jusqu'à la nouvelle. */
+let avatarRun = 0;
+async function avatarChanged() {
+  const run = ++avatarRun, before = (await getState()).userAvatar;
+  for (const s of [2, 5, 12]) {
+    await sleep(s * 1000);
+    if (run !== avatarRun) return;               // encore un changement : son propre suivi prend la suite
+    await refreshAvatars(true);
+    if ((await getState()).userAvatar !== before) return;
+  }
 }
 
 /** Apres un changement de compte : photo silencieuse des flux sans attendre la cadence. */
@@ -1395,46 +1428,124 @@ async function uiData({ lite = false, bare = false } = {}) {
 
 const presenceCache = { key: '', at: 0, map: {} };
 const searchCache = new Map();
-// Défis 2SV en attente de code : clé → { challenge, media, msg, at }. En mémoire seulement
-// (le code expire vite côté Roblox) ; un service worker endormi oblige juste à renvoyer.
-const twoStepPending = new Map();
-const TWO_STEP_TTL = 5 * 60e3;
+// Une vérification à la fois : deux envois refusés ensemble ne demandent qu'un code (le second profite du premier).
+const twoStepQueue = serialQueue();
+/** La clé qui peut répondre seule : déverrouillée, ou liée à l'envoi pour le Mass send (totp.js holdForMass). */
+const twoStepSecret = async (uid, mass) => (await useOpen(uid)) || (mass ? await massSecret(uid) : null);
+
+/**
+ * Roblox demande la 2SV pour l'action `msg`. Dans l'ordre : une vérification des trades réussie entre-temps suffit ;
+ * la clé déverrouillée répond seule ; sinon le défi est gardé (twostep.js) et la réponse demande le code.
+ */
 async function askTwoStep(challenge, msg, sender = null) {
   const need = { challenge: true, error: 'vérification en deux étapes requise' };
   if (challenge === true || msg.challengeHeaders) return need;
-  const me = (await getState()).userId;
-  // Mass send : le code automatique déverrouillé (ou lié à l'envoi par son bloc Authentificateur, totp.js holdForMass)
-  // répond seul ; sinon l'envoi se met en pause et une fenêtre demande le code (16 déc., mass.js twoStepDone).
-  const mine = async (uid) => (await useOpen(uid)) || (msg.mass ? await massSecret(uid) : null);
-  let media = null;
-  try { media = await api.twoStepStart(challenge, me); } catch { media = null; }
-  if (!media) return need;
-  const userId = Number(challenge?.meta?.userId) || Number(me) || 0;
-  // Code automatique déverrouillé (totp.js, « Remplir le code tout seul ») : on répond nous-mêmes, sans rien demander.
-  let autoFailed = false;
-  if (media === 'authenticator') {
-    const secret = await mine(userId);
+  const me = Number((await getState()).userId) || 0;
+  const out = await twoStepQueue(async () => {
+    const friction = challenge.type === 'tradefriction';
+    if (friction && !msg.twoStepShared && await verifiedSince(me, challenge.at || Date.now())) return { replay: { twoStepShared: true } };
+    let media = null;
+    try { media = await api.twoStepStart(challenge, me); } catch { media = null; }
+    if (!media) return { reply: need };
+    const userId = Number(challenge?.meta?.userId) || me;
+    const secret = media === 'authenticator' ? await twoStepSecret(userId, msg.mass) : null;
+    let autoFailed = false;
     if (secret) {
       try {
-        const headers = await api.twoStepFinish(challenge, media, await codeNow(secret));
-        return handleMessage({ ...msg, challengeHeaders: headers }, sender);
+        const challengeHeaders = await autoFinish(challenge, media, secret);
+        if (friction) await noteVerified(userId);
+        return { replay: { challengeHeaders } };
       } catch (e) {
-        if (!e?.badCode) return { error: String(e?.message || e) };
-        autoFailed = true;                       // l'heure du PC, ou une clé périmée : on demande à la main
+        if (!e?.badCode) return { reply: { error: String(e?.message || e), status: Number(e?.status) || 0 } };
+        autoFailed = true;                       // deux codes refusés : la clé enregistrée n'est plus la bonne
       }
     }
+    const key = crypto.randomUUID(), at = Date.now();
+    await putPending(key, { challenge, media, msg, userId, at, openedAt: at });
+    // Le compte : le popup y cherche un coffre de code automatique (src/common/totp.js).
+    return { reply: { twoStep: { key, media, userId, ...(autoFailed ? { autoFailed: true } : {}) } } };
+  });
+  return out.replay ? handleMessage({ ...msg, ...out.replay }, sender) : out.reply;
+}
+
+/**
+ * La réponse à un défi gardé : le code tapé (`code`), ou `auto` quand la clé vient d'être déverrouillée. L'action part
+ * ensuite. Un défi « trade » trop vieux est rouvert avec le même code ; un trade du Mass send resté en attente aussi
+ * longtemps n'est pas renvoyé tel quel (les values ont pu bouger) : l'envoi reprend et recontrôle ce joueur.
+ */
+async function answerTwoStep(msg, sender) {
+  const key = String(msg.key || '');
+  let p = await getPending(key);
+  const mass = !!p?.msg?.mass;
+  // Un envoi du mass send arrêté (ou repris sans code) entre-temps : son trade ne part plus.
+  if (!p || (mass && !(await massTwoStepWaiting(key)))) { await dropPending(key); return { error: 'expired' }; }
+  const friction = p.challenge.type === 'tradefriction', old = () => Date.now() - p.openedAt > TWO_STEP_TTL;
+  const step = await twoStepQueue(async () => {
+    if (friction && await verifiedSince(p.userId, p.at)) return { shared: true };
+    if (old() && !(friction && p.media === 'authenticator')) { await dropPending(key); return { reply: { error: 'expired' } }; }
+    if (msg.resend) {
+      try { await api.twoStepStart(p.challenge); return { reply: { ok: true } }; } catch (e) { return { reply: { error: String(e?.message || e) } }; }
+    }
+    const secret = msg.auto ? await twoStepSecret(p.userId, mass) : null;
+    if (msg.auto && !secret) return { reply: { locked: true } };
+    try {
+      if (old()) {
+        const { challengeId, ...meta } = p.challenge.meta;
+        const challenge = { ...p.challenge, meta };
+        if (await api.twoStepStart(challenge, p.userId) !== p.media) { await dropPending(key); return { reply: { error: 'expired' } }; }
+        p = { ...p, challenge, openedAt: Date.now() };
+        await putPending(key, p);
+      }
+      const headers = secret ? await autoFinish(p.challenge, p.media, secret) : await api.twoStepFinish(p.challenge, p.media, msg.code);
+      if (friction) await noteVerified(p.userId);
+      return { headers };
+    } catch (e) {
+      return { reply: e?.badCode ? { badCode: true } : { error: String(e?.message || e) } };
+    }
+  });
+  if (step.reply) return step.reply;
+  await dropPending(key);
+  if (mass && (step.shared || Date.now() - p.at > TWO_STEP_TTL)) {
+    await massTwoStepDone(key, {}, massDeps());
+    return { ok: true, resumed: true };
   }
-  for (const [k, v] of twoStepPending) if (Date.now() - v.at > TWO_STEP_TTL) twoStepPending.delete(k);
-  const key = crypto.randomUUID();
-  twoStepPending.set(key, { challenge, media, msg, at: Date.now() });
-  // Le compte : le popup y cherche un coffre de code automatique (src/common/totp.js).
-  return { twoStep: { key, media, userId, ...(autoFailed ? { autoFailed: true } : {}) } };
+  // Le code vient d'être accepté : un échec à partir d'ici vient du trade, pas du code (`codeOk`, 12 déc.).
+  const res = await handleMessage({ ...p.msg, ...(step.shared ? { twoStepShared: true } : { challengeHeaders: step.headers }) }, sender);
+  if (mass) await safe(() => massTwoStepDone(key, res, massDeps()));
+  // La vérification vaut pour le compte : l'autre envoi qui attendait un code repart aussi.
+  if (friction) for (const j of await safe(massJobs, [])) {
+    if (j?.status === 'paused' && j.reason === '2sv' && j.tsv && j.tsv.key !== key) {
+      await dropPending(j.tsv.key);
+      await closeCodeWindow(j.slot || 0);
+      await safe(() => massTwoStepDone(j.tsv.key, {}, massDeps()));
+    }
+  }
+  return res?.error ? { ...res, codeOk: true } : res;
+}
+
+/* La fenêtre du code du mass send : une seule par envoi, ramenée devant plutôt que rouverte. */
+const codeWinKey = (slot) => 'massCodeWin:' + slot;
+async function closeCodeWindow(slot) {
+  const s = B.storage.session, k = codeWinKey(slot), w = (await safe(() => s.get(k), {}))?.[k];
+  if (!w) return;
+  await safe(() => s.remove(k));
+  await safe(() => B.windows.remove(w.id));
+}
+async function openCodeWindow({ tsv, slot = 0 }) {
+  const s = B.storage.session, k = codeWinKey(slot), w = (await safe(() => s.get(k), {}))?.[k];
+  if (w?.key === tsv.key && await safe(() => B.windows.update(w.id, { focused: true }), null)) return;
+  await closeCodeWindow(slot);
+  const win = await B.windows.create({
+    url: B.runtime.getURL(`popup/tsv-window.html?${new URLSearchParams({ key: tsv.key, media: tsv.media || '', uid: String(tsv.userId || 0), af: tsv.autoFailed ? '1' : '' })}`),
+    type: 'popup', width: 420, height: 280, focused: true
+  });
+  if (win?.id) await safe(() => s.set({ [k]: { id: win.id, key: tsv.key } }));
 }
 
 /* Le code automatique sur roblox.com (content/auto-2sv.js) : la page montre la fenêtre de code de Roblox,
    le script demande le code. Rendu seulement si la clé est déverrouillée, si le compte demande d'abord
    l'application d'authentification (pas un code par e-mail ou SMS), et pas plus de 4 fois par minute. */
-let siteCodes = [], primaryCache = { uid: 0, at: 0, media: null };
+let siteCodes = [], siteStep = 0, primaryCache = { uid: 0, at: 0, media: null };
 async function siteTwoStepCode(sender) {
   if (!/^https:\/\/www\.roblox\.com\//.test(String(sender?.url || sender?.tab?.url || ''))) return {};
   const uid = Number((await getState()).userId) || 0;
@@ -1448,7 +1559,12 @@ async function siteTwoStepCode(sender) {
   }
   if (primaryCache.media !== 'authenticator') return {};
   siteCodes.push(Date.now());
-  return { code: await codeNow((await useOpen(uid)) || secret) };
+  await useOpen(uid);
+  // Une seconde demande dans les mêmes 30 s : le code d'avant a déjà servi, on attend le suivant.
+  const step = () => Math.floor(api.robloxNow() / 30000);
+  if (step() === siteStep) await sleep((siteStep + 1) * 30000 - api.robloxNow() + 250);
+  siteStep = step();
+  return { code: await codeNow(secret, api.robloxNow) };
 }
 
 /**
@@ -1671,10 +1787,7 @@ function massDeps() {
       giveValue: plan.giveValue, getValue: plan.getValue, pct: plan.margin
     }),
     // Roblox demande la 2FA et rien ne répond seul : une petite fenêtre pour taper le code (popup/tsv-window.html).
-    askCode: ({ tsv }) => B.windows.create({
-      url: B.runtime.getURL(`popup/tsv-window.html?${new URLSearchParams({ key: tsv.key, media: tsv.media || '', uid: String(tsv.userId || 0), af: tsv.autoFailed ? '1' : '' })}`),
-      type: 'popup', width: 420, height: 280, focused: true
-    })
+    askCode: openCodeWindow
   };
 }
 
@@ -1694,12 +1807,16 @@ async function massMessage(msg) {
       return massStart(msg.flow, deps, Date.now, { confirm: !!msg.confirm, slots: await safe(premiumElite, false) ? 2 : 1 });
     case 'code': {
       const job = (await massJobs())[Number(msg.slot) === 1 ? 1 : 0];
-      if (job?.tsv && await massTwoStepWaiting(job.tsv.key)) await deps.askCode(job);
+      if (!job?.tsv || !(await massTwoStepWaiting(job.tsv.key))) return { ok: true };
+      // Le défi est oublié (navigateur relancé) : l'envoi reprend, et Roblox en ouvre un autre s'il en veut un.
+      if (await getPending(job.tsv.key)) await deps.askCode(job);
+      else await massControl('resume', deps, Date.now, job.slot || 0);
       return { ok: true };
     }
     case 'update': if (massNeedsElite(msg.flow) && !await safe(premiumElite, false)) return { error: 'elite' };
       return massUpdate(msg.flow, Date.now, Number(msg.slot) === 1 ? 1 : 0);
-    case 'control': return { job: await massControl(String(msg.action || ''), deps, Date.now, Number(msg.slot) === 1 ? 1 : 0) };
+    case 'control': await closeCodeWindow(Number(msg.slot) === 1 ? 1 : 0);   // reprendre ou arrêter : le code demandé ne sert plus
+      return { job: await massControl(String(msg.action || ''), deps, Date.now, Number(msg.slot) === 1 ? 1 : 0) };
     case 'preview': if (massNeedsElite(msg.flow) && !await safe(premiumElite, false)) return { error: 'elite' };
       return massPreview(msg.flow, deps, 5);
     case 'pics': {
@@ -2378,6 +2495,12 @@ async function handleMessage(msg, sender = null) {
       const entry = { id, name: prof?.displayName || prof?.name || '', at: Date.now(), ...(thumb ? { thumb, thumbAt: Date.now() } : {}) };
       return { settings: await saveSettings((cur) => ({ [key]: [entry, ...without(cur)] })) };
     }
+    case 'ronote:avatars':
+      await refreshAvatars();
+      return { ok: true };
+    case 'ronote:avatar-changed':
+      safe(avatarChanged);
+      return { ok: true };
     case 'ronote:headshot':
       return { url: await api.getUserHeadshot(Number(msg.userId)) };
     case 'ronote:mute': {
@@ -2605,24 +2728,8 @@ async function handleMessage(msg, sender = null) {
       const uid = Number((await getState()).userId) || 0;
       return { armed: !!(uid && await openSecret(uid)) };
     }
-    case 'ronote:2sv': {
-      const p = twoStepPending.get(String(msg.key || ''));
-      // Un envoi du mass send arrêté (ou repris sans code) entre-temps : son trade ne part plus.
-      const gone = p?.msg?.mass && !(await massTwoStepWaiting(String(msg.key)));
-      if (!p || gone || Date.now() - p.at > TWO_STEP_TTL) { twoStepPending.delete(String(msg.key || '')); return { error: 'expired' }; }
-      if (msg.resend) {
-        try { await api.twoStepStart(p.challenge); return { ok: true }; } catch (e) { return { error: String(e?.message || e) }; }
-      }
-      let headers;
-      try { headers = await api.twoStepFinish(p.challenge, p.media, msg.code); } catch (e) {
-        return e?.badCode ? { badCode: true } : { error: String(e?.message || e) };
-      }
-      twoStepPending.delete(String(msg.key));
-      // Le code vient d'être accepté : un échec à partir d'ici vient du trade, pas du code (`codeOk`, 12 déc.).
-      const res = await handleMessage({ ...p.msg, challengeHeaders: headers }, sender);
-      if (p.msg.mass) await safe(() => massTwoStepDone(String(msg.key), res, massDeps()));
-      return res?.error ? { ...res, codeOk: true } : res;
-    }
+    case 'ronote:2sv':
+      return answerTwoStep(msg, sender);
 
     case 'ronote:track': {
       // `ids` : le popup desepingle d'un coup les suivis tombes hors de la
@@ -2874,11 +2981,13 @@ async function studioAvatar(msg) {
         };
         await api.saveThumbnailCustomization(body);
         await api.redrawThumbnail().catch(() => {});      // limité par Roblox : l'enregistrement redessine de toute façon
+        if (type === 1) safe(avatarChanged);
         return { ok: true, saved: body };
       }
       case 'reset':
         await api.resetThumbnailCustomization(type);
         await api.redrawThumbnail().catch(() => {});
+        if (type === 1) safe(avatarChanged);
         return { ok: true };
       case 'pose':
         return borrowPose(type, msg.emote);

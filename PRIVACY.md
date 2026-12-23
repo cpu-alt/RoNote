@@ -1,6 +1,6 @@
 # Privacy Policy : RoNote
 
-**Last updated: 15 November 2026 · Version 2.17.0**
+**Last updated: 23 December 2026 · Version 2.20.2**
 
 *[Version française](PRIVACY.fr.md)*
 
@@ -207,7 +207,9 @@ or switched off): once you have typed your password, the decrypted key stays in 
 (`storage.session`: never written to disk, erased when the browser closes or when you click *Lock*), readable by
 the extension only, not by web pages. Meanwhile RoNote fills the code by itself: in RoNote, and in Roblox's own
 verification window on roblox.com, where the page only receives the 6-digit code of the moment, never the key,
-and only if your account's first method is the authenticator app. *Remove* erases it, on all your PCs. Keep in mind: the key and your Roblox session then
+and only if your account's first method is the authenticator app. When you launch a mass send with the code unlocked, or type your password for it, that run keeps
+the key in the same session memory until it ends, even if the time you chose runs out (never if you chose not to keep the key open,
+unless you link the code to the run yourself). *Remove* erases it, on all your PCs. Keep in mind: the key and your Roblox session then
 sit on the same computer, protected by that one password; pick a strong one you use
 nowhere else.
 

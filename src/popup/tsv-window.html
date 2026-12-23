@@ -7,7 +7,8 @@
   <link rel="stylesheet" href="neuronal.css">
   <style>
     /* Une fenêtre à elle seule (16 déc.) : la boîte du code au milieu, sans le voile du popup. */
-    body { width: auto; height: 100vh; }
+    /* !important : les deux feuilles du popup imposent sa taille, qui débordait de cette fenêtre. */
+    html body { width: auto !important; min-width: 0 !important; height: 100vh !important; min-height: 0 !important; padding: 0 !important; }
     .tsv-modal { background: none; }
     .tsv-done { margin: auto; padding: 24px; text-align: center; font-size: 13px; color: var(--fg); }
     .tsv-done.bad { color: var(--loss); }

@@ -145,7 +145,7 @@ if (q.has('pause2sv')) {
   f.blocks.push(auth);
   const next = f.links.find(l => l.from === acc.id);
   f.links = [...f.links.filter(l => l !== next), { from: acc.id, to: auth.id }, { from: auth.id, to: next.to }];
-  job = { name: 'Avec Authentificateur', status: 'paused', reason: '2sv', cfg: M.compileFlow(f), nextAt: now, stats: { sent: 3, skipped: 4, examined: 7, errors: 0 }, log: [] };
+  job = { name: 'Avec Authentificateur', status: 'paused', reason: '2sv', tsv: { key: 'demo', media: 'authenticator', userId: 2778878982 }, cfg: M.compileFlow(f), nextAt: now, stats: { sent: 3, skipped: 4, examined: 7, errors: 0 }, log: [] };
 }
 // ?scen=1 (avec ?run=1) : plusieurs scénarios, dont celui qui tourne, plus un modèle à soi.
 if (q.has('scen')) {

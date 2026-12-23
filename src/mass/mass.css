@@ -606,7 +606,6 @@ select.inp { height: 36px; cursor: pointer; }
 .auth-row .pw-eye .ic { width: 15px; height: 15px; }
 .auth-err { display: block; min-height: 16px; margin-top: 4px; color: var(--loss, #f66); font-size: 12px; }
 .auth-hint { display: block; margin-top: 6px; color: var(--dim, #9aa); font-size: 12px; }
-.run-auth .auth-row { max-width: 420px; }
 
 /* ---------- Refonte de la toile (9 déc.) : messages, ajout rapide, raccourcis ---------- */
 .toast.ok { border-color: color-mix(in srgb, var(--accent) 70%, transparent); }

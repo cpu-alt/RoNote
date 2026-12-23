@@ -70,9 +70,12 @@
     } else if (!on && obs) { obs.disconnect(); obs = null; }
   }
   // focus et visibilitychange arrivent souvent ensemble : une question au service worker par retour sur l'onglet.
-  let askedAt = 0;
+  // Trop tôt : la question est remise, pas perdue (déverrouillé dans le popup en moins de 5 s, le code ne venait jamais).
+  let askedAt = 0, later = 0;
   const check = () => {
-    if (Date.now() - askedAt < 5000) return;
+    clearTimeout(later);
+    const left = 5000 - (Date.now() - askedAt);
+    if (left > 0) { later = setTimeout(check, left); return; }
     askedAt = Date.now();
     B.runtime.sendMessage({ type: 'ronote:auto-2sv-armed' }).then(r => arm(!!r?.armed)).catch(() => arm(false));
   };

@@ -403,7 +403,7 @@ function finish(job, status, reason, now) {
   // Fini ou arrêté : la clé liée par le bloc Authentificateur est rendue (en pause, elle sert à la reprise),
   // sauf si l'autre envoi en a encore besoin.
   if (status !== 'paused' && !job.preview) {
-    getJob(job.slot ? 0 : 1).then(o => { if (!(isLive(o) && o.cfg?.auth && o.id !== job.id)) return releaseMass(); }).catch(() => {});
+    getJob(job.slot ? 0 : 1).then(o => { if (!(isLive(o) && o.id !== job.id)) return releaseMass(); }).catch(() => {});
   }
 }
 

@@ -16,15 +16,19 @@ import { t } from '../common/i18n.js';
 import { ic } from '../common/icons.js';
 import { escapeHtml } from '../common/utils.js';
 import { captureFocus, releaseFocus } from './overlay.js';
-import { vaultOf, codeFromPassword } from '../common/totp.js';
+import { B } from '../common/shim.js';
+import { vaultOf, unlock, codeNow, OPEN_PREFIX, VERIFIED_KEY } from '../common/totp.js';
 import { pwField } from '../common/pwfield.js';
 
 const TEXT = {
   authenticator: () => t("Entre le code à 6 chiffres de ton application d'authentification."),
   email: () => t('Roblox vient de t’envoyer un code par e-mail.'),
   sms: () => t('Roblox vient de t’envoyer un code par SMS.'),
-  auto: () => t('Code automatique : tape ton mot de passe RoNote, RoNote calcule le code.')
+  auto: () => t('Tape ton mot de passe RoNote : RoNote remplit ce code, et les suivants tant qu’il reste déverrouillé.'),
+  mass: () => t('Tape ton mot de passe RoNote, une seule fois : RoNote remplit les codes jusqu’à la fin de l’envoi.')
 };
+/** La phrase au-dessus du champ, la même dans la petite fenêtre et dans l'éditeur de trade. */
+export const tsvText = (auto, media, mass = false) => (auto ? (mass ? TEXT.mass : TEXT.auto) : TEXT[media] || TEXT.authenticator)();
 
 /**
  * Le message d'un échec d'action. Après un code accepté (`codeOk`), il dit que le code n'y est pour rien
@@ -46,18 +50,31 @@ export const tsvInput = (auto, attrs = '') => auto
   : `<input class="tsv-code" ${attrs} type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
       placeholder="000000" aria-label="${escapeHtml(t('Code de vérification'))}">`;
 
-/** Ce qu'on envoie à Roblox : le code tapé, ou celui calculé depuis le mot de passe. Rend { code } ou { err }. */
-export async function tsvCode(auto, userId, value) {
+/**
+ * Prévient quand la demande n'a plus besoin de l'utilisateur : la clé vient d'être déverrouillée ailleurs (cadenas,
+ * réglages, Mass send), ou la vérification des trades vient de réussir dans une autre fenêtre. Rend l'arrêt de l'écoute.
+ */
+export function onAnswered(userId, fn) {
+  const open = OPEN_PREFIX + Number(userId);
+  const heard = (c, area) => { if (area === 'session' && ((c[open]?.newValue && !c[open].oldValue) || c[VERIFIED_KEY]?.newValue)) fn(); };
+  B.storage?.onChanged?.addListener(heard);
+  return () => B.storage?.onChanged?.removeListener?.(heard);
+}
+
+/** Ce qu'on envoie au service worker : le code tapé, `auto` quand le mot de passe a déverrouillé la clé (il répond
+ *  lui-même), ou le code calculé ici si les réglages interdisent de la garder. Rend { code }, { auto } ou { err }. */
+export async function tsvCode(auto, userId, value, mass = false) {
   if (!auto) {
     const code = value.replace(/\D/g, '');
     return code.length < 6 ? { err: t('Le code fait 6 chiffres.') } : { code };
   }
   if (!value) return { err: t('Tape ton mot de passe RoNote.') };
-  const code = await codeFromPassword(userId, value).catch(() => null);
-  return code ? { code } : { err: t('Mot de passe incorrect.') };
+  const got = await unlock(userId, value, { mass }).catch(() => null);
+  if (!got) return { err: t('Mot de passe incorrect.') };
+  return got.open ? { auto: true } : { code: await codeNow(got.secret) };
 }
 
-export async function askTwoStepCode({ key, media, userId, autoFailed = false }) {
+export async function askTwoStepCode({ key, media, userId, autoFailed = false, mass = false }) {
   const canAuto = await autoCodeReady({ media, userId });
   return new Promise((resolve) => {
     let auto = canAuto;
@@ -79,7 +96,7 @@ export async function askTwoStepCode({ key, media, userId, autoFailed = false })
     const ok = wrap.querySelector('.tsv-ok'), err = wrap.querySelector('.tsv-err');
     let input = null;
     const draw = () => {
-      wrap.querySelector('.tsv-txt').textContent = (auto ? TEXT.auto : TEXT[media] || TEXT.authenticator)();
+      wrap.querySelector('.tsv-txt').textContent = tsvText(auto, media, mass);
       wrap.querySelector('.tsv-in').outerHTML = `<span class="tsv-in">${tsvInput(auto)}</span>`;
       input = wrap.querySelector('.tsv-in input');
       const swap = wrap.querySelector('[data-swap]');
@@ -89,21 +106,27 @@ export async function askTwoStepCode({ key, media, userId, autoFailed = false })
     draw();
     if (autoFailed) { auto = false; draw(); err.textContent = t('Le code automatique a été refusé par Roblox : vérifie que l’heure de ton PC est réglée sur automatique. Tape le code à la place.'); }
     let busy = false;
-    const done = (res) => { wrap.remove(); releaseFocus(wrap); resolve(res); };
+    // Code automatique refusé : le déverrouiller à nouveau n'y changerait rien, seule une vérification réussie ailleurs compte.
+    const off = onAnswered(userId, () => { if (!autoFailed) submit(true); });
+    const done = (res) => { off(); wrap.remove(); releaseFocus(wrap); resolve(res); };
     const setBusy = (on) => {
       busy = on;
       input.disabled = on; ok.disabled = on;
       ok.textContent = on ? t('Vérification…') : t('Valider');
       wrap.querySelectorAll('.tsv-link').forEach(b => { b.disabled = on; });
     };
-    async function submit() {
+    // `ready` : rien à taper, la clé vient d'être déverrouillée ailleurs.
+    async function submit(ready = false) {
       if (busy) return;
       setBusy(true); err.textContent = '';
-      const got = await tsvCode(auto, userId, input.value);
+      const got = ready ? { auto: true } : await tsvCode(auto, userId, input.value, mass);
       if (got.err) { setBusy(false); err.textContent = got.err; input.select(); input.focus(); return; }
       if (auto) input.value = '';                 // le mot de passe ne reste pas dans la page
-      const res = await send({ type: 'ronote:2sv', key, code: got.code }).catch((e) => ({ error: String(e?.message || e) }));
+      const res = await send({ type: 'ronote:2sv', key, ...got }).catch((e) => ({ error: String(e?.message || e) }));
       setBusy(false);
+      if (res?.locked) { input.focus(); return; }
+      // Roblox veut encore un code pour ce trade : la même fenêtre continue, sur le nouveau défi.
+      if (res?.twoStep?.key) { key = res.twoStep.key; draw(); input.focus(); return; }
       if (res?.badCode) {
         err.textContent = auto ? t("Roblox refuse le code : vérifie que l'heure de ton PC est juste, ou que la clé enregistrée est la bonne. Tape le code à la place.") : t('Code incorrect, réessaie.');
         input.select(); input.focus(); return;
@@ -123,7 +146,7 @@ export async function askTwoStepCode({ key, media, userId, autoFailed = false })
       if (e.key === 'Escape') { e.stopPropagation(); if (!busy) done({ cancelled: true }); }
       if (e.key === 'Enter' && e.target === input) { e.preventDefault(); submit(); }
     });
-    ok.addEventListener('click', submit);
+    ok.addEventListener('click', () => submit());
     wrap.querySelector('[data-cancel]').addEventListener('click', () => !busy && done({ cancelled: true }));
     wrap.querySelector('[data-swap]')?.addEventListener('click', () => { if (!busy) { auto = !auto; draw(); input.focus(); } });
     wrap.querySelector('[data-resend]')?.addEventListener('click', async (e) => {

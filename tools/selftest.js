@@ -89,6 +89,7 @@ try {
   await import('../src/common/filters.js');
   await import('../src/common/tones.js');
   await import('../src/common/totp.js');
+  await import('../src/background/twostep.js');
   await import('../src/common/qr.js');
   await import('../src/common/pwfield.js');
   await import('../src/background/notifier.js');

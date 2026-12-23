@@ -168,19 +168,28 @@ export async function secretFromPassword(userId, password) {
 }
 
 /** Le code à envoyer maintenant : à moins de 2 s du suivant, on attend celui-là (l'autre expirerait en route). */
-export async function codeNow(secret) {
-  const left = secondsLeft();
+export async function codeNow(secret, clock = Date.now) {
+  const left = secondsLeft(clock());
   if (left <= 2) await new Promise(r => setTimeout(r, left * 1000 + 150));
-  return totp(secret);
+  return totp(secret, clock());
+}
+
+/** Le mot de passe → la clé ouverte partout où elle sert : RoNote, roblox.com, et l'envoi en cours (`mass`), pour ne le
+ *  demander qu'une fois. Rend null si le mot de passe est faux, sinon { secret, open } (`open` : gardée ouverte,
+ *  le service worker répond lui-même ; false avec « Non » dans les réglages). */
+export async function unlock(userId, password, { mass = false } = {}) {
+  const secret = await secretFromPassword(userId, password);
+  if (!secret) return null;
+  if (mass && await keepChoice() !== 'off') await holdForMass(userId, secret);
+  await keepOpen(userId, secret);
+  return { secret, open: !!(await openSecret(userId)) };
 }
 
 /** Le mot de passe → le code du moment, ou null si le mot de passe est faux. La clé reste ouverte
  *  ensuite si l'utilisateur l'a choisi (« Remplir le code tout seul »). */
 export async function codeFromPassword(userId, password) {
-  const secret = await secretFromPassword(userId, password);
-  if (!secret) return null;
-  await keepOpen(userId, secret);
-  return codeNow(secret);
+  const got = await unlock(userId, password);
+  return got && codeNow(got.secret);
 }
 
 /* ------------------------- garder déverrouillé -------------------------
@@ -193,6 +202,7 @@ const KEEP_MS = { '8h': 8 * 3600e3, '4h': 4 * 3600e3, '1h': 3600e3, '15m': 15 * 
 const KEEP_KEY = 'autoCodeKeep';
 const SLIDE_KEY = 'autoCodeSlide';
 export const OPEN_PREFIX = 'autoCodeOpen:';
+export const VERIFIED_KEY = 'twoStepOk';   // storage.session : la dernière vérification des trades réussie (background/twostep.js)
 const session = () => B.storage?.session || null;
 
 export async function keepChoice() {

@@ -240,7 +240,7 @@ function renderHeader() {
    roblox.com, et le service worker s'en aperçoit à la page suivante. */
 
 const meAvatar = (a) => (a?.avatar
-  ? `<img src="${escapeHtml(a.avatar)}" alt="">`
+  ? `<img src="${escapeHtml(a.avatar)}" alt="" data-icon="user">`
   : `<span class="me-ini">${escapeHtml(((a?.displayName || a?.name || '?')[0] || '?').toUpperCase())}</span>`);
 
 function currentAccount() {
@@ -3962,6 +3962,7 @@ fluidHover($('.tabs'), '.tab');
 fluidHover(listEl, 'button.jr, .h-events .jr, .h-todo');
 
 load();
+send({ type: 'ronote:avatars' }).catch(() => {});   // les photos du compte et du menu, si elles datent (onChanged redessine)
 
 /**
  * MISE À JOUR À L'INSTANT, PAS À LA PROCHAINE RELECTURE.

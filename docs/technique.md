@@ -2663,3 +2663,23 @@ tableau) ne sert plus qu'au résultat de « Tester ».
   pour tout le lot). Chaque item et chaque joueur n'est demandé qu'une fois par page ouverte (`S.pics`), et seulement
   pour les trades, jamais pour les joueurs sautés : rien n'est demandé à Roblox tant que la page est fermée.
 - **Un envoi d'avant ce jour** n'a ni `gi` ni `ti` : sa ligne montre les noms des items, comme avant.
+
+## Le code 2FA demandé une seule fois, et la photo du compte (23 déc.)
+
+- **Le défi survit au service worker** (`background/twostep.js`) : gardé dans `storage.session` (`twoStep:<clé>`, une heure),
+  plus dans une `Map`. Chrome endort le worker après 30 s d'inactivité : le défi perdu répondait « expiré ».
+- **Un défi « trade » de plus de 5 min est rouvert** (`generate`) avec le code de l'application déjà tapé. Pas pour l'e-mail ou
+  le SMS (le code est lié à l'ancien défi). Un trade du Mass send resté aussi longtemps n'est jamais renvoyé tel quel : l'envoi
+  reprend et recontrôle le joueur, les values ont pu bouger.
+- **Une vérification à la fois** (`twoStepQueue`). La réussite d'un défi « trade » est notée (`twoStepOk`) : une demande née
+  avant elle rejoue son action sans code. Si Roblox en veut un quand même, la même fenêtre continue sur le nouveau défi.
+- **Les demandes ouvertes écoutent** (`onAnswered`, `popup/twostep.js`) : clé déverrouillée ou vérification réussie ailleurs,
+  elles envoient `ronote:2sv` avec `auto: true`, et le worker répond avec la clé. `locked` : pas de clé, on continue à attendre.
+- **Code refusé** : `autoFinish` retente une fois avec le code de la fenêtre de 30 s suivante. L'heure est celle de Roblox
+  (`api.robloxNow`, en-tête `Date` des écritures directes) si l'écart dépasse 3 s.
+- **Mass send** : `tieAuth` lie la clé au lancement et à la reprise, même sans la case 2FA si elle est déjà ouverte ; `unlock(…, { mass })`
+  la lie depuis la fenêtre du code. Avec « Non » dans les réglages, seul un lien demandé par la case 2FA du Compte la garde.
+- **La photo** : l'adresse vivait en mémoire tant que le worker vivait. Relue avec l'identité (15 min), à l'ouverture du popup
+  (5 min au moins, tous les comptes en une requête) et après un changement d'avatar (2, 5 puis 12 s, le temps que Roblox redessine).
+
+Non vérifié pour de vrai : combien de temps Roblox garde une vérification de trade valable, et s'il refuse un code déjà servi.

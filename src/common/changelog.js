@@ -21,6 +21,15 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: null,
+    title: item('Le code 2FA, une seule fois', 'The 2FA code, just once'),
+    items: [
+      item('Code 2FA : RoNote n’oublie plus la demande pendant que tu prends ton téléphone, un code débloque tous les trades en attente, et un code automatique refusé est retenté avec le suivant avant de te déranger.', '2FA code: RoNote no longer forgets the request while you grab your phone, one code unblocks every waiting trade, and a refused automatic code is retried with the next one before bothering you.'),
+      item('Mass send : ton mot de passe RoNote une seule fois par envoi, au lancement ou en cours de route, et rien du tout si le code est déjà déverrouillé. Une seule fenêtre de code à la fois.', 'Mass send: your RoNote password just once per run, at launch or along the way, and not at all if the code is already unlocked. Only one code window at a time.'),
+      item('Photo de profil : elle suit ton avatar quelques secondes après un changement sur Roblox, pour tous les comptes du menu à l’ouverture du popup.', 'Profile picture: it follows your avatar a few seconds after a change on Roblox, and every account in the menu is refreshed when the popup opens.')
+    ]
+  },
+  {
     version: '2.20.2',
     title: item('Le Mass send arrive, l’onglet Premium refait', 'Mass send arrives, the Premium tab redone'),
     items: [

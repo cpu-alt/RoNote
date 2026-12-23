@@ -23,7 +23,7 @@ import { t } from '../common/i18n.js';
 import { ic } from '../common/icons.js';
 import { send } from '../common/ui.js';
 import { openOverlay, releaseFocus } from './overlay.js';
-import { autoCodeReady, tsvInput, tsvCode, failText } from './twostep.js';
+import { autoCodeReady, tsvInput, tsvCode, tsvText, onAnswered, failText } from './twostep.js';
 import { adopt, adoptTradable, pinInstances } from '../common/counter-match.js';
 
 const INSTANCE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -495,6 +495,8 @@ function settle(res) {
       if (ed?.card !== card) return;
       const failed = !!res.twoStep.autoFailed;
       ed.tsv = { ...res.twoStep, busy: false, err: failed ? t('Le code automatique a été refusé par Roblox : vérifie que l’heure de ton PC est réglée sur automatique. Tape le code à la place.') : '', sent: false, canAuto: on, auto: on && !failed };
+      // Déverrouillé ou vérifié ailleurs pendant que le panneau attend : le trade part sans rien retaper.
+      const v = ed.tsv, off = onAnswered(v.userId, () => { if (ed?.tsv !== v) off(); else if (!failed) submitCode(true); });
       ed.msg = null;
       renderTsv();
       paint({ shelf: false });
@@ -515,13 +517,6 @@ function settle(res) {
 
 /* ------------------- vérification en deux étapes (2SV) ------------------- */
 
-const TSV_TEXT = {
-  auto: () => t('Code automatique : tape ton mot de passe RoNote, RoNote calcule le code.'),
-  authenticator: () => t("Entre le code à 6 chiffres de ton application d'authentification."),
-  email: () => t('Roblox vient de t’envoyer un code par e-mail.'),
-  sms: () => t('Roblox vient de t’envoyer un code par SMS.')
-};
-
 /** Le panneau du code : dessiné seulement quand son état change (le champ garde sa saisie). */
 function renderTsv() {
   const box = ed?.wrap.querySelector('[data-part="tsv"]');
@@ -532,7 +527,7 @@ function renderTsv() {
   const typed = box.querySelector('[data-tsv-code]')?.value || '';
   box.innerHTML = `
     <div class="tsv-head">${ic('lock')}<div><b>${t('Vérification en deux étapes')}</b>
-      <span>${escapeHtml(((v.auto ? TSV_TEXT.auto : TSV_TEXT[v.media]) || TSV_TEXT.authenticator)())}</span></div></div>
+      <span>${escapeHtml(tsvText(v.auto, v.media))}</span></div></div>
     <div class="tsv-row">
       ${tsvInput(v.auto, `data-tsv-code value="${escapeHtml(v.busy && !v.auto ? typed : '')}" ${v.busy ? 'disabled' : ''}`)}
       <button class="tsv-ok" data-tsv-ok ${v.busy ? 'disabled' : ''}>${v.busy ? t('Vérification…') : t('Valider')}</button>
@@ -546,20 +541,21 @@ function renderTsv() {
   if (!v.busy) setTimeout(() => box.querySelector('[data-tsv-code]')?.focus(), 0);
 }
 
-async function submitCode() {
+async function submitCode(ready = false) {
   const v = ed?.tsv;
   const input = ed?.wrap.querySelector('[data-tsv-code]');
   if (!v || v.busy || !input) return;
   const typed = input.value;
   v.busy = true; v.err = '';
   renderTsv();                                  // le mot de passe quitte la page : le panneau redessiné ne le garde pas
-  const got = await tsvCode(v.auto, v.userId, typed);
+  const got = ready ? { auto: true } : await tsvCode(v.auto, v.userId, typed);
   if (ed?.tsv !== v) return;
   if (got.err) { v.busy = false; v.err = got.err; renderTsv(); return; }
   const card = ed.card;
-  const res = await send({ type: 'ronote:2sv', key: v.key, code: got.code }).catch((e) => ({ error: String(e?.message || e) }));
+  const res = await send({ type: 'ronote:2sv', key: v.key, ...got }).catch((e) => ({ error: String(e?.message || e) }));
   if (!ed || ed.card !== card || ed.tsv !== v) return;
   v.busy = false;
+  if (res?.locked) { renderTsv(); return; }
   if (res?.badCode) {
     v.err = v.auto ? t("Roblox refuse le code : vérifie que l'heure de ton PC est juste, ou que la clé enregistrée est la bonne. Tape le code à la place.") : t('Code incorrect, réessaie.');
     renderTsv(); return;

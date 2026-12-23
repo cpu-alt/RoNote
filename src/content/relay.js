@@ -26,6 +26,8 @@ window.addEventListener('message', (e) => {
       globalThis.RoNoteSent?.sent(String(d.tradeId));   // content/sent-history.js (meme monde isole)
       // ... et dans les « Envoyés » de RoNote tout de suite, sans attendre la prochaine verification.
       Promise.resolve(B.runtime.sendMessage({ type: 'ronote:page-sent', tradeId: String(d.tradeId), counter: d.counter === true })).catch(() => {});
+    } else if (d.__ronote === 'avatar-changed') {
+      Promise.resolve(B.runtime.sendMessage({ type: 'ronote:avatar-changed' })).catch(() => {});   // la photo du popup suit
     } else if (d.__ronote === 'csrf' && d.token) {
       Promise.resolve(B.runtime.sendMessage({ type: 'ronote:csrf', token: d.token })).catch(() => {});
     }

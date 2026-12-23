@@ -6,7 +6,7 @@ const area = (name) => ({ mem: {}, async get(k) { if (k === null) return structu
   async remove(k) { for (const x of [k].flat()) delete this.mem[x]; } });
 globalThis.chrome = { storage: { local: area('local'), sync: area('sync'), session: area('session') } };
 const { parseSecret, totp, seal, unseal, secondsLeft, vaultOf, saveVault, dropVault, codeFromPassword, secretFromPassword, otpauthUrl,
-  keepChoice, setKeepChoice, keepSlide, setKeepSlide, useOpen, openSecret, openUntil, lockAll, listVaults, placeVaults } = await import('../src/common/totp.js');
+  keepChoice, setKeepChoice, keepSlide, setKeepSlide, useOpen, openSecret, openUntil, lockAll, listVaults, placeVaults, unlock, massSecret, releaseMass } = await import('../src/common/totp.js');
 const { local, sync } = globalThis.chrome.storage;
 
 let ok = 0, ko = 0;
@@ -87,6 +87,14 @@ eq('Verrouiller referme tout', await openSecret(7), null);
 await setKeepChoice('off');
 await codeFromPassword(7, 'mot de passe du PC B');
 eq('« Non » : rien ne reste ouvert', await openSecret(7), null);
+eq('« Non » : même pendant un Mass send, la clé n’est pas gardée', [(await unlock(7, 'mot de passe du PC B', { mass: true })).open, await massSecret(7)], [false, null]);
+await setKeepChoice('15m');
+eq('mot de passe tapé pendant un Mass send : gardé pour RoNote et pour l’envoi', [(await unlock(7, 'mot de passe du PC B', { mass: true })).open, await massSecret(7)], [true, RFC]);
+session.mem['autoCodeOpen:7'].until = Date.now() - 1;
+eq('… la durée passe : l’envoi a encore son code, le reste est refermé', [await openSecret(7), await massSecret(7)], [null, RFC]);
+await releaseMass();
+eq('… envoi fini : plus rien', await massSecret(7), null);
+eq('mot de passe faux : rien ne s’ouvre', await unlock(7, 'faux', { mass: true }), null);
 await setKeepChoice('session');
 await codeFromPassword(7, 'mot de passe du PC B');
 await dropVault(7);

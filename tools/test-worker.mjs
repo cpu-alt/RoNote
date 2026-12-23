@@ -462,6 +462,77 @@ console.log('\nNouveau trade : la vérification des trades de Roblox (code 23, 4
   route = null;
 }
 
+console.log('\nLe code 2FA : gardé, partagé, retenté, et la photo du compte (23 déc.)');
+{
+  preset();
+  const mem = new Map();
+  chrome.storage.session = {
+    async get(k) { return k === null ? Object.fromEntries([...mem].map(([x, v]) => [x, clone(v)])) : mem.has(k) ? { [k]: clone(mem.get(k)) } : {}; },
+    async set(o) { for (const [k, v] of Object.entries(o)) mem.set(k, clone(v)); },
+    async remove(ks) { for (const k of [].concat(ks)) mem.delete(k); }
+  };
+  let generate = 0, verify = 0, verified = false, head = 'https://tr.rbxcdn.com/avant';
+  const heads = [];
+  route = async (url, json) => {
+    if (url.endsWith('/v2/trades/send')) return verified ? json({ tradeId: 7000 + calls.length }) : json({ errors: [{ code: 23, message: 'Trade friction encountered.' }] }, 403);
+    if (url.endsWith('/two-step-verification/generate')) return json('defi-' + (++generate));
+    if (url.includes('/configuration')) return json({ primaryMediaType: 'Authenticator' });
+    if (url.includes('/authenticator/verify')) { verify++; return json({ verificationToken: 'j' }); }
+    if (url.endsWith('/two-step-verification/redeem')) { verified = true; return json(true); }
+    if (url.includes('/avatar-headshot')) { heads.push(url); return json({ data: [{ targetId: 1, state: 'Completed', imageUrl: head }] }); }
+    return null;
+  };
+  await import(SW + '?run=2fa-garde');
+  let send = (msg) => new Promise(res => listeners.message.at(-1)(msg, {}, res));
+  const uuid = (n) => `0000000${n}-0000-4000-8000-000000000000`;
+  const trade = { type: 'ronote:send-trade', partnerId: 9, partner: 'bob', give: [uuid(1)], get: [uuid(2)] };
+  const r1 = await send(trade), r2 = await send(trade);
+  check('deux trades refusés : chacun garde sa demande', !!r1?.twoStep?.key && !!r2?.twoStep?.key);
+  await import(SW + '?run=2fa-reveil');            // Chrome a endormi le service worker, puis l'a relancé
+  const r3 = await send({ type: 'ronote:2sv', key: r1.twoStep.key, code: '123456' });
+  check('le worker s’est endormi pendant la saisie : le code passe quand même', r3?.ok === true && verify === 1);
+  const r4 = await send({ type: 'ronote:2sv', key: r2.twoStep.key, auto: true });
+  check('l’autre trade part sans second code', r4?.ok === true && verify === 1);
+
+  verified = false; mem.delete('twoStepOk');
+  const r5 = await send(trade), k5 = 'twoStep:' + r5.twoStep.key, before = generate;
+  mem.set(k5, { ...mem.get(k5), at: Date.now() - 20 * 60e3, openedAt: Date.now() - 20 * 60e3 });
+  const r6 = await send({ type: 'ronote:2sv', key: r5.twoStep.key, code: '123456' });
+  check('défi vieux de 20 min : rouvert, le même code suffit', r6?.ok === true && generate === before + 1);
+
+  verified = false; mem.delete('twoStepOk');
+  const r7 = await send(trade);
+  check('rien de déverrouillé : la demande reste ouverte', (await send({ type: 'ronote:2sv', key: r7.twoStep.key, auto: true }))?.locked === true);
+  mem.set('autoCodeOpen:1', { secret: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', at: Date.now(), until: 0 });
+  check('déverrouillé ailleurs : elle se termine seule', (await send({ type: 'ronote:2sv', key: r7.twoStep.key, auto: true }))?.ok === true);
+  verified = false; mem.delete('twoStepOk');
+  const v = verify, both = await Promise.all([send(trade), send(trade)]);
+  check('deux trades ensemble, clé ouverte : un seul code pour les deux', both.every(r => r?.ok) && verify === v + 1);
+
+  const T = await import('../src/background/twostep.js');
+  let refus = 1; const waits = [], ancien = route;
+  route = async (url, json, init) => (url.includes('/authenticator/verify') && refus-- > 0 ? json({ errors: [{ code: 10 }] }, 400) : ancien(url, json, init));
+  const ch = () => ({ id: 'x', type: 'tradefriction', meta: { userId: 1, challengeId: 'c', actionType: 'ItemTrade' } });
+  await T.autoFinish(ch(), 'authenticator', 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', async (ms) => { waits.push(ms); });
+  check('code automatique refusé : retenté avec le suivant', waits.length === 1 && waits[0] <= 30250);
+  refus = 2;
+  const ko = await T.autoFinish(ch(), 'authenticator', 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', async () => {}).catch(e => e);
+  check('… une seule fois : au second refus, on demande à la main', ko?.badCode === true && refus === 0);
+  route = ancien;
+
+  head = 'https://tr.rbxcdn.com/apres';
+  await send({ type: 'ronote:avatars' });
+  check('à l’ouverture du popup, la photo du compte est relue', store.get('state')?.userAvatar === head);
+  const n = heads.length;
+  await send({ type: 'ronote:avatars' });
+  check('… sans redemander à chaque ouverture', heads.length === n);
+  head = 'https://tr.rbxcdn.com/encore';
+  await send({ type: 'ronote:avatar-changed' });
+  check('avatar changé sur Roblox : la nouvelle photo arrive en quelques secondes', await waitFor(() => store.get('state')?.userAvatar === head, 9000));
+  delete chrome.storage.session;
+  route = null;
+}
+
 console.log('\nNouveau trade : Roblox répond 200 mais bloque le compte (restriction économique)');
 {
   preset();

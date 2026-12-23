@@ -636,7 +636,7 @@ const errorCodeOf = (text) => {
  * alors `trade-friction/two-step-verification/generate` puis `…/redeem` et renvoie le trade.
  */
 export const TRADE_FRICTION = 23;
-const frictionChallenge = () => ({ id: 'trade-friction', type: 'tradefriction', meta: { actionType: 'ItemTrade' } });
+const frictionChallenge = () => ({ id: 'trade-friction', type: 'tradefriction', at: Date.now(), meta: { actionType: 'ItemTrade' } });
 
 /**
  * 4 déc. : Roblox répond 200 SANS créer le trade quand le compte est sous restriction économique
@@ -677,6 +677,15 @@ const tabFirst = new Set();
 const hostOf = (url) => { try { return new URL(url).host; } catch { return ''; } };
 export const prefersTab = (url) => tabFirst.has(hostOf(url));
 
+/* L'heure de Roblox (l'en-tête Date de ses réponses à nos écritures, jamais prises en cache) : le code 2FA en dépend,
+   et un PC décalé donnait des codes toujours refusés. Sous 3 s d'écart, c'est le temps du trajet : ignoré. */
+let clockSkew = 0;
+function noteClock(res) {
+  const at = Date.parse(res?.headers?.get?.('date') || '');
+  if (at) clockSkew = Math.abs(at - Date.now()) > 3000 ? at - Date.now() : 0;
+}
+export const robloxNow = () => Date.now() + clockSkew;
+
 async function apiPost(url, payload = {}, extra = {}, method = 'POST') {
   // `_via` (25 nov.) : une action rejouée après la 2SV repart par le chemin qui a reçu le défi, et UNE fois :
   // le jeton de vérification ne sert qu'une fois, un second envoi (direct puis onglet) en redemandait un.
@@ -686,7 +695,9 @@ async function apiPost(url, payload = {}, extra = {}, method = 'POST') {
   const send = async () => {
     const headers = { 'Content-Type': 'application/json', ...extra };
     if (csrfToken) headers['x-csrf-token'] = csrfToken;
-    return fetchWithTimeout(url, { method, credentials: 'include', headers, body });
+    const r = await fetchWithTimeout(url, { method, credentials: 'include', headers, body });
+    noteClock(r);
+    return r;
   };
 
   let res = null, netErr = null, relayed = null;
@@ -1352,34 +1363,28 @@ export async function getChatConversations() {
   return Array.isArray(j?.conversations) ? j.conversations : [];
 }
 
-const headshots = new Map();
+/* Les têtes : une heure en mémoire (un joueur change d'avatar), puis redemandées. `fresh` : tout de suite.
+   Une image que Roblox redessine encore, ou un échec, laisse l'ancienne. */
+const headshots = new Map();   // id → { url, at }
+const HEAD_TTL = 60 * 60e3;
+const headKnown = (k) => Date.now() - (headshots.get(k)?.at || 0) < HEAD_TTL;
 /** Plusieurs têtes en une seule requête (100 au plus) : celles déjà connues ne sont pas redemandées. */
-export async function getUserHeadshots(userIds) {
+export async function getUserHeadshots(userIds, fresh = false) {
   const ids = [...new Set((userIds || []).map(String))].slice(0, 100);
-  const miss = ids.filter(k => !headshots.has(k));
+  const miss = ids.filter(k => fresh || !headKnown(k));
   if (miss.length) {
     try {
       const q = new URLSearchParams({ userIds: miss.join(','), size: '150x150', format: 'Png', isCircular: 'false' });
       const out = {};
       readThumbs(await apiGet(`${THUMBS}/users/avatar-headshot?${q}`, { allowRelay: false }), out);
-      for (const k of miss) if (out[k]) capSet(headshots, k, out[k]);
+      for (const k of miss) if (out[k]) capSet(headshots, k, { url: out[k], at: Date.now() });
     } catch { /* sans tête : le fil montre un rond vide */ }
   }
-  return Object.fromEntries(ids.filter(k => headshots.has(k)).map(k => [k, headshots.get(k)]));
+  return Object.fromEntries(ids.filter(k => headshots.has(k)).map(k => [k, headshots.get(k).url]));
 }
 
 export async function getUserHeadshot(userId) {
-  const key = String(userId);
-  if (headshots.has(key)) return headshots.get(key);
-  try {
-    const q = new URLSearchParams({ userIds: key, size: '150x150', format: 'Png', isCircular: 'false' });
-    const j = await apiGet(`${THUMBS}/users/avatar-headshot?${q}`, { allowRelay: false });
-    const out = {};
-    readThumbs(j, out);
-    const url = out[key] || null;
-    if (url) capSet(headshots, key, url);
-    return url;
-  } catch { return null; }
+  return (await getUserHeadshots([userId]))[String(userId)] || null;
 }
 
 /* ===================== Studio Avatar (flex/avatar.js, 7 déc.) =====================
