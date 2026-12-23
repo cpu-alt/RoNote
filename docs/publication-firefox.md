@@ -98,24 +98,8 @@ Reliable desktop alerts for your Roblox trades (inbound, completed, declined) wi
 
 ## 4. Notes pour le reviewer
 
-Le reviewer de Mozilla lit le code. Ce bloc lui épargne de deviner pourquoi RoNote
-touche au réseau de la page :
-
-```
-RoNote is plain JavaScript, no minifier, no remote code. tools/build.py only copies src/ into dist/firefox/ with manifest.firefox.json as manifest.json. One exception: src/mass/flow/canvas.js and canvas.css (the Mass send canvas) are bundled by Vite from mass-canvas/ (React, React Flow, Tailwind CSS), unminified; to rebuild them: npm ci && npm run build:canvas (Node 22).
-
-Three things a reviewer may want explained:
-
-1. content/hook.js runs in the page's MAIN world on roblox.com. It wraps fetch and XMLHttpRequest only to READ the page's own trade-detail responses and its x-csrf-token header, and forwards them with window.postMessage targeted at location.origin (never "*"). It never modifies a request or a response. content/relay.js, in the isolated world, forwards those messages to the background script only if they come from the same window and origin.
-
-2. A declarativeNetRequest session rule rewrites the Origin and Referer headers to https://www.roblox.com, only for requests issued by the extension itself (tabIds: [-1]) towards roblox.com, because Roblox rejects authenticated requests carrying a moz-extension:// origin. The user's own browsing is never affected.
-
-3. The only write action is declining an inbound trade or cancelling an outbound one (POST trades.roblox.com/v1/trades/{id}/decline), triggered solely by an explicit two-step click in the popup. The extension never accepts, creates or counters a trade.
-
-No data is collected or transmitted (data_collection_permissions: none). Network access is limited to *.roblox.com and *.rolimons.com (public item value table).
-
-Source and tests: https://github.com/cpu-alt/RoNote
-```
+Le texte est dans [notes-reviewer-firefox.txt](notes-reviewer-firefox.txt) : le workflow Release l'envoie à chaque
+version, avec le zip des sources. **À tenir à jour** dès qu'une action, un domaine ou une donnée envoyée change.
 
 ---
 

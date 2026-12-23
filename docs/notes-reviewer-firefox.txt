@@ -1,0 +1,14 @@
+RoNote is plain JavaScript: no minifier, no remote code. tools/build.py copies src/ into dist/firefox/ with manifest.firefox.json as manifest.json.
+Only src/mass/flow/canvas.js and canvas.css are bundled (Vite, unminified) from mass-canvas/ (React, React Flow, Tailwind CSS). To rebuild them (Node 22): npm ci && npm run build:canvas. Full build: python tools/build.py. The source archive is attached.
+
+1. content/hook.js runs in the MAIN world on www.roblox.com. It wraps fetch and XMLHttpRequest to read trade-detail responses, the id of a trade just sent and the x-csrf-token header, passed on with window.postMessage limited to location.origin. It does not modify requests or responses. On /my/avatar it also wraps one function of the page's avatar editor to allow 10 accessories in total. It can start a game when the user clicks Play.
+
+2. declarativeNetRequest session rules set Origin and Referer on the extension's own requests (tabIds: [-1]) to roblox.com and routility.io, which reject other origins. With the optional "cookies" permission, a temporary rule can also attach the user's own session to retry a refused trade ad. The user's own browsing is not affected.
+
+3. Actions on the Roblox account: decline, cancel, accept, counter or send a trade, after a two-click confirmation. Mass send sends several trades, only after the user builds a scenario, launches it and confirms; it is paced, capped, and can be stopped. The user can also change avatar items by clicking. Optional 2FA autofill, off by default: the authenticator key is stored encrypted (AES-GCM) with the user's password.
+
+4. Network: roblox.com and rolimons.com by default. Everything else is off until the user turns it on and needs an optional host permission where one applies: neuronal.live (the author's service), routility.io, discord.com (user's own webhook).
+
+5. Data: nothing is sent to the author by default. Opt-in only: contributing to Neuronal sends the Roblox user id and username, inventory value, completed trades (including the partner's id and username) and item prices; premium sign-in, trade ads and trade proofs send what those features need. "Continue on server" sends the user's Rolimon's/RoUtility session cookies, never a Roblox cookie, after a click and the optional "cookies" permission. Details: https://github.com/cpu-alt/RoNote/blob/main/PRIVACY.md
+
+Source and tests: https://github.com/cpu-alt/RoNote
