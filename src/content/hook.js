@@ -51,12 +51,19 @@
     window.postMessage({ __ronote: 'csrf', token: lastToken }, location.origin);
   };
 
+  const AVATAR_SAVE_RE = /\/\/avatar\.roblox\.com\/v\d+\/avatar(?:$|[?#])/i;
+
   // --- fetch ---------------------------------------------------------
   const origFetch = window.fetch;
   if (typeof origFetch === 'function') {
     window.fetch = function (...args) {
       const res = origFetch.apply(this, args);
       try {
+        // Depuis décembre 2026 l'éditeur d'avatar enregistre par fetch, plus par XHR.
+        const req = args[0], method = args[1]?.method || req?.method || 'GET';
+        if (/^patch$/i.test(method) && AVATAR_SAVE_RE.test(typeof req === 'string' ? req : req?.url || req?.href || '')) {
+          res.then(r => { if (r.ok) window.postMessage({ __ronote: 'avatar-changed' }, location.origin); }, () => {});
+        }
         const url = typeof args[0] === 'string' ? args[0] : args[0]?.url || '';
         const m = SEND_RE.test(url) ? null : TRADE_RE.exec(url);
         if (m) {
@@ -101,6 +108,7 @@
   // la page refuse eval ET les scripts en ligne, c'est ce qui a cassé la première version).
   // Export absent ou changé chez Roblox : on n'y touche pas, l'éditeur garde sa limite.
   const ACC_MAX = 10;
+  let wornBefore = null;   // la tenue d'avant le dernier changement fait par RoNote, pour « Annuler »
   const accExports = (exp) => {
     const at = (name) => { const i = exp.indexOf(name); return i >= 0 && exp[i + 1] === 0 && typeof exp[i + 2] === 'function' ? i + 2 : -1; };
     const iAdd = at('addAssetToAvatar'), iType = at('getAssetTypeById'), iAcc = at('isAccessoryType');
@@ -119,7 +127,14 @@
         out = add.apply(this, arguments);
       } finally { saved.forEach(([t, m]) => { t.maxNumber = m; }); }
       let n = 0;   // le nouvel accessoire vient en tête : au-delà de 10, ce sont les plus anciens qui tombent
-      return Array.isArray(out) ? out.filter(a => !accOf(a) || ++n <= ACC_MAX) : out;
+      if (!Array.isArray(out)) return out;
+      const kept = out.filter(a => !accOf(a) || ++n <= ACC_MAX);
+      const gone = out.filter(a => !kept.includes(a));
+      if (gone.length) {
+        wornBefore = list;
+        window.postMessage({ __ronote: 'avatar-full', names: gone.map(a => String(a.name || '')) }, location.origin);
+      }
+      return kept;
     };
   };
   const wrapFactory = (f) => {
@@ -154,12 +169,51 @@
         set: (v) => { tp = wrapPush(v); }
       });
     } catch { /* propriété verrouillée : l'éditeur garde sa limite */ }
+
+    // Retirer depuis l'encart « Porté » (avatar-plus.js) : par les fonctions de l'éditeur lui-même. Une requête à part
+    // laisserait l'éditeur sur l'ancienne tenue, et son prochain enregistrement la remettrait. Elles vivent dans un
+    // contexte React, relu à chaque clic depuis la racine : une valeur gardée porterait une tenue périmée.
+    const editor = () => {
+      const el = document.querySelector('.avatar-back');
+      let f = el?.[Object.keys(el).find(k => k.startsWith('__reactFiber'))];
+      while (f?.return) f = f.return;
+      const todo = [f?.stateNode?.current], got = {};
+      while (todo.length) {
+        const n = todo.pop(), v = n?.memoizedProps?.value;
+        if (typeof v?.setWearingAssets === 'function' && typeof v.removeAsset === 'function') got.api = v;
+        if (Array.isArray(v?.currentlyWornAssetsList)) got.worn = v.currentlyWornAssetsList;
+        if (got.api && got.worn) return got;
+        if (n?.sibling) todo.push(n.sibling);
+        if (n?.child) todo.push(n.child);
+      }
+      return null;
+    };
+    window.addEventListener('message', async (e) => {
+      if (e.source !== window || e.data?.__ronote !== 'avatar-edit') return;
+      const { op, ids = [] } = e.data;
+      let ok = false;
+      try {
+        const ed = editor();
+        if (ed && op === 'undo' && wornBefore) {
+          await ed.api.setWearingAssets(wornBefore);
+          wornBefore = null; ok = true;
+        } else if (ed && op === 'remove') {
+          const out = ed.worn.filter(a => ids.includes(a.id));
+          if (out.length) {
+            const before = ed.worn;
+            await (out.length === 1 ? ed.api.removeAsset(out[0]) : ed.api.setWearingAssets(before.filter(a => !out.includes(a))));
+            wornBefore = before; ok = true;
+          }
+        }
+      } catch { /* refusé par Roblox : l'éditeur remet sa tenue et le dit lui-même */ }
+      window.postMessage({ __ronote: 'avatar-edited', op, ok }, location.origin);
+    });
   }
 
   XMLHttpRequest.prototype.send = (function (origSend) {
     return function (...args) {
       // Enregistrement de l'éditeur d'avatar : l'encart « Porté » (avatar-plus.js) se relit.
-      if (this.__ronotePatch && /\/\/avatar\.roblox\.com\/v\d+\/avatar(?:$|[?#])/i.test(this.__ronoteUrl || '')) {
+      if (this.__ronotePatch && AVATAR_SAVE_RE.test(this.__ronoteUrl || '')) {
         this.addEventListener('load', () => window.postMessage({ __ronote: 'avatar-changed' }, location.origin));
       }
       try {

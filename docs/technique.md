@@ -1462,6 +1462,17 @@ d'au moins 3 %, sur 7 jours (`roliChanges` ; `routilityChanges` via `diffRu` pou
 la liste commence le jour où RoNote tourne, et RoUtility n'est suivi que si sa table est lue, c'est-à-dire
 si `valueSource` l'utilise ou si l'onglet est ouvert avec la permission routility.io accordée.
 
+## L'encart de l'éditeur d'avatar : retirer et annuler (24 déc.)
+
+L'éditeur garde la tenue dans un contexte React et l'enregistre entière (`PATCH /v4/avatar`, par `fetch` depuis
+décembre). Un retrait par une requête de RoNote serait donc effacé à son prochain enregistrement. `hook.js` (monde
+MAIN) retrouve le contexte (`setWearingAssets` + `removeAsset`, et `currentlyWornAssetsList`) en parcourant l'arbre
+React depuis la racine (~1 ms) **à chaque ordre**, jamais gardé : ses fonctions portent la tenue du rendu où elles
+sont nées. `avatar-plus.js` (monde isolé) envoie `avatar-edit` et reçoit `avatar-edited`. Contexte introuvable :
+rien ne change et l'encart le dit. « Annuler » a un seul cran ; il s'efface dès qu'un changement vient de l'éditeur,
+sauf si ce changement a fait tomber le plus ancien accessoire (`avatar-full`). Les values viennent de
+`ronote:item-values`, sans requête en plus.
+
 ## L'aperçu 3D des miniatures d'avatar (`flex/avatar3d.js`, 1er déc.)
 
 `thumbnails.roblox.com/v1/users/avatar-3d` (avec la session) rend un JSON sur le CDN : `camera` (position,

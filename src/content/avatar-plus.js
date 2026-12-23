@@ -6,10 +6,11 @@
  *   voir. Elle ouvre le Studio Avatar (flex/avatar.js) dans un onglet. L'aperçu de Roblox est
  *   plus large que son cadre visible (.avatar-back le rogne) : la position est donc relue sur
  *   le bouton « 3D » (sa marge droite devient notre marge gauche), jamais devinée.
- * - L'encart « Porté » sous l'avatar : ce qu'il porte, accessoires d'abord, chaque vignette
- *   ouvre l'item dans un onglet ; la jauge des accessoires sur 10. Relu à chaque
- *   enregistrement de l'éditeur (hook.js prévient), sans clignoter : rien n'est redessiné si
- *   la tenue n'a pas changé, et une vignette déjà connue n'est pas redemandée.
+ * - L'encart sous l'avatar (24 déc., disposition B) : les 10 places d'accessoires (les libres se voient),
+ *   puis les vêtements et le corps. Chaque vignette ouvre l'item dans un onglet, sa croix le retire
+ *   (hook.js, par l'éditeur lui-même), « Annuler » remet la tenue d'avant. La value des limiteds portés.
+ *   Relu à chaque enregistrement de l'éditeur (hook.js prévient), sans clignoter : rien n'est redessiné si
+ *   rien n'a changé, et une vignette déjà connue n'est pas redemandée.
  *
  * Économe : les ancres sont cherchées une fois par image au plus, plus du tout une fois en
  * place ; l'éditeur de Roblox change le DOM des centaines de fois par seconde.
@@ -21,10 +22,15 @@
 
   const fr = (document.documentElement.lang || navigator.language || '').toLowerCase().startsWith('fr');
   const L = fr
-    ? { worn: 'Porté', accs: 'accessoires', items: 'items', tune: 'Studio', sub: 'Studio Avatar : photos, poses, miniature', fail: 'Le Studio ne s’est pas ouvert : recharge la page.', none: 'Rien de porté.' }
-    : { worn: 'Wearing', accs: 'accessories', items: 'items', tune: 'Studio', sub: 'Avatar Studio: photos, poses, thumbnail', fail: 'The Studio didn’t open: reload the page.', none: 'Nothing worn.' };
+    ? { accs: 'Accessoires', clothes: 'Vêtements', body: 'Corps et animations', tune: 'Studio', sub: 'Studio Avatar : photos, poses, miniature', fail: 'Le Studio ne s’est pas ouvert : recharge la page.',
+      free: 'Encore %n places, tous types mélangés', free1: 'Encore 1 place, tous types mélangés', full: 'Complet : le prochain remplacera le plus ancien', slot: 'Place libre', off: 'Retirer',
+      undo: 'Annuler', clear: 'Tout retirer', clearHint: 'Retirer tous les accessoires', value: 'Value portée', swapped: 'Remplacé (10 au plus) :', error: 'Rien n’a changé. Recharge la page et réessaie.' }
+    : { accs: 'Accessories', clothes: 'Clothing', body: 'Body and animations', tune: 'Studio', sub: 'Avatar Studio: photos, poses, thumbnail', fail: 'The Studio didn’t open: reload the page.',
+      free: '%n slots left, any mix of types', free1: '1 slot left, any type', full: 'Full: the next one replaces the oldest', slot: 'Free slot', off: 'Take off',
+      undo: 'Undo', clear: 'Take all off', clearHint: 'Take off every accessory', value: 'Value worn', swapped: 'Replaced (10 max):', error: 'Nothing changed. Reload the page and try again.' };
   // Page Roblox en allemand : les libellés anglais passent par le dictionnaire de content/lang-de.js.
   if (!fr) for (const k in L) L[k] = globalThis.RoNoteDE?.(L[k]) ?? L[k];
+  const ACC_MAX = 10;              // la limite du serveur (hook.js)
   const ACC = new Set([8, 41, 42, 43, 44, 45, 46, 47]);
   const CLOTHES = new Set([2, 11, 12, 64, 65, 66, 67, 68, 69, 70, 71, 72]);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -35,27 +41,35 @@
   // Les couleurs suivent la page (thème clair ou sombre) : tout part de currentColor.
   const CSS = `:host{display:block;margin-top:14px;font:13px/1.3 "Builder Sans",system-ui,sans-serif;color:inherit}
     .card{border-radius:12px;padding:12px;background:color-mix(in srgb,currentColor 6%,transparent);border:1px solid color-mix(in srgb,currentColor 12%,transparent)}
-    .head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:10px;white-space:nowrap}
-    .head b{font-size:14px;font-weight:700}
-    .head small{opacity:.6;font-size:12px}
-    .meter{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;opacity:.85;font-variant-numeric:tabular-nums}
-    .bar{display:flex;gap:2px}
-    .bar i{width:5px;height:10px;border-radius:2px;background:color-mix(in srgb,currentColor 18%,transparent)}
-    .bar i.on{background:#335fff}
-    .bar.full i.on{background:#f59e0b}
-    .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-    a{position:relative;display:block;aspect-ratio:1;border-radius:8px;overflow:hidden;color:inherit;text-decoration:none;
-      background:color-mix(in srgb,currentColor 8%,transparent);transition:transform .15s,background .15s}
-    a:hover{background:color-mix(in srgb,currentColor 16%,transparent);transform:translateY(-1px)}
-    a:focus-visible{outline:2px solid #335fff;outline-offset:1px}
-    a.acc::after{content:"";position:absolute;top:5px;right:5px;width:5px;height:5px;border-radius:50%;background:#335fff}
-    img{width:100%;height:100%;object-fit:contain;display:block}
+    .card{display:grid;gap:10px}
+    .head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:14px;font-weight:700}
+    .head span{font-size:13px;font-variant-numeric:tabular-nums;opacity:.8}
+    .hint{margin:-6px 0 0;font-size:12px;opacity:.7}
+    .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+    .t{position:relative;aspect-ratio:1}
+    .t.free{border-radius:8px;border:1.5px dashed color-mix(in srgb,currentColor 28%,transparent);box-sizing:border-box}
+    a{display:block;height:100%;border-radius:8px;overflow:hidden;color:inherit;text-decoration:none;
+      background:color-mix(in srgb,currentColor 8%,transparent);transition:background .15s}
+    a:hover{background:color-mix(in srgb,currentColor 16%,transparent)}
+    a:focus-visible,button:focus-visible{outline:2px solid #5b8cff;outline-offset:1px}
     a span{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;font-size:15px;opacity:.5}
+    img{width:100%;height:100%;object-fit:contain;display:block}
+    .x{position:absolute;top:-6px;right:-6px;width:18px;height:18px;padding:0;border:0;border-radius:50%;background:#4b4f5c;color:#fff;cursor:pointer;display:grid;place-items:center;transition:background .15s}
+    .x::before{content:"";position:absolute;inset:-4px}
+    .x:hover,.x:focus-visible{background:#d6336c}
+    .x svg{width:8px;height:8px}
+    .worth{display:flex;justify-content:space-between;font-size:13px;padding-top:10px;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+    .worth b{font-variant-numeric:tabular-nums}
+    .acts{display:flex;gap:8px}
+    .acts button{flex:1;height:32px;border:1px solid color-mix(in srgb,currentColor 24%,transparent);border-radius:8px;background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+    .acts button:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
+    .busy .x,.busy .acts{opacity:.45;pointer-events:none}
+    .note{margin:0;font-size:12px}
     .sk{aspect-ratio:1;border-radius:8px;background:color-mix(in srgb,currentColor 8%,transparent);animation:p 1.2s ease-in-out infinite alternate}
     @keyframes p{to{opacity:.45}}
-    .none{margin:0;opacity:.6}
+    @media (prefers-reduced-motion:reduce){.sk{animation:none}}
     .studio{display:none}
-    :host(.nopill) .studio{display:inline-flex;align-items:center;gap:5px;margin-left:8px;padding:0;border:0;background:none;color:#5b8cff;font:inherit;font-weight:700;cursor:pointer}
+    :host(.nopill) .studio{display:inline-flex;align-items:center;gap:5px;justify-self:start;padding:0;border:0;background:none;color:#5b8cff;font:inherit;font-weight:700;cursor:pointer}
     .studio svg{width:15px;height:15px}`;
   const PILL = `:host{position:absolute;z-index:2}
     button{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:6px;height:var(--h,40px);padding:0 14px 0 12px;border:0;border-radius:var(--r,8px);
@@ -76,6 +90,10 @@
 
   let host = null, root = null, pill = null, seq = 0, shown = '';
   const thumbs = new Map();        // id d'item → URL de sa vignette (déjà demandée)
+  const values = new Map();        // id d'item → sa value Rolimon's (null : pas un limited coté)
+  let worn = null, busy = false, undo = false, note = '', full = false;
+  const X = '<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1.5 1.5l7 7m0-7l-7 7"/></svg>';
+  const short = (v) => (v >= 1e6 ? (v / 1e6).toFixed(v < 1e7 ? 2 : 1) + 'M' : v >= 1e4 ? Math.round(v / 1e3) + 'K' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : String(v));
 
   async function openStudio() {
     try {
@@ -89,37 +107,63 @@
   async function refresh() {
     if (!root) return;
     const mine = ++seq;
-    if (!shown) paint(null);                     // premier passage : un squelette, pas un trou
-    const worn = (await getJson('https://avatar.roblox.com/v2/avatar/avatar'))?.assets;
-    if (mine !== seq || !worn) return;
-    const missing = worn.map(a => a.id).filter(id => !thumbs.has(id));
+    paint();                                     // premier passage : un squelette, pas un trou
+    const list = (await getJson('https://avatar.roblox.com/v2/avatar/avatar'))?.assets;
+    if (mine !== seq || !list) return;
+    const missing = list.map(a => a.id).filter(id => !thumbs.has(id));
+    const ask = list.map(a => a.id).filter(id => !values.has(id));
+    // Le catalogue de RoNote, déjà en mémoire : aucune requête de plus. Hors catalogue = pas un limited.
+    const priced = ask.length ? Promise.resolve(B.runtime.sendMessage({ type: 'ronote:item-values', items: ask.map(id => ({ key: String(id), assetId: id })) })).catch(() => null) : null;
     if (missing.length) {
       const th = await getJson(`https://thumbnails.roblox.com/v1/assets?assetIds=${missing.join(',')}&size=110x110&format=Png`);
       for (const t of th?.data || []) if (t.state === 'Completed' && t.imageUrl) thumbs.set(t.targetId, t.imageUrl);
-      if (mine !== seq) return;
     }
-    paint(worn);
+    const res = await priced;
+    if (res?.ready) for (const i of res.items || []) values.set(Number(i.key), i.value > 0 ? i.value : null);
+    if (mine !== seq) return;
+    worn = list;
+    paint();
   }
 
-  function paint(worn) {
-    const rank = (a) => (ACC.has(a.assetType?.id) ? 0 : CLOTHES.has(a.assetType?.id) ? 1 : 2);
-    const list = worn ? [...worn].sort((a, b) => rank(a) - rank(b)) : null;
-    const key = list ? list.map(a => a.id + ':' + (thumbs.get(a.id) ? 1 : 0)).join(',') : '';
-    if (list && key === shown) return;           // même tenue : rien à refaire
-    shown = key || shown;
-    const accs = list ? list.filter(a => ACC.has(a.assetType?.id)).length : 0;
-    const tiles = !list ? '<div class="sk"></div>'.repeat(10)
-      : list.map(a => {
-        const src = thumbs.get(a.id);
-        return `<a href="/catalog/${a.id}" target="_blank" rel="noopener" class="${ACC.has(a.assetType?.id) ? 'acc' : ''}" title="${esc(a.name)}" aria-label="${esc(a.name)}">${
-          src ? `<img alt="" loading="lazy" src="${esc(src)}">` : `<span>${esc((a.name || '?').trim().charAt(0).toUpperCase())}</span>`}</a>`;
-      }).join('');
-    root.innerHTML = `<style>${CSS}</style><div class="card">
-      <div class="head"><b>${esc(L.worn)}</b>${list ? `<small>${list.length} ${esc(L.items)}</small>` : ''}
-        <button class="studio" type="button" title="${esc(L.sub)}">${CAMERA}${esc(L.tune)}</button>
-        ${list ? `<span class="meter" title="${accs}/10 ${esc(L.accs)}"><span class="bar${accs >= 10 ? ' full' : ''}">${Array.from({ length: 10 }, (_, i) => `<i class="${i < accs ? 'on' : ''}"></i>`).join('')}</span>${accs}/10</span>` : ''}</div>
-      ${list && !list.length ? `<p class="none">${esc(L.none)}</p>` : `<div class="grid">${tiles}</div>`}</div>`;
-    root.querySelector('.studio').addEventListener('click', openStudio);
+  function tile(a, off) {
+    const src = thumbs.get(a.id), v = values.get(a.id), name = esc(a.name) + (v ? ` · ${short(v)}` : '');
+    return `<div class="t"><a href="/catalog/${Number(a.id)}" target="_blank" rel="noopener" title="${name}" aria-label="${name}">${
+      src ? `<img alt="" loading="lazy" src="${esc(src)}">` : `<span>${esc((a.name || '?').trim().charAt(0).toUpperCase())}</span>`}</a>${
+      off ? `<button class="x" type="button" data-off="${Number(a.id)}" title="${esc(L.off)}" aria-label="${esc(L.off)} ${name}">${X}</button>` : ''}</div>`;
+  }
+
+  function paint() {
+    const is = (set) => (worn || []).filter(a => set.has(a.assetType?.id));
+    const accs = is(ACC), clothes = is(CLOTHES), body = (worn || []).filter(a => !ACC.has(a.assetType?.id) && !CLOTHES.has(a.assetType?.id));
+    const left = Math.max(0, ACC_MAX - accs.length), total = (worn || []).reduce((n, a) => n + (values.get(a.id) || 0), 0);
+    const group = (label, list, off) => (list.length ? `<div class="head">${esc(label)}</div><div class="grid">${list.map(a => tile(a, off)).join('')}</div>` : '');
+    const html = `<div class="card${busy ? ' busy' : ''}">
+      <button class="studio" type="button" title="${esc(L.sub)}">${CAMERA}${esc(L.tune)}</button>
+      <div class="head">${esc(L.accs)}${worn ? `<span>${accs.length} / ${ACC_MAX}</span>` : ''}</div>
+      ${worn ? `<p class="hint">${esc(left > 1 ? L.free.replace('%n', left) : left ? L.free1 : L.full)}</p>
+      <div class="grid">${accs.map(a => tile(a, true)).join('')}${`<div class="t free" title="${esc(L.slot)}"></div>`.repeat(left)}</div>` : `<div class="grid">${'<div class="sk"></div>'.repeat(ACC_MAX)}</div>`}
+      <p class="note" role="status"${note ? '' : ' hidden'}>${esc(note)}</p>
+      ${undo || accs.length > 1 ? `<div class="acts">${undo ? `<button type="button" data-undo>${esc(L.undo)}</button>` : ''}${accs.length > 1 ? `<button type="button" data-clear title="${esc(L.clearHint)}">${esc(L.clear)}</button>` : ''}</div>` : ''}
+      ${group(L.clothes, clothes, true)}${group(L.body, body, false)}
+      ${total ? `<div class="worth"><span>${esc(L.value)}</span><b title="${total.toLocaleString()}">${short(total)}</b></div>` : ''}</div>`;
+    if (html === shown) return;                  // rien n'a changé : rien à refaire
+    shown = html;
+    root.innerHTML = `<style>${CSS}</style>${html}`;
+  }
+
+  function edit(op, ids) {
+    if (busy) return;
+    busy = true; note = '';
+    paint();
+    window.postMessage({ __ronote: 'avatar-edit', op, ids }, location.origin);
+  }
+  function onClick(e) {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.classList.contains('studio')) return openStudio();
+    if (b.dataset.off) edit('remove', [Number(b.dataset.off)]);
+    else if ('undo' in b.dataset) edit('undo');
+    else if ('clear' in b.dataset) edit('remove', worn.filter(a => ACC.has(a.assetType?.id)).map(a => a.id));
   }
 
   /** La pastille, en miroir du bouton « 3D » : sa marge droite devient notre marge gauche. */
@@ -155,7 +199,7 @@
         .find(el => !el.childElementCount && REDRAW_RE.test((el.textContent || '').trim()));
       if (link?.parentElement) {
         host ||= document.createElement('div');
-        root ||= host.attachShadow({ mode: 'open' });
+        if (!root) { root = host.attachShadow({ mode: 'open' }); root.addEventListener('click', onClick); }
         link.parentElement.after(host);
         shown = '';
         refresh();
@@ -165,7 +209,21 @@
   }
 
   window.addEventListener('message', (e) => {
-    if (e.source === window && e.data?.__ronote === 'avatar-changed') refresh();
+    if (e.source !== window) return;
+    const d = e.data;
+    if (d?.__ronote === 'avatar-changed') {
+      // Un changement fait dans l'éditeur : « Annuler » ne vaut plus, sauf s'il vient de faire tomber le plus ancien.
+      if (!busy) { undo = full; if (!full) note = ''; }
+      full = false;
+      refresh();
+    } else if (d?.__ronote === 'avatar-full') {
+      full = true;
+      note = `${L.swapped} ${(d.names || []).join(', ')}`;
+    } else if (d?.__ronote === 'avatar-edited') {
+      busy = false;
+      if (d.ok) undo = d.op !== 'undo'; else note = L.error;
+      paint();
+    }
   });
   addEventListener('resize', () => { if (pill?.isConnected && btn3d?.isConnected) placePill(btn3d); }, { passive: true });
   // Une recherche toutes les 300 ms au plus, et aucune tant que tout est en place.

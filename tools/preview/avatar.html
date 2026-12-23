@@ -24,6 +24,21 @@
   if (new URLSearchParams(location.search).get('lang') === 'en') document.documentElement.lang = 'en';
   history.replaceState(null, '', '/my/avatar' + location.search);
   let draws = 0;
+  // ?n=10 : le nombre d'accessoires portés (6 d'office) ; ?w=204 : la largeur de la colonne.
+  const q = new URLSearchParams(location.search);
+  document.querySelector('.col').style.width = (q.get('w') || 252) + 'px';
+  const item = (id, type, name) => ({ id, name, assetType: { id: type } });
+  let worn = [...Array.from({ length: Number(q.get('n') ?? 6) }, (_, i) => item(i + 1, [8, 41, 42, 46][i % 4], ['Valkyrie Helm', 'Hair', 'Face Mask', 'Wings'][i % 4] + ' ' + (i + 1))),
+    item(30, 64, 'T-Shirt'), item(31, 66, 'Pants'), item(32, 70, 'Left Shoe'), item(33, 71, 'Right Shoe'), item(40, 27, 'Torso'), item(41, 28, 'Right Arm'), item(42, 29, 'Left Arm'), item(43, 79, 'Head')];
+  let before = null;
+  // Ce que font hook.js et le service worker.
+  globalThis.chrome = { runtime: { getURL: p => p, sendMessage: async (m) => (m.type === 'ronote:item-values' ? { ready: true, items: m.items.map(i => ({ key: i.key, value: { 1: 226000, 4: 8450 }[i.key] || null })) } : null) } };
+  addEventListener('message', (e) => {
+    if (e.data?.__ronote !== 'avatar-edit') return;
+    const { op, ids = [] } = e.data;
+    if (op === 'undo') worn = before; else { before = worn; worn = worn.filter(a => !ids.includes(a.id)); }
+    setTimeout(() => { postMessage({ __ronote: 'avatar-changed' }); postMessage({ __ronote: 'avatar-edited', op, ok: true }); }, 300);
+  });
   const saved = { avatarThumbnailCustomizations: [{ thumbnailType: 2, emoteAssetId: 10478377385, camera: { fieldOfViewDeg: 28.45, yRotDeg: -0.85, distanceScale: 1 } }] };
   const json = (v, s = 200) => new Response(JSON.stringify(v), { status: s, headers: { 'Content-Type': 'application/json' } });
   // ?m3d=<adresse rbxcdn du JSON 3D d'un avatar> : l'aperçu 3D sur un vrai modèle (le CDN de Roblox est public).
@@ -35,7 +50,7 @@
     if (url.includes('/avatar-3d')) return m3d ? json({ state: 'Completed', imageUrl: 'https://' + m3d.replace(/^https?:\/\//, '') }) : json({ state: 'Error' });
     const m = (opts.method || 'GET').toUpperCase();
     if (m !== 'GET') console.log('[aperçu]', m, url, opts.body || '');
-    if (url.includes('/v2/avatar/avatar')) return json({ assets: [{ id: 1, name: 'Valkyrie Helm', assetType: { id: 8 } }, { id: 2, name: 'Shirt', assetType: { id: 11 } }] });
+    if (url.includes('/v2/avatar/avatar')) return json({ assets: worn });
     if (url.includes('/v1/assets?')) return json({ data: [] });
     if (url.includes('thumbnail-customizations')) return json(saved);
     if (url.includes('/v1/emotes')) return json([{ assetId: 87740997180359, assetName: '[Limited] Body Explosion', position: 1 }, { assetId: 10147921916, assetName: 'LOLA ATTITUDE - REFLEX', position: 3 }]);

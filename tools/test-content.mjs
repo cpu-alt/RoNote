@@ -167,10 +167,12 @@ function mainWorld({ fetchImpl, meta = null } = {}) {
   ctx.document = {
     querySelector: (sel) => (sel === 'meta[name="csrf-token"]' && meta ? { content: meta } : null)
   };
+  const heard = [];
+  ctx.addEventListener = (type, fn) => { if (type === 'message') heard.push(fn); };
   ctx.postMessage = (data, targetOrigin) =>
     posted.push({ data: JSON.parse(JSON.stringify(data)), targetOrigin });
   vm.runInContext(src('hook.js'), ctx, { filename: 'hook.js' });
-  return { ctx, posted, FakeXHR };
+  return { ctx, posted, FakeXHR, say: (data) => Promise.all(heard.map(fn => fn({ source: vm.runInContext('window', ctx), data }))) };
 }
 
 console.log('\nhook.js : ce que la page laisse passer (monde MAIN)');
@@ -252,6 +254,30 @@ console.log('\nhook.js : l\'éditeur d\'avatar (Next.js, morceaux Turbopack) emp
   check('la limite de Roblox est remise après l\'appel', avant.type(8).maxNumber, 3);
   check('un autre module passe tel quel', run('recus[0][4]') === other, true);
   check('Array.isArray reste vrai pour le runtime', run('Array.isArray(H)'), true);
+  check('un accessoire tombé est annoncé par son nom', w.posted.filter(p => p.data.__ronote === 'avatar-full').length, 1);
+
+  // Retirer et annuler : par le contexte React de l'éditeur, relu à chaque ordre.
+  let porte = [{ id: 1, name: 'A' }, { id: 2, name: 'B' }, { id: 3, name: 'C' }], refuse = false;
+  const set = async (l) => { if (refuse) throw new Error('refusé'); porte = l; };
+  const top = { stateNode: {} };
+  Object.defineProperty(top.stateNode, 'current', { get: () => ({ child: { memoizedProps: { value: { currentlyWornAssetsList: porte } },
+    child: { memoizedProps: { value: { setWearingAssets: set, removeAsset: (a) => set(porte.filter(x => x !== a)) } } } } }) });
+  w.ctx.document.querySelector = (sel) => (sel === '.avatar-back' ? { __reactFiberx: { return: top } } : null);
+  const edit = async (op, l) => { await w.say({ __ronote: 'avatar-edit', op, ids: l }); return [ids(porte), w.posted.at(-1).data.ok]; };
+  check('retirer un item', await edit('remove', [2]), [[1, 3], true]);
+  check('annuler le remet', await edit('undo'), [[1, 2, 3], true]);
+  check('annuler deux fois : rien', await edit('undo'), [[1, 2, 3], false]);
+  check('en retirer plusieurs d\'un coup', await edit('remove', [1, 3]), [[2], true]);
+  check('un item pas porté : rien', await edit('remove', [99]), [[2], false]);
+  refuse = true;
+  check('refusé par Roblox : le dit', await edit('remove', [2]), [[2], false]);
+  w.ctx.document.querySelector = () => null;
+  check('éditeur introuvable : le dit', await edit('undo'), [[2], false]);
+  const f = mainWorld({ fetchImpl: async () => ({ ok: true }) });
+  await f.ctx.fetch('https://avatar.roblox.com/v4/avatar', { method: 'PATCH' });
+  await f.ctx.fetch('https://avatar.roblox.com/v4/avatar');
+  await flush();
+  check('un enregistrement par fetch prévient l\'encart, une lecture non', f.posted.map(p => p.data.__ronote), ['avatar-changed']);
   const page = mainWorld();
   check('hors de /my/avatar : TURBOPACK n\'est pas touché', Object.getOwnPropertyDescriptor(page.ctx, 'TURBOPACK'), undefined);
 }
