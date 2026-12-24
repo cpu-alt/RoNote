@@ -14,11 +14,14 @@ const get = (url) => (url.includes('.roblox.com/')
 const net = roblox(get);
 const SIDE = 512;   // assez pour l'écran, quatre fois moins de mémoire qu'une image de 1024
 
+// Sans multiplier la couleur par l'alpha : Roblox range de vraies couleurs sous une transparence partielle.
+const FLAT = { imageOrientation: 'flipY', premultiplyAlpha: 'none' };
+
 async function bitmap(hash) {
-  const b = await fetch(cdn(hash)).then(r => r.blob()), full = await createImageBitmap(b, { imageOrientation: 'flipY' });
+  const b = await fetch(cdn(hash)).then(r => r.blob()), full = await createImageBitmap(b, FLAT);
   if (full.width <= SIDE) return full;
   full.close();
-  return createImageBitmap(b, { imageOrientation: 'flipY', resizeWidth: SIDE, resizeQuality: 'medium' });
+  return createImageBitmap(b, { ...FLAT, resizeWidth: SIDE, resizeQuality: 'medium' });
 }
 async function painted(groups, mtl) {
   const mats = parseMtl(mtl), maps = [...new Set(groups.map(g => mats[g.mtl]?.map).filter(Boolean))];

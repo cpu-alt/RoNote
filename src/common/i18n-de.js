@@ -402,6 +402,8 @@ export const DE = {
   "Ton panier est vide. Essaie un item que tu n'as pas : il viendra se ranger ici.": "Dein Warenkorb ist leer. Probiere ein Item an, das du nicht besitzt: Es landet hier.",
   "Au panier : {n}. À acheter avant de pouvoir les enregistrer.": "Im Warenkorb: {n}. Kaufe sie, bevor du sie speichern kannst.",
   "C'est à toi ! Tu peux enregistrer ta tenue.": "Es gehört dir! Du kannst dein Outfit speichern.",
+  "Ton avatar arrive…": "Dein Avatar kommt…",
+  "Chargement : {nom}": "Lädt: {nom}",
   "RoUtility sans pubs": "RoUtility ohne Werbung",
   "Retire les publicités de routility.io. Ton navigateur demande l'accès à ce site quand tu coches.": "Entfernt die Werbung von routility.io. Dein Browser fragt beim Aktivieren nach dem Zugriff auf diese Seite.",
   "Sur rolimons.com et routility.io": "Auf rolimons.com und routility.io",

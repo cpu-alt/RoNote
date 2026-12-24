@@ -485,6 +485,8 @@ const EN = {
   "Ton panier est vide. Essaie un item que tu n'as pas : il viendra se ranger ici.": "Your cart is empty. Try on an item you don't own: it will land here.",
   "Au panier : {n}. À acheter avant de pouvoir les enregistrer.": "In your cart: {n}. Buy them before you can save them.",
   "C'est à toi ! Tu peux enregistrer ta tenue.": "It's yours! You can save your outfit.",
+  "Ton avatar arrive…": "Your avatar is on its way…",
+  "Chargement : {nom}": "Loading: {nom}",
   "RoUtility sans pubs": "Ad-free RoUtility",
   "Retire les publicités de routility.io. Ton navigateur demande l'accès à ce site quand tu coches.": "Removes ads from routility.io. Your browser asks for access to that site when you tick this.",
   "Sur rolimons.com et routility.io": "On rolimons.com and routility.io",

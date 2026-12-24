@@ -2795,6 +2795,10 @@ accessoires changent, rien n'est demandé ; sinon Roblox dessine la tenue à l'e
 - **Items non possédés** : essayés, jamais envoyés à l'enregistrement (une fois l'inventaire lu en entier).
 - Le catalogue n'a pas de rayon « Cheveux » à cette adresse : recherche du mot « hair », filtrée par type. Les bundles n'y sont pas.
 
+**Le dessin** (`flex/avatar3d.js`, partagé avec le Studio), relevé sur de vrais modèles : faces arrière cachées (une coque retournée fait le contour de
+certains items) ; corps (`Player…`) = texture posée sur `Kd`, la peau, selon son alpha ; accessoire (`Handle…`) = texture seule, son `Kd` est un gris
+par défaut ; images lues sans prémultiplier l'alpha. Limite : une MeshPart `DoubleSided` ne montre que sa face avant, l'OBJ ne le dit pas.
+
 Trois défauts trouvés le 24/12 avec le vrai compte, chacun renvoyait en silence vers le dessin de Roblox (6 à 8 s) :
 
 - `rbxcdn.com` répond `Access-Control-Allow-Origin: *`, que le navigateur refuse si la demande porte les cookies : **aucun** accessoire n'était

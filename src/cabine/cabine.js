@@ -74,10 +74,18 @@ function snap() {
   draw(seenFrom(cam), 30);
 }
 
-let drawing = false, measuring = false;
+/* Ce qui se charge se voit : sur la carte et la case de l'item, et dans la bulle sous l'avatar. */
+let opening = true, drawing = false, measuring = false, drawn = new Set();
+const loading = new Set();       // ids des items attendus
 function busy() {
-  $('#draw').hidden = !drawing && !measuring;
-  $('#draw span').textContent = drawing ? t('Roblox dessine ta tenue, environ 7 secondes…') : t('Première visite : prise de mesures, 7 secondes…');
+  const wait = [...loading].map(id => info.get(id)?.name).filter(Boolean);
+  const text = opening ? t('Ton avatar arrive…') : drawing ? t('Roblox dessine ta tenue, environ 7 secondes…') : wait.length ? t('Chargement : {nom}', { nom: wait.at(-1) }) : measuring ? t('Première visite : prise de mesures, 7 secondes…') : '';
+  const el = $('#draw'), timed = !opening && (drawing || (measuring && !wait.length));
+  el.hidden = !text;
+  if ($('#draw span').textContent !== text) { $('#draw span').textContent = text; el.classList.remove('timed'); void el.offsetWidth; }
+  el.classList.toggle('timed', timed);   // une barre qui avance : la durée est connue
+  $('#scene').classList.toggle('busy', drawing || wait.length > 0);
+  for (const n of document.querySelectorAll('.card, [data-off]')) n.classList.toggle('wait', loading.has(Number(n.dataset.id || n.dataset.off)));
 }
 
 let dirty = false;
@@ -92,6 +100,7 @@ function paint() {
 
 /** Affiche un modèle dessiné par Roblox ; la première fois, règle aussi la caméra. */
 function stage(body) {
+  if (opening) { opening = false; busy(); }
   if (draw) draw.put('', body); else draw = view($('#view'), body);
   if (!cam) {
     const { min, max } = body.aabb, mid = ['x', 'y', 'z'].map(k => (min[k] + max[k]) / 2), p = body.camera.position;
@@ -109,7 +118,7 @@ async function adopt(url, list, live = () => true) {
   const layers = await Promise.all(body.mine.map(async id => [id, await prepare(id)]));
   if (!live()) return false;
   stuck = inBase = new Set(ids.filter(id => !body.mine.includes(id)));
-  base = heavy(list, stuck);
+  base = heavy(list, stuck); drawn = new Set(list.map(a => a.id));
   stage(body);
   for (const [id, layer] of layers) if (layer) show(id, layer);
   return true;
@@ -149,17 +158,18 @@ function show(id, layer) {
   if (layer) shown.add(id); else shown.delete(id);
   paint();
 }
-const pending = (id, on) => $(`.card[data-id="${id}"]`)?.classList.toggle('wait', on);
+const pending = (id, on) => { if (on ? loading.has(id) : !loading.delete(id)) return; if (on) loading.add(id); busy(); };
 
 /** Met l'écran d'accord avec la tenue : tout de suite pour les accessoires, par Roblox pour le reste. */
 async function sync() {
   const mine = ++step, live = () => mine === step, list = worn;
+  loading.clear();
   stuck = new Set(inBase);   // un emplacement appris depuis ne retient plus l'item
   const place = () => Promise.all(list.filter(a => ACC.has(a.type) && !stuck.has(a.id)).map(async a => {
     pending(a.id, !shown.has(a.id));
     const layer = await prepare(a.id);
-    pending(a.id, false);
     if (!live()) return;
+    pending(a.id, false);
     if (layer) show(a.id, layer); else stuck.add(a.id);
   }));
   for (const id of shown) if (!list.some(a => a.id === id)) show(id);
@@ -167,13 +177,15 @@ async function sync() {
   await place();
   if (!live()) return;
   const wait = heavy(list, stuck) !== base;
-  drawing = wait; busy();
+  drawing = wait;
+  if (wait) for (const a of list) if ((!ACC.has(a.type) || stuck.has(a.id)) && !drawn.has(a.id)) loading.add(a.id);
+  busy();
   if (!wait) return;
   const url = await render(list);
   if (!live()) return;
   const ok = url && await adopt(url, list, live);
   if (!live()) return;
-  drawing = false; busy();
+  drawing = false; loading.clear(); busy();
   if (!ok) return say(t('Roblox n\'a pas dessiné cet item. Réessaie dans une minute, ou retire-le.'));
   for (const id of shown) if (stuck.has(id)) show(id);
   paint();
@@ -372,7 +384,7 @@ function cards() {
   if (next.length >= grid.children.length && [...grid.children].every((n, i) => n === next[i])) grid.append(...next.slice(grid.children.length));
   else grid.replaceChildren(...next);
   images(list.map(a => a.id)).then(() => { for (const c of grid.children) { const src = thumbs.get(Number(c.dataset.id)), s = c.querySelector('span'); if (src && !s.firstChild) s.append(Object.assign(new Image(), { alt: '', src })); } });
-  watchCards();
+  watchCards(); busy();
 }
 async function images(ids, tries = 3) {
   const miss = ids.filter(id => !thumbs.has(id));
@@ -454,7 +466,7 @@ async function start() {
   fillIcons(); gestures();
   // Les items portés à la dernière visite tiennent leur place : rien ne bouge quand la tenue du jour arrive.
   first = worn = old?.worn || [];
-  tenue(); browse();
+  tenue(); busy(); browse();
   const thumb = (path, id) => get(`https://thumbnails.roblox.com/v1/users/${path}=${Number(id)}`);
   const scene = (id) => thumb('avatar-3d?userId', id);
   try {
@@ -480,6 +492,7 @@ async function start() {
     Promise.all([sync(), images(first.map(a => a.id)).then(tenue)]).then(snap);
   } catch {
     $('#ghost').hidden = true; $('#scene').classList.add('off');
+    opening = false; busy();
     $('#load').textContent = t('Ton avatar n\'a pas pu être lu. Vérifie que tu es connecté à Roblox, puis recharge cette page.');
     return;
   }

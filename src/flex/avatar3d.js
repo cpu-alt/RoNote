@@ -70,7 +70,7 @@ export async function load(userId, readMeta = meta) {
   const mats = parseMtl(mtl);
   const maps = [...new Set(Object.values(mats).map(x => x.map).filter(Boolean))];
   const images = Object.fromEntries(await Promise.all(maps.map(async h =>
-    [h, await fetch(cdn(h)).then(r => r.blob()).then(b => createImageBitmap(b, { imageOrientation: 'flipY' })).catch(() => null)])));
+    [h, await fetch(cdn(h)).then(r => r.blob()).then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none' })).catch(() => null)])));
   return { meta: m, groups: parseObj(obj), mats, images };
 }
 
@@ -78,10 +78,10 @@ export async function load(userId, readMeta = meta) {
 
 const VS = `attribute vec3 p;attribute vec2 t;attribute vec3 n;uniform mat4 mvp;varying vec2 vt;varying vec3 vn;
   void main(){vt=t;vn=n;gl_Position=mvp*vec4(p,1.0);}`;
-const FS = `precision mediump float;varying vec2 vt;varying vec3 vn;uniform sampler2D tex;uniform vec3 kd;uniform float d;
-  void main(){vec4 c=texture2D(tex,vt);if(c.a*d<0.08)discard;
-    float l=0.58+0.42*max(dot(normalize(vn),normalize(vec3(0.35,0.9,0.45))),0.0)+0.12*max(dot(normalize(vn),normalize(vec3(-0.6,0.3,-0.7))),0.0);
-    gl_FragColor=vec4(c.rgb*kd*l,c.a*d);}`;
+const FS = `precision mediump float;varying vec2 vt;varying vec3 vn;uniform sampler2D tex;uniform vec3 kd;uniform float d;uniform float skin;
+  void main(){vec4 c=texture2D(tex,vt);if(skin>0.5)c=vec4(mix(kd,c.rgb,c.a),1.0);if(c.a*d<0.08)discard;
+    float l=0.70+0.34*max(dot(normalize(vn),normalize(vec3(0.35,0.9,0.45))),0.0)+0.12*max(dot(normalize(vn),normalize(vec3(-0.6,0.3,-0.7))),0.0);
+    gl_FragColor=vec4(c.rgb*l,c.a*d);}`;
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -139,9 +139,9 @@ export function view(canvas, model) {
   gl.linkProgram(prog);
   gl.useProgram(prog);
   const loc = (n) => gl.getAttribLocation(prog, n), uni = (n) => gl.getUniformLocation(prog, n);
-  const white = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, white);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
+  const clear = gl.createTexture();   // pas de texture : rien que la couleur
+  gl.bindTexture(gl.TEXTURE_2D, clear);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   const layers = new Map();
   let parts = [];
   /** Une couche nommée du modèle (la cabine d'essayage en ajoute une par accessoire). Sans modèle : retirée. */
@@ -165,13 +165,17 @@ export function view(canvas, model) {
       const buf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       gl.bufferData(gl.ARRAY_BUFFER, g.data, gl.STATIC_DRAW);
-      return { buf, count: g.data.length / 8, mat, tex: texOf[mat.map] || white };
+      const tex = texOf[mat.map];
+      // Le corps (« Player… ») : la texture se pose sur la couleur de peau, son vide laisse voir la peau. Un accessoire texturé
+      // ignore `Kd`, un gris par défaut ; sans texture, `Kd` est sa couleur.
+      return { buf, count: g.data.length / 8, mat, tex: tex || clear, skin: !tex || g.mtl.startsWith('Player') };
     }) });
     // Les lots opaques d'abord, les transparents ensuite : sinon ils masquent ce qui est derrière.
     parts = [...layers.values()].flatMap(l => l.parts).sort((x, y) => y.mat.d - x.mat.d);
   }
   put('', model);
   gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.CULL_FACE);   // comme Roblox : une surface ne se voit que de face (certains items ont une coque retournée pour le contour)
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
@@ -194,6 +198,7 @@ export function view(canvas, model) {
       gl.bindTexture(gl.TEXTURE_2D, part.tex);
       gl.uniform3fv(uni('kd'), part.mat.kd);
       gl.uniform1f(uni('d'), part.mat.d);
+      gl.uniform1f(uni('skin'), part.skin ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, part.count);
     }
   };

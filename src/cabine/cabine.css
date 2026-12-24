@@ -32,6 +32,12 @@ h1 { margin: 0; font-size: 17px; font-weight: 650; }
 canvas:active { cursor: grabbing; }
 .load { position: absolute; top: 40%; left: 40px; right: 40px; margin: 0; text-align: center; color: var(--dim); }
 .draw { position: absolute; bottom: 8px; left: 0; right: 0; width: max-content; margin: 0 auto; display: flex; align-items: center; gap: 9px; max-width: calc(100% - 32px); padding: 7px 14px 7px 11px; border-radius: 99px; background: rgba(14, 16, 20, .78); font-size: 13px; animation: fade .2s; }
+.draw { overflow: hidden; animation-delay: .12s; animation-fill-mode: backwards; }   /* un item déjà prêt ne fait pas clignoter la bulle */
+.draw.timed::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--accent); transform-origin: left; animation: fill 8s cubic-bezier(.2, .7, .4, 1) both; }
+@keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(.94); } }
+/* Un reflet passe sur l'avatar pendant qu'un item arrive. */
+.scene.busy::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(transparent 35%, rgba(120, 175, 255, .16) 50%, transparent 65%) 0 0 / 100% 300%; animation: scan 1.6s linear .12s infinite backwards; }
+@keyframes scan { from { background-position: 0 100%; } to { background-position: 0 0; } }
 .draw i { flex: none; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: turn .8s linear infinite; }
 @keyframes turn { to { transform: rotate(1turn); } }
 .stage footer { padding: 14px 20px 18px; }
@@ -96,11 +102,14 @@ h2 { margin: 0; font-size: 16px; font-weight: 650; }
 .cats [aria-pressed=true] { background: #2467d6; color: #fff; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 16px 12px; }
 .card { position: relative; content-visibility: auto; contain-intrinsic-size: auto 190px; }
-.card button { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
+.card button { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
 .card button > span { display: block; aspect-ratio: 1; margin-bottom: 7px; padding: 6px; border-radius: 11px; background: var(--card); box-shadow: inset 0 0 0 0 var(--accent); transition: background .15s, box-shadow .12s; }
 .card button:hover > span { background: var(--card-2); }
 .card [aria-pressed=true] > span { background: #1d2c47; box-shadow: inset 0 0 0 2px var(--accent); }
-.card.wait button > span { animation: pulse .7s ease-in-out infinite alternate; }
+.card.wait button > span img, .slots .wait img { opacity: .35; }
+.card.wait button svg { opacity: 0; }
+.card.wait button::after, .slots .wait::after { content: ""; position: absolute; top: calc(50% - 37px); left: calc(50% - 15px); width: 30px; height: 30px; border: 3px solid rgba(255, 255, 255, .18); border-top-color: var(--accent); border-radius: 50%; animation: turn .8s linear .12s infinite, fade .15s .12s backwards; }
+.slots .wait::after { top: calc(50% - 10px); left: calc(50% - 10px); width: 20px; height: 20px; }
 @keyframes pulse { to { opacity: .45; } }
 .scene::before { animation-name: ghost; }
 @keyframes ghost { to { opacity: .03; } }
