@@ -3,10 +3,10 @@
  *  LA CABINE D'ESSAYAGE
  * --------------------------------------------------------------------------
  *  L'avatar du joueur, tout le catalogue et son inventaire. Un accessoire se
- *  pose ici, sans Roblox (avatar/item.js) : les items à l'écran se chargent
- *  d'avance, le clic ne fait plus que les afficher. Cheveux, vêtements et
- *  emplacements inconnus : Roblox dessine la tenue à l'essai, qui devient le
- *  nouveau modèle de base. Rien n'est enregistré avant « Enregistrer ».
+ *  pose ici, sans Roblox (worker.js) : les items à l'écran se chargent
+ *  d'avance, le clic ne fait plus que les afficher. Vêtements et cheveux qui
+ *  se déforment : Roblox dessine la tenue à l'essai, dès le survol, et elle
+ *  devient le modèle de base. Rien n'est enregistré avant « Enregistrer ».
  * ==========================================================================
  */
 import { B } from '../common/shim.js';
@@ -15,57 +15,51 @@ import { $, send, applyLang } from '../common/ui.js';
 import { ic, fillIcons } from '../common/icons.js';
 import { getSettings } from '../common/state.js';
 import { escapeHtml, clamp, sleep } from '../common/utils.js';
-import { cdn, parseObj, parseMtl, view } from '../flex/avatar3d.js';
-import { fitting, roblox, moved } from '../avatar/item.js';
-import { LIGHT, ACC, ACC_MAX, wear, heavy, sameOutfit, bodyKey, forRoblox } from '../avatar/outfit.js';
+import { view } from '../flex/avatar3d.js';
+import { ACC, wear, heavy, sameOutfit, bodyKey, forRoblox } from '../avatar/outfit.js';
 
 const CATS = [   // nom, types d'item, adresse du catalogue
-  ['Tous les items', null, 'Category=1'], ['Chapeaux', [8], 'Category=11&Subcategory=54'], ['Cheveux', [41], 'Category=1'], ['Visage', [42], 'Category=11&Subcategory=21'],
+  ['Accessoires', [...ACC], 'Category=11'], ['Chapeaux', [8], 'Category=11&Subcategory=54'], ['Cheveux', [41], 'Category=1'], ['Visage', [42], 'Category=11&Subcategory=21'],
   ['Cou', [43], 'Category=11&Subcategory=22'], ['Épaules', [44], 'Category=11&Subcategory=23'], ['Devant', [45], 'Category=11&Subcategory=24'],
   ['Dos', [46], 'Category=11&Subcategory=25'], ['À la taille', [47], 'Category=11&Subcategory=26'],
   ['Hauts', [11, 64, 65, 67, 68], 'Category=3'], ['Bas', [12, 66, 69, 72], 'Category=3']
 ];
-const WEARABLE = new Set([2, 11, 12, 41, 64, 65, 66, 67, 68, 69, 72, ...LIGHT]);
+const WEARABLE = new Set([2, 11, 12, 41, 64, 65, 66, 67, 68, 69, 72, ...ACC]);
+// Un item vérifié par emplacement, les plus portés d'abord : dessinés par Roblox sur ce corps, ils apprennent où tout se pose (24/12).
+const CALIBRATE = Object.entries({ HatAttachment: 607702162, HairAttachment: 301819845, FaceFrontAttachment: 136457733167605, BodyBackAttachment: 87647534737736, NeckAttachment: 83104465831644,
+  FaceCenterAttachment: 107639431021067, BodyFrontAttachment: 376527115, WaistCenterAttachment: 18154390923, LeftShoulderAttachment: 101899857632640, RightShoulderAttachment: 13386099479,
+  WaistFrontAttachment: 127313094032747, WaistBackAttachment: 89049420839334, LeftCollarAttachment: 150381051, RightCollarAttachment: 4510712680 });
 const LOTS = [[8], [41, 42, 43, 44, 45, 46, 47], [11, 12, 2], [64, 65, 66, 67, 68, 69, 72]];
 
 const api = (op, more) => send({ type: 'ronote:cabine', op, ...more }).catch(() => null);
 let quiet = 0;   // Roblox demande une pause : les chargements d'avance attendent, pas les clics
 async function get(url) {
-  if (!url.includes('.roblox.com/')) { const r = await fetch(url); if (!r.ok) throw new Error(String(r.status)); return r.json(); }
   const r = await api('get', { url });
   if (r?.status === 429) quiet = Date.now() + 15e3;
   if (!r?.json) throw new Error(String(r?.status || 0));
   return r.json;
 }
-const net = roblox(get);
+const worker = new Worker('worker.js', { type: 'module' }), asked = new Map();
+let askN = 0;
+const work = (op, more) => new Promise(r => { asked.set(++askN, r); worker.postMessage({ n: askN, op, key, ...more }); });
+worker.onmessage = ({ data }) => {
+  if (data.need) return void get(data.need).catch(() => null).then(json => worker.postMessage({ got: data.n, json }));
+  asked.get(data.n)?.(data.out); asked.delete(data.n);
+};
 
 let me = null, model = null, first = [], worn = [], history = [];
-let fit = null, key = '', base = null, draw = null, cam = null, stuck = new Set(), inBase = stuck, shown = new Set(), step = 0, saving = false;
-const owned = new Map(), info = new Map(), thumbs = new Map(), renders = new Map(), ready = new Map(), bitmaps = new Map();
+let key = '', base = null, draw = null, cam = null, stuck = new Set(), inBase = stuck, shown = new Set(), step = 0, saving = false;
+const owned = new Map(), info = new Map(), thumbs = new Map(), renders = new Map(), ready = new Map();
 
 /* ------------------------------ l'avatar ------------------------------ */
 
-const bitmap = (hash) => {
-  if (!bitmaps.has(hash)) {
-    bitmaps.set(hash, fetch(cdn(hash)).then(r => r.blob()).then(b => createImageBitmap(b, { imageOrientation: 'flipY' })).catch(() => null));
-    if (bitmaps.size > 150) bitmaps.delete(bitmaps.keys().next().value);
-  }
-  return bitmaps.get(hash);
-};
-async function painted(groups, mtl) {
-  const mats = parseMtl(mtl), maps = [...new Set(groups.map(g => mats[g.mtl]?.map).filter(Boolean))];
-  return { groups, mats, images: Object.fromEntries(await Promise.all(maps.map(async h => [h, await bitmap(h)]))) };
-}
-/** L'accessoire prêt à afficher sur ce corps ; null : à Roblox de le dessiner. */
+/** L'accessoire prêt à afficher ; null : à Roblox de le dessiner. */
 function prepare(id) {
   if (!ready.has(id)) {
-    const p = (async () => {
-      const at = await fit.place(key, id);
-      return at && painted(parseObj(at.it.block).map(g => ({ ...g, data: moved(g.data, at.m) })), at.it.mtl);
-    })().catch(() => null);
+    const p = work('prepare', { id });
     ready.set(id, p);
     p.then(x => { if (!x && ready.get(id) === p) ready.delete(id); });
-    if (ready.size > 90) ready.delete([...ready.keys()].find(k => k !== id && !shown.has(k)));
+    if (ready.size > 60) ready.delete([...ready.keys()].find(k => k !== id && !shown.has(k)));
   }
   return ready.get(id);
 }
@@ -84,85 +78,95 @@ function paint() {
 
 /** Un modèle dessiné par Roblox devient la base : le corps et tout ce qu'on ne sait pas poser. */
 async function adopt(url, list, live = () => true) {
-  const json = await get(url), [obj, mtl] = await Promise.all([net.text(json.obj), net.text(json.mtl)]);
-  const blocks = obj.split(/^(?=g )/m), rank = blocks.map((b, i) => (/^g Handle\d/.test(b) ? i : -1)).filter(i => i >= 0);
-  const light = list.filter(a => LIGHT.has(a.type)).map(a => a.id);
-  const found = await fit.learn(key, rank.map(i => blocks[i]), light), mine = new Set();
-  for (const [id, r] of found) if (await prepare(id)) { mine.add(id); blocks[rank[r]] = blocks[rank[r]].replace(/^f .*$/gm, ''); }   // la numérotation des autres morceaux ne bouge pas
-  const body = await painted(parseObj(blocks.join('')), mtl);
-  if (!live()) return false;
-  stuck = inBase = new Set(light.filter(id => !mine.has(id)));
+  const ids = list.filter(a => ACC.has(a.type)).map(a => a.id), body = await work('adopt', { url, ids });
+  if (!body || !live()) return false;
+  stuck = inBase = new Set(ids.filter(id => !body.mine.includes(id)));
   base = heavy(list, stuck);
   if (draw) draw.put('', body); else draw = view($('#view'), body);
   if (!cam) {
-    const { min, max } = json.aabb, mid = ['x', 'y', 'z'].map(k => (min[k] + max[k]) / 2), p = json.camera.position;
+    const { min, max } = body.aabb, mid = ['x', 'y', 'z'].map(k => (min[k] + max[k]) / 2), p = body.camera.position;
     mid[1] += 0.5;   // de la place pour les chapeaux
     cam = { at: mid, yaw: Math.atan2(p.x - mid[0], p.z - mid[2]), pitch: 0.08, dist: Math.max(max.y - min.y, 5.5) * 2.75 };
     cam.home = { ...cam };
   }
-  remember();
   return true;
 }
-const remember = async () => { const points = await fit.points(key); if (points.length) B.storage.local.set({ cabinePoints: [key, points] }).catch(() => {}); };
 
-/** Roblox dessine une tenue à l'essai. Rend l'adresse du modèle, ou ''. */
-async function render(list, live = () => true) {
+/** Roblox dessine une tenue à l'essai (environ 7 s, une seule fois par tenue). Rend l'adresse du modèle, ou ''. */
+function render(list) {
   const sig = JSON.stringify(forRoblox(list));
-  if (renders.has(sig)) return renders.get(sig);
-  for (const pause of [0, 3500, 1600, 900, 900, 1000, 1800, 3000, 4000]) {
-    await sleep(pause);
-    if (!live()) return '';
-    const r = await api('render', { model, assets: forRoblox(list) });
-    if (r?.json?.state === 'Completed' && r.json.imageUrl) { renders.set(sig, r.json.imageUrl); return r.json.imageUrl; }
-    if (r?.status !== 200) return '';
+  if (!renders.has(sig)) {
+    const p = (async () => {
+      for (const pause of [0, 3500, 1600, 900, 900, 1000, 1800, 3000, 4000]) {
+        await sleep(pause);
+        const r = await api('render', { model, assets: forRoblox(list) });
+        if (r?.json?.state === 'Completed' && r.json.imageUrl) return r.json.imageUrl;
+        if (r?.status !== 200) return '';
+      }
+      return '';
+    })();
+    renders.set(sig, p);
+    p.then(url => { if (!url) renders.delete(sig); });
   }
-  return '';
+  return renders.get(sig);
 }
+/** Un vêtement sous la souris : Roblox commence tout de suite. Quatre par minute au plus, il en refuse vers trente demandes. */
+let guesses = [];
+function guess(id) {
+  const a = info.get(id), next = a && draw && !ACC.has(a.type) && !worn.some(x => x.id === id) && wear(worn, a);
+  guesses = guesses.filter(at => Date.now() - at < 60e3);
+  if (!next || guesses.length >= 4 || renders.has(JSON.stringify(forRoblox(next)))) return;
+  guesses.push(Date.now());
+  render(next);
+}
+
+function show(id, layer) {
+  if (shown.has(id) === !!layer) return;
+  draw.put(id, layer);
+  if (layer) shown.add(id); else shown.delete(id);
+  paint();
+}
+const pending = (id, on) => $(`.card[data-id="${id}"]`)?.classList.toggle('wait', on);
 
 /** Met l'écran d'accord avec la tenue : tout de suite pour les accessoires, par Roblox pour le reste. */
 async function sync() {
   const mine = ++step, live = () => mine === step, list = worn;
   stuck = new Set(inBase);   // un emplacement appris depuis ne retient plus l'item
-  const light = list.filter(a => LIGHT.has(a.type) && !stuck.has(a.id));
-  const layers = await Promise.all(light.map(async a => [a.id, await prepare(a.id)]));
+  const place = () => Promise.all(list.filter(a => ACC.has(a.type) && !stuck.has(a.id)).map(async a => {
+    pending(a.id, !shown.has(a.id));
+    const layer = await prepare(a.id);
+    pending(a.id, false);
+    if (!live()) return;
+    if (layer) show(a.id, layer); else stuck.add(a.id);
+  }));
+  for (const id of shown) if (!list.some(a => a.id === id)) show(id);
+  paint();
+  await place();
   if (!live()) return;
-  for (const [id, layer] of layers) if (!layer) stuck.add(id);
-  const show = () => {
-    const want = new Map(layers.filter(([id, l]) => l && !stuck.has(id)));
-    for (const id of shown) if (!want.has(id)) { draw.put(id); shown.delete(id); }
-    for (const [id, l] of want) if (!shown.has(id)) { draw.put(id, l); shown.add(id); }
-    paint();
-  };
-  show();
   const wait = heavy(list, stuck) !== base;
   $('#draw').hidden = !wait;
   if (!wait) return;
-  const url = await render(list, live);
+  const url = await render(list);
   if (!live()) return;
-  const ok = url && await adopt(url, list, live).catch(() => false);
+  const ok = url && await adopt(url, list, live);
   if (!live()) return;
   $('#draw').hidden = true;
   if (!ok) return say(t('Roblox n\'a pas dessiné cet item. Réessaie dans une minute, ou retire-le.'));
-  for (const a of list) if (LIGHT.has(a.type) && !stuck.has(a.id) && !layers.some(([id, l]) => id === a.id && l)) layers.push([a.id, await prepare(a.id)]);
-  if (live()) show();
+  for (const id of shown) if (stuck.has(id)) show(id);
+  paint();
+  await place();
 }
 
-/** Une fois par corps : un seul dessin de Roblox, avec un item par emplacement encore inconnu, les apprend tous d'un coup. */
+/** Une fois par corps : apprend les emplacements encore inconnus, puis les garde. */
 async function calibrate() {
-  const known = new Set((await fit.points(key)).map(([k]) => k)), pick = [];
-  for (const type of LIGHT) {
-    for (const a of [...owned.values()].filter(x => x.type === type).slice(0, 5)) {
-      if (pick.length >= ACC_MAX) break;
-      const it = await fit.item(a.id);
-      if (it && !known.has(it.at)) { known.add(it.at); pick.push(a); }
-    }
-  }
-  if (!pick.length) return;
-  const url = await render([...first.filter(a => !ACC.has(a.type)), ...pick]);
-  if (!url) return;
-  const json = await get(url), blocks = (await net.text(json.obj)).split(/^(?=g )/m).filter(b => /^g Handle\d/.test(b));
-  await fit.learn(key, blocks, pick.map(a => a.id));
-  remember();
+  const known = new Set((await work('points')).map(([k]) => k)), ids = CALIBRATE.filter(([k]) => !known.has(k)).map(([, id]) => id);
+  // Dix accessoires au plus par tenue : deux dessins, demandés ensemble.
+  await Promise.all([ids.slice(0, 10), ids.slice(10)].filter(l => l.length).map(async l => {
+    const url = await render([...first.filter(a => !ACC.has(a.type)), ...l.map(id => ({ id }))]);
+    if (url) await work('learn', { url, ids: l });
+  }));
+  const points = await work('points');
+  if (points.length) B.storage.local.set({ cabinePoints: [key, points] }).catch(() => {});
   watchCards();
   if (!$('#draw').hidden) sync();   // un item attendait Roblox : son emplacement est peut-être connu maintenant
 }
@@ -299,17 +303,17 @@ async function images(ids, tries = 3) {
   if (tries && miss.some(id => !thumbs.has(id))) { await sleep(2000); return images(ids, tries - 1); }   // Roblox prépare encore l'image
 }
 
-/* Les accessoires à l'écran se chargent d'avance, quatre à la fois ; celui sous la souris passe devant. */
+/* Les accessoires à l'écran se chargent d'avance, huit à la fois ; celui sous la souris passe devant. */
 let queue = [], going = 0;
 function warm(id, now = false) {
-  if (!LIGHT.has(info.get(id)?.type) || ready.has(id)) return;
+  if (!ACC.has(info.get(id)?.type) || ready.has(id)) return;
   queue = queue.filter(x => x !== id);
   if (now) queue.unshift(id); else queue.push(id);
   pump();
 }
 function pump() {
   if (quiet > Date.now()) return void setTimeout(pump, quiet - Date.now() + 100);
-  while (going < 4 && queue.length && draw) { going++; prepare(queue.shift()).finally(() => { going--; pump(); }); }
+  while (going < 8 && queue.length && draw) { going++; prepare(queue.shift()).finally(() => { going--; pump(); }); }
 }
 const seen = new IntersectionObserver((es) => {
   for (const e of es) { const id = Number(e.target.dataset.id); if (e.isIntersecting) warm(id); else queue = queue.filter(x => x !== id); }
@@ -326,7 +330,12 @@ function gestures() {
   v.addEventListener('dblclick', () => { if (cam) { Object.assign(cam, cam.home); paint(); } });
   new ResizeObserver(paint).observe(v);
   $('#grid').addEventListener('click', e => { const c = e.target.closest('.card > button')?.parentElement; if (c) toggle(Number(c.dataset.id)); });
-  $('#grid').addEventListener('pointerover', e => { const c = e.target.closest('.card'); if (c) warm(Number(c.dataset.id), true); });
+  let dwell = 0;
+  $('#grid').addEventListener('pointerover', e => {
+    clearTimeout(dwell);
+    const id = Number(e.target.closest('.card')?.dataset.id);
+    if (id) { warm(id, true); dwell = setTimeout(guess, 300, id); }
+  });
   $('#worn').addEventListener('click', e => { const b = e.target.closest('[data-off]'); if (b) change(worn.filter(a => a.id !== Number(b.dataset.off))); });
   $('#undo').onclick = () => { worn = history.pop(); say(); tenue(); sync(); };
   $('#reset').onclick = () => change(first);
@@ -361,14 +370,14 @@ async function start() {
     first = worn = model.assets.map(a => ({ id: a.id, name: a.name, type: a.assetType?.id, ...(a.meta ? { meta: a.meta } : {}) }));
     for (const a of first) info.set(a.id, a);
     key = bodyKey(first, model);
-    fit = fitting(net, cabinePoints?.[0] === key ? cabinePoints : null);
+    await work('init', { known: cabinePoints?.[0] === key ? cabinePoints : null });
     let url = '';
     for (let n = 0; n < 12 && !url; n++) {
       const j = await get(`https://thumbnails.roblox.com/v1/users/avatar-3d?userId=${Number(me.id)}`);
       if (j.state === 'Completed') url = j.imageUrl; else await sleep(1500);
     }
     if (!await adopt(url, first)) throw new Error('3D');
-    renders.set(JSON.stringify(forRoblox(first)), url);   // y revenir ne redemande rien
+    renders.set(JSON.stringify(forRoblox(first)), Promise.resolve(url));   // y revenir ne redemande rien
     $('#load').hidden = true;
     tenue(); sync(); pump();
     images(first.map(a => a.id)).then(tenue);
@@ -376,7 +385,7 @@ async function start() {
     $('#load').textContent = t('Ton avatar n\'a pas pu être lu. Vérifie que tu es connecté à Roblox, puis recharge cette page.');
     return;
   }
-  await loadInv();
   calibrate().catch(() => {});
+  loadInv();
 }
 start();

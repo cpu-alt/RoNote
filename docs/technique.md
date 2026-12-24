@@ -2781,10 +2781,21 @@ d'adresses permises ; écriture : `v2/avatar/set-wearing-assets`, au bouton seul
 Roblox, moins les accessoires reconnus) et une couche WebGL par accessoire (`view().put`). `sync()` compare la tenue à la base : seuls les
 accessoires changent, rien n'est demandé ; sinon Roblox dessine la tenue à l'essai (`/v1/avatar/render`) et elle devient la base.
 
-- **Chargement d'avance** : les accessoires à l'écran, quatre à la fois, celui sous la souris d'abord ; 15 s de pause après un 429.
-- **Calibrage** : un seul dessin, avec un item possédé par emplacement encore inconnu, apprend tous les emplacements ; gardés dans
-  `storage.local.cabinePoints` pour ce corps.
+- **`worker.js`** lit les modèles, pose les accessoires et décode les images (512 px au plus) hors de la page. Il n'a pas les API d'extension : ses
+  demandes à `*.roblox.com` repassent par la page puis le service worker.
+- **Chargement d'avance** : les accessoires à l'écran, huit à la fois, celui sous la souris d'abord ; 15 s de pause après un 429. Un vêtement
+  survolé 300 ms commence à être dessiné, quatre par minute au plus.
+- **Calibrage** : deux dessins demandés ensemble (dix accessoires au plus chacun), avec un item vérifié par emplacement (`CALIBRATE`), apprennent
+  les 14 emplacements ; gardés dans `storage.local.cabinePoints` pour ce corps.
 - **Items non possédés** : essayés, jamais envoyés à l'enregistrement (une fois l'inventaire lu en entier).
 - Le catalogue n'a pas de rayon « Cheveux » à cette adresse : recherche du mot « hair », filtrée par type. Les bundles n'y sont pas.
 
-Mesuré le 24/12 sur un faux Roblox local (mannequin, 25 vrais accessoires) : 11 à 113 ms du clic à l'image sur deux passages (30 en général), items déjà chargés.
+Trois défauts trouvés le 24/12 avec le vrai compte, chacun renvoyait en silence vers le dessin de Roblox (6 à 8 s) :
+
+- `rbxcdn.com` répond `Access-Control-Allow-Origin: *`, que le navigateur refuse si la demande porte les cookies : **aucun** accessoire n'était
+  lu. Les cookies ne partent plus que vers `*.roblox.com`.
+- 22 items sur 29 (SpecialMesh) laissent leur taille à 1 × 1 × 1 : elle ne sert plus de vérification que pour une MeshPart.
+- Les emplacements ne s'apprenaient qu'avec les items possédés.
+
+Mesuré : sur Roblox, 14 emplacements sur 14 appris en 7,3 s (9 demandes), écart 0,001 au plus. Sur un faux Roblox local, items déjà chargés :
+1 à 81 ms du clic à l'image (15 en général), aucune tâche de plus de 50 ms dans la page.

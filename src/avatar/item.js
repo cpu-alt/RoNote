@@ -26,9 +26,10 @@ const close = (a, b, e) => a.every((x, i) => Math.abs(x - b[i]) < e);
 
 /** Où est la pièce de l'accessoire dans son modèle OBJ. `mesh` : ses sommets d'origine, si on sait les lire. */
 export function frameOf(list, acc, mesh = null) {
-  // Items récents : le maillage est centré sur sa pièce, le modèle est à la place écrite dans le fichier.
+  // Le plus souvent, le maillage est centré sur sa pièce et le modèle est à la place écrite dans le fichier. La taille
+  // écrite ne se vérifie que sur une MeshPart : avec un SpecialMesh, beaucoup d'items y laissent 1 × 1 × 1.
   const b = box(list.map(v => at(inv(acc.world), v)));
-  if (close(b.mid, [0, 0, 0], 0.05) && close(b.size, acc.size, 0.05)) return acc.world;
+  if (close(b.mid, [0, 0, 0], 0.02) && (acc.scale || close(b.size, acc.size, 0.05))) return acc.world;
   if (!mesh) return null;
   // Anciens items : la place écrite ne vaut plus. On la retrouve, et des sommets pris au hasard doivent tomber juste.
   const raw = []; for (let i = 0; i < mesh.data.length; i += 8) raw.push([mesh.data[i], mesh.data[i + 1], mesh.data[i + 2]]);
@@ -37,7 +38,7 @@ export function frameOf(list, acc, mesh = null) {
   for (const r of [acc.world.slice(0, 12), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0]]) {
     const turned = local.map(v => at([...r, 0, 0, 0, 1], v)), t = box(turned);
     const by = goal.mid.map((x, k) => x - t.mid[k]);
-    if (close(goal.size, t.size, 0.02) && probe.every(p => turned.some(v => close(p, v.map((x, k) => x + by[k]), 0.01)))) return [...r, ...by, 1];
+    if (close(goal.size, t.size, 0.03) && probe.every(p => turned.some(v => close(p, v.map((x, k) => x + by[k]), 0.02)))) return [...r, ...by, 1];
   }
   return null;
 }
@@ -79,7 +80,7 @@ export function move(block, m) {
 const cdn = (hash) => { let i = 31; for (const c of hash) i ^= c.charCodeAt(0); return `https://t${i % 8}.rbxcdn.com/${hash}`; };
 const ok = (r) => { if (!r.ok) throw new Error(String(r.status)); return r; };
 /** Le chargeur, avec la session du joueur. `json` : la cabine passe par le service worker. */
-export const roblox = (json = async (u) => ok(await fetch(u, { credentials: 'include' })).json()) => ({
+export const roblox = (json = async (u) => ok(await fetch(u, u.includes('.roblox.com/') ? { credentials: 'include' } : {})).json()) => ({
   json,
   text: async (hash) => ok(await fetch(cdn(hash))).text(),
   bytes: async (id) => {

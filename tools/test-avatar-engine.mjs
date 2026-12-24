@@ -3,7 +3,7 @@
 import { lz4, readModel, walk } from '../src/avatar/rbxm.js';
 import { readMesh } from '../src/avatar/mesh.js';
 import { fitting, fit, frameOf, move, box } from '../src/avatar/item.js';
-import { wear, heavy, bodyKey, forRoblox } from '../src/avatar/outfit.js';
+import { ACC, wear, heavy, bodyKey, forRoblox } from '../src/avatar/outfit.js';
 import { cabine } from '../src/background/cabine.js';
 import { readAccessory, readRig, seat, pose, mul, mat, idle } from '../src/avatar/engine.js';
 let passed = 0, failed = 0;
@@ -84,7 +84,10 @@ check('squelette parcouru en entier', [...walk(body())].length > 40);
   check('deux chapeaux qui se contredisent : emplacement laissé à Roblox', await (async () => { const g = fitting(net()); await g.learn('k', [worn(1), wrong], [1, 2]); return g.part('k', 4); })() === null);
   check('objets différents ou tout plats : pas de correspondance', fit(shape, shape.map((v, i) => (i ? v : [9, 9, 9]))) === null && fit(shape.map(v => [v[0], v[1], 0]), shape) === null);
   check('une normale reste de longueur 1 sous des tailles inégales', (() => { const n = /vn (.*)/.exec(move('vn 0.6 0.8 0', head))[1].split(' ').map(Number); return Math.abs(Math.hypot(...n) - 1) < 1e-3 && n[0] > 0.6; })());
-  check('place introuvable : null', frameOf(shape.map(v => [v[0] * 2, v[1], v[2]]), { world: mat(null), size: [2, 1, 0.8], offset: [0, 0, 0], scale: [1, 1, 1] }) === null && box(shape).size[0] === 2);
+  // Relevé sur de vrais items le 24/12 : 22 sur 29 laissent leur taille à 1 × 1 × 1, et le modèle est pourtant à sa place.
+  const lazy = { world: mat({ p: [40, -3, 12], r: spin(0.7) }), size: [1, 1, 1], offset: [0, 0, 0], scale: [1, 1, 1] }, there = shape.map(v => go(lazy.world, v));
+  check('taille jamais remplie : posé quand même ; une MeshPart, elle, doit correspondre', frameOf(there, lazy) === lazy.world && frameOf(there, { ...lazy, scale: null }) === null);
+  check('place introuvable : null', frameOf(shape.map(v => [v[0] + 1, v[1], v[2]]), { world: mat(null), size: [2, 1, 0.8], offset: [0, 0, 0], scale: [1, 1, 1] }) === null && box(shape).size[0] === 2);
 }
 
 /* La cabine d'essayage : ce qui se porte ensemble, et ce que le service worker accepte de demander. */
@@ -95,7 +98,7 @@ check('squelette parcouru en entier', [...walk(body())].length > 40);
   check('un pantalon remplace l\'autre, deux chapeaux se cumulent', ids(wear([{ id: 1, type: 12 }, hat(2)], { id: 3, type: 12 })) === '2,3' && ids(wear([hat(1)], hat(2))) === '1,2');
   check('un vêtement 3D passe au-dessus des autres', wear([{ id: 1, type: 66, meta: { order: 4, version: 1 } }], { id: 2, type: 64 })[1].meta.order === 5);
   const m = { scales: {}, playerAvatarType: 'R15' };
-  check('Roblox ne redessine pas pour un chapeau posé ici, mais pour des cheveux', heavy([hat(1)], new Set()) === heavy([], new Set()) && heavy([hat(1)], new Set([1])) !== heavy([], new Set()) && heavy([{ id: 1, type: 41 }], new Set()) !== heavy([], new Set()));
+  check('Roblox ne redessine pas pour un chapeau posé ici, mais pour un pantalon', ACC.has(41) && heavy([hat(1)], new Set()) === heavy([], new Set()) && heavy([hat(1)], new Set([1])) !== heavy([], new Set()) && heavy([{ id: 1, type: 12 }], new Set()) !== heavy([], new Set()));
   check('les points d\'attache suivent le corps, pas les vêtements', bodyKey([{ id: 1, type: 12 }], m) === bodyKey([], m) && bodyKey([{ id: 1, type: 27 }], m) !== bodyKey([], m));
   check('Roblox ne reçoit que l\'id et l\'ordre', JSON.stringify(forRoblox([{ id: 1, type: 8, name: 'x', price: 3 }])) === '[{"id":1}]');
   const calls = [], real = globalThis.fetch;
