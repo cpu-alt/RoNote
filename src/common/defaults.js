@@ -76,6 +76,9 @@ export const DEFAULTS = {
   // --- Valeurs / analyse -------------------------------------------------
   useRolimons: true,          // cotes Rolimon's (repli RAP si indispo)
   rolimonsProfit: true,       // ma page joueur Rolimon's : profit de chaque item depuis que je l'ai (content/rolimons-profit.js)
+  robloxPrefetch: true,       // roblox.com plus fluide (content/smooth.js) : la page d'un lien survolé se télécharge d'avance
+  robloxLazyRender: true,     // … les cartes du catalogue hors de l'écran ne sont pas dessinées
+  robloxLight: false,         // … ni animations, ni flous, ni vidéos qui démarrent seules
   rolimonsAdFree: true,       // rolimons.com sans les pubs NitroPay (content/rolimons-adfree.js)
   routilityAdFree: false,     // routility.io sans les pubs NitroPay (content/routility-adfree.js) ; permission demandée en cochant
   valueSource: 'rolimons',    // values RoUtility : rolimons (off) | both (côte à côte) | routility (remplace)

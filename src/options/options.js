@@ -26,7 +26,7 @@ function showUnreachable() {
 const BOOLS = ['enabled', 'watchInbound', 'watchCompleted', 'notifyMessages', 'watchOutbound', 'watchRejectedError',
   'autoTrackOutbound', 'autoTrackCounters', 'notifyUntrackedOutbound',
   'desktopNotifications', 'showItems', 'requireInteraction', 'openOnClick', 'badge',
-  'sound', 'soundByQuality', 'useRolimons', 'rolimonsProfit', 'rolimonsAdFree', 'trackPortfolio', 'robuxTax', 'revalAlerts',
+  'sound', 'soundByQuality', 'useRolimons', 'rolimonsProfit', 'rolimonsAdFree', 'robloxPrefetch', 'robloxLazyRender', 'robloxLight', 'trackPortfolio', 'robuxTax', 'revalAlerts',
   'onlyWins', 'ignoreProjected', 'alwaysNotifyCounters', 'dealAlerts', 'dealSkipProjected', 'watchPriceAlerts', 'watchSaleAlerts',
   'showRare', 'showLuckyCat', 'pageDelta', 'pageItemValues', 'itemPageValue', 'profileCard', 'profileHeader', 'profilePanel', 'profileChart', 'profileTrades', 'sentHistory', 'bannerPct', 'listBadges', 'gamePlayButton', 'composeInPopup', 'listLabels', 'sidePanel', 'syncDevices', 'syncSettings', 'syncLists', 'syncNotifs',
   'anonShowValues', 'anonShowRobux'];

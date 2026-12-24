@@ -60,6 +60,9 @@ By default, RoNote contacts exactly two domains, both declared in its manifest:
 | `*.rolimons.com` | Download the public item value table and, when you open an item, its public price history (also on your own Rolimon's player page, for the profit shown under each item). When you open the Rolimon's view of the popup, or in the background if you turn on deal alerts, its public Deals page and deal activity. With portfolio tracking on, read your public Rolimon's profile. When you open a player's card or their Roblox profile, read theirs | For the value table and item histories, **nothing about you** : the same public pages for every user. For portfolio tracking, your **Roblox user ID**, which is already public, to look up your profile. For a player's card, **their** Roblox user ID, public as well |
 | `routility.io` | Only if you turn on **RoUtility values** in the settings: download its public item value table | **Nothing about you**: the same public table for every user |
 
+**Pages ready on hover.** When your mouse rests on a roblox.com link, your browser asks Roblox for that page before you
+click, as if you opened it (12 a minute at most). Nothing goes anywhere but Roblox; you can turn it off in the settings.
+
 Rolimon's can be **turned off** in the settings. Without it, RoNote falls back to the
 RAP reported by Roblox and contacts nothing but Roblox.
 

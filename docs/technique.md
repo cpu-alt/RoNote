@@ -1016,6 +1016,7 @@ src/
     trade-list.js          écarts sur les listes Reçus / Envoyés / Terminés
     item-page.js           rangée « Value » sur la page d'un limited
     page-bg.js             ton image en fond de roblox.com
+    smooth.js              préchargement au survol, catalogue allégé, mode léger
   popup/                   tableau de bord : onglets, pile ou face (coinflip.js),
                            cartes à partager (recap.js)
   options/                 réglages + diagnostic, thèmes (themes.js)
@@ -2736,3 +2737,16 @@ Non vérifié pour de vrai : combien de temps Roblox garde une vérification de 
 - **Liens** : `item_list[id][11] === 2` = carte liée à `/bundle/<item_list[id][12]>` ; Neuronal connaît l'item sous cet id-là,
   la page d'historique sous l'ancien.
 - **Pas couvert** : les limiteds UGC (section à part de la page) : Rolimon's n'y donne aucune date d'arrivée.
+
+## Roblox plus fluide (24 déc.)
+
+`content/smooth.js`. Mesuré dans Edge, sans compte, sur les vraies pages (peu d'essais : des ordres de grandeur) :
+
+- **Préchargement** (Speculation Rules, `prefetch`) : le HTML arrive en 4 ms au lieu de 197, la page est prête environ 0,2 s plus
+  tôt ; l'image principale, elle, dépend surtout du JavaScript de Roblox (médiane inchangée). Pas de `prerender` : il exécuterait
+  la page (présence, statistiques) sans que le joueur l'ait ouverte. Seulement une liste de chemins qu'un GET ne fait qu'afficher.
+- **Catalogue** (`content-visibility`) : 43 % de style et mise en page en moins au chargement, 20 % de travail total. Sur la page des
+  jeux (1 000 vignettes), aucun gain : la règle n'y est pas.
+- **Mode léger** : durées à 1 ms, pas à zéro, pour que `animationend` et `transitionend` partent toujours. Une vidéo lancée dans la
+  seconde après un clic ou une touche est voulue : elle n'est plus jamais arrêtée.
+- **Écarté** : bloquer les scripts de suivi de Roblox. L'un d'eux (px-cloud) est son anti-robot : le compte pourrait être signalé.

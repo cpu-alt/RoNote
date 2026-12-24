@@ -368,6 +368,20 @@ console.log('\nhook.js : l\'éditeur d\'avatar (Next.js, morceaux Turbopack) emp
   const page = mainWorld();
   check('hors de /my/avatar : TURBOPACK n\'est pas touché', Object.getOwnPropertyDescriptor(page.ctx, 'TURBOPACK'), undefined);
 }
+console.log('\nsmooth.js : ce qui se précharge au survol');
+{
+  const ctx = tab();
+  Object.assign(ctx, { URL, WeakSet, __rnSmoothTest: {} });
+  ctx.location = { origin: 'https://www.roblox.com', href: 'https://www.roblox.com/fr/catalog', pathname: '/fr/catalog', search: '' };
+  vm.runInContext(src('smooth.js'), ctx, { filename: 'smooth.js' });
+  const go = (href, attrs = {}) => ctx.__rnSmoothTest.target({ href, target: '', hasAttribute: () => false, ...attrs });
+  check('un item, un profil, un jeu, les trades : oui',
+    ['/fr/catalog/1/X', '/users/12/profile', '/games/5/Y#z', '/trades'].map(p => go(p).replace('https://www.roblox.com', '')),
+    ['/fr/catalog/1/X', '/users/12/profile', '/games/5/Y', '/trades']);
+  check('déconnexion, connexion, achat, autre site, même page, nouvel onglet : non',
+    [go('/logout'), go('/fr/login'), go('/upgrades/robux'), go('/gamesx/1'), go('https://evil.example/catalog/1'), go('/fr/catalog'), go('/games/6', { target: '_blank' })],
+    ['', '', '', '', '', '', '']);
+}
 console.log('\nrelay.js : le relais n\'écoute que la page elle-même (monde isolé)');
 {
   const sent = [];

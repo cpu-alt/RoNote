@@ -98,6 +98,7 @@
         "content/lang-de.js",
         "content/relay.js",
         "content/page-bg.js",
+        "content/smooth.js",
         "content/anon.js"
       ],
       "run_at": "document_start",

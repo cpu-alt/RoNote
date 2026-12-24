@@ -17,6 +17,7 @@ l'utilisateur, pas la liste des commits.
 - **Éditeur d’avatar** : le bouton **Studio** revient sur l’aperçu quand il est affiché en 3D, et le compteur d’accessoires ne sort plus de son encart.
 - **Photo de profil** : elle suit ton avatar quelques secondes après un changement sur Roblox, et se met à jour à l’ouverture du popup, pour tous les comptes du menu.
 - **Mon profit sur Rolimon's, sur tous tes items** : le profit s'affiche d'un coup sur tout l'inventaire (avant, une page par item, et la plupart restaient vides), avec depuis combien de jours tu as l'item. Les visages devenus bundles y sont enfin, et sans regroupement des doublons chaque carte montre le profit de SA copie.
+- **Roblox plus fluide**, trois réglages (Réglages, page Roblox) : la page d'un lien commence à se télécharger **dès que ta souris s'arrête dessus** (Chrome et Edge) ; les cartes du **catalogue** hors de l'écran ne sont plus dessinées pour rien ; et, pour un PC lent, un **mode léger** à activer coupe animations, flous et vidéos qui démarrent seules.
 - **RoUtility sans pubs** : une option (Réglages, « Sur rolimons.com et routility.io ») retire les publicités de routility.io, comme sur Rolimon's.
 - **Projected avec une value** : son vrai prix est maintenant sa value Rolimon’s, plus un chiffre en dessous tiré du RAP et des ventes, comme `/projected check` sur Discord.
 

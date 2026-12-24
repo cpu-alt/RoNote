@@ -61,6 +61,10 @@ Par défaut, RoNote ne contacte que deux domaines, tous deux déclarés dans son
 | `routility.io` | Seulement si tu actives **Values RoUtility** dans les réglages : télécharger sa table publique de cotes | **Rien sur toi** : la même table publique pour tout le monde |
 | `*.rolimons.com` | Télécharger la table publique des valeurs d'objets et, quand tu ouvres un objet, son historique public (aussi sur ta propre page joueur Rolimon's, pour le profit affiché sous chaque item). Quand tu ouvres la vue Rolimon's du popup, ou en fond si tu actives les alertes de deals, sa page Deals publique et l'activité des deals. Avec le suivi du portefeuille, lire ton profil Rolimon's public. Quand tu ouvres la fiche d'un joueur ou son profil Roblox, lire le sien | Pour la table et les historiques, **rien te concernant** : les mêmes pages publiques pour tous. Pour le suivi du portefeuille, ton **identifiant Roblox**, déjà public, pour trouver ton profil. Pour la fiche d'un joueur, **son** identifiant Roblox, public lui aussi |
 
+**Pages prêtes au survol.** Quand ta souris s'arrête sur un lien de roblox.com, ton navigateur demande cette page à
+Roblox avant ton clic, comme si tu l'ouvrais (12 par minute au plus). Rien ne va ailleurs que chez Roblox ; à couper
+dans les réglages.
+
 Rolimon's est **désactivable** dans les réglages. Sans lui, RoNote se rabat sur le
 RAP fourni par Roblox et ne contacte plus que Roblox.
 
