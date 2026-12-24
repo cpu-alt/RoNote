@@ -24,11 +24,11 @@
 
   const fr = (document.documentElement.lang || navigator.language || '').toLowerCase().startsWith('fr');
   const L = fr
-    ? { fit: 'Garde-robe', fitSub: 'Essaie tout le catalogue', dice: 'Tenue surprise', diceHint: 'Une tenue au hasard, avec tes items. Rien n’est enregistré.', accs: 'Accessoires', clothes: 'Vêtements', body: 'Corps et animations', tune: 'Studio', sub: 'Studio Avatar : photos, poses, miniature', failFit: 'La garde-robe ne s’est pas ouverte : recharge la page.', fail: 'Le Studio ne s’est pas ouvert : recharge la page.',
+    ? { fit: 'Garde-robe', fitSub: 'Essaie tout le catalogue', dice: 'Tenue surprise', diceShort: 'Surprise', diceHint: 'Une tenue au hasard, avec tes items. Rien n’est enregistré.', accs: 'Accessoires', clothes: 'Vêtements', body: 'Corps et animations', tune: 'Studio', sub: 'Studio Avatar : photos, poses, miniature', failFit: 'La garde-robe ne s’est pas ouverte : recharge la page.', fail: 'Le Studio ne s’est pas ouvert : recharge la page.',
       free: 'Encore %n places, tous types mélangés', free1: 'Encore 1 place, tous types mélangés', full: 'Complet : le prochain remplacera le plus ancien', slot: 'Place libre', off: 'Retirer',
       undo: 'Annuler', clear: 'Vider', clearHint: 'Retirer tous les accessoires', value: 'Value portée', find: 'Chercher dans tes items', none: 'Aucun item trouvé.', wipe: 'Effacer la recherche', partial: 'Ton inventaire ne s’est pas chargé en entier.', again: 'Réessayer', loading: 'Chargement de ton inventaire…',
       all: 'Tout', hat: 'Chapeaux', hair: 'Cheveux', face: 'Visage', neck: 'Cou', shoulder: 'Épaules', front: 'Avant', back: 'Dos', waist: 'Taille', tops: 'Hauts', bottoms: 'Bas', swapped: 'Remplacé (10 au plus) :', error: 'Rien n’a changé. Recharge la page et réessaie.' }
-    : { fit: 'Wardrobe', fitSub: 'Try the whole catalog on', dice: 'Surprise outfit', diceHint: 'A random outfit from your own items. Nothing is saved.', accs: 'Accessories', clothes: 'Clothing', body: 'Body and animations', tune: 'Studio', sub: 'Avatar Studio: photos, poses, thumbnail', failFit: 'The wardrobe didn’t open: reload the page.', fail: 'The Studio didn’t open: reload the page.',
+    : { fit: 'Wardrobe', fitSub: 'Try the whole catalog on', dice: 'Surprise outfit', diceShort: 'Surprise', diceHint: 'A random outfit from your own items. Nothing is saved.', accs: 'Accessories', clothes: 'Clothing', body: 'Body and animations', tune: 'Studio', sub: 'Avatar Studio: photos, poses, thumbnail', failFit: 'The wardrobe didn’t open: reload the page.', fail: 'The Studio didn’t open: reload the page.',
       free: '%n slots left, any mix of types', free1: '1 slot left, any type', full: 'Full: the next one replaces the oldest', slot: 'Free slot', off: 'Take off',
       undo: 'Undo', clear: 'Clear', clearHint: 'Take off every accessory', value: 'Value worn', find: 'Search your items', none: 'No item found.', wipe: 'Clear search', partial: 'Your inventory didn’t load completely.', again: 'Try again', loading: 'Loading your inventory…',
       all: 'All', hat: 'Hats', hair: 'Hair', face: 'Face', neck: 'Neck', shoulder: 'Shoulders', front: 'Front', back: 'Back', waist: 'Waist', tops: 'Tops', bottoms: 'Bottoms', swapped: 'Replaced (10 max):', error: 'Nothing changed. Reload the page and try again.' };
@@ -89,7 +89,10 @@
     .fit,.studio{display:none} :host(.nodoor) .fit{display:block}
     :host(.nopill) .studio{display:inline-flex;align-items:center;gap:5px;justify-self:start;padding:0;border:0;background:none;color:#5b8cff;font:inherit;font-weight:700;cursor:pointer}
     .studio svg{width:15px;height:15px}`;
-  const FIND = `:host{display:block;margin:12px 0 4px;font:14px/1.35 "Builder Sans",system-ui,sans-serif;color:inherit}
+  const FIND = `:host{display:contents;font:14px/1.35 "Builder Sans",system-ui,sans-serif;color:inherit}
+    .top{padding:12px 0 10px;font:14px/1.35 "Builder Sans",system-ui,sans-serif}
+    /* Sous les onglets, collée comme eux (avatar-plus.css) ; sur un écran bas, la grille garde la place. */
+    @media (min-width:700px) and (min-height:620px){.top{position:sticky;top:91px;z-index:9;background:var(--rn-page)}}
     .bar{position:relative}
     .bar svg{position:absolute;left:12px;top:11px;width:18px;height:18px;opacity:.7;pointer-events:none}
     input{width:100%;height:40px;box-sizing:border-box;padding:0 40px;border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:8px;
@@ -98,43 +101,22 @@
     input:focus{outline:none;border-color:#5b8cff;background:color-mix(in srgb,currentColor 9%,transparent)}
     .wipe{position:absolute;right:4px;top:4px;width:32px;height:32px;padding:0;border:0;border-radius:6px;background:none;color:inherit;cursor:pointer;display:grid;place-items:center}
     .wipe svg{position:static;width:11px;height:11px} [hidden]{display:none!important}
-    .cats{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-    .cats button{height:32px;padding:0 12px;border:0;border-radius:99px;background:color-mix(in srgb,currentColor 9%,transparent);color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s}
+    .cats{display:flex;gap:6px;margin-top:8px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+    .cats button{flex:none;height:32px;padding:0 12px;border:0;border-radius:99px;background:color-mix(in srgb,currentColor 9%,transparent);color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s}
     .cats button:hover,.wipe:hover{background:color-mix(in srgb,currentColor 17%,transparent)}
     .cats button[aria-pressed=true]{background:#335fff;color:#fff}
     button:focus-visible{outline:2px solid #5b8cff;outline-offset:2px}
     .cats i{font-style:normal;opacity:.65;margin-left:5px;font-variant-numeric:tabular-nums}
-    .res{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:14px 10px;margin-top:14px}
+    .res{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:14px 10px;margin:4px 0 14px}
     .it{padding:0;border:0;background:none;color:inherit;font:inherit;font-size:13px;font-weight:600;text-align:left;cursor:pointer;content-visibility:auto;contain-intrinsic-size:112px 156px}
     .it>span{position:relative;display:block;aspect-ratio:1;margin-bottom:6px;border-radius:8px;background:color-mix(in srgb,currentColor 16%,transparent);transition:background .15s,box-shadow .15s}
     .it:hover>span{background:color-mix(in srgb,currentColor 24%,transparent)}
     .it b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;overflow-wrap:anywhere}
-    .it img{width:100%;height:100%;object-fit:contain;display:block;animation:f .2s} @keyframes f{from{opacity:0}}
+    .it img{width:100%;height:100%;object-fit:contain;display:block;animation:f .2s;transition:transform .2s cubic-bezier(.2,.8,.2,1)} .it:hover img{transform:scale(1.06)} @keyframes f{from{opacity:0}}
     .it.on>span{box-shadow:inset 0 0 0 2px #5b8cff;background:color-mix(in srgb,#335fff 30%,transparent)}
     .it.on>span::after{content:"";position:absolute;top:6px;right:6px;width:18px;height:18px;border-radius:50%;background:#335fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9.3l2.7 2.7L13 6.5'/%3E%3C/svg%3E")}
     .msg{margin:14px 0 0;font-size:13px;opacity:.8} .msg button{padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
     @media (prefers-reduced-motion:reduce){.it img{animation:none}}`;
-  // La colonne de gauche suit le défilement ; plus haute que l'écran, elle se cale sur son bas (--rn-top, posé par stick).
-  // Le parent ne contient pas ses colonnes flottantes : sans flow-root, il n'y a pas de place où coller.
-  const PAGE = `:has(> .left-wrapper-placeholder){display:flow-root}
-    .left-wrapper-placeholder{position:sticky;top:var(--rn-top,52px);height:auto!important} .left-wrapper{height:auto!important}
-    .rn-finding .right-panel .tab-content{display:none}
-    /* Grand écran : Roblox bride l'éditeur au milieu. Il prend la largeur, l'avatar grandit, la grille se remplit. Le bord droit reste aux bulles du chat. */
-    @media (min-width:1200px){
-      .content:has(.left-wrapper-placeholder){width:auto!important;max-width:1800px!important;margin:0 34px 0 0!important}
-      :has(> .left-wrapper-placeholder){display:grid!important;grid-template-columns:clamp(277px,min(23vw,36vh),420px) minmax(0,1fr);gap:0 24px;align-items:start}
-      :has(> .left-wrapper-placeholder)>*{width:auto!important;margin:0!important;float:none!important}
-      :has(> .left-wrapper-placeholder)>:not(.left-wrapper-placeholder,.right-panel){grid-column:1/-1}
-      .left-wrapper{width:auto!important} .right-panel:has(>.right-wrapper-placeholder){overflow-x:clip}
-      .left-wrapper .avatar-back{width:100%!important;height:auto!important;aspect-ratio:277/330;container-type:size;background-size:cover!important}
-      .left-wrapper .avatar-thumbnail{position:absolute!important;inset:0 auto auto 50%!important;width:100cqh!important;height:100cqh!important;transform:translateX(-50%);margin:0!important}
-      .left-wrapper .avatar-thumbnail canvas{width:100%!important;height:100%!important}
-      .right-panel .item-cards-stackable{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:12px 10px}
-      .right-panel .item-cards-stackable::before,.right-panel .item-cards-stackable::after{display:none!important}
-      .right-panel .item-cards-stackable>li{width:auto!important;height:auto!important;margin:0!important;padding:0!important}
-      .right-panel .item-cards-stackable .item-card-container{width:100%!important;height:auto!important;margin:0!important}
-      .right-panel .item-cards-stackable :is(.item-card-link,.item-card-thumb-container,.item-card-thumb,.thumbnail-2d-container){width:100%!important;height:auto!important;aspect-ratio:1}
-    }`;
   // Pendant que Roblox dessine : un trait qui glisse en bas de l'aperçu, l'ancien avatar reste visible.
   const DRAW = `:host{position:absolute;left:0;right:0;bottom:0;height:3px;overflow:hidden;z-index:2;pointer-events:none;opacity:0;transition:opacity .2s} :host(.on){opacity:1}
     i{display:block;width:35%;height:100%;border-radius:3px;background:#5b8cff;animation:g 1.1s ease-in-out infinite alternate} @keyframes g{from{transform:translateX(-20%)}to{transform:translateX(205%)}}
@@ -166,10 +148,12 @@
     @media (prefers-reduced-motion:reduce){button:hover svg,button.go{animation:none}button::after{display:none}}`;
 
   // La porte de la garde-robe : pleine largeur, juste sous l'avatar.
-  const DOOR = `:host{display:block;margin-top:10px}
-    button.dice{height:42px;margin-top:8px;padding:0 16px 0 19px;gap:17px;background:color-mix(in srgb,currentColor 10%,transparent);color:inherit;font-size:15px;font-weight:600}
-    button.dice:hover{background:color-mix(in srgb,currentColor 17%,transparent)} button.dice svg{width:22px;height:22px;transition:transform .35s cubic-bezier(.2,.8,.2,1)} button.dice:hover svg{transform:rotate(18deg)}
-    button{display:flex;align-items:center;gap:14px;width:100%;height:68px;padding:0 16px;border:0;border-radius:12px;background:#335fff;color:#fff;font-family:"Builder Sans",system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .15s}
+  const DOOR = `:host{display:flex;gap:8px;margin-top:10px;container-type:inline-size}
+    .row{display:flex;gap:8px;width:100%}
+    button.dice{flex:none;flex-direction:column;justify-content:center;width:82px;padding:0;gap:5px;background:color-mix(in srgb,currentColor 10%,transparent);color:inherit;font-size:13px;font-weight:600}
+    button.dice:hover{background:color-mix(in srgb,currentColor 17%,transparent)} button.dice span{flex:none} button.dice b{font-size:13px} button.dice svg{width:24px;height:24px;transition:transform .35s cubic-bezier(.2,.8,.2,1)} button.dice:hover svg{transform:rotate(18deg)}
+    button{flex:1;min-width:0;display:flex;align-items:center;gap:12px;height:66px;padding:0 14px;border:0;border-radius:12px;background:#335fff;color:#fff;font-family:"Builder Sans",system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .15s,transform .12s} button:active{transform:scale(.98)}
+    @container (max-width:330px){small,button:not(.dice) svg:last-child{display:none}}
     button:not(.dice):hover{background:#4a72ff} button:not(.dice):active{background:#2b52e0} button:focus-visible{outline:2px solid #fff;outline-offset:2px}
     span{flex:1;min-width:0} b{display:block;font-size:18px;font-weight:700;line-height:1.25} small{font-size:13px;opacity:.9}
     svg{width:28px;height:28px;flex:none} button:not(.dice) svg:last-child{width:20px;height:20px;transition:transform .15s} button:not(.dice):hover svg:last-child{transform:translateX(3px)}
@@ -353,19 +337,19 @@
       find = document.createElement('div');
       find.dataset.rn = 'avatar-find';
       F = find.attachShadow({ mode: 'open' });
-      F.innerHTML = `<style>${FIND}</style><div class="bar" role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg>
+      F.innerHTML = `<style>${FIND}</style><div class="top"><div class="bar" role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg>
         <input type="search" autocomplete="off" spellcheck="false" placeholder="${esc(L.find)}" aria-label="${esc(L.find)}"><button class="wipe" type="button" hidden title="${esc(L.wipe)}" aria-label="${esc(L.wipe)}">${X}</button></div>
-        <div class="cats">${['all', ...Object.keys(CATS)].map(k => `<button type="button" data-cat="${k}" aria-pressed="${k === 'all'}">${esc(L[k])}<i></i></button>`).join('')}</div>
+        <div class="cats">${['all', ...Object.keys(CATS)].map(k => `<button type="button" data-cat="${k}" aria-pressed="${k === 'all'}">${esc(L[k])}<i></i></button>`).join('')}</div></div>
         <p class="msg" role="status"></p><div class="res"></div><div class="end"></div>`;
       const input = F.querySelector('input');
       input.addEventListener('focus', () => loadInv());
-      input.addEventListener('input', () => { cap = 60; loadInv(); draw(); });
+      input.addEventListener('input', () => { cap = 60; loadInv(); draw(); toTop(); });
       F.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') reset(); });   // les raccourcis de la page ne voient pas ce qu'on tape
       F.addEventListener('click', (e) => {
         const b = e.target.closest('button');
         if (!b) return;
         if (b.classList.contains('wipe')) { reset(); input.focus(); }
-        else if (b.dataset.cat) { cat = b.dataset.cat; cap = 60; loadInv(); draw(); }
+        else if (b.dataset.cat) { cat = b.dataset.cat; cap = 60; loadInv(); draw(); toTop(); }
         else if ('again' in b.dataset) { loadInv(); draw(); }
         else if (b.dataset.it) {
           const id = Number(b.dataset.it), a = inv.get(id), wear = !b.classList.contains('on');
@@ -375,15 +359,17 @@
       });
       new IntersectionObserver((es) => { if (es.some(x => x.isIntersecting) && hits.length > cap) { cap += 60; draw(); } }, { rootMargin: '600px' }).observe(F.querySelector('.end'));
       // Un onglet de Roblox choisi : la recherche lui rend la place.
-      document.addEventListener('click', (e) => { if (active() && e.target.closest?.('.right-wrapper')) reset(); }, true);
+      document.addEventListener('click', (e) => { if (!e.target.closest?.('.right-wrapper')) return; if (active()) reset(); toTop(); }, true);
     }
     tabs.after(find);
   }
 
-  /** La colonne de gauche : calée sous le bandeau, ou sur son bas quand elle dépasse l'écran. */
-  function stick() {
-    const col = document.querySelector('.left-wrapper-placeholder');
-    if (col) document.documentElement.style.setProperty('--rn-top', Math.min(52, innerHeight - col.offsetHeight - 12) + 'px');
+  /** La couleur du fond de page (un thème peut la changer), pour ce qui reste collé en haut. */
+  const ground = () => document.documentElement.style.setProperty('--rn-page', getComputedStyle(document.body).backgroundColor);
+  /** Une autre liste : on repart de son début, seulement si on l'avait dépassé. */
+  function toTop() {
+    const p = document.querySelector('.right-panel'), y = p && p.getBoundingClientRect().top + scrollY - 52;
+    if (p && scrollY > y) scrollTo(0, y);
   }
 
   /** La pastille, en miroir du bouton « 3D » : sa marge droite devient notre marge gauche. */
@@ -419,8 +405,8 @@
       door = document.createElement('div');
       door.dataset.rn = 'wardrobe';
       const r = door.attachShadow({ mode: 'open' });
-      r.innerHTML = `<style>${DOOR}</style><button type="button">${SHIRT}<span><b>${esc(L.fit)}</b><small>${esc(L.fitSub)}</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
-        <button type="button" class="dice" title="${esc(L.diceHint)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/></svg><span>${esc(L.dice)}</span></button>`;
+      r.innerHTML = `<style>${DOOR}</style><div class="row"><button type="button">${SHIRT}<span><b>${esc(L.fit)}</b><small>${esc(L.fitSub)}</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+        <button type="button" class="dice" title="${esc(L.dice)}. ${esc(L.diceHint)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/></svg><span>${esc(L.diceShort)}</span></button></div>`;
       r.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) openCabine(b, b.classList.contains('dice')); });
     }
     frame.after(door);
@@ -428,10 +414,12 @@
   }
 
   const REDRAW_RE = /^(redraw|redessiner|redibujar|neu zeichnen|redesenhar|ridisegna)$/i;
+  let scanned = 0;
   function mount() {
     const hasPill = mountPill(), hasDoor = mountDoor();
-    mountFind();
-    if (!host?.isConnected) {
+    mountFind(); ground();
+    if (!host?.isConnected && performance.now() - scanned > 300) {
+      scanned = performance.now();   // coûteux : tout l'éditeur est relu
       const link = [...document.querySelectorAll('a, button, span')]
         .find(el => !el.childElementCount && REDRAW_RE.test((el.textContent || '').trim()));
       if (link?.parentElement) {
@@ -440,8 +428,7 @@
           root = host.attachShadow({ mode: 'open' });
           root.addEventListener('click', onClick);
           root.addEventListener('toggle', (e) => { bodyOpen = e.target.open; }, true);
-          document.head.append(Object.assign(document.createElement('style'), { textContent: PAGE }));
-          new ResizeObserver(stick).observe(host);
+          host.dataset.rn = 'worn';
         }
         link.parentElement.after(host);
         shown = '';
@@ -482,13 +469,17 @@
       refresh(d.worn);
     }
   });
-  addEventListener('resize', () => { stick(); if (pill?.isConnected && btn3d?.isConnected) placePill(btn3d); }, { passive: true });
-  // Une recherche toutes les 300 ms au plus, et aucune tant que tout est en place.
+  addEventListener('resize', () => { if (pill?.isConnected && btn3d?.isConnected) placePill(btn3d); }, { passive: true });
+  // Dans l'image même où l'ancre apparaît : rien ne se décale après coup. Rien à faire une fois tout en place.
   let queued = 0;
+  const later = () => { queued ||= requestAnimationFrame(() => { queued = 0; mount(); }); };
+  let again = 0;
   new MutationObserver(() => {
-    if (queued || (host?.isConnected && pill?.isConnected && door?.isConnected && find?.isConnected)) return;
-    // 300 ms, pas une image : sans lien « Redraw » reconnu (autre langue), le scan de tout l'éditeur tournerait en continu.
-    queued = setTimeout(() => { queued = 0; mount(); }, 300);
+    if (pill?.isConnected && door?.isConnected && find?.isConnected) {
+      if (!host?.isConnected) again ||= setTimeout(() => { again = 0; mount(); }, 300);
+      return;
+    }
+    later();
   }).observe(document.documentElement, { childList: true, subtree: true });
   mount();
 })();

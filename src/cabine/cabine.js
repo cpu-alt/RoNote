@@ -17,7 +17,7 @@ import { getSettings } from '../common/state.js';
 import { escapeHtml, clamp, sleep } from '../common/utils.js';
 import { view } from '../flex/avatar3d.js';
 import { checkout, inCart, cost } from './caisse.js';
-import { roll, sample, tint, TOPS, BOTTOMS } from '../avatar/stylist.js';
+import { roll, sample, tint, TOPS, BOTTOMS, FACE } from '../avatar/stylist.js';
 import { ACC, ACC_MAX, wear, heavy, sameOutfit, bodyKey, forRoblox } from '../avatar/outfit.js';
 
 const CATS = [   // nom, types d'item, adresse du catalogue
@@ -32,6 +32,7 @@ const CALIBRATE = Object.entries({ HatAttachment: 607702162, HairAttachment: 301
   FaceCenterAttachment: 107639431021067, BodyFrontAttachment: 376527115, WaistCenterAttachment: 18154390923, LeftShoulderAttachment: 101899857632640, RightShoulderAttachment: 13386099479,
   WaistFrontAttachment: 127313094032747, WaistBackAttachment: 89049420839334, LeftCollarAttachment: 150381051, RightCollarAttachment: 4510712680 });
 const LOTS = [[8], [41, 42, 43, 44, 45, 46, 47], [11, 12, 2], [64, 65, 66, 67, 68, 69, 72]];
+const BODIES = [[27, 28, 29, 30, 31], [78, 79, 70, 71]];   // pour la surprise : lus à part, rien ne les attend
 
 const api = (op, more) => send({ type: 'ronote:cabine', op, ...more }).catch(() => null);
 let quiet = 0;   // Roblox demande une pause : les chargements d'avance attendent, pas les clics
@@ -81,7 +82,7 @@ let opening = true, drawing = false, measuring = false, drawn = new Set();
 const loading = new Set();       // ids des items attendus
 function busy() {
   const wait = [...loading].map(id => info.get(id)?.name).filter(Boolean);
-  const text = opening ? t('Ton avatar arrive…') : drawing ? t('Roblox dessine ta tenue, environ 7 secondes…') : wait.length ? t('Chargement : {nom}', { nom: wait.at(-1) }) : measuring ? t('Première visite : prise de mesures, 7 secondes…') : '';
+  const text = opening ? t('Ton avatar arrive…') : drawing ? t('Roblox dessine ta tenue, environ 7 secondes…') : wait.length ? t('Chargement : {nom}', { nom: wait.at(-1) }) : measuring ? t('Prise de mesures sur ce corps, 7 secondes…') : '';
   const el = $('#draw'), timed = !opening && (drawing || (measuring && !wait.length));
   el.hidden = !text;
   if ($('#draw span').textContent !== text) { $('#draw span').textContent = text; el.classList.remove('timed'); void el.offsetWidth; }
@@ -115,10 +116,16 @@ function stage(body) {
 }
 /** Ce modèle devient la base : le corps et tout ce qu'on ne sait pas poser ; le reste passe en couches, dans la même image. */
 async function adopt(url, list, live = () => true) {
-  const ids = list.filter(a => ACC.has(a.type)).map(a => a.id), body = await work('adopt', { url, ids });
+  const k = bodyKey(list, model), other = k !== key;   // un autre corps : tout s'y pose autrement
+  const ids = list.filter(a => ACC.has(a.type)).map(a => a.id), body = await work('adopt', { key: k, url, ids });
   if (!body) return false;
-  const layers = await Promise.all(body.mine.map(async id => [id, await prepare(id)]));
+  const layers = await Promise.all(body.mine.map(async id => [id, await (other ? work('prepare', { key: k, id }) : prepare(id))]));
   if (!live()) return false;
+  if (other) {
+    key = k; ready.clear();
+    for (const [id, layer] of layers) if (layer) ready.set(id, Promise.resolve(layer));
+    for (const id of [...shown]) show(id);
+  }
   stuck = inBase = new Set(ids.filter(id => !body.mine.includes(id)));
   base = heavy(list, stuck); drawn = new Set(list.map(a => a.id));
   stage(body);
@@ -131,11 +138,12 @@ function render(list) {
   const sig = JSON.stringify(forRoblox(list));
   if (!renders.has(sig)) {
     const p = (async () => {
-      for (const pause of [0, 3500, 1600, 900, 900, 1000, 1800, 3000, 4000]) {
+      for (const pause of [0, 5200, 1300, 900, 900, 1200, 2000, 3000, 4000]) {
         await sleep(pause);
         const r = await api('render', { model, assets: forRoblox(list) });
         if (r?.json?.state === 'Completed' && r.json.imageUrl) return r.json.imageUrl;
-        if (r?.status !== 200) return '';
+        if (r?.status === 429) await sleep(4000);   // trop de demandes : on patiente, le dessin n'est pas perdu
+        else if (r?.status !== 200) return '';
       }
       return '';
     })();
@@ -162,6 +170,7 @@ function show(id, layer) {
 }
 const pending = (id, on) => { if (on ? loading.has(id) : !loading.delete(id)) return; if (on) loading.add(id); busy(); };
 
+let coming = null;               // le dessin commandé : { want, list, url }
 /** Met l'écran d'accord avec la tenue : tout de suite pour les accessoires, par Roblox pour le reste. */
 async function sync() {
   const mine = ++step, live = () => mine === step, list = worn;
@@ -183,10 +192,23 @@ async function sync() {
   if (wait) for (const a of list) if ((!ACC.has(a.type) || stuck.has(a.id)) && !drawn.has(a.id)) loading.add(a.id);
   busy();
   if (!wait) return;
-  const url = await render(list);
+  // Le même corps et les mêmes vêtements sont déjà commandés : on attend ce dessin-là, les accessoires s'y poseront.
+  const want = heavy(list, stuck);
+  if (coming?.want !== want) {
+    if (!renders.has(JSON.stringify(forRoblox(list)))) await sleep(350);   // plusieurs clics de suite : un seul dessin demandé, le dernier
+    if (!live()) return;
+    // Un autre corps : ses mesures sont demandées avec lui, ses accessoires se posent dès qu'il arrive.
+    coming = { want, list, url: render(list), sizes: bodyKey(list, model) !== key && measure(list, 10).catch(() => {}) };
+  }
+  const mark = coming, [url] = await Promise.all([mark.url, mark.sizes]);
   if (!live()) return;
-  const ok = url && await adopt(url, list, live);
+  const ok = url && await adopt(url, mark.list, live);
   if (!live()) return;
+  if (coming === mark) coming = null;
+  if (ok && mark.list !== list) {
+    for (const id of [...shown]) if (!list.some(a => a.id === id)) show(id);
+    return sync();   // le corps est là ; reste à poser les accessoires d'après
+  }
   drawing = false; loading.clear(); busy();
   if (!ok) return say(t('Roblox n\'a pas dessiné cet item. Réessaie dans une minute, ou retire-le.'));
   for (const id of shown) if (stuck.has(id)) show(id);
@@ -194,21 +216,32 @@ async function sync() {
   await place();
 }
 
-/** Une fois par corps : apprend les emplacements encore inconnus, puis les garde. */
-async function calibrate(done) {
-  if (done) return;
-  const known = new Set((await work('points')).map(([k]) => k)), ids = CALIBRATE.filter(([k]) => !known.has(k)).map(([, id]) => id);
-  measuring = ids.length > 0; busy();
+const sized = new Map();         // corps → toutes ses mesures sont faites
+/** Les emplacements du corps enregistré, gardés pour la prochaine visite. */
+async function keepPoints() {
+  if (key !== bodyKey(first, model)) return;
+  const points = await work('points');
+  if (points?.length) B.storage.local.set({ cabinePoints: [key, points, !!sized.get(key)] }).catch(() => {});
+}
+/** Une fois par corps : apprend les emplacements encore inconnus, les `max` plus portés. */
+async function measure(list, max = 99) {
+  if (sized.has(bodyKey(list, model))) return;
+  const k = bodyKey(list, model), bare = list.filter(a => !ACC.has(a.type));
+  const known = new Set(((await work('points', { key: k })) || []).map(([name]) => name)), all = CALIBRATE.filter(([name]) => !known.has(name)).map(([, id]) => id), ids = all.slice(0, Math.max(0, max - known.size));
   // Dix accessoires au plus par tenue : deux dessins, demandés ensemble.
   const drawn = await Promise.all([ids.slice(0, 10), ids.slice(10)].filter(l => l.length).map(async l => {
-    const url = await render([...first.filter(a => !ACC.has(a.type)), ...l.map(id => ({ id }))]);
-    if (url) await work('learn', { url, ids: l });
+    const url = await render([...bare, ...l.map(id => ({ id }))]);
+    if (url) await work('learn', { key: k, url, ids: l });
     return !!url;
   }));
+  sized.set(k, drawn.every(Boolean) && ids.length === all.length);
+}
+async function calibrate(done) {
+  if (done) return void sized.set(key, true);
+  measuring = true; busy();
+  await measure(first);
   measuring = false; busy();
-  const points = await work('points');
-  if (points.length) B.storage.local.set({ cabinePoints: [key, points, drawn.every(Boolean)] }).catch(() => {});
-  watchCards();
+  keepPoints(); watchCards();
   if (drawing) sync();   // un item attendait Roblox : son emplacement est peut-être connu maintenant
 }
 
@@ -363,7 +396,7 @@ async function save(without = false) {
     if (without && $('#cart').matches(':popover-open')) $('#cart').hidePopover();
   }
   tenue();
-  if (ok) snap();
+  if (ok) { snap(); keepPoints(); }
   say(ok ? (missing().length ? t('Tenue enregistrée, sans les items à acheter.') : t('Tenue enregistrée sur ton avatar Roblox.')) : bad.length ? t('Roblox a refusé une partie de cette tenue.') : t('Roblox n\'a pas enregistré la tenue. Vérifie que tu es connecté, puis réessaie.'));
 }
 
@@ -389,9 +422,10 @@ async function design() {
   const mine = [...owned.values()], some = sample(mine, tints.size ? 4 : 14).map(a => a.id);
   await images(some, 0); await Promise.all(some.map(dye));
   const look = roll(mine, tints, recent), layers = await Promise.all(look.accs.map(a => prepare(a.id)));
-  look.accs = look.accs.filter((a, i) => layers[i]);   // ce que Roblox devrait dessiner ferait attendre
-  await images([...look.accs, look.top, look.bottom].filter(Boolean).map(a => a.id), 0);
-  recent = new Set([...look.accs, look.top, look.bottom].filter(Boolean).map(a => a.id));
+  if (!measuring) look.accs = look.accs.filter((a, i) => layers[i]);   // ce que Roblox devrait dessiner ferait attendre
+  look.drawn = [...look.body, ...look.head, look.top, look.bottom, ...look.shoes].filter(Boolean);
+  await images([...look.accs, ...look.drawn].map(a => a.id), 0);
+  recent = new Set([...look.accs, ...look.drawn].map(a => a.id));
   return look;
 }
 const ahead = () => { nextLook ||= design().catch(() => null); return nextLook; };
@@ -415,15 +449,16 @@ async function surprise() {
   const look = await ahead();
   nextLook = null; rolling = false; rollBtn();
   if (!look?.accs.length) return say(t('Pas assez d\'accessoires dans ton inventaire pour une surprise.'));
-  // Les vêtements passent par Roblox (7 s) : pas plus d'un changement toutes les 12 s, même si on relance vite.
-  const clothes = !drawing && Date.now() - dressedAt > 12e3 ? [look.top, look.bottom].filter(Boolean) : [];
-  if (clothes.length) dressedAt = Date.now();
-  let next = worn.filter(a => !ACC.has(a.type) && !(clothes.includes(look.top) && TOPS.has(a.type)) && !(clothes.includes(look.bottom) && BOTTOMS.has(a.type)));
-  for (const a of [...clothes, ...look.accs]) next = wear(next, a) || next;
+  // Corps, visage et vêtements passent par Roblox (7 s) : pas plus d'un changement toutes les 15 s, même si on relance vite.
+  const heavies = !drawing && Date.now() - dressedAt > 15e3 ? look.drawn : [], redo = heavies.length > 0;
+  if (redo) dressedAt = Date.now();
+  let next = worn.filter(a => !ACC.has(a.type) && !(redo && ((look.top && TOPS.has(a.type)) || (look.bottom && BOTTOMS.has(a.type)) || (look.head.length && FACE.has(a.type)))));
+  for (const a of [...heavies, ...look.accs]) next = wear(next, a) || next;
   change(next); twirl();
   const el = $('#look');
   el.firstElementChild.textContent = look.title ? t(look.title) : t('Total look {couleur}', { couleur: t(look.color) });
-  el.lastElementChild.textContent = t('Tirée au sort parmi tes {n} items', { n: owned.size.toLocaleString(locale()) });
+  const who = redo ? [look.names.body && t('Corps : {nom}', { nom: look.names.body }), look.names.head && t('Visage : {nom}', { nom: look.names.head })].filter(Boolean) : [];
+  el.lastElementChild.textContent = who.join('\n') || t('Tirée au sort parmi tes {n} items', { n: owned.size.toLocaleString(locale()) });
   el.hidden = false;
   ahead();
 }
@@ -475,22 +510,25 @@ async function bought() {
   tries = 0;
   if (!till && !calling) auto = false;   // fenêtre fermée sans tout acheter : un achat fait plus tard n'enregistre rien tout seul
 }
-/** Tout l'inventaire portable, quatre suites de pages à la fois ; l'affichage suit. */
+/** Tout l'inventaire portable, une suite de pages par lot ; l'affichage suit. */
 async function loadInv() {
-  await Promise.all(LOTS.map(async (types) => {
+  const read = (types, page) => (async () => {
     let next = '';
     do {
       let j = null;
       for (const pause of [0, 3000, 10000]) { await sleep(pause); if ((j = await invPage(types, next))) break; }   // un 429 passager ne laisse pas l'inventaire à moitié lu
-      if (!j) { inv.partial = true; return; }
+      if (!j) return false;
       next = j.nextPageToken || '';
-      if (tab === 'mine') browse(true);
+      page?.();
     } while (next);
-  }));
+    return true;
+  })();
+  const bodies = Promise.all(BODIES.map(types => read(types)));   // manqué : la surprise garde le corps porté
+  if ((await Promise.all(LOTS.map(types => read(types, () => { if (tab === 'mine') browse(true); })))).includes(false)) inv.partial = true;
   inv.done = !inv.partial;
-  tenue(); rollBtn();
+  tenue(); rollBtn(); browse(tab === 'mine');
+  await Promise.race([bodies, sleep(4000)]);
   if (location.hash === '#surprise') { window.history.replaceState(null, '', location.pathname); surprise(); } else ahead();
-  browse(tab === 'mine');
 }
 
 async function loadShop(mine) {

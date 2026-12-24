@@ -2776,8 +2776,14 @@ isolé, qui peut importer le module) calcule, et le morceau rejoint `parts` : `c
 
 ## L'éditeur d'avatar sur toute la largeur (24 déc.)
 
-`PAGE` dans `avatar-plus.js`, à partir de 1 200 px : Roblox donne une largeur fixe à `.content` et des colonnes flottantes ; elles passent en grille,
-l'aperçu garde ses proportions (`100cqh`, son canevas suit seul) et la liste d'items devient `auto-fill`. 34 px restent à droite pour les bulles du chat.
+`content/avatar-plus.css`, posée par le manifeste à `document_start` : posée par le script, la page s'affichait d'abord à l'ancienne largeur, puis sautait.
+Dès 700 px : une grille à deux colonnes ; les onglets se partagent la largeur quand les huit tiennent (`@container`), sinon ceux de Roblox défilent.
+- **Piège** : `.left-wrapper` est `float: left`. En largeur automatique il se rétrécit autour de son contenu tant que l'aperçu n'est pas chargé
+  (252 px au lieu de 367, vu le 24/12) : il faut lui retirer le flottement, pas seulement sa largeur.
+- Fenêtre de 620 px de haut ou plus : la colonne de gauche tient dans l'écran (hauteur de l'avatar calculée, encart qui défile au besoin), les onglets et la
+  recherche restent collés. `:host{display:contents}` sur la recherche : sans lui, elle ne collerait que dans son propre cadre. Fond : `--rn-page`, relu sur la page.
+- Le pied de page est masqué ici : la liste se charge en défilant, il remontait entre deux pages et poussait la colonne hors de l'écran.
+- `mount()` passe dans l'image où l'ancre apparaît ; seule la recherche du lien « Redraw » reste espacée de 300 ms.
 
 ## La cabine d'essayage (`src/cabine/`, 24 déc.)
 
@@ -2805,8 +2811,12 @@ accessoires changent, rien n'est demandé ; sinon Roblox dessine la tenue à l'e
   et la tenue s'enregistre. Changer la tenue annule `auto`.
 - **Tenue surprise** (`avatar/stylist.js`, `surprise()`) : pas de modèle d'IA, un tirage. Thème (mots des noms, sur trois emplacements au moins), couleur
   (moyenne de la vignette, quatorze items par emplacement, puis quatre de plus à chaque tirage) ou hasard. La tenue suivante est tirée et ses modèles chargés
-  d'avance (`design()`) ; un accessoire que seul Roblox saurait dessiner est écarté. Les vêtements ne changent que toutes les 12 s, chaque tenue coûtant un
+  d'avance (`design()`) ; un accessoire que seul Roblox saurait dessiner est écarté. Corps, visage et vêtements ne changent que toutes les 15 s, chaque tenue coûtant un
   dessin à Roblox. `cabine.html#surprise` en tire une dès l'inventaire lu.
+  Corps, têtes et chaussures : `families()` regroupe les morceaux par nom (« Tiger - Left Leg ») et jour d'arrivée ; torse, paire de bras et paire de jambes
+  viennent du même corps ou, une fois sur quatre, de corps différents, jamais une moitié de paire. Une tête remplace visage, expression, sourcils et cils (`FACE`).
+- **Changer de corps** : les emplacements dépendent du corps. `adopt()` change la clé (`bodyKey`), vide les accessoires prêts, et `measure()` demande les
+  mesures en même temps que le corps (dix emplacements, les plus portés) ; seules les mesures du corps enregistré sont gardées. Un dessin commandé n'est pas relancé si seuls les accessoires changent (`coming`).
 - **Items non possédés** : essayés, jamais envoyés à l'enregistrement (une fois l'inventaire lu en entier).
 - Le catalogue n'a pas de rayon « Cheveux » à cette adresse : recherche du mot « hair », filtrée par type. Les bundles n'y sont pas.
 

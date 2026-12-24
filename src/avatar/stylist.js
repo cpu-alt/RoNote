@@ -1,8 +1,13 @@
 /**
  * Le styliste : une tenue tirée au sort dans l'inventaire, mais qui se tient. Un thème (les mots des items),
- * une couleur (leurs vignettes) ou n'importe quoi, assumé. Tout se calcule ici, rien n'est envoyé.
+ * une couleur (leurs vignettes) ou n'importe quoi, assumé. Les morceaux d'un corps vont par familles : une jambe
+ * gauche vient toujours avec sa jambe droite. Tout se calcule ici, rien n'est envoyé.
  */
 export const TOPS = new Set([2, 11, 64, 65, 67, 68]), BOTTOMS = new Set([12, 66, 69, 72]);
+/** Les types d'un corps : torse, bras, jambes ; tête et expression ; chaussures 3D. */
+export const LIMBS = [27, 28, 29, 30, 31], HEADS = [79, 78], SHOES = [70, 71];
+/** Ce qu'une nouvelle tête remplace : l'ancienne, son visage, son expression, ses sourcils et ses cils. */
+export const FACE = new Set([17, 18, 76, 77, 78, 79]);
 /** Emplacement → chance d'être rempli. Le deuxième chapeau est un petit plus. */
 const SLOTS = [[8, 1], [41, .9], [42, .8], [46, .8], [44, .6], [43, .5], [45, .4], [47, .35], [8, .25]];
 const THEMES = [   // titre (traduit par la page), mots cherchés dans le nom
@@ -34,16 +39,32 @@ export function hueName([x, y, l]) {
 }
 const pick = (l, rnd) => l[Math.floor(rnd() * l.length)];
 
+const PIECES = new Set([...LIMBS, ...HEADS, ...SHOES]);
+/** « Tiger - Left Leg » → « Tiger ». */
+export const family = (name) => String(name || '').replace(/[\s\-–:_(]*\b(?:(?:left|right)\b.*|torso|dynamic head|head|mood)\)?\s*$/i, '') || String(name || '').replace(/\b(?:left|right|arm|leg|torso|head|mood)\b/gi, '').trim();
+/** Les morceaux regroupés par corps d'origine : même nom, reçus le même jour (deux corps peuvent s'appeler pareil). */
+export function families(items) {
+  const by = new Map();
+  for (const a of items) {
+    if (!PIECES.has(a.type)) continue;
+    const name = family(a.name), k = name.toLowerCase() + '|' + String(a.at || '').slice(0, 10);
+    if (!by.has(k)) by.set(k, { name, parts: {} });
+    by.get(k).parts[a.type] ||= a;
+  }
+  return [...by.values()];
+}
+
 /** Des items à regarder de plus près : `n` par emplacement, au hasard. Leurs vignettes donnent les couleurs. */
 export function sample(items, n, rnd = Math.random) {
   const by = new Map();
-  for (const a of items) { const k = TOPS.has(a.type) ? 'top' : BOTTOMS.has(a.type) ? 'bottom' : a.type; by.has(k) ? by.get(k).push(a) : by.set(k, [a]); }
+  for (const a of items) { if (PIECES.has(a.type) && a.type !== 27 && a.type !== 79) continue; const k = TOPS.has(a.type) ? 'top' : BOTTOMS.has(a.type) ? 'bottom' : a.type; by.has(k) ? by.get(k).push(a) : by.set(k, [a]); }
   return [...by.values()].flatMap(l => { const c = [...l], out = []; while (c.length && out.length < n) out.push(c.splice(Math.floor(rnd() * c.length), 1)[0]); return out; });
 }
 
 /**
  * Tire une tenue. `colors` : id → tint ; `recent` : ids des derniers tirages, évités.
- * Rend { accs, top, bottom, title, color } ; `title` vide : une tenue d'une seule couleur, `color`.
+ * Rend { accs, top, bottom, body, head, shoes, names, title, color } ; `title` vide : une tenue d'une seule couleur, `color`.
+ * `body`, `head`, `shoes` : des listes, vides quand on garde ce qui est porté ; jamais un membre sans son frère.
  */
 export function roll(items, colors, recent = new Set(), rnd = Math.random) {
   // L'item de départ : un accessoire, pas déjà sorti au dernier tirage si possible.
@@ -62,6 +83,15 @@ export function roll(items, colors, recent = new Set(), rnd = Math.random) {
     // Un emplacement vide vaut mieux qu'un intrus.
     if (a && (chaos || a === lead || theme?.hit.has(a.id) || near(colors.get(a.id), tone) > .55)) accs.push(a);
   }
-  return { accs, top: best(items.filter(a => TOPS.has(a.type) && a.type !== 2)), bottom: best(items.filter(a => BOTTOMS.has(a.type))),
+  const fams = families(items), has = (types) => fams.filter(f => types.every(t => f.parts[t]));
+  const bestOf = (l, type) => { const a = best(l.map(f => f.parts[type])); return l.find(f => f.parts[type] === a); };
+  const take = (f, types) => types.map(t => f.parts[t]).filter(Boolean);
+  const whole = rnd() < .85 && bestOf(has(LIMBS), 27), mix = whole && rnd() < (chaos ? .7 : .25);
+  const arms = mix ? bestOf(has([28, 29]), 28) : whole, legs = mix ? bestOf(has([30, 31]), 30) : whole;
+  const face = rnd() < .9 && (whole && !mix && whole.parts[79] && rnd() < .5 ? whole : bestOf(has([79]), 79));
+  const feet = rnd() < .4 && bestOf(has(SHOES), 70);
+  return { accs, body: whole ? [whole.parts[27], ...take(arms, [28, 29]), ...take(legs, [30, 31])] : [], head: face ? take(face, HEADS) : [], shoes: feet ? take(feet, SHOES) : [],
+    names: { body: whole ? [...new Set([whole.name, arms.name, legs.name])].join(' + ') : '', head: face ? face.name : '' },
+    top: best(items.filter(a => TOPS.has(a.type) && a.type !== 2)), bottom: best(items.filter(a => BOTTOMS.has(a.type))),
     title: theme ? theme.title : chaos ? 'Habillé dans le noir' : '', color: tone && !theme ? hueName(tone) : '' };
 }

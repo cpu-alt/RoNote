@@ -1,0 +1,54 @@
+/* L'éditeur d'avatar de Roblox (roblox.com/my/avatar), posé avant le premier affichage : rien ne saute au chargement.
+   À gauche, l'avatar toujours entier à l'écran ; à droite, les onglets et la recherche restent en haut, la grille se remplit. */
+.rn-finding .right-panel .tab-content { display: none; }
+@media (min-width: 700px) {
+  .content:has(.left-wrapper-placeholder) { width: auto !important; max-width: 1800px !important; margin: 0 !important; }
+  :has(> .left-wrapper-placeholder) {
+    display: grid !important; align-items: start; gap: 0 24px;
+    grid-template-columns: clamp(250px, min(23vw, 38vh), 420px) minmax(0, 1fr);
+  }
+  :has(> .left-wrapper-placeholder) > * { width: auto !important; margin: 0 !important; float: none !important; }
+  :has(> .left-wrapper-placeholder) > :not(.left-wrapper-placeholder, .right-panel) { grid-column: 1 / -1; }
+
+  /* Roblox laisse ces blocs flottants ou fixes : ils se rétréciraient autour de leur contenu pendant le chargement. */
+  .left-wrapper, .right-wrapper { float: none !important; position: static !important; width: auto !important; }
+  .left-wrapper-placeholder, .left-wrapper { height: auto !important; }
+  .left-wrapper .avatar-back {
+    width: 100% !important; height: clamp(250px, 100vh - 575px, 460px) !important; background-size: cover !important;
+  }
+  .left-wrapper .avatar-thumbnail { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; transform: none !important; margin: 0 !important; }
+  .left-wrapper .avatar-thumbnail .toggle-three-dee { right: 14px !important; }
+  .left-wrapper .avatar-thumbnail :is(canvas, .thumbnail-2d-container, .thumbnail-2d-container img) { width: 100% !important; height: 100% !important; object-fit: contain; }
+
+  .right-wrapper-placeholder, .right-wrapper .rbx-tabs-horizontal { width: 100% !important; }
+  .right-wrapper-placeholder { container-type: inline-size; position: relative; z-index: 10; }
+  @container (min-width: 960px) {
+    .right-wrapper .nav-tabs { display: flex !important; }
+    .right-wrapper .nav-tabs > .rbx-tab { flex: 1 1 0; width: auto !important; min-width: 0; }
+    .right-wrapper .scroller-new { display: none !important; }
+  }
+
+  .right-panel .item-cards-stackable { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 14px 10px; }
+  .right-panel .item-cards-stackable::before, .right-panel .item-cards-stackable::after { display: none !important; }
+  .right-panel .item-cards-stackable > li { width: auto !important; height: auto !important; margin: 0 !important; padding: 0 !important; animation: rn-card .22s ease-out; }
+  .right-panel .item-cards-stackable .item-card-container { width: 100% !important; height: auto !important; margin: 0 !important; contain-intrinsic-size: auto 126px auto 184px; }
+  .right-panel .item-cards-stackable :is(.item-card-link, .item-card-thumb-container, .item-card-thumb, .thumbnail-2d-container) { width: 100% !important; height: auto !important; aspect-ratio: 1; }
+  .right-panel .item-card-thumb img { transition: transform .2s cubic-bezier(.2, .8, .2, 1); }
+  .right-panel .item-card-link:hover .item-card-thumb img { transform: scale(1.06); }
+  /* La liste se charge en défilant : entre deux pages, le pied de page remontait et poussait l'avatar hors de l'écran. */
+  .right-panel { min-height: 100vh; }
+  body:has(.left-wrapper-placeholder) footer { display: none; }
+}
+@media (min-width: 700px) and (min-height: 620px) {
+  .left-wrapper-placeholder { position: sticky !important; top: 52px; }
+  .left-wrapper { display: flex; flex-direction: column; max-height: calc(100vh - 64px); }
+  .left-wrapper > * { flex: none; }
+  .left-wrapper > [data-rn="worn"] { flex: 0 1 auto; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, currentColor 30%, transparent) transparent; }
+  .right-wrapper-placeholder { position: sticky; top: 52px; background: var(--rn-page, var(--color-surface-0, #121215)); box-shadow: 0 -12px 0 var(--rn-page, var(--color-surface-0, #121215)); }
+}
+@media (min-width: 1200px) { .content:has(.left-wrapper-placeholder) { margin-right: 34px !important; } }   /* les bulles du chat */
+@keyframes rn-card { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .right-panel .item-cards-stackable > li { animation: none; }
+  .right-panel .item-card-thumb img { transition: none; }
+}

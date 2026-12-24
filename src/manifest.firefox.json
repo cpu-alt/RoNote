@@ -81,6 +81,11 @@
   ],
   "content_scripts": [
     {
+      "matches": ["https://www.roblox.com/my/avatar*", "https://www.roblox.com/*/my/avatar*"],
+      "css": ["content/avatar-plus.css"],
+      "run_at": "document_start"
+    },
+    {
       "matches": [
         "https://www.roblox.com/*"
       ],
