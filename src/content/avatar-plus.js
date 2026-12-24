@@ -24,11 +24,11 @@
 
   const fr = (document.documentElement.lang || navigator.language || '').toLowerCase().startsWith('fr');
   const L = fr
-    ? { fit: 'Garde-robe', fitSub: 'Essaie tout le catalogue', accs: 'Accessoires', clothes: 'Vêtements', body: 'Corps et animations', tune: 'Studio', sub: 'Studio Avatar : photos, poses, miniature', failFit: 'La garde-robe ne s’est pas ouverte : recharge la page.', fail: 'Le Studio ne s’est pas ouvert : recharge la page.',
+    ? { fit: 'Garde-robe', fitSub: 'Essaie tout le catalogue', dice: 'Tenue surprise', diceHint: 'Une tenue au hasard, avec tes items. Rien n’est enregistré.', accs: 'Accessoires', clothes: 'Vêtements', body: 'Corps et animations', tune: 'Studio', sub: 'Studio Avatar : photos, poses, miniature', failFit: 'La garde-robe ne s’est pas ouverte : recharge la page.', fail: 'Le Studio ne s’est pas ouvert : recharge la page.',
       free: 'Encore %n places, tous types mélangés', free1: 'Encore 1 place, tous types mélangés', full: 'Complet : le prochain remplacera le plus ancien', slot: 'Place libre', off: 'Retirer',
       undo: 'Annuler', clear: 'Vider', clearHint: 'Retirer tous les accessoires', value: 'Value portée', find: 'Chercher dans tes items', none: 'Aucun item trouvé.', wipe: 'Effacer la recherche', partial: 'Ton inventaire ne s’est pas chargé en entier.', again: 'Réessayer', loading: 'Chargement de ton inventaire…',
       all: 'Tout', hat: 'Chapeaux', hair: 'Cheveux', face: 'Visage', neck: 'Cou', shoulder: 'Épaules', front: 'Avant', back: 'Dos', waist: 'Taille', tops: 'Hauts', bottoms: 'Bas', swapped: 'Remplacé (10 au plus) :', error: 'Rien n’a changé. Recharge la page et réessaie.' }
-    : { fit: 'Wardrobe', fitSub: 'Try the whole catalog on', accs: 'Accessories', clothes: 'Clothing', body: 'Body and animations', tune: 'Studio', sub: 'Avatar Studio: photos, poses, thumbnail', failFit: 'The wardrobe didn’t open: reload the page.', fail: 'The Studio didn’t open: reload the page.',
+    : { fit: 'Wardrobe', fitSub: 'Try the whole catalog on', dice: 'Surprise outfit', diceHint: 'A random outfit from your own items. Nothing is saved.', accs: 'Accessories', clothes: 'Clothing', body: 'Body and animations', tune: 'Studio', sub: 'Avatar Studio: photos, poses, thumbnail', failFit: 'The wardrobe didn’t open: reload the page.', fail: 'The Studio didn’t open: reload the page.',
       free: '%n slots left, any mix of types', free1: '1 slot left, any type', full: 'Full: the next one replaces the oldest', slot: 'Free slot', off: 'Take off',
       undo: 'Undo', clear: 'Clear', clearHint: 'Take off every accessory', value: 'Value worn', find: 'Search your items', none: 'No item found.', wipe: 'Clear search', partial: 'Your inventory didn’t load completely.', again: 'Try again', loading: 'Loading your inventory…',
       all: 'All', hat: 'Hats', hair: 'Hair', face: 'Face', neck: 'Neck', shoulder: 'Shoulders', front: 'Front', back: 'Back', waist: 'Waist', tops: 'Tops', bottoms: 'Bottoms', swapped: 'Replaced (10 max):', error: 'Nothing changed. Reload the page and try again.' };
@@ -118,7 +118,23 @@
   // Le parent ne contient pas ses colonnes flottantes : sans flow-root, il n'y a pas de place où coller.
   const PAGE = `:has(> .left-wrapper-placeholder){display:flow-root}
     .left-wrapper-placeholder{position:sticky;top:var(--rn-top,52px);height:auto!important} .left-wrapper{height:auto!important}
-    .rn-finding .right-panel .tab-content{display:none}`;
+    .rn-finding .right-panel .tab-content{display:none}
+    /* Grand écran : Roblox bride l'éditeur au milieu. Il prend la largeur, l'avatar grandit, la grille se remplit. Le bord droit reste aux bulles du chat. */
+    @media (min-width:1200px){
+      .content:has(.left-wrapper-placeholder){width:auto!important;max-width:1800px!important;margin:0 34px 0 0!important}
+      :has(> .left-wrapper-placeholder){display:grid!important;grid-template-columns:clamp(277px,min(23vw,36vh),420px) minmax(0,1fr);gap:0 24px;align-items:start}
+      :has(> .left-wrapper-placeholder)>*{width:auto!important;margin:0!important;float:none!important}
+      :has(> .left-wrapper-placeholder)>:not(.left-wrapper-placeholder,.right-panel){grid-column:1/-1}
+      .left-wrapper{width:auto!important} .right-panel:has(>.right-wrapper-placeholder){overflow-x:clip}
+      .left-wrapper .avatar-back{width:100%!important;height:auto!important;aspect-ratio:277/330;container-type:size;background-size:cover!important}
+      .left-wrapper .avatar-thumbnail{position:absolute!important;inset:0 auto auto 50%!important;width:100cqh!important;height:100cqh!important;transform:translateX(-50%);margin:0!important}
+      .left-wrapper .avatar-thumbnail canvas{width:100%!important;height:100%!important}
+      .right-panel .item-cards-stackable{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:12px 10px}
+      .right-panel .item-cards-stackable::before,.right-panel .item-cards-stackable::after{display:none!important}
+      .right-panel .item-cards-stackable>li{width:auto!important;height:auto!important;margin:0!important;padding:0!important}
+      .right-panel .item-cards-stackable .item-card-container{width:100%!important;height:auto!important;margin:0!important}
+      .right-panel .item-cards-stackable :is(.item-card-link,.item-card-thumb-container,.item-card-thumb,.thumbnail-2d-container){width:100%!important;height:auto!important;aspect-ratio:1}
+    }`;
   // Pendant que Roblox dessine : un trait qui glisse en bas de l'aperçu, l'ancien avatar reste visible.
   const DRAW = `:host{position:absolute;left:0;right:0;bottom:0;height:3px;overflow:hidden;z-index:2;pointer-events:none;opacity:0;transition:opacity .2s} :host(.on){opacity:1}
     i{display:block;width:35%;height:100%;border-radius:3px;background:#5b8cff;animation:g 1.1s ease-in-out infinite alternate} @keyframes g{from{transform:translateX(-20%)}to{transform:translateX(205%)}}
@@ -151,10 +167,12 @@
 
   // La porte de la garde-robe : pleine largeur, juste sous l'avatar.
   const DOOR = `:host{display:block;margin-top:10px}
+    button.dice{height:42px;margin-top:8px;padding:0 16px 0 19px;gap:17px;background:color-mix(in srgb,currentColor 10%,transparent);color:inherit;font-size:15px;font-weight:600}
+    button.dice:hover{background:color-mix(in srgb,currentColor 17%,transparent)} button.dice svg{width:22px;height:22px;transition:transform .35s cubic-bezier(.2,.8,.2,1)} button.dice:hover svg{transform:rotate(18deg)}
     button{display:flex;align-items:center;gap:14px;width:100%;height:68px;padding:0 16px;border:0;border-radius:12px;background:#335fff;color:#fff;font-family:"Builder Sans",system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .15s}
-    button:hover{background:#4a72ff} button:active{background:#2b52e0} button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+    button:not(.dice):hover{background:#4a72ff} button:not(.dice):active{background:#2b52e0} button:focus-visible{outline:2px solid #fff;outline-offset:2px}
     span{flex:1;min-width:0} b{display:block;font-size:18px;font-weight:700;line-height:1.25} small{font-size:13px;opacity:.9}
-    svg{width:28px;height:28px;flex:none} svg:last-child{width:20px;height:20px;transition:transform .15s} button:hover svg:last-child{transform:translateX(3px)}
+    svg{width:28px;height:28px;flex:none} button:not(.dice) svg:last-child{width:20px;height:20px;transition:transform .15s} button:not(.dice):hover svg:last-child{transform:translateX(3px)}
     @media (prefers-reduced-motion:reduce){svg:last-child{transition:none}}`;
 
   let host = null, root = null, pill = null, door = null, seq = 0, shown = '';
@@ -165,7 +183,7 @@
   const X = '<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1.5 1.5l7 7m0-7l-7 7"/></svg>';
   const short = (v) => (v >= 1e6 ? (v / 1e6).toFixed(v < 1e7 ? 2 : 1) + 'M' : v >= 1e4 ? Math.round(v / 1e3) + 'K' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : String(v));
 
-  const openCabine = (b) => { B.runtime.sendMessage({ type: 'ronote:cabine-open' }).catch(() => { b.title = L.failFit; }); };
+  const openCabine = (b, surprise = false) => { B.runtime.sendMessage({ type: 'ronote:cabine-open', surprise }).catch(() => { b.title = L.failFit; }); };
   async function openStudio() {
     try {
       const r = await B.runtime.sendMessage({ type: 'ronote:flex-open', job: { kind: 'avatar' } });
@@ -401,8 +419,9 @@
       door = document.createElement('div');
       door.dataset.rn = 'wardrobe';
       const r = door.attachShadow({ mode: 'open' });
-      r.innerHTML = `<style>${DOOR}</style><button type="button">${SHIRT}<span><b>${esc(L.fit)}</b><small>${esc(L.fitSub)}</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>`;
-      r.querySelector('button').addEventListener('click', (e) => openCabine(e.currentTarget));
+      r.innerHTML = `<style>${DOOR}</style><button type="button">${SHIRT}<span><b>${esc(L.fit)}</b><small>${esc(L.fitSub)}</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+        <button type="button" class="dice" title="${esc(L.diceHint)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/></svg><span>${esc(L.dice)}</span></button>`;
+      r.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) openCabine(b, b.classList.contains('dice')); });
     }
     frame.after(door);
     return true;

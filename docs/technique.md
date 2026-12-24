@@ -2774,6 +2774,11 @@ place par le maillage d'origine, sinon refuse. Un accessoire porté et son modè
 transformation exacte (écart 0,0006), donc l'emplacement sur ce corps, tailles comprises. `hook.js` (page) demande, `avatar-plus.js` (monde
 isolé, qui peut importer le module) calcule, et le morceau rejoint `parts` : `compose` fait le reste comme avant.
 
+## L'éditeur d'avatar sur toute la largeur (24 déc.)
+
+`PAGE` dans `avatar-plus.js`, à partir de 1 200 px : Roblox donne une largeur fixe à `.content` et des colonnes flottantes ; elles passent en grille,
+l'aperçu garde ses proportions (`100cqh`, son canevas suit seul) et la liste d'items devient `auto-fill`. 34 px restent à droite pour les bulles du chat.
+
 ## La cabine d'essayage (`src/cabine/`, 24 déc.)
 
 Une page de l'extension, ouverte dans le même onglet par le bouton « Garde-robe », sous l'aperçu de l'éditeur (la flèche de retour recharge l'éditeur, tenue à jour). `background/cabine.js` fait les requêtes avec la session (lectures : une liste
@@ -2798,6 +2803,10 @@ accessoires changent, rien n'est demandé ; sinon Roblox dessine la tenue à l'e
 - **Fin d'achat** : Roblox émet `navigation-update-user-currency` ; `fill` le transmet (`ronote:cabine-paid`). `bought()` relit alors la première page de
   l'inventaire, jusqu'à quatre fois (2,5 s d'écart) ; aussi à la fermeture de la fenêtre et au retour sur la page. Tout est là et `auto` : la fenêtre se ferme
   et la tenue s'enregistre. Changer la tenue annule `auto`.
+- **Tenue surprise** (`avatar/stylist.js`, `surprise()`) : pas de modèle d'IA, un tirage. Thème (mots des noms, sur trois emplacements au moins), couleur
+  (moyenne de la vignette, quatorze items par emplacement, puis quatre de plus à chaque tirage) ou hasard. La tenue suivante est tirée et ses modèles chargés
+  d'avance (`design()`) ; un accessoire que seul Roblox saurait dessiner est écarté. Les vêtements ne changent que toutes les 12 s, chaque tenue coûtant un
+  dessin à Roblox. `cabine.html#surprise` en tire une dès l'inventaire lu.
 - **Items non possédés** : essayés, jamais envoyés à l'enregistrement (une fois l'inventaire lu en entier).
 - Le catalogue n'a pas de rayon « Cheveux » à cette adresse : recherche du mot « hair », filtrée par type. Les bundles n'y sont pas.
 

@@ -17,6 +17,7 @@ import { getSettings } from '../common/state.js';
 import { escapeHtml, clamp, sleep } from '../common/utils.js';
 import { view } from '../flex/avatar3d.js';
 import { checkout, inCart, cost } from './caisse.js';
+import { roll, sample, tint, TOPS, BOTTOMS } from '../avatar/stylist.js';
 import { ACC, ACC_MAX, wear, heavy, sameOutfit, bodyKey, forRoblox } from '../avatar/outfit.js';
 
 const CATS = [   // nom, types d'item, adresse du catalogue
@@ -217,7 +218,7 @@ const say = (text = '') => { $('#note').textContent = text; };
 function change(list) {
   if (sameOutfit(list, worn)) return;
   history.push(worn); worn = list; auto = false;   // la tenue a changé : on n'enregistre plus sans qu'il le demande
-  clearTimeout(shownOk); shownOk = 0;
+  clearTimeout(shownOk); shownOk = 0; $('#look').hidden = true;
   say(); tenue(); sync();
 }
 function toggle(id) {
@@ -366,6 +367,71 @@ async function save(without = false) {
   say(ok ? (missing().length ? t('Tenue enregistrée, sans les items à acheter.') : t('Tenue enregistrée sur ton avatar Roblox.')) : bad.length ? t('Roblox a refusé une partie de cette tenue.') : t('Roblox n\'a pas enregistré la tenue. Vérifie que tu es connecté, puis réessaie.'));
 }
 
+/* ------------------------------ la surprise ------------------------------ */
+
+const tints = new Map();         // id → couleur dominante de la vignette
+let recent = new Set(), nextLook = null, dressedAt = 0, turning = 0;
+/** La couleur d'un item : la moyenne de sa vignette, ses pixels vifs comptent plus. */
+async function dye(id) {
+  const src = thumbs.get(id);
+  if (!src || tints.has(id)) return;
+  try {
+    const b = await createImageBitmap(await (await fetch(src)).blob(), { resizeWidth: 16, resizeHeight: 16 });
+    const c = new OffscreenCanvas(16, 16).getContext('2d'), sum = [0, 0, 0, 0];
+    c.drawImage(b, 0, 0); b.close();
+    const d = c.getImageData(0, 0, 16, 16).data;
+    for (let i = 0; i < d.length; i += 4) { const w = d[i + 3] * (40 + Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2])); for (let k = 0; k < 3; k++) sum[k] += d[i + k] * w; sum[3] += w; }
+    if (sum[3]) tints.set(id, tint(sum[0] / sum[3], sum[1] / sum[3], sum[2] / sum[3]));
+  } catch { /* sans couleur : le thème ou le hasard décident */ }
+}
+/** Une tenue d'avance, modèles 3D compris : le clic n'a plus rien à attendre. */
+async function design() {
+  const mine = [...owned.values()], some = sample(mine, tints.size ? 4 : 14).map(a => a.id);
+  await images(some, 0); await Promise.all(some.map(dye));
+  const look = roll(mine, tints, recent), layers = await Promise.all(look.accs.map(a => prepare(a.id)));
+  look.accs = look.accs.filter((a, i) => layers[i]);   // ce que Roblox devrait dessiner ferait attendre
+  await images([...look.accs, look.top, look.bottom].filter(Boolean).map(a => a.id), 0);
+  recent = new Set([...look.accs, look.top, look.bottom].filter(Boolean).map(a => a.id));
+  return look;
+}
+const ahead = () => { nextLook ||= design().catch(() => null); return nextLook; };
+/** Un tour sur soi-même pour montrer la tenue. */
+function twirl() {
+  if (!cam || calm.matches) return;
+  const n = ++turning, from = cam.yaw, t0 = performance.now();
+  const go = (now) => {
+    if (n !== turning) return;
+    const k = clamp((now - t0) / 1100, 0, 1);
+    cam.yaw = k < 1 ? from + Math.PI * 2 * (1 - (1 - k) ** 3) : from;
+    paint();
+    if (k < 1) requestAnimationFrame(go);
+  };
+  go(t0);
+}
+let rolling = false;
+async function surprise() {
+  if (rolling || base === null || !(inv.done || inv.partial)) return;
+  rolling = true; rollBtn();
+  const look = await ahead();
+  nextLook = null; rolling = false; rollBtn();
+  if (!look?.accs.length) return say(t('Pas assez d\'accessoires dans ton inventaire pour une surprise.'));
+  // Les vêtements passent par Roblox (7 s) : pas plus d'un changement toutes les 12 s, même si on relance vite.
+  const clothes = !drawing && Date.now() - dressedAt > 12e3 ? [look.top, look.bottom].filter(Boolean) : [];
+  if (clothes.length) dressedAt = Date.now();
+  let next = worn.filter(a => !ACC.has(a.type) && !(clothes.includes(look.top) && TOPS.has(a.type)) && !(clothes.includes(look.bottom) && BOTTOMS.has(a.type)));
+  for (const a of [...clothes, ...look.accs]) next = wear(next, a) || next;
+  change(next); twirl();
+  const el = $('#look');
+  el.firstElementChild.textContent = look.title ? t(look.title) : t('Total look {couleur}', { couleur: t(look.color) });
+  el.lastElementChild.textContent = t('Tirée au sort parmi tes {n} items', { n: owned.size.toLocaleString(locale()) });
+  el.hidden = false;
+  ahead();
+}
+function rollBtn() {
+  const b = $('#roll'), on = base !== null && (inv.done || inv.partial);
+  b.disabled = !on; b.classList.toggle('wip', rolling);
+}
+
 /* ------------------------------ les items ------------------------------ */
 
 let tab = 'shop', cat = 0, list = [], cursor = '', more = false, turn = 0, cap = 60;
@@ -422,7 +488,8 @@ async function loadInv() {
     } while (next);
   }));
   inv.done = !inv.partial;
-  tenue();
+  tenue(); rollBtn();
+  if (location.hash === '#surprise') { window.history.replaceState(null, '', location.pathname); surprise(); } else ahead();
   browse(tab === 'mine');
 }
 
@@ -511,7 +578,7 @@ const watchCards = () => { seen.disconnect(); for (const c of $('#grid').childre
 
 function gestures() {
   const v = $('#view');
-  v.addEventListener('pointerdown', e => v.setPointerCapture(e.pointerId));
+  v.addEventListener('pointerdown', e => { turning++; v.setPointerCapture(e.pointerId); });
   v.addEventListener('pointermove', e => { if (!e.buttons || !cam) return; cam.yaw -= e.movementX * 0.01; cam.pitch = clamp(cam.pitch + e.movementY * 0.006, -0.5, 1.2); paint(); });
   v.addEventListener('wheel', e => { e.preventDefault(); if (!cam) return; cam.dist = clamp(cam.dist * (1 + Math.sign(e.deltaY) * 0.1), cam.home.dist * 0.3, cam.home.dist * 1.6); cam.at = [cam.at[0], cam.home.at[1] + (1 - Math.min(1, cam.dist / cam.home.dist)) * 2, cam.at[2]]; paint(); }, { passive: false });
   v.addEventListener('dblclick', () => { if (cam) { Object.assign(cam, cam.home); paint(); } });
@@ -534,7 +601,8 @@ function gestures() {
   $('#buy').onclick = buy;
   $('#without').onclick = () => save(true);
   addEventListener('beforeunload', e => { if (!$('#save').disabled) e.preventDefault(); });   // une tenue pas encore enregistrée
-  $('#undo').onclick = () => { worn = history.pop(); auto = false; say(); tenue(); sync(); };
+  $('#undo').onclick = () => { worn = history.pop(); auto = false; $('#look').hidden = true; say(); tenue(); sync(); };
+  $('#roll').onclick = surprise;
   $('#reset').onclick = () => change(first);
   $('#save').onclick = () => save();
   let typing = 0;

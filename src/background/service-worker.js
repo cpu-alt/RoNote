@@ -2911,7 +2911,7 @@ async function handleMessage(msg, sender = null) {
     }
     case 'ronote:cabine-open':
       // Dans le même onglet : la flèche de retour rouvre l'éditeur avec la tenue à jour.
-      await (sender?.tab ? B.tabs.update(sender.tab.id, { url: B.runtime.getURL('cabine/cabine.html') }) : B.tabs.create({ url: B.runtime.getURL('cabine/cabine.html') }));
+      await (sender?.tab ? B.tabs.update(sender.tab.id, { url: B.runtime.getURL('cabine/cabine.html' + (msg.surprise ? '#surprise' : '')) }) : B.tabs.create({ url: B.runtime.getURL('cabine/cabine.html' + (msg.surprise ? '#surprise' : '')) }));
       return { ok: true };
     case 'ronote:avatar':
       return studioAvatar(msg);

@@ -96,6 +96,7 @@ try {
   await import('../src/avatar/engine.js');
   await import('../src/avatar/item.js');
   await import('../src/avatar/outfit.js');
+  await import('../src/avatar/stylist.js');
   await import('../src/background/cabine.js');
   {
     const { inCart, cost } = await import('../src/cabine/caisse.js'), it = (x) => ({ price: 5, lowestPrice: 5, itemRestrictions: [], ...x });

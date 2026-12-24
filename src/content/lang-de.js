@@ -35,6 +35,8 @@
     "Undo": "Rückgängig",
     "Clear": "Leeren",
     "Wardrobe": "Garderobe",
+    "Surprise outfit": "Überraschungs-Outfit",
+    "A random outfit from your own items. Nothing is saved.": "Ein zufälliges Outfit aus deinen Items. Nichts wird gespeichert.",
     "The wardrobe didn’t open: reload the page.": "Die Garderobe hat sich nicht geöffnet: Lade die Seite neu.",
     "Try the whole catalog on": "Probier den ganzen Katalog an",
     "Take off every accessory": "Alle Accessoires ablegen",
