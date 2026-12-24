@@ -25,9 +25,9 @@
       </div>
       <p class="note" id="note" role="status"></p>
       <div class="acts">
-        <button type="button" id="undo" title="Défaire le dernier essai" aria-label="Défaire le dernier essai" disabled><i data-ic="undo"></i></button>
-        <button type="button" id="reset" title="Ma tenue d'origine" aria-label="Ma tenue d'origine" disabled><i data-ic="refresh"></i></button>
-        <button type="button" id="save" class="primary" disabled><i data-ic="check"></i><span>Enregistrer sur Roblox</span></button>
+        <button type="button" id="undo" class="btn" title="Défaire le dernier essai" aria-label="Défaire le dernier essai" disabled><i data-ic="undo"></i></button>
+        <button type="button" id="reset" class="btn" title="Ma tenue d'origine" aria-label="Ma tenue d'origine" disabled><i data-ic="refresh"></i></button>
+        <button type="button" id="save" class="btn primary" disabled><i data-ic="check"></i><span>Enregistrer sur Roblox</span></button>
       </div>
     </footer>
   </section>
@@ -35,17 +35,23 @@
     <div class="top">
       <div class="tabs" role="group" aria-label="Où chercher"><button type="button" data-tab="shop" aria-pressed="true">Catalogue</button><button type="button" data-tab="mine" aria-pressed="false">Mon inventaire</button></div>
       <label class="find"><i data-ic="search"></i><input id="q" type="search" placeholder="Chercher un item" aria-label="Chercher un item" autocomplete="off" spellcheck="false"></label>
-      <button type="button" class="cart" id="cartBtn" popovertarget="cart"><i data-ic="cart"></i><span>Panier</span><b id="cartN" hidden></b></button>
+      <button type="button" class="btn cart" id="cartBtn" popovertarget="cart"><i data-ic="cart"></i><span>Panier</span><b id="cartN" hidden></b></button>
     </div>
     <nav class="cats" id="cats" aria-label="Catégories"></nav>
     <div class="grid" id="grid"></div>
     <p class="msg" id="msg" role="status"></p>
     <div id="end"></div>
   </main>
-  <aside id="cart" popover aria-label="Panier">
-    <header><h2>Panier</h2><button type="button" popovertarget="cart" popovertargetaction="hide" title="Fermer" aria-label="Fermer"><i data-ic="x"></i></button></header>
+  <aside id="cart" popover aria-labelledby="cartH">
+    <header><h2 id="cartH">Panier</h2><button type="button" class="icon" popovertarget="cart" popovertargetaction="hide" title="Fermer" aria-label="Fermer"><i data-ic="x"></i></button></header>
+    <p class="why" id="why"></p>
     <div id="cartList"></div>
-    <footer id="cartFoot"><div><span>Total</span><b id="cartSum"></b></div><p>Achète-les sur Roblox, puis reviens ici : ils passent tout seuls dans ta tenue à enregistrer.</p></footer>
+    <footer id="cartFoot">
+      <dl><div class="sum"><dt>Total</dt><dd id="cartSum"></dd></div><div id="hasRow" hidden><dt>Ton solde</dt><dd id="has"></dd></div><div id="leftRow" hidden><dt id="leftL"></dt><dd id="left"></dd></div></dl>
+      <button type="button" class="btn primary" id="buy"><i data-ic="cart"></i><span></span></button>
+      <button type="button" class="btn" id="without">Enregistrer sans ces items</button>
+      <small id="hint" role="status"></small>
+    </footer>
   </aside>
   <script type="module" src="cabine.js"></script>
 </body>

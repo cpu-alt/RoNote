@@ -2790,8 +2790,14 @@ accessoires changent, rien n'est demandé ; sinon Roblox dessine la tenue à l'e
 - **Ouverture** : la photo et la tenue de la dernière visite (`storage.local.cabineAvatar`, prise par `snap()` à la caméra de départ, donc
   exactement sous la 3D) s'affichent avant toute requête. Puis `look` montre le modèle entier de Roblox, et `adopt` le sépare en base et
   couches derrière, dans la même image. Le troisième champ de `cabinePoints` dit que le calibrage a été fait en entier.
-- **Panier** : les items portés à l'essai et non possédés, avec un lien vers leur page ; RoNote n'achète rien. Au retour sur l'onglet, la première page
-  de l'inventaire est relue pour voir s'ils sont arrivés (`bought()`).
+- **Panier** (`caisse.js`) : les items portés à l'essai et non possédés. RoNote n'achète rien : `checkout()` ouvre une fenêtre roblox.com et `fill()` y écrit
+  le panier de Roblox **avant ses scripts** (`executeScript`, `injectImmediately`), puis l'ouvre. Il vit dans le `localStorage` du site, clé
+  `Roblox.AvatarMarketplace.Cart:<id du joueur>`, champs `items`, `selectedItems` (`asset<id>: true`), `itemDetails` (la réponse du catalogue) et `resellers`.
+  Sans `itemDetails`, le volet de Roblox plante à l'ouverture (vu le 24/12). Ce que le joueur y avait déjà reste, décoché.
+  Refusés (`inCart`) : vendu seulement en jeu (`ExperiencesDevApiOnly`), retiré de la vente, vieux limited sans `collectibleItemId`. Pas de bouton d'achat à nous : la confirmation reste chez Roblox.
+- **Fin d'achat** : Roblox émet `navigation-update-user-currency` ; `fill` le transmet (`ronote:cabine-paid`). `bought()` relit alors la première page de
+  l'inventaire, jusqu'à quatre fois (2,5 s d'écart) ; aussi à la fermeture de la fenêtre et au retour sur la page. Tout est là et `auto` : la fenêtre se ferme
+  et la tenue s'enregistre. Changer la tenue annule `auto`.
 - **Items non possédés** : essayés, jamais envoyés à l'enregistrement (une fois l'inventaire lu en entier).
 - Le catalogue n'a pas de rayon « Cheveux » à cette adresse : recherche du mot « hair », filtrée par type. Les bundles n'y sont pas.
 

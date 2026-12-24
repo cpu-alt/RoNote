@@ -64,6 +64,8 @@ Par défaut, RoNote ne contacte que deux domaines, tous deux déclarés dans son
 **Garde-robe.** La page demande à Roblox, avec ta session, ton avatar, ton inventaire portable, les items du
 catalogue que tu cherches et leurs modèles 3D. Ta tenue n'est modifiée que si tu cliques « Enregistrer sur Roblox ». Rien ne
 va ailleurs que chez Roblox. Une image de ton avatar et la liste des items portés restent dans ton navigateur, pour ouvrir la page plus vite.
+Si tu essaies des items que tu n'as pas, le volet « À acheter » lit aussi ton solde de Robux, seulement pour l'afficher (il n'est pas gardé).
+« Acheter sur Roblox » ouvre roblox.com et y remplit **le panier de Roblox** avec ces items. RoNote n'achète rien : la confirmation se fait sur Roblox, par toi.
 
 **Pages prêtes au survol.** Quand ta souris s'arrête sur un lien de roblox.com, ton navigateur demande cette page à
 Roblox avant ton clic, comme si tu l'ouvrais (12 par minute au plus). Rien ne va ailleurs que chez Roblox ; à couper

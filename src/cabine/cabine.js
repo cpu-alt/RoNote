@@ -16,6 +16,7 @@ import { ic, fillIcons } from '../common/icons.js';
 import { getSettings } from '../common/state.js';
 import { escapeHtml, clamp, sleep } from '../common/utils.js';
 import { view } from '../flex/avatar3d.js';
+import { checkout, inCart, cost } from './caisse.js';
 import { ACC, ACC_MAX, wear, heavy, sameOutfit, bodyKey, forRoblox } from '../avatar/outfit.js';
 
 const CATS = [   // nom, types d'item, adresse du catalogue
@@ -215,7 +216,7 @@ async function calibrate(done) {
 const say = (text = '') => { $('#note').textContent = text; };
 function change(list) {
   if (sameOutfit(list, worn)) return;
-  history.push(worn); worn = list;
+  history.push(worn); worn = list; auto = false;   // la tenue a changé : on n'enregistre plus sans qu'il le demande
   say(); tenue(); sync();
 }
 function toggle(id) {
@@ -223,7 +224,7 @@ function toggle(id) {
   if (!a || base === null) return;
   if (worn.some(x => x.id === id)) return change(worn.filter(x => x.id !== id));
   const next = wear(worn, a);
-  if (next) change(next);
+  if (next) { change(next); fly(id); }
   else say(t('Dix accessoires au maximum : retires-en un d\'abord.'));
 }
 const missing = () => (inv.done ? worn.filter(a => !owned.has(a.id) && !first.some(x => x.id === a.id)) : []);
@@ -246,17 +247,92 @@ function slots(box, items, buy, total) {
   while (next.length < total) next.push(Object.assign(document.createElement('i'), { title: t('Place libre') }));
   box.replaceChildren(...next);
 }
-/** Le panier : ce qui est porté à l'essai sans être possédé. RoNote n'achète rien, chaque ligne mène à la page de l'item. */
+const robux = (n) => n.toLocaleString(locale()) + ' Robux';
+/** Un nombre qui change y va en courant. */
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function count(el, to) {
+  const from = el.n ?? to, t0 = performance.now();
+  el.n = to;
+  const go = (now) => {
+    if (el.n !== to) return;
+    const k = calm.matches ? 1 : Math.min(1, (now - t0) / 320);
+    el.textContent = robux(Math.round(from + (to - from) * (1 - (1 - k) ** 3)));
+    if (k < 1) requestAnimationFrame(go);
+  };
+  go(from === to ? t0 + 320 : t0);
+}
+let till = null, calling = false, auto = false, robuxLeft = null;   // la fenêtre de Roblox ; `auto` : enregistrer dès que tout est acheté
+/** Le panier : ce qui est porté à l'essai sans être possédé. Une ligne par item, gardée d'un affichage à l'autre. */
 function cart(buy) {
-  const n = $('#cartN'), cost = buy.reduce((s, a) => s + (a.price || 0), 0);
+  const n = $('#cartN'), box = $('#cartList'), can = buy.filter(a => inCart(a.shop)), sum = can.reduce((s, a) => s + a.price, 0);
   if (buy.length > Number(n.textContent)) { n.classList.remove('new'); void n.offsetWidth; n.classList.add('new'); }
   n.textContent = buy.length || ''; n.hidden = !buy.length;
+  $('#why').textContent = buy.length ? t('Tu essaies ces items sans les avoir. Roblox n\'enregistre que ce qui est à toi.') : t('Ton panier est vide. Essaie un item que tu n\'as pas : il viendra se ranger ici.');
+  const old = new Map([...box.children].filter(l => !l.classList.contains('out')).map(l => [Number(l.dataset.id), l]));
+  for (const [id, l] of old) if (!buy.some(a => a.id === id)) {
+    l.inert = true; l.classList.add('out'); l.classList.toggle('got', owned.has(id));   // acheté : une coche, puis la ligne se replie
+    setTimeout(() => l.remove(), calm.matches ? 0 : owned.has(id) ? 1100 : 260);
+  }
+  for (const a of buy) {
+    let l = old.get(a.id);
+    if (!l) {
+      const name = escapeHtml(a.name || '#' + a.id), off = escapeHtml(t('Retirer {nom}', { nom: a.name || '#' + a.id }));
+      l = Object.assign(document.createElement('div'), { className: 'line', innerHTML: `<div><span class="pic">${ic('check')}</span><a href="https://www.roblox.com/catalog/${Number(a.id)}" target="_blank" rel="noopener" title="${escapeHtml(t('Voir sur Roblox'))}"><b>${name}</b><small></small></a><button type="button" class="icon" data-off="${Number(a.id)}" title="${off}" aria-label="${off}">${ic('x')}</button></div>` });
+      l.dataset.id = a.id;
+      box.append(l);
+    }
+    const s = l.querySelector('small'), src = thumbs.get(a.id);
+    s.textContent = inCart(a.shop) || a.price == null ? price(a) : `${price(a)} · ${t('à prendre sur sa page')}`;
+    s.classList.toggle('no', !inCart(a.shop));
+    if (src && !l.querySelector('img')) l.querySelector('.pic').prepend(Object.assign(new Image(), { alt: '', src }));
+  }
+  const got = !buy.length && box.querySelector('.got');
+  $('#cartH').textContent = buy.length ? t('À acheter') : got ? t('C\'est à toi !') : t('Panier');
+  if (got) $('#why').textContent = '';
   $('#cartFoot').hidden = !buy.length;
-  $('#cartSum').textContent = cost.toLocaleString(locale()) + ' Robux';
-  $('#cartList').innerHTML = buy.map(a => {
-    const name = escapeHtml(a.name || '#' + a.id), src = thumbs.get(a.id), off = escapeHtml(t('Retirer {nom}', { nom: a.name || '#' + a.id }));
-    return `<div class="line">${src ? `<img src="${escapeHtml(src)}" alt="">` : '<i></i>'}<div><b title="${name}">${name}</b><small>${escapeHtml(price(a))}</small></div><a${a.price == null ? ' class="see"' : ''} href="https://www.roblox.com/catalog/${Number(a.id)}" target="_blank" rel="noopener">${escapeHtml(a.price == null ? t('Voir') : a.price ? t('Acheter') : t('Obtenir'))}</a><button type="button" data-off="${Number(a.id)}" title="${off}" aria-label="${off}">${ic('x')}</button></div>`;
-  }).join('') || `<p>${escapeHtml(t('Ton panier est vide. Essaie un item que tu n\'as pas : il viendra se ranger ici.'))}</p>`;
+  count($('#cartSum'), sum);
+  const known = robuxLeft != null && can.length > 0, short = known && sum > robuxLeft;
+  $('#hasRow').hidden = $('#leftRow').hidden = !known;
+  if (known) { $('#has').textContent = robux(robuxLeft); $('#leftL').textContent = short ? t('Il te manque') : t('Après l\'achat'); $('#left').textContent = robux(Math.abs(robuxLeft - sum)); }
+  $('#leftRow').classList.toggle('short', short);
+  const b = $('#buy'), busyBuying = !!till && auto;
+  b.hidden = !can.length; b.disabled = calling;
+  b.classList.toggle('wip', calling || busyBuying);
+  b.lastElementChild.textContent = busyBuying ? t('Revenir à la fenêtre Roblox') : calling ? t('Ouverture de Roblox…') : t('Acheter sur Roblox');
+  $('#without').hidden = saving || sameOutfit(worn.filter(a => !buy.includes(a)), first);
+  $('#hint').textContent = busyBuying ? t('Ta tenue s\'enregistre toute seule dès que tout est à toi.') : can.length ? t('Le panier de Roblox s\'ouvre déjà rempli. C\'est toi qui confirmes l\'achat là-bas.') : t('Ces items ne passent pas par le panier de Roblox. Ouvre leur page, ou retire-les.');
+}
+const wallet = () => get('https://economy.roblox.com/v1/user/currency').then(j => { robuxLeft = Number.isFinite(j.robux) ? j.robux : null; }, () => { robuxLeft = null; }).then(tenue);
+/** Ouvre le panier de Roblox avec ce qui manque. Rien n'est acheté ici. */
+async function buy() {
+  if (till && auto) return till.focus();
+  const list = missing().filter(a => inCart(a.shop));
+  if (!list.length || calling) return;
+  till?.close(); till = null;   // la tenue a changé depuis : un panier neuf
+  calling = auto = true; tenue();
+  let w = null, gone = false;
+  w = await checkout(me, list.map(a => a.shop), () => { gone = true; if (till && till !== w) return; till = null; tenue(); bought(); }).catch(() => null);
+  if (gone) w = null;
+  calling = false; till = w; tenue();
+  if (!w && !gone) { auto = false; $('#hint').textContent = t('Le panier de Roblox ne s\'est pas ouvert. Réessaie, ou passe par la page de chaque item.'); }
+}
+/** L'image de l'item va de sa carte à sa case. */
+function fly(id) {
+  const from = document.querySelector(`.card[data-id="${id}"] img`), to = document.querySelector(`#worn [data-off="${id}"]`);
+  if (!from || !to || calm.matches) return;
+  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), g = Object.assign(new Image(), { alt: '', src: from.src, className: 'fly' });
+  Object.assign(g.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
+  document.body.append(g);
+  g.animate([{ transform: 'none', opacity: .9 }, { transform: `translate(${b.left - a.left}px, ${b.top - a.top}px) scale(${b.width / a.width})`, opacity: .35 }], { duration: 340, easing: 'cubic-bezier(.3, .7, .2, 1)' }).finished.finally(() => g.remove());
+}
+let shownOk = 0;
+function saveBtn(buy) {
+  const b = $('#save'), sure = inv.done || inv.partial || worn.every(a => owned.has(a.id) || first.some(x => x.id === a.id));
+  b.disabled = saving || !sure || sameOutfit(worn, first);
+  b.classList.toggle('wip', saving); b.classList.toggle('ok', !!shownOk);
+  const icon = buy.length ? 'cart' : 'check';
+  if (b.dataset.icon !== icon) { b.dataset.icon = icon; b.firstElementChild.innerHTML = ic(icon); }
+  b.lastElementChild.textContent = saving ? t('Enregistrement…') : shownOk ? t('Enregistré') : buy.length ? t('Acheter et enregistrer') : t('Enregistrer sur Roblox');
 }
 function tenue() {
   const buy = missing();
@@ -265,23 +341,28 @@ function tenue() {
   $('#count').textContent = `${accs.length} / ${ACC_MAX}`;
   $('#dressed').hidden = !clothes.length;
   $('#who').textContent = '';
-  cart(buy);
-  if (buy.length) say(t('Au panier : {n}. À acheter avant de pouvoir les enregistrer.', { n: buy.length }));
+  cart(buy); saveBtn(buy);
   $('#undo').disabled = !history.length;
   $('#reset').disabled = sameOutfit(worn, first);
-  $('#save').disabled = saving || sameOutfit(worn.filter(a => !buy.includes(a)), first);
   for (const b of $('#grid').querySelectorAll('.card > button')) b.setAttribute('aria-pressed', worn.some(a => a.id === Number(b.parentElement.dataset.id)));
 }
-async function save() {
+/** `without` : laisse de côté ce qui n'est pas à toi. Sinon, on passe d'abord par le panier. */
+async function save(without = false) {
   const buy = missing(), list = worn.filter(a => !buy.includes(a));
-  saving = true; tenue(); say(t('Enregistrement…'));
+  if (saving) return;
+  if (buy.length && !without) return $('#cart').showPopover();
+  saving = true; say(); tenue();
   const r = await api('save', { assets: forRoblox(list) }), bad = r?.json?.invalidAssetIds || r?.json?.invalidAssets || [];
   saving = false;
   const ok = r?.status === 200 && r.json?.success !== false && !bad.length;
-  if (ok) first = list;
+  if (ok) {
+    first = list;
+    clearTimeout(shownOk); shownOk = setTimeout(() => { shownOk = 0; saveBtn(missing()); }, 2200);
+    if (without && $('#cart').matches(':popover-open')) $('#cart').hidePopover();
+  }
   tenue();
   if (ok) snap();
-  say(ok ? t('Tenue enregistrée sur ton avatar Roblox.') : bad.length ? t('Roblox a refusé une partie de cette tenue.') : t('Roblox n\'a pas enregistré la tenue. Vérifie que tu es connecté, puis réessaie.'));
+  say(ok ? (missing().length ? t('Tenue enregistrée, sans les items à acheter.') : t('Tenue enregistrée sur ton avatar Roblox.')) : bad.length ? t('Roblox a refusé une partie de cette tenue.') : t('Roblox n\'a pas enregistré la tenue. Vérifie que tu es connecté, puis réessaie.'));
 }
 
 /* ------------------------------ les items ------------------------------ */
@@ -302,18 +383,29 @@ const invPage = (types, next = '') => {
     return j;
   }).catch(() => null);
 };
-/** De retour sur la page : un item du panier vient peut-être d'être acheté. */
-let looking = false;
+/** Un item du panier vient peut-être d'être acheté : l'inventaire de Roblox a parfois quelques secondes de retard. */
+let tries = 0;
 async function bought() {
-  const before = missing();
-  if (looking || document.hidden || !before.length) return;
-  looking = true;
-  for (const pause of [0, 4000]) {   // l'inventaire de Roblox a parfois quelques secondes de retard
-    await sleep(pause);
+  const already = tries > 0;
+  tries = auto ? 4 : 2;
+  if (already) return;
+  while (tries > 0) {
+    const before = missing();
+    if (!before.length) break;
     await invPage([...new Set(before.map(a => a.type))]);
-    if (before.some(a => owned.has(a.id))) { tenue(); browse(true); say(t('C\'est à toi ! Tu peux enregistrer ta tenue.')); break; }
+    if (before.some(a => owned.has(a.id))) {
+      browse(true); wallet();
+      if (missing().length) { tenue(); say(t('C\'est à toi ! Il en reste à acheter : {n}.', { n: missing().length })); }
+      else {
+        tenue(); say(t('C\'est à toi ! Tu peux enregistrer ta tenue.'));
+        setTimeout(() => { if ($('#cart').matches(':popover-open') && !missing().length) $('#cart').hidePopover(); }, 1300);
+        if (auto) { auto = false; till?.close(); save(); }
+        break;
+      }
+    }
+    if (--tries > 0) await sleep(2500);
   }
-  looking = false;
+  tries = 0;
 }
 /** Tout l'inventaire portable, quatre suites de pages à la fois ; l'affichage suit. */
 async function loadInv() {
@@ -341,7 +433,7 @@ async function loadShop(mine) {
   if (!j) { cards(); return message(t('Le catalogue ne répond pas.'), true); }
   for (const x of j.data || []) {
     if (x.itemType !== 'Asset' || !(types ? types.includes(x.assetType) : WEARABLE.has(x.assetType)) || list.some(a => a.id === x.id)) continue;
-    const a = { ...owned.get(x.id), id: x.id, name: x.name, type: x.assetType, price: x.lowestPrice ?? x.price ?? null };
+    const a = { ...owned.get(x.id), id: x.id, name: x.name, type: x.assetType, price: cost(x), shop: { ...x, description: '' } };
     info.set(a.id, a); list.push(a);
   }
   cursor = j.nextPageCursor || ''; more = !!cursor;
@@ -366,7 +458,7 @@ function browse(keep = false) {
   message(inv.partial ? t('Une partie de ton inventaire n\'a pas pu être lue.') : list.length ? '' : inv.done ? t('Rien trouvé.') : '', inv.partial);
 }
 const message = (text, again = false) => { $('#msg').innerHTML = escapeHtml(text) + (again ? ` <button type="button" id="again">${escapeHtml(t('Réessayer'))}</button>` : ''); };
-const price = (a) => (owned.has(a.id) ? t('À toi') : a.price == null ? t('Pas en vente') : a.price ? a.price.toLocaleString(locale()) + ' Robux' : t('Gratuit'));
+const price = (a) => (owned.has(a.id) ? t('À toi') : a.shop?.saleLocationType === 'ExperiencesDevApiOnly' && !a.shop.hasResellers ? t('Seulement en jeu') : a.price == null ? t('Pas en vente') : a.price ? a.price.toLocaleString(locale()) + ' Robux' : t('Gratuit'));
 
 function cards() {
   const grid = $('#grid'), old = new Map([...grid.children].map(n => [Number(n.dataset.id), n]));
@@ -432,11 +524,16 @@ function gestures() {
   const who = (e) => { const id = Number(e.target.closest('[data-off]')?.dataset.off), a = worn.find(x => x.id === id); $('#who').textContent = a ? (a.name || '') + (missing().includes(a) ? ' · ' + price(a) : '') : ''; };
   for (const n of ['pointerover', 'focusin']) $('#worn').addEventListener(n, who);
   $('#worn').addEventListener('pointerleave', () => { $('#who').textContent = ''; });
-  document.addEventListener('visibilitychange', bought);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) bought(); });
+  addEventListener('focus', () => { if (till) bought(); });
+  B.runtime.onMessage.addListener(m => { if (m?.type === 'ronote:cabine-paid') bought(); });
+  $('#cart').addEventListener('toggle', e => { if (e.newState === 'open' && missing().length) wallet(); });
+  $('#buy').onclick = buy;
+  $('#without').onclick = () => save(true);
   addEventListener('beforeunload', e => { if (!$('#save').disabled) e.preventDefault(); });   // une tenue pas encore enregistrée
-  $('#undo').onclick = () => { worn = history.pop(); say(); tenue(); sync(); };
+  $('#undo').onclick = () => { worn = history.pop(); auto = false; say(); tenue(); sync(); };
   $('#reset').onclick = () => change(first);
-  $('#save').onclick = save;
+  $('#save').onclick = () => save();
   let typing = 0;
   $('#q').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => { list = []; browse(); }, 250); });
   document.querySelector('.tabs').addEventListener('click', e => {

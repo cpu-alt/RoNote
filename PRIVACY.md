@@ -63,6 +63,8 @@ By default, RoNote contacts exactly two domains, both declared in its manifest:
 **Wardrobe.** The page asks Roblox, with your session, for your avatar, your wearable inventory, the catalog items you
 search for and their 3D models. Your outfit only changes if you click "Save to Roblox". Nothing goes anywhere but Roblox. A picture of your avatar and the list
 of worn items stay in your browser, so the page opens faster.
+If you try on items you don't own, the "To buy" panel also reads your Robux balance, only to show it (it isn't stored).
+"Buy on Roblox" opens roblox.com and fills **Roblox's own cart** with those items. RoNote buys nothing: you confirm the purchase on Roblox.
 
 **Pages ready on hover.** When your mouse rests on a roblox.com link, your browser asks Roblox for that page before you
 click, as if you opened it (12 a minute at most). Nothing goes anywhere but Roblox; you can turn it off in the settings.

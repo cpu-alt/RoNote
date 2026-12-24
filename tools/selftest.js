@@ -97,6 +97,12 @@ try {
   await import('../src/avatar/item.js');
   await import('../src/avatar/outfit.js');
   await import('../src/background/cabine.js');
+  {
+    const { inCart, cost } = await import('../src/cabine/caisse.js'), it = (x) => ({ price: 5, lowestPrice: 5, itemRestrictions: [], ...x });
+    check('caisse : ce que le panier de Roblox accepte', [it(), it({ price: 0, lowestPrice: 0 }), it({ collectibleItemId: 'x', itemRestrictions: ['Collectible'] })].map(inCart), [true, true, true]);
+    check('caisse : ce qu\'il refuse', [undefined, { itemRestrictions: [] }, it({ isOffSale: true }), it({ saleLocationType: 'ExperiencesDevApiOnly' }), it({ itemRestrictions: ['LimitedUnique'] })].map(inCart), [false, false, false, false, false]);
+    check('caisse : vendu en jeu, prix de revente', cost(it({ saleLocationType: 'ExperiencesDevApiOnly', hasResellers: true, lowestResalePrice: 9 })), 9);
+  }
   await import('../src/common/qr.js');
   await import('../src/common/pwfield.js');
   await import('../src/background/notifier.js');
