@@ -1071,7 +1071,8 @@ export function parseUserList(text) {
     if (url) return addId(url[1]);
     const q = s.replace(/^@/, '');
     if (/^\d{1,15}$/.test(q)) return addId(q);
-    if (/^[A-Za-z0-9_]{3,20}$/.test(q)) { if (!names.has(q.toLowerCase())) names.set(q.toLowerCase(), q); return; }
+    // Plus de 20 caractères : les pseudos donnés d'office par Roblox (roblox_user_182559943).
+    if (/^[A-Za-z0-9_]{3,40}$/.test(q)) { if (!names.has(q.toLowerCase())) names.set(q.toLowerCase(), q); return; }
     bad.add(s.slice(0, 40));
   };
   const src = String(text || '').trim().slice(0, 200000);
@@ -1087,7 +1088,7 @@ export function parseUserList(text) {
     const header = /^(name|names|username|usernames|user|users|id|ids|userid|user_id|pseudo|pseudos|player|players|joueur|joueurs)$/i;
     for (const raw of src.split(/\r?\n/)) {
       const line = raw.replace(/^\s*(?:\d{1,3}[.)]|[-*•–])\s+/, '').trim();
-      const pair = line.match(/^@?([A-Za-z0-9_]{3,20})\s*[,;\t]\s*(\d{1,15})$/);
+      const pair = line.match(/^@?([A-Za-z0-9_]{3,40})\s*[,;\t]\s*(\d{1,15})$/);
       if (pair && !/^\d+$/.test(pair[1])) { addId(pair[2], pair[1]); continue; }
       const toks = line.split(/[\s,;|]+/).filter(Boolean);
       if (toks.length && toks.every(x => header.test(x))) continue;

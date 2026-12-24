@@ -1434,7 +1434,7 @@ export async function findUser(query) {
     const p = await getUserProfile(q).catch(e => { if (e?.status === 404 || e?.status === 400) return null; throw e; });
     return p?.name ? { id: p.id, name: p.name } : null;
   }
-  if (!/^[A-Za-z0-9_]{3,20}$/.test(q)) return null;
+  if (!/^[A-Za-z0-9_]{3,40}$/.test(q)) return null;
   const url = `${USERS}/usernames/users`;
   const r = await through(url, () => fetchWithTimeout(url, {
     method: 'POST',

@@ -55,7 +55,7 @@ const mock = {
         }
         case 'ronote:mute': {
           const q = String(msg.query || '');
-          if (!/^[A-Za-z0-9_]{3,20}$/.test(q)) return { error: 'unknown' };
+          if (!/^[A-Za-z0-9_]{3,40}$/.test(q)) return { error: 'unknown' };
           settings.ignoredUsers = [...settings.ignoredUsers, { id: 1000 + settings.ignoredUsers.length, name: q }];
           return { settings };
         }

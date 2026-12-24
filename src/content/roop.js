@@ -650,7 +650,7 @@
       q = q.trim();
       if (q.length < 2 || q.startsWith('/')) { opts = []; return paintDd(); }
       const m = VS.exec(q);
-      const user = (s) => /^@?[A-Za-z0-9_]{3,20}$/.test(s.trim()) ? ask({ type: 'ronote:search-user', query: s.trim() }) : null;
+      const user = (s) => /^@?[A-Za-z0-9_]{3,40}$/.test(s.trim()) ? ask({ type: 'ronote:search-user', query: s.trim() }) : null;
       if (m) {
         const [a, b] = await Promise.all([m[1] ? user(m[1]) : myself().then(x => x ? { id: x.id, name: x.name } : null), user(m[2])]);
         if (my !== qSeq) return;

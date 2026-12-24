@@ -2474,7 +2474,7 @@ async function handleMessage(msg, sender = null) {
       // Barre de recherche Roblox : un pseudo exact → la fiche du joueur. 10 min en mémoire,
       // car on retape souvent le même nom ; « personne » est aussi gardé.
       const q = String(msg.query || '').trim().replace(/^@/, '').toLowerCase();
-      if (!/^[a-z0-9_]{3,20}$/.test(q)) return { error: 'unknown' };
+      if (!/^[a-z0-9_]{3,40}$/.test(q)) return { error: 'unknown' };
       const hit = searchCache.get(q);
       // Présence : rafraîchie après 1 min, le reste de la fiche garde ses 10 min.
       const withPresence = async (res) => {

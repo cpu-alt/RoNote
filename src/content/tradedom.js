@@ -333,7 +333,7 @@ function partnerHandle() {
   // `textContent`, pas `innerText` : innerText force un calcul de mise en page
   // de TOUTE la page a chaque appel : et cet appel revient a chaque mutation.
   const root = document.querySelector('main') || document.body;
-  const m = /@([A-Za-z0-9_]{3,20})/.exec(root?.textContent || '');
+  const m = /@([A-Za-z0-9_]{3,40})/.exec(root?.textContent || '');
   return m ? m[1] : '';
 }
 
@@ -388,7 +388,7 @@ function composerTitle() {
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     if (!TRADE_WITH.test((n.nodeValue || '').trim())) continue;
     for (let el = n.parentElement, depth = 0; el && depth < 5; el = el.parentElement, depth++) {
-      if (el.offsetParent !== null && /@[A-Za-z0-9_]{3,20}/.test(el.textContent || '')) return el;
+      if (el.offsetParent !== null && /@[A-Za-z0-9_]{3,40}/.test(el.textContent || '')) return el;
     }
   }
   return null;
@@ -397,7 +397,7 @@ function composerTitle() {
 function composerPartnerId(title) {
   const fromPath = /\/users\/(\d+)\/trade(?:\/|$|[?#])/i.exec(location.href || location.pathname || '');
   if (fromPath) return Number(fromPath[1]);
-  const handle = /@([A-Za-z0-9_]{3,20})/.exec(title?.textContent || '')?.[1] || '';
+  const handle = /@([A-Za-z0-9_]{3,40})/.exec(title?.textContent || '')?.[1] || '';
   const links = [...document.querySelectorAll('a[href*="/users/"]')];
   const link = title?.closest?.('a[href*="/users/"]') || title?.querySelector?.('a[href*="/users/"]') ||
     links.find(a => handle && new RegExp(`@?${handle}$`, 'i').test((a.textContent || '').trim()));
@@ -406,7 +406,7 @@ function composerPartnerId(title) {
 }
 
 function composerHandleElement(title) {
-  const handle = /@([A-Za-z0-9_]{3,20})/.exec(title?.textContent || '')?.[0] || '';
+  const handle = /@([A-Za-z0-9_]{3,40})/.exec(title?.textContent || '')?.[0] || '';
   if (!handle) return title;
   return [title, ...title.querySelectorAll('*')]
     .filter(el => el.offsetParent !== null && (el.textContent || '').trim() === handle)

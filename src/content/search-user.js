@@ -231,7 +231,7 @@
     input = e.target;
     clearTimeout(timer);
     const q = input.value.trim().replace(/^@/, '').toLowerCase();
-    if (!enabled || !/^[a-z0-9_]{3,20}$/.test(q)) { seq++; hide(); return; }
+    if (!enabled || !/^[a-z0-9_]{3,40}$/.test(q)) { seq++; hide(); return; }
     if (cur?.q === q) { mount(); return; }
     seq++;
     hide();

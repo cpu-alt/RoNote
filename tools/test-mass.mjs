@@ -834,6 +834,8 @@ hé ho !`);
   check('doublons retirés (casse ignorée), le reste signalé illisible, la ponctuation seule ignorée', p.names.length === 3 && JSON.stringify(p.bad) === JSON.stringify(['hé', 'ho']));
   const users = [{ id: 156, name: 'builderman' }, { id: 1, name: 'Roblox' }, { id: 77, name: '' }];
   check('l’export se relit tel quel', JSON.stringify(M.parseUserList(M.formatUserList(users)).ids) === JSON.stringify(users));
+  const long = M.parseUserList('@roblox_user_182559943\nroblox_user_182559944,182559944');
+  check('pseudo donné d’office par Roblox (plus de 20 caractères)', long.names[0] === 'roblox_user_182559943' && long.ids[0]?.name === 'roblox_user_182559944' && !long.bad.length);
   const j = M.parseUserList('[156, "Roblox", {"id": 1234, "name": "x"}, {"name": "bob"}]');
   check('JSON lu (nombres, pseudos, objets)', j.ids.length === 2 && j.ids[1].name === 'x' && JSON.stringify(j.names) === JSON.stringify(['Roblox', 'bob']));
   check('JSON { users: [...] } lu', M.parseUserList('{"users":[{"id":5,"name":"a"}]}').ids[0]?.id === 5);
