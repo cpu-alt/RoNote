@@ -16,7 +16,7 @@ import { ic, fillIcons } from '../common/icons.js';
 import { getSettings } from '../common/state.js';
 import { escapeHtml, clamp, sleep } from '../common/utils.js';
 import { view } from '../flex/avatar3d.js';
-import { ACC, wear, heavy, sameOutfit, bodyKey, forRoblox } from '../avatar/outfit.js';
+import { ACC, ACC_MAX, wear, heavy, sameOutfit, bodyKey, forRoblox } from '../avatar/outfit.js';
 
 const CATS = [   // nom, types d'item, adresse du catalogue
   ['Accessoires', [...ACC], 'Category=11'], ['Chapeaux', [8], 'Category=11&Subcategory=54'], ['Cheveux', [41], 'Category=1'], ['Visage', [42], 'Category=11&Subcategory=21'],
@@ -64,31 +64,54 @@ function prepare(id) {
   return ready.get(id);
 }
 
+const seenFrom = ({ at, yaw, pitch, dist }) => ({ at, eye: [at[0] + dist * Math.cos(pitch) * Math.sin(yaw), at[1] + dist * Math.sin(pitch), at[2] + dist * Math.cos(pitch) * Math.cos(yaw)] });
+/** Une photo de l'avatar tel qu'enregistré : la prochaine visite s'ouvre dessus, sans attendre. */
+function snap() {
+  if (!sameOutfit(worn, first)) return;
+  const v = $('#view'), h = 640;
+  draw(seenFrom(cam.home), 30, { w: Math.round(h * v.clientWidth / (v.clientHeight || 1)), h });
+  B.storage.local.set({ cabineAvatar: { id: me, img: v.toDataURL('image/webp', 0.85), worn: first.map(a => ({ id: a.id, name: a.name, type: a.type, src: thumbs.get(a.id) })) } }).catch(() => {});
+  draw(seenFrom(cam), 30);
+}
+
+let drawing = false, measuring = false;
+function busy() {
+  $('#draw').hidden = !drawing && !measuring;
+  $('#draw span').textContent = drawing ? t('Roblox dessine ta tenue, environ 7 secondes…') : t('Première visite : prise de mesures, 7 secondes…');
+}
+
 let dirty = false;
 function paint() {
   if (dirty) return;
   dirty = true;
   requestAnimationFrame(() => {
     dirty = false;
-    if (!draw) return;
-    const { at, yaw, pitch, dist } = cam;
-    draw({ at, eye: [at[0] + dist * Math.cos(pitch) * Math.sin(yaw), at[1] + dist * Math.sin(pitch), at[2] + dist * Math.cos(pitch) * Math.cos(yaw)] }, 30);
+    if (draw) draw(seenFrom(cam), 30);
   });
 }
 
-/** Un modèle dessiné par Roblox devient la base : le corps et tout ce qu'on ne sait pas poser. */
-async function adopt(url, list, live = () => true) {
-  const ids = list.filter(a => ACC.has(a.type)).map(a => a.id), body = await work('adopt', { url, ids });
-  if (!body || !live()) return false;
-  stuck = inBase = new Set(ids.filter(id => !body.mine.includes(id)));
-  base = heavy(list, stuck);
+/** Affiche un modèle dessiné par Roblox ; la première fois, règle aussi la caméra. */
+function stage(body) {
   if (draw) draw.put('', body); else draw = view($('#view'), body);
   if (!cam) {
     const { min, max } = body.aabb, mid = ['x', 'y', 'z'].map(k => (min[k] + max[k]) / 2), p = body.camera.position;
     mid[1] += 0.5;   // de la place pour les chapeaux
     cam = { at: mid, yaw: Math.atan2(p.x - mid[0], p.z - mid[2]), pitch: 0.08, dist: Math.max(max.y - min.y, 5.5) * 2.75 };
     cam.home = { ...cam };
+    requestAnimationFrame(() => requestAnimationFrame(() => $('#scene').classList.add('on')));   // après la première image en 3D
   }
+  paint();
+}
+/** Ce modèle devient la base : le corps et tout ce qu'on ne sait pas poser ; le reste passe en couches, dans la même image. */
+async function adopt(url, list, live = () => true) {
+  const ids = list.filter(a => ACC.has(a.type)).map(a => a.id), body = await work('adopt', { url, ids });
+  if (!body) return false;
+  const layers = await Promise.all(body.mine.map(async id => [id, await prepare(id)]));
+  if (!live()) return false;
+  stuck = inBase = new Set(ids.filter(id => !body.mine.includes(id)));
+  base = heavy(list, stuck);
+  stage(body);
+  for (const [id, layer] of layers) if (layer) show(id, layer);
   return true;
 }
 
@@ -113,7 +136,7 @@ function render(list) {
 /** Un vêtement sous la souris : Roblox commence tout de suite. Quatre par minute au plus, il en refuse vers trente demandes. */
 let guesses = [];
 function guess(id) {
-  const a = info.get(id), next = a && draw && !ACC.has(a.type) && !worn.some(x => x.id === id) && wear(worn, a);
+  const a = info.get(id), next = a && base !== null && !ACC.has(a.type) && !worn.some(x => x.id === id) && wear(worn, a);
   guesses = guesses.filter(at => Date.now() - at < 60e3);
   if (!next || guesses.length >= 4 || renders.has(JSON.stringify(forRoblox(next)))) return;
   guesses.push(Date.now());
@@ -144,13 +167,13 @@ async function sync() {
   await place();
   if (!live()) return;
   const wait = heavy(list, stuck) !== base;
-  $('#draw').hidden = !wait;
+  drawing = wait; busy();
   if (!wait) return;
   const url = await render(list);
   if (!live()) return;
   const ok = url && await adopt(url, list, live);
   if (!live()) return;
-  $('#draw').hidden = true;
+  drawing = false; busy();
   if (!ok) return say(t('Roblox n\'a pas dessiné cet item. Réessaie dans une minute, ou retire-le.'));
   for (const id of shown) if (stuck.has(id)) show(id);
   paint();
@@ -158,17 +181,21 @@ async function sync() {
 }
 
 /** Une fois par corps : apprend les emplacements encore inconnus, puis les garde. */
-async function calibrate() {
+async function calibrate(done) {
+  if (done) return;
   const known = new Set((await work('points')).map(([k]) => k)), ids = CALIBRATE.filter(([k]) => !known.has(k)).map(([, id]) => id);
+  measuring = ids.length > 0; busy();
   // Dix accessoires au plus par tenue : deux dessins, demandés ensemble.
-  await Promise.all([ids.slice(0, 10), ids.slice(10)].filter(l => l.length).map(async l => {
+  const drawn = await Promise.all([ids.slice(0, 10), ids.slice(10)].filter(l => l.length).map(async l => {
     const url = await render([...first.filter(a => !ACC.has(a.type)), ...l.map(id => ({ id }))]);
     if (url) await work('learn', { url, ids: l });
+    return !!url;
   }));
+  measuring = false; busy();
   const points = await work('points');
-  if (points.length) B.storage.local.set({ cabinePoints: [key, points] }).catch(() => {});
+  if (points.length) B.storage.local.set({ cabinePoints: [key, points, drawn.every(Boolean)] }).catch(() => {});
   watchCards();
-  if (!$('#draw').hidden) sync();   // un item attendait Roblox : son emplacement est peut-être connu maintenant
+  if (drawing) sync();   // un item attendait Roblox : son emplacement est peut-être connu maintenant
 }
 
 /* ------------------------------ la tenue ------------------------------ */
@@ -181,24 +208,44 @@ function change(list) {
 }
 function toggle(id) {
   const a = info.get(id);
-  if (!a || !draw) return;
+  if (!a || base === null) return;
   if (worn.some(x => x.id === id)) return change(worn.filter(x => x.id !== id));
   const next = wear(worn, a);
   if (next) change(next);
   else say(t('Dix accessoires au maximum : retires-en un d\'abord.'));
 }
 const missing = () => (inv.done ? worn.filter(a => !owned.has(a.id) && !first.some(x => x.id === a.id)) : []);
+/** Une case par item porté, puis les places libres. Une case déjà là reste la même : seul un item nouveau entre en scène. */
+function slots(box, items, buy, total) {
+  const old = new Map([...box.querySelectorAll('button')].map(b => [Number(b.dataset.off), b]));
+  const next = items.map(a => {
+    let b = old.get(a.id);
+    if (!b) {
+      const label = t('Retirer {nom}', { nom: a.name || '#' + a.id });
+      b = Object.assign(document.createElement('button'), { type: 'button', className: 'new', title: label, innerHTML: ic('x') });
+      b.dataset.off = a.id; b.setAttribute('aria-label', label);
+      b.onanimationend = () => b.classList.remove('new');
+    }
+    b.classList.toggle('buy', buy.includes(a));
+    const src = thumbs.get(a.id) || a.src;   // `src` : l'image de la dernière visite
+    if (src && !b.querySelector('img')) b.prepend(Object.assign(new Image(), { alt: '', src }));
+    return b;
+  });
+  while (next.length < total) next.push(Object.assign(document.createElement('i'), { title: t('Place libre') }));
+  box.replaceChildren(...next);
+}
 function tenue() {
   const buy = missing(), cost = buy.reduce((n, a) => n + (a.price || 0), 0);
-  $('#worn').innerHTML = worn.filter(a => WEARABLE.has(a.type)).map(a => {
-    const name = escapeHtml(a.name || '#' + a.id), src = thumbs.get(a.id);
-    return `<button type="button" data-off="${a.id}" class="${buy.includes(a) ? 'buy' : ''}" title="${escapeHtml(t('Retirer {nom}', { nom: a.name || '#' + a.id }))}" aria-label="${escapeHtml(t('Retirer {nom}', { nom: a.name || '#' + a.id }))}">${src ? `<img src="${escapeHtml(src)}" alt="${name}">` : ''}</button>`;
-  }).join('');
+  const on = worn.filter(a => WEARABLE.has(a.type)), accs = on.filter(a => ACC.has(a.type)), clothes = on.filter(a => !ACC.has(a.type));
+  slots($('#accs'), accs, buy, ACC_MAX); slots($('#clothes'), clothes, buy, 0);
+  $('#count').textContent = `${accs.length} / ${ACC_MAX}`;
+  $('#dressed').hidden = !clothes.length;
+  $('#who').textContent = '';
   if (buy.length) say(t('Items que tu n\'as pas : {n} ({prix} Robux). Ils ne seront pas enregistrés.', { n: buy.length, prix: cost.toLocaleString(locale()) }));
   $('#undo').disabled = !history.length;
   $('#reset').disabled = sameOutfit(worn, first);
   $('#save').disabled = saving || sameOutfit(worn.filter(a => !buy.includes(a)), first);
-  for (const c of $('#grid').children) c.firstElementChild.setAttribute('aria-pressed', worn.some(a => a.id === Number(c.dataset.id)));
+  for (const b of $('#grid').querySelectorAll('.card > button')) b.setAttribute('aria-pressed', worn.some(a => a.id === Number(b.parentElement.dataset.id)));
 }
 async function save() {
   const buy = missing(), list = worn.filter(a => !buy.includes(a));
@@ -208,6 +255,7 @@ async function save() {
   const ok = r?.status === 200 && r.json?.success !== false && !bad.length;
   if (ok) first = list;
   tenue();
+  if (ok) snap();
   say(ok ? t('Tenue enregistrée sur ton avatar Roblox.') : bad.length ? t('Roblox a refusé une partie de cette tenue.') : t('Roblox n\'a pas enregistré la tenue. Vérifie que tu es connecté, puis réessaie.'));
 }
 
@@ -247,7 +295,7 @@ async function loadShop(mine) {
   more = false;
   const j = await get(url).catch(() => null);
   if (mine !== turn) return;
-  if (!j) return message(t('Le catalogue ne répond pas.'), true);
+  if (!j) { cards(); return message(t('Le catalogue ne répond pas.'), true); }
   for (const x of j.data || []) {
     if (x.itemType !== 'Asset' || !(types ? types.includes(x.assetType) : WEARABLE.has(x.assetType)) || list.some(a => a.id === x.id)) continue;
     const a = { ...owned.get(x.id), id: x.id, name: x.name, type: x.assetType, price: x.lowestPrice ?? x.price ?? null };
@@ -258,11 +306,12 @@ async function loadShop(mine) {
   message(list.length || more ? '' : t('Rien trouvé.'));
   if (more && $('#end').getBoundingClientRect().top < innerHeight + 700) loadShop(mine);
 }
+const skeleton = () => $('#grid').replaceChildren(...Array.from({ length: 24 }, () => Object.assign(document.createElement('div'), { className: 'sk' })));
 /** Refait la liste. `keep` : la suite d'un même affichage (l'inventaire qui arrive), on garde la place. */
 function browse(keep = false) {
   if (tab === 'shop') {
     if (keep || (inv.done && list.length)) return cards();
-    list = []; cursor = ''; cards(); message(t('Recherche…'));
+    list = []; cursor = ''; skeleton(); message('');
     return loadShop(++turn);
   }
   turn++;
@@ -270,8 +319,8 @@ function browse(keep = false) {
   const words = plain($('#q').value).split(/\s+/).filter(Boolean), types = CATS[cat][1];
   const all = [...owned.values()].filter(a => (!types || types.includes(a.type)) && words.every(w => a.key.includes(w))).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   list = all.slice(0, cap); more = all.length > cap;
-  cards();
-  message(inv.partial ? t('Une partie de ton inventaire n\'a pas pu être lue.') : list.length ? '' : inv.done ? t('Rien trouvé.') : t('Ton inventaire arrive…'), inv.partial);
+  if (list.length || inv.done || inv.partial) cards(); else skeleton();
+  message(inv.partial ? t('Une partie de ton inventaire n\'a pas pu être lue.') : list.length ? '' : inv.done ? t('Rien trouvé.') : '', inv.partial);
 }
 const message = (text, again = false) => { $('#msg').innerHTML = escapeHtml(text) + (again ? ` <button type="button" id="again">${escapeHtml(t('Réessayer'))}</button>` : ''); };
 const price = (a) => (owned.has(a.id) ? t('À toi') : a.price == null ? t('Pas en vente') : a.price ? a.price.toLocaleString(locale()) + ' Robux' : t('Gratuit'));
@@ -282,7 +331,7 @@ function cards() {
     const c = old.get(a.id) || Object.assign(document.createElement('div'), { className: 'card' });
     if (!c.dataset.id) {
       c.dataset.id = a.id;
-      c.innerHTML = `<button type="button" title="${escapeHtml(a.name)}"><span></span><b>${escapeHtml(a.name)}</b><small></small></button><a href="https://www.roblox.com/catalog/${a.id}" target="_blank" rel="noopener" title="${escapeHtml(t('Voir sur Roblox'))}" aria-label="${escapeHtml(t('Voir sur Roblox'))}">${ic('external')}</a>`;
+      c.innerHTML = `<button type="button" title="${escapeHtml(a.name)}"><span></span>${ic('check')}<b>${escapeHtml(a.name)}</b><small></small></button><a href="https://www.roblox.com/catalog/${a.id}" target="_blank" rel="noopener" title="${escapeHtml(t('Voir sur Roblox'))}" aria-label="${escapeHtml(t('Voir sur Roblox'))}">${ic('external')}</a>`;
     }
     c.querySelector('small').textContent = tab === 'mine' ? '' : price(a);
     c.firstElementChild.setAttribute('aria-pressed', worn.some(x => x.id === a.id));
@@ -313,7 +362,7 @@ function warm(id, now = false) {
 }
 function pump() {
   if (quiet > Date.now()) return void setTimeout(pump, quiet - Date.now() + 100);
-  while (going < 8 && queue.length && draw) { going++; prepare(queue.shift()).finally(() => { going--; pump(); }); }
+  while (going < 8 && queue.length && base !== null) { going++; prepare(queue.shift()).finally(() => { going--; pump(); }); }
 }
 const seen = new IntersectionObserver((es) => {
   for (const e of es) { const id = Number(e.target.dataset.id); if (e.isIntersecting) warm(id); else queue = queue.filter(x => x !== id); }
@@ -336,7 +385,11 @@ function gestures() {
     const id = Number(e.target.closest('.card')?.dataset.id);
     if (id) { warm(id, true); dwell = setTimeout(guess, 300, id); }
   });
-  $('#worn').addEventListener('click', e => { const b = e.target.closest('[data-off]'); if (b) change(worn.filter(a => a.id !== Number(b.dataset.off))); });
+  $('#worn').addEventListener('click', e => { const b = e.target.closest('[data-off]'); if (b && base !== null) change(worn.filter(a => a.id !== Number(b.dataset.off))); });
+  const who = (e) => { const id = Number(e.target.closest('[data-off]')?.dataset.off), a = worn.find(x => x.id === id); $('#who').textContent = a ? (a.name || '') + (missing().includes(a) ? ' · ' + price(a) : '') : ''; };
+  for (const n of ['pointerover', 'focusin']) $('#worn').addEventListener(n, who);
+  $('#worn').addEventListener('pointerleave', () => { $('#who').textContent = ''; });
+  addEventListener('beforeunload', e => { if (!$('#save').disabled) e.preventDefault(); });   // une tenue pas encore enregistrée
   $('#undo').onclick = () => { worn = history.pop(); say(); tenue(); sync(); };
   $('#reset').onclick = () => change(first);
   $('#save').onclick = save;
@@ -363,29 +416,42 @@ function gestures() {
 
 async function start() {
   applyLang((await getSettings())?.lang);
-  fillIcons(); gestures(); browse();
+  const kept = await B.storage.local.get(['cabinePoints', 'cabineAvatar']), old = kept.cabineAvatar, points = kept.cabinePoints;
+  const ghost = (src) => { if (src && !draw) Object.assign($('#ghost'), { src, hidden: false }); };
+  ghost(old?.img);
+  fillIcons(); gestures();
+  // Les items portés à la dernière visite tiennent leur place : rien ne bouge quand la tenue du jour arrive.
+  first = worn = old?.worn || [];
+  tenue(); browse();
+  const thumb = (path, id) => get(`https://thumbnails.roblox.com/v1/users/${path}=${Number(id)}`);
+  const scene = (id) => thumb('avatar-3d?userId', id);
   try {
-    const [user, avatar, { cabinePoints }] = await Promise.all([send({ type: 'ronote:avatar', op: 'load' }), get('https://avatar.roblox.com/v4/avatar?selectionTypes=1'), B.storage.local.get('cabinePoints')]);
-    me = user?.me; model = avatar.avatarModel;
+    // Le modèle de la dernière visite est demandé sans attendre de savoir qui est connecté.
+    const early = old?.id && scene(old.id).catch(() => null);
+    const [user, avatar] = await Promise.all([get('https://users.roblox.com/v1/users/authenticated'), get('https://avatar.roblox.com/v4/avatar?selectionTypes=1')]);
+    me = user.id;
+    if (old?.id !== me) { $('#ghost').hidden = true; thumb('avatar?size=420x420&format=Png&userIds', me).then(j => ghost(j.data?.[0]?.imageUrl)).catch(() => {}); }
+    model = avatar.avatarModel;
     first = worn = model.assets.map(a => ({ id: a.id, name: a.name, type: a.assetType?.id, ...(a.meta ? { meta: a.meta } : {}) }));
     for (const a of first) info.set(a.id, a);
     key = bodyKey(first, model);
-    await work('init', { known: cabinePoints?.[0] === key ? cabinePoints : null });
+    await work('init', { known: points?.[0] === key ? points : null });
     let url = '';
     for (let n = 0; n < 12 && !url; n++) {
-      const j = await get(`https://thumbnails.roblox.com/v1/users/avatar-3d?userId=${Number(me.id)}`);
+      const j = (!n && old?.id === me && await early) || await scene(me);
       if (j.state === 'Completed') url = j.imageUrl; else await sleep(1500);
     }
+    work('look', { url }).then(b => { if (b && !draw) stage(b); });
     if (!await adopt(url, first)) throw new Error('3D');
     renders.set(JSON.stringify(forRoblox(first)), Promise.resolve(url));   // y revenir ne redemande rien
-    $('#load').hidden = true;
-    tenue(); sync(); pump();
-    images(first.map(a => a.id)).then(tenue);
+    tenue(); pump();
+    Promise.all([sync(), images(first.map(a => a.id)).then(tenue)]).then(snap);
   } catch {
+    $('#ghost').hidden = true; $('#scene').classList.add('off');
     $('#load').textContent = t('Ton avatar n\'a pas pu être lu. Vérifie que tu es connecté à Roblox, puis recharge cette page.');
     return;
   }
-  calibrate().catch(() => {});
+  calibrate(points?.[0] === key && points[2]).catch(() => {});
   loadInv();
 }
 start();

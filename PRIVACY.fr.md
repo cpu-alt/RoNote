@@ -63,7 +63,7 @@ Par défaut, RoNote ne contacte que deux domaines, tous deux déclarés dans son
 
 **Cabine d'essayage.** La page demande à Roblox, avec ta session, ton avatar, ton inventaire portable, les items du
 catalogue que tu cherches et leurs modèles 3D. Ta tenue n'est modifiée que si tu cliques « Enregistrer sur Roblox ». Rien ne
-va ailleurs que chez Roblox.
+va ailleurs que chez Roblox. Une image de ton avatar et la liste des items portés restent dans ton navigateur, pour ouvrir la page plus vite.
 
 **Pages prêtes au survol.** Quand ta souris s'arrête sur un lien de roblox.com, ton navigateur demande cette page à
 Roblox avant ton clic, comme si tu l'ouvrais (12 par minute au plus). Rien ne va ailleurs que chez Roblox ; à couper

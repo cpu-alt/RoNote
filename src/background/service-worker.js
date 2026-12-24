@@ -2910,7 +2910,8 @@ async function handleMessage(msg, sender = null) {
       return r;
     }
     case 'ronote:cabine-open':
-      await B.tabs.create({ url: B.runtime.getURL('cabine/cabine.html'), ...(sender?.tab ? { index: sender.tab.index + 1, openerTabId: sender.tab.id } : {}) });
+      // Dans le même onglet : la flèche de retour rouvre l'éditeur avec la tenue à jour.
+      await (sender?.tab ? B.tabs.update(sender.tab.id, { url: B.runtime.getURL('cabine/cabine.html') }) : B.tabs.create({ url: B.runtime.getURL('cabine/cabine.html') }));
       return { ok: true };
     case 'ronote:avatar':
       return studioAvatar(msg);

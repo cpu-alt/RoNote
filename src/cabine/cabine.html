@@ -9,16 +9,24 @@
 </head>
 <body>
   <section class="stage" aria-label="Ton avatar">
-    <header><img src="../icons/icon48.png" alt="" width="28" height="28"><h1>Cabine d'essayage</h1></header>
-    <canvas id="view" role="img" aria-label="Ton avatar en 3D"></canvas>
-    <p class="load" id="load">Ton avatar arrive…</p>
-    <div class="draw" id="draw" hidden><i></i><span>Roblox dessine ta tenue, environ 7 secondes…</span></div>
+    <header><a href="https://www.roblox.com/my/avatar" title="Retour à l'éditeur" aria-label="Retour à l'éditeur"><i data-ic="back"></i></a><h1>Cabine d'essayage</h1></header>
+    <div class="scene" id="scene">
+      <img id="ghost" alt="" hidden>
+      <canvas id="view" role="img" aria-label="Ton avatar en 3D"></canvas>
+      <p class="load" id="load" role="status"></p>
+      <div class="draw" id="draw" hidden><i></i><span></span></div>
+    </div>
     <footer>
-      <div class="worn" id="worn" aria-label="Porté"></div>
+      <div class="worn" id="worn">
+        <div class="row"><b>Accessoires</b><span id="count"></span><em id="who"></em></div>
+        <div class="slots" id="accs"></div>
+        <div class="row" id="dressed" hidden><b>Vêtements</b></div>
+        <div class="slots" id="clothes"></div>
+      </div>
       <p class="note" id="note" role="status"></p>
       <div class="acts">
-        <button type="button" id="undo" disabled><i data-ic="undo"></i><span>Annuler</span></button>
-        <button type="button" id="reset" disabled><i data-ic="refresh"></i><span>Ma tenue d'origine</span></button>
+        <button type="button" id="undo" title="Défaire le dernier essai" aria-label="Défaire le dernier essai" disabled><i data-ic="undo"></i></button>
+        <button type="button" id="reset" title="Ma tenue d'origine" aria-label="Ma tenue d'origine" disabled><i data-ic="refresh"></i></button>
         <button type="button" id="save" class="primary" disabled><i data-ic="check"></i><span>Enregistrer sur Roblox</span></button>
       </div>
     </footer>

@@ -61,7 +61,8 @@ By default, RoNote contacts exactly two domains, both declared in its manifest:
 | `routility.io` | Only if you turn on **RoUtility values** in the settings: download its public item value table | **Nothing about you**: the same public table for every user |
 
 **Fitting room.** The page asks Roblox, with your session, for your avatar, your wearable inventory, the catalog items you
-search for and their 3D models. Your outfit only changes if you click "Save to Roblox". Nothing goes anywhere but Roblox.
+search for and their 3D models. Your outfit only changes if you click "Save to Roblox". Nothing goes anywhere but Roblox. A picture of your avatar and the list
+of worn items stay in your browser, so the page opens faster.
 
 **Pages ready on hover.** When your mouse rests on a roblox.com link, your browser asks Roblox for that page before you
 click, as if you opened it (12 a minute at most). Nothing goes anywhere but Roblox; you can turn it off in the settings.

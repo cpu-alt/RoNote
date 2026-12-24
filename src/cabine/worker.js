@@ -34,6 +34,11 @@ const OPS = {
     const p = await fit.place(key, id);
     return p && painted(parseObj(p.it.block).map(g => ({ ...g, data: moved(g.data, p.m) })), p.it.mtl);
   },
+  /** Le modèle entier, tel que Roblox l'a dessiné : de quoi montrer l'avatar avant de l'avoir analysé. */
+  async look({ url }) {
+    const json = await get(url), [obj, mtl] = await Promise.all([net.text(json.obj), net.text(json.mtl)]);
+    return { ...await painted(parseObj(obj), mtl), camera: json.camera, aabb: json.aabb };
+  },
   /** Un modèle dessiné par Roblox : le corps, sans les accessoires `ids` qu'on sait poser (`mine`). */
   async adopt({ key, url, ids }) {
     const json = await get(url), [obj, mtl] = await Promise.all([net.text(json.obj), net.text(json.mtl)]);

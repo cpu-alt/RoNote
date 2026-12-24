@@ -1,7 +1,7 @@
 /** Ce que la cabine d'essayage demande à Roblox, avec la session : lire (adresses connues seulement), dessiner à l'essai, enregistrer. */
 import { fetchWithTimeout } from '../common/utils.js';
 
-const READ = /^https:\/\/(?:avatar\.roblox\.com\/(?:v1\/avatar-inventory|v4\/avatar)\?|thumbnails\.roblox\.com\/v1\/(?:assets|assets-thumbnail-3d|users\/avatar-3d)\?|catalog\.roblox\.com\/v1\/search\/items\/details\?|assetdelivery\.roblox\.com\/v2\/assetId\/\d+$)/;
+const READ = /^https:\/\/(?:users\.roblox\.com\/v1\/users\/authenticated$|avatar\.roblox\.com\/(?:v1\/avatar-inventory|v4\/avatar)\?|thumbnails\.roblox\.com\/v1\/(?:assets|assets-thumbnail-3d|users\/avatar(?:-3d)?)\?|catalog\.roblox\.com\/v1\/search\/items\/details\?|assetdelivery\.roblox\.com\/v2\/assetId\/\d+$)/;
 const JSON_TYPE = { Accept: 'application/json', 'Content-Type': 'application/json' };
 let token = '';
 async function post(url, body) {

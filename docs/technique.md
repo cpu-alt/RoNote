@@ -2776,7 +2776,7 @@ isolé, qui peut importer le module) calcule, et le morceau rejoint `parts` : `c
 
 ## La cabine d'essayage (`src/cabine/`, 24 déc.)
 
-Une page de l'extension, ouverte depuis l'encart de l'éditeur. `background/cabine.js` fait les requêtes avec la session (lectures : une liste
+Une page de l'extension, ouverte dans le même onglet par « Essayer », sur l'aperçu de l'éditeur (la flèche de retour recharge l'éditeur, tenue à jour). `background/cabine.js` fait les requêtes avec la session (lectures : une liste
 d'adresses permises ; écriture : `v2/avatar/set-wearing-assets`, au bouton seulement). L'écran a une **base** (le dernier modèle dessiné par
 Roblox, moins les accessoires reconnus) et une couche WebGL par accessoire (`view().put`). `sync()` compare la tenue à la base : seuls les
 accessoires changent, rien n'est demandé ; sinon Roblox dessine la tenue à l'essai (`/v1/avatar/render`) et elle devient la base.
@@ -2787,6 +2787,9 @@ accessoires changent, rien n'est demandé ; sinon Roblox dessine la tenue à l'e
   survolé 300 ms commence à être dessiné, quatre par minute au plus.
 - **Calibrage** : deux dessins demandés ensemble (dix accessoires au plus chacun), avec un item vérifié par emplacement (`CALIBRATE`), apprennent
   les 14 emplacements ; gardés dans `storage.local.cabinePoints` pour ce corps.
+- **Ouverture** : la photo et la tenue de la dernière visite (`storage.local.cabineAvatar`, prise par `snap()` à la caméra de départ, donc
+  exactement sous la 3D) s'affichent avant toute requête. Puis `look` montre le modèle entier de Roblox, et `adopt` le sépare en base et
+  couches derrière, dans la même image. Le troisième champ de `cabinePoints` dit que le calibrage a été fait en entier.
 - **Items non possédés** : essayés, jamais envoyés à l'enregistrement (une fois l'inventaire lu en entier).
 - Le catalogue n'a pas de rayon « Cheveux » à cette adresse : recherche du mot « hair », filtrée par type. Les bundles n'y sont pas.
 

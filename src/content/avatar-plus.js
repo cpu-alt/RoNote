@@ -24,11 +24,11 @@
 
   const fr = (document.documentElement.lang || navigator.language || '').toLowerCase().startsWith('fr');
   const L = fr
-    ? { fit: 'Essayer des items', fitSub: 'La cabine d’essayage : tout le catalogue sur ton avatar, rien n’est enregistré avant la fin', accs: 'Accessoires', clothes: 'Vêtements', body: 'Corps et animations', tune: 'Studio', sub: 'Studio Avatar : photos, poses, miniature', fail: 'Le Studio ne s’est pas ouvert : recharge la page.',
+    ? { fit: 'Essayer', fitSub: 'La cabine d’essayage : tout le catalogue sur ton avatar, rien n’est enregistré avant la fin', accs: 'Accessoires', clothes: 'Vêtements', body: 'Corps et animations', tune: 'Studio', sub: 'Studio Avatar : photos, poses, miniature', failFit: 'La cabine ne s’est pas ouverte : recharge la page.', fail: 'Le Studio ne s’est pas ouvert : recharge la page.',
       free: 'Encore %n places, tous types mélangés', free1: 'Encore 1 place, tous types mélangés', full: 'Complet : le prochain remplacera le plus ancien', slot: 'Place libre', off: 'Retirer',
       undo: 'Annuler', clear: 'Vider', clearHint: 'Retirer tous les accessoires', value: 'Value portée', find: 'Chercher dans tes items', none: 'Aucun item trouvé.', wipe: 'Effacer la recherche', partial: 'Ton inventaire ne s’est pas chargé en entier.', again: 'Réessayer', loading: 'Chargement de ton inventaire…',
       all: 'Tout', hat: 'Chapeaux', hair: 'Cheveux', face: 'Visage', neck: 'Cou', shoulder: 'Épaules', front: 'Avant', back: 'Dos', waist: 'Taille', tops: 'Hauts', bottoms: 'Bas', swapped: 'Remplacé (10 au plus) :', error: 'Rien n’a changé. Recharge la page et réessaie.' }
-    : { fit: 'Try items on', fitSub: 'The fitting room: the whole catalog on your avatar, nothing is saved until you say so', accs: 'Accessories', clothes: 'Clothing', body: 'Body and animations', tune: 'Studio', sub: 'Avatar Studio: photos, poses, thumbnail', fail: 'The Studio didn’t open: reload the page.',
+    : { fit: 'Try on', fitSub: 'The fitting room: the whole catalog on your avatar, nothing is saved until you say so', accs: 'Accessories', clothes: 'Clothing', body: 'Body and animations', tune: 'Studio', sub: 'Avatar Studio: photos, poses, thumbnail', failFit: 'The fitting room didn’t open: reload the page.', fail: 'The Studio didn’t open: reload the page.',
       free: '%n slots left, any mix of types', free1: '1 slot left, any type', full: 'Full: the next one replaces the oldest', slot: 'Free slot', off: 'Take off',
       undo: 'Undo', clear: 'Clear', clearHint: 'Take off every accessory', value: 'Value worn', find: 'Search your items', none: 'No item found.', wipe: 'Clear search', partial: 'Your inventory didn’t load completely.', again: 'Try again', loading: 'Loading your inventory…',
       all: 'All', hat: 'Hats', hair: 'Hair', face: 'Face', neck: 'Neck', shoulder: 'Shoulders', front: 'Front', back: 'Back', waist: 'Waist', tops: 'Tops', bottoms: 'Bottoms', swapped: 'Replaced (10 max):', error: 'Nothing changed. Reload the page and try again.' };
@@ -45,6 +45,8 @@
   const getJson = (url) => fetch(url, { credentials: 'include' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
   const B = globalThis.browser ?? globalThis.chrome;
   const CAMERA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+
+  const SHIRT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg>';
 
   // Les couleurs suivent la page (thème clair ou sombre) : tout part de currentColor.
   const CSS = `:host{display:block;margin-top:14px;font:13px/1.3 "Builder Sans",system-ui,sans-serif;color:inherit}
@@ -84,7 +86,7 @@
     @keyframes p{to{opacity:.45}}
     @media (prefers-reduced-motion:reduce){.sk,.t.new{animation:none}.t,.x{transition:none}}
     .fit{height:38px;border:0;border-radius:8px;background:#335fff;color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:filter .15s} .fit:hover{filter:brightness(1.12)}
-    .studio{display:none}
+    .fit,.studio{display:none} :host(.nopill) .fit{display:block}
     :host(.nopill) .studio{display:inline-flex;align-items:center;gap:5px;justify-self:start;padding:0;border:0;background:none;color:#5b8cff;font:inherit;font-weight:700;cursor:pointer}
     .studio svg{width:15px;height:15px}`;
   const FIND = `:host{display:block;margin:12px 0 4px;font:14px/1.35 "Builder Sans",system-ui,sans-serif;color:inherit}
@@ -129,11 +131,12 @@
     if (!line.isConnected) box.append(line);
     line.classList.toggle('on', on);
   }
-  const PILL = `:host{position:absolute;z-index:2}
+  const PILL = `:host{position:absolute;z-index:2;display:flex;gap:8px}
     button{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:6px;height:var(--h,40px);padding:0 14px 0 12px;border:0;border-radius:var(--r,8px);
       background:#335fff;color:#fff;font:600 14px/1 "Builder Sans",system-ui,sans-serif;cursor:pointer;white-space:nowrap;
       box-shadow:0 2px 10px rgba(0,0,0,.25);transition:filter .15s,transform .15s}
-    button:hover{filter:brightness(1.12)} button:active{transform:scale(.96)}
+    button:hover{filter:brightness(1.12)} .cam{justify-content:center;width:var(--h,40px);padding:0;background:rgba(18,20,26,.62);box-shadow:none} .cam:hover{background:rgba(18,20,26,.85)}
+    button:active{transform:scale(.96)}
     button:focus-visible{outline:2px solid #fff;outline-offset:2px}
     svg{width:18px;height:18px;flex:none}
     /* au survol, l'appareil « déclenche » : l'icône se contracte et rebondit, un reflet traverse le bouton */
@@ -154,12 +157,13 @@
   const X = '<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1.5 1.5l7 7m0-7l-7 7"/></svg>';
   const short = (v) => (v >= 1e6 ? (v / 1e6).toFixed(v < 1e7 ? 2 : 1) + 'M' : v >= 1e4 ? Math.round(v / 1e3) + 'K' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : String(v));
 
+  const openCabine = (b) => { B.runtime.sendMessage({ type: 'ronote:cabine-open' }).catch(() => { b.title = L.failFit; }); };
   async function openStudio() {
     try {
       const r = await B.runtime.sendMessage({ type: 'ronote:flex-open', job: { kind: 'avatar' } });
       if (r?.error) throw new Error(r.error);
     } catch {
-      for (const b of [root?.querySelector('.studio'), pill?.shadowRoot?.querySelector('button')]) if (b) b.title = L.fail;
+      for (const b of [root?.querySelector('.studio'), pill?.shadowRoot?.querySelector('.cam')]) if (b) b.title = L.fail;
     }
   }
 
@@ -234,7 +238,7 @@
     const b = e.target.closest('button');
     if (!b) return;
     if (b.classList.contains('studio')) return openStudio();
-    if (b.classList.contains('fit')) return void B.runtime.sendMessage({ type: 'ronote:cabine-open' }).catch(() => { b.title = L.fail; });
+    if (b.classList.contains('fit')) return openCabine(b);
     if (b.dataset.off) edit('remove', [Number(b.dataset.off)]);
     else if ('undo' in b.dataset) edit('undo');
     else if ('clear' in b.dataset) edit('remove', worn.filter(a => ACC.has(a.assetType?.id)).map(a => a.id));
@@ -372,8 +376,9 @@
       pill = document.createElement('div');
       pill.dataset.rn = 'studio';
       const r = pill.attachShadow({ mode: 'open' });
-      r.innerHTML = `<style>${PILL}</style><button type="button" title="${esc(L.sub)}">${CAMERA}<span>${esc(L.tune)}</span></button>`;
-      const b = r.querySelector('button');
+      r.innerHTML = `<style>${PILL}</style><button class="fit" type="button" title="${esc(L.fitSub)}">${SHIRT}<span>${esc(L.fit)}</span></button><button class="cam" type="button" title="${esc(L.sub)}" aria-label="${esc(L.sub)}">${CAMERA}</button>`;
+      r.querySelector('.fit').addEventListener('click', (e) => openCabine(e.currentTarget));
+      const b = r.querySelector('.cam');
       b.addEventListener('click', () => { b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); openStudio(); });
     }
     placePill(btn3d);
