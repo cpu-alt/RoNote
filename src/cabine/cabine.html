@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cabine d'essayage · RoNote</title>
+  <title>Garde-robe · RoNote</title>
   <link rel="icon" href="../icons/icon32.png">
   <link rel="stylesheet" href="cabine.css">
 </head>
 <body>
   <section class="stage" aria-label="Ton avatar">
-    <header><a href="https://www.roblox.com/my/avatar" title="Retour à l'éditeur" aria-label="Retour à l'éditeur"><i data-ic="back"></i></a><h1>Cabine d'essayage</h1></header>
+    <header><a href="https://www.roblox.com/my/avatar" title="Retour à l'éditeur" aria-label="Retour à l'éditeur"><i data-ic="back"></i></a><h1>Garde-robe</h1></header>
     <div class="scene" id="scene">
       <img id="ghost" alt="" hidden>
       <canvas id="view" role="img" aria-label="Ton avatar en 3D"></canvas>
@@ -35,12 +35,18 @@
     <div class="top">
       <div class="tabs" role="group" aria-label="Où chercher"><button type="button" data-tab="shop" aria-pressed="true">Catalogue</button><button type="button" data-tab="mine" aria-pressed="false">Mon inventaire</button></div>
       <label class="find"><i data-ic="search"></i><input id="q" type="search" placeholder="Chercher un item" aria-label="Chercher un item" autocomplete="off" spellcheck="false"></label>
+      <button type="button" class="cart" id="cartBtn" popovertarget="cart"><i data-ic="cart"></i><span>Panier</span><b id="cartN" hidden></b></button>
     </div>
     <nav class="cats" id="cats" aria-label="Catégories"></nav>
     <div class="grid" id="grid"></div>
     <p class="msg" id="msg" role="status"></p>
     <div id="end"></div>
   </main>
+  <aside id="cart" popover aria-label="Panier">
+    <header><h2>Panier</h2><button type="button" popovertarget="cart" popovertargetaction="hide" title="Fermer" aria-label="Fermer"><i data-ic="x"></i></button></header>
+    <div id="cartList"></div>
+    <footer id="cartFoot"><div><span>Total</span><b id="cartSum"></b></div><p>Achète-les sur Roblox, puis reviens ici : ils passent tout seuls dans ta tenue à enregistrer.</p></footer>
+  </aside>
   <script type="module" src="cabine.js"></script>
 </body>
 </html>

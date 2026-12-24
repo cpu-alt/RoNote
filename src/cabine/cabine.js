@@ -1,6 +1,6 @@
 /**
  * ==========================================================================
- *  LA CABINE D'ESSAYAGE
+ *  LA GARDE-ROBE (la cabine d'essayage)
  * --------------------------------------------------------------------------
  *  L'avatar du joueur, tout le catalogue et son inventaire. Un accessoire se
  *  pose ici, sans Roblox (worker.js) : les items à l'écran se chargent
@@ -234,14 +234,27 @@ function slots(box, items, buy, total) {
   while (next.length < total) next.push(Object.assign(document.createElement('i'), { title: t('Place libre') }));
   box.replaceChildren(...next);
 }
+/** Le panier : ce qui est porté à l'essai sans être possédé. RoNote n'achète rien, chaque ligne mène à la page de l'item. */
+function cart(buy) {
+  const n = $('#cartN'), cost = buy.reduce((s, a) => s + (a.price || 0), 0);
+  if (buy.length > Number(n.textContent)) { n.classList.remove('new'); void n.offsetWidth; n.classList.add('new'); }
+  n.textContent = buy.length || ''; n.hidden = !buy.length;
+  $('#cartFoot').hidden = !buy.length;
+  $('#cartSum').textContent = cost.toLocaleString(locale()) + ' Robux';
+  $('#cartList').innerHTML = buy.map(a => {
+    const name = escapeHtml(a.name || '#' + a.id), src = thumbs.get(a.id), off = escapeHtml(t('Retirer {nom}', { nom: a.name || '#' + a.id }));
+    return `<div class="line">${src ? `<img src="${escapeHtml(src)}" alt="">` : '<i></i>'}<div><b title="${name}">${name}</b><small>${escapeHtml(price(a))}</small></div><a${a.price == null ? ' class="see"' : ''} href="https://www.roblox.com/catalog/${Number(a.id)}" target="_blank" rel="noopener">${escapeHtml(a.price == null ? t('Voir') : a.price ? t('Acheter') : t('Obtenir'))}</a><button type="button" data-off="${Number(a.id)}" title="${off}" aria-label="${off}">${ic('x')}</button></div>`;
+  }).join('') || `<p>${escapeHtml(t('Ton panier est vide. Essaie un item que tu n\'as pas : il viendra se ranger ici.'))}</p>`;
+}
 function tenue() {
-  const buy = missing(), cost = buy.reduce((n, a) => n + (a.price || 0), 0);
+  const buy = missing();
   const on = worn.filter(a => WEARABLE.has(a.type)), accs = on.filter(a => ACC.has(a.type)), clothes = on.filter(a => !ACC.has(a.type));
   slots($('#accs'), accs, buy, ACC_MAX); slots($('#clothes'), clothes, buy, 0);
   $('#count').textContent = `${accs.length} / ${ACC_MAX}`;
   $('#dressed').hidden = !clothes.length;
   $('#who').textContent = '';
-  if (buy.length) say(t('Items que tu n\'as pas : {n} ({prix} Robux). Ils ne seront pas enregistrés.', { n: buy.length, prix: cost.toLocaleString(locale()) }));
+  cart(buy);
+  if (buy.length) say(t('Au panier : {n}. À acheter avant de pouvoir les enregistrer.', { n: buy.length }));
   $('#undo').disabled = !history.length;
   $('#reset').disabled = sameOutfit(worn, first);
   $('#save').disabled = saving || sameOutfit(worn.filter(a => !buy.includes(a)), first);
@@ -265,20 +278,38 @@ let tab = 'shop', cat = 0, list = [], cursor = '', more = false, turn = 0, cap =
 const inv = { done: false, partial: false };
 const plain = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+const invPage = (types, next = '') => {
+  const q = new URLSearchParams({ sortOption: 'recentAdded', pageLimit: '100' });
+  types.forEach((x, i) => { q.set(`itemCategories[${i}].ItemSubType`, x); q.set(`itemCategories[${i}].ItemType`, 'Asset'); });
+  if (next) q.set('pageToken', next);
+  return get('https://avatar.roblox.com/v1/avatar-inventory?' + q).then(j => {
+    for (const x of j.avatarInventoryItems || []) {
+      const a = { id: x.itemId, name: x.itemName, type: x.itemCategory?.itemSubType, at: x.acquisitionTime || '', key: plain(x.itemName) };
+      owned.set(a.id, a); info.set(a.id, a);
+    }
+    return j;
+  }).catch(() => null);
+};
+/** De retour sur la page : un item du panier vient peut-être d'être acheté. */
+let looking = false;
+async function bought() {
+  const before = missing();
+  if (looking || document.hidden || !before.length) return;
+  looking = true;
+  for (const pause of [0, 4000]) {   // l'inventaire de Roblox a parfois quelques secondes de retard
+    await sleep(pause);
+    await invPage([...new Set(before.map(a => a.type))]);
+    if (before.some(a => owned.has(a.id))) { tenue(); browse(true); say(t('C\'est à toi ! Tu peux enregistrer ta tenue.')); break; }
+  }
+  looking = false;
+}
 /** Tout l'inventaire portable, quatre suites de pages à la fois ; l'affichage suit. */
 async function loadInv() {
   await Promise.all(LOTS.map(async (types) => {
     let next = '';
     do {
-      const q = new URLSearchParams({ sortOption: 'recentAdded', pageLimit: '100' });
-      types.forEach((x, i) => { q.set(`itemCategories[${i}].ItemSubType`, x); q.set(`itemCategories[${i}].ItemType`, 'Asset'); });
-      if (next) q.set('pageToken', next);
-      const j = await get('https://avatar.roblox.com/v1/avatar-inventory?' + q).catch(() => null);
+      const j = await invPage(types, next);
       if (!j) { inv.partial = true; return; }
-      for (const x of j.avatarInventoryItems || []) {
-        const a = { id: x.itemId, name: x.itemName, type: x.itemCategory?.itemSubType, at: x.acquisitionTime || '', key: plain(x.itemName) };
-        owned.set(a.id, a); info.set(a.id, a);
-      }
       next = j.nextPageToken || '';
       if (tab === 'mine') browse(true);
     } while (next);
@@ -385,10 +416,11 @@ function gestures() {
     const id = Number(e.target.closest('.card')?.dataset.id);
     if (id) { warm(id, true); dwell = setTimeout(guess, 300, id); }
   });
-  $('#worn').addEventListener('click', e => { const b = e.target.closest('[data-off]'); if (b && base !== null) change(worn.filter(a => a.id !== Number(b.dataset.off))); });
+  for (const n of ['#worn', '#cartList']) $(n).addEventListener('click', e => { const b = e.target.closest('[data-off]'); if (b && base !== null) change(worn.filter(a => a.id !== Number(b.dataset.off))); });
   const who = (e) => { const id = Number(e.target.closest('[data-off]')?.dataset.off), a = worn.find(x => x.id === id); $('#who').textContent = a ? (a.name || '') + (missing().includes(a) ? ' · ' + price(a) : '') : ''; };
   for (const n of ['pointerover', 'focusin']) $('#worn').addEventListener(n, who);
   $('#worn').addEventListener('pointerleave', () => { $('#who').textContent = ''; });
+  document.addEventListener('visibilitychange', bought);
   addEventListener('beforeunload', e => { if (!$('#save').disabled) e.preventDefault(); });   // une tenue pas encore enregistrée
   $('#undo').onclick = () => { worn = history.pop(); say(); tenue(); sync(); };
   $('#reset').onclick = () => change(first);

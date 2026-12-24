@@ -24,11 +24,11 @@
 
   const fr = (document.documentElement.lang || navigator.language || '').toLowerCase().startsWith('fr');
   const L = fr
-    ? { fit: 'Essayer', fitSub: 'La cabine d’essayage : tout le catalogue sur ton avatar, rien n’est enregistré avant la fin', accs: 'Accessoires', clothes: 'Vêtements', body: 'Corps et animations', tune: 'Studio', sub: 'Studio Avatar : photos, poses, miniature', failFit: 'La cabine ne s’est pas ouverte : recharge la page.', fail: 'Le Studio ne s’est pas ouvert : recharge la page.',
+    ? { fit: 'Garde-robe', fitSub: 'Essaie tout le catalogue', accs: 'Accessoires', clothes: 'Vêtements', body: 'Corps et animations', tune: 'Studio', sub: 'Studio Avatar : photos, poses, miniature', failFit: 'La garde-robe ne s’est pas ouverte : recharge la page.', fail: 'Le Studio ne s’est pas ouvert : recharge la page.',
       free: 'Encore %n places, tous types mélangés', free1: 'Encore 1 place, tous types mélangés', full: 'Complet : le prochain remplacera le plus ancien', slot: 'Place libre', off: 'Retirer',
       undo: 'Annuler', clear: 'Vider', clearHint: 'Retirer tous les accessoires', value: 'Value portée', find: 'Chercher dans tes items', none: 'Aucun item trouvé.', wipe: 'Effacer la recherche', partial: 'Ton inventaire ne s’est pas chargé en entier.', again: 'Réessayer', loading: 'Chargement de ton inventaire…',
       all: 'Tout', hat: 'Chapeaux', hair: 'Cheveux', face: 'Visage', neck: 'Cou', shoulder: 'Épaules', front: 'Avant', back: 'Dos', waist: 'Taille', tops: 'Hauts', bottoms: 'Bas', swapped: 'Remplacé (10 au plus) :', error: 'Rien n’a changé. Recharge la page et réessaie.' }
-    : { fit: 'Try on', fitSub: 'The fitting room: the whole catalog on your avatar, nothing is saved until you say so', accs: 'Accessories', clothes: 'Clothing', body: 'Body and animations', tune: 'Studio', sub: 'Avatar Studio: photos, poses, thumbnail', failFit: 'The fitting room didn’t open: reload the page.', fail: 'The Studio didn’t open: reload the page.',
+    : { fit: 'Wardrobe', fitSub: 'Try the whole catalog on', accs: 'Accessories', clothes: 'Clothing', body: 'Body and animations', tune: 'Studio', sub: 'Avatar Studio: photos, poses, thumbnail', failFit: 'The wardrobe didn’t open: reload the page.', fail: 'The Studio didn’t open: reload the page.',
       free: '%n slots left, any mix of types', free1: '1 slot left, any type', full: 'Full: the next one replaces the oldest', slot: 'Free slot', off: 'Take off',
       undo: 'Undo', clear: 'Clear', clearHint: 'Take off every accessory', value: 'Value worn', find: 'Search your items', none: 'No item found.', wipe: 'Clear search', partial: 'Your inventory didn’t load completely.', again: 'Try again', loading: 'Loading your inventory…',
       all: 'All', hat: 'Hats', hair: 'Hair', face: 'Face', neck: 'Neck', shoulder: 'Shoulders', front: 'Front', back: 'Back', waist: 'Waist', tops: 'Tops', bottoms: 'Bottoms', swapped: 'Replaced (10 max):', error: 'Nothing changed. Reload the page and try again.' };
@@ -86,7 +86,7 @@
     @keyframes p{to{opacity:.45}}
     @media (prefers-reduced-motion:reduce){.sk,.t.new{animation:none}.t,.x{transition:none}}
     .fit{height:38px;border:0;border-radius:8px;background:#335fff;color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:filter .15s} .fit:hover{filter:brightness(1.12)}
-    .fit,.studio{display:none} :host(.nopill) .fit{display:block}
+    .fit,.studio{display:none} :host(.nodoor) .fit{display:block}
     :host(.nopill) .studio{display:inline-flex;align-items:center;gap:5px;justify-self:start;padding:0;border:0;background:none;color:#5b8cff;font:inherit;font-weight:700;cursor:pointer}
     .studio svg{width:15px;height:15px}`;
   const FIND = `:host{display:block;margin:12px 0 4px;font:14px/1.35 "Builder Sans",system-ui,sans-serif;color:inherit}
@@ -131,11 +131,11 @@
     if (!line.isConnected) box.append(line);
     line.classList.toggle('on', on);
   }
-  const PILL = `:host{position:absolute;z-index:2;display:flex;gap:8px}
+  const PILL = `:host{position:absolute;z-index:2}
     button{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:6px;height:var(--h,40px);padding:0 14px 0 12px;border:0;border-radius:var(--r,8px);
-      background:#335fff;color:#fff;font:600 14px/1 "Builder Sans",system-ui,sans-serif;cursor:pointer;white-space:nowrap;
-      box-shadow:0 2px 10px rgba(0,0,0,.25);transition:filter .15s,transform .15s}
-    button:hover{filter:brightness(1.12)} .cam{justify-content:center;width:var(--h,40px);padding:0;background:rgba(18,20,26,.62);box-shadow:none} .cam:hover{background:rgba(18,20,26,.85)}
+      background:rgba(18,20,26,.62);color:#fff;font:600 14px/1 "Builder Sans",system-ui,sans-serif;cursor:pointer;white-space:nowrap;
+      transition:background .15s,transform .15s}
+    button:hover{background:rgba(18,20,26,.85)} 
     button:active{transform:scale(.96)}
     button:focus-visible{outline:2px solid #fff;outline-offset:2px}
     svg{width:18px;height:18px;flex:none}
@@ -149,7 +149,15 @@
     @keyframes go{0%{box-shadow:0 0 0 0 rgba(255,255,255,.9)}100%{box-shadow:0 0 0 14px rgba(255,255,255,0)}}
     @media (prefers-reduced-motion:reduce){button:hover svg,button.go{animation:none}button::after{display:none}}`;
 
-  let host = null, root = null, pill = null, seq = 0, shown = '';
+  // La porte de la garde-robe : pleine largeur, juste sous l'avatar.
+  const DOOR = `:host{display:block;margin-top:10px}
+    button{display:flex;align-items:center;gap:14px;width:100%;height:68px;padding:0 16px;border:0;border-radius:12px;background:#335fff;color:#fff;font-family:"Builder Sans",system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .15s}
+    button:hover{background:#4a72ff} button:active{background:#2b52e0} button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+    span{flex:1;min-width:0} b{display:block;font-size:18px;font-weight:700;line-height:1.25} small{font-size:13px;opacity:.9}
+    svg{width:28px;height:28px;flex:none} svg:last-child{width:20px;height:20px;transition:transform .15s} button:hover svg:last-child{transform:translateX(3px)}
+    @media (prefers-reduced-motion:reduce){svg:last-child{transition:none}}`;
+
+  let host = null, root = null, pill = null, door = null, seq = 0, shown = '';
   const thumbs = new Map();        // id d'item → URL de sa vignette (déjà demandée)
   const values = new Map();        // id d'item → sa value Rolimon's (null : pas un limited coté)
   let worn = null, busy = 0, undo = false, note = '', full = false, bodyOpen = false;
@@ -163,7 +171,7 @@
       const r = await B.runtime.sendMessage({ type: 'ronote:flex-open', job: { kind: 'avatar' } });
       if (r?.error) throw new Error(r.error);
     } catch {
-      for (const b of [root?.querySelector('.studio'), pill?.shadowRoot?.querySelector('.cam')]) if (b) b.title = L.fail;
+      for (const b of [root?.querySelector('.studio'), pill?.shadowRoot?.querySelector('button')]) if (b) b.title = L.fail;
     }
   }
 
@@ -376,9 +384,8 @@
       pill = document.createElement('div');
       pill.dataset.rn = 'studio';
       const r = pill.attachShadow({ mode: 'open' });
-      r.innerHTML = `<style>${PILL}</style><button class="fit" type="button" title="${esc(L.fitSub)}">${SHIRT}<span>${esc(L.fit)}</span></button><button class="cam" type="button" title="${esc(L.sub)}" aria-label="${esc(L.sub)}">${CAMERA}</button>`;
-      r.querySelector('.fit').addEventListener('click', (e) => openCabine(e.currentTarget));
-      const b = r.querySelector('.cam');
+      r.innerHTML = `<style>${PILL}</style><button type="button" title="${esc(L.sub)}">${CAMERA}<span>${esc(L.tune)}</span></button>`;
+      const b = r.querySelector('button');
       b.addEventListener('click', () => { b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); openStudio(); });
     }
     placePill(btn3d);
@@ -386,9 +393,24 @@
     return true;
   }
 
+  function mountDoor() {
+    if (door?.isConnected) return true;
+    const frame = document.querySelector('.avatar-thumbnail')?.closest('.avatar-back');
+    if (!frame) return false;
+    if (!door) {
+      door = document.createElement('div');
+      door.dataset.rn = 'wardrobe';
+      const r = door.attachShadow({ mode: 'open' });
+      r.innerHTML = `<style>${DOOR}</style><button type="button">${SHIRT}<span><b>${esc(L.fit)}</b><small>${esc(L.fitSub)}</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>`;
+      r.querySelector('button').addEventListener('click', (e) => openCabine(e.currentTarget));
+    }
+    frame.after(door);
+    return true;
+  }
+
   const REDRAW_RE = /^(redraw|redessiner|redibujar|neu zeichnen|redesenhar|ridisegna)$/i;
   function mount() {
-    const hasPill = mountPill();
+    const hasPill = mountPill(), hasDoor = mountDoor();
     mountFind();
     if (!host?.isConnected) {
       const link = [...document.querySelectorAll('a, button, span')]
@@ -407,6 +429,7 @@
         refresh();
       }
     }
+    host?.classList.toggle('nodoor', !hasDoor);
     host?.classList.toggle('nopill', !hasPill);   // pas d'aperçu reconnu : le Studio s'ouvre depuis l'encart
   }
 
@@ -444,7 +467,7 @@
   // Une recherche toutes les 300 ms au plus, et aucune tant que tout est en place.
   let queued = 0;
   new MutationObserver(() => {
-    if (queued || (host?.isConnected && pill?.isConnected && find?.isConnected)) return;
+    if (queued || (host?.isConnected && pill?.isConnected && door?.isConnected && find?.isConnected)) return;
     // 300 ms, pas une image : sans lien « Redraw » reconnu (autre langue), le scan de tout l'éditeur tournerait en continu.
     queued = setTimeout(() => { queued = 0; mount(); }, 300);
   }).observe(document.documentElement, { childList: true, subtree: true });

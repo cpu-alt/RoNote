@@ -61,7 +61,7 @@ Par défaut, RoNote ne contacte que deux domaines, tous deux déclarés dans son
 | `routility.io` | Seulement si tu actives **Values RoUtility** dans les réglages : télécharger sa table publique de cotes | **Rien sur toi** : la même table publique pour tout le monde |
 | `*.rolimons.com` | Télécharger la table publique des valeurs d'objets et, quand tu ouvres un objet, son historique public (aussi sur ta propre page joueur Rolimon's, pour le profit affiché sous chaque item). Quand tu ouvres la vue Rolimon's du popup, ou en fond si tu actives les alertes de deals, sa page Deals publique et l'activité des deals. Avec le suivi du portefeuille, lire ton profil Rolimon's public. Quand tu ouvres la fiche d'un joueur ou son profil Roblox, lire le sien | Pour la table et les historiques, **rien te concernant** : les mêmes pages publiques pour tous. Pour le suivi du portefeuille, ton **identifiant Roblox**, déjà public, pour trouver ton profil. Pour la fiche d'un joueur, **son** identifiant Roblox, public lui aussi |
 
-**Cabine d'essayage.** La page demande à Roblox, avec ta session, ton avatar, ton inventaire portable, les items du
+**Garde-robe.** La page demande à Roblox, avec ta session, ton avatar, ton inventaire portable, les items du
 catalogue que tu cherches et leurs modèles 3D. Ta tenue n'est modifiée que si tu cliques « Enregistrer sur Roblox ». Rien ne
 va ailleurs que chez Roblox. Une image de ton avatar et la liste des items portés restent dans ton navigateur, pour ouvrir la page plus vite.
 
