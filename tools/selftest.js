@@ -91,6 +91,9 @@ try {
   await import('../src/common/totp.js');
   await import('../src/background/twostep.js');
   await import('../src/background/profit.js');
+  await import('../src/avatar/rbxm.js');
+  await import('../src/avatar/mesh.js');
+  await import('../src/avatar/engine.js');
   await import('../src/common/qr.js');
   await import('../src/common/pwfield.js');
   await import('../src/background/notifier.js');

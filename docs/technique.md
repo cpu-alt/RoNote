@@ -2750,3 +2750,19 @@ Non vérifié pour de vrai : combien de temps Roblox garde une vérification de 
 - **Mode léger** : durées à 1 ms, pas à zéro, pour que `animationend` et `transitionend` partent toujours. Une vidéo lancée dans la
   seconde après un clic ou une touche est voulue : elle n'est plus jamais arrêtée.
 - **Écarté** : bloquer les scripts de suivi de Roblox. L'un d'eux (px-cloud) est son anti-robot : le compte pourrait être signalé.
+
+## Le moteur d'avatar (`src/avatar/`, 24 déc., en construction)
+
+But : équiper comme en jeu, sans attendre un rendu de Roblox. **Pas encore branché** dans l'éditeur. `rbxm.js` lit un item (binaire
+LZ4 ou XML), `mesh.js` son maillage (versions 1 à 5), `engine.js` pose l'accessoire (le point d'attache du corps et le sien
+coïncident) et dessine en WebGL un squelette R15 animé. Aucun des trois ne fait de requête : l'appelant donne les octets.
+
+Mesuré dans Edge, fichiers déjà là : 25 accessoires sur 25 bien posés, 17 à 19 ms de médiane du clic à l'image (47 au pire), contre 7 à
+8 s pour une tenue neuve chez Roblox. Le téléchargement n'est pas compté.
+
+Ce qu'on sait des accès (`assetdelivery.roblox.com/v2/assetId/{id}`), **sans session**, sur 47 items de l'inventaire de test : 26
+modèles lus, 21 refusés (401 « Authentication required »), surtout des UGC. À vérifier avec une session.
+
+Limites : vêtements 3D (`WrapLayer`) et outils refusés, au rendu de Roblox de jouer ; maillages 6 et plus (compressés) refusés ; blocs
+zstd à fournir par l'appelant (aucun sur les 7 modèles binaires essayés) ; tailles du corps, chemises et pantalons classiques, têtes
+et corps UGC à faire. Essai à la main : `.preview/avatar-prototype.html` (ignoré par git : il contient des fichiers de Roblox).
