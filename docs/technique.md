@@ -2725,3 +2725,14 @@ tableau) ne sert plus qu'au résultat de « Tester ».
   (5 min au moins, tous les comptes en une requête) et après un changement d'avatar (2, 5 puis 12 s, le temps que Roblox redessine).
 
 Non vérifié pour de vrai : combien de temps Roblox garde une vérification de trade valable, et s'il refuse un code déjà servi.
+
+## Mon profit par item sur Rolimon's (24 déc.)
+
+- **Avant** : l'historique venait de la page Rolimon's de chaque item (1,7 Mo, 4 pages par minute pour ne pas être banni, 20 gardées).
+  258 items = plus d'une heure, à refaire toutes les 6 h : la plupart des cartes restaient sur « … ».
+- **Maintenant** : value et RAP du moment sont dans la page (`item_list`) ; seul le prix de départ manque, et il ne change jamais.
+  `background/profit.js` le garde par copie (`profitBases`), demandé à Neuronal par 300 (`POST /ext/v1/profit` : RAP quotidien
+  depuis le 6/09/2026, values depuis le 1/11). Plus vieux : la page Rolimon's de l'item, une seule fois.
+- **Liens** : `item_list[id][11] === 2` = carte liée à `/bundle/<item_list[id][12]>` ; Neuronal connaît l'item sous cet id-là,
+  la page d'historique sous l'ancien.
+- **Pas couvert** : les limiteds UGC (section à part de la page) : Rolimon's n'y donne aucune date d'arrivée.

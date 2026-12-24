@@ -9,6 +9,7 @@ import {
   getPortfolioReport, savePortfolioReport, noteSent, noteCounterSent, sentWindow
 } from '../common/state.js';
 import { getCatalog, readEntry, valueChanges } from '../common/roli.js';
+import { profitBases, profitFromHistory } from './profit.js';
 import { pageDetail, analyzePage, capturedForPage, resolveNames, findByName, addKnownInstances, goneItems } from '../common/page-trade.js';
 import { setLang, t, t as tr } from '../common/i18n.js';   // `tr` : là où `t` désigne un trade
 import { syncNow, isSettingsChange, notifiedElsewhere, shareNotifs, closedElsewhere, leaveSync } from '../common/sync.js';
@@ -124,20 +125,26 @@ async function installHeaderRules() {
 }
 
 /**
- * Rolimon's sans pubs (24 nov.) : le script n'est enregistré que si l'option est active, pour qu'il
+ * Rolimon's et RoUtility sans pubs (24 nov., 24 déc.) : le script n'est enregistré que si l'option est active, pour qu'il
  * passe avant la page (monde MAIN, document_start) sans attendre la lecture des réglages.
  */
-const ADFREE_ID = 'ronote-rolimons-adfree';
+const ADFREE = [
+  { id: 'ronote-rolimons-adfree', key: 'rolimonsAdFree', matches: ['https://www.rolimons.com/*'], js: ['content/rolimons-adfree.js'] },
+  // RoUtility (24 déc.) : sa permission est facultative, demandée en cochant l'option (options.js).
+  { id: 'ronote-routility-adfree', key: 'routilityAdFree', matches: ['https://routility.io/*'], js: ['content/routility-adfree.js'] }
+];
 async function syncAdFree(settings) {
   const sc = B.scripting;
   if (!sc?.registerContentScripts) return;
-  const have = (await sc.getRegisteredContentScripts({ ids: [ADFREE_ID] }).catch(() => [])).length > 0;
-  const want = !!settings?.rolimonsAdFree;
-  if (want && !have) {
-    await sc.registerContentScripts([{ id: ADFREE_ID, matches: ['https://www.rolimons.com/*'], js: ['content/rolimons-adfree.js'],
-      runAt: 'document_start', world: 'MAIN', allFrames: false, persistAcrossSessions: true }]).catch(() => {});
-  } else if (!want && have) {
-    await sc.unregisterContentScripts({ ids: [ADFREE_ID] }).catch(() => {});
+  for (const { id, key, matches, js } of ADFREE) {
+    const have = (await sc.getRegisteredContentScripts({ ids: [id] }).catch(() => [])).length > 0;
+    const want = !!settings?.[key];
+    if (want && !have) {
+      await sc.registerContentScripts([{ id, matches, js,
+        runAt: 'document_start', world: 'MAIN', allFrames: false, persistAcrossSessions: true }]).catch(() => {});
+    } else if (!want && have) {
+      await sc.unregisterContentScripts({ ids: [id] }).catch(() => {});
+    }
   }
 }
 
@@ -2174,6 +2181,19 @@ async function handleMessage(msg, sender = null) {
       if (!await rolimonsOn()) return { error: t("Rolimon's est désactivé dans les réglages") };
       return readThrough({ key: 'itemHistory', id, field: 'data', as: 'history', ttl: ITEM_HISTORY_TTL, cap: ITEM_HISTORY_CAP },
         () => api.getItemHistory(id));
+    }
+
+    // Le profit par item de ma page Rolimon's (content/rolimons-profit.js, background/profit.js).
+    case 'ronote:profit-bases': {
+      if (!await premiumHas('profit')) return { locked: true };
+      return { bases: await profitBases((msg.copies || []).slice(0, 20000)) };
+    }
+    case 'ronote:profit-page': {
+      const id = Number(msg.itemId);
+      if (!id || !await premiumHas('profit') || !await rolimonsOn()) return { locked: true };
+      const r = await readThrough({ key: 'itemHistory', id, field: 'data', as: 'history', ttl: ITEM_HISTORY_TTL, cap: ITEM_HISTORY_CAP },
+        () => api.getItemHistory(id));
+      return { bases: await profitFromHistory(msg.copies || [], r.history) };
     }
 
     /**

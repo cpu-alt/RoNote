@@ -74,6 +74,11 @@ item demand table (`neuronal.live/ext/v1/demand`) shown on trade pages: the
 same list for everyone, **nothing is sent** with it. Turning the option off
 gives the permission back.
 
+**My profit on Rolimon's (RoNote premium).** When you open your own Rolimon's player page, RoNote asks
+`neuronal.live/ext/v1/profit` what your items were worth on the day you got them: it sends **the ids of those items and
+the date each one arrived**, as Rolimon's shows them publicly, with your premium session. Nothing is stored, and each
+copy is only asked for once. You can turn the option off in the settings.
+
 **Contribute to the Neuronal network option (off by default).** If you turn it
 on (Settings › Values), with the same `neuronal.live` permission, RoNote sends
 `neuronal.live/ext/v1/` three things, and only these: **your account's presence**
@@ -275,7 +280,7 @@ The access closes on its own when the trial ends.
 | `routility.io` | With RoUtility values on, its public value table |
 | `*.rolimons.com` | The public value table, public item histories, the public Rolimon's profile of players whose card you open and, with portfolio tracking, yours |
 | `rolimons.com` (optional) | Only requested when you click *Sign in* or *Continue on server* in Automatic trade ads: lets RoNote see your Rolimon's session cookie when Rolimon's stored it for its whole domain (the browser hides it otherwise). Used to check that you are signed in and for *Continue on server*; no page is read or changed |
-| `routility.io` (optional) | Only requested if you tick RoUtility in Automatic trade ads: checks that you are signed in there and posts your ad, with the session you opened yourself |
+| `routility.io` (optional) | Only requested if you tick RoUtility in Automatic trade ads (checks that you are signed in there and posts your ad, with the session you opened yourself) or *Ad-free RoUtility* (removes the site's ads; nothing is read or sent there) |
 | `cookies` (optional) | Only requested when you click *Sign in* or *Continue on server* in Automatic trade ads: checks, inside your browser, that your session on the site exists after signing in, and reads your Rolimon's and RoUtility session cookies (the ones the browser sends to their trade-ad APIs, or where the browser stored them) to hand them to the Neuronal server, encrypted, and, once granted, to retry a post refused for a missing session. Never a Roblox cookie |
 | `neuronal.live` (optional) | Only requested if you turn on Neuronal lookups or the contribution: what the network knows about a player or an item whose sheet you open; with the contribution, your account's presence and your completed trades |
 

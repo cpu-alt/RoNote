@@ -33,6 +33,8 @@ const ALL_RELEASES = [
       item('Éditeur d’avatar : ton avatar et ta tenue restent à l’écran, avec tes 10 places d’accessoires, Annuler, Vider et la value de ce que tu portes.', 'Avatar editor: your avatar and outfit stay on screen, with your 10 accessory slots, Undo, Clear and the value of what you wear.'),
       item('Éditeur d’avatar : le bouton Studio revient sur l’aperçu affiché en 3D, et le compteur d’accessoires ne sort plus de son encart.', 'Avatar editor: the Studio button is back on the preview when it shows in 3D, and the accessory counter no longer spills out of its card.'),
       item('Photo de profil : elle suit ton avatar quelques secondes après un changement sur Roblox, pour tous les comptes du menu à l’ouverture du popup.', 'Profile picture: it follows your avatar a few seconds after a change on Roblox, and every account in the menu is refreshed when the popup opens.'),
+      item('Mon profit sur Rolimon’s : affiché d’un coup sur tout ton inventaire, avec depuis combien de jours tu as chaque item. Les visages devenus bundles y sont aussi.', 'My profit on Rolimon’s: shown at once on your whole inventory, with how many days you have had each item. Faces turned into bundles are included too.'),
+      item('RoUtility sans pubs : une nouvelle option dans les réglages, à côté de celle de Rolimon’s.', 'Ad-free RoUtility: a new option in the settings, next to the Rolimon’s one.'),
       item('Projected avec une value : son vrai prix est maintenant sa value Rolimon’s, comme sur Discord.', 'Projected with a value: its real price is now its Rolimon’s value, same as on Discord.')
     ]
   },

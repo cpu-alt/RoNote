@@ -457,7 +457,7 @@ function fill() {
   $('#neuronalShare').checked = !!settings.neuronalShare;
   $('#nwRonoteLink').href = NEURONAL.ronote;
   showShareState();
-  for (const k of BOOLS) { const el = $('#' + k); if (el) el.checked = !!settings[k]; }
+  for (const k of [...BOOLS, 'routilityAdFree']) { const el = $('#' + k); if (el) el.checked = !!settings[k]; }
   for (const k of SELECTS) { const el = $('#' + k); if (el) el.value = String(settings[k] ?? DEFAULTS[k]); }
   for (const k of RADIOS) for (const r of document.querySelectorAll(`input[name="${k}"]`)) r.checked = r.value === String(settings[k] || DEFAULTS[k]);
   for (const k of NUM_SELECTS) { const el = $('#' + k); if (el) el.value = String(settings[k] ?? DEFAULTS[k]); }
@@ -756,6 +756,13 @@ function wire() {
       set(key === 'neuronalShare' ? { neuronalShare: box.checked, neuronalAsked: true } : { [key]: box.checked });
     });
   }
+  // routility.io est une permission facultative : demandée depuis ce geste, refusée = décochée. Jamais rendue ici,
+  // les trade ads automatiques s'en servent aussi.
+  $('#routilityAdFree')?.addEventListener('change', async (e) => {
+    const box = e.target;
+    if (box.checked && !await B.permissions.request({ origins: ['https://routility.io/*'] }).catch(() => false)) { box.checked = false; return; }
+    set({ routilityAdFree: box.checked });
+  });
   for (const k of NUM_SELECTS) $('#' + k)?.addEventListener('change', e => set({ [k]: Number(e.target.value) }));
   for (const [k, [min, max, dec]] of Object.entries(NUMS)) {
     $('#' + k)?.addEventListener('change', e => {

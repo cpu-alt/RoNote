@@ -16,6 +16,8 @@ l'utilisateur, pas la liste des commits.
 - **Éditeur d’avatar, ce que tu portes enfin rangé** : ton avatar et ta tenue **restent à l’écran** quand tu descends. Tes **10 places d’accessoires** tiennent sur deux rangées, les libres comprises, puis tes vêtements ; le corps se déplie. Passe sur un item pour le retirer d’une **croix** ; **Vider** enlève les accessoires, **Annuler** remet la tenue d’avant. À 10, l’encart prévient que le prochain remplacera le plus ancien, puis dit lequel est parti. En bas, la **value** de ce que tu portes.
 - **Éditeur d’avatar** : le bouton **Studio** revient sur l’aperçu quand il est affiché en 3D, et le compteur d’accessoires ne sort plus de son encart.
 - **Photo de profil** : elle suit ton avatar quelques secondes après un changement sur Roblox, et se met à jour à l’ouverture du popup, pour tous les comptes du menu.
+- **Mon profit sur Rolimon's, sur tous tes items** : le profit s'affiche d'un coup sur tout l'inventaire (avant, une page par item, et la plupart restaient vides), avec depuis combien de jours tu as l'item. Les visages devenus bundles y sont enfin, et sans regroupement des doublons chaque carte montre le profit de SA copie.
+- **RoUtility sans pubs** : une option (Réglages, « Sur rolimons.com et routility.io ») retire les publicités de routility.io, comme sur Rolimon's.
 - **Projected avec une value** : son vrai prix est maintenant sa value Rolimon’s, plus un chiffre en dessous tiré du RAP et des ventes, comme `/projected check` sur Discord.
 
 ## v2.20.2 : le Mass send arrive, l’onglet Premium refait

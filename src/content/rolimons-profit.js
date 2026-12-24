@@ -2,14 +2,15 @@
  * ==========================================================================
  *  MON PROFIT PAR ITEM, SUR MA PAGE ROLIMON'S (26 novembre)
  * --------------------------------------------------------------------------
- *  Sur rolimons.com/player/<moi> seulement : sous chaque item, ce qu'il a pris
- *  (ou perdu) depuis que je l'ai. La date vient de Rolimon's lui-même
- *  (`scanned_player_assets` de la page : [uaid, serial, créé, possédé depuis]),
- *  la value et le RAP de ce jour-là de l'historique de l'item (même lecture que
- *  la fiche d'un objet, gardée en cache par le worker : `ronote:item-history`).
+ *  Sur rolimons.com/player/<moi> seulement : sous chaque item, depuis quand je
+ *  l'ai et ce qu'il a pris (ou perdu) depuis. Tout vient de la page elle-même :
+ *  `scanned_player_assets` ([uaid, serial, créé, possédé depuis]) et `item_list`
+ *  (value et RAP du moment). Seul le prix de départ de chaque copie est demandé
+ *  au worker (background/profit.js), qui le garde pour toujours.
  *
- *  Économe : les historiques ne sont lus que pour les cartes visibles, deux à
- *  la fois. Réglage `rolimonsProfit` (actif d'office).
+ *  Économe : une demande pour tout l'inventaire ; la page Rolimon's d'un item
+ *  n'est lue que si Neuronal ne le connaît pas et que sa carte est affichée.
+ *  Réglage `rolimonsProfit` (actif d'office).
  * ==========================================================================
  */
 (() => {
@@ -21,38 +22,42 @@
   if (!pageId) return;
 
   const fr = (navigator.language || '').toLowerCase().startsWith('fr');
-  const L = (navigator.language || '').toLowerCase().startsWith('de')
-    ? { profit: 'Mein Profit', from: 'Profit seit', since: 'seit dem', unknown: 'vor dem Verlauf', rap: 'RAP', noData: 'Verlauf nicht verfügbar' }
+  const de = (navigator.language || '').toLowerCase().startsWith('de');
+  const L = de
+    ? { profit: 'Profit', since: 'seit dem', unknown: 'vor dem Verlauf', then: 'damals', now: 'jetzt', noData: 'Verlauf nicht verfügbar', noDate: 'Datum noch unbekannt', d: 'T' }
     : fr
-    ? { profit: 'Mon profit', from: 'Profit depuis', since: 'depuis le', unknown: 'avant l\'historique', rap: 'RAP', noData: 'historique indisponible' }
-    : { profit: 'My profit', from: 'Profit since', since: 'since', unknown: 'before the history', rap: 'RAP', noData: 'history unavailable' };
+    ? { profit: 'Profit', since: 'depuis le', unknown: "avant l'historique", then: 'alors', now: 'maintenant', noData: 'historique indisponible', noDate: 'date pas encore connue', d: 'j' }
+    : { profit: 'Profit', since: 'since', unknown: 'before the history', then: 'then', now: 'now', noData: 'history unavailable', noDate: 'date not known yet', d: 'd' };
   const MARK = 'data-rn-profit';
 
-  /** Les dates de possession, lues dans le script de la page : { itemId: [ownedSince ms, …] }. */
-  function ownedSince() {
+  /** Une variable JSON posée par la page (`var nom = {…};`, sur une ligne), ou null. */
+  function pageVar(name) {
+    const re = new RegExp(`\\b${name}\\s*=\\s*(\\{[^\\n]*\\});`);
     for (const s of document.scripts) {
-      const txt = s.textContent;
-      const i = txt.indexOf('scanned_player_assets');
-      if (i < 0) continue;
-      const m = /scanned_player_assets\s*=\s*(\{[\s\S]*?\});/.exec(txt.slice(i - 10));
-      if (!m) continue;
-      try {
-        const raw = JSON.parse(m[1]), out = {};
-        for (const [id, copies] of Object.entries(raw)) {
-          out[id] = (copies || []).map(c => Number(c?.[3] || c?.[2]) || 0).filter(Boolean);
-        }
-        return out;
-      } catch { return null; }
+      const m = s.textContent.includes(name) && re.exec(s.textContent);
+      if (m) try { return JSON.parse(m[1]); } catch { return null; }
     }
     return null;
   }
 
-  /** Value et RAP à une date, d'après un historique { t, v, r } (avant le premier relevé : le premier). */
-  function priceAt(h, at) {
-    if (!h?.t?.length) return null;
-    let i = 0;
-    while (i + 1 < h.t.length && h.t[i + 1] <= at) i++;
-    return { v: h.v[i] || 0, r: h.r[i] || 0, before: at < h.t[0] };
+  /**
+   * Mes items, par le lien de leur carte : { '/item/123': { id, value, rap, copies: [{ uaid, at, display }] } }.
+   * Un visage devenu bundle a un lien /bundle/<autre id> (type 2 dans item_list).
+   */
+  function inventory() {
+    const owned = pageVar('scanned_player_assets'), list = pageVar('item_list');
+    if (!owned || !list) return null;
+    const out = {};
+    for (const [id, copies] of Object.entries(owned)) {
+      const it = list[id];
+      if (!it) continue;
+      const display = Number(it[12]) || Number(id);
+      out[(it[11] === 2 ? '/bundle/' : '/item/') + display] = {
+        id: Number(id), value: Number(it[3]) || 0, rap: Number(it[2]) || 0,
+        copies: (copies || []).map(c => ({ uaid: String(c[0]), at: Number(c[3]) || 0, display }))
+      };
+    }
+    return out;
   }
 
   const short = (n) => {
@@ -60,73 +65,82 @@
     const s = a >= 1e6 ? (a / 1e6).toFixed(a >= 1e7 ? 0 : 1) + 'M' : a >= 1e3 ? (a / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'k' : String(Math.round(a));
     return (n > 0 ? '+' : n < 0 ? '−' : '') + s;
   };
-  const day = (ms) => new Date(ms).toLocaleDateString(fr ? 'fr-FR' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  const day = (ms) => new Date(ms).toLocaleDateString(fr ? 'fr-FR' : de ? 'de-DE' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 
-  const cache = new Map();          // itemId -> Promise<historique|null>
-  let running = 0;
-  const waiting = [];
-  function history(id) {
-    if (!cache.has(id)) {
-      cache.set(id, new Promise((resolve) => {
-        // Promise.resolve().then : après une mise à jour, sendMessage lève tout de suite (« context invalidated »).
-        waiting.push(() => Promise.resolve().then(() => B.runtime.sendMessage({ type: 'ronote:item-history', itemId: id }))
-          .then(r => resolve(r?.history || null), () => resolve(null)));
-        pump();
-      }));
+  const send = (msg) => Promise.resolve().then(() => B.runtime.sendMessage(msg)).catch(() => null);   // après une mise à jour, sendMessage lève
+
+  let items = null, bases = {};
+  const reading = new Map();        // itemId -> lecture de sa page Rolimon's en cours
+  /** Les prix de départ que Neuronal n'a pas : la page de l'item, lue par le worker à son rythme. */
+  function readPage(it) {
+    if (!reading.has(it.id)) {
+      const missing = it.copies.filter(c => c.at && !bases[c.uaid]);
+      reading.set(it.id, send({ type: 'ronote:profit-page', itemId: it.id, copies: missing })
+        .then(r => { Object.assign(bases, r?.bases); return !!r?.bases; })
+        .finally(() => reading.delete(it.id)));
     }
-    return cache.get(id);
-  }
-  function pump() {
-    while (running < 2 && waiting.length) {
-      const job = waiting.shift();
-      running++;
-      job().finally(() => { running--; pump(); });
-    }
+    return reading.get(it.id);
   }
 
-  let owned = null;
-
-  async function decorate(card) {
-    if (card.hasAttribute(MARK)) return;
-    card.setAttribute(MARK, '1');
-    const id = Number((/\/item\/(\d+)/.exec(card.querySelector('a[href*="/item/"]')?.getAttribute('href') || '') || [])[1]);
-    const dates = owned?.[id];
-    const box = card.querySelector('.item_card_details_container');
-    if (!id || !dates?.length || !box) return;
-    const line = document.createElement('div');
-    line.className = 'rn-profit';
-    line.textContent = '…';
-    box.appendChild(line);
-    const h = await history(id);
-    const now = h?.t?.length ? { v: h.v[h.v.length - 1], r: h.r[h.r.length - 1] } : null;
-    if (!now) { line.textContent = L.noData; line.classList.add('na'); return; }
-    let dv = 0, dr = 0, cost = 0, before = false;
-    for (const at of dates) {
-      const then = priceAt(h, at);
-      const base = then.v || then.r, cur = now.v || now.r;
-      dv += cur - base; dr += now.r - then.r; cost += base;
-      before = before || then.before;
+  const RETRY = 60e3, TRIES = 5;    // Rolimon's en pause (limite de débit) : on réessaie, la carte reste en attente
+  async function decorate(card, tries = 0) {
+    const link = [...card.querySelectorAll('a[href]')].map(a => /\/(?:item|bundle)\/\d+/.exec(a.getAttribute('href'))?.[0]).find(Boolean);
+    const it = items[link], box = card.querySelector('.item_card_details_container');
+    if (!box) return;                                     // la section UGC : aucune date chez Rolimon's
+    // Une carte par copie quand les doublons ne sont pas regroupés : seules les copies qu'elle montre comptent.
+    const shown = new Set([...card.querySelectorAll('a[href*="/uaid/"]')].map(a => a.getAttribute('href').split('/uaid/')[1]));
+    const all = it?.copies || [];                         // arrivé à l'instant : pas encore relevé par Rolimon's
+    const mine = all.filter(c => shown.has(c.uaid));
+    const copies = (mine.length ? mine : all).filter(c => c.at);
+    let line = box.querySelector('.rn-profit');
+    if (!line) { line = document.createElement('div'); line.className = 'rn-profit'; box.appendChild(line); }
+    const say = (txt) => { line.textContent = txt; line.classList.toggle('na', txt !== '…'); };
+    if (!copies.length) return say(L.noDate);
+    if (copies.some(c => !bases[c.uaid])) {
+      say('…');
+      if (!await readPage(it)) {
+        if (!card.isConnected) return;
+        say(L.noData);
+        if (tries < TRIES) setTimeout(() => card.isConnected && decorate(card, tries + 1), RETRY);
+        return;
+      }
     }
-    const pct = cost > 0 ? Math.round(dv / cost * 100) : null;
-    line.innerHTML = '';
+    draw(line, it, copies);
+  }
+
+  function draw(line, it, copies) {
+    let then = 0, thenRap = 0, before = 0;
+    for (const c of copies) {
+      const [, v, r, b] = bases[c.uaid];
+      then += (v ?? it.value) || r;                       // sans value ce jour-là : son RAP
+      thenRap += r;
+      before = Math.max(before, b);
+    }
+    const now = (it.value || it.rap) * copies.length, gain = now - then;
+    const pct = then > 0 ? Math.round(gain / then * 100) : null;
+    const first = Math.min(...copies.map(c => c.at));
     const head = document.createElement('span');
-    // Possédé avant le premier relevé de Rolimon's : le profit part de ce relevé, et on le dit.
-    head.textContent = before ? `${L.from} ${new Date(h.t[0]).getFullYear()}` : L.profit;
+    head.textContent = `${L.profit} · ${before ? new Date(before).getFullYear() : Math.floor((Date.now() - first) / 864e5) + ' ' + L.d}`;
     const val = document.createElement('b');
-    val.className = dv > 0 ? 'up' : dv < 0 ? 'down' : '';
-    val.textContent = short(dv) + (pct == null ? '' : ` (${pct > 0 ? '+' : ''}${pct} %)`);
-    line.append(head, val);
-    line.title = `${L.since} ${day(Math.min(...dates))}${before ? ` (${L.unknown})` : ''} · ${L.rap} ${short(dr)}`;
+    val.className = gain > 0 ? 'up' : gain < 0 ? 'down' : '';
+    val.textContent = short(gain) + (pct == null ? '' : ` (${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct)} %)`);
+    line.classList.remove('na');
+    line.replaceChildren(head, val);
+    const n = (x) => Math.round(x).toLocaleString('en-US');
+    line.title = `${L.since} ${day(first)}${before ? ` (${L.unknown})` : ''}\n${L.then} ${n(then)} → ${L.now} ${n(now)}`
+      + `\nRAP ${n(thenRap)} → ${n(it.rap * copies.length)}`;
   }
 
   let io = null, mo = null;
   function scan() {
-    for (const c of document.querySelectorAll(`.mix_item:not([${MARK}])`)) io.observe(c);
+    for (const c of document.querySelectorAll(`.mix_item:not([${MARK}])`)) { c.setAttribute(MARK, '1'); io.observe(c); }
   }
 
-  function start() {
-    owned = ownedSince();
-    if (!owned) return;
+  async function start() {
+    items = inventory();
+    if (!items) return;
+    const r = await send({ type: 'ronote:profit-bases', copies: Object.values(items).flatMap(i => i.copies).filter(c => c.at) });
+    bases = r?.bases || {};
     const css = document.createElement('style');
     css.textContent = `.rn-profit{display:flex;justify-content:space-between;gap:6px;margin-top:3px;padding-top:3px;border-top:1px solid #ffffff14;font-size:12px;color:#9aa4b2}
       .rn-profit b{font-weight:700;color:#cfd6df}.rn-profit b.up{color:#3fbf7f}.rn-profit b.down{color:#f0565e}.rn-profit.na{opacity:.6;font-size:11px}`;

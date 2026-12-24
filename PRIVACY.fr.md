@@ -75,6 +75,11 @@ heure au plus, la table de demande des objets (`neuronal.live/ext/v1/demand`)
 affichée sur les pages de trade : la même liste pour tous, **rien n'est envoyé**
 avec. Couper l'option rend la permission.
 
+**Mon profit sur Rolimon's (RoNote premium).** Quand tu ouvres ta propre page joueur Rolimon's, RoNote demande à
+`neuronal.live/ext/v1/profit` ce que valaient tes items le jour où tu les as eus : il envoie **les identifiants de
+ces items et la date où chacun est arrivé**, tels que Rolimon's les affiche publiquement, avec ta session premium.
+Rien n'est enregistré, et chaque copie n'est demandée qu'une fois. L'option se coupe dans les réglages.
+
 **Option Contribuer au réseau Neuronal (coupée par défaut).** Si tu l'actives
 (Réglages › Valeurs), avec la même permission sur `neuronal.live`, RoNote envoie
 à `neuronal.live/ext/v1/` trois choses, et seulement elles : **la présence de ton
@@ -283,7 +288,7 @@ quel compte Roblox a utilisé quelle clé. L'accès se ferme tout seul à la fin
 | `*.rolimons.com` | La table publique des valeurs, les historiques publics des objets, le profil Rolimon's public des joueurs dont tu ouvres la fiche et, avec le suivi du portefeuille, le tien |
 | `routility.io` | Avec les values RoUtility activées, sa table publique de cotes |
 | `rolimons.com` (optionnelle) | Demandée seulement au clic sur *Se connecter* ou *Continuer sur le serveur* (Trade ads automatiques) : permet à RoNote de voir ton cookie de session Rolimon's quand Rolimon's l'a posé pour tout son domaine (le navigateur le cache sinon). Sert à vérifier que tu es connecté et à *Continuer sur le serveur* ; aucune page n'est lue ni modifiée |
-| `routility.io` (optionnelle) | Demandée seulement si tu coches RoUtility dans les trade ads automatiques : vérifie que tu y es connecté et publie ton annonce, avec la session que tu as ouverte toi-même |
+| `routility.io` (optionnelle) | Demandée seulement si tu coches RoUtility dans les trade ads automatiques (vérifie que tu y es connecté et publie ton annonce, avec la session que tu as ouverte toi-même) ou *RoUtility sans pubs* (retire les publicités du site ; rien n'y est lu ni envoyé) |
 | `cookies` (optionnelle) | Demandée seulement au clic sur *Se connecter* ou *Continuer sur le serveur* (Trade ads automatiques) : vérifie, dans ton navigateur, que ta session sur le site existe après la connexion, et lit tes cookies de session Rolimon's et RoUtility (ceux que le navigateur envoie à leurs API d'annonces, ou là où il les a rangés) pour les confier, chiffrés, au serveur Neuronal, et, une fois accordée, pour refaire un envoi refusé faute de session. Jamais un cookie Roblox |
 | `neuronal.live` (optionnelle) | Demandée seulement si tu actives les Fiches Neuronal ou la contribution : ce que le réseau sait d'un joueur ou d'un objet dont tu ouvres la fiche ; avec la contribution, la présence de ton compte et tes trades terminés |
 
