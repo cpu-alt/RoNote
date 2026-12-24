@@ -493,6 +493,7 @@ const EN = {
   "Le panier de Roblox s'ouvre déjà rempli. C'est toi qui confirmes l'achat là-bas.": "Roblox's own cart opens already filled. You confirm the purchase there.",
   "Ces items ne passent pas par le panier de Roblox. Ouvre leur page, ou retire-les.": "Roblox's cart doesn't take these items. Open their page, or take them off.",
   "Le panier de Roblox ne s'est pas ouvert. Réessaie, ou passe par la page de chaque item.": "Roblox's cart didn't open. Try again, or use each item's page.",
+  "Lecture de ton inventaire…": "Reading your inventory…",
   "Acheter et enregistrer": "Buy and save",
   "Enregistrer sans ces items": "Save without these items",
   "Tenue enregistrée, sans les items à acheter.": "Outfit saved, without the items to buy.",

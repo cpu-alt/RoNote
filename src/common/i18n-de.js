@@ -411,6 +411,7 @@ export const DE = {
   "Le panier de Roblox s'ouvre déjà rempli. C'est toi qui confirmes l'achat là-bas.": "Der Roblox-Warenkorb öffnet sich schon gefüllt. Den Kauf bestätigst du dort.",
   "Ces items ne passent pas par le panier de Roblox. Ouvre leur page, ou retire-les.": "Der Roblox-Warenkorb nimmt diese Items nicht. Öffne ihre Seite oder nimm sie ab.",
   "Le panier de Roblox ne s'est pas ouvert. Réessaie, ou passe par la page de chaque item.": "Der Roblox-Warenkorb wurde nicht geöffnet. Versuche es noch einmal oder nutze die Item-Seiten.",
+  "Lecture de ton inventaire…": "Dein Inventar wird gelesen …",
   "Acheter et enregistrer": "Kaufen und speichern",
   "Enregistrer sans ces items": "Ohne diese Items speichern",
   "Tenue enregistrée, sans les items à acheter.": "Outfit gespeichert, ohne die Items zum Kaufen.",

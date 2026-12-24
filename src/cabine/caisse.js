@@ -50,6 +50,7 @@ export async function checkout(user, items, closed) {
     }
     await sleep(50);
   }
+  B.tabs.onRemoved.removeListener(gone);   // ce n'est pas le joueur qui ferme : la page doit le dire
   till.close();
   return null;
 }

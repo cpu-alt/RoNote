@@ -217,6 +217,7 @@ const say = (text = '') => { $('#note').textContent = text; };
 function change(list) {
   if (sameOutfit(list, worn)) return;
   history.push(worn); worn = list; auto = false;   // la tenue a changé : on n'enregistre plus sans qu'il le demande
+  clearTimeout(shownOk); shownOk = 0;
   say(); tenue(); sync();
 }
 function toggle(id) {
@@ -255,7 +256,7 @@ function count(el, to) {
   el.n = to;
   const go = (now) => {
     if (el.n !== to) return;
-    const k = calm.matches ? 1 : Math.min(1, (now - t0) / 320);
+    const k = calm.matches ? 1 : clamp((now - t0) / 320, 0, 1);
     el.textContent = robux(Math.round(from + (to - from) * (1 - (1 - k) ** 3)));
     if (k < 1) requestAnimationFrame(go);
   };
@@ -329,10 +330,10 @@ let shownOk = 0;
 function saveBtn(buy) {
   const b = $('#save'), sure = inv.done || inv.partial || worn.every(a => owned.has(a.id) || first.some(x => x.id === a.id));
   b.disabled = saving || !sure || sameOutfit(worn, first);
-  b.classList.toggle('wip', saving); b.classList.toggle('ok', !!shownOk);
+  b.classList.toggle('wip', saving || !sure); b.classList.toggle('ok', !!shownOk);
   const icon = buy.length ? 'cart' : 'check';
   if (b.dataset.icon !== icon) { b.dataset.icon = icon; b.firstElementChild.innerHTML = ic(icon); }
-  b.lastElementChild.textContent = saving ? t('Enregistrement…') : shownOk ? t('Enregistré') : buy.length ? t('Acheter et enregistrer') : t('Enregistrer sur Roblox');
+  b.lastElementChild.textContent = saving ? t('Enregistrement…') : !sure ? t('Lecture de ton inventaire…') : shownOk ? t('Enregistré') : buy.length ? t('Acheter et enregistrer') : t('Enregistrer sur Roblox');
 }
 function tenue() {
   const buy = missing();
@@ -395,7 +396,7 @@ async function bought() {
     await invPage([...new Set(before.map(a => a.type))]);
     if (before.some(a => owned.has(a.id))) {
       browse(true); wallet();
-      if (missing().length) { tenue(); say(t('C\'est à toi ! Il en reste à acheter : {n}.', { n: missing().length })); }
+      if (missing().length) { tenue(); say(t('C\'est à toi ! Il en reste à acheter : {n}.', { n: missing().length })); if (!missing().some(a => inCart(a.shop))) till?.close(); }
       else {
         tenue(); say(t('C\'est à toi ! Tu peux enregistrer ta tenue.'));
         setTimeout(() => { if ($('#cart').matches(':popover-open') && !missing().length) $('#cart').hidePopover(); }, 1300);
@@ -406,13 +407,15 @@ async function bought() {
     if (--tries > 0) await sleep(2500);
   }
   tries = 0;
+  if (!till && !calling) auto = false;   // fenêtre fermée sans tout acheter : un achat fait plus tard n'enregistre rien tout seul
 }
 /** Tout l'inventaire portable, quatre suites de pages à la fois ; l'affichage suit. */
 async function loadInv() {
   await Promise.all(LOTS.map(async (types) => {
     let next = '';
     do {
-      const j = await invPage(types, next);
+      let j = null;
+      for (const pause of [0, 3000, 10000]) { await sleep(pause); if ((j = await invPage(types, next))) break; }   // un 429 passager ne laisse pas l'inventaire à moitié lu
       if (!j) { inv.partial = true; return; }
       next = j.nextPageToken || '';
       if (tab === 'mine') browse(true);
