@@ -210,6 +210,40 @@
     const lightOf = (m) => new Map(m.assets.filter(isLight).map(a => [partKey(m, a), a]));
     const shape = (block) => block.slice(block.indexOf('\nv '), block.indexOf('usemtl'));
     const count = (blocks) => { const n = [0, 0, 0]; for (const b of blocks) ['v', 'vt', 'vn'].forEach((k, i) => { n[i] += b.split(`\n${k} `).length - 1; }); return n; };
+    // Un accessoire jamais vu : avatar-plus.js le pose sur ce corps (avatar/item.js). Sans réponse, Roblox dessine comme avant.
+    const asks = new Map(); let fitReady = false, askN = 0;
+    const ask = (msg) => (fitReady ? new Promise(r => { const n = ++askN; asks.set(n, r); later(() => { asks.delete(n); r(null); }, 8000); window.postMessage({ __ronote: 'avatar-fit', n, ...msg }, location.origin); }) : Promise.resolve(null));
+    window.addEventListener('message', (e) => {
+      if (e.source !== window) return;
+      if (e.data?.__ronote === 'avatar-fit-ready') { fitReady = true; for (const it of studied.values()) if (it.blocks) teach(it); }
+      else if (e.data?.__ronote === 'avatar-fitted') { asks.get(e.data.n)?.(e.data.out); asks.delete(e.data.n); }
+    });
+    /** Ce que la tenue portée apprend : où tombe chaque emplacement, et quel morceau est à quel accessoire. */
+    async function teach(it) {
+      const worn = it.m.assets.filter(isLight), rank = it.blocks.map((b, i) => (/^g Handle\d/.test(b) ? i : -1)).filter(i => i >= 0);
+      if (!worn.length || !rank.length) return;
+      const found = await ask({ op: 'learn', key: baseOf(it.m), blocks: rank.map(i => it.blocks[i]), ids: worn.map(a => a.id) });
+      for (const [id, r] of found || []) {
+        const a = worn.find(x => x.id === id), i = rank[r], name = /^g (\S+)/.exec(it.blocks[i])[1], mtl = it.mtl.split(/^(?=newmtl )/m).find(x => x.startsWith(`newmtl ${name}Mtl`));
+        if (mtl && !parts.has(partKey(it.m, a))) keep(parts, partKey(it.m, a), { block: it.blocks[i], name, mtl, from: count(it.blocks.slice(0, i)), json: it.json }, 60);
+      }
+    }
+    /** Les morceaux qui manquent à cette tenue, posés ici. false : il en manque encore. */
+    const prepare = async (m) => (await Promise.all(m.assets.filter(isLight).map(async a => {
+      const k = partKey(m, a);
+      if (parts.has(k)) return true;
+      const p = await ask({ op: 'part', key: baseOf(m), id: a.id });
+      if (p && !parts.has(k)) keep(parts, k, { ...p, from: [0, 0, 0] }, 60);
+      return !!p;
+    }))).every(Boolean);
+    /** La caméra recule si l'accessoire dépasse. */
+    const widen = (j, { lo, hi }) => {
+      const ax = ['x', 'y', 'z'], min = {}, max = {}, position = {};
+      ax.forEach((k, i) => { min[k] = Math.min(j.aabb.min[k], lo[i]); max[k] = Math.max(j.aabb.max[k], hi[i]); });
+      const size = (a, b) => Math.hypot(...ax.map(k => b[k] - a[k])), by = size(min, max) / size(j.aabb.min, j.aabb.max);
+      ax.forEach(k => { position[k] = (min[k] + max[k]) / 2 + (j.camera.position[k] - (j.aabb.min[k] + j.aabb.max[k]) / 2) * by; });
+      return { ...j, aabb: { min, max }, camera: { ...j.camera, position } };
+    };
     const forget = () => { for (const map of [urls, studied, parts, made, files]) map.clear(); shownKey = ''; };
     /** Lit un modèle, tous ses fichiers à la fois : l'éditeur, qui les lit l'un après l'autre, les trouve en cache. */
     function study(m, url) {
@@ -223,6 +257,7 @@
         const [obj, mtl] = await Promise.all([get(cdn(json.obj)), get(cdn(json.mtl)), ...[...new Set(json.textures || [])].map(h => get(cdn(h)).catch(() => ''))]);
         Object.assign(it, { json, mtl, blocks: obj.split(/^(?=g )/m) });
         for (const other of studied.values()) if (other.blocks && other !== it) { learn(it, other); learn(other, it); }
+        teach(it).catch(() => {});
       })();
       it.ready.catch(() => studied.delete(key));
       return keep(studied, key, it, 6).ready;
@@ -237,7 +272,7 @@
       if (i < 0 || big.blocks.length !== small.blocks.length + 1 || big.blocks.filter(x => !had.has(shape(x))).length !== 1) return;
       const block = big.blocks[i], name = /^g (Handle\d+)\s/.exec(block)?.[1];
       const mtl = name && big.mtl.split(/^(?=newmtl )/m).find(x => x.startsWith(`newmtl ${name}Mtl`));
-      if (mtl) keep(parts, more[0], { block, name, mtl, from: count(big.blocks.slice(0, i)), json: big.json }, 24);
+      if (mtl) keep(parts, more[0], { block, name, mtl, from: count(big.blocks.slice(0, i)), json: big.json }, 60);
     }
     /** La tenue faite à partir d'un modèle déjà lu et des morceaux connus. null : il en manque un. */
     function compose(m) {
@@ -258,7 +293,7 @@
             .replace(`g ${p.name}`, `g ${name}`).replace(`usemtl ${p.name}Mtl`, `usemtl ${name}Mtl`));
           mtl += '\n' + p.mtl.replace(`newmtl ${p.name}Mtl`, `newmtl ${name}Mtl`);
           count([p.block]).forEach((x, i) => { total[i] += x; });
-          json = { ...(far(p.json) > far(json) ? p.json : json), textures: [...new Set([...json.textures || [], ...p.json.textures || []])] };
+          json = { ...(p.lo ? (json.aabb ? widen(json, p) : json) : far(p.json) > far(json) ? p.json : json), textures: [...new Set([...json.textures || [], ...(p.textures || p.json.textures || [])])] };
         });
         const id = `ronote-${++madeN}`;
         keep(files, id, { [id]: JSON.stringify({ ...json, obj: id + '-obj', mtl: id + '-mtl' }), [id + '-obj']: blocks.join(''), [id + '-mtl']: mtl }, 4);
@@ -287,7 +322,8 @@
           if (!done && current() && keyOf(model) === key && j?.state === 'Completed' && j.imageUrl) done = known(m, j.imageUrl);
         }
       };
-      if (done) return done;   // déjà vue, ou assemblée ici
+      if (!done) await Promise.race([prepare(m).then(all => { if (all && !done) done = compose(m); }).catch(() => {}), wait(2500)]);
+      if (done || !current()) return done || null;   // déjà vue, ou assemblée ici
       trial(); account();
       while (!done && current() && Date.now() < end) await wait(80);
       if (done) await Promise.race([study(m, done).catch(() => {}), wait(2500)]);
@@ -304,7 +340,7 @@
         const res = origFetch.apply(window, args);
         // La tenue du chargement : la garder, y revenir (« Annuler ») sera immédiat.
         const first = model;
-        if (key && !savedAt) res.then(r => r.clone().json()).then(j => { if (!savedAt && j?.state === 'Completed') { keep(urls, key, j.imageUrl, 60); shownKey = key; later(() => study(first, j.imageUrl).catch(() => {}), 2500); } }).catch(() => {});
+        if (key && !savedAt) res.then(r => r.clone().json()).then(j => { if (!savedAt && j?.state === 'Completed') { keep(urls, key, j.imageUrl, 60); shownKey = key; later(() => study(first, j.imageUrl).catch(() => {}), 1000); } }).catch(() => {});
         return res;
       }
       if (!/\/\/avatar\.roblox\.com\//i.test(url)) return;
@@ -360,9 +396,10 @@
           const has = model.assets.some(a => a.id === id);
           if (!has && (editor()?.worn || []).filter(a => LIGHT.has(a.assetType?.id) || a.assetType?.id === 41).length >= ACC_MAX) return;
           const next = { ...model, assets: has ? model.assets.filter(a => a.id !== id) : [{ id }, ...model.assets] };
-          if (!urls.has(keyOf(next)) && !parts.has(partKey(next, { id }))) render(next, 8).catch(() => {});
+          if (urls.has(keyOf(next)) || parts.has(partKey(next, { id }))) return;
+          prepare(next).then(all => { if (!all && el.matches?.(':hover')) return render(next, 8); }).catch(() => {});
         } catch { /* un survol sans effet */ }
-      }, 220);
+      }, 120);
     }, { passive: true });
 
     // Retirer depuis l'encart « Porté » (avatar-plus.js) : par les fonctions de l'éditeur lui-même. Une requête à part

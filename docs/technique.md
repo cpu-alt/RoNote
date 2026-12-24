@@ -2753,7 +2753,7 @@ Non vérifié pour de vrai : combien de temps Roblox garde une vérification de 
 
 ## Le moteur d'avatar (`src/avatar/`, 24 déc., en construction)
 
-But : équiper comme en jeu, sans attendre un rendu de Roblox. **Pas encore branché** dans l'éditeur. `rbxm.js` lit un item (binaire
+But : équiper comme en jeu, sans attendre un rendu de Roblox. `engine.js` (dessin et animation) n'est **pas encore branché** ; `item.js` l'est. `rbxm.js` lit un item (binaire
 LZ4 ou XML), `mesh.js` son maillage (versions 1 à 5), `engine.js` pose l'accessoire (le point d'attache du corps et le sien
 coïncident) et dessine en WebGL un squelette R15 animé. Aucun des trois ne fait de requête : l'appelant donne les octets.
 
@@ -2766,3 +2766,25 @@ modèles lus, 21 refusés (401 « Authentication required »), surtout des UGC. 
 Limites : vêtements 3D (`WrapLayer`) et outils refusés, au rendu de Roblox de jouer ; maillages 6 et plus (compressés) refusés ; blocs
 zstd à fournir par l'appelant (aucun sur les 7 modèles binaires essayés) ; tailles du corps, chemises et pantalons classiques, têtes
 et corps UGC à faire. Essai à la main : `.preview/avatar-prototype.html` (ignoré par git : il contient des fichiers de Roblox).
+
+**Poser sur le vrai avatar (`item.js`).** Mesuré avec une session le 24/12 : 35 accessoires récents sur 35 se lisent, mais 32 maillages sont en
+version 7 (compressée). `thumbnails…/assets-thumbnail-3d` donne le même objet en OBJ, prêt pour 24 items sur 24 essayés (~0,3 s). Il est posé à la
+place écrite dans le fichier de l'item (`Handle.CFrame`) pour les récents ; pas pour des cheveux anciens : `frameOf` vérifie, sinon retrouve la
+place par le maillage d'origine, sinon refuse. Un accessoire porté et son modèle seul ont les mêmes sommets, dans le même ordre : `fit` en tire la
+transformation exacte (écart 0,0006), donc l'emplacement sur ce corps, tailles comprises. `hook.js` (page) demande, `avatar-plus.js` (monde
+isolé, qui peut importer le module) calcule, et le morceau rejoint `parts` : `compose` fait le reste comme avant.
+
+## La cabine d'essayage (`src/cabine/`, 24 déc.)
+
+Une page de l'extension, ouverte depuis l'encart de l'éditeur. `background/cabine.js` fait les requêtes avec la session (lectures : une liste
+d'adresses permises ; écriture : `v2/avatar/set-wearing-assets`, au bouton seulement). L'écran a une **base** (le dernier modèle dessiné par
+Roblox, moins les accessoires reconnus) et une couche WebGL par accessoire (`view().put`). `sync()` compare la tenue à la base : seuls les
+accessoires changent, rien n'est demandé ; sinon Roblox dessine la tenue à l'essai (`/v1/avatar/render`) et elle devient la base.
+
+- **Chargement d'avance** : les accessoires à l'écran, quatre à la fois, celui sous la souris d'abord ; 15 s de pause après un 429.
+- **Calibrage** : un seul dessin, avec un item possédé par emplacement encore inconnu, apprend tous les emplacements ; gardés dans
+  `storage.local.cabinePoints` pour ce corps.
+- **Items non possédés** : essayés, jamais envoyés à l'enregistrement (une fois l'inventaire lu en entier).
+- Le catalogue n'a pas de rayon « Cheveux » à cette adresse : recherche du mot « hair », filtrée par type. Les bundles n'y sont pas.
+
+Mesuré le 24/12 sur un faux Roblox local (mannequin, 25 vrais accessoires) : 11 à 113 ms du clic à l'image sur deux passages (30 en général), items déjà chargés.

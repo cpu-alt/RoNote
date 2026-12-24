@@ -42,7 +42,7 @@ export function readAccessory(roots) {
   if (!handle || [...walk([acc])].some(o => o.class === 'WrapLayer')) return null;
   const look = looks(handle), at = handle.children.find(o => o.class === 'Attachment');
   // Les plus vieux chapeaux n'ont pas de point d'attache : leur position est sur l'accessoire lui-même.
-  return look.mesh ? { ...look, name: acc.props.Name, at: at ? at.props.Name : 'HatAttachment', frame: mat(at?.props.CFrame || acc.props.AttachmentPoint) } : null;
+  return look.mesh ? { ...look, name: acc.props.Name, at: at ? at.props.Name : 'HatAttachment', attached: !!at, world: mat(handle.props.CFrame), frame: mat(at?.props.CFrame || acc.props.AttachmentPoint) } : null;
 }
 
 const JOINTS = { LowerTorso: ['HumanoidRootPart', 'Root'], UpperTorso: ['LowerTorso', 'Waist'], Head: ['UpperTorso', 'Neck'] };

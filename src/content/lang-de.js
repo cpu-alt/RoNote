@@ -34,6 +34,8 @@
     "Take off": "Ablegen",
     "Undo": "Rückgängig",
     "Clear": "Leeren",
+    "Try items on": "Items anprobieren",
+    "The fitting room: the whole catalog on your avatar, nothing is saved until you say so": "Die Umkleide: der ganze Katalog auf deinem Avatar, gespeichert wird erst, wenn du es sagst",
     "Take off every accessory": "Alle Accessoires ablegen",
     "Value worn": "Getragene Value",
     "Replaced (10 max):": "Ersetzt (höchstens 10):",

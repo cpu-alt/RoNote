@@ -142,30 +142,41 @@ export function view(canvas, model) {
   const white = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, white);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
-  const texOf = {};
-  for (const [h, img] of Object.entries(model.images)) {
-    if (!img) continue;
-    const t = texOf[h] = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const layers = new Map();
+  let parts = [];
+  /** Une couche nommée du modèle (la cabine d'essayage en ajoute une par accessoire). Sans modèle : retirée. */
+  function put(name, model) {
+    const old = layers.get(name);
+    for (const o of old?.parts || []) gl.deleteBuffer(o.buf);
+    for (const t of Object.values(old?.texOf || {})) gl.deleteTexture(t);
+    layers.delete(name);
+    const texOf = {};
+    for (const [h, img] of Object.entries(model?.images || {})) {
+      if (!img) continue;
+      const t = texOf[h] = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    }
+    if (model) layers.set(name, { texOf, parts: model.groups.map(g => {
+      const mat = model.mats[g.mtl] || { kd: [1, 1, 1], map: '', d: 1 };
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, g.data, gl.STATIC_DRAW);
+      return { buf, count: g.data.length / 8, mat, tex: texOf[mat.map] || white };
+    }) });
+    // Les lots opaques d'abord, les transparents ensuite : sinon ils masquent ce qui est derrière.
+    parts = [...layers.values()].flatMap(l => l.parts).sort((x, y) => y.mat.d - x.mat.d);
   }
-  // Les lots opaques d'abord, les transparents ensuite : sinon ils masquent ce qui est derrière.
-  const parts = model.groups.map(g => {
-    const mat = model.mats[g.mtl] || { kd: [1, 1, 1], map: '', d: 1 };
-    const buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(gl.ARRAY_BUFFER, g.data, gl.STATIC_DRAW);
-    return { buf, count: g.data.length / 8, mat, tex: texOf[mat.map] || white };
-  }).sort((a, b) => b.mat.d - a.mat.d);
+  put('', model);
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
   /** `size` : les pixels voulus ; sans, ceux du canvas affiché. Une toile hors page n'en a pas. */
-  return function draw(cam, fovDeg, size = null) {
+  const draw = function (cam, fovDeg, size = null) {
     const w = size?.w ?? Math.round(canvas.clientWidth * devicePixelRatio), h = size?.h ?? Math.round(canvas.clientHeight * devicePixelRatio);
     if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
     gl.viewport(0, 0, w, h);
@@ -186,5 +197,6 @@ export function view(canvas, model) {
       gl.drawArrays(gl.TRIANGLES, 0, part.count);
     }
   };
+  return Object.assign(draw, { put });
 }
 

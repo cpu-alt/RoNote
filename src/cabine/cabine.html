@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cabine d'essayage · RoNote</title>
+  <link rel="icon" href="../icons/icon32.png">
+  <link rel="stylesheet" href="cabine.css">
+</head>
+<body>
+  <section class="stage" aria-label="Ton avatar">
+    <header><img src="../icons/icon48.png" alt="" width="28" height="28"><h1>Cabine d'essayage</h1></header>
+    <canvas id="view" role="img" aria-label="Ton avatar en 3D"></canvas>
+    <p class="load" id="load">Ton avatar arrive…</p>
+    <div class="draw" id="draw" hidden><i></i><span>Roblox dessine cet item, quelques secondes…</span></div>
+    <footer>
+      <div class="worn" id="worn" aria-label="Porté"></div>
+      <p class="note" id="note" role="status"></p>
+      <div class="acts">
+        <button type="button" id="undo" disabled><i data-ic="undo"></i><span>Annuler</span></button>
+        <button type="button" id="reset" disabled><i data-ic="refresh"></i><span>Ma tenue d'origine</span></button>
+        <button type="button" id="save" class="primary" disabled><i data-ic="check"></i><span>Enregistrer sur Roblox</span></button>
+      </div>
+    </footer>
+  </section>
+  <main>
+    <div class="top">
+      <div class="tabs" role="group" aria-label="Où chercher"><button type="button" data-tab="shop" aria-pressed="true">Catalogue</button><button type="button" data-tab="mine" aria-pressed="false">Mon inventaire</button></div>
+      <label class="find"><i data-ic="search"></i><input id="q" type="search" placeholder="Chercher un item" aria-label="Chercher un item" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <nav class="cats" id="cats" aria-label="Catégories"></nav>
+    <div class="grid" id="grid"></div>
+    <p class="msg" id="msg" role="status"></p>
+    <div id="end"></div>
+  </main>
+  <script type="module" src="cabine.js"></script>
+</body>
+</html>

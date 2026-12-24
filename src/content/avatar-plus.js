@@ -24,11 +24,11 @@
 
   const fr = (document.documentElement.lang || navigator.language || '').toLowerCase().startsWith('fr');
   const L = fr
-    ? { accs: 'Accessoires', clothes: 'Vêtements', body: 'Corps et animations', tune: 'Studio', sub: 'Studio Avatar : photos, poses, miniature', fail: 'Le Studio ne s’est pas ouvert : recharge la page.',
+    ? { fit: 'Essayer des items', fitSub: 'La cabine d’essayage : tout le catalogue sur ton avatar, rien n’est enregistré avant la fin', accs: 'Accessoires', clothes: 'Vêtements', body: 'Corps et animations', tune: 'Studio', sub: 'Studio Avatar : photos, poses, miniature', fail: 'Le Studio ne s’est pas ouvert : recharge la page.',
       free: 'Encore %n places, tous types mélangés', free1: 'Encore 1 place, tous types mélangés', full: 'Complet : le prochain remplacera le plus ancien', slot: 'Place libre', off: 'Retirer',
       undo: 'Annuler', clear: 'Vider', clearHint: 'Retirer tous les accessoires', value: 'Value portée', find: 'Chercher dans tes items', none: 'Aucun item trouvé.', wipe: 'Effacer la recherche', partial: 'Ton inventaire ne s’est pas chargé en entier.', again: 'Réessayer', loading: 'Chargement de ton inventaire…',
       all: 'Tout', hat: 'Chapeaux', hair: 'Cheveux', face: 'Visage', neck: 'Cou', shoulder: 'Épaules', front: 'Avant', back: 'Dos', waist: 'Taille', tops: 'Hauts', bottoms: 'Bas', swapped: 'Remplacé (10 au plus) :', error: 'Rien n’a changé. Recharge la page et réessaie.' }
-    : { accs: 'Accessories', clothes: 'Clothing', body: 'Body and animations', tune: 'Studio', sub: 'Avatar Studio: photos, poses, thumbnail', fail: 'The Studio didn’t open: reload the page.',
+    : { fit: 'Try items on', fitSub: 'The fitting room: the whole catalog on your avatar, nothing is saved until you say so', accs: 'Accessories', clothes: 'Clothing', body: 'Body and animations', tune: 'Studio', sub: 'Avatar Studio: photos, poses, thumbnail', fail: 'The Studio didn’t open: reload the page.',
       free: '%n slots left, any mix of types', free1: '1 slot left, any type', full: 'Full: the next one replaces the oldest', slot: 'Free slot', off: 'Take off',
       undo: 'Undo', clear: 'Clear', clearHint: 'Take off every accessory', value: 'Value worn', find: 'Search your items', none: 'No item found.', wipe: 'Clear search', partial: 'Your inventory didn’t load completely.', again: 'Try again', loading: 'Loading your inventory…',
       all: 'All', hat: 'Hats', hair: 'Hair', face: 'Face', neck: 'Neck', shoulder: 'Shoulders', front: 'Front', back: 'Back', waist: 'Waist', tops: 'Tops', bottoms: 'Bottoms', swapped: 'Replaced (10 max):', error: 'Nothing changed. Reload the page and try again.' };
@@ -83,6 +83,7 @@
     .sk{aspect-ratio:1;border-radius:8px;background:color-mix(in srgb,currentColor 8%,transparent);animation:p 1.2s ease-in-out infinite alternate}
     @keyframes p{to{opacity:.45}}
     @media (prefers-reduced-motion:reduce){.sk,.t.new{animation:none}.t,.x{transition:none}}
+    .fit{height:38px;border:0;border-radius:8px;background:#335fff;color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:filter .15s} .fit:hover{filter:brightness(1.12)}
     .studio{display:none}
     :host(.nopill) .studio{display:inline-flex;align-items:center;gap:5px;justify-self:start;padding:0;border:0;background:none;color:#5b8cff;font:inherit;font-weight:700;cursor:pointer}
     .studio svg{width:15px;height:15px}`;
@@ -202,6 +203,7 @@
     const left = Math.max(0, ACC_MAX - accs.length), total = (worn || []).reduce((n, a) => n + (values.get(a.id) || 0), 0);
     const hint = left > 1 ? L.free.replace('%n', left) : left ? L.free1 : L.full;
     const html = `<div class="card">
+      <button class="fit" type="button" title="${esc(L.fitSub)}">${esc(L.fit)}</button>
       <button class="studio" type="button" title="${esc(L.sub)}">${CAMERA}${esc(L.tune)}</button>
       <div class="head">${esc(L.accs)}${worn ? `<span title="${esc(hint)}">${accs.length} / ${ACC_MAX}</span>` : ''}
         <div class="acts">${undo ? `<button type="button" data-undo>${esc(L.undo)}</button>` : ''}${accs.length > 1 ? `<button type="button" data-clear title="${esc(L.clearHint)}">${esc(L.clear)}</button>` : ''}</div></div>
@@ -232,6 +234,7 @@
     const b = e.target.closest('button');
     if (!b) return;
     if (b.classList.contains('studio')) return openStudio();
+    if (b.classList.contains('fit')) return void B.runtime.sendMessage({ type: 'ronote:cabine-open' }).catch(() => { b.title = L.fail; });
     if (b.dataset.off) edit('remove', [Number(b.dataset.off)]);
     else if ('undo' in b.dataset) edit('undo');
     else if ('clear' in b.dataset) edit('remove', worn.filter(a => ACC.has(a.assetType?.id)).map(a => a.id));
@@ -402,9 +405,17 @@
     host?.classList.toggle('nopill', !hasPill);   // pas d'aperçu reconnu : le Studio s'ouvre depuis l'encart
   }
 
+  // Poser un accessoire jamais vu sans attendre Roblox (avatar/item.js) : hook.js, dans la page, demande ; ce monde-ci calcule.
+  const say = (m) => window.postMessage(m, location.origin);
+  const fitting = import(B.runtime.getURL('avatar/item.js')).then(m => { say({ __ronote: 'avatar-fit-ready' }); return m.fitting(); }).catch(() => null);
+  const fit = async ({ n, op, key, blocks, ids, id }) => {
+    const f = await fitting;
+    say({ __ronote: 'avatar-fitted', n, out: (await (op === 'learn' ? f?.learn(key, blocks, ids) : f?.part(key, id))) ?? null });
+  };
   window.addEventListener('message', (e) => {
     if (e.source !== window) return;
     const d = e.data;
+    if (d?.__ronote === 'avatar-fit') return void fit(d).catch(() => say({ __ronote: 'avatar-fitted', n: d.n, out: null }));
     if (d?.__ronote === 'avatar-changed') {
       // Un changement fait dans l'éditeur : « Annuler » ne vaut plus, sauf s'il vient de faire tomber le plus ancien.
       if (!busy) { undo = full; if (!full) note = ''; }

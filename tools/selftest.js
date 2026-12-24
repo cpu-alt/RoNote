@@ -94,6 +94,9 @@ try {
   await import('../src/avatar/rbxm.js');
   await import('../src/avatar/mesh.js');
   await import('../src/avatar/engine.js');
+  await import('../src/avatar/item.js');
+  await import('../src/avatar/outfit.js');
+  await import('../src/background/cabine.js');
   await import('../src/common/qr.js');
   await import('../src/common/pwfield.js');
   await import('../src/background/notifier.js');
