@@ -1344,7 +1344,7 @@ async function profileCard(id, settings) {
   const [info, assets, cat, neuronal, roblox] = await Promise.all([
     api.getPlayerInfo(id),
     api.getPlayerAssets(id).catch(() => null),
-    getCatalog(settings),
+    getCatalog(settings, { fast: true }),
     profileNeuronal(id),
     api.getUserProfile(id).catch(() => null)
   ]);
@@ -1910,7 +1910,7 @@ async function handleMessage(msg, sender = null) {
         const matched = capturedForPage(page, candidate, state.userId);
         if (matched) { page = matched; captured = candidate; break; }
       }
-      const cat = await getCatalog(settings);
+      const cat = await getCatalog(settings, { fast: true });
       // Trade en préparation : ses objets peuvent n'être lus que par leur nom.
       if (page?.composer) page = resolveNames(page, cat);
       const detail = pageDetail(page, state.userId);
@@ -1925,10 +1925,11 @@ async function handleMessage(msg, sender = null) {
       // Aucun appel à Roblox ici : cette réponse revient à chaque trade affiché
       // et l'API economy de Roblox se fâche vite (429 pour tout le reste de
       // l'extension). Ni pont bundle ni RAP officiel : ceux des trades connus.
-      // La demande Neuronal : une table gardée 1 h ; sa première lecture n'attend pas plus de 2,5 s.
+      // La demande Neuronal : une table gardée 1 h.
+      // Les values n'attendent pas : sans elle à temps (`partial`), la page redemande peu après.
       const demand = await Promise.race([neuronalDemand(settings).catch(() => null),
-        new Promise(r => setTimeout(() => r(null), 2500))]);
-      return { analysis: addKnownInstances(analyzePage(page, detail, cat, captured, { extra: knownRaps, demand }), details) };
+        new Promise(r => setTimeout(() => r(undefined), 250))]);
+      return { partial: demand === undefined, analysis: addKnownInstances(analyzePage(page, detail, cat, captured, { extra: knownRaps, demand }), details) };
     }
     // Trade ouvert (reçu, envoyé) : les objets qui ne sont plus dans l'inventaire de leur propriétaire. Les
     // inventaires de la contre-offre, gardés 1 à 3 min : revoir le trade ne relit rien. Privé ou incomplet : rien.
@@ -1951,7 +1952,7 @@ async function handleMessage(msg, sender = null) {
     case 'ronote:item-values': {
       const settings = await getSettings();
       if (settings.pageDelta === false) return { items: [], ready: false };
-      const cat = await getCatalog(settings);
+      const cat = await getCatalog(settings, { fast: true });
       const items = (Array.isArray(msg.items) ? msg.items : []).slice(0, 150).map(i => {
         let ids = { assetId: Number(i.assetId) || 0, bundleId: Number(i.bundleId) || 0 };
         if (!ids.assetId && !ids.bundleId) {
@@ -1974,7 +1975,7 @@ async function handleMessage(msg, sender = null) {
     case 'ronote:item-page': {
       const settings = await getSettings();
       if (settings.itemPageValue === false || settings.useRolimons === false) return { off: true };
-      const cat = await getCatalog(settings);
+      const cat = await getCatalog(settings, { fast: true });
       const ids = { assetId: Number(msg.assetId) || 0, bundleId: Number(msg.bundleId) || 0 };
       if (!ids.assetId && !ids.bundleId) return { known: false, ready: !!cat.ready };
       const item = resolveItem(ids, cat);
@@ -1994,7 +1995,7 @@ async function handleMessage(msg, sender = null) {
     // relire la cote d'objets déjà choisis (`ids`).
     case 'ronote:catalog-search': {
       const settings = await getSettings();
-      const cat = await getCatalog(settings);
+      const cat = await getCatalog(settings, { fast: true });
       if (!cat.ready) return { items: [], ready: false };
       const flat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
       let picked = [];
@@ -2035,7 +2036,7 @@ async function handleMessage(msg, sender = null) {
       const settings = await getSettings();
       const state = await getState();
       if (!state.userId) return { cards: [] };
-      const cat = await getCatalog(settings);
+      const cat = await getCatalog(settings, { fast: true });
       const hints = snapshotHints(state);   // lu une fois, pas une fois par trade
       const cards = [];
       const failed = [];

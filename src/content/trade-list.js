@@ -69,7 +69,7 @@
       }
     }
     const before = changes.settings?.oldValue, after = changes.settings?.newValue;
-    if (changes.roli || (changes.settings && REDRAW_SETTINGS.some(k => before?.[k] !== after?.[k]))) refreshAll();
+    if (changes.roli || changes.routility || (changes.settings && REDRAW_SETTINGS.some(k => before?.[k] !== after?.[k]))) refreshAll();
   });
 
   const TAB_KIND = { inbound: 'inbound', outbound: 'outbound', completed: 'completed' };

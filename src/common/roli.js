@@ -249,29 +249,49 @@ const emptyCatalog = (ratio = 1.6) => ({
 /**
  * Contexte d'evaluation, servi depuis le cache tant qu'il est frais.
  *
+ * `fast` (25 déc.) : pour AFFICHER. Une table de moins de 24 h est rendue tout de suite, et la neuve se
+ * charge derrière ; son écriture (`roli`, `routility`) redessine les pages. Sans lui (alertes, Mass send,
+ * portefeuille), on attend la table fraîche.
+ *
  * @returns {{assets, bundles, faceOf, bundleOf, ts, stale, veryStale,
  *            changes, basis, ratio, count, ready}}
  *   stale : la table servie vient d'un cache perime (Rolimon's injoignable).
  *           On continue a s'en servir : mais on le DIT.
  */
-export async function getCatalog(settings) {
+export async function getCatalog(settings, { fast = false } = {}) {
   const ratio = Number(settings?.speculativeRatio) || 1.6;
   const basis = settings?.valueBasis || 'value';
   if (settings && settings.useRolimons === false) return emptyCatalog(ratio);
 
-  if (mem && Date.now() - mem.ts < TTL) return withSource({ ...mem.table, basis, ratio }, settings);
+  if (mem && Date.now() - mem.ts < TTL) return withSource({ ...mem.table, basis, ratio }, settings, fast);
   // Rolimon's vient d'echouer : l'ancienne table sert jusqu'au prochain essai,
   // au lieu de relire 300 Ko et de retelecharger les deux tables a chaque passage.
   if (failed && Date.now() < failed.retryAt) {
-    return failed.table.ready ? withSource({ ...failed.table, basis, ratio }, settings) : { ...failed.table, ratio };
+    return failed.table.ready ? withSource({ ...failed.table, basis, ratio }, settings, fast) : { ...failed.table, ratio };
   }
 
   // Au reveil du service worker, la verification et le popup demandent la
   // table au meme instant : une seule lecture de 300 Ko, un seul telechargement.
   if (!pending) pending = loadCatalog().finally(() => { pending = null; });
+  if (fast) {
+    if (!mem) await readCached();
+    if (mem && Date.now() - mem.ts < VERY_STALE) {
+      pending.catch(() => {});           // personne ne l'attend ici
+      return withSource({ ...mem.table, basis, ratio }, settings, true);
+    }
+  }
   const table = await pending;
   // Sans table, le calcul retombe sur le RAP : la base choisie n'a plus de sens.
-  return table.ready ? withSource({ ...table, basis, ratio }, settings) : { ...table, ratio };
+  return table.ready ? withSource({ ...table, basis, ratio }, settings, fast) : { ...table, ratio };
+}
+
+/** La table gardée sur le disque, même périmée, en mémoire (`mem`) : un worker réveillé n'attend pas le réseau. */
+async function readCached() {
+  const got = await B.storage.local.get([KEY, KEY_CHANGES]), c = got[KEY];
+  if (mem || c?.v !== CACHE_VERSION || !c.assets || !Object.keys(c.assets).length) return;
+  mem = { ts: c.ts, table: {
+    assets: c.assets, bundles: c.bundles, faceOf: c.faceOf, bundleOf: c.bundleOf, ts: c.ts, stale: false, veryStale: false,
+    changes: pruneChanges(got[KEY_CHANGES]), count: Object.keys(c.assets).length + Object.keys(c.bundles).length, ready: true } };
 }
 
 async function loadCatalog() {
@@ -316,15 +336,16 @@ async function loadCatalog() {
       ...diffValues(cached?.bundles, table.bundles, 'b:', at)
     });
 
+    // En mémoire AVANT l'écriture : elle réveille les pages, qui redemandent aussitôt.
+    const out = wrap(table, at, false);
+    mem = { ts: at, table: out };
+    failed = null;
     await B.storage.local.set({
       [KEY]: { v: CACHE_VERSION, ts: at, ...table },
       [KEY_CHANGES]: changes
     });
     // Tables ecrites par les versions <= 2.0 : ~200 Ko qui ne servent plus.
     await B.storage.local.remove?.(['rolimons', 'rolimonsChanges']);
-    const out = wrap(table, at, false);
-    mem = { ts: at, table: out };
-    failed = null;
     return out;
   } catch (e) {
     console.debug("[RoNote] Rolimon's indisponible:", e?.message || e);
@@ -421,11 +442,12 @@ export function applyRoutility(table, values, mode) {
   return { ...table, assets, bundles, ru: mode === 'both' };
 }
 
-async function withSource(table, settings) {
+async function withSource(table, settings, fast = false) {
   const mode = settings?.valueSource;
   if (!table.ready || (mode !== 'routility' && mode !== 'both')) return table;
   if (!ruPending) ruPending = loadRoutility().finally(() => { ruPending = null; });
-  const ru = await ruPending;
+  if (fast && !ruMem) ruMem = (await B.storage.local.get(RU_KEY))[RU_KEY] || null;
+  const ru = fast && ruMem ? ruMem : await ruPending;
   const key = `${mode}|${table.ts}|${ru.ts}`;
   if (ruOverlay?.key !== key) ruOverlay = { key, table: applyRoutility(table, ru.values, mode) };
   return { ...ruOverlay.table, basis: table.basis, ratio: table.ratio,

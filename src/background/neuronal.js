@@ -376,6 +376,8 @@ export async function neuronalDemand(settings) {
       return value;
     }).finally(() => pending.delete(key)));
   }
+  // Passée d'une heure : l'ancienne table sert pendant que la neuve se charge.
+  if (hit?.value?.data) { pending.get(key).catch(() => {}); return hit.value.data; }
   return (await pending.get(key)).data || null;
 }
 

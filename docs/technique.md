@@ -2905,3 +2905,10 @@ par le worker. La vente (`content/item-sell.js`) se pose avant
 sans la retirer. Copies par `ronote:sale-copies`, envois par `ronote:sell-many` avec `only`, cinq copies par message ;
 code 2FA tapé dans le panneau (`ronote:2sv`). Ombre fermée et `isTrusted` : la page ne peut pas déclencher une vente.
 Si Roblox ne rend pas les copies, sa liste reste telle quelle. Réglage `quickSell`.
+
+### Values affichées sans attendre (25 déc.)
+
+La table Rolimon's (et RoUtility) expire au bout de 5 min. `getCatalog(settings, { fast: true })`, pour tout ce qui
+s'AFFICHE sur roblox.com, rend la table gardée si elle a moins de 24 h et charge la neuve derrière ; son écriture
+(`roli`, `routility`) redessine les pages. Alertes, portefeuille et Mass send gardent l'attente d'une table fraîche.
+La demande Neuronal n'est plus attendue que 250 ms (`partial` : la page redemande 2 s après). Test : `tools/test-values.mjs`.

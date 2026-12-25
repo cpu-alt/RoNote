@@ -418,7 +418,10 @@
     }
     if (changes.luckyCat) setLucky(changes.luckyCat.newValue);
     // Nouvelle table Rolimon's : on redemande tout de suite, sans attendre la minute.
-    if (changes.roli && enabled) { cache.clear(); retryAt = 0; schedule(); }
+    if ((changes.roli || changes.routility) && enabled) {
+      for (const v of invInfo.values()) v.old = true;      // les inventaires aussi : l'ancienne value reste affichée jusqu'à la neuve
+      cache.clear(); retryAt = 0; schedule();
+    }
     if (!changes.settings) return;
     const nextSettings = changes.settings.newValue || {};
     if (bannerKey(nextSettings) !== bannerKey(bannerSettings)) {
@@ -1239,7 +1242,7 @@
     for (const i of items) {
       const key = invKey(i);
       const cached = invInfo.get(key);
-      if (cached?.known || cached?.retryAt > Date.now() || seen.has(key)) continue;
+      if ((cached?.known && !cached.old) || cached?.retryAt > Date.now() || seen.has(key)) continue;
       seen.add(key);
       missing.push({ key, assetId: i.assetId || 0, bundleId: i.bundleId || 0, name: i.name || '', names: i.names || [], rap: i.rap ?? null });
     }
@@ -2653,7 +2656,8 @@
       render(analysis);
       markGone(page, analysis, sig, current);
       // Seule une réponse complète est gardée une minute ; une Value manquante se redemande.
-      if (result?.analysis?.valueAvailable) {
+      if (result?.partial) retryAt = Date.now() + 2000;       // la demande arrive : le reste est déjà affiché
+      else if (result?.analysis?.valueAvailable) {
         cache.set(sig, { analysis, at: Date.now() });
         if (cache.size > 20) cache.delete(cache.keys().next().value);
         retries = 0;

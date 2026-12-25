@@ -62,7 +62,7 @@
       if (next !== enabled) { enabled = next; info = null; infoKey = ''; retryAt = 0; if (!enabled) remove(); else schedule(); }
     }
     // Nouvelle table Rolimon's : la cote a pu bouger.
-    if (changes.roli && enabled) { infoKey = ''; retryAt = 0; schedule(); }
+    if ((changes.roli || changes.routility) && enabled) { infoKey = ''; retryAt = 0; schedule(); }
   });
 
   // Les tailles de la rangée « Best Price » de Roblox, relevées sur la page (25/12).
@@ -144,7 +144,7 @@
 
   function schedule() {
     if (dead || timer) return;
-    timer = setTimeout(run, 150);
+    timer = setTimeout(run, 40);
   }
 
   function shutdown() {
