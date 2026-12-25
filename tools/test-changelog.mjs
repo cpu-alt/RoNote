@@ -2,6 +2,7 @@
 // Usage : node tools/test-changelog.mjs
 import { readFileSync } from 'node:fs';
 import { RELEASES, isNewer as newer } from '../src/common/changelog.js';
+import { amoMetadata } from './amo-metadata.mjs';
 
 let passed = 0, failed = 0;
 function check(label, got, expected) {
@@ -24,6 +25,10 @@ check('2.18.10 est plus récente que 2.18.9', [newer('2.18.10', '2.18.9'), newer
 check('dates au format AAAA-MM-JJ', RELEASES.every(r => !r.date || /^\d{4}-\d{2}-\d{2}$/.test(r.date)), true);
 check('aucun emoji dans les textes',
   RELEASES.flatMap(r => [r.title, ...r.items]).every(s => !/\p{Extended_Pictographic}/u.test(s.fr + s.en)), true);
+
+const amo = amoMetadata().version;
+check('Mozilla reçoit les notes du relecteur et les nouveautés, en 3 000 caractères au plus',
+  [amo.approval_notes, amo.release_notes['en-US'], amo.release_notes.fr].every(t => t.includes('\n') && t.length <= 3000), true);
 
 console.log(`\n${passed} réussis, ${failed} échoués.`);
 if (failed) process.exit(1);

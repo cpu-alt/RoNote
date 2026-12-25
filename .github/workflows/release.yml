@@ -132,7 +132,7 @@ jobs:
         run: |
           # canvas.js est généré par Vite : Mozilla demande les sources, et les notes disent comment le reconstruire.
           git archive --format=zip -o sources.zip HEAD -- . ':(exclude)store-assets'
-          python -c "import json; print(json.dumps({'version': {'approval_notes': open('docs/notes-reviewer-firefox.txt', encoding='utf-8').read()}}))" > amo.json
+          node tools/amo-metadata.mjs > amo.json
           npx --yes web-ext sign \
             --source-dir dist/firefox \
             --channel listed \
