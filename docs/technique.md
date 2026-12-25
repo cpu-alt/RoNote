@@ -2837,16 +2837,22 @@ Mesuré : sur Roblox, 14 emplacements sur 14 appris en 7,3 s (9 demandes), écar
 
 ## Mon année (`src/wrapped/`, 25 déc.)
 
-- **Lecture** (`background/wrapped.js`) : c'est la page qui demande chaque pas (`ronote:wrapped`), donc rien ne tourne une fois
-  l'onglet fermé. Un pas = une page de la liste (50) ou 5 détails, 6 s au moins entre deux lots : 50 requêtes par minute, sous les 90
-  de la porte de débit que la surveillance partage. Un détail coûte une requête (`getTradeOnce`, v2 directe) et n'est jamais relu.
-  Gardé dans `storage.local.wrapped` (4 comptes × années), écrit un pas sur cinq ; un 429 arrête le pas sans rien marquer lu.
+- **Lecture** (`background/wrapped.js`) : la liste par 100, puis chaque détail par la **v1** de `trades.roblox.com`, limitée à 500 requêtes
+  par minute (mesuré le 25 déc. par les en-têtes `x-ratelimit-*`, la v2 est à 50). Porte à part `trades-v1` (400 par minute, attend la
+  minute suivante sous 60 restantes) : la surveillance n'est pas ralentie. La v1 ne décrit pas un bundle : ces trades passent par la v2,
+  6 toutes les 9 s. Un détail n'est jamais relu. Gardé dans `storage.local.wrapped` (4 comptes × années).
+- **Prête d'avance** : en décembre et janvier, chaque tour de surveillance fait un pas (`wrappedPrepare`), puis un coup d'œil toutes les 6 h.
+- **Départ sans attendre** : les scènes `quick` n'ont besoin que de la liste ; les autres se préparent pendant qu'elles jouent (`extend`,
+  wrapped.js) avec tout ce qui est lu à ce moment-là, dès 30 trades. Le bas de l'écran dit alors « sur tes N derniers trades lus ».
 - **Values d'aujourd'hui, et c'est écrit** : Roblox ne donne pas la value du jour du trade. « Plus beau trade » = le mieux vieilli. Un
   trade avec un item sans prix ne compte ni gagné ni perdu ; un projected sans value compte `projectedKeep` % de son RAP et n'est
   jamais « le plus gros item ».
-- **Lecture incomplète** (« Voir déjà ce qui est prêt ») : les écrans tirés des détails (meilleur trade, items, style) disparaissent
-  plutôt que de donner un faux « meilleur ».
-- **Scènes** (`scenes.js`) : tout est une fonction de l'instant, `render(toile, liste, i, s, données)`. Départ sans clic ; si le navigateur
-  refuse le son avant un premier geste, il part à ce geste. Pas d'export vidéo (retiré le 25 déc., MYd : ça se vit dans la page).
+- **Robux** : le résumé des transactions de Roblox, sur douze mois glissants (5 requêtes par minute, gardé 1 h). Format non documenté :
+  un champ absent ou inconnu disparaît, et sans total il n'y a pas d'écran.
+- **Scènes** (`scenes.js`) : du HTML animé en CSS, l'état normal est l'état final. `card.js` dessine la carte à partager (1080 × 1350).
+  L'avatar 3D est celui du Studio Flex, avec l'image de Roblox en repli. Pas d'export vidéo (MYd, 25 déc. : ça se vit dans la page).
+- **Musique** (`music.js`, `assets/wrapped/`) : trois morceaux composés en local par ACE-Step 1.5 (licence MIT) avec
+  `tools/wrapped-music.py`. Si le navigateur refuse le son avant un premier geste, il part à ce geste.
 - `prefers-reduced-motion` : chaque écran s'affiche fini, et on passe au suivant à la main.
-- Aperçu : `tools/preview/wrapped.html` (`?sheet` : toutes les scènes ; `?shot=4&s=0.2,1.5` : une scène à ces instants ; `?slow`, `?lang=en`).
+- Aperçu : `tools/preview/wrapped.html` (`?sheet=large|haut` : toutes les scènes ; `?shot=best&s=1.5` : une scène à cet instant ; `?card`,
+  `?slow`, `?anon`, `?lang=en`).

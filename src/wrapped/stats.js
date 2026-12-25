@@ -32,9 +32,10 @@ export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50 
   const [from, to] = yearRange(year);
   const list = trades.filter(x => x.at >= from && x.at < to).sort((a, b) => a.at - b.at);
 
-  const months = Array(12).fill(0), perDay = new Map(), partners = new Map();
+  const months = Array(12).fill(0), hours = Array(24).fill(0), week = Array(7).fill(0), perDay = new Map(), partners = new Map();
   for (const x of list) {
-    months[new Date(x.at).getMonth()]++;
+    const when = new Date(x.at);
+    months[when.getMonth()]++; hours[when.getHours()]++; week[when.getDay()]++;
     const k = dayKey(x.at);
     perDay.set(k, (perDay.get(k) || 0) + 1);
     if (x.partner?.id) {
@@ -44,8 +45,8 @@ export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50 
     }
   }
   const days = [...perDay].map(([at, n]) => ({ at, n }));
-  let streak = 0, run = 0, prev = 0;
-  for (const { at } of days) { run = prev && nextDay(prev) === at ? run + 1 : 1; prev = at; streak = Math.max(streak, run); }
+  let streak = 0, run = 0, prev = 0, pause = 0;
+  for (const { at } of days) { if (prev) pause = Math.max(pause, Math.round((at - prev) / 864e5) - 1); run = prev && nextDay(prev) === at ? run + 1 : 1; prev = at; streak = Math.max(streak, run); }
 
   // --- les items, pour les trades dont le détail est lu ---
   const read = ([assetId, bundleId, name, rap]) => {
@@ -64,6 +65,7 @@ export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50 
   }
   const sure = rated.filter(x => !x.blind && x.g > 0 && x.r > 0);
   const best = maxBy(sure.filter(x => x.net > 0), x => x.net);
+  const worst = maxBy(sure.filter(x => x.net < 0), x => -x.net);
   const wins = sure.filter(x => x.pct > 1).length;
 
   const received = rated.flatMap(x => x.get.map(i => ({ ...i, at: x.at }))).filter(i => i.worth && !i.soft);
@@ -71,6 +73,21 @@ export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50 
   const star = maxBy(received, i => i.worth);
   // Parti, et jamais revenu depuis dans un trade.
   const gone = maxBy(given.filter(i => i.key !== star?.key && !received.some(r => r.key === i.key && r.at >= i.at)), i => i.worth);
+
+  // L'habitué : l'item passé le plus souvent entre tes mains. L'éclair : reçu, puis reparti le plus vite.
+  const seen = new Map(), since = new Map();
+  for (const x of rated) for (const i of [...x.give, ...x.get]) { const e = seen.get(i.key) || { item: i, n: 0 }; e.n++; seen.set(i.key, e); }
+  const often = maxBy([...seen.values()], e => e.n), regular = often?.n > 2 ? { item: { ...often.item }, n: often.n } : null;
+  let flash = null;
+  for (const x of rated) {
+    for (const i of x.give) {
+      const got = since.get(i.key);
+      if (got && x.at > got && i.key !== regular?.item.key && (!flash || x.at - got < flash.ms)) flash = { item: { ...i }, ms: x.at - got };
+      since.delete(i.key);
+    }
+    for (const i of x.get) since.set(i.key, x.at);
+  }
+  const inTrades = { given: sum(rated, x => x.giveRobux), got: sum(rated, x => x.getRobux), tax: sum(rated, x => x.getRobux - netRobux(x.getRobux)) };
 
   // --- la courbe du compte : le dernier point d'avant l'année sert de départ ---
   const pts = portfolio.filter(p => p.v > 0).sort((a, b) => a.at - b.at);
@@ -82,12 +99,29 @@ export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50 
   const top = [...partners.values()].sort((a, b) => b.n - a.n);
   const stats = {
     year, trades: list.length, read: rated.length, months, topMonth: list.length ? months.indexOf(Math.max(...months)) : -1,
-    days, topDay: maxBy(days, d => d.n), streak, partners: top.length, top: top.slice(0, 3),
+    hours, week, pause, days, topDay: maxBy(days, d => d.n), streak, partners: top.length, top: top.slice(0, 3),
     items: sum(rated, x => x.give.length + x.get.length), moved: sum(rated, x => x.r),
     wins, sure: sure.length, winRate: sure.length ? Math.round(wins / sure.length * 100) : null, net: sum(sure, x => x.net),
-    best, star, gone, account
+    best, worst, star, gone, regular, flash, inTrades, account, biggest: Math.max(0, ...rated.map(x => x.give.length + x.get.length))
   };
   return { ...stats, style: list.length ? styleOf(stats, rated) : null };
+}
+
+/**
+ * Les Robux des douze derniers mois, d'après le résumé des transactions de Roblox. Une ligne inconnue ou à zéro n'est
+ * pas montrée. `like` : le même montant dépensé, en limiteds que tout le monde connaît.
+ */
+export function robuxYear(tx, cat) {
+  if (!tx) return null;
+  const v = (k) => Math.abs(Number(tx[k]) || 0);
+  const out = [['buy', v('purchasesTotal')], ['trade', v('tradeSystemCostsTotal')], ['ads', v('adSpendTotal')], ['group', v('individualToGroupTotal')]];
+  const inn = [['bought', v('currencyPurchasesTotal')], ['sale', v('salesTotal')], ['trade', v('tradeSystemEarningsTotal')], ['premium', v('premiumStipendsTotal') + v('subscriptionsTotal')], ['group', v('groupPayoutsTotal')], ['affiliate', v('affiliateSalesTotal') + v('premiumPayoutsTotal')]];
+  const spent = v('outgoingRobuxTotal') || sum(out, x => x[1]), earned = v('incomingRobuxTotal') || sum(inn, x => x[1]);
+  if (!spent && !earned) return null;
+  const clean = (l) => l.filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const known = [1365767, 1029025, 11748356, 1235488, 20573078, 48545806, 21070012].map(id => resolveItem({ assetId: id }, cat))
+    .filter(i => i.value > 0 && spent / i.value >= 1.5).sort((a, b) => b.value - a.value)[0];
+  return { spent, earned, out: clean(out), inn: clean(inn), like: known ? { name: known.name, n: Math.floor(spent / known.value), thumbs: thumbKeysFor(known) } : null };
 }
 
 /** `n` points au plus, le premier, le dernier et le sommet toujours gardés. */

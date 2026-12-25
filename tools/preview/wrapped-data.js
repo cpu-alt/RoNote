@@ -9,8 +9,9 @@ export function flexTrades(year, lite) {
   const pool = ITEMS.filter(x => x[2]), names = ['BuildWithMax', 'pixelcrow', 'LimitedLena', 'tradeur_du_93'], out = [];
   for (let i = 0; i < 164; i++) {
     const at = new Date(year, 0, 3 + Math.floor(Math.pow(rnd(), .8) * 340), 15).getTime(), k = rnd() < .16 ? 0 : Math.floor(rnd() * 60);
+    const hour = [21, 22, 20, 23, 18, 19, 0, 1, 13, 16, 21, 22, 9, 17][Math.floor(rnd() * 14)];
     const pick = (n) => Array.from({ length: n }, () => pool[3 + Math.floor(rnd() * (pool.length - 3))] || pool[5]).map(x => ({ assetId: x[0], name: x[1] }));
-    out.push({ id: i, at, partner: { id: 100 + k, name: names[k] || 'joueur_' + k }, d: lite({ offers: [{ user: { id: 1 }, robux: 0, userAssets: pick(1 + Math.floor(rnd() * 3)) }, { user: { id: 2 }, robux: rnd() < .2 ? 500 : 0, userAssets: pick(1 + Math.floor(rnd() * 2)) }] }, 1) });
+    out.push({ id: i, at: at + (hour - 15) * 36e5, partner: { id: 100 + k, name: names[k] || 'joueur_' + k }, d: lite({ offers: [{ user: { id: 1 }, robux: 0, userAssets: pick(1 + Math.floor(rnd() * 3)) }, { user: { id: 2 }, robux: rnd() < .2 ? 500 : 0, userAssets: pick(1 + Math.floor(rnd() * 2)) }] }, 1) });
   }
   const it = (n) => ({ assetId: ITEMS[n][0], name: ITEMS[n][1] }), best = new Date(year, 7, 14, 18).getTime();
   out.push({ id: 900, at: best, partner: { id: 100, name: names[0] }, d: lite({ offers: [{ user: { id: 1 }, robux: 2500, userAssets: [it(3), it(3), it(7)] }, { user: { id: 2 }, robux: 0, userAssets: [it(4), it(7)] }] }, 1) });
@@ -18,3 +19,6 @@ export function flexTrades(year, lite) {
   return out;
 }
 export const flexWallet = (year) => Array.from({ length: 300 }, (_, i) => ({ at: new Date(year - 1, 11, 25 + i * 1.2).getTime(), v: Math.round(420000 + i * 1300 + Math.sin(i / 14) * 60000 + Math.sin(i / 3) * 9000 - (i > 262 ? (i - 262) * 2400 : 0)) }));
+/** Le résumé des transactions, tel que Roblox le rend. */
+export const flexTx = { purchasesTotal: -184320, tradeSystemCostsTotal: -61500, adSpendTotal: -4200, individualToGroupTotal: -900, outgoingRobuxTotal: -250920,
+  currencyPurchasesTotal: 118000, salesTotal: 74210, tradeSystemEarningsTotal: 32900, premiumStipendsTotal: 26400, incomingRobuxTotal: 251510 };

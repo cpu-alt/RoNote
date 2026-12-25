@@ -4,48 +4,69 @@
 <meta charset="utf-8">
 <title>RoNote : aperçu de Mon année</title>
 <!-- La vraie page (src/wrapped/), sans extension : un faux `browser` et une année d'exemple passée par le vrai calcul.
-     ?lang=en|de ; ?slow : la lecture prend du temps ; ?shot=2&s=3.1 : la scène n° 2 figée à 3,1 s ; ?sheet : toutes les scènes finies. -->
+     ?lang=en|de ; ?anon ; ?slow : la lecture prend du temps ; ?shot=best&s=3.1 : une scène figée à 3,1 s (99 = finie) ;
+     ?card : la carte à partager ; ?m3d=<adresse rbxcdn d'un JSON 3D> : le modèle 3D ; ?sheet=large|haut : toutes les scènes finies. -->
 <base href="../../src/wrapped/">
 <link rel="stylesheet" href="wrapped.css">
 </head>
-<body data-step="load">
+<body data-step="load" data-room="blue">
 <script type="module">
   const q = new URLSearchParams(location.search), mem = { settings: { lang: q.get('lang') || 'fr' } };
   const im = (hash, size = '420/420/Hat') => `https://tr.rbxcdn.com/${hash}/${size}/Png/noFilter`;
-  const data = () => {
-    const d = yearStats({ trades: flexTrades(Y, lite), cat: flexCat, portfolio: flexWallet(Y), year: Y });
-    const pics = { 1365767: '33ebc9fedab2e19a669b6686ad7a656b', 1029025: '1de084fa35fdeace0b12fd5b21077677', 20573078: '1985eb1fd025811e5510ee3b9e123318', 1235488: 'd0db3468dbf03000a63aea76ed970dcf', 11748356: 'd239b55c4dd1c98964a60b962db50d05', 439945661: '570a262a110ba320a89eaee2784fd60d' };
-    [...d.best.give, ...d.best.get, d.star, d.gone].forEach(x => { if (x) x.img = im('180DAY-' + pics[x.key.slice(1)]); });
-    return { ...d, me: { id: 1, name: 'RoNoteDemo', created: Date.UTC(2017, 4, 2), img: im('30DAY-Avatar-131CB9651F81D53857315F49BBE8ABA7-Png', '720/720/Avatar') } };
-  };
+  const slow = q.has('slow');
   let n = 0;
+  const data = () => {
+    const trades = flexTrades(Y, lite);
+    if (slow) trades.sort((a, b) => b.at - a.at).forEach((x, i) => { if (i >= n) x.d = null; });
+    const d = yearStats({ trades, cat: flexCat, portfolio: flexWallet(Y), year: Y });
+    d.robux = robuxYear(flexTx, flexCat);
+    const pics = { 1365767: '33ebc9fedab2e19a669b6686ad7a656b', 1029025: '1de084fa35fdeace0b12fd5b21077677', 20573078: '1985eb1fd025811e5510ee3b9e123318', 1235488: 'd0db3468dbf03000a63aea76ed970dcf', 11748356: 'd239b55c4dd1c98964a60b962db50d05', 439945661: '570a262a110ba320a89eaee2784fd60d' };
+    [d.best, d.worst].filter(Boolean).flatMap(x => [...x.give, ...x.get]).concat([d.star, d.gone, d.regular?.item, d.flash?.item, d.robux.like].filter(Boolean)).forEach(x => { x.img = im('180DAY-' + pics[(x.key || x.thumbs[0].replace(':', '')).slice(1)]); });
+    const img = im('30DAY-Avatar-131CB9651F81D53857315F49BBE8ABA7-Png', '720/720/Avatar');
+    if (d.top[1]) d.top[1].img = img;
+    return { ...d, me: { id: 1, name: 'RoNoteDemo', created: Date.UTC(2017, 4, 2), img } };
+  };
   globalThis.browser = {
     runtime: { id: 'preview', getURL: (p) => new URL('../' + p, document.baseURI).href, sendMessage: async (m) => {
       if (m.type === 'ronote:wrapped-data') return data();
-      if (q.has('slow')) await new Promise(r => setTimeout(r, 700));
-      return { listed: true, total: 530, read: q.has('slow') ? Math.min(530, n += 45) : 530, wait: 0, error: '' };
+      if (slow) await new Promise(r => setTimeout(r, 1500));
+      return { listed: true, total: 166, read: slow ? Math.min(166, n += 20) : 166, wait: 0, error: '' };
     } },
     storage: { onChanged: { addListener() {} }, sync: { get: async () => ({}), set: async () => {} }, local: { get: async (k) => (k == null ? mem : Object.fromEntries([].concat(k).filter(x => x in mem).map(x => [x, mem[x]]))), set: async (o) => Object.assign(mem, o) } }
   };
+  const m3d = q.get('m3d'), realFetch = window.fetch.bind(window);
+  window.fetch = (u, o) => (String(u).includes('/avatar-3d') ? Promise.resolve(new Response(JSON.stringify(m3d ? { state: 'Completed', imageUrl: m3d } : { state: 'Blocked' }))) : realFetch(u, o));
   // Après le faux `browser` : shim.js le lit à son chargement.
-  const { yearStats, lite } = await import('../../src/wrapped/stats.js'), Y = (await import('../../src/common/utils.js')).yearOf();
-  const { flexCat, flexTrades, flexWallet } = await import('../../tools/preview/wrapped-data.js');
-  const doc = new DOMParser().parseFromString(await (await fetch('wrapped.html')).text(), 'text/html');
-  doc.querySelectorAll('script').forEach(x => x.remove());
-  document.body.append(...doc.body.childNodes);
+  const { yearStats, robuxYear, lite } = await import('../../src/wrapped/stats.js'), Y = (await import('../../src/common/utils.js')).yearOf();
+  const { flexCat, flexTrades, flexWallet, flexTx } = await import('../../tools/preview/wrapped-data.js');
+  const { setLang } = await import('../../src/common/i18n.js'), { sceneHtml, playlist } = await import('../../src/wrapped/scenes.js');
+  setLang(mem.settings.lang);
+  const d = { ...data(), show: !q.has('anon') }, list = playlist(d);
 
-  if (q.has('shot') || q.has('sheet')) {
-    const { setLang } = await import('../../src/common/i18n.js');
-    const { render, playlist } = await import('../../src/wrapped/scenes.js');
-    setLang(mem.settings.lang);
-    const d = { ...data(), show: !q.has('anon') }, list = playlist(d), one = (src) => new Promise(r => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+  if (q.has('sheet')) {
+    const [w, h, k, cols] = q.get('sheet') === 'haut' ? [430, 860, 0.7, 5] : [1280, 720, 0.49, 3];
+    document.body.style.cssText = `display:grid;grid-template-columns:repeat(${cols},${w * k}px);gap:6px;height:auto;overflow:auto`;
+    document.body.innerHTML = list.map(x => `<div style="width:${w * k}px;height:${h * k}px;overflow:hidden"><iframe src="${location.pathname}?shot=${x.id}&s=99&lang=${mem.settings.lang}${q.has('anon') ? '&anon' : ''}" style="border:0;width:${w}px;height:${h}px;transform:scale(${k});transform-origin:0 0"></iframe></div>`).join('');
+  } else if (q.has('card')) {
+    const { drawCard } = await import('../../src/wrapped/card.js'), one = (src) => new Promise(r => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
     await document.fonts.load('900 40px Onest');
-    const urls = [...new Set([d.me.img, d.star?.img, d.gone?.img, ...[...(d.best?.give || []), ...(d.best?.get || [])].map(x => x.img)].filter(Boolean))]; d.images = new Map(await Promise.all(urls.map(async u => [u, await one(u)]))); d.logo = await one('../icons/icon128.png');
-    document.body.replaceChildren(); document.body.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:8px;align-content:start;justify-content:stretch';
-    const times = q.has('sheet') ? list.map((_, i) => [i, 99]) : (q.get('s') || '1').split(',').map(x => [Number(q.get('shot')), Number(x)]);
-    for (const [i, s] of times) { const c = Object.assign(document.createElement('canvas'), { width: 540, height: 960 }); c.style.width = '100%'; render(c, list, i, s, d); document.body.append(c); }
-    document.title = 'ok ' + list.map(x => x.id).join(' ');
-  } else await import('../../src/wrapped/wrapped.js');
+    const c = drawCard(d, await one(d.me.img), await one('../icons/icon128.png'));
+    c.style.height = '100vh'; document.body.replaceChildren(c);
+  } else {
+    const doc = new DOMParser().parseFromString(await (await fetch('wrapped.html')).text(), 'text/html');
+    doc.querySelectorAll('script').forEach(x => x.remove());
+    document.body.append(...doc.body.childNodes);
+    if (!q.has('shot')) await import('../../src/wrapped/wrapped.js');
+    else {
+      const it = list.find(x => x.id === q.get('shot'));
+      Object.assign(document.body.dataset, { step: 'play', room: it.room });
+      document.querySelector('#stage').innerHTML = `<section class="scene in s-${it.id}">${sceneHtml(it.id, d)}</section>`;
+      const av = document.querySelector('[data-avatar]');
+      if (av) { av.hidden = !d.show; av.innerHTML = `<img src="${d.me.img}" alt="">`; }
+      const s = Number(q.get('s') || 99);
+      document.getAnimations().forEach((a) => { const end = a.effect.getComputedTiming().endTime; a.pause(); a.currentTime = Math.min(s * 1000, end === Infinity ? 0 : end); });
+    }
+  }
 </script>
 </body>
 </html>

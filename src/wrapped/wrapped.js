@@ -1,60 +1,66 @@
 /**
  * MON ANNÉE : LA PAGE
  *
- * Elle fait lire l'année au service worker, un pas à la fois (background/wrapped.js), puis joue les scènes
- * (scenes.js) comme des stories, dès que tout est lu : clic, flèches, Espace, appui long pour figer.
+ * Elle démarre dès que la liste des trades est lue (quelques secondes) : les premières scènes n'ont pas besoin des
+ * détails, qui continuent d'arriver pendant ce temps (background/wrapped.js). Les suivantes sont préparées juste avant
+ * leur tour, avec tout ce qui est lu à ce moment-là. Clic, flèches, Espace, M, N ; appui long : tout se fige.
  */
 import { t } from '../common/i18n.js';
 import { $, ask, applyLang, REDUCED_MOTION } from '../common/ui.js';
 import { ic, fillIcons } from '../common/icons.js';
 import { sleep, yearOf } from '../common/utils.js';
 import { getSettings } from '../common/state.js';
-import { W, H, render, playlist, sayScene } from './scenes.js';
+import { load as load3d, view, cameraFor } from '../flex/avatar3d.js';
+import { full, playlist, sayScene, sceneHtml, ORDER } from './scenes.js';
+import { drawCard } from './card.js';
+import { player } from './music.js';
 
-const SOUND = new URL('../assets/flex/sounds/slowed.mp3', import.meta.url).href, VOL = 0.5;
-const YEAR = yearOf();
-const view = $('#view'), stage = $('#stage'), bars = $('#bars');
+const YEAR = yearOf(), body = document.body, stage = $('#stage'), bars = $('#bars');
 const pref = { get: (k, or) => { try { return localStorage.getItem('wrapped:' + k) ?? or; } catch { return or; } }, set: (k, v) => { try { localStorage.setItem('wrapped:' + k, v); } catch { /* préférence d'affichage */ } } };
+const music = player(Number(pref.get('track', '0')) || 0);
+music.mute(pref.get('mute', '') === '1');
 
-let D = null, list = [], i = 0, s = 0, paused = false, held = false, last = 0, skipped = false;
-const music = Object.assign(new Audio(SOUND), { loop: true, volume: VOL, muted: pref.get('mute', '') === '1' });
+let D = null, list = [], i = 0, s = 0, paused = false, held = false, over = false, last = 0;
+let whole = false, refreshed = null;            // `whole` : la liste des scènes contient celles des détails
+let state = { listed: false, total: 0, read: 0 }, done = false;
 
 /* ---------------------------------- lecture de l'année --------------------------------- */
-const MSG = {
-  rate: () => t('Roblox demande une pause. Ça reprend tout seul.'),
-  network: () => t('Roblox ne répond pas. Nouvel essai dans un instant.'),
-};
-const WHOLE = new Intl.NumberFormat();
+const MSG = { rate: () => t('Roblox demande une pause. Ça reprend tout seul.'), network: () => t('Roblox ne répond pas. Nouvel essai dans un instant.') };
 
-async function collect() {
-  let r = await ask({ type: 'ronote:wrapped', year: YEAR, fresh: true }), silent = 0;
-  while (!skipped) {
-    if (!r) { if (++silent > 5) return 'network'; await sleep(3000); }
-    else {
-      silent = 0;
-      if (r.error === 'auth') return 'auth';
-      const part = r.total ? r.read / r.total : 0;
-      $('#c-gauge').style.setProperty('--p', r.listed ? part : 0);
-      $('#c-gauge').setAttribute('aria-valuenow', Math.round(part * 100));
-      if (r.listed && r.read === r.total) return '';
-      const mins = Math.ceil((r.total - r.read) / 50);
-      $('#c-note').textContent = MSG[r.error]?.() || (!r.listed ? t('{n} trades trouvés', { n: WHOLE.format(r.total) })
-        : t('{a} trades lus sur {b}, encore {m} min environ. Tu peux fermer : la suite reprendra ici.', { a: WHOLE.format(r.read), b: WHOLE.format(r.total), m: mins }));
-      $('#skip').hidden = !(r.listed && mins > 1);
-      for (let w = r.wait; w > 0 && !skipped; w--) await sleep(1000);
-    }
-    if (!skipped) r = await ask({ type: 'ronote:wrapped', year: YEAR });
+/** Avance tant que la page est ouverte. `onStep` à chaque pas ; s'arrête quand tout est lu. */
+async function collect(onStep) {
+  let fresh = true, silent = 0;
+  for (;;) {
+    const r = await ask({ type: 'ronote:wrapped', year: YEAR, fresh });
+    if (!r) { if (++silent > 5) return onStep({ error: 'silent' }); await sleep(2000); continue; }
+    silent = 0; fresh = false; state = r;
+    done = r.listed && r.read === r.total;
+    onStep(r);
+    if (r.error === 'auth' || done) return undefined;
+    if (r.wait) await sleep(r.wait * 1000);
   }
-  return '';
 }
-
-const loadImg = (src) => new Promise((res) => {
-  if (!src) return res(null);
-  const im = new Image();
-  im.crossOrigin = 'anonymous';                      // sans quoi la toile refuserait l'export
-  im.onload = () => res(im); im.onerror = () => res(null); im.src = src;
-  setTimeout(() => res(null), 12e3);
+/** Prêt à jouer : la liste est là, et un premier lot de détails (ou un souci qui durerait). */
+const ready = new Promise((ok, ko) => {
+  setTimeout(() => collect((r) => {
+    if (r.error === 'auth') return ko(new Error(t('Connecte-toi à Roblox, puis rouvre cette page.')));
+    if (r.error === 'silent') return ko(new Error(t('RoNote ne répond pas. Recharge la page.')));
+    $('#c-gauge').style.setProperty('--p', r.listed ? Math.min(1, 0.5 + r.read / Math.max(1, Math.min(r.total, 60)) / 2) : Math.min(0.5, r.total / 2000));
+    $('#c-note').textContent = MSG[r.error]?.() || (r.total ? t('{n} trades trouvés', { n: full(r.total) }) : '');
+    if (r.listed && (r.read >= Math.min(r.total, 40) || r.error)) ok();
+    return undefined;
+  }).catch(ko));
 });
+
+const getData = async () => {
+  const d = await ask({ type: 'ronote:wrapped-data', year: YEAR });
+  if (!d || d.error) return null;
+  d.show = D ? D.show : pref.get('names', '1') === '1';
+  // Les images d'avance : une scène ne commence jamais sur un trou.
+  const urls = [d.me.img, d.robux?.like?.img, ...[d.best, d.worst].filter(Boolean).flatMap(x => [...x.give, ...x.get].map(y => y.img)), ...[d.star, d.gone, d.regular?.item, d.flash?.item].map(x => x?.img), ...d.top.map(x => x.img)];
+  await Promise.race([Promise.all([...new Set(urls.filter(Boolean))].map(u => { const im = new Image(); im.src = u; return im.decode().catch(() => {}); })), sleep(4000)]);
+  return d;
+};
 
 async function boot() {
   const set = await getSettings();
@@ -63,89 +69,122 @@ async function boot() {
   fillIcons(document);
   $('#c-year').innerHTML = [...String(YEAR)].map((c, k) => `<span style="--n:${k}">${c}</span>`).join('');
   paintButtons();
-  const why = await collect();
-  if (why) return stuck(why === 'auth' ? t('Connecte-toi à Roblox, puis rouvre cette page.') : t('RoNote ne répond pas. Recharge la page.'));
-  $('#skip').hidden = true;
-  $('#c-note').textContent = '';
-  D = await ask({ type: 'ronote:wrapped-data', year: YEAR });
-  if (!D || D.error) return stuck(t('RoNote ne répond pas. Recharge la page.'));
+  try { await ready; } catch (e) { return stuck(e.message); }
+  D = await getData();
+  if (!D) return stuck(t('RoNote ne répond pas. Recharge la page.'));
   if (!D.trades && !D.account) return stuck(t('Aucun trade terminé en {y} pour l’instant.', { y: YEAR }));
-  D.show = pref.get('names', '1') === '1';
-  const urls = [...new Set([D.me.img, D.star?.img, D.gone?.img, ...(D.best ? [...D.best.give, ...D.best.get].map(x => x.img) : []), ...D.top.map(x => x.img)].filter(Boolean))];
-  const [imgs, logo] = await Promise.all([Promise.all(urls.map(loadImg)), loadImg('../icons/icon128.png'), document.fonts.load('900 40px Onest').catch(() => {})]);
-  D.images = new Map(urls.map((u, k) => [u, imgs[k]]));
-  D.logo = logo;
-  list = playlist(D);
-  bars.innerHTML = list.map(() => '<i></i>').join('');
+  $('#c-gauge').style.setProperty('--p', 1);
+  await Promise.race([Promise.all([avatar.load(D.me.id), document.fonts.load('900 40px Onest')]).catch(() => {}), sleep(3500)]);
+  whole = done;
+  list = playlist(D, !whole);
+  paintBars();
   // Rien à cliquer : ça part tout seul, une fois l'onglet sous les yeux.
   if (document.hidden) await new Promise(ok => document.addEventListener('visibilitychange', ok, { once: true }));
-  document.body.dataset.step = 'leave';              // les textes de l'attente s'effacent, le même bleu reste
-  if (!REDUCED_MOTION) await sleep(380);
-  start();
+  body.dataset.step = 'leave';
+  if (!REDUCED_MOTION) await sleep(400);
+  body.dataset.step = 'play';
+  music.start();
+  go(0);
+  last = performance.now();
+  requestAnimationFrame(tick);
+  return undefined;
 }
-function stuck(text) {
-  $('#c-lead').textContent = text; $('#c-note').textContent = '';
-  $('#c-gauge').hidden = $('#skip').hidden = true;
+function stuck(text) { $('#c-lead').textContent = text; $('#c-note').textContent = ''; $('#c-gauge').remove(); }
+
+/** Les scènes des détails, ajoutées à la suite avec ce qui est lu maintenant. Celles déjà vues ne bougent pas. */
+function extend() {
+  refreshed ||= getData().then((d) => {
+    if (d) D = d;
+    const seen = new Set(list.map(x => x.id));
+    list = [...list, ...playlist(D).filter(x => !seen.has(x.id))].sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+    whole = true;
+    paintBars();
+  });
+  return refreshed;
 }
 
+/* ---------------------------------- l'avatar en 3D --------------------------------- */
+const avatar = {
+  canvas: null, draw: null, meta: null, born: 0,
+  async load(id) {
+    const model = await load3d(id), c = document.createElement('canvas');
+    this.draw = view(c, model); this.meta = model.meta; this.canvas = c;
+  },
+  /** Le modèle s'il est là, sinon l'image de Roblox. Caché avec les pseudos. */
+  mount(root) {
+    const slot = root.querySelector('[data-avatar]');
+    if (!slot) return;
+    slot.hidden = !D.show || !(this.draw || D.me.img);
+    if (this.draw) { slot.replaceChildren(this.canvas); this.born = performance.now(); } else if (D.me.img) slot.innerHTML = `<img src="${D.me.img}" alt="" draggable="false">`;
+  },
+  paint(now) {
+    if (!this.draw || !this.canvas.isConnected || !this.canvas.clientWidth) return;
+    // Il entre en tournant, puis se balance doucement.
+    const a = REDUCED_MOTION ? 9 : (now - this.born) / 1000, turn = -200 * Math.pow(Math.max(0, 1 - a / 1.9), 3) + (REDUCED_MOTION ? 0 : 24 * Math.sin(Math.max(0, a - 0.6) * 0.8));
+    const fov = this.meta.camera.fov;
+    this.draw(cameraFor(this.meta, 2, { fov, rot: turn, dist: 1 }), fov);
+  },
+};
+
 /* ---------------------------------- la lecture --------------------------------- */
-function size() {
-  const w = Math.min(W, Math.round(stage.clientWidth * Math.min(2, devicePixelRatio || 1))), h = Math.round(w * H / W);
-  if (view.width !== w || view.height !== h) Object.assign(view, { width: w, height: h });
+function paintBars() { bars.innerHTML = list.map((_, k) => `<i style="--p:${k < i ? 1 : 0}"></i>`).join(''); }
+function show(id) {
+  for (const old of stage.querySelectorAll('.scene:not(.out)')) { old.classList.add('out'); old.classList.remove('in'); setTimeout(() => old.remove(), REDUCED_MOTION ? 0 : 290); }
+  const el = Object.assign(document.createElement('section'), { className: `scene in s-${id}`, innerHTML: sceneHtml(id, D) });
+  el.dataset.room = list[i].room;
+  stage.append(el);
+  avatar.mount(el);
 }
-function draw() {
-  size();
-  render(view, list, i, s, D, REDUCED_MOTION);
-}
-function go(to, from = 0) {
-  i = Math.min(list.length - 1, Math.max(0, to)); s = from;
-  stage.dataset.theme = document.body.dataset.theme = list[i].theme;
+async function go(to) {
+  // Au bout des scènes rapides : celles des détails se préparent ; on n'attend que si elles ne sont pas là.
+  if (!whole && to >= list.length - 1) { const wait = extend(); if (to >= list.length) await wait; }
+  i = Math.min(list.length - 1, Math.max(0, to)); s = 0; over = false;
+  if (body.dataset.room !== list[i].room) {
+    for (const r of document.querySelectorAll('.rooms i')) r.classList.toggle('was', r.className.startsWith('r-' + body.dataset.room));
+    body.dataset.room = list[i].room;
+  }
+  body.toggleAttribute('data-last', whole && i === list.length - 1);
   $('#prev').disabled = i === 0;
-  ended(false);
-  $('#say').textContent = sayScene(list[i], D);
+  $('#say').textContent = sayScene(list[i].id, D);
   [...bars.children].forEach((b, k) => b.style.setProperty('--p', k < i ? 1 : 0));
-  draw();
+  show(list[i].id);
+  paintButtons();
+}
+let moving = false;
+/** Suivant ; après la dernière scène, l'année recommence. */
+async function step(d) {
+  if (moving) return;
+  moving = true;
+  try { await go(d > 0 && whole && i === list.length - 1 ? 0 : i + d); } finally { moving = false; }
 }
 function tick(now) {
   requestAnimationFrame(tick);
   const dt = Math.min(0.1, (now - last) / 1000);     // un onglet qui revient ne saute pas de scène
   last = now;
-  if (paused || held || REDUCED_MOTION) return;
+  avatar.paint(now);
+  const lv = music.levels();
+  $('#sound').querySelectorAll('.eq i').forEach((e, k) => e.style.setProperty('--e', (0.18 + lv[k] * 0.82).toFixed(2)));
+  if (!REDUCED_MOTION) body.style.setProperty('--beat', (lv[0] * lv[0]).toFixed(3));
+  if (paused || held || moving || REDUCED_MOTION) return;
   s += dt;
-  if (s >= list[i].dur && i < list.length - 1) return go(i + 1, s - list[i].dur);
-  if (s >= list[i].dur) ended(true);
-  bars.children[i].style.setProperty('--p', Math.min(1, s / list[i].dur));
-  draw();
+  bars.children[i]?.style.setProperty('--p', Math.min(1, s / list[i].dur));
+  if (s < list[i].dur) return;
+  if (whole && i === list.length - 1) { if (!over) { over = true; paintButtons(); } } else step(1);
 }
-/** Le dernier écran est fini : le bouton pause propose de rejouer. */
-let over = false;
-function ended(on) { if (over !== on) { over = on; paintButtons(); } }
-function start() {
-  document.body.dataset.step = 'play';
-  paused = false;
-  sound();
-  go(0);
-  last = performance.now();
-  requestAnimationFrame(tick);
-}
-/** Le navigateur peut refuser le son tant qu'on n'a touché à rien : il part alors au premier geste. */
-const sound = () => { if (paused || music.muted || document.hidden) music.pause(); else music.play().catch(() => {}); };
-function pause(on) {
-  paused = on;
-  sound();
-  paintButtons();
-}
-/** Suivant ; après la dernière scène, l'année recommence. */
-const step = (d) => go(d > 0 && i === list.length - 1 ? 0 : i + d);
+function freeze() { const on = paused || held; body.classList.toggle('paused', on); music.behind(on); }
+function pause(on) { paused = on; freeze(); paintButtons(); }
+const again = () => { paused = false; freeze(); go(0); };
+const toggle = () => (over ? again() : pause(!paused));
 
 function paintButtons() {
   // Une icône n'est remplacée que si elle change : son petit rebond ne joue qu'à ce moment-là.
   const set = (id, icon, label) => { const b = $(id); if (b.dataset.icon !== icon) { b.dataset.icon = icon; b.innerHTML = ic(icon); } b.setAttribute('aria-label', label); };
   if (over) set('#play', 'refresh', t('Revoir depuis le début'));
   else set('#play', paused ? 'play' : 'pause', paused ? t('Reprendre (Espace)') : t('Pause (Espace)'));
+  $('#track').innerHTML = `<b>${music.track + 1}</b>`;
   $('#sound').setAttribute('aria-label', music.muted ? t('Mettre le son (M)') : t('Couper le son (M)'));
-  const show = D ? D.show : pref.get('names', '1') === '1';
-  set('#names', show ? 'eye' : 'eye-off', show ? t('Cacher les pseudos et ton avatar') : t('Montrer les pseudos et ton avatar'));
+  const on = D ? D.show : pref.get('names', '1') === '1';
+  set('#names', on ? 'eye' : 'eye-off', on ? t('Cacher les pseudos et ton avatar') : t('Montrer les pseudos et ton avatar'));
 }
 
 /* ---------------------------------- partager --------------------------------- */
@@ -155,56 +194,55 @@ function toast(text) {
   clearTimeout(toastAt);
   toastAt = setTimeout(() => $('#toast').classList.remove('on'), 3200);
 }
-/** L'icône devient une coche, puis revient. */
-function done(id, icon) {
-  const b = $(id);
-  b.innerHTML = ic('check'); b.classList.add('ok');
-  clearTimeout(done[id]);
-  done[id] = setTimeout(() => { b.innerHTML = ic(icon); b.classList.remove('ok'); }, 1500);
-}
-function save(blob) {
-  const url = URL.createObjectURL(blob);
-  Object.assign(document.createElement('a'), { href: url, download: `ronote-${YEAR}-${list[i].id}.png` }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 60e3);
-}
-/** La scène affichée, finie, en pleine taille. */
-const shot = () => new Promise((ok, ko) => {
-  const c = Object.assign(document.createElement('canvas'), { width: W, height: H });
-  render(c, list, i, 0, D, true);
-  c.toBlob(b => (b ? ok(b) : ko(new Error('png'))), 'image/png');
+const loadImg = (src) => new Promise((ok) => {
+  if (!src) return ok(null);
+  const im = Object.assign(new Image(), { crossOrigin: 'anonymous', onload: () => ok(im), onerror: () => ok(null), src });   // sans crossOrigin, la toile refuse l'export
+  return undefined;
 });
+const card = async () => {
+  const c = drawCard(D, await loadImg(D.me.img), await loadImg('../icons/icon128.png'));
+  return new Promise((ok, ko) => c.toBlob(b => (b ? ok(b) : ko(new Error('png'))), 'image/png'));
+};
+const ACT = {
+  again,
+  copy: (b) => navigator.clipboard.write([new ClipboardItem({ 'image/png': card() })])
+    .then(() => { flash(b); toast(t('Image copiée. Colle-la où tu veux.')); }, () => toast(t('La copie a été refusée. Télécharge l’image à la place.'))),
+  image: (b) => card().then((blob) => {
+    const url = URL.createObjectURL(blob);
+    Object.assign(document.createElement('a'), { href: url, download: `ronote-${YEAR}.png` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 60e3);
+    flash(b); toast(t('Image téléchargée.'));
+  }, () => toast(t('L’image n’a pas pu être créée.'))),
+};
+function flash(b) { b.classList.add('ok'); setTimeout(() => b.classList.remove('ok'), 1500); }
 
 /* ---------------------------------- commandes --------------------------------- */
-$('#skip').onclick = () => { skipped = true; $('#skip').hidden = true; };
-const toggle = () => { if (over) { paused = false; sound(); go(0); } else pause(!paused); };
+stage.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](b); });
 $('#play').onclick = toggle;
-$('#sound').onclick = () => { music.muted = !music.muted; pref.set('mute', music.muted ? '1' : ''); pause(paused); };
-$('#names').onclick = () => { D.show = !D.show; pref.set('names', D.show ? '1' : '0'); paintButtons(); draw(); };
-$('#image').onclick = () => shot().then(b => { save(b); done('#image', 'download'); toast(t('Image téléchargée.')); }, () => toast(t('L’image n’a pas pu être créée.')));
-$('#copy').onclick = () => navigator.clipboard.write([new ClipboardItem({ 'image/png': shot() })])
-  .then(() => { done('#copy', 'copy'); toast(t('Image copiée. Colle-la où tu veux.')); }, () => toast(t('La copie a été refusée. Télécharge l’image à la place.')));
+$('#sound').onclick = () => { music.mute(!music.muted); pref.set('mute', music.muted ? '1' : ''); paintButtons(); };
+$('#track').onclick = () => { if (music.muted) music.mute(false); pref.set('track', music.next()); paintButtons(); };
+$('#names').onclick = () => { D.show = !D.show; pref.set('names', D.show ? '1' : '0'); go(i); };
 $('#close').onclick = () => close();
-
-// Appui long : l'image se fige, et le relâcher ne change pas de scène.
+// Appui long : tout se fige, et le relâcher ne change pas de scène.
 let downAt = 0;
 for (const [id, d] of [['#prev', -1], ['#next', 1]]) {
-  const b = $(id);
-  b.addEventListener('pointerdown', () => { downAt = performance.now(); held = true; stage.classList.add('held'); });
-  b.addEventListener('click', (e) => { if (e.detail === 0 || performance.now() - downAt < 300) step(d); });
+  $(id).addEventListener('pointerdown', () => { downAt = performance.now(); held = true; setTimeout(() => { if (held) freeze(); }, 250); });
+  $(id).addEventListener('click', (e) => { if (e.detail === 0 || performance.now() - downAt < 300) step(d); });
 }
-for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { held = false; stage.classList.remove('held'); });
-document.addEventListener('visibilitychange', () => { if (document.body.dataset.step === 'play') sound(); });
-for (const ev of ['pointerup', 'keyup']) addEventListener(ev, () => { if (document.body.dataset.step === 'play' && music.paused) sound(); });
-addEventListener('resize', () => { if (document.body.dataset.step === 'play') draw(); });
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { if (held) { held = false; freeze(); } });
+// Le navigateur peut refuser le son tant qu'on n'a touché à rien : il part alors au premier geste.
+for (const ev of ['pointerup', 'keyup']) addEventListener(ev, () => { if (body.dataset.step === 'play' && music.blocked) music.start(); });
+document.addEventListener('visibilitychange', () => music.hide(document.hidden));
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { close(); return; }
-  if (document.body.dataset.step !== 'play' || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'ArrowRight') step(1);
-  else if (e.key === 'ArrowLeft') step(-1);
-  else if (e.key === ' ') { e.preventDefault(); toggle(); }
-  else if (e.key.toLowerCase() === 'm') $('#sound').click();
+  if (e.key === 'Escape') return close();
+  if (body.dataset.step !== 'play' || e.ctrlKey || e.metaKey || e.altKey) return undefined;
+  const k = e.key.toLowerCase();
+  if (k === 'arrowright') step(1);
+  else if (k === 'arrowleft') step(-1);
+  else if (k === ' ' && !e.target.closest?.('button')) { e.preventDefault(); toggle(); }
+  else if (k === 'm') $('#sound').click();
+  else if (k === 'n') $('#track').click();
+  return undefined;
 });
-
-for (const ev of ['play', 'pause']) music.addEventListener(ev, () => $('#sound').classList.toggle('on', !music.paused));
 
 boot();

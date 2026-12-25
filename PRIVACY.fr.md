@@ -24,13 +24,14 @@ Depuis ton navigateur, quand tu es connecté à Roblox :
 - **tes dernières ventes** : pour te prévenir quand un item se vend. Se coupe dans les réglages ;
 - **tes derniers messages privés sur Roblox** : l'expéditeur et le début du texte, seulement pour afficher la notification. RoNote garde l'identifiant du message pour ne pas sonner deux fois, jamais son texte. Se coupe dans les réglages ;
 - **ton solde de Robux** : seulement quand la garde-robe affiche ce qu'il te resterait après un achat. Il n'est pas gardé ;
+- **le résumé de tes transactions Robux** : tes totaux dépensés et reçus sur douze mois, par catégorie, pour « Mon année ». Gardé sur ton ordinateur ;
 - **les informations publiques des autres joueurs** : profil, présence en ligne, items échangeables, quand tu ouvres leur fiche ou prépares un trade.
 
 ## Où c'est rangé
 
 Dans le **stockage local** de ton navigateur, sur ton ordinateur : réglages, suivi des trades,
 historique de la valeur du compte, journal, trades terminés relus pour « Mon année » (items, date et
-partenaire), images et sons importés.
+partenaire ; lus d'avance en décembre et janvier) et totaux de Robux, images et sons importés.
 
 **Synchroniser mes appareils (coupé par défaut).** La synchronisation de ton navigateur (Google, Microsoft
 ou Mozilla) transporte alors vers tes autres appareils : tes réglages, ta Watchlist, les joueurs suivis,

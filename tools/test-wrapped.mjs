@@ -3,7 +3,7 @@
 const mem = {};
 globalThis.browser = { runtime: { id: 'test', getURL: (p) => p }, storage: { onChanged: { addListener() {} },
   local: { get: async (k) => (k == null ? structuredClone(mem) : Object.fromEntries([].concat(k).filter(x => x in mem).map(x => [x, structuredClone(mem[x])]))), set: async (o) => { Object.assign(mem, structuredClone(o)); }, remove: async () => {} } } };
-const { yearStats, lite } = await import('../src/wrapped/stats.js'), { yearOf, inSeason } = await import('../src/common/utils.js');
+const { yearStats, robuxYear, lite } = await import('../src/wrapped/stats.js'), { yearOf, inSeason } = await import('../src/common/utils.js');
 
 let passed = 0, failed = 0;
 function check(label, got, expected) {
@@ -40,9 +40,17 @@ check('année vide : rien ne plante', [empty.trades, empty.best, empty.account, 
 check('janvier raconte encore l’année finie', [yearOf(new Date(2027, 0, 5)), yearOf(new Date(2026, 11, 5)), inSeason(new Date(2026, 5, 1))], [2026, 2026, false]);
 check('détail où je ne suis pas : écarté', lite({ offers: [{ user: { id: 5 } }, { user: { id: 6 } }] }, 7), null);
 
+check('heures, jours de la semaine, plus longue pause', [s.hours[12], s.week.reduce((a, b) => a + b), s.pause], [4, 4, 80]);
+check('pire trade et Robux des trades, taxe comprise', [s.worst.id, s.inTrades], [2, { given: 0, got: 1000, tax: 300 }]);
+const back = yearStats({ trades: [tr(1, at(2, 1, 8), 7, [2], [1]), tr(2, at(2, 1, 10), 7, [1], [4]), tr(3, at(2, 2), 7, [2], [1]), tr(4, at(2, 9), 7, [4], [2]), tr(5, at(2, 9, 13), 7, [2], [4])], cat, year: 2026 });
+check('l’habitué et le plus pressé ne sont jamais le même item', [back.regular.item.key, back.regular.n, back.flash.item.key], ['a2', 4, 'a1']);
+const rx = robuxYear({ purchasesTotal: -500, adSpendTotal: 0, outgoingRobuxTotal: -700, salesTotal: 90 }, cat);
+check('Robux : signes oubliés, lignes à zéro cachées, total déduit s’il manque', [rx.spent, rx.out, rx.earned, rx.like], [700, [['buy', 500]], 90, null]);
+check('Robux illisibles : pas d’écran', [robuxYear(null, cat), robuxYear({ inconnu: 5 }, cat)], [null, null]);
+
 console.log('\nLa collecte');
 const ME = 7, calls = [];
-let rows = Array.from({ length: 58 }, (_, i) => ({ id: 1000 - i, created: new Date(i < 55 ? at(6, 1) : new Date(2025, 5, 1)).toISOString(), user: { id: 9, name: 'Autre' } }));
+let rows = Array.from({ length: 780 }, (_, i) => ({ id: 1000 - i, created: new Date(i < 640 ? at(6, 1) - i * 1000 : new Date(2025, 5, 1)).toISOString(), user: { id: 9, name: 'Autre' } }));
 let limited = false;
 const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...(status === 429 ? { 'retry-after': '15' } : {}) } });
 globalThis.fetch = async (u) => {
@@ -52,31 +60,55 @@ globalThis.fetch = async (u) => {
     const c = Number(url.searchParams.get('cursor')) || 0, n = Number(url.searchParams.get('limit'));
     return reply({ data: rows.slice(c, c + n), nextPageCursor: c + n < rows.length ? String(c + n) : null });
   }
+  if (/transaction-totals/.test(url.pathname)) return reply({ outgoingRobuxTotal: -10, incomingRobuxTotal: 4 });
   if (limited) return reply({ errors: [] }, 429);
-  const id = Number(/trades\/(\d+)/.exec(url.pathname)?.[1]), item = (n) => ({ collectibleItemInstanceId: 'i' + n, itemTarget: { itemType: 'Asset', targetId: String(n) }, itemName: 'x' + n, recentAveragePrice: 5, serialNumber: null });
+  const id = Number(/trades\/(\d+)/.exec(url.pathname)?.[1]);
+  if (/\/v1\/trades\//.test(url.pathname)) {
+    if (id === 999) return reply({ errors: [] }, 403);          // un bundle : la v1 ne sait pas le décrire
+    const a = (n) => ({ id: n, assetId: n, name: 'x' + n, recentAveragePrice: 5 });
+    return reply({ id, offers: [{ user: { id: ME, name: 'moi' }, robux: 0, userAssets: [a(1)] }, { user: { id: 9, name: 'Autre' }, robux: 0, userAssets: [a(2)] }] });
+  }
+  const item = (n) => ({ collectibleItemInstanceId: 'i' + n, itemTarget: { itemType: 'Asset', targetId: String(n) }, itemName: 'x' + n, recentAveragePrice: 5, serialNumber: null });
   return reply({ tradeId: id, participantAOffer: { user: { id: ME, name: 'moi' }, robux: 0, items: [item(1)] }, participantBOffer: { user: { id: 9, name: 'Autre' }, robux: 0, items: [item(2)] } });
 };
-const { wrappedStep } = await import('../src/background/wrapped.js');
+const { wrappedStep, wrappedPrepare, wrappedData } = await import('../src/background/wrapped.js');
 const real = globalThis.setTimeout;
 globalThis.setTimeout = (fn, ms, ...a) => real(fn, Math.min(ms, 1), ...a);   // sans attendre les 6 s entre deux pas
 let r = await wrappedStep(ME, 2026, true);
-check('première page : la liste continue', [r.listed, r.total], [false, 50]);
+check('un pas = cinq pages de 100', [r.listed, r.total, calls.length], [false, 500, 5]);
 r = await wrappedStep(ME, 2026);
-check('deuxième page : l’an dernier l’arrête', [r.listed, r.total, r.read], [true, 55, 0]);
+check('la suite s’arrête à l’an dernier', [r.listed, r.total, r.read], [true, 640, 0]);
 calls.length = 0;
 r = await wrappedStep(ME, 2026);
-check('un pas = 5 trades, une requête chacun', [r.read, calls.length], [5, 5]);
+check('un pas = 60 trades par la v1, une requête chacun ; le bundle attend la v2', [r.read, calls.length, calls.every(c => c.startsWith('/v1/'))], [59, 60, true]);
+let d = await wrappedData(ME, 2026, {});
+check('lecture en cours : on montre déjà, et on dit sur combien', [d.trades, d.read, d.robux.spent], [640, 59, 10]);
+calls.length = 0;
+r = await wrappedStep(ME, 2026);
+check('le bundle passe par la v2', [r.read, calls.filter(c => c.startsWith('/v2/'))], [120, ['/v2/trades/999']]);
 limited = true;
 r = await wrappedStep(ME, 2026);
-check('429 : le pas s’arrête, rien n’est marqué lu', [r.read, r.error, r.wait >= 10], [5, 'rate', true]);
-check('ce qui est lu est déjà rangé', Object.values(mem.wrapped[`${ME}:2026`].trades).filter(x => 'd' in x).length, 5);
+check('429 : le pas s’arrête, rien n’est marqué lu', [r.read, r.error, r.wait >= 10], [120, 'rate', true]);
+check('ce qui est lu est déjà rangé', Object.values(mem.wrapped[`${ME}:2026`].trades).filter(x => 'd' in x).length, 120);
 limited = false;
 const clock = Date.now;
-Date.now = () => clock() + 10 * 60e3;   // la pause demandée par Roblox est passée
+let ahead = 10 * 60e3;
+Date.now = () => clock() + ahead;   // la pause demandée par Roblox est passée
+for (let n = 0; n < 12 && r.read < r.total; n++) { ahead += 60e3; r = await wrappedStep(ME, 2026); }
+check('640 trades lus en une douzaine de pas', [r.read, r.total], [640, 640]);
 rows = [{ id: 2000, created: new Date(at(7, 1)).toISOString(), user: { id: 9, name: 'Autre' } }, ...rows];
 calls.length = 0;
 r = await wrappedStep(ME, 2026, true);
-check('page rouverte : seul le nouveau trade s’ajoute, une page suffit', [r.listed, r.total, calls.length], [true, 56, 1]);
+check('page rouverte : seul le nouveau trade s’ajoute, une page suffit', [r.listed, r.total, calls.length], [true, 641, 1]);
+const year = yearOf(new Date(Date.now()));
+if (inSeason()) {
+  calls.length = 0;
+  for (let n = 0; n < 30 && !mem.wrappedReady; n++) { ahead += 60e3; await wrappedPrepare(ME); }
+  check('préparée d’avance par la surveillance', mem.wrappedReady?.id, `${ME}:${year}`);
+  calls.length = 0;
+  await wrappedPrepare(ME);
+  check('une fois prête, plus une requête', calls.length, 0);
+}
 
 console.log(`\n${passed} réussis, ${failed} échoués.`);
 process.exit(failed ? 1 : 0);

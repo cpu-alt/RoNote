@@ -46,7 +46,7 @@ const ROBLOX_TABS = 'https://www.roblox.com/*';
  * vaut pour l'hote entier : la porte se ferme pour tout le monde le temps
  * demande, au lieu de laisser chaque appel suivant aller le chercher.
  */
-const MAX_INFLIGHT = { 'roblox.com': 5, "rolimons.com": 2, 'www.rolimons.com': 1 };
+const MAX_INFLIGHT = { 'roblox.com': 5, 'trades-v1': 8, "rolimons.com": 2, 'www.rolimons.com': 1 };
 
 /**
  * Plafond de cadence, en requetes par minute et par hote.
@@ -61,6 +61,9 @@ const MAX_INFLIGHT = { 'roblox.com': 5, "rolimons.com": 2, 'www.rolimons.com': 1
 // Son API à 12/min, ses pages HTML (item 1,7 Mo, deals, Lucky Cat, profil) à 4/min, une à la fois.
 const RATE = {
   'roblox.com':       { start: 90, min: 15 },
+  // Mesuré le 25 déc. (en-têtes x-ratelimit) : trades v1, liste et détail, 500/min ; trades v2, 50/min. « Mon année »
+  // relit tout par la v1, avec sa propre porte ; la surveillance garde le reste.
+  'trades-v1':        { start: 400, min: 60 },
   "rolimons.com":     { start: 12, min: 3 },
   'www.rolimons.com': { start: 4,  min: 1 }
 };
@@ -70,16 +73,16 @@ const RATE_RECOVER = 10 * 60 * 1000;
 
 const gates = new Map();
 
-function gateFor(url) {
-  let host = 'roblox.com';
-  try {
+function gateFor(url, as = '') {
+  let host = as || 'roblox.com';
+  if (!as) try {
     const h = new URL(url).hostname;
     host = h === 'www.rolimons.com' ? h : h.endsWith('rolimons.com') ? 'rolimons.com' : 'roblox.com';
   } catch { /* url relative : Roblox */ }
   let g = gates.get(host);
   if (!g) {
     g = {
-      host, label: host === 'roblox.com' ? 'Roblox' : "Rolimon's", roli: host !== 'roblox.com',
+      host, label: host.endsWith('rolimons.com') ? "Rolimon's" : 'Roblox', roli: host.endsWith('rolimons.com'),
       free: MAX_INFLIGHT[host], queue: [], holdUntil: 0,
       rate: RATE[host].start, tokens: RATE[host].start, filledAt: Date.now(), lastRateHit: 0
     };
@@ -116,8 +119,8 @@ const give = (g) => { const next = g.queue.shift(); if (next) next(); else g.fre
  * Et il apprend quelque chose : le plafond de cadence etait trop haut pour ce
  * compte, a cette heure : on le divise par deux.
  */
-function holdBack(url, seconds) {
-  const g = gateFor(url);
+function holdBack(url, seconds, as = '') {
+  const g = gateFor(url, as);
   const until = Date.now() + Math.max(1, seconds) * 1000;
   g.holdUntil = Math.max(g.holdUntil, until);
   g.rate = Math.max(RATE[g.host].min, Math.floor(g.rate / 2));
@@ -171,8 +174,8 @@ export function clearRateHolds() {
  * file reviendrait a les relacher tous ensemble a la reouverture, et la limite
  * repartirait pour un tour.
  */
-async function through(url, run) {
-  const g = gateFor(url);
+async function through(url, run, as = '') {
+  const g = gateFor(url, as);
   await restoreHold(g);
   if (g.holdUntil - Date.now() > RETRY_AFTER_MAX) {
     throw new ApiError('HTTP 429', 429, Math.ceil((g.holdUntil - Date.now()) / 1000), g.label);
@@ -254,13 +257,13 @@ function relayFetch(url) {
 
 // `ownQuota` : une route à son propre quota, plus strict (les ventes, 12 déc.) ; son 429 ne ferme pas la porte de
 // tout Roblox ni ne divise sa cadence : la surveillance des trades n'a pas à payer pour elle.
-async function apiGet(url, { allowRelay = true, retryOn429 = true, retryOnCsrf = true, relayAnyError = false, ownQuota = false } = {}) {
+async function apiGet(url, { allowRelay = true, retryOn429 = true, retryOnCsrf = true, relayAnyError = false, ownQuota = false, gate = '' } = {}) {
   let res = null, netErr = null;
   const headers = { Accept: 'application/json' };
   // Roblox rejette certains appels sans jeton, meme en GET.
   if (csrfToken) headers['x-csrf-token'] = csrfToken;
   try {
-    res = await through(url, () => fetchWithTimeout(url, { credentials: 'include', headers }));
+    res = await through(url, () => fetchWithTimeout(url, { credentials: 'include', headers }), gate);
   } catch (e) {
     // La porte refuse tout de suite pendant une longue pause : c'est deja
     // l'erreur finale, inutile de la rehabiller.
@@ -274,10 +277,15 @@ async function apiGet(url, { allowRelay = true, retryOn429 = true, retryOnCsrf =
     csrfToken = fresh;
     // Un jeton perime explique a lui seul le refus : on rejoue une seule fois.
     if (!res.ok && retryOnCsrf) {
-      return apiGet(url, { allowRelay, relayAnyError, retryOn429, retryOnCsrf: false, ownQuota });
+      return apiGet(url, { allowRelay, relayAnyError, retryOn429, retryOnCsrf: false, ownQuota, gate });
     }
   }
 
+  // Bientôt au bout du quota annoncé : on attend la minute suivante au lieu d'aller chercher le 429.
+  if (gate && res?.ok && res.headers.get('x-ratelimit-remaining') && Number(res.headers.get('x-ratelimit-remaining')) < 60) {
+    const g = gateFor(url, gate);
+    g.holdUntil = Math.max(g.holdUntil, Date.now() + (Number(res.headers.get('x-ratelimit-reset')) || 10) * 1000);
+  }
   if (res?.ok) return res.json();
 
   // Roblox limite le debit par salves courtes. Une seule attente suffit
@@ -289,10 +297,10 @@ async function apiGet(url, { allowRelay = true, retryOn429 = true, retryOnCsrf =
   if (res?.status === 429 && !ownQuota) {
     const asked = Number(res.headers?.get('retry-after')) || 0;
     const wait = (asked || 1.5) * 1000;
-    holdBack(url, asked || 5);
+    holdBack(url, asked || 5, gate);
     if (retryOn429 && wait <= RETRY_AFTER_MAX) {
       await sleep(wait);
-      return apiGet(url, { allowRelay, relayAnyError, retryOnCsrf, retryOn429: false });
+      return apiGet(url, { allowRelay, relayAnyError, retryOnCsrf, retryOn429: false, gate });
     }
   }
 
@@ -325,10 +333,10 @@ export function getInboundCount() {
 }
 
 /** type: Inbound | Outbound | Completed | Inactive */
-export function listTrades(type, limit = 25, cursor = '') {
+export function listTrades(type, limit = 25, cursor = '', gate = '') {
   const q = new URLSearchParams({ limit: String(limit), sortOrder: 'Desc' });
   if (cursor) q.set('cursor', cursor);
-  return apiGet(`${TRADES}/trades/${type}?${q}`);
+  return apiGet(`${TRADES}/trades/${type}?${q}`, { gate });
 }
 
 /* ========================= detail d'un trade ============================ */
@@ -518,6 +526,23 @@ export async function getTrade(id, hint = null) {
   if (v1Result) return v1Result;     // v2 muet : on rend ce que v1 a donne
   const first = errors.get(TRADES) || errors.get(TRADES_V2);
   throw relayNote ? new ApiError(`${first.message} : ${relayNote}`, first.status, first.retryAfter) : first;
+}
+
+/** Le détail par la v1, dix fois plus large que la v2. null : elle ne sait pas le décrire (un bundle), à relire par la v2. */
+export async function getTradeFast(id) {
+  try {
+    const d = normalizeTradeDetail(await apiGet(`${TRADES}/trades/${Number(id)}`, { allowRelay: false, retryOn429: false, gate: 'trades-v1' }));
+    return itemCount(d) || robuxTotal(d) ? d : null;
+  } catch (e) {
+    if ([400, 403, 404].includes(e?.status)) return null;
+    throw e;
+  }
+}
+
+/** Les Robux entrés et sortis sur les douze derniers mois (page « Transactions », résumé). Quota serré : 5 par minute. */
+export function robuxTotals(userId) {
+  return apiGet(`https://apis.roblox.com/transaction-records/v1/users/${Number(userId)}/transaction-totals?timeFrame=Year&transactionType=summary`,
+    { allowRelay: false, retryOn429: false, ownQuota: true });
 }
 
 /** Le détail d'un trade en une requête : la v2 décrit tout, bundles compris. getTrade en coûte deux pour un trade à bundle. */

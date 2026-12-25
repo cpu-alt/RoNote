@@ -24,12 +24,14 @@ From your browser, while you are signed in to Roblox:
 - **your latest sales**: to tell you when an item sells. Can be turned off;
 - **your latest private messages on Roblox**: the sender and the start of the text, only to show the notification. RoNote keeps the message's ID so it doesn't ring twice, never its text. Can be turned off;
 - **your Robux balance**: only when the Wardrobe shows what a purchase would leave you. It isn't kept;
+- **your Robux transaction summary**: your totals spent and received over twelve months, by category, for "My year". Kept on your computer;
 - **other players' public information**: profile, online status, tradable items, when you open their card or prepare a trade.
 
 ## Where it is stored
 
 In your browser's **local storage**, on your computer: settings, trade tracking, account value
-history, log, completed trades read for "My year" (items, date and partner), imported images and
+history, log, completed trades read for "My year" (items, date and partner; read ahead in
+December and January) and Robux totals, imported images and
 sounds.
 
 **Sync my devices (off by default).** Your browser's own sync (Google, Microsoft or Mozilla) then

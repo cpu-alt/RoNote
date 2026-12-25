@@ -1812,7 +1812,7 @@ function yearCard() {
       <clipPath id="hy-cap"><path d="M0-10H300V32q-10 14-20 0q-13 24-26 0q-9 12-18 0q-12 20-24 0q-15 30-30 0q-11 14-22 0q-13 24-26 0q-10 12-20 0q-14 28-28 0q-12 18-24 0q-9 12-18 0q-11 24-22 0q-11 14-22 0z"/></clipPath>
       ${digits('hy-n')}<g clip-path="url(#hy-cap)">${digits('hy-c')}</g></svg>
     <span class="hy-t">${t('Ton année {y} est prête', { y })}</span>
-    <span class="hy-s">${t('Tes trades de l’année en une minute')}</span>
+    <span class="hy-s">${t('Tes trades de l’année, mis en scène')}</span>
     <svg class="hy-ground" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34Q70 4 150 24T300 20T400 30V90H0z"/><path d="M0 52Q90 26 190 46T400 40V90H0z"/></svg>
     <span class="hy-go">${ic('play')}${t('Découvrir')}</span>
   </button>`;
@@ -2159,7 +2159,7 @@ function renderHome(entering) {
     ? `<button class="h-news" data-year>
         <span class="h-news-ic">${ic('play')}</span>
         <span class="jr-m"><span class="jr-t">${t('Ton année {y} est prête', { y: yearOf() })}</span>
-          <span class="jr-s">${t('Tes trades de l’année en une minute')}</span></span>
+          <span class="jr-s">${t('Tes trades de l’année, mis en scène')}</span></span>
         <i class="h-go">${ic('chevron')}</i>
       </button>`
     : '';
@@ -2423,7 +2423,7 @@ function journalSummaryHtml(hist) {
       <small>${plural(done.length, '{n} trade terminé', '{n} trades terminés')}</small></div>` : ''}
   </section>
   <button class="rc-open" id="rc-open">${ic('calendar')}<span>${t('Bilan du mois')}</span><small>${t('Une carte à partager')}</small>${ic('chevron')}</button>
-  <button class="rc-open" data-year>${ic('play')}<span>${t('Mon année')}</span><small>${t('Dix écrans animés')}</small>${ic('chevron')}</button>`;
+  <button class="rc-open" data-year>${ic('play')}<span>${t('Mon année')}</span><small>${t('Robux, items, partenaires, style')}</small>${ic('chevron')}</button>`;
 }
 
 function renderJournal(entering) {

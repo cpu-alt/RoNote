@@ -11,7 +11,7 @@ import {
 import { getCatalog, readEntry, valueChanges } from '../common/roli.js';
 import { profitBases, profitFromHistory } from './profit.js';
 import { cabine } from './cabine.js';
-import { wrappedStep, wrappedData } from './wrapped.js';
+import { wrappedStep, wrappedData, wrappedPrepare } from './wrapped.js';
 import { pageDetail, analyzePage, capturedForPage, resolveNames, findByName, addKnownInstances, goneItems } from '../common/page-trade.js';
 import { setLang, t, t as tr } from '../common/i18n.js';   // `tr` : là où `t` désigne un trade
 import { syncNow, isSettingsChange, notifiedElsewhere, shareNotifs, closedElsewhere, leaveSync } from '../common/sync.js';
@@ -262,7 +262,7 @@ B.action.onClicked.addListener(() => { B.sidebarAction?.toggle(); });
 
 B.alarms.onAlarm.addListener(a => {
   if (a.name === ALARM) {
-    tick('alarm'); massWatch(massDeps()).catch(() => {});
+    tick('alarm').then(async () => { if ((await getSettings()).enabled) await wrappedPrepare(Number((await getState()).userId) || 0); }).catch(() => {}); massWatch(massDeps()).catch(() => {});
     // Un changement que le service worker n'a pas eu le temps d'envoyer avant de s'endormir part maintenant.
     B.storage.local.get('cfgDirty').then(({ cfgDirty }) => { if (cfgDirty) safe(syncFromCloud); }).catch(() => {});
   }
