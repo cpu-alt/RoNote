@@ -303,6 +303,8 @@ function flash(b) { b.classList.add('ok'); setTimeout(() => b.classList.remove('
 stage.addEventListener('error', (e) => { if (e.target.closest?.('.sl')) e.target.remove(); }, true);   // un tag sans image : son nom
 stage.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](b); else if (e.target.closest('[data-tip]')) step(1); });
 $('#play').onclick = toggle;
+// Un clic de souris ne laisse pas de bouton actif : la flèche suivante l'entourait d'un cadre bleu. Avec Tab, le cadre reste.
+addEventListener('click', (e) => { if (e.detail) document.activeElement?.blur(); });
 // Une onde là où on appuie.
 addEventListener('pointerdown', (e) => {
   if (REDUCED_MOTION || body.dataset.step !== 'play') return;
