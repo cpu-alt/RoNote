@@ -1429,6 +1429,48 @@ button.h-warn b { text-decoration: underline; }
 }
 .h-news-ic .ic { width: 17px; height: 17px; }
 
+/* « Mon année » : la grande carte de décembre et janvier. La neige est un motif qui se répète, déplacé d'une tuile. */
+.h-year {
+  position: relative; display: flex; flex-direction: column; align-items: center; flex: none; width: 100%; height: 320px;
+  margin: 0 0 10px; padding: 54px 20px 0; overflow: hidden; isolation: isolate; border: 0; border-radius: 20px;
+  background: #2468f2; color: #fff; font: inherit; text-align: center; cursor: pointer;
+  transition: transform .4s var(--spring-pop), box-shadow .3s;
+}
+.h-year:hover { transform: translateY(-2px); box-shadow: 0 14px 34px #2468f252; }
+.h-year:active { transform: scale(.985); }
+.h-year:focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
+.hy-snow {
+  position: absolute; inset: -160px 0 0; z-index: -1; pointer-events: none; animation: hy-fall 9s linear infinite;
+  background: radial-gradient(circle at 18px 24px, #fff 2.4px, #fff0 3px), radial-gradient(circle at 92px 70px, #fff 1.8px, #fff0 2.4px),
+    radial-gradient(circle at 54px 118px, #fff 2.8px, #fff0 3.4px), radial-gradient(circle at 134px 142px, #fff 2px, #fff0 2.6px);
+  background-size: 160px 160px; opacity: .5;
+}
+.hy-snow.far { animation-duration: 16s; background-size: 107px 80px; opacity: .3; }
+.hy-snow.far { animation-name: hy-far; }
+@keyframes hy-fall { to { transform: translate3d(0, 160px, 0); } }
+@keyframes hy-far { to { transform: translate3d(0, 80px, 0); } }
+.hy-lights { position: absolute; inset: 0 0 auto; width: 100%; height: 44px; }
+.hy-lights path { fill: none; stroke: #0f3aa0; stroke-width: 2; }
+.hy-lights circle { fill: #ffcf4d; animation: hy-blink 2.4s calc(var(--n) * -.6s) ease-in-out infinite; }
+.hy-lights circle:nth-of-type(3n) { fill: #ff5d63; } .hy-lights circle:nth-of-type(3n + 1) { fill: #3fe09a; }
+@keyframes hy-blink { 0%, 55%, 100% { opacity: 1; } 78% { opacity: .35; } }
+.hy-year { width: min(100%, 292px); flex: none; overflow: visible; animation: hy-in .7s var(--spring-pop) backwards; }
+.hy-year text { font-size: 132px; font-weight: 900; }
+.hy-n { fill: #a9c6ff; }
+.hy-c { fill: #fff; stroke: #fff; stroke-width: 7; stroke-linejoin: round; }
+@keyframes hy-in { from { opacity: 0; transform: translateY(18px) scale(.94); } }
+.hy-t { margin-top: 10px; font-size: 18px; font-weight: 800; line-height: 1.2; }
+.hy-s { margin-top: 3px; font-size: 12.5px; font-weight: 600; color: #dbe7ff; }
+.hy-ground { position: absolute; inset: auto 0 0; z-index: -1; width: 100%; height: 88px; }
+.hy-ground path { fill: #a9c6ff; } .hy-ground path + path { fill: #fff; }
+.hy-go {
+  position: absolute; bottom: 14px; display: inline-flex; align-items: center; gap: 7px; padding: 9px 18px; border-radius: 99px;
+  background: #0c1a3d; color: #fff; font-size: 13.5px; font-weight: 750; transition: transform .35s var(--spring-pop);
+}
+.hy-go .ic { width: 14px; height: 14px; fill: currentColor; }
+.h-year:hover .hy-go { transform: scale(1.06); }
+@media (prefers-reduced-motion: reduce) { .h-year, .h-year * { animation: none !important; transition: none !important; } }
+
 /* ================================ pied ================================== */
 
 .foot {

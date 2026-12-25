@@ -3611,6 +3611,7 @@ const EN = {
   "Ton année {y} est prête": "Your {y} is ready",
   "Mon année": "My year",
   "Revoir depuis le début": "Watch again from the start",
+  "Découvrir": "Discover it",
   "Dix écrans animés": "Ten animated screens",
   "Tes trades de l’année en une minute": "Your year of trades in one minute",
   "Arrivé le {d}": "Joined you on {d}",
