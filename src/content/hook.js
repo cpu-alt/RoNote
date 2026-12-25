@@ -58,7 +58,9 @@
   let avatarFetch = null;   // l'éditeur d'avatar, plus bas : l'aperçu 3D déjà connu est rendu sans requête
   if (typeof origFetch === 'function') {
     window.fetch = function (...args) {
-      const res = avatarFetch?.(args) ?? origFetch.apply(this, args);
+      let ours = null;
+      try { ours = avatarFetch?.(args); } catch { /* une forme inattendue ne doit jamais casser la requête de Roblox */ }
+      const res = ours ?? origFetch.apply(this, args);
       try {
         // Depuis décembre 2026 l'éditeur d'avatar enregistre par fetch, plus par XHR.
         const req = args[0], method = args[1]?.method || req?.method || 'GET';

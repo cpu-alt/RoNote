@@ -65,7 +65,7 @@ On répond à l'utilisateur en **français** ; l'extension est en français **et
 
 - `docs/technique.md` (53 Ko) et `CHANGELOG.md` (45 Ko) : jamais en entier, toujours par section.
 - `.ignore` retire `store-assets/` et les images des recherches (Git n'est pas concerné).
-- Tests : `npm test 2>&1 | grep -E "échou|Error"` suffit pour savoir si tout passe.
+- Tests : `npm test 2>&1 | tail -1` dit si tout passe, ou quels fichiers échouent ; `node tools/test.mjs worker mass` ne lance que ceux-là.
 
 ## En fin de session
 

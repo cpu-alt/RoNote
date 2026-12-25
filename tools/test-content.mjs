@@ -359,6 +359,9 @@ console.log('\nhook.js : l\'éditeur d\'avatar (Next.js, morceaux Turbopack) emp
     check('les deux ensemble : assemblés ici, sans Roblox', [rendus, await voir()], [3, attendu(11, 12, 13, 14)]);
     await porter(12, 13);
     check('un en moins, un en plus : pareil', [rendus, await voir()], [3, attendu(12, 13)]);
+    let suite = 'cassée';
+    try { suite = await (await a.ctx.fetch(V4, { method: 'PATCH', body: 'pas du JSON' })).text(); } catch { /* le test le dit */ }
+    check('un enregistrement de forme inconnue part quand même chez Roblox', suite, '{}');
   }
   const f = mainWorld({ fetchImpl: async () => ({ ok: true }) });
   await f.ctx.fetch('https://avatar.roblox.com/v4/avatar', { method: 'PATCH' });

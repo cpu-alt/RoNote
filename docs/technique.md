@@ -930,7 +930,8 @@ objet qui ne doit jamais absorber ce que RoNote a écrit dessous.
 Les suites Node restent disponibles si Node est installé :
 
 ```bash
-npm test    # anti-doublon (26) + envois et contre-offres (33)
+npm test    # tools/test.mjs : tous les tools/test-*.mjs, quatre à la fois
+            # anti-doublon (26) + envois et contre-offres (33)
             # + scripts de contenu et pont page ↔ extension (17)
             # + réévaluation des objets possédés (20)
             # + objets du portefeuille et historique d'un objet (21)
