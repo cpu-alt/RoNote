@@ -266,6 +266,14 @@ for h in walk(".html"):
             fail(f"{h.relative_to(ROOT)} : ressource manquante -> {rel}")
 ok("references HTML verifiees")
 
+# ------------------------------------------- pages de confidentialite en ligne
+from privacy import stale                                     # noqa: E402
+late = stale()
+for msg in late:
+    fail(msg)
+if not late:
+    ok("pages de confidentialite a jour")
+
 print()
 print(f"{len(errors)} probleme(s)." if errors else "Tout est bon.")
 sys.exit(1 if errors else 0)

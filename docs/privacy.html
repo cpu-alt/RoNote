@@ -1,206 +1,272 @@
 <!doctype html>
 <html lang="en">
+<!-- Fabriqué par tools/privacy.py à partir de PRIVACY.md : ne pas modifier ici. -->
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Privacy Policy : RoNote</title>
+<title>Privacy Policy : RoNote</title>
+<meta name="description" content="RoNote is a browser extension that follows your Roblox trades. It works on your own computer, with the Roblox session already open in your browser.">
+<link rel="alternate" hreflang="en" href="privacy.html">
+<link rel="alternate" hreflang="fr" href="privacy.fr.html">
 <style>
-  :root {
-    --bg: #ffffff; --fg: #1a1d21; --muted: #5c6470;
-    --line: #e3e6ea; --accent: #2b6cb0; --code-bg: #f4f6f8;
-  }
+  :root { color-scheme: light dark; --bg: #fff; --fg: #1a1d21; --muted: #5c6470; --line: #e3e6ea; --accent: #1f62c4; --soft: #f4f6f8; }
   @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #14171a; --fg: #e6e9ed; --muted: #9aa3ae;
-      --line: #2a2f36; --accent: #7fb3e8; --code-bg: #1d2126;
-    }
+    :root { --bg: #14171a; --fg: #e6e9ed; --muted: #9aa3ae; --line: #2a2f36; --accent: #7fb3e8; --soft: #1d2126; }
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0; background: var(--bg); color: var(--fg);
-    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    -webkit-text-size-adjust: 100%;
-  }
-  main { max-width: 46rem; margin: 0 auto; padding: 3rem 1.25rem 5rem; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--fg); -webkit-text-size-adjust: 100%;
+    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 48rem; margin: 0 auto; padding: 3rem 1.25rem 5rem; }
   h1 { font-size: 1.9rem; line-height: 1.25; margin: 0 0 .4rem; letter-spacing: -.02em; }
-  h2 { font-size: 1.2rem; margin: 2.4rem 0 .6rem; letter-spacing: -.01em; }
-  .meta { color: var(--muted); font-size: .9rem; margin: 0 0 .35rem; }
-  .lang { font-size: .9rem; margin: 0 0 2rem; }
-  .lede {
-    border-left: 3px solid var(--accent); padding: .1rem 0 .1rem 1rem;
-    margin: 0 0 1rem; font-size: 1.05rem;
-  }
+  h2 { font-size: 1.3rem; line-height: 1.3; margin: 3rem 0 .7rem; letter-spacing: -.01em; }
+  h3 { font-size: 1.05rem; margin: 1.9rem 0 .4rem; }
+  h2, h3 { scroll-margin-top: 1rem; text-wrap: balance; }
+  p { margin: .7rem 0; }
+  .meta { color: var(--muted); font-size: .9rem; margin: 0; }
+  .meta strong { font-weight: 400; }
+  .meta em { font-style: normal; }
+  .short { background: var(--soft); border-radius: 12px; padding: 1.2rem 1.4rem; margin: 2rem 0; }
+  .short h2 { margin: 0 0 .5rem; }
+  .short ul { margin: 0; }
+  nav { margin: 2rem 0; font-size: .93rem; }
+  nav b { display: block; margin-bottom: .3rem; }
+  nav ul { columns: 2; column-gap: 2rem; margin: 0; padding: 0; list-style: none; }
+  nav li { break-inside: avoid; margin: 0; }
+  nav a { display: inline-block; padding: .25rem 0; text-decoration: none; }
+  nav a:hover { text-decoration: underline; }
   a { color: var(--accent); }
-  code {
-    background: var(--code-bg); padding: .12em .4em;
-    border-radius: 4px; font-size: .88em;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  }
-  .scroll { overflow-x: auto; margin: 1rem 0; }
-  table { border-collapse: collapse; width: 100%; font-size: .93rem; }
-  th, td { text-align: left; padding: .55rem .7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { font-weight: 600; white-space: nowrap; }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+  code { background: var(--soft); padding: .12em .4em; border-radius: 4px; font-size: .88em; overflow-wrap: anywhere;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .short code { background: var(--bg); }
+  table { border-collapse: collapse; width: 100%; margin: 1.1rem 0; font-size: .93rem; }
+  th, td { text-align: left; padding: .6rem .8rem .6rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td:first-child { font-weight: 600; }
   ul { padding-left: 1.2rem; }
-  li { margin: .3rem 0; }
-  footer {
-    margin-top: 3.5rem; padding-top: 1.25rem;
-    border-top: 1px solid var(--line); color: var(--muted); font-size: .88rem;
+  li { margin: .35rem 0; }
+  footer { margin-top: 3.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .88rem; }
+  @media (max-width: 36rem) {
+    main { padding-top: 2rem; }
+    nav ul { columns: 1; }
+    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    table, tbody, tr, td { display: block; }
+    tr { padding: .7rem 0; border-bottom: 1px solid var(--line); }
+    td { padding: .1rem 0; border: 0; }
+    td:not(:first-child)::before { content: attr(data-th) " : "; color: var(--muted); }
   }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  @media print { nav { display: none; } }
 </style>
 </head>
 <body>
 <main>
-
-<h1>Privacy Policy : RoNote</h1>
-<p class="meta">Last updated: 15 November 2026 · Version 2.17.0</p>
-<p class="lang"><a href="privacy.fr.html">Version française</a></p>
-
-<p>RoNote is a browser extension that shows desktop notifications about your Roblox
-trades. It is built to run <strong>entirely on your own computer</strong>.</p>
-
-<h2>In one sentence</h2>
-<p class="lede"><strong>RoNote does not send any of your data to anyone.</strong>
-There is no RoNote server, no account to create, no telemetry, no ads, no analytics,
-and nothing is ever sold or shared.</p>
-
-<h2>What RoNote reads</h2>
-<p>While you are signed in to Roblox, RoNote reads, from within your browser:</p>
+<h1>Privacy Policy : RoNote</h1>
+<p class="meta"><strong>Last updated: 25 December 2026 · Covers version 2.20.2 and the next one</strong></p>
+<p class="meta"><em><a href="privacy.fr.html">Version française</a></em></p>
+<p>RoNote is a browser extension that follows your Roblox trades. It works <strong>on your own
+computer</strong>, with the Roblox session already open in your browser.</p>
+<section class="short">
+<h2 id="in-short">In short</h2>
 <ul>
-  <li><strong>your trades</strong> : inbound, outbound, completed, declined: IDs, dates, status;</li>
-  <li><strong>the items in those trades</strong> : names, IDs, thumbnails, values;</li>
-  <li><strong>the public profile of the other player</strong> : username, display name, avatar;</li>
-  <li><strong>your own username and Roblox ID</strong>, so it knows which account it is looking at;</li>
-  <li><strong>your inventory</strong>, if you use the Portfolio tab or the revaluation alerts.</li>
+<li><strong>By default, nothing about you goes to RoNote's author.</strong> RoNote only talks to Roblox and Rolimon's.</li>
+<li><strong>Some options do send data</strong>, to Neuronal, Discord or the trade-ad sites. All of them are off until you turn them on, and <a href="#options-that-send-data">listed below</a>.</li>
+<li><strong>Never read, never sent: your Roblox password and your Roblox session cookie.</strong></li>
+<li>No ads, no telemetry, no audience tracking. Your data is never sold.</li>
 </ul>
-
-<h2>Where that data is stored</h2>
-<p>Only in your browser's <strong>local storage</strong> (<code>storage.local</code>),
-on your machine. In practice: your settings, trade tracking state, your account value
-history, and the event log.</p>
-<p>That storage is <strong>local and never synced</strong>: RoNote deliberately avoids
-<code>storage.sync</code>, so nothing is uploaded to your Google account or to any
-other device.</p>
-<p>To erase everything: uninstall the extension, or use <strong>Reset</strong> in the
-settings page. There is no copy anywhere else to delete.</p>
-
-<h2>The only network connections</h2>
-<p>By default, RoNote contacts exactly two domains, both declared in its manifest:</p>
-<div class="scroll">
+</section>
+<nav aria-label="Contents"><b>Contents</b>
+<ul>
+<li><a href="#what-ronote-reads">What RoNote reads</a></li>
+<li><a href="#where-it-is-stored">Where it is stored</a></li>
+<li><a href="#connections-by-default">Connections by default</a></li>
+<li><a href="#options-that-send-data">Options that send data</a></li>
+<li><a href="#what-ronote-can-do-on-your-roblox-account">What RoNote can do on your Roblox account</a></li>
+<li><a href="#automatic-2fa-code">Automatic 2FA code</a></li>
+<li><a href="#permissions">Permissions</a></li>
+<li><a href="#deleting-your-data">Deleting your data</a></li>
+<li><a href="#children">Children</a></li>
+<li><a href="#no-affiliation">No affiliation</a></li>
+<li><a href="#changes-and-contact">Changes and contact</a></li>
+</ul>
+</nav>
+<h2 id="what-ronote-reads">What RoNote reads</h2>
+<p>From your browser, while you are signed in to Roblox:</p>
+<ul>
+<li><strong>your account</strong>: Roblox ID, username, avatar, and whether you have Premium;</li>
+<li><strong>your trades</strong>: players, items, Robux, dates, status;</li>
+<li><strong>your inventory</strong>: for the portfolio, the trade editor and the alerts about your items;</li>
+<li><strong>your latest sales</strong>: to tell you when an item sells. Can be turned off;</li>
+<li><strong>your latest private messages on Roblox</strong>: the sender and the start of the text, only to show the notification. RoNote keeps the message's ID so it doesn't ring twice, never its text. Can be turned off;</li>
+<li><strong>your Robux balance</strong>: only when the Wardrobe shows what a purchase would leave you. It isn't kept;</li>
+<li><strong>other players' public information</strong>: profile, online status, tradable items, when you open their card or prepare a trade.</li>
+</ul>
+<h2 id="where-it-is-stored">Where it is stored</h2>
+<p>In your browser's <strong>local storage</strong>, on your computer: settings, trade tracking, account value
+history, log, imported images and sounds.</p>
+<p><strong>Sync my devices (off by default).</strong> Your browser's own sync (Google, Microsoft or Mozilla) then
+carries to your other devices: your settings, your Watchlist, the players you follow, ignore or
+saved for later, and for 3 hours the IDs of the notifications already shown. A random identifier
+tells your devices apart. Your trades, portfolio, log, images and sounds are never copied.</p>
+<p><strong>To erase everything:</strong> uninstall RoNote. The <em>Reset</em> buttons in the settings only reset your settings or the
+trade tracking. For data an option sent elsewhere, see <a href="#deleting-your-data">Deleting your data</a>.</p>
+<h2 id="connections-by-default">Connections by default</h2>
 <table>
-  <thead><tr><th>Domain</th><th>Why</th><th>What is sent</th></tr></thead>
-  <tbody>
-    <tr>
-      <td><code>*.roblox.com</code></td>
-      <td>Read your trades, items, thumbnails and profiles</td>
-      <td>Nothing beyond the request itself, using the Roblox session already present in your browser</td>
-    </tr>
-    <tr>
-      <td><code>*.rolimons.com</code></td>
-      <td>Download the public item value table and, when you open an item, its public price history. With portfolio tracking on, read your public Rolimon's profile; when you open a player card, that player's public profile</td>
-      <td>For the value table and item histories, <strong>nothing about you</strong> : the same public pages for every user. For profiles, a <strong>Roblox user ID</strong>, which is already public: yours for portfolio tracking, the other player's for a player card</td>
-    </tr>
-  </tbody>
+<thead><tr><th scope="col">Site</th><th scope="col">Why</th><th scope="col">What it receives</th></tr></thead>
+<tbody>
+<tr><td data-th="Site">Roblox (<code>roblox.com</code> and its image servers)</td><td data-th="Why">Trades, items, profiles, prices, sales, messages, avatar</td><td data-th="What it receives">The request, with the Roblox session of your browser, as when you browse the site</td></tr>
+<tr><td data-th="Site">Rolimon's (<code>rolimons.com</code>)</td><td data-th="Why">Item values, price histories, deals, public player profiles</td><td data-th="What it receives">The page requested. For a profile, the player's public Roblox ID: yours for the portfolio, theirs for a card</td></tr>
+</tbody>
 </table>
-</div>
-<p>Rolimon's can be <strong>turned off</strong> in the settings. Without it, RoNote
-falls back to the RAP reported by Roblox and contacts nothing but Roblox.</p>
-<p><strong>Neuronal lookups option (off by default).</strong> If you turn it on (Settings ›
-Values), the browser asks you for access to <code>neuronal.live</code>, the Neuronal
-network website run by RoNote's author. When you then open a player's or an
-item's sheet, RoNote asks <code>neuronal.live/ext/v1/</code> what the network knows about
-it: <strong>only that player's or item's Roblox ID</strong> is sent, with no cookie and
-nothing about you. The endpoint only reads: it never adds anyone to the
-network. Turning the option off gives the permission back.</p>
-<p><strong>My profit on Rolimon's (RoNote premium).</strong> When you open your own Rolimon's player page, RoNote asks <code>neuronal.live/ext/v1/profit</code> what your items were worth on the day you got them: it sends <strong>the ids of those items and the date each one arrived</strong>, as Rolimon's shows them publicly, with your premium session. Nothing is stored, and each copy is only asked for once. You can turn the option off in the settings.</p>
-<p><strong>Contribute to the Neuronal network option (off by default).</strong> If you turn it
-on (Settings › Values), with the same <code>neuronal.live</code> permission, RoNote sends
-<code>neuronal.live/ext/v1/</code> two things, and only these: <strong>your account's presence</strong>
-(Roblox user ID, username, display name, extension version and the value of
-your inventory if portfolio tracking is on), at most every 6 hours, so the
-network can show you on its map as a RoNote user; and <strong>your completed trades</strong>,
-each sent once, exactly as Roblox returned them: the items on each side (item
-IDs, copy IDs, serial numbers), the <strong>Robux</strong> on each side, and your trade
-partner's Roblox user ID and username. Only trades whose detail RoNote has
-already read are sent: this option never adds a request to Roblox. No cookie,
-no token, nothing from your browsing. Turning the option off stops it at once.</p>
-<p><strong>The neuronal.live page can see RoNote.</strong> On <code>neuronal.live</code> (and nowhere
-else), the page can ask RoNote two things: whether it is installed, with its
-version and whether the contribution is on (yes or no), and to open RoNote's
-Neuronal settings. Nothing else is answered: no account, no trade, no setting.
-On Chrome the page can ask this as soon as RoNote is installed; on Firefox only
-once you have granted access to <code>neuronal.live</code>.</p>
-<p><strong>RoNote premium (optional, for Neuronal Discord subscribers).</strong> Neuronal lookups, Profiles and Deals are served by <code>neuronal.live</code> to subscribers only. To unlock them (Settings › Premium), you either <strong>Connect Discord</strong> or enter the <strong>key</strong> you received from the Neuronal Discord. <em>Connect Discord</em> opens Discord's own sign-in page through the browser (<code>identity</code> permission); Discord only gives Neuronal your <strong>Discord ID and name</strong> (<code>identify</code> scope: no e-mail, no server list, no messages). With a key, RoNote sends the key and the Roblox user ID and username of the account RoNote follows. To prove that Roblox account is yours, you paste a short code in your <strong>public</strong> Roblox profile description, which <code>neuronal.live</code> reads on the public profile page; RoNote never sends your Roblox session or cookie. Instead of the code, you can <strong>Sign in with Roblox</strong>: Roblox's own authorization page (OAuth 2.0, scopes <code>openid</code> and <code>profile</code>) tells <code>neuronal.live</code> your Roblox user ID and username, nothing else. RoNote then keeps a <strong>signed token</strong> (valid 24 h, renewed automatically) in its local storage and attaches it, with the Roblox user ID it follows, to premium requests only. Neuronal stores your Discord ID, the linked Roblox user ID and username, and your sessions (dates only), to check your subscription on every request. <em>Sign out</em> closes the session on the server and deletes the token. Premium is independent from the contribution option: signing in sends nothing about your trades.</p>
-<p><strong>Share proof (RoNote premium, Neuronal Elite only).</strong> On a completed trade, the proof mode shield opens a panel on the right that prepares the five lines Rolimons asks for in its #proofs channel (items, values, sender, receiver, date), which you can edit. Only when you click <em>Send to my DMs</em>, RoNote takes a screenshot of the tab, cuts it to the trade (and, if you tick it, the trade list with the other usernames hidden by proof mode), and sends the image and the five lines to <code>neuronal.live</code> with your premium token. The screenshot uses the <code>activeTab</code> permission, given by a click on RoNote's icon in that tab, or the optional screenshot permission if you allowed it once (<em>Allow screenshots</em>); without them, you can take it with Chrome's own tab sharing, which asks you first. Neuronal posts them back to <strong>you</strong>, in a Discord DM from its bot RoOp Tracker, and does not keep the image.</p>
-<p><strong>Automatic trade ads (off by default).</strong> If you turn them on (account menu › Automatic trade ads), RoNote posts the ad you composed (the items you offer, the items or tags you want) to the sites you ticked, at the interval you chose, never more than once every 15 minutes per site. It reuses the session <strong>you</strong> opened on each site in your browser: RoNote never asks for, stores or types a password, and reads no cookie. What is sent is the ad itself and your Roblox user ID: to <code>api.rolimons.com</code> (Rolimon's), and to <code>routility.io</code> (RoUtility) only after you allow that optional permission.</p>
-
-<p><strong>Without these options, no request goes to any other domain.</strong></p>
-
-<h2>How your Roblox session is used</h2>
-<p>To read <em>your</em> trades, RoNote queries the Roblox API reusing the session
-already open in your browser : exactly as roblox.com itself does while you browse.</p>
-<p>RoNote <strong>does not read, store or transmit your password</strong>. It does not
-copy your session cookie either: the cookie stays managed by the browser, which
-attaches it to Roblox requests on its own.</p>
-
-<h2>The only action that changes your account</h2>
-<p>RoNote can <strong>decline</strong> an inbound trade, <strong>cancel</strong> an
-outbound one and, since version 2.16.0, <strong>accept</strong> an inbound trade.
-Always on your explicit click, in two steps: a first click arms the button, a second
-one within 5 seconds confirms. Accepting transfers items and cannot be undone: that is
-why the second click is required. If Roblox asks for two-step verification, RoNote
-does not get around it: it opens the trade on roblox.com, where you finish yourself.</p>
-<p>RoNote can also send a <strong>counter-offer</strong> to an inbound trade, composed
-in its editor: you pick the items and Robux on each side, the difference is simulated,
-and sending is confirmed with two clicks the same way. To offer you the items, RoNote
-reads both players' limiteds from <code>inventory.roblox.com</code> when you open the
-editor; nothing of it is kept. RoNote <strong>never creates a trade on its own</strong>:
-it only sends in reply to an inbound trade, on your click.</p>
-
-<h2>The permissions requested, and why</h2>
-<div class="scroll">
+<p>Rolimon's can be <strong>turned off</strong> in the settings: RoNote then uses the RAP given by Roblox.</p>
+<p><strong>Pages ready on hover.</strong> When your mouse rests on a roblox.com link, your browser asks Roblox for
+that page before you click (12 a minute at most). Can be turned off.</p>
+<p><strong>Installed from the GitHub zip?</strong> RoNote reads the latest version number on <code>api.github.com</code>,
+every 6 hours at most, without sending anything about you. A store install doesn't do this.</p>
+<h2 id="options-that-send-data">Options that send data</h2>
+<p>Nothing in this table happens until you turn it on or click.</p>
 <table>
-  <thead><tr><th>Permission</th><th>What it is for</th></tr></thead>
-  <tbody>
-    <tr><td><code>storage</code></td><td>Keep your settings and tracking state between browser restarts</td></tr>
-    <tr><td><code>alarms</code></td><td>Trigger the periodic trade check</td></tr>
-    <tr><td><code>notifications</code></td><td>Show the desktop notifications : the extension's whole purpose</td></tr>
-    <tr><td><code>scripting</code></td><td>Read the trade shown on screen when the API does not return its detail</td></tr>
-    <tr><td><code>offscreen</code></td><td>Play the alert sound, since a Chrome service worker cannot produce audio</td></tr>
-    <tr><td><code>sidePanel</code></td><td>Open RoNote in the browser's sidebar, if you choose that mode</td></tr>
-        <tr><td><code>identity</code></td><td>Open Discord's sign-in page for <em>Connect Discord</em> (RoNote premium), only when you click it</td></tr>
-    <tr><td><code>activeTab</code></td><td>Take the screenshot of <em>Share proof</em> (RoNote premium), only of the tab where you clicked RoNote's icon, only when you click <em>Send</em></td></tr>
-    <tr><td>All sites (optional)</td><td>Only if you click <em>Allow screenshots</em> (Settings › Appearance › Proof mode): lets <em>Share proof</em> take its screenshot without a click on RoNote's icon first. Used for nothing else; you can withdraw it in the browser's extension settings</td></tr>
-<tr><td><code>declarativeNetRequestWithHostAccess</code></td><td>Fix the <code>Origin</code> and <code>Referer</code> headers on RoNote's own requests to Roblox, which Roblox would otherwise reject. Applies <strong>only to requests issued by the extension</strong> (outside any tab), never to your browsing</td></tr>
-    <tr><td><code>*.roblox.com</code></td><td>The site whose trades RoNote reads</td></tr>
-    <tr><td><code>*.rolimons.com</code></td><td>The public value table, public item histories and public Rolimon's profiles (yours with portfolio tracking, another player's when you open their card)</td></tr>
-        <tr><td><code>routility.io</code> (optional)</td><td>Only requested if you tick RoUtility in Automatic trade ads (checks that you are signed in there and posts your ad, with the session you opened yourself) or <em>Ad-free RoUtility</em> (removes the site's ads; nothing is read or sent there)</td></tr>
-<tr><td><code>neuronal.live</code> (optional)</td><td>Only requested if you turn on Neuronal lookups or the contribution: what the network knows about a player or an item whose sheet you open; with the contribution, your account's presence and your completed trades</td></tr>
-  </tbody>
+<thead><tr><th scope="col">Option</th><th scope="col">What is sent</th><th scope="col">To</th></tr></thead>
+<tbody>
+<tr><td data-th="Option">Neuronal lookups</td><td data-th="What is sent">The Roblox ID of the player or item you look at</td><td data-th="To">Neuronal</td></tr>
+<tr><td data-th="Option">Contribute to the network</td><td data-th="What is sent">Your account, your completed trades, prices already read</td><td data-th="To">Neuronal</td></tr>
+<tr><td data-th="Option">RoNote premium</td><td data-th="What is sent">Your Discord ID and name, your Roblox ID and username</td><td data-th="To">Neuronal</td></tr>
+<tr><td data-th="Option">Show my Discord</td><td data-th="What is sent">Your choice to show your Discord on your Roblox profile</td><td data-th="To">Neuronal, then RoNote users</td></tr>
+<tr><td data-th="Option">Share proof</td><td data-th="What is sent">A screenshot of the trade and five lines of text</td><td data-th="To">Neuronal, then your Discord DMs</td></tr>
+<tr><td data-th="Option">RoOp in the chat</td><td data-th="What is sent">The command you type to RoOp</td><td data-th="To">Neuronal</td></tr>
+<tr><td data-th="Option">Automatic trade ads</td><td data-th="What is sent">Your ad and your Roblox ID</td><td data-th="To">Rolimon's, RoUtility</td></tr>
+<tr><td data-th="Option">Continue on server</td><td data-th="What is sent">Your ad and your Rolimon's and RoUtility sessions</td><td data-th="To">Neuronal</td></tr>
+<tr><td data-th="Option">Mass send tests</td><td data-th="What is sent">The simulated trades</td><td data-th="To">Your Discord channel</td></tr>
+<tr><td data-th="Option">RoUtility values</td><td data-th="What is sent">Nothing about you: a public table is downloaded</td><td data-th="To">RoUtility</td></tr>
+</tbody>
 </table>
-</div>
-
-<h2>Children and minimum age</h2>
-<p>RoNote collects no data about you, whatever the user's age. Only the Neuronal
-lookups option, off by default, sends another player's or an item's public ID.</p>
-
-<h2>No affiliation</h2>
-<p>RoNote is an independent project. It is <strong>not affiliated with, endorsed by,
-or sponsored by Roblox Corporation or Rolimon's</strong>. "Roblox" is a trademark of
-Roblox Corporation.</p>
-
-<h2>Changes</h2>
-<p>Any change to this policy will be published on this page, with the updated date
-above. The code being open, every behaviour change is verifiable in the repository
-history.</p>
-
-<h2>Contact</h2>
-<p>A question, or a doubt about this document? Open an
-<a href="https://github.com/cpu-alt/RoNote/issues">issue on GitHub</a>.</p>
-
-<footer>
-  RoNote : <a href="https://github.com/cpu-alt/RoNote">source on GitHub</a> · MIT licence
-</footer>
-
+<p><strong>Neuronal</strong> (<code>neuronal.live</code>) is the trade network run by RoNote's author. Your browser asks for
+your permission before RoNote can contact it. RoNote never sends it a cookie, except the two site
+sessions of <em>Continue on server</em>.</p>
+<h3 id="neuronal-lookups">Neuronal lookups</h3>
+<p>When you open a player's or an item's sheet, RoNote sends <strong>its Roblox ID</strong> and receives what the
+network knows. Other lists (demand, deals, profiles, best prices, trading bots) are downloaded without
+sending anything about you. If you are a subscriber, your premium token goes with the request, to check
+your access. Looking someone up never adds them to the network.</p>
+<p>When you open a Roblox profile, RoNote also sends <strong>that player's ID</strong> to get their Neuronal rank and,
+if they chose to show it, their Discord. Their Discord picture then loads from Discord's servers.</p>
+<h3 id="contribute-to-the-network">Contribute to the network</h3>
+<p>RoNote sends three things:</p>
+<ul>
+<li><strong>your account</strong>, every 6 hours at most: Roblox ID, username, display name, RoNote version, and inventory value if the portfolio is on;</li>
+<li><strong>your completed trades</strong>, once each: date, items with their copy and serial numbers, Robux, and the other player's Roblox ID and username;</li>
+<li><strong>the lowest prices RoNote already read</strong>: item, price and time, nothing about you or the sellers.</li>
+</ul>
+<p><strong>This is meant to be public</strong>: your account can appear on the Neuronal map as a RoNote user, and
+once verified your trades join those the network shows. Turning the option off stops it at once.</p>
+<h3 id="ronote-premium">RoNote premium</h3>
+<p>You sign in with <strong>Discord</strong>, which gives Neuronal your Discord ID and name (no e-mail, no servers,
+no messages), or with a <strong>key</strong>. To link your Roblox account, you sign in on Roblox's own page, which
+gives your ID and username, or paste a short code in your public Roblox description.</p>
+<p>Neuronal keeps your Discord ID, your linked Roblox account and the dates of your sessions, to check your
+subscription. RoNote keeps a signed token valid 24 hours. <em>Sign out</em> closes the session and deletes it.</p>
+<p>Some premium tools send what they need to answer:</p>
+<ul>
+<li><strong>My profit on Rolimon's</strong>: the IDs of your items and the date you got each one. Not stored;</li>
+<li><strong>Real price of a projected</strong>: the IDs of the items shown;</li>
+<li><strong>Item filter in Profiles</strong>: the items you picked. Neuronal keeps them: it is the same filter as on Discord;</li>
+<li><strong>Trial key</strong>: the key and the IDs of the Roblox accounts RoNote follows, kept to prevent abuse.</li>
+</ul>
+<h3 id="show-my-discord-on-my-roblox-profile">Show my Discord on my Roblox profile</h3>
+<p>Other RoNote users then see your Discord name, username and picture on your Roblox profile. Turning
+it off removes them at once.</p>
+<h3 id="share-proof">Share proof</h3>
+<p>Only when you click <em>Send to my DMs</em>, RoNote takes a screenshot of the tab, cuts it to the trade (or
+to the trade list if you choose that) and sends it with the five lines you reviewed. Neuronal sends
+them back <strong>to you</strong> on Discord and does not keep the image.</p>
+<h3 id="roop-in-the-chat">RoOp in the chat</h3>
+<p>RoOp is a contact added by RoNote in Roblox's chat panel. What you type to it goes to Neuronal, never to
+Roblox or another player. Neuronal counts commands, it does not keep their text.</p>
+<h3 id="automatic-trade-ads">Automatic trade ads</h3>
+<p>RoNote posts the ad you composed on the sites you ticked, every 15 minutes at most, with the session
+<strong>you</strong> opened there. It never asks for a password.</p>
+<p>If you allow the optional <code>cookies</code> permission, RoNote can read your Rolimon's and RoUtility cookies, never
+Roblox's: to check that you are signed in, and to retry a post the site refused. They then stay in your browser.</p>
+<h3 id="continue-on-server">Continue on server</h3>
+<p>To keep posting while your PC is off, RoNote sends Neuronal your ad, its settings, the list of your
+tradable items, and <strong>your Rolimon's and RoUtility session cookies</strong>. Neuronal stores these sessions
+<strong>encrypted</strong> and uses them only to post your ad. They are <strong>erased</strong> when you click <em>Resume here</em>, when
+the time you chose runs out, when a site refuses them, or when your access ends.</p>
+<h3 id="mass-send-tests-on-discord">Mass send tests on Discord</h3>
+<p>If you connect your own Discord webhook, each <strong>test</strong> (no real trade is sent) posts there the username
+and Roblox ID of the targeted player, the items on both sides and the result. The webhook address stays in
+your browser; <em>Disconnect</em> erases it.</p>
+<h2 id="what-ronote-can-do-on-your-roblox-account">What RoNote can do on your Roblox account</h2>
+<p>RoNote acts only when you ask it to:</p>
+<table>
+<thead><tr><th scope="col">Action</th><th scope="col">How you confirm</th></tr></thead>
+<tbody>
+<tr><td data-th="Action">Accept, decline or cancel a trade, send a counter-offer</td><td data-th="How you confirm">Two clicks</td></tr>
+<tr><td data-th="Action">Send trades with <strong>Mass send</strong></td><td data-th="How you confirm">You launch it and confirm, then it sends by itself</td></tr>
+<tr><td data-th="Action">Put an item on sale, or change its price</td><td data-th="How you confirm">You type the price and confirm; a second click below RAP or the best price</td></tr>
+<tr><td data-th="Action">Unfriend or block a player</td><td data-th="How you confirm">Two clicks</td></tr>
+<tr><td data-th="Action">Change what your avatar wears</td><td data-th="How you confirm">One click: an item in the editor, or <em>Save to Roblox</em> in the Wardrobe</td></tr>
+</tbody>
+</table>
+<p><strong>Mass send</strong> follows the scenario you built: at least 2 minutes between trades, 15 an hour by default
+(30 at most), 200 per launch. You can pause or stop it at any time. To find players it reads public owner lists
+and public inventories. Your scenarios and the list of players contacted stay on your PC.</p>
+<p><strong>The Wardrobe</strong> never buys anything: it fills Roblox's own cart, and you pay on Roblox. The outfits you try
+on are drawn by Roblox without being saved.</p>
+<p><strong>Two-step verification</strong> is never bypassed. If Roblox asks for a code, you type it in RoNote, which passes it
+to Roblox, or you finish on roblox.com.</p>
+<h2 id="automatic-2fa-code">Automatic 2FA code</h2>
+<p>Off until you save your authenticator key. RoNote then fills in the 6-digit code when Roblox asks for it.</p>
+<ul>
+<li>The key is <strong>encrypted</strong> with a RoNote password only you know (AES-GCM 256, PBKDF2-SHA256, 600,000 rounds). That password is stored nowhere.</li>
+<li>With <em>On all my PCs</em> (ticked by default), the encrypted key goes through your browser's sync. Otherwise it stays on this PC.</li>
+<li>Once unlocked, the key stays in the browser's memory for the time you choose, or until the Mass send in progress ends. It is never written unencrypted to disk, and web pages can't read it.</li>
+<li>Only the 6-digit code is sent, to Roblox. The key never goes to Roblox, Neuronal or anyone else.</li>
+<li><em>On my phone</em> shows the key on screen for 90 seconds, drawn on your PC.</li>
+</ul>
+<p><strong>Keep in mind:</strong> your key and your Roblox session are then on the same computer. Choose a strong password you
+use nowhere else. <em>Remove</em> erases the key on all your PCs.</p>
+<h2 id="permissions">Permissions</h2>
+<table>
+<thead><tr><th scope="col">Permission</th><th scope="col">What it is for</th></tr></thead>
+<tbody>
+<tr><td data-th="Permission"><code>storage</code>, <code>unlimitedStorage</code></td><td data-th="What it is for">Keep your settings, log and history</td></tr>
+<tr><td data-th="Permission"><code>alarms</code></td><td data-th="What it is for">Check your trades regularly</td></tr>
+<tr><td data-th="Permission"><code>notifications</code></td><td data-th="What it is for">Show the alerts</td></tr>
+<tr><td data-th="Permission"><code>scripting</code></td><td data-th="What it is for">Read a trade shown on screen when Roblox doesn't give its detail, fill Roblox's cart from the Wardrobe</td></tr>
+<tr><td data-th="Permission"><code>offscreen</code>, <code>sidePanel</code> (Chrome)</td><td data-th="What it is for">Play sounds, open RoNote in the sidebar</td></tr>
+<tr><td data-th="Permission"><code>identity</code></td><td data-th="What it is for">Open the Discord or Roblox sign-in page, when you click</td></tr>
+<tr><td data-th="Permission"><code>activeTab</code></td><td data-th="What it is for">Take the <em>Share proof</em> screenshot</td></tr>
+<tr><td data-th="Permission"><code>declarativeNetRequestWithHostAccess</code></td><td data-th="What it is for">Set the headers of RoNote's own requests, which Roblox would otherwise refuse. Your browsing is not changed</td></tr>
+<tr><td data-th="Permission"><code>roblox.com</code>, <code>rolimons.com</code></td><td data-th="What it is for">The two sites RoNote works with</td></tr>
+<tr><td data-th="Permission"><code>neuronal.live</code> (optional)</td><td data-th="What it is for">The Neuronal options above</td></tr>
+<tr><td data-th="Permission"><code>routility.io</code> (optional)</td><td data-th="What it is for">RoUtility values, trade ads, or hiding the site's ads</td></tr>
+<tr><td data-th="Permission"><code>cookies</code> (optional)</td><td data-th="What it is for">Automatic trade ads and <em>Continue on server</em> only. Never a Roblox cookie</td></tr>
+<tr><td data-th="Permission">All sites (optional)</td><td data-th="What it is for"><em>Allow screenshots</em> for Share proof. Your browser asks for <code>discord.com</code> alone for Mass send tests</td></tr>
+</tbody>
+</table>
+<p><strong>The neuronal.live site can ask RoNote two things only:</strong> whether it is installed (its version, and whether you
+contribute), and to open its Neuronal settings. It gets no account, trade or setting.</p>
+<h2 id="deleting-your-data">Deleting your data</h2>
+<ul>
+<li><strong>On your computer</strong>: uninstall RoNote.</li>
+<li><strong>Synced by your browser</strong>: delete it from your Google, Microsoft or Mozilla account.</li>
+<li><strong>Neuronal</strong>: turning an option off stops the sending, but what was already sent stays. To have your account and the trades you contributed deleted, ask the staff on the Neuronal Discord.</li>
+<li><strong>Discord, Rolimon's, RoUtility</strong>: what was posted there follows their own rules.</li>
+</ul>
+<h2 id="children">Children</h2>
+<p>RoNote asks for no age, real name, e-mail or address. The options that send data are off by default,
+whatever the user's age.</p>
+<h2 id="no-affiliation">No affiliation</h2>
+<p>RoNote is an independent project. It is <strong>not affiliated with, endorsed by, or sponsored by Roblox
+Corporation or Rolimon's</strong>. "Roblox" is a trademark of Roblox Corporation.</p>
+<h2 id="changes-and-contact">Changes and contact</h2>
+<p>Any change is published on this page, with its date. The code is open: every change can be checked in the
+<a href="https://github.com/cpu-alt/RoNote/commits/main/PRIVACY.md">repository history</a>.</p>
+<p>A question? Open an <a href="https://github.com/cpu-alt/RoNote/issues">issue on GitHub</a>. Issues are public: don't put
+personal information in them.</p>
+<footer><a href="https://github.com/cpu-alt/RoNote">Source on GitHub</a> · MIT licence · <a href="terms.html">Terms of Service</a></footer>
 </main>
 </body>
 </html>

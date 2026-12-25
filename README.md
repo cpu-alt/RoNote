@@ -125,9 +125,9 @@ sends a demo notification with its sound.
 
 ## Privacy
 
-**No data leaves your browser.** No RoNote server, no account, no telemetry. The only
-requests go to Roblox's public APIs and, if you keep the option on, to Rolimon's for
-the value table : which receives nothing about you. Imported images (background,
+**By default, nothing about you goes to RoNote's author.** No account, no telemetry: RoNote
+only talks to Roblox and Rolimon's. Some options do send data (Neuronal, trade ads, Discord):
+they are off until you turn them on. Imported images (background,
 badge) stay on your computer, and the share cards never show a username.
 
 Full details: **[Privacy policy](PRIVACY.md)** · *[Français](PRIVACY.fr.md)*

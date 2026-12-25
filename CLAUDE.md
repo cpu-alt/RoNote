@@ -35,6 +35,7 @@ On répond à l'utilisateur en **français** ; l'extension est en français **et
 - **Vie privée** : rien ne part vers Neuronal sans le consentement explicite de l'utilisateur (carte
   « Rejoindre la carte Neuronal ? »). Toute nouvelle donnée envoyée ou permission ajoutée doit être
   ajoutée dans `PRIVACY.md` **et** `PRIVACY.fr.md`, et justifiée dans `docs/publication-web-store.md`.
+  Puis `python tools/privacy.py` : il fabrique les pages en ligne `docs/privacy*.html`, jamais modifiées à la main.
 - Pas de requête Roblox en plus quand une donnée est déjà en cache : le service worker est économe.
 - Ne jamais committer d'identifiants (`client_secret*.json`, clés des stores) : ils vivent dans les secrets GitHub.
 

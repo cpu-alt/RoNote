@@ -87,10 +87,9 @@ envoie une notification de démonstration avec le son.
 
 ## Vie privée
 
-**Aucune donnée ne sort de ton navigateur.** Pas de serveur RoNote, pas de compte,
-pas de télémétrie. Les seules requêtes vont vers les API publiques de Roblox et,
-si tu laisses l'option active, vers Rolimon's pour la table des valeurs : qui ne
-reçoit rien te concernant.
+**Par défaut, rien te concernant ne va à l'auteur de RoNote.** Pas de compte, pas de
+télémétrie : RoNote ne parle qu'à Roblox et à Rolimon's. Certaines options envoient des données
+(Neuronal, trade ads, Discord) : elles sont coupées tant que tu ne les actives pas.
 
 Détail complet : **[Politique de confidentialité](PRIVACY.fr.md)** · *[English](PRIVACY.md)*
 
