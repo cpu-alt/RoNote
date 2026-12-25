@@ -1,0 +1,19 @@
+# Où en est RoNote sur addons.mozilla.org, versions en attente comprises. Lecture seule :
+#     gh workflow run stores.yml
+name: Stores
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: node tools/store-status.mjs
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
