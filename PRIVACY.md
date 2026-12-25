@@ -63,7 +63,7 @@ Nothing in this table happens until you turn it on or click.
 
 | Option | What is sent | To |
 |---|---|---|
-| Neuronal lookups | The Roblox ID of the player or item you look at | Neuronal |
+| Neuronal lookups | The Roblox ID of the player or item you look at; yours in "My year" | Neuronal |
 | Contribute to the network | Your account, your completed trades, prices already read | Neuronal |
 | RoNote premium | Your Discord ID and name, your Roblox ID and username | Neuronal |
 | Show my Discord | Your choice to show your Discord on your Roblox profile | Neuronal, then RoNote users |

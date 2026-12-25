@@ -251,6 +251,19 @@ export async function neuronalPlayerTrades(id) {
 }
 
 /**
+ * L'année d'un joueur vue du réseau, pour « Mon année » : `{ data: { known, trades, rank, players, partners, reach,
+ * since } }`. Mêmes conditions que les fiches : sans l'option `neuronalLookup`, rien ne part.
+ */
+export async function neuronalYear(id, year, settings) {
+  if (!settings?.neuronalLookup || !(await B.permissions?.contains({ origins: NEURONAL.origins }).catch(() => false))) return { off: true };
+  const key = `year:${id}:${year}`, hit = (await cache())[key];
+  if (hit && hit.until > Date.now()) return hit.value;
+  const value = await fetchOne('year', id, `player/${Number(id)}/year?y=${Number(year)}`);
+  await remember(key, value, value.data ? 60 * 60e3 : 10 * 60e3);
+  return value;
+}
+
+/**
  * Les fiches Profile discovery (onglet Profils du popup) : `kind` = 'classic'
  * (annonces Rolimon's) ou 'neuronal' (joueurs vus trader, palier « ghost »
  * compris), `tier` = un palier ou rien. Mêmes conditions que les fiches ;

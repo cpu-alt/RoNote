@@ -140,7 +140,7 @@ export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50,
   const mates = [...partners.values()].sort((a, b) => b.n - a.n);
   const stats = {
     year, trades: list.length, read: rated.length, months, topMonth: list.length ? months.indexOf(Math.max(...months)) : -1,
-    hours, week, pause, days, topDay: maxBy(days, d => d.n), streak, partners: mates.length, top: mates.slice(0, 3),
+    hours, week, pause, days, topDay: maxBy(days, d => d.n), streak, partners: mates.length, top: mates.slice(0, 3), crowd: mates.slice(0, 40), again: mates.filter(m => m.n > 1).length,
     items: sum(rated, x => x.give.length + x.get.length), moved: sum(rated, x => x.r),
     wins, sure: sure.length, winRate: sure.length ? Math.round(wins / sure.length * 100) : null, net: sum(sure, x => x.net),
     best, worst, huge, need, settled, star, serials, gone, regular, flash, inTrades, account, biggest: Math.max(0, ...rated.map(x => x.give.length + x.get.length))

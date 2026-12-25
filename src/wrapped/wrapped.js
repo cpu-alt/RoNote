@@ -75,7 +75,7 @@ const getData = async () => {
   d.show = D ? D.show : pref.get('names', '1') === '1';
   d.style = d.styles.find(x => x.id === pref.get('title', '')) || d.style;
   // Les images d'avance : une scène ne commence jamais sur un trou.
-  const urls = [d.me.img, d.robux?.like?.img, ...[d.best, d.worst, d.huge].filter(Boolean).flatMap(x => [...x.give, ...x.get].map(y => y.img)), ...[d.star, d.gone, d.regular?.item, d.flash?.item].map(x => x?.img), ...d.top.map(x => x.img)];
+  const urls = [d.me.img, d.robux?.like?.img, ...[d.best, d.worst, d.huge].filter(Boolean).flatMap(x => [...x.give, ...x.get].map(y => y.img)), ...[d.star, d.gone, d.regular?.item, d.flash?.item].map(x => x?.img), ...d.crowd.slice(0, 12).map(x => x.img)];
   await Promise.race([Promise.all([...new Set(urls.filter(Boolean))].map(u => { const im = new Image(); im.src = u; return im.decode().catch(() => {}); })), sleep(4000)]);
   return d;
 };

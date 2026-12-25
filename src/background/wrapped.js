@@ -14,6 +14,8 @@ import * as api from '../common/api.js';
 import { getCatalog } from '../common/roli.js';
 import { getPortfolio } from '../common/state.js';
 import { eachLimit, inSeason, newestEntries, serialQueue, sleep, yearOf } from '../common/utils.js';
+import { neuronalYear } from './neuronal.js';
+import { badgeTitle, parseBadges } from '../wrapped/badges.js';
 import { lite, robuxYear, roliYear, yearStats, yearRange } from '../wrapped/stats.js';
 
 const KEY = 'wrapped', READY = 'wrappedReady', GATE = 'trades-v1';
@@ -199,6 +201,18 @@ async function pictures(items) {
   }
 }
 
+/** Les badges de l'année avec leur dessin officiel. La page qui les porte est relue une fois par semaine. */
+const ART = 'rolibadgeArt';
+async function dressBadges(badges) {
+  let art = (await B.storage.local.get(ART))[ART];
+  if (!art || Date.now() - art.at > 7 * 864e5) {
+    const list = parseBadges(await safe(() => api.rolibadgesHtml(), ''));
+    if (Object.keys(list).length) { art = { at: Date.now(), list }; await B.storage.local.set({ [ART]: art }); }
+  }
+  return badges.map(b => { const title = badgeTitle(b.id), a = art?.list[title]; return { ...b, title, rank: a?.rank ?? -1, img: a ? 'data:image/svg+xml,' + encodeURIComponent(a.svg) : '' }; })
+    .sort((a, b) => b.rank - a.rank || b.at - a.at);
+}
+
 let people = null;                   // ton profil et les visages du podium
 /** Les chiffres et les adresses des images : ce que la page dessine. Rien d'incomplet n'est caché : `read` sur `trades`. */
 export async function wrappedData(me, year, settings) {
@@ -213,14 +227,16 @@ export async function wrappedData(me, year, settings) {
   s.robux = robuxYear(rec.tx?.d, cat);
 
   const items = [s.best, s.worst, s.huge].filter(Boolean).flatMap(x => [...x.give, ...x.get]).concat([s.star, s.gone, s.serials?.low, s.serials?.fun, s.regular?.item, s.flash?.item, s.robux?.like].filter(Boolean));
-  const faces = s.top.map(p => p.id).join();
+  const faces = s.crowd.map(p => p.id).join();
   if (people?.key !== me + faces || Date.now() - people.at > 10 * 60e3) people = { key: me + faces, at: Date.now(), got: Promise.all([
-    safe(() => api.getUserHeadshots(s.top.map(p => p.id)), {}),
+    safe(() => api.getUserHeadshots(s.crowd.map(p => p.id)), {}),
     safe(() => api.avatarThumbnail(me, 'avatar'), null),
     safe(() => api.getUserProfile(me), null),
     settings.useRolimons ? safe(() => api.getPlayerInfo(me), null) : null
   ]) };
   const [[heads, avatar, profile, roli]] = await Promise.all([people.got, pictures([...new Set(items)])]);
-  s.top.forEach(p => { p.img = heads?.[p.id] || ''; });
-  return { ...s, roli: roliYear(roli, year), me: { id: me, name: profile?.name || '', created: profile?.created || 0, img: avatar?.imageUrl || '' } };
+  s.crowd.forEach(p => { p.img = heads?.[p.id] || ''; });
+  const mine = roliYear(roli, year), net = await safe(() => neuronalYear(me, year, settings), null);
+  if (mine) mine.badges = await dressBadges(mine.badges);
+  return { ...s, roli: mine, net: net?.data?.known ? net.data : null, me: { id: me, name: profile?.name || '', created: profile?.created || 0, img: avatar?.imageUrl || '' } };
 }

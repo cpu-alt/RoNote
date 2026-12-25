@@ -2854,9 +2854,12 @@ Mesuré : sur Roblox, 14 emplacements sur 14 appris en 7,3 s (9 demandes), écar
 - **Styles** (`styles.js`) : des mots de trader (Sniper, Upgrader, Flipper…), les mêmes dans toutes les langues, chacun avec son seuil et
   son chiffre ; le plus marqué gagne, les quatre suivants se proposent sur l'écran final. Des surnoms (« L'Intouchable ») ont été refusés.
 - **Rolimon's** (`roliYear`) : `playerinfo` donne `num_trade_ads` et `rank` (de toujours, l'écran le dit) et `rolibadges` avec la date de
-  chacun, d'où ceux de l'année. Un badge inconnu de `badgeText` garde son identifiant en clair. Rien si Rolimon's est coupé.
+  chacun, d'où ceux de l'année. Noms et dessins viennent de la page publique `/rolibadges` (`badges.js`, relue une fois par semaine, SVG montrés
+  en `<img>` donc sans script) ; un badge inconnu garde un nom lisible et une médaille simple. Rien si Rolimon's est coupé.
 - **Serials** : dans le détail des trades (`lite`), depuis la version 2 de l'enregistrement ; un enregistrement plus ancien est relu une fois.
-- **Bulles** (`chat`, scenes.js) : des phrases qu'on lit vraiment dans les messages de trade. Pas de blague écrite « par RoNote ».
+- **Bulles** (`chat`, scenes.js) : deux dans toute l'année (item donné, pire trade). Une par scène, c'était lourd (MYd, 25 déc.).
+- **Neuronal** (`neuronalYear`) : `GET /ext/v1/player/<id>/year?y=` rend le rang, les partenaires et la portée à deux trades. Seulement si
+  `neuronalLookup` est coché ; sinon, ou route absente, la scène n'existe pas.
 - **Trades manqués** : la liste est triée par date d'ENVOI. S'arrêter au premier trade connu perdait ceux acceptés sur le tard : on la
   relit en entier à chaque ouverture. La liste v2 la recoupe (une page toutes les 3 s, deux fois par jour au plus). Un détail illisible
   est retenté à trois ouvertures différentes.

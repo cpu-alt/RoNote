@@ -21,6 +21,8 @@
     const d = yearStats({ trades, cat: flexCat, portfolio: flexWallet(Y), year: Y, px: q.has('today') ? {} : flexPx(Y) });
     d.robux = robuxYear(flexTx, flexCat);
     d.roli = roliYear(flexRoli(Y), Y);
+    d.roli.badges = d.roli.badges.map(b => { const title = badgeTitle(b.id), a = art[title]; return { ...b, title, rank: a?.rank ?? -1, img: a ? 'data:image/svg+xml,' + encodeURIComponent(a.svg) : '' }; }).sort((a, b) => b.rank - a.rank);
+    d.net = { rank: 7, players: 71000, partners: 51, reach: 9160, network: 214000, since: Date.UTC(Y, 2, 28) / 1000 };
     const pics = { 1365767: '33ebc9fedab2e19a669b6686ad7a656b', 1029025: '1de084fa35fdeace0b12fd5b21077677', 20573078: '1985eb1fd025811e5510ee3b9e123318', 1235488: 'd0db3468dbf03000a63aea76ed970dcf', 11748356: 'd239b55c4dd1c98964a60b962db50d05', 439945661: '570a262a110ba320a89eaee2784fd60d' };
     [d.best, d.worst, d.huge].filter(Boolean).flatMap(x => [...x.give, ...x.get]).concat([d.star, d.gone, d.serials?.low, d.serials?.fun, d.regular?.item, d.flash?.item, d.robux.like].filter(Boolean)).forEach(x => { x.img = im('180DAY-' + pics[(x.key || x.thumbs[0].replace(':', '')).slice(1)]); });
     const img = im('30DAY-Avatar-131CB9651F81D53857315F49BBE8ABA7-Png', '720/720/Avatar');
@@ -41,6 +43,9 @@
   // Après le faux `browser` : shim.js le lit à son chargement.
   const { yearStats, robuxYear, roliYear, lite } = await import('../../src/wrapped/stats.js'), Y = (await import('../../src/common/utils.js')).yearOf();
   const { flexCat, flexTrades, flexWallet, flexTx, flexPx, flexRoli } = await import('../../tools/preview/wrapped-data.js');
+  const { badgeTitle, parseBadges } = await import('../../src/wrapped/badges.js');
+  // La page de Rolimon's, enregistrée à la main dans .preview/ (ignoré par git) ; sans elle, les médailles simples.
+  const art = parseBadges(await realFetch('../../.preview/rolibadges.html').then(r => (r.ok ? r.text() : '')).catch(() => ''));
   const { setLang } = await import('../../src/common/i18n.js'), { sceneHtml, playlist } = await import('../../src/wrapped/scenes.js');
   setLang(mem.settings.lang);
   const d = { ...data(), show: !q.has('anon') }, xmas = !q.has('sobre'), list = playlist(d, false, xmas ? 'graphite' : 'white');

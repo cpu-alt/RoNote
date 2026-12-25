@@ -59,56 +59,38 @@ function stacks(items, robux, price) {
   return all.length > 4 ? { shown: all.slice(0, 3), more: all.slice(3).reduce((s, x) => s + (x.n || 1), 0) } : { shown: all, more: 0 };
 }
 /**
- * Un trade, dans l'ordre où il se lit : ce que tu donnes, son total ; ce que tu reçois, son total ; l'écart.
- * Les deux barres ont la même échelle : la différence se voit avant de se lire.
+ * Un trade : deux panneaux jumeaux, le total de chacun en grand, ses items dessous à la même taille, puis l'écart.
+ * Rien n'est écrit deux fois.
  */
 function tradeScene(d, x, title, total = false) {
-  const price = (it) => (x.dated ? it.day : it.worth), up = x.net >= 0, max = Math.max(x.g, x.r) || 1, T = { l: 0.6, r: 1.7, end: 3.1 };
-  const side = (items, robux, dir) => {
-    const { shown, more } = stacks(items, robux, price), at = T[dir], k = shown.length + (more ? 1 : 0);
-    return `<div class="sd ${dir}" style="--n:${k}"><p class="lb" style="--d:${at}s">${dir === 'l' ? t('Tu donnes') : t('Tu reçois')}</p><div class="rw">${shown.map((it, i) => (it.robux
-      ? `<div class="cell"><div class="pr rbx" style="--d:${(at + 0.12 + i * 0.12).toFixed(2)}s"><b>${short(it.robux)}</b><small>Robux</small></div></div>`
-      : `<div class="cell">${product(it, (at + 0.12 + i * 0.12).toFixed(2), 0, '', it.n)}<p class="nm" style="--d:${(at + 0.5 + i * 0.12).toFixed(2)}s"><b>${full(it.price)}</b>${esc(it.name)}</p></div>`)).join('')}${more ? `<div class="cell more" style="--d:${at + 0.6}s"><b>+${more}</b></div>` : ''}</div></div>`;
+  const price = (it) => (x.dated ? it.day : it.worth), up = x.net >= 0, T = { l: 0.6, r: 1.5, end: 2.7 };
+  const l = stacks(x.give, x.giveRobux, price), r = stacks(x.get, x.getRobux, price), count = (s) => s.shown.length + (s.more ? 1 : 0), n = Math.max(2, count(l), count(r));
+  const side = ({ shown, more }, sum, dir) => {
+    const at = T[dir], cell = (html, name, v, i) => `<div class="cell" style="--d:${(at + 0.3 + i * 0.1).toFixed(2)}s">${html}<p><b>${v}</b>${name}</p></div>`;
+    return `<div class="sd ${dir}" style="--d:${at}s"><p class="lb">${dir === 'l' ? t('Tu donnes') : t('Tu reçois')}</p><p class="tt">${full(sum)}</p><div class="rw">${shown.map((it, i) => (it.robux
+      ? cell('<div class="im rbx">R$</div>', 'Robux', full(it.robux), i)
+      : cell(`<div class="im">${it.n > 1 ? `<em class="xn">×${it.n}</em>` : ''}${it.img ? `<img src="${esc(it.img)}" alt="" draggable="false">` : ''}</div>`, esc(it.name), full(it.price), i))).join('')}${more ? cell(`<div class="im rbx">+${more}</div>`, '', '', 3) : ''}</div></div>`;
   };
-  const bar = (label, v, dir) => `<div class="bl ${dir}" style="--d:${T[dir] + 0.7}s;--v:${(v / max).toFixed(4)};--k:${(dir === 'r' && up ? x.g / max : v / max).toFixed(4)}"><span>${label}</span><i></i><b>${full(v)}</b></div>`;
   return `${head(title)}${line(d.show && x.partner?.name ? t('{d}, avec {p}', { d: dayName(x.at), p: esc(x.partner.name) }) : dayName(x.at), 0.4, 'sb')}
-    <div class="tr">${side(x.give, x.giveRobux, 'l')}<span class="vs" style="--d:1.4s"></span>${side(x.get, x.getRobux, 'r')}</div>
-    <div class="bot"><div class="bls">${bar(t('Donné'), x.g, 'l')}${bar(t('Reçu'), x.r, 'r')}</div>
-      <div class="dl ${total ? '' : up ? 'win' : 'loss'}">${roll(total ? full(x.g + x.r) : signed(x.net), T.end)}${line(total ? t('de value échangée') : `${up ? '+' : '−'}${full(Math.abs(x.pct))} %`, T.end + 0.9, 'sb')}</div></div>
-    ${foot(x.dated ? [t('Aux values du jour du trade'), Math.abs(x.now - x.net) > max * 0.02 && !total ? t('aujourd’hui, ce serait {v}', { v: signed(x.now) }) : ''].filter(Boolean).join(' · ') : basisText(d), T.end + 1.2)}`;
+    <div class="tr ${total ? '' : up ? 'up' : 'down'}" style="--n:${n}">${side(l, x.g, 'l')}${side(r, x.r, 'r')}</div>
+    <div class="dl ${total ? '' : up ? 'win' : 'loss'}">${roll(total ? full(x.g + x.r) : signed(x.net), T.end)}${line(total ? t('de value échangée') : `${up ? '+' : '−'}${full(Math.abs(x.pct))} %`, T.end + 0.7, 'sb')}</div>
+    ${foot(x.dated ? [t('Aux values du jour du trade'), Math.abs(x.now - x.net) > Math.max(x.g, x.r) * 0.02 && !total ? t('aujourd’hui, ce serait {v}', { v: signed(x.now) }) : ''].filter(Boolean).join(' · ') : basisText(d), T.end + 1)}`;
 }
 
-/** Ce qu'on lit dans les messages de trade : la bulle de chat d'une scène, ou rien. */
-function chat(id, d) {
-  const h = d.hours.indexOf(Math.max(...d.hours));
-  return {
-    trades: () => t('« adds? »'),
-    days: () => t('« attends, j’ai {n} trades en cours »', { n: full(d.topDay.n) }),
-    clock: () => (h < 6 ? t('« allez, dernier trade et je dors »') : t('« t’as vu mon trade ? »')),
-    ads: () => t('« toujours dispo ? »'),
-    partner: () => t('« on refait comme d’hab ? »'),
-    robux: () => d.inTrades.tax > 0 && t('« et Roblox prend ses 30 % »'),
-    account: () => (d.account.end >= d.account.start ? t('« mais comment t’as fait ? »') : t('« ça va remonter »')),
-    habits: () => d.flash && t('« celui-là, je le garde à vie »'),
-    gone: () => t('« désolé, NFT »'),
-    serial: () => (d.serials.low.serial < 100 ? t('« le serial vaut bien un petit OP »') : t('« serial random, c’est grave ? »')),
-    star: () => t('« lowball et je te bloque »'),
-    worst: () => t('« t’inquiète, ça va remonter »'),
-    huge: () => t('« attends, je vérifie sur Rolimon’s »'),
-    best: () => t('« attends, t’es sûr ? »')
-  }[id]?.() || '';
-}
-/** Un RoliBadge : ce qu'on lit sur la médaille, et son nom. Un badge inconnu garde le sien. */
-export function badgeText(id) {
-  const m = /^(value|create|own)_(\d+)(k|m|b)?(?:_(.+))?$/.exec(id), n = m && Number(m[2]) * ({ k: 1e3, m: 1e6, b: 1e9 }[m[3]] || 1);
-  if (m?.[1] === 'value') return [short(n), t('{n} de value', { n: short(n) })];
-  if (m?.[1] === 'create' && m[4] === 'trade_ads') return [short(n), t('{n} trade ads', { n: full(n) })];
-  if (m && m[4] === 'items') return [short(n), t('{n} limiteds', { n: full(n) })];
-  if (m && m[4] === 'of_1_item') return ['×' + short(n), t('{n} fois le même item', { n: full(n) })];
-  const known = { own_1_serial_1_to_9: ['#1-9', t('Serial à un chiffre')], own_lucky_cat_uaid: ['LC', 'Lucky Cat'], own_all_asset_types: ['ALL', t('Tous les types d’items')], verified: ['✓', t('Compte vérifié')] }[id];
-  if (known) return known;
-  const name = id.replace(/^own_(1_)?/, '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
-  return [n > 1 ? '×' + short(n) : name.slice(0, 2).toUpperCase(), name];
+/** Deux clins d'œil dans toute l'année, là où n'importe quel trader l'a déjà entendu. */
+const chat = (id) => ({ gone: () => t('« désolé, NFT »'), worst: () => t('« t’inquiète, ça va remonter »') })[id]?.() || '';
+
+/** Des cercles serrés autour du plus gros, sans se toucher : [{ x, y, r }], dans un carré de 100. */
+export function pack(sizes) {
+  const out = [];
+  for (const r of sizes) {
+    for (let k = 0; k < 4000; k++) {
+      const a = k * 0.35, q = k * 0.03, x = 50 + Math.cos(a) * q, y = 50 + Math.sin(a) * q;
+      if (out.every(o => Math.hypot(o.x - x, o.y - y) >= o.r + r + 0.9)) { out.push({ x, y, r }); break; }
+    }
+  }
+  const far = Math.max(1, ...out.map(o => Math.max(Math.abs(o.x - 50), Math.abs(o.y - 50)) + o.r)) / 50;   // tout tient dans le carré
+  return out.map(o => ({ x: 50 + (o.x - 50) / far, y: 50 + (o.y - 50) / far, r: o.r / far }));
 }
 
 /* ---------------------------------- les scènes --------------------------------- */
@@ -189,13 +171,14 @@ const SCENES = {
     },
     say: (d) => `${t('Tes trade ads sur Rolimon’s')} : ${full(d.roli.ads)}` },
 
-  badges: { dur: 7.5, quick: true, when: (d) => d.roli?.badges.length > 0,
+  badges: { dur: 7, quick: true, when: (d) => d.roli?.badges.length > 0,
     html(d) {
-      const r = d.roli, shown = r.badges.slice(0, 9);
-      return `${head(t('RoliBadges gagnés cette année'))}<div class="duo">${roll(full(r.badges.length), 0.4, 'mid')}<div class="side-tx">${r.rank ? line(t('N° {n} au classement Rolimon’s', { n: full(r.rank) }), 0.9, 'lg') : ''}${line(t('{n} badges en tout', { n: full(r.total) }), 1.1, 'sb')}</div></div>
-        <div class="bdg">${shown.map((b, i) => { const [mark, name] = badgeText(b.id); return `<div style="--d:${(1.2 + i * 0.13).toFixed(2)}s"><i style="--len:${Math.max(2, mark.length)}">${esc(mark)}</i><b>${esc(name)}</b><span>${dayName(b.at)}</span></div>`; }).join('')}</div>`;
+      const r = d.roli, shown = r.badges.slice(0, 10);
+      return `${line(p(r.badges.length, '{n} RoliBadge de plus', '{n} RoliBadges de plus').replace('{n}', full(r.badges.length)), 0.3, 'xl ctr', 'h2')}
+        <div class="bdg" style="--c:${shown.length > 5 ? Math.ceil(shown.length / 2) : shown.length}">${shown.map((b, i) => `<div style="--d:${(0.8 + i * 0.11).toFixed(2)}s">${b.img ? `<img src="${esc(b.img)}" alt="" draggable="false">` : `<i>${esc(b.title[0])}</i>`}<b>${esc(b.title)}</b><span>${dayName(b.at)}</span></div>`).join('')}</div>
+        ${line([r.rank ? t('N° {n} au classement Rolimon’s', { n: full(r.rank) }) : '', t('{n} badges en tout', { n: full(r.total) })].filter(Boolean).join(' · '), 2.4, 'sb ctr')}`;
     },
-    say: (d) => `${t('RoliBadges gagnés cette année')} : ${d.roli.badges.map(b => badgeText(b.id)[1]).join(', ')}` },
+    say: (d) => `${p(d.roli.badges.length, '{n} RoliBadge de plus', '{n} RoliBadges de plus').replace('{n}', full(d.roli.badges.length))} : ${d.roli.badges.map(b => b.title).join(', ')}` },
 
   serial: { dur: 6.5, when: (d) => !!d.serials,
     html(d) {
@@ -205,10 +188,33 @@ const SCENES = {
     },
     say: (d) => `${t('Ton plus petit serial')} : #${d.serials.low.serial}, ${d.serials.low.name}` },
 
-  partner: { dur: 6, quick: true, when: (d) => d.top[0]?.n > 1,
-    html: (d) => `${head(t('Ton partenaire n° 1'))}<div class="pod">${d.top.map((x, i) => `<div class="pp p${i + 1}" style="--d:${[0.4, 1.3, 1.5][i]}s">${face(d, x, i)}<b>${who(d, x, i)}</b><span>${p(x.n, '{n} trade', '{n} trades').replace('{n}', full(x.n))}</span></div>`).join('')}</div>
-      ${d.partners > d.top.length ? line(t('{n} partenaires dans l’année', { n: full(d.partners) }), 2.2, 'sb mid-tx') : ''}`,
-    say: (d) => `${t('Ton partenaire n° 1')} : ${d.show ? d.top[0].name : ''} ${t('{n} trades ensemble', { n: full(d.top[0].n) })}` },
+  partner: { dur: 8, quick: true, when: (d) => d.partners > 1,
+    html(d) {
+      const most = d.crowd[0].n, spots = pack(d.crowd.map(x => Math.max(3.4, 16 * Math.sqrt(x.n / most))));
+      return `<div class="two ppl"><div class="tx">${head(t('Tu as tradé avec'))}${roll(full(d.partners), 0.45, 'huge')}${line(t('personnes différentes'), 1, 'xl')}
+        ${d.again ? line(t('{n} sont revenues pour un autre trade', { n: full(d.again) }), 1.5, 'sb') : ''}
+        ${most > 1 ? `<ol>${d.top.filter(x => x.n > 1).map((x, i) => `<li style="--d:${(2.3 + i * 0.15).toFixed(2)}s"><i>${i + 1}</i><b>${who(d, x, i)}</b><span>${p(x.n, '{n} trade', '{n} trades').replace('{n}', full(x.n))}</span></li>`).join('')}</ol>` : ''}</div>
+        <div class="crowd" aria-hidden="true">${spots.map((o, i) => `<div style="left:${(o.x - o.r).toFixed(2)}%;top:${(o.y - o.r).toFixed(2)}%;width:${(o.r * 2).toFixed(2)}%;--f:${(o.r * 2).toFixed(1)};--d:${(0.5 + i * 0.035).toFixed(2)}s">${face(d, d.crowd[i], i)}</div>`).join('')}</div></div>`;
+    },
+    say: (d) => `${t('Tu as tradé avec')} ${full(d.partners)} ${t('personnes différentes')}` },
+
+  // Ce que Neuronal voit de l'année. Il ne compte que les trades qu'il a prouvés, depuis qu'il existe : l'écran le dit.
+  network: { dur: 8, quick: true, when: (d) => !!d.net,
+    html(d) {
+      const n = d.net, near = d.crowd.slice(0, 14), far = 110, R = (i) => { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); };
+      const A = near.map((_, i) => { const a = i / near.length * 6.283 + 0.3, q = 19 + R(i) * 6; return [50 + Math.cos(a) * q, 50 + Math.sin(a) * q]; });
+      const B = Array.from({ length: far }, (_, i) => { const a = i / far * 6.283 + R(i + 50) * 0.1, q = 34 + R(i + 9) * 15; return [50 + Math.cos(a) * q, 50 + Math.sin(a) * q]; });
+      const by = (b) => A.reduce((m, a) => (Math.hypot(a[0] - b[0], a[1] - b[1]) < Math.hypot(m[0] - b[0], m[1] - b[1]) ? a : m), A[0]);
+      const link = (a, b, at) => `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" pathLength="1" style="--d:${at.toFixed(2)}s"/>`;
+      return `<div class="two ntw"><div class="web" aria-hidden="true"><svg viewBox="0 0 100 100">${A.length ? B.map((b, i) => link(by(b), b, 1.5 + i * 0.008)).join('') : ''}<g class="hot">${A.map((a, i) => link([50, 50], a, 0.7 + i * 0.03)).join('')}</g>
+        ${B.map((b, i) => `<circle cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" r="${(0.45 + R(i + 3) * 0.6).toFixed(2)}" style="--d:${(1.7 + i * 0.008).toFixed(2)}s"/>`).join('')}</svg>
+        ${A.map((a, i) => `<div style="left:${(a[0] - 3).toFixed(1)}%;top:${(a[1] - 3).toFixed(1)}%;width:6%;--f:6;--d:${(0.9 + i * 0.03).toFixed(2)}s">${face(d, near[i], i)}</div>`).join('')}
+        <div style="left:42%;top:42%;width:16%;--f:16;--d:.4s">${face(d, d.me, 0)}</div></div>
+        <div class="tx">${head(t('Sur Neuronal'))}${roll(n.rank <= 100 ? '#' + full(n.rank) : `Top ${Math.max(1, Math.ceil(n.rank / n.players * 100))} %`, 0.7, 'huge')}
+        ${line(t('des traders les plus actifs, sur {n}', { n: full(n.players) }), 1.3, 'lg')}${line(t('{n} joueurs à deux trades de toi', { n: full(n.reach) }), 2.2, 'lg hot-tx')}</div></div>
+        ${foot(t('D’après {n} trades prouvés par Neuronal depuis le {d}', { n: full(n.network), d: dayName(n.since * 1000) }), 2.8)}`;
+    },
+    say: (d) => `${t('Sur Neuronal')} : ${full(d.net.rank)}. ${t('{n} joueurs à deux trades de toi', { n: full(d.net.reach) })}` },
 
   best: { dur: 9.5, when: (d) => !!d.best, html: (d) => tradeScene(d, d.best, t('Ton plus beau trade')),
     say: (d) => `${t('Ton plus beau trade')} : ${signed(d.best.net)}. ${t('Tu donnes')} ${d.best.give.map(i => i.name).join(', ')}. ${t('Tu reçois')} ${d.best.get.map(i => i.name).join(', ')}` },
@@ -310,9 +316,9 @@ export function styleText({ id, n = 0 }) {
 }
 
 /** Du plus général au plus fort. Les scènes sans détails d'abord : elles laissent le temps de lire les trades. */
-export const ORDER = ['intro', 'trades', 'days', 'clock', 'ads', 'partner', 'robux', 'account', 'badges', 'habits', 'gone', 'serial', 'star', 'worst', 'huge', 'best', 'facts', 'style', 'final'];
+export const ORDER = ['intro', 'trades', 'days', 'clock', 'partner', 'network', 'robux', 'account', 'ads', 'badges', 'habits', 'gone', 'serial', 'star', 'worst', 'huge', 'best', 'facts', 'style', 'final'];
 /** L'entrée de chaque scène : un volet dont le sens suit son contenu. */
-const FX = { ads: 'left', badges: 'iris', serial: 'doors', trades: 'iris', days: 'left', clock: 'iris', partner: 'doors', account: 'left', habits: 'slant', star: 'doors', worst: 'slant', best: 'iris', facts: 'left', style: 'slant', final: 'iris' };
+const FX = { network: 'iris', ads: 'left', badges: 'iris', serial: 'doors', trades: 'iris', days: 'left', clock: 'iris', partner: 'doors', account: 'left', habits: 'slant', star: 'doors', worst: 'slant', best: 'iris', facts: 'left', style: 'slant', final: 'iris' };
 /** Assez de détails lus pour en parler : tous, ou au moins 30. */
 export const enough = (d) => d.read > 0 && (d.read >= 30 || d.read >= d.trades);
 /** Les scènes de cette année-là. `quickOnly` : celles qui n'attendent pas les détails. Une scène sans données n'existe pas. */
@@ -325,7 +331,7 @@ export function playlist(d, quickOnly = false, first = 'white') {
     }, []);
 }
 export function sceneHtml(id, d) {
-  const say = chat(id, d);
+  const say = chat(id);
   return SCENES[id].html(d) + (say ? `<p class="jk" style="--d:${(SCENES[id].dur * 0.52).toFixed(1)}s">${esc(say)}</p>` : '');
 }
 export const sayScene = (id, d) => SCENES[id].say(d);

@@ -3,6 +3,7 @@
 const mem = {};
 globalThis.browser = { runtime: { id: 'test', getURL: (p) => p }, storage: { onChanged: { addListener() {} },
   local: { get: async (k) => (k == null ? structuredClone(mem) : Object.fromEntries([].concat(k).filter(x => x in mem).map(x => [x, structuredClone(mem[x])]))), set: async (o) => { Object.assign(mem, structuredClone(o)); }, remove: async () => {} } } };
+const { badgeTitle, parseBadges } = await import('../src/wrapped/badges.js'), { pack } = await import('../src/wrapped/scenes.js');
 const { STYLES } = await import('../src/wrapped/styles.js');
 const { yearStats, robuxYear, roliYear, lite, priceAt } = await import('../src/wrapped/stats.js'), { yearOf, inSeason } = await import('../src/common/utils.js');
 
@@ -63,6 +64,11 @@ const sl = yearStats({ trades: [ser(1, 412, 69), ser(2, 0, 7)], cat, year: 2026 
 check('serials : le plus petit reçu, un numéro qui fait sourire, un serial inconnu ne compte pas', [sl.low.serial, sl.fun.serial, sl.small, yearStats({ trades: [ser(1, 0)], cat, year: 2026 }).serials], [7, 69, 2, null]);
 const rb = roliYear({ ads: 9, rank: 4, badges: [{ id: 'a', at: at(1, 1) }, { id: 'b', at: at(5, 1) }, { id: 'c', at: 0 }] }, 2026);
 check('RoliBadges : ceux de l’année, le dernier d’abord ; profil illisible : pas d’écran', [rb.badges.map(b => b.id), rb.total, roliYear(null, 2026)], [['b', 'a'], 3, null]);
+const page = `<div class="badge_inner_container border_top_legendary"><span class="roli_badge"><svg a='1'><path/></svg></span><div class="badge_title">Boundless Trader</div></div><div class="position-relative badge_inner_container border_top_rare badge_overlay"><div class="checkmark"><svg id="coche"></svg></div><div class="roli_badge"><svg b="2"></svg></div><div class="badge_title">1M+</div></div>`;
+check('badges : le dessin officiel et sa rareté, jamais la coche ; un inconnu garde un nom lisible', [parseBadges(page), badgeTitle('create_10000_trade_ads'), badgeTitle('value_1m'), badgeTitle('own_1_new_thing'), parseBadges('')],
+  [{ 'Boundless Trader': { svg: "<svg a='1'><path/></svg>", rank: 4 }, '1M+': { svg: '<svg b="2"></svg>', rank: 2 } }, 'Boundless Trader', '1M+', 'New thing', {}]);
+const spots = pack([16, 9, 9, 5, 5, 4, 4, 4, 4]);
+check('foule : tous placés, dans le cadre, sans se toucher', [spots.length, spots.every(o => o.x - o.r > -0.01 && o.y + o.r < 100.01), spots.some((a, i) => spots.some((b, k) => k > i && Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r))], [9, true, false]);
 check('Robux : signes oubliés, lignes à zéro cachées, total déduit s’il manque', [rx.spent, rx.out, rx.earned, rx.like], [700, [['buy', 500]], 90, null]);
 check('Robux illisibles : pas d’écran', [robuxYear(null, cat), robuxYear({ inconnu: 5 }, cat)], [null, null]);
 

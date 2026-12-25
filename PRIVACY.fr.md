@@ -63,7 +63,7 @@ Rien de ce tableau n'arrive tant que tu ne l'actives pas ou ne cliques pas.
 
 | Option | Ce qui part | Vers |
 |---|---|---|
-| Fiches Neuronal | L'identifiant Roblox du joueur ou de l'item que tu regardes | Neuronal |
+| Fiches Neuronal | L'identifiant Roblox du joueur ou de l'item que tu regardes ; le tien dans « Mon année » | Neuronal |
 | Contribuer au réseau | Ton compte, tes trades terminés, des prix déjà lus | Neuronal |
 | RoNote premium | Ton identifiant et ton nom Discord, ton identifiant et ton pseudo Roblox | Neuronal |
 | Montrer mon Discord | Ton choix de montrer ton Discord sur ton profil Roblox | Neuronal, puis les utilisateurs de RoNote |

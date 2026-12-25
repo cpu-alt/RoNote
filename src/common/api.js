@@ -1255,6 +1255,15 @@ export function rolimonsItemHtml(itemId, now = Date.now()) {
   return page;
 }
 
+/** La page publique des RoliBadges : leurs noms et leurs dessins (wrapped/badges.js). */
+export async function rolibadgesHtml() {
+  const url = 'https://www.rolimons.com/rolibadges';
+  const r = await through(url, () => fetchWithTimeout(url, { headers: { Accept: 'text/html' } }, 30000));
+  if (r.ok) return r.text();
+  if (r.status === 429) holdBack(url, Number(r.headers?.get('retry-after')) || 5);
+  throw new ApiError('HTTP ' + r.status, r.status, Number(r.headers?.get('retry-after')) || 0, "Rolimon's");
+}
+
 /**
  * Les revendeurs d'un limited (objet ou bundle), du moins cher au plus cher : le best price et
  * les 5 premiers, pour la fiche d'un objet. 27 nov. : l'ancienne route economy …/resellers rend
