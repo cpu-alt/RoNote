@@ -122,3 +122,10 @@ met à jour toute seule, fini le module temporaire.
 Les identifiants ci-dessus ne vont **que** dans les secrets GitHub : jamais dans un
 fichier, un commit ou une issue. Un secret exposé se révoque tout de suite (Google
 Cloud Console, page des clés AMO), puis se remplace.
+
+## Où en est Firefox ?
+
+`gh workflow run stores.yml`, puis lire le journal : toutes les versions reçues par Mozilla, celles en attente comprises
+(`unreviewed` = en attente, `public` = en ligne, `disabled` = remplacée par un envoi plus récent ou refusée). L'API publique, elle,
+ne montre que la version en ligne. La 2.17.0 a attendu 28 jours. Un nouvel envoi garde la place dans la file (la date hérite
+de la version remplacée, addons-server `generate_due_date`).
