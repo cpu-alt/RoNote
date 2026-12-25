@@ -24,7 +24,7 @@ const RULES = {
   weekend:    { w: 1,   is: (s) => part(s, [s.week[0], s.week[6]], 0.45) },
   duo:        { w: 1,   is: (s) => { const n = s.top[0]?.n || 0; return [s.trades >= 10 ? share(n, s.trades) : 0, 0.25, n]; } },
   networker:  { w: 1,   is: (s) => [s.trades >= 20 ? share(s.partners, s.trades) : 0, 0.9, s.partners] },
-  hightier:   { w: 1.3, is: (s) => [s.star?.worth || 0, 1e6, s.star?.worth || 0] },
+  hightier:   { w: 1.3, is: (s) => [s.star?.price || 0, 1e6, s.star?.price || 0] },
   rares:      { w: 1.2, is: (s, y) => [y.rare, 0.15, y.rareN] },
   demand:     { w: 1,   is: (s, y) => [y.wanted, 0.5, pct(y.wanted)] },
   risk:       { w: 1,   is: (s, y) => [y.soft, 0.3, pct(y.soft)] },

@@ -19,7 +19,7 @@ import { noel } from './noel.js';
 const YEAR = yearOf(), NOW = new Date(), NOEL = NOW.getMonth() === 11 || (NOW.getMonth() === 0 && NOW.getDate() <= 6);
 const body = document.body, stage = $('#stage'), bars = $('#bars');
 const pref = { get: (k, or) => { try { return localStorage.getItem('wrapped:' + k) ?? or; } catch { return or; } }, set: (k, v) => { try { localStorage.setItem('wrapped:' + k, v); } catch { /* préférence d'affichage */ } } };
-const music = player(Number(pref.get('track', '0')) || 0);
+const music = player(Number(pref.get('track', '2')) || 0);
 music.mute(pref.get('mute', '') === '1');
 
 const decor = NOEL ? noel(REDUCED_MOTION) : null;

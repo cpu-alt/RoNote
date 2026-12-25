@@ -2916,7 +2916,8 @@ async function handleMessage(msg, sender = null) {
       const year = Number(msg.year);
       if (!me || !(year > 2000)) return { error: 'auth' };
       if (msg.type === 'ronote:wrapped-prices') return wrappedPrices(me, year, await getSettings());
-      return msg.type === 'ronote:wrapped' ? wrappedStep(me, year, !!msg.fresh) : wrappedData(me, year, await getSettings());
+      if (msg.type === 'ronote:wrapped') return wrappedStep(me, year, !!msg.fresh);
+      return wrappedData(me, year, await getSettings(), (await safe(() => collectiblesOf(me, false, true), null))?.items);
     }
     case 'ronote:cabine': {
       const r = await cabine(msg);

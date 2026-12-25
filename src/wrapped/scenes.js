@@ -220,8 +220,12 @@ const SCENES = {
     say: (d) => `${t('Ton plus beau trade')} : ${signed(d.best.net)}. ${t('Tu donnes')} ${d.best.give.map(i => i.name).join(', ')}. ${t('Tu reçois')} ${d.best.get.map(i => i.name).join(', ')}` },
 
   star: { dur: 6, when: (d) => !!d.star,
-    html: (d) => `<div class="two rev">${product(d.star, 0.35, 58, 'hero')}<div class="tx">${head(t('Ton plus gros item reçu'))}${line(esc(d.star.name), 0.7, 'xl')}${roll(full(d.star.worth), 1, 'mid blue')}${line(t('Arrivé le {d}', { d: dayName(d.star.at) }), 1.6, 'sb')}</div></div>${basis(d, 2)}`,
-    say: (d) => `${t('Ton plus gros item reçu')} : ${d.star.name}, ${full(d.star.worth)}` },
+    html(d) {
+      const x = d.star, fell = x.known && x.how !== 'own' && Math.abs(x.worth - x.price) > x.price * 0.02;
+      return `<div class="two rev">${product(x, 0.35, 58, 'hero')}<div class="tx">${head(t('Ton plus gros item de l’année'))}${line(esc(x.name), 0.7, 'xl')}${roll(full(x.price), 1, 'mid blue')}${line(x.how === 'own' ? t('Toujours dans ton inventaire') : t(x.how === 'got' ? 'Reçu le {d}' : 'Donné le {d}', { d: dayName(x.at) }), 1.6, 'sb')}</div></div>
+        ${x.known && x.how !== 'own' ? foot([t('À sa value de ce jour-là'), fell ? t('aujourd’hui, {v}', { v: full(x.worth) }) : ''].filter(Boolean).join(' · '), 2) : basis(d, 2)}`;
+    },
+    say: (d) => `${t('Ton plus gros item de l’année')} : ${d.star.name}, ${full(d.star.price)}` },
 
   huge: { dur: 9, when: (d) => !!d.huge && d.huge.id !== d.best?.id && d.huge.id !== d.worst?.id, html: (d) => tradeScene(d, d.huge, t('Ton plus gros trade'), true),
     say: (d) => `${t('Ton plus gros trade')} : ${full(d.huge.g + d.huge.r)}` },

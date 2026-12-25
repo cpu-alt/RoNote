@@ -2845,9 +2845,11 @@ Mesuré : sur Roblox, 14 emplacements sur 14 appris en 7,3 s (9 demandes), écar
 - **Départ sans attendre** : les scènes `quick` n'ont besoin que de la liste ; les autres se préparent pendant qu'elles jouent (`extend`,
   wrapped.js) avec tout ce qui est lu à ce moment-là, dès 30 trades. Le bas de l'écran dit alors « sur tes N derniers trades lus ».
 - **Prix du jour du trade** (`wrappedPrices`) : Roblox ne le donne pas, la page Rolimon's de chaque item si (4 par minute). On lit d'abord
-  les items des finalistes (6 meilleurs, 4 pires, 3 plus gros trades), puis les plus gros trades de l'année, 70 items au plus : un par tour
+  les 12 plus gros items passés entre tes mains, ceux des finalistes (6 meilleurs, 4 pires, 3 plus gros trades), puis les plus gros trades de l'année, 70 items au plus : un par tour
   de surveillance, ou en boucle page ouverte. Un trade n'est jugé au jour dit que si tous ses items au-dessus de 4 % de leur côté ont
   leur prix (`dated`) ; sinon aux values d'aujourd'hui, et l'écran le dit. Un RAP gonflé ce jour-là est ramené à son niveau habituel.
+- **Plus gros item de l'année** (`star`) : reçu, donné, ou acheté et encore dans l'inventaire (`owned`), à sa value du jour du trade. Ne regarder
+  que les reçus aux values d'aujourd'hui était faux (Purple Ice Crown : 450k en novembre, 300k en décembre). Acheté puis revendu en Robux : pas vu.
 - **Prix douteux** (`soft`) : un projected sans value (compté `projectedKeep` % de son RAP) ou un limited que Rolimon's ne suit pas. Plus de
   20 % du trade : il ne peut être ni le plus beau, ni le pire, ni le plus gros. Un item sans aucun prix : ni gagné ni perdu.
 - **Un côté sans item** dans la réponse de la v1 : elle a perdu un bundle, la v2 relit le trade.

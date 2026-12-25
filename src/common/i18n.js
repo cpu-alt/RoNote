@@ -3612,7 +3612,6 @@ const EN = {
   "Mon année": "My year",
   "Revoir depuis le début": "Watch again from the start",
   "Découvrir": "Discover it",
-  "Arrivé le {d}": "Joined you on {d}",
   "Aux values d’aujourd’hui": "At today’s values",
   "Cette année, tu as terminé": "This year, you completed",
   "Il vaut {v}": "It’s worth {v}",
@@ -3624,7 +3623,6 @@ const EN = {
   "Ton année de trade, en résumé. {n} trades.": "Your year in trades, summed up. {n} trades.",
   "Ton compte vaut": "Your account is worth",
   "Ton plus beau trade": "Your best trade",
-  "Ton plus gros item reçu": "The biggest item you got",
   "Trades gagnants": "Winning trades",
   "{d}, avec {p}": "{d}, with {p}",
   "{n} trade": "{n} trade",
@@ -3750,6 +3748,10 @@ const EN = {
   "{n} joueurs à deux trades de toi": "{n} players two trades away from you",
   "D’après {n} trades prouvés par Neuronal depuis le {d}": "Based on {n} trades proven by Neuronal since {d}",
   "Ton année {y}": "Your {y}",
+  "Ton plus gros item de l’année": "Your biggest item of the year",
+  "Toujours dans ton inventaire": "Still in your inventory",
+  "À sa value de ce jour-là": "At its value that day",
+  "aujourd’hui, {v}": "today, {v}",
   "trade": "trade",
 };
 

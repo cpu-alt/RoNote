@@ -215,14 +215,14 @@ async function dressBadges(badges) {
 
 let people = null;                   // ton profil et les visages du podium
 /** Les chiffres et les adresses des images : ce que la page dessine. Rien d'incomplet n'est caché : `read` sur `trades`. */
-export async function wrappedData(me, year, settings) {
+export async function wrappedData(me, year, settings, owned = []) {
   const rec = await load(`${me}:${year}`);
   const cat = await safe(() => getCatalog(settings), null);
   if (!rec.tx || Date.now() - rec.tx.at > TX_TTL) {
     const tx = await safe(() => api.robuxTotals(me), null);
     if (tx) rec.tx = { at: Date.now(), d: tx };
   }
-  const s = yearStats({ trades: tradesOf(rec), cat, portfolio: await getPortfolio(), year, keep: settings.projectedKeep ?? 50, px: rec.px || {} });
+  const s = yearStats({ trades: tradesOf(rec), cat, portfolio: await getPortfolio(), year, keep: settings.projectedKeep ?? 50, px: rec.px || {}, owned });
   delete s.need;
   s.robux = robuxYear(rec.tx?.d, cat);
 

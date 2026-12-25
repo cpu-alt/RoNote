@@ -40,7 +40,16 @@ check('les prix à chercher : ceux des finalistes, puis plus rien', [s.need.sort
 check('sans historique (0) : on garde la value d’aujourd’hui, sans redemander', (({ need, best }) => [need, best.id, best.dated])(yearStats({ trades, cat, year: 2026, px: { 1: 0, 2: 0, 4: 0 } })), [[], 1, false]);
 check('RAP gonflé ce jour-là : ramené au niveau habituel ; date trop ancienne : inconnu', [priceAt([[1, 0, 100], [2, 0, 110], [3, 0, 900], [4, 0, 105]], 3), priceAt([[at(8, 1), 5, 5]], at(1, 1))], [110, 0]);
 check('Robux reçus comptés après la taxe', s.net, 9000 - 3300 + 19000);
-check('item de l’année : jamais un projected', s.star.worth, 10000);
+check('item de l’année : jamais un projected', [s.star.worth, s.star.how], [10000, 'got']);
+// « Moyen » donné quand il valait 50 000 (6 000 aujourd'hui) ; « Gros » acheté, dans aucun trade.
+const starOf = (o) => (({ name, price, worth, how, known }) => [name, price, worth, how, known])(yearStats({ cat, year: 2026, ...o }).star);
+const onlyGiven = [tr(1, at(2, 10), 7, [4], [1])], bought = [{ assetId: 2, bundleId: 0, name: 'x2', recentAveragePrice: 9000 }], RealNow = Date.now;
+check('item de l’année : au prix du jour, même s’il a seulement été donné et qu’il a chuté', starOf({ trades: onlyGiven, px: { 4: [[at(0, 2), 50000, 45000], [at(5, 1), 6000, 5000]] }, owned: bought }), ['x4', 50000, 6000, 'gave', true]);
+Date.now = () => at(11, 20);
+check('item de l’année : un achat toujours possédé compte', starOf({ trades: onlyGiven, owned: bought }), ['x2', 10000, 10000, 'own', false]);
+Date.now = () => new Date(2027, 1, 1).getTime();
+check('l’inventaire de l’an prochain ne change pas une année finie', starOf({ trades: onlyGiven, owned: bought })[0], 'x4');
+Date.now = RealNow;
 check('laissé partir : ni l’item de l’année, ni un item revenu depuis', s.gone, null);
 check('partenaire n° 1', [s.top[0].id, s.top[0].n, s.partners], [7, 2, 3]);
 check('le compte part de sa value du 1er janvier', [s.account.start, s.account.end, s.account.top.v, s.account.from], [100, 200, 300, new Date(2026, 0, 1).getTime()]);

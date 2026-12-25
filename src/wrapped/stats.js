@@ -49,8 +49,9 @@ const nextDay = (at) => { const d = new Date(at); return new Date(d.getFullYear(
  * @param portfolio  la courbe du compte, [{ at, v }]
  * @param px         { page Rolimon's: relevés | 0 } (0 : pas d'historique)
  * @param keep       ce que compte un projected sans value, en % de son RAP (réglage `projectedKeep`)
+ * @param owned      l'inventaire d'aujourd'hui (api.getTradableItems) : ce qui a été acheté n'est dans aucun trade
  */
-export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50, px = {} }) {
+export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50, px = {}, owned = [] }) {
   const [from, to] = yearRange(year);
   const list = trades.filter(x => x.at >= from && x.at < to).sort((a, b) => a.at - b.at);
 
@@ -77,7 +78,8 @@ export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50,
     const full = r.value || rap, pid = r.legacyAssetId || r.assetId || r.bundleId, listed = !!(cat?.assets?.[pid] || cat?.bundles?.[pid]);
     // `soft` : un prix à ne pas croire sur parole, un projected sans value ou un limited que Rolimon's ne suit pas.
     const soft = r.noValue && (r.projected || (!!cat?.ready && !listed));   // Rolimon's coupé : tout est au RAP, rien n'est écarté
-    return { key: r.bundleId ? 'b' + r.bundleId : 'a' + (r.legacyAssetId || r.assetId), name: r.name, serial, stock, worth: Math.round(soft ? full * keep / 100 : full), day: Math.round(priceAt(px[pid], at)), pid: listed ? pid : 0, soft, rare: r.rare, demand: r.demand, thumbs: thumbKeysFor(r) };
+    const day = Math.round(priceAt(px[pid], at));
+    return { price: day || Math.round(full), known: day > 0, cap: Math.max(full, r.rap), key: r.bundleId ? 'b' + r.bundleId : 'a' + (r.legacyAssetId || r.assetId), name: r.name, serial, stock, worth: Math.round(soft ? full * keep / 100 : full), day, pid: listed ? pid : 0, soft, rare: r.rare, demand: r.demand, thumbs: thumbKeysFor(r) };
   };
   const rated = [];
   for (const x of list) {
@@ -102,12 +104,14 @@ export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50,
 
   const received = rated.flatMap(x => x.get.map(i => ({ ...i, at: x.at }))).filter(i => i.worth && !i.soft);
   const given = rated.flatMap(x => x.give.map(i => ({ ...i, at: x.at }))).filter(i => i.worth && !i.soft);
-  const star = maxBy(received, i => i.worth);
+  // Le plus gros item de l'année : reçu, donné (il fallait bien l'avoir) ou acheté et toujours là, à son prix de ce jour-là.
+  const now = Date.now(), still = now < to ? owned.map(o => read(now)([o.assetId, o.bundleId, o.name, o.recentAveragePrice])).filter(i => i.worth && !i.soft).map(i => ({ ...i, at: now, how: 'own' })) : [];
+  const held = [...received.map(i => ({ ...i, how: 'got' })), ...given.map(i => ({ ...i, how: 'gave' })), ...still], star = maxBy(held, i => i.price);
   // Les serials reçus : le plus petit, et un numéro qui fait sourire.
   const numbered = rated.flatMap(x => x.get.filter(i => i.serial > 0).map(i => ({ ...i, at: x.at }))), low = maxBy(numbered, i => -i.serial);
   const serials = low && { low, fun: numbered.find(i => i.key + i.serial !== low.key + low.serial && funSerial(i.serial)) || null, small: new Set(numbered.filter(i => i.serial < 100).map(i => i.key + i.serial)).size };
   // Parti, et jamais revenu depuis dans un trade.
-  const gone = maxBy(given.filter(i => i.key !== star?.key && !received.some(r => r.key === i.key && r.at >= i.at)), i => i.worth);
+  const gone = maxBy(given.filter(i => i.key !== star?.key && !received.some(r => r.key === i.key && r.at >= i.at)), i => i.price);
 
   // L'habitué : l'item passé le plus souvent entre tes mains. L'éclair : reçu, puis reparti le plus vite.
   const seen = new Map(), since = new Map();
@@ -128,7 +132,10 @@ export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50,
   // sous-estimé aujourd'hui, parce que l'item a baissé depuis, peut alors remonter).
   const finalists = [...top(gains, x => x.net, 6), ...top(losses, x => -x.net, 4), ...top(firm, x => x.g + x.r, 3)];
   const heaviest = top(firm, x => x.g + x.r, 60);
-  const need = [...new Set([...finalists, ...heaviest].flatMap(x => x.need))], settled = finalists.every(x => !x.need.length);
+  // Les plus gros items passés entre tes mains : un item tombé de 450k à 300k n'est grand qu'à son prix d'alors.
+  const biggest = top(held.filter(i => i.how !== 'own' && i.pid), i => i.cap, 40).filter(i => !(i.pid in px)).map(i => i.pid), first = new Set(top(held.filter(i => i.how !== 'own' && i.pid), i => i.cap, 12).map(i => i.pid));
+  const need = [...new Set([...biggest.filter(k => first.has(k)), ...finalists.flatMap(x => x.need), ...biggest, ...heaviest.flatMap(x => x.need)])];
+  const settled = finalists.every(x => !x.need.length) && !biggest.some(k => first.has(k));
 
   // --- la courbe du compte : le dernier point d'avant l'année sert de départ ---
   const pts = portfolio.filter(p => p.v > 0).sort((a, b) => a.at - b.at);
