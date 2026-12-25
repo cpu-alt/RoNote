@@ -946,7 +946,7 @@ try {
     const sq = document.createElement('canvas'); Object.assign(sq, { width: 108, height: 108 });
     check('studio avatar : miniature carrée, rien de prêt sans planter', [av.size(), typeof a3.cameraFor, av.draw(sq, 0).glass.length], [{ W: 1080, H: 1080 }, 'function', 0]);
     // Mon année : chaque scène dessinée, une année vide comprise.
-    await import('../src/background/wrapped.js'); await import('../src/flex/encode.js');
+    await import('../src/background/wrapped.js');
     const yStats = await import('../src/wrapped/stats.js'), yScenes = await import('../src/wrapped/scenes.js');
     const yTrades = Array.from({ length: 12 }, (_, i) => ({ id: i, at: new Date(2026, 2, 1 + (i >> 1)).getTime(), partner: { id: 5, name: 'Un' }, d: { give: { rx: 0, it: [[i % 2 ? 1 : 3, 0, 'A', 100]] }, get: { rx: 10, it: [[2, 0, 'B', 900]] } } }));
     const yData = (trades, portfolio) => ({ ...yStats.yearStats({ trades, portfolio, year: 2026 }), show: true, me: { name: 'moi', created: 0, img: '' }, images: new Map() });

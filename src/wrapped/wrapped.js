@@ -2,22 +2,21 @@
  * MON ANNÉE : LA PAGE
  *
  * Elle fait lire l'année au service worker, un pas à la fois (background/wrapped.js), puis joue les scènes
- * (scenes.js) comme des stories : clic, flèches, Espace, appui long pour figer. La vidéo repasse par les mêmes scènes.
+ * (scenes.js) comme des stories, dès que tout est lu : clic, flèches, Espace, appui long pour figer.
  */
 import { t } from '../common/i18n.js';
 import { $, ask, applyLang, REDUCED_MOTION } from '../common/ui.js';
 import { ic, fillIcons } from '../common/icons.js';
 import { sleep, yearOf } from '../common/utils.js';
 import { getSettings } from '../common/state.js';
-import { videoConfig, audioConfig, encodeVideo, encodeAudio } from '../flex/encode.js';
-import { W, H, render, playlist, total, sayScene } from './scenes.js';
+import { W, H, render, playlist, sayScene } from './scenes.js';
 
 const SOUND = new URL('../assets/flex/sounds/slowed.mp3', import.meta.url).href, VOL = 0.5;
 const YEAR = yearOf();
 const view = $('#view'), stage = $('#stage'), bars = $('#bars');
 const pref = { get: (k, or) => { try { return localStorage.getItem('wrapped:' + k) ?? or; } catch { return or; } }, set: (k, v) => { try { localStorage.setItem('wrapped:' + k, v); } catch { /* préférence d'affichage */ } } };
 
-let D = null, list = [], i = 0, s = 0, paused = false, held = false, busy = false, last = 0, skipped = false;
+let D = null, list = [], i = 0, s = 0, paused = false, held = false, last = 0, skipped = false;
 const music = Object.assign(new Audio(SOUND), { loop: true, volume: VOL, muted: pref.get('mute', '') === '1' });
 
 /* ---------------------------------- lecture de l'année --------------------------------- */
@@ -78,10 +77,9 @@ async function boot() {
   D.logo = logo;
   list = playlist(D);
   bars.innerHTML = list.map(() => '<i></i>').join('');
-  $('#c-lead').textContent = t('C’est prêt.');
-  $('#c-gauge').hidden = true;
-  $('#start').hidden = false;
-  $('#start').focus({ preventScroll: true });
+  // Rien à cliquer : ça part tout seul, une fois l'onglet sous les yeux.
+  if (document.hidden) await new Promise(ok => document.addEventListener('visibilitychange', ok, { once: true }));
+  start();
 }
 function stuck(text) {
   $('#c-lead').textContent = text; $('#c-note').textContent = '';
@@ -108,7 +106,7 @@ function tick(now) {
   requestAnimationFrame(tick);
   const dt = Math.min(0.1, (now - last) / 1000);     // un onglet qui revient ne saute pas de scène
   last = now;
-  if (paused || held || busy || REDUCED_MOTION) return;
+  if (paused || held || REDUCED_MOTION) return;
   s += dt;
   if (s >= list[i].dur && i < list.length - 1) return go(i + 1, s - list[i].dur);
   bars.children[i].style.setProperty('--p', Math.min(1, s / list[i].dur));
@@ -117,19 +115,20 @@ function tick(now) {
 function start() {
   document.body.dataset.step = 'play';
   paused = false;
-  music.currentTime = 0;
-  if (!music.muted) music.play().catch(() => {});
+  sound();
   go(0);
   last = performance.now();
   requestAnimationFrame(tick);
 }
+/** Le navigateur peut refuser le son tant qu'on n'a touché à rien : il part alors au premier geste. */
+const sound = () => { if (paused || music.muted || document.hidden) music.pause(); else music.play().catch(() => {}); };
 function pause(on) {
   paused = on;
-  if (on || busy) music.pause(); else if (!music.muted) music.play().catch(() => {});
+  sound();
   paintButtons();
 }
 /** Suivant ; après la dernière scène, l'année recommence. */
-const step = (d) => { if (!busy) go(d > 0 && i === list.length - 1 ? 0 : i + d); };
+const step = (d) => go(d > 0 && i === list.length - 1 ? 0 : i + d);
 
 function paintButtons() {
   const set = (id, icon, label) => { const b = $(id); b.innerHTML = ic(icon); b.title = label; b.setAttribute('aria-label', label); };
@@ -142,14 +141,14 @@ function paintButtons() {
 
 /* ---------------------------------- partager --------------------------------- */
 let toastAt = 0;
-function toast(text, ms = 3200) {
+function toast(text) {
   $('#toast').textContent = text; $('#toast').classList.add('on');
   clearTimeout(toastAt);
-  if (ms) toastAt = setTimeout(() => $('#toast').classList.remove('on'), ms);
+  toastAt = setTimeout(() => $('#toast').classList.remove('on'), 3200);
 }
-function save(blob, ext) {
+function save(blob) {
   const url = URL.createObjectURL(blob);
-  Object.assign(document.createElement('a'), { href: url, download: `ronote-${YEAR}${ext === 'png' ? '-' + list[i].id : ''}.${ext}` }).click();
+  Object.assign(document.createElement('a'), { href: url, download: `ronote-${YEAR}-${list[i].id}.png` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60e3);
 }
 /** La scène affichée, finie, en pleine taille. */
@@ -159,54 +158,14 @@ const shot = () => new Promise((ok, ko) => {
   c.toBlob(b => (b ? ok(b) : ko(new Error('png'))), 'image/png');
 });
 
-const FPS = 60, LIMIT = 9.5e6;                       // octets : Discord accepte 10 Mo sans Nitro
-async function video() {
-  if (busy) { busy = 'stop'; return; }
-  busy = true; pause(paused);
-  const lock = [...document.querySelectorAll('.tools button:not(#video)')], b = $('#video'), label = b.innerHTML;
-  lock.forEach(x => { x.disabled = true; });
-  try {
-    const secs = total(list), withSound = !music.muted, aCfg = withSound ? await audioConfig(128e3) : null;
-    const cfg = await videoConfig({ w: W, h: H }, FPS, Math.floor(LIMIT * 8 / secs - (aCfg ? 128e3 : 0)));
-    if (!cfg) return toast(t('Ce navigateur ne sait pas fabriquer la vidéo. Les images, si.'), 5000);
-    toast(t('Je fabrique la vidéo. Reste sur cet onglet.'), 0);
-    let audio = null;
-    if (aCfg) {
-      const raw = await (await fetch(SOUND)).arrayBuffer();
-      audio = await encodeAudio(aCfg, await new OfflineAudioContext(2, 1, 48000).decodeAudioData(raw), 0, secs * 1000, VOL);
-    }
-    const blob = await encodeVideo(cfg, audio, { dur: secs * 1000, fps: FPS,
-      draw(out, ms) {
-        const at = ms / 1000;
-        let k = list.length - 1;
-        while (k && list[k].at > at + 1e-6) k--;
-        render(out, list, k, Math.max(0, at - list[k].at), D);
-      },
-      step(n, all) {
-        if (busy === 'stop') throw Object.assign(new Error('stop'), { stop: true });
-        if (n % 20 === 0) b.innerHTML = `${ic('x')}<span>${Math.round(n / all * 100)} %</span>`;
-      } });
-    save(blob, 'mp4');
-    toast(withSound && !aCfg ? t('Vidéo téléchargée, sans le son : ce navigateur ne sait pas l’ajouter.') : t('Vidéo téléchargée ({n} Mo).', { n: (blob.size / 1e6).toFixed(1) }), 4500);
-  } catch (e) {
-    toast(e.stop ? t('Vidéo annulée.') : t('La vidéo n’a pas pu être fabriquée.'));
-  } finally {
-    busy = false; b.innerHTML = label; lock.forEach(x => { x.disabled = false; });
-    last = performance.now();
-    pause(paused);
-  }
-}
-
 /* ---------------------------------- commandes --------------------------------- */
-$('#start').onclick = start;
 $('#skip').onclick = () => { skipped = true; $('#skip').hidden = true; };
 $('#play').onclick = () => pause(!paused);
 $('#sound').onclick = () => { music.muted = !music.muted; pref.set('mute', music.muted ? '1' : ''); pause(paused); };
 $('#names').onclick = () => { D.show = !D.show; pref.set('names', D.show ? '1' : '0'); paintButtons(); draw(); };
-$('#image').onclick = () => shot().then(b => { save(b, 'png'); toast(t('Image téléchargée.')); }, () => toast(t('L’image n’a pas pu être créée.')));
+$('#image').onclick = () => shot().then(b => { save(b); toast(t('Image téléchargée.')); }, () => toast(t('L’image n’a pas pu être créée.')));
 $('#copy').onclick = () => navigator.clipboard.write([new ClipboardItem({ 'image/png': shot() })])
   .then(() => toast(t('Image copiée. Colle-la où tu veux.')), () => toast(t('La copie a été refusée. Télécharge l’image à la place.')));
-$('#video').onclick = video;
 $('#close').onclick = () => close();
 
 // Appui long : l'image se fige, et le relâcher ne change pas de scène.
@@ -217,15 +176,16 @@ for (const [id, d] of [['#prev', -1], ['#next', 1]]) {
   b.addEventListener('click', (e) => { if (e.detail === 0 || performance.now() - downAt < 300) step(d); });
 }
 for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { held = false; });
-document.addEventListener('visibilitychange', () => { if (list.length && document.body.dataset.step === 'play') document.hidden ? music.pause() : pause(paused); });
-addEventListener('resize', () => { if (document.body.dataset.step === 'play' && !busy) draw(); });
+document.addEventListener('visibilitychange', () => { if (document.body.dataset.step === 'play') sound(); });
+for (const ev of ['pointerup', 'keyup']) addEventListener(ev, () => { if (document.body.dataset.step === 'play' && music.paused) sound(); });
+addEventListener('resize', () => { if (document.body.dataset.step === 'play') draw(); });
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { if (busy) busy = 'stop'; else close(); return; }
+  if (e.key === 'Escape') { close(); return; }
   if (document.body.dataset.step !== 'play' || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'ArrowRight') step(1);
   else if (e.key === 'ArrowLeft') step(-1);
-  else if (e.key === ' ' && !busy) { e.preventDefault(); pause(!paused); }
-  else if (e.key.toLowerCase() === 'm' && !busy) $('#sound').click();
+  else if (e.key === ' ') { e.preventDefault(); pause(!paused); }
+  else if (e.key.toLowerCase() === 'm') $('#sound').click();
 });
 
 boot();

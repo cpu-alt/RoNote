@@ -36,7 +36,7 @@
 
   if (q.has('shot') || q.has('sheet')) {
     const { setLang } = await import('../../src/common/i18n.js');
-    const { render, playlist, total } = await import('../../src/wrapped/scenes.js');
+    const { render, playlist } = await import('../../src/wrapped/scenes.js');
     setLang(mem.settings.lang);
     const d = { ...data(), show: !q.has('anon') }, list = playlist(d), one = (src) => new Promise(r => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
     await document.fonts.load('900 40px Onest');
@@ -44,7 +44,7 @@
     document.body.replaceChildren(); document.body.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:8px;align-content:start;justify-content:stretch';
     const times = q.has('sheet') ? list.map((_, i) => [i, 99]) : (q.get('s') || '1').split(',').map(x => [Number(q.get('shot')), Number(x)]);
     for (const [i, s] of times) { const c = Object.assign(document.createElement('canvas'), { width: 540, height: 960 }); c.style.width = '100%'; render(c, list, i, s, d); document.body.append(c); }
-    document.title = 'ok ' + list.map(x => x.id).join(' ') + ' ' + total(list);
+    document.title = 'ok ' + list.map(x => x.id).join(' ');
   } else await import('../../src/wrapped/wrapped.js');
 </script>
 </body>

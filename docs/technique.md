@@ -2846,7 +2846,7 @@ Mesuré : sur Roblox, 14 emplacements sur 14 appris en 7,3 s (9 demandes), écar
   jamais « le plus gros item ».
 - **Lecture incomplète** (« Voir déjà ce qui est prêt ») : les écrans tirés des détails (meilleur trade, items, style) disparaissent
   plutôt que de donner un faux « meilleur ».
-- **Une seule scène pour l'écran et la vidéo** (`scenes.js`) : tout est une fonction de l'instant, `render(toile, liste, i, s, données)`.
-  L'encodage (`flex/encode.js`) est celui du Studio Flex, sorti de `flex.js` pour être partagé. Débit calculé pour rester sous 9,5 Mo.
+- **Scènes** (`scenes.js`) : tout est une fonction de l'instant, `render(toile, liste, i, s, données)`. Départ sans clic ; si le navigateur
+  refuse le son avant un premier geste, il part à ce geste. Pas d'export vidéo (retiré le 25 déc., MYd : ça se vit dans la page).
 - `prefers-reduced-motion` : chaque écran s'affiche fini, et on passe au suivant à la main.
 - Aperçu : `tools/preview/wrapped.html` (`?sheet` : toutes les scènes ; `?shot=4&s=0.2,1.5` : une scène à ces instants ; `?slow`, `?lang=en`).

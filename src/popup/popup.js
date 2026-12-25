@@ -2139,7 +2139,7 @@ function renderHome(entering) {
     ? `<button class="h-news" data-year>
         <span class="h-news-ic">${ic('play')}</span>
         <span class="jr-m"><span class="jr-t">${t('Ton année {y} est prête', { y: yearOf() })}</span>
-          <span class="jr-s">${t('Tes trades de l’année en une minute, à partager')}</span></span>
+          <span class="jr-s">${t('Tes trades de l’année en une minute')}</span></span>
         <i class="h-go">${ic('chevron')}</i>
       </button>`
     : '';
@@ -2403,7 +2403,7 @@ function journalSummaryHtml(hist) {
       <small>${plural(done.length, '{n} trade terminé', '{n} trades terminés')}</small></div>` : ''}
   </section>
   <button class="rc-open" id="rc-open">${ic('calendar')}<span>${t('Bilan du mois')}</span><small>${t('Une carte à partager')}</small>${ic('chevron')}</button>
-  <button class="rc-open" data-year>${ic('play')}<span>${t('Mon année')}</span><small>${t('Animée, à partager en vidéo')}</small>${ic('chevron')}</button>`;
+  <button class="rc-open" data-year>${ic('play')}<span>${t('Mon année')}</span><small>${t('Dix écrans animés')}</small>${ic('chevron')}</button>`;
 }
 
 function renderJournal(entering) {

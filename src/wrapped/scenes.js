@@ -1,8 +1,7 @@
 /**
  * MON ANNÉE : LES SCÈNES
  *
- * Tout est dessiné sur une toile de 1080 × 1920, à partir d'un seul nombre : l'instant. La page et la vidéo exportée
- * passent par le même `render`, donc la vidéo est exactement ce qu'on a vu. Des aplats, une police, quatre couleurs ;
+ * Tout est dessiné sur une toile de 1080 × 1920, à partir d'un seul nombre : l'instant. Des aplats, une police, quatre couleurs ;
  * d'une scène à l'autre, une page se tourne, son trait de reliure devant (l'icône de RoNote : le R est un livre).
  */
 import { t, p, locale } from '../common/i18n.js';
@@ -350,18 +349,17 @@ export function styleText(id, n = 0) {
 }
 
 const ORDER = ['intro', 'trades', 'account', 'days', 'best', 'star', 'gone', 'partner', 'style', 'final'];
-/** Les scènes de cette année-là, avec leur départ (secondes). Une scène sans données n'existe pas. */
+/** Les scènes de cette année-là, avec leur durée (secondes). Une scène sans données n'existe pas. */
 export function playlist(d) {
-  let at = 0, last = '';
+  let last = '';
   return ORDER.filter(id => !SCENES[id].when || SCENES[id].when(d)).map((id) => {
-    const sc = SCENES[id], one = { id, at, dur: sc.dur };
+    const sc = SCENES[id], one = { id, dur: sc.dur };
     // Deux scènes de suite du même fond (celle du milieu manque) : la page tournée ne se verrait pas.
     one.theme = sc.theme === last ? (last === 'ink' ? 'paper' : 'ink') : sc.theme;
-    last = one.theme; at += sc.dur;
+    last = one.theme;
     return one;
   });
 }
-export const total = (list) => list[list.length - 1].at + list[list.length - 1].dur;
 export const sayScene = (one, d) => SCENES[one.id].say(d);
 
 function paint(g, one, s, d) {

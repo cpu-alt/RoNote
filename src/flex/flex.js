@@ -37,7 +37,7 @@ import { recapStats, recapMonths } from '../popup/recap.js';
 import { GALLERY, DEFAULT_BG, loadBackground, compose, assetUrl, paintOf } from './backgrounds.js';
 import { drawTrade, drawWallet, drawRecap, FONT, rgba } from './cards.js';
 import { GifEncoder, breathe } from './gif.js';
-import { AUDIO_BPS, videoConfig, audioConfig, encodeVideo, encodeAudio } from './encode.js';
+import { muxMp4 } from './mp4.js';
 import { EDGES, EDGE_W, cardEdge, strokeEdge, autoLight } from './borders.js';
 import { RANGES, WALLET_KEY, walletPrefs, saveWalletPref, walletFlexData } from './wallet.js';
 import { listLib, addLib, removeLib, adoptLegacy, libUrl, libThumb, dropUrl, readPack, readDrop, typeOf, genreOf, LIB_MAX } from './library.js';
@@ -989,6 +989,7 @@ const QUALITY = {
   hd: { video: { side: 1920, fps: 60, mbps: 16 }, gif: { side: 960, budget: 24e6 } },
   max: { video: { side: 4096, fps: 60, mbps: 32 }, gif: { side: 1200, budget: 48e6 } },
 };
+const AUDIO_BPS = 192e3;
 const even = (n) => Math.max(2, Math.round(n / 2) * 2);   // les encodeurs vidéo veulent des tailles paires
 /** Bits par pixel et par image sous lesquels le H.264 se met à baver (aplats, dégradés en marches). */
 const BPP = 0.08;
@@ -1158,7 +1159,7 @@ async function recordVideo() {
     const bps = videoBps(q, dur, !!buf), size = videoSize(q, bps);
     const vCfg = await videoConfig(size, q.fps, bps), aCfg = buf ? await audioConfig() : null;
     if (vCfg && (!buf || aCfg)) {
-      try { return { blob: await encodeCard(vCfg, aCfg, buf, { bg, off, period, dur, fps: q.fps }), ext: 'mp4' }; } catch (e) {
+      try { return { blob: await encodeVideo(vCfg, aCfg, buf, { bg, off, period, dur, fps: q.fps }), ext: 'mp4' }; } catch (e) {
         if (e?.name === 'AbortError') throw e;
         console.warn('[RoNote] WebCodecs', e);
       }
@@ -1170,14 +1171,92 @@ async function recordVideo() {
 }
 const decodeSound = (ctx, src) => fetch(src).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b));
 
-/** La carte, image par image : le fond revient à son début à chaque boucle. */
-async function encodeCard(vCfg, aCfg, buf, { bg, off, period, dur, fps }) {
-  const audio = buf ? await encodeAudio(aCfg, buf, off, dur, S.prefs.soundVol / 100) : null;   // le son d'abord : quelques dixièmes de seconde
-  const video = bg.kind === 'video', t0 = performance.now();
+/** H.264, du profil le plus exigeant au plus simple : le premier que l'encodeur du navigateur accepte à cette taille. */
+const AVC = ['avc1.640034', 'avc1.640033', 'avc1.64002A', 'avc1.4D0034', 'avc1.42E034'];
+async function videoConfig({ w, h }, fps, bitrate) {
+  if (!globalThis.VideoEncoder || !globalThis.VideoFrame) return null;
+  for (const codec of AVC) {
+    const cfg = { codec, width: w, height: h, bitrate, framerate: fps, bitrateMode: 'variable', latencyMode: 'quality', avc: { format: 'avc' } };
+    if ((await VideoEncoder.isConfigSupported(cfg).catch(() => null))?.supported) return cfg;
+  }
+  return null;
+}
+async function audioConfig() {
+  const cfg = { codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: AUDIO_BPS };
+  return globalThis.AudioEncoder && (await AudioEncoder.isConfigSupported(cfg).catch(() => null))?.supported ? cfg : null;
+}
+const bytes = (chunk) => { const d = new Uint8Array(chunk.byteLength); chunk.copyTo(d); return d; };
+
+async function encodeVideo(vCfg, aCfg, buf, { bg, off, period, dur, fps }) {
+  const audio = buf ? await encodeAudio(aCfg, buf, off, dur) : null;   // le son d'abord : quelques dixièmes de seconde
+  const out = Object.assign(document.createElement('canvas'), { width: vCfg.width, height: vCfg.height });
+  const samples = [];
+  let description = null, failed = null;
+  const enc = new VideoEncoder({
+    output: (chunk, meta) => {
+      if (meta?.decoderConfig?.description) description = new Uint8Array(meta.decoderConfig.description);
+      samples.push({ data: bytes(chunk), dur: 1000, key: chunk.type === 'key' });
+    },
+    error: (e) => { failed = e; },
+  });
+  enc.configure(vCfg);
+  const video = bg.kind === 'video', frames = Math.max(1, Math.round(dur / 1000 * fps)), t0 = performance.now();
   bg.pause?.();
-  return encodeVideo(vCfg, audio, { dur, fps,
-    async draw(out, ms) { const tt = (ms / period) % 1; if (video) await bg.seek(tt); render(out, tt, bg); },
-    step(i, frames) { checkAbort(); progress(i / frames * 0.96, t('Encodage…'), frameDetail(i, frames, t0)); } });
+  try {
+    for (let i = 0; i < frames; i++) {
+      if (failed) throw failed;
+      checkAbort();
+      const tt = ((i * 1000 / fps) / period) % 1;
+      if (video) await bg.seek(tt);
+      render(out, tt, bg);
+      const frame = new VideoFrame(out, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
+      enc.encode(frame, { keyFrame: i % (fps * 2) === 0 });   // une image clé toutes les 2 s
+      frame.close();
+      while (enc.encodeQueueSize > 4) await new Promise(r => setTimeout(r, 4));
+      progress((i + 1) / frames * 0.96, t('Encodage…'), frameDetail(i + 1, frames, t0));
+      if (i % 3 === 2) await breathe();
+    }
+    await enc.flush();
+  } finally { if (enc.state !== 'closed') enc.close(); }
+  if (failed || !description || !samples.length) throw failed || new Error('encoder');
+  const tracks = [{ kind: 'video', width: vCfg.width, height: vCfg.height, timescale: fps * 1000, description, samples }];
+  if (audio) tracks.push(audio);
+  return muxMp4(tracks);
+}
+
+/** Le son de la vidéo, mixé hors temps réel (départ, boucle, volume, fondu de fin), puis encodé en AAC. */
+async function encodeAudio(cfg, buf, off, dur) {
+  const sr = cfg.sampleRate, len = Math.ceil(sr * dur / 1000), end = dur / 1000, vol = S.prefs.soundVol / 100;
+  const mix = new OfflineAudioContext(2, len, sr);
+  const src = Object.assign(mix.createBufferSource(), { buffer: buf, loop: true }), gain = mix.createGain();
+  src.connect(gain).connect(mix.destination);
+  gain.gain.setValueAtTime(vol, 0);
+  gain.gain.setValueAtTime(vol, Math.max(0, end - 0.8));
+  gain.gain.linearRampToValueAtTime(0, end);
+  src.start(0, off);
+  const pcm = await mix.startRendering();
+  const samples = [];
+  let description = null, failed = null;
+  const enc = new AudioEncoder({
+    output: (chunk, meta) => {
+      if (meta?.decoderConfig?.description) description = new Uint8Array(meta.decoderConfig.description);
+      samples.push({ data: bytes(chunk), dur: Math.round((chunk.duration || 1024 / sr * 1e6) * sr / 1e6) || 1024 });
+    },
+    error: (e) => { failed = e; },
+  });
+  enc.configure(cfg);
+  for (let at = 0; at < len; at += sr) {
+    const n = Math.min(sr, len - at), data = new Float32Array(n * 2);
+    data.set(pcm.getChannelData(0).subarray(at, at + n), 0);
+    data.set(pcm.getChannelData(1).subarray(at, at + n), n);
+    const chunk = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(at / sr * 1e6), data });
+    enc.encode(chunk);
+    chunk.close();
+  }
+  await enc.flush();
+  enc.close();
+  if (failed || !description) throw failed || new Error('aac');
+  return { kind: 'audio', channels: 2, timescale: sr, bitrate: cfg.bitrate, description, samples };
 }
 
 /** Le secours : la vidéo filmée en temps réel (MediaRecorder), à la taille et au débit de la qualité choisie. */
