@@ -3426,6 +3426,7 @@ export const DE = {
   "Profils, deals, values, watchlist": "Profile, Deals, Values, Watchlist",
   "Ton année {y} est prête": "Dein Jahr {y} ist fertig",
   "Mon année": "Mein Jahr",
+  "Revoir depuis le début": "Noch mal von vorn ansehen",
   "Dix écrans animés": "Zehn animierte Seiten",
   "Tes trades de l’année en une minute": "Deine Trades des Jahres in einer Minute",
   "Arrivé le {d}": "Angekommen am {d}",

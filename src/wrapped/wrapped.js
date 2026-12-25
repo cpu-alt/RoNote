@@ -61,7 +61,7 @@ async function boot() {
   if (!applyLang(set.lang)) return;
   document.title = `${t('Mon année')} · RoNote`;
   fillIcons(document);
-  $('#c-year').textContent = YEAR;
+  $('#c-year').innerHTML = [...String(YEAR)].map((c, k) => `<span style="--n:${k}">${c}</span>`).join('');
   paintButtons();
   const why = await collect();
   if (why) return stuck(why === 'auth' ? t('Connecte-toi à Roblox, puis rouvre cette page.') : t('RoNote ne répond pas. Recharge la page.'));
@@ -79,6 +79,8 @@ async function boot() {
   bars.innerHTML = list.map(() => '<i></i>').join('');
   // Rien à cliquer : ça part tout seul, une fois l'onglet sous les yeux.
   if (document.hidden) await new Promise(ok => document.addEventListener('visibilitychange', ok, { once: true }));
+  document.body.dataset.step = 'leave';              // les textes de l'attente s'effacent, le même bleu reste
+  if (!REDUCED_MOTION) await sleep(380);
   start();
 }
 function stuck(text) {
@@ -97,7 +99,9 @@ function draw() {
 }
 function go(to, from = 0) {
   i = Math.min(list.length - 1, Math.max(0, to)); s = from;
-  stage.dataset.theme = list[i].theme;
+  stage.dataset.theme = document.body.dataset.theme = list[i].theme;
+  $('#prev').disabled = i === 0;
+  ended(false);
   $('#say').textContent = sayScene(list[i], D);
   [...bars.children].forEach((b, k) => b.style.setProperty('--p', k < i ? 1 : 0));
   draw();
@@ -109,9 +113,13 @@ function tick(now) {
   if (paused || held || REDUCED_MOTION) return;
   s += dt;
   if (s >= list[i].dur && i < list.length - 1) return go(i + 1, s - list[i].dur);
+  if (s >= list[i].dur) ended(true);
   bars.children[i].style.setProperty('--p', Math.min(1, s / list[i].dur));
   draw();
 }
+/** Le dernier écran est fini : le bouton pause propose de rejouer. */
+let over = false;
+function ended(on) { if (over !== on) { over = on; paintButtons(); } }
 function start() {
   document.body.dataset.step = 'play';
   paused = false;
@@ -131,10 +139,11 @@ function pause(on) {
 const step = (d) => go(d > 0 && i === list.length - 1 ? 0 : i + d);
 
 function paintButtons() {
-  const set = (id, icon, label) => { const b = $(id); b.innerHTML = ic(icon); b.title = label; b.setAttribute('aria-label', label); };
-  set('#play', paused ? 'play' : 'pause', paused ? t('Reprendre (Espace)') : t('Pause (Espace)'));
-  set('#sound', 'volume', music.muted ? t('Mettre le son (M)') : t('Couper le son (M)'));
-  $('#sound').style.opacity = music.muted ? 0.45 : 1;
+  // Une icône n'est remplacée que si elle change : son petit rebond ne joue qu'à ce moment-là.
+  const set = (id, icon, label) => { const b = $(id); if (b.dataset.icon !== icon) { b.dataset.icon = icon; b.innerHTML = ic(icon); } b.setAttribute('aria-label', label); };
+  if (over) set('#play', 'refresh', t('Revoir depuis le début'));
+  else set('#play', paused ? 'play' : 'pause', paused ? t('Reprendre (Espace)') : t('Pause (Espace)'));
+  $('#sound').setAttribute('aria-label', music.muted ? t('Mettre le son (M)') : t('Couper le son (M)'));
   const show = D ? D.show : pref.get('names', '1') === '1';
   set('#names', show ? 'eye' : 'eye-off', show ? t('Cacher les pseudos et ton avatar') : t('Montrer les pseudos et ton avatar'));
 }
@@ -145,6 +154,13 @@ function toast(text) {
   $('#toast').textContent = text; $('#toast').classList.add('on');
   clearTimeout(toastAt);
   toastAt = setTimeout(() => $('#toast').classList.remove('on'), 3200);
+}
+/** L'icône devient une coche, puis revient. */
+function done(id, icon) {
+  const b = $(id);
+  b.innerHTML = ic('check'); b.classList.add('ok');
+  clearTimeout(done[id]);
+  done[id] = setTimeout(() => { b.innerHTML = ic(icon); b.classList.remove('ok'); }, 1500);
 }
 function save(blob) {
   const url = URL.createObjectURL(blob);
@@ -160,22 +176,23 @@ const shot = () => new Promise((ok, ko) => {
 
 /* ---------------------------------- commandes --------------------------------- */
 $('#skip').onclick = () => { skipped = true; $('#skip').hidden = true; };
-$('#play').onclick = () => pause(!paused);
+const toggle = () => { if (over) { paused = false; sound(); go(0); } else pause(!paused); };
+$('#play').onclick = toggle;
 $('#sound').onclick = () => { music.muted = !music.muted; pref.set('mute', music.muted ? '1' : ''); pause(paused); };
 $('#names').onclick = () => { D.show = !D.show; pref.set('names', D.show ? '1' : '0'); paintButtons(); draw(); };
-$('#image').onclick = () => shot().then(b => { save(b); toast(t('Image téléchargée.')); }, () => toast(t('L’image n’a pas pu être créée.')));
+$('#image').onclick = () => shot().then(b => { save(b); done('#image', 'download'); toast(t('Image téléchargée.')); }, () => toast(t('L’image n’a pas pu être créée.')));
 $('#copy').onclick = () => navigator.clipboard.write([new ClipboardItem({ 'image/png': shot() })])
-  .then(() => toast(t('Image copiée. Colle-la où tu veux.')), () => toast(t('La copie a été refusée. Télécharge l’image à la place.')));
+  .then(() => { done('#copy', 'copy'); toast(t('Image copiée. Colle-la où tu veux.')); }, () => toast(t('La copie a été refusée. Télécharge l’image à la place.')));
 $('#close').onclick = () => close();
 
 // Appui long : l'image se fige, et le relâcher ne change pas de scène.
 let downAt = 0;
 for (const [id, d] of [['#prev', -1], ['#next', 1]]) {
   const b = $(id);
-  b.addEventListener('pointerdown', () => { downAt = performance.now(); held = true; });
+  b.addEventListener('pointerdown', () => { downAt = performance.now(); held = true; stage.classList.add('held'); });
   b.addEventListener('click', (e) => { if (e.detail === 0 || performance.now() - downAt < 300) step(d); });
 }
-for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { held = false; });
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { held = false; stage.classList.remove('held'); });
 document.addEventListener('visibilitychange', () => { if (document.body.dataset.step === 'play') sound(); });
 for (const ev of ['pointerup', 'keyup']) addEventListener(ev, () => { if (document.body.dataset.step === 'play' && music.paused) sound(); });
 addEventListener('resize', () => { if (document.body.dataset.step === 'play') draw(); });
@@ -184,8 +201,10 @@ addEventListener('keydown', (e) => {
   if (document.body.dataset.step !== 'play' || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'ArrowRight') step(1);
   else if (e.key === 'ArrowLeft') step(-1);
-  else if (e.key === ' ') { e.preventDefault(); pause(!paused); }
+  else if (e.key === ' ') { e.preventDefault(); toggle(); }
   else if (e.key.toLowerCase() === 'm') $('#sound').click();
 });
+
+for (const ev of ['play', 'pause']) music.addEventListener(ev, () => $('#sound').classList.toggle('on', !music.paused));
 
 boot();

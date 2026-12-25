@@ -12,8 +12,8 @@
     <canvas id="view" aria-hidden="true"></canvas>
     <p class="sr" id="say" aria-live="polite"></p>
     <div class="bars" id="bars" aria-hidden="true"></div>
-    <button class="side prev" id="prev" type="button" aria-label="Précédent"></button>
-    <button class="side next" id="next" type="button" aria-label="Suivant"></button>
+    <button class="side prev" id="prev" type="button" aria-label="Précédent"><i data-ic="chevron"></i></button>
+    <button class="side next" id="next" type="button" aria-label="Suivant"><i data-ic="chevron"></i></button>
 
     <section class="cover" id="cover">
       <h1 id="c-year"></h1>
@@ -26,13 +26,13 @@
 
   <nav class="tools" id="tools" aria-label="Partager">
     <button id="play" type="button"><i data-ic="pause"></i></button>
-    <button id="sound" type="button"><i data-ic="volume"></i></button>
+    <button id="sound" type="button"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
     <button id="names" type="button"><i data-ic="eye"></i></button>
     <hr>
-    <button id="copy" type="button" title="Copier cette image" aria-label="Copier cette image"><i data-ic="copy"></i></button>
-    <button id="image" type="button" title="Télécharger cette image" aria-label="Télécharger cette image"><i data-ic="download"></i></button>
+    <button id="copy" type="button" aria-label="Copier cette image"><i data-ic="copy"></i></button>
+    <button id="image" type="button" aria-label="Télécharger cette image"><i data-ic="download"></i></button>
   </nav>
-  <button class="close" id="close" type="button" title="Fermer (Échap)" aria-label="Fermer"><i data-ic="x"></i></button>
+  <button class="close" id="close" type="button" aria-label="Fermer (Échap)"><i data-ic="x"></i></button>
   <div class="toast" id="toast" role="status"></div>
   <script type="module" src="wrapped.js"></script>
 </body>

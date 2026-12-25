@@ -3,7 +3,7 @@
   font-family: "Onest"; src: url("../assets/onest.woff2") format("woff2");
   font-weight: 100 900; font-style: normal; font-display: block;
 }
-:root { --bg: #07080b; --line: rgba(255, 255, 255, .12); --ease: cubic-bezier(.2, .8, .2, 1); color-scheme: dark; }
+:root { --bg: #07080b; --line: rgba(255, 255, 255, .12); --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.34, 1.56, .64, 1); color-scheme: dark; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
@@ -35,33 +35,88 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
   position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start;
   padding: 0 8cqw 11cqh; background: #2468f2; color: #fff;
 }
-.cover h1 { margin: 0 0 auto; padding-top: 13cqh; font-size: 38cqw; font-weight: 900; line-height: 1; letter-spacing: -.04em; }
+.cover h1 { margin: 0 0 auto; padding-top: 13cqh; font-size: 38cqw; font-weight: 900; line-height: 1; letter-spacing: -.04em; white-space: nowrap; }
 .lead { margin: 0 0 3cqh; font-size: 7.6cqw; font-weight: 800; line-height: 1.15; text-wrap: balance; }
 .gauge { width: 100%; height: 8px; border-radius: 4px; background: #5a8ff7; overflow: hidden; }
 .gauge i { display: block; height: 100%; border-radius: 4px; background: #fff; transform: scaleX(var(--p, 0)); transform-origin: left; transition: transform .6s var(--ease); }
 .note { min-height: 2.8em; margin: 1.6cqh 0 0; font-size: max(13px, 3.4cqw); font-weight: 600; color: #dbe7ff; }
 .link { margin-top: 1.4cqh; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
-body:not([data-step=load]) .cover, [data-step=load] :is(.bars, .side) { display: none; }
+[data-step=play] .cover, :is([data-step=load], [data-step=leave]) :is(.bars, .side) { display: none; }
 
 .tools { display: flex; flex-direction: column; gap: 8px; width: 56px; }
-[data-step=load] .tools { visibility: hidden; }
+body:not([data-step=play]) .tools { visibility: hidden; }
 .tools hr { width: 100%; margin: 6px 0; border: 0; border-top: 1px solid var(--line); }
-.tools button, .close { display: grid; place-items: center; width: 56px; height: 48px; border-radius: 14px; background: #171a21; transition: background .2s, transform .2s var(--ease); }
-.tools button:hover, .close:hover { background: #242935; }
+.tools button, .close { display: grid; place-items: center; width: 56px; height: 48px; border-radius: 14px; background: rgba(255, 255, 255, .09); transition: background .2s, transform .2s var(--ease); }
+.tools button:hover, .close:hover { background: rgba(255, 255, 255, .17); }
 .tools button:active { transform: scale(.94); }
 .tools button:disabled { opacity: .4; pointer-events: none; }
 .close { position: fixed; top: 16px; right: 16px; width: 44px; height: 44px; }
 .toast {
-  position: fixed; left: 50%; bottom: 28px; max-width: min(440px, 90vw); padding: 11px 18px; border-radius: 14px; background: #f4f6fa; color: #0c0e13;
+  position: fixed; left: 50%; bottom: 28px; max-width: min(440px, 90vw); padding: 11px 18px; border-radius: 14px; background: #0c0e13; color: #fff; box-shadow: 0 0 0 1px var(--line), 0 12px 34px rgba(0, 0, 0, .4);
   font-weight: 700; text-align: center; opacity: 0; transform: translate(-50%, 16px); transition: opacity .25s, transform .25s var(--ease); pointer-events: none;
 }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* --- les micro-animations --------------------------------------------------- */
+/* La pièce prend une teinte de l'écran affiché. */
+body { transition: background-color .9s var(--ease); }
+body[data-theme=blue], body:not([data-theme]) { background-color: #0a1330; }
+body[data-theme=paper] { background-color: #1a1e27; }
+.stage { box-shadow: 0 30px 80px rgba(0, 0, 0, .45); animation: enter .8s var(--ease) backwards; transition: transform .35s var(--ease); }
+.stage.held { transform: scale(.985); }
+.bars { transition: opacity .25s; } .held .bars { opacity: 0; }
+@keyframes enter { from { opacity: 0; transform: translateY(26px) scale(.95); } }
+
+/* L'attente : les chiffres montent, la jauge respire, puis tout s'efface vers le haut. */
+.cover h1 span { display: inline-block; animation: digit .9s calc(.15s + var(--n) * 80ms) var(--ease) backwards; }
+.cover > * { transition: opacity .3s, transform .38s var(--ease); }
+[data-step=leave] .cover > * { opacity: 0; transform: translateY(-24px); }
+.gauge i { position: relative; }
+.gauge { position: relative; }
+.gauge::after { content: ""; position: absolute; inset: 0; width: 30%; border-radius: 4px; background: rgba(255, 255, 255, .45); animation: sweep 1.7s ease-in-out infinite; }
+@keyframes digit { from { opacity: 0; transform: translateY(45%); } }
+@keyframes sweep { from { transform: translateX(-110%); } to { transform: translateX(340%); } }
+
+/* Les flèches : invisibles, elles glissent sous la souris. */
+.side { display: flex; align-items: center; padding: 0 3.5%; }
+.next { justify-content: flex-end; }
+.side i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, currentColor 16%, transparent); opacity: 0; transition: opacity .2s, transform .3s var(--spring); }
+.prev i { rotate: 90deg; transform: translateY(-10px); } .next i { rotate: -90deg; transform: translateY(-10px); }
+.side:is(:hover, :focus-visible) i { opacity: 1; transform: none; }
+.side:active i { transform: scale(.86); }
+.side:disabled { pointer-events: none; }
+
+/* Les commandes arrivent l'une après l'autre ; leur nom sort à côté. */
+[data-step=play] .tools > * { animation: tool .5s var(--ease) backwards; }
+.tools > :nth-child(1) { animation-delay: .2s; } .tools > :nth-child(2) { animation-delay: .26s; } .tools > :nth-child(3) { animation-delay: .32s; }
+.tools > :nth-child(4) { animation-delay: .38s; } .tools > :nth-child(5) { animation-delay: .44s; } .tools > :nth-child(6) { animation-delay: .5s; }
+@keyframes tool { from { opacity: 0; transform: translateX(-14px); } }
+.tools button { position: relative; transition: background .2s, color .2s, transform .3s var(--spring); }
+.tools button:hover { transform: scale(1.06); } .tools button:active { transform: scale(.92); }
+.tools button svg { animation: swap .35s var(--spring); }
+@keyframes swap { from { opacity: 0; transform: scale(.5) rotate(-25deg); } }
+.tools .ok { background: #35d08a !important; color: #06281a; }
+.close:hover .ic { transform: rotate(90deg); } .close .ic { transition: transform .35s var(--spring); }
+.tools button::after {
+  content: attr(aria-label); position: absolute; left: calc(100% + 12px); top: 50%; padding: 7px 11px; border-radius: 10px; background: #f4f6fa; color: #0c0e13;
+  font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none; opacity: 0; transform: translate(-8px, -50%); transition: opacity .16s, transform .25s var(--ease);
+}
+.tools button:is(:hover, :focus-visible)::after { opacity: 1; transform: translate(0, -50%); }
+
+/* Le son : quatre barres qui dansent quand il joue, à plat quand il est coupé. */
+.eq { display: flex; align-items: center; gap: 3px; height: 20px; }
+.eq i { width: 3px; height: 100%; border-radius: 2px; background: currentColor; transform: scaleY(.2); transition: transform .3s var(--ease); }
+.on .eq i { animation: eq .9s ease-in-out infinite alternate; }
+.on .eq i:nth-child(2) { animation-duration: .62s; } .on .eq i:nth-child(3) { animation-duration: .78s; } .on .eq i:nth-child(4) { animation-duration: .55s; }
+@keyframes eq { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
 
 @media (max-aspect-ratio: 3 / 4) {
   body { flex-direction: column; gap: 14px; padding-top: 44px; }
   .stage { --w: min(calc(100vh - 150px), calc((100vw - 24px) * 16 / 9)); }
   .tools { flex-direction: row; width: auto; } .tools hr { width: 0; height: 34px; margin: 7px 2px; border: 0; border-left: 1px solid var(--line); }
   .tools button { width: 46px; }
-  .close { top: 8px; right: 8px; }
+  .close { top: 4px; right: 8px; }
+  .tools button::after { left: 50%; top: auto; bottom: calc(100% + 10px); transform: translate(-50%, 8px); }
+  .tools button:is(:hover, :focus-visible)::after { transform: translate(-50%, 0); }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } }
