@@ -8,7 +8,6 @@
 import { t, p, locale } from '../common/i18n.js';
 import { ic } from '../common/icons.js';
 import { escapeHtml as esc } from '../common/utils.js';
-import { STYLES } from './styles.js';
 
 /* ---------------------------------- mots et nombres --------------------------------- */
 const nf = (o) => new Intl.NumberFormat(locale(), o);
@@ -47,7 +46,7 @@ const product = (it, d, size, cls = '', n = 1) => `<div class="pr ${cls}" style=
 const head = (html, d = 0.25) => line(html, d, 'hd', 'h2');
 const foot = (html, d) => `<p class="ft" style="--d:${d}s">${html}</p>`;
 /** Ce qui vient des détails : aux values du jour, et sur ce qui est déjà lu. */
-const basisText = (d) => [t('Aux values d’aujourd’hui'), d.read < d.trades ? t('sur tes {n} derniers trades lus', { n: full(d.read) }) : ''].filter(Boolean).join(' · ');
+const basisText = (d) => [t('Aux values d’aujourd’hui'), d.read < d.trades ? t('sur {n} trades lus', { n: full(d.read) }) : ''].filter(Boolean).join(' · ');
 const basis = (d, at) => foot(basisText(d), at);
 const face = (d, x, i) => `<span class="fc">${d.show && x.img ? `<img src="${esc(x.img)}" alt="" draggable="false">` : `<b>${d.show && x.name ? esc([...x.name][0]) : i + 1}</b>`}</span>`;
 
@@ -75,7 +74,7 @@ function tradeScene(d, x, title, total = false) {
   return `${head(title)}${line(d.show && x.partner?.name ? t('{d}, avec {p}', { d: dayName(x.at), p: esc(x.partner.name) }) : dayName(x.at), 0.4, 'sb')}
     <div class="tr">${side(x.give, x.giveRobux, 'l')}<span class="vs" style="--d:1.4s"></span>${side(x.get, x.getRobux, 'r')}</div>
     <div class="bot"><div class="bls">${bar(t('Donné'), x.g, 'l')}${bar(t('Reçu'), x.r, 'r')}</div>
-      <div class="dl ${total ? '' : up ? 'win' : 'loss'}">${roll(total ? full(x.g + x.r) : signed(x.net), T.end)}${line(total ? t('de value sur la table') : `${up ? '+' : '−'}${full(Math.abs(x.pct))} %`, T.end + 0.9, 'sb')}</div></div>
+      <div class="dl ${total ? '' : up ? 'win' : 'loss'}">${roll(total ? full(x.g + x.r) : signed(x.net), T.end)}${line(total ? t('de value échangée') : `${up ? '+' : '−'}${full(Math.abs(x.pct))} %`, T.end + 0.9, 'sb')}</div></div>
     ${foot(x.dated ? [t('Aux values du jour du trade'), Math.abs(x.now - x.net) > max * 0.02 && !total ? t('aujourd’hui, ce serait {v}', { v: signed(x.now) }) : ''].filter(Boolean).join(' · ') : basisText(d), T.end + 1.2)}`;
 }
 
@@ -114,9 +113,8 @@ const SCENES = {
   clock: { dur: 6, quick: true, when: (d) => d.trades >= 10,
     html(d) {
       const top = Math.max(...d.hours), h = d.hours.indexOf(top), w = d.week.indexOf(Math.max(...d.week)), night = d.hours.slice(0, 6).reduce((a, b) => a + b, 0);
-      const mood = h < 6 ? t('Dormir, c’est pour les autres.') : h < 12 ? t('Les trades d’abord, le petit-déjeuner ensuite.') : h < 18 ? t('En plein après-midi, l’air de rien.') : t('La journée finit, le marché s’ouvre.');
       return `<div class="two"><div class="ck"><svg viewBox="-100 -100 200 200" aria-hidden="true">${d.hours.map((v, i) => `<g transform="rotate(${i * 15})"><rect class="${i === h ? 'hot' : ''}" x="-4.5" y="${(-46 - 48 * v / top).toFixed(1)}" width="9" height="${(6 + 48 * v / top).toFixed(1)}" rx="4.5" style="--d:${(0.4 + i * 0.035).toFixed(2)}s;--t:${(0.7 + ((i - h + 23) % 24) * 0.045).toFixed(3)}s"/></g>`).join('')}</svg><b style="--d:1.7s">${hourName(h)}</b></div>
-        <div class="tx">${head(t('Ton heure de pointe'))}${line(mood, 0.9, 'lg')}${line(t('Ton jour préféré : {j}.', { j: weekName(w) }), 1.5, 'sb')}${night > 1 ? line(t('{n} trades entre minuit et 6 h.', { n: full(night) }), 1.7, 'sb') : ''}</div></div>`;
+        <div class="tx">${head(t('Ton heure de pointe'))}${line(t('{n} trades à cette heure-là', { n: full(top) }), 0.9, 'lg')}${line(t('Ton jour préféré : {j}.', { j: weekName(w) }), 1.5, 'sb')}${night > 1 ? line(t('{n} trades entre minuit et 6 h.', { n: full(night) }), 1.7, 'sb') : ''}</div></div>`;
     },
     say: (d) => `${t('Ton heure de pointe')} : ${hourName(d.hours.indexOf(Math.max(...d.hours)))}` },
 
@@ -148,7 +146,7 @@ const SCENES = {
 
   partner: { dur: 6, quick: true, when: (d) => d.top[0]?.n > 1,
     html: (d) => `${head(t('Ton partenaire n° 1'))}<div class="pod">${d.top.map((x, i) => `<div class="pp p${i + 1}" style="--d:${[0.4, 1.3, 1.5][i]}s">${face(d, x, i)}<b>${who(d, x, i)}</b><span>${p(x.n, '{n} trade', '{n} trades').replace('{n}', full(x.n))}</span></div>`).join('')}</div>
-      ${d.partners > d.top.length + 1 ? line(t('Et {n} autres joueurs sur ton chemin.', { n: full(d.partners - d.top.length) }), 2.2, 'sb mid-tx') : ''}`,
+      ${d.partners > d.top.length ? line(t('{n} partenaires dans l’année', { n: full(d.partners) }), 2.2, 'sb mid-tx') : ''}`,
     say: (d) => `${t('Ton partenaire n° 1')} : ${d.show ? d.top[0].name : ''} ${t('{n} trades ensemble', { n: full(d.top[0].n) })}` },
 
   best: { dur: 9.5, when: (d) => !!d.best, html: (d) => tradeScene(d, d.best, t('Ton plus beau trade')),
@@ -162,32 +160,31 @@ const SCENES = {
     say: (d) => `${t('Ton plus gros trade')} : ${full(d.huge.g + d.huge.r)}` },
 
   gone: { dur: 6.5, when: (d) => !!d.gone,
-    html: (d) => `<div class="two rev">${product(d.gone, 0.3, 58, 'hero leaving')}<div class="tx">${head(t('Celui que tu as laissé partir'))}${line(esc(d.gone.name), 0.7, 'xl')}${line(t('Parti le {d}', { d: dayName(d.gone.at) }), 1, 'sb')}${line(t('Il vaut {v}', { v: full(d.gone.worth) }), 2.4, 'lg')}</div></div>${basis(d, 2.8)}`,
-    say: (d) => `${t('Celui que tu as laissé partir')} : ${d.gone.name}. ${t('Il vaut {v}', { v: full(d.gone.worth) })}` },
+    html: (d) => `<div class="two rev">${product(d.gone, 0.3, 58, 'hero leaving')}<div class="tx">${head(t('Ton plus gros item donné'))}${line(esc(d.gone.name), 0.7, 'xl')}${line(t('Donné le {d}', { d: dayName(d.gone.at) }), 1, 'sb')}${line(t('Il vaut {v}', { v: full(d.gone.worth) }), 2.4, 'lg')}</div></div>${basis(d, 2.8)}`,
+    say: (d) => `${t('Ton plus gros item donné')} : ${d.gone.name}. ${t('Il vaut {v}', { v: full(d.gone.worth) })}` },
 
   habits: { dur: 7, when: (d) => !!(d.regular || d.flash),
-    html: (d) => `<div class="hb">${d.regular ? `<div>${product(d.regular.item, 0.3, 30)}${head(t('L’habitué'), 0.6)}${line(esc(d.regular.item.name), 0.75, 'lg')}${line(t('Passé {n} fois entre tes mains.', { n: full(d.regular.n) }), 0.95, 'sb')}</div>` : ''}
-      ${d.flash ? `<div>${product(d.flash.item, 1.5, 30, 'dash')}${head(t('Le plus pressé'), 1.8)}${line(esc(d.flash.item.name), 1.95, 'lg')}${line(t('Reçu, puis reparti {x} plus tard.', { x: lasting(d.flash.ms) }), 2.15, 'sb')}</div>` : ''}</div>`,
-    say: (d) => [d.regular && `${t('L’habitué')} : ${d.regular.item.name}`, d.flash && `${t('Le plus pressé')} : ${d.flash.item.name}, ${lasting(d.flash.ms)}`].filter(Boolean).join('. ') },
+    html: (d) => `<div class="hb">${d.regular ? `<div>${product(d.regular.item, 0.3, 30)}${head(t('Ton item le plus tradé'), 0.6)}${line(esc(d.regular.item.name), 0.75, 'lg')}${line(t('Apparu {n} fois dans tes trades', { n: full(d.regular.n) }), 0.95, 'sb')}</div>` : ''}
+      ${d.flash ? `<div>${product(d.flash.item, 1.5, 30, 'dash')}${head(t('Ta revente la plus rapide'), 1.8)}${line(esc(d.flash.item.name), 1.95, 'lg')}${line(t('Reparti {x} après l’avoir reçu', { x: lasting(d.flash.ms) }), 2.15, 'sb')}</div>` : ''}</div>`,
+    say: (d) => [d.regular && `${t('Ton item le plus tradé')} : ${d.regular.item.name}`, d.flash && `${t('Ta revente la plus rapide')} : ${d.flash.item.name}, ${lasting(d.flash.ms)}`].filter(Boolean).join('. ') },
 
-  worst: { dur: 9, when: (d) => !!d.worst, html: (d) => tradeScene(d, d.worst, t('Celui dont on ne parle pas')),
-    say: (d) => `${t('Celui dont on ne parle pas')} : ${signed(d.worst.net)}` },
+  worst: { dur: 9, when: (d) => !!d.worst, html: (d) => tradeScene(d, d.worst, t('Ton pire trade')),
+    say: (d) => `${t('Ton pire trade')} : ${signed(d.worst.net)}` },
 
   facts: { dur: 9, when: (d) => facts(d).length >= 3,
-    html: (d) => `${head(t('En vrac, mais vrai'))}<div class="fw">${facts(d).map(([n, text], i) => `<div style="--d:${(0.4 + i * 0.35).toFixed(2)}s"><b>${n}</b><span>${text}</span></div>`).join('')}</div>${basis(d, 2.8)}`,
+    html: (d) => `${head(t('En chiffres'))}<div class="fw">${facts(d).map(([n, text], i) => `<div style="--d:${(0.4 + i * 0.35).toFixed(2)}s"><b>${n}</b><span>${text}</span></div>`).join('')}</div>${basis(d, 2.8)}`,
     say: (d) => facts(d).map(x => x.join(' ')).join('. ') },
 
-  style: { room: 'blue', dur: 8.5, when: (d) => !!d.style,
+  style: { room: 'blue', dur: 7.5, when: (d) => !!d.style,
     html(d) {
-      // La roue passe par treize autres titres avant de s'arrêter sur le tien.
-      const others = STYLES.filter(id => id !== d.style.id), wheel = [...others.slice(0, 13), d.style.id, ...others.slice(13, 16)], more = d.styles.filter(x => x.id !== d.style.id);
-      return `${head(t('Ton style de trade'))}<div class="wh"><div style="--k:13">${wheel.map((id, i) => `<b class="${i === 13 ? 'me' : ''}">${styleText({ id })[0]}</b>`).join('')}</div></div>${line(esc(styleText(d.style)[1]), 3, 'lg')}
-        ${more.length ? `<div class="also"><span style="--d:3.9s">${t('Tu es aussi')}</span>${more.map((x, i) => `<b style="--d:${(4.05 + i * 0.13).toFixed(2)}s">${styleText(x)[0]}</b>`).join('')}</div>` : ''}`;
+      const [name, why] = styleText(d.style), more = d.styles.filter(x => x.id !== d.style.id);
+      return `${head(t('Ton style'))}<p class="nm-xl" style="--len:${name.length}" aria-label="${name}">${[...name].map((c, i) => `<span aria-hidden="true" style="--d:${(0.5 + i * 0.05).toFixed(2)}s">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</p>${line(why, 1.2, 'lg')}
+        ${more.length ? `<div class="also"><span class="al" style="--d:1.9s">${t('Aussi')}</span>${more.map((x, i) => `<div style="--d:${(2 + i * 0.14).toFixed(2)}s"><b>${styleText(x)[0]}</b><span>${styleText(x)[1]}</span></div>`).join('')}</div>` : ''}`;
     },
-    say: (d) => `${t('Ton style de trade')} : ${styleText(d.style).join('. ')}` },
+    say: (d) => `${t('Ton style')} : ${styleText(d.style).join('. ')}` },
 
   final: { dur: 8,
-    html: (d) => `<div class="two fin"><div class="av" data-avatar style="--d:.2s"></div><div class="tx">${line(String(d.year), 0.3, 'yr')}${d.style ? (d.styles.length > 1 ? `<button type="button" class="ti" data-act="title" style="--d:.5s" aria-label="${esc(t('Changer de titre'))} : ${esc(styleText(d.style)[0])}"><b>${styleText(d.style)[0]}</b>${ic('refresh')}</button>` : line(styleText(d.style)[0], 0.5, 'xl')) : ''}
+    html: (d) => `<div class="two fin"><div class="av" data-avatar style="--d:.2s"></div><div class="tx">${line(String(d.year), 0.3, 'yr')}${d.style ? (d.styles.length > 1 ? `<button type="button" class="ti" data-act="title" style="--d:.5s" aria-label="${esc(t('Changer de style'))} : ${esc(styleText(d.style)[0])}"><b>${styleText(d.style)[0]}</b>${ic('refresh')}</button>` : line(styleText(d.style)[0], 0.5, 'xl')) : ''}
       <dl>${summary(d).map(([l, v], i) => `<div style="--d:${(0.8 + i * 0.09).toFixed(2)}s"><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl>
       <div class="ac" style="--d:1.8s"><button type="button" class="pri" data-act="copy">${t('Copier ma carte')}</button><button type="button" data-act="image">${t('Télécharger')}</button><button type="button" data-act="again">${t('Revoir')}</button></div></div></div>`,
     say: (d) => t('Ton année de trade, en résumé. {n} trades.', { n: full(d.trades) }) },
@@ -196,13 +193,13 @@ const SCENES = {
 /** Six faits au plus, du plus surprenant au plus sage. */
 export function facts(d) {
   return [
-    d.inTrades.tax > 0 && [full(d.inTrades.tax), t('Robux de taxe laissés à Roblox dans tes trades')],
-    d.moved > 0 && [short(d.moved), t('de value reçue en tout, trade après trade')],
-    d.items > 0 && [full(d.items), t('items passés d’un inventaire à l’autre')],
-    d.biggest > 4 && [full(d.biggest), t('items dans ton trade le plus chargé')],
-    d.winRate != null && d.sure >= 5 && [`${d.winRate} %`, t('de tes trades sont gagnants')],
-    d.inTrades.given > 0 && [full(d.inTrades.given), t('Robux ajoutés pour faire passer un trade')],
-    d.partners > 1 && [full(d.partners), t('joueurs différents ont dit oui')],
+    d.inTrades.tax > 0 && [full(d.inTrades.tax), t('Robux de taxe sur tes trades')],
+    d.moved > 0 && [short(d.moved), t('de value reçue au total')],
+    d.items > 0 && [full(d.items), t('items échangés')],
+    d.biggest > 4 && [full(d.biggest), t('items dans ton plus grand trade')],
+    d.winRate != null && d.sure >= 5 && [`${d.winRate} %`, t('de trades gagnants')],
+    d.inTrades.given > 0 && [full(d.inTrades.given), t('Robux ajoutés dans tes trades')],
+    d.partners > 1 && [full(d.partners), t('partenaires différents')],
   ].filter(Boolean).slice(0, 6);
 }
 
@@ -220,54 +217,50 @@ export function summary(d) {
   ].filter(Boolean).slice(0, 6);
 }
 
-/** Un titre et la phrase qui dit pourquoi, chiffre à l'appui. */
-export function styleText({ id, n = 0, item = '' }) {
+/** Un style et le chiffre qui le montre. Les noms sont ceux des traders, les mêmes dans toutes les langues. */
+export function styleText({ id, n = 0 }) {
   n = full(n);
   return {
-    untouchable: () => [t('L’Intouchable'), t('{n} % de trades gagnants. Personne ne t’a encore eu.', { n })],
-    sniper: () => [t('Le Sniper'), t('{n} % de tes trades sont gagnants. Tu ne tires pas souvent à côté.', { n })],
-    generous: () => [t('Le Généreux'), t('Dans {n} % de tes trades, c’est l’autre qui repart content.', { n })],
-    upgrader: () => [t('L’Upgrader'), t('Dans {n} % de tes trades, tu donnes plus d’items que tu n’en reçois.', { n })],
-    downgrader: () => [t('Le Downgrader'), t('Dans {n} % de tes trades, tu reçois plus d’items que tu n’en donnes.', { n })],
-    duelist: () => [t('Le Duelliste'), t('Un item contre un item : {n} % de tes trades.', { n })],
-    mover: () => [t('Le Déménageur'), t('{n} items par trade en moyenne. Il faut un camion.', { n })],
-    machine: () => [t('La Machine'), t('{n} trades en un an. On a vérifié deux fois.', { n })],
-    marathon: () => [t('Le Marathonien'), t('{n} trades en un an. Tu ne t’arrêtes jamais.', { n })],
-    metronome: () => [t('Le Métronome'), t('Tu as tradé {n} jours cette année. Réglé comme une horloge.', { n })],
-    unstoppable: () => [t('L’Inarrêtable'), t('{n} jours de trade d’affilée, sans en sauter un.', { n })],
-    sprinter: () => [t('Le Sprinteur'), t('{n} trades en une seule journée. Il fallait que ça sorte.', { n })],
-    comet: () => [t('La Comète'), t('{n} % de ton année en un seul mois. Bref, mais on t’a vu passer.', { n })],
-    night: () => [t('Le Noctambule'), t('{n} % de tes trades entre minuit et 6 h.', { n })],
-    early: () => [t('Le Lève-tôt'), t('{n} % de tes trades avant 10 h du matin.', { n })],
-    weekend: () => [t('Le Trader du week-end'), t('{n} % de tes trades le samedi ou le dimanche.', { n })],
-    loyal: () => [t('Le Fidèle'), t('{n} trades avec la même personne. Pourquoi changer ?', { n })],
-    explorer: () => [t('L’Explorateur'), t('{n} partenaires différents. Presque jamais deux fois le même.', { n })],
-    flipper: () => [t('Le Flippeur'), t('{n} % des items reçus sont repartis en moins d’un jour.', { n })],
-    collector: () => [t('Le Collectionneur'), t('{n} % des items reçus ne sont jamais repartis.', { n })],
-    devotee: () => [t('Le Passionné'), t('{item} est passé {n} fois dans tes trades.', { n, item })],
-    whale: () => [t('La Baleine'), t('Un item à {n} est passé par ton inventaire.', { n })],
-    rare: () => [t('Le Chasseur de rares'), t('{n} items rares reçus. Tu sais où chercher.', { n })],
-    curator: () => [t('Le Connaisseur'), t('{n} % des items reçus sont très demandés.', { n })],
-    daredevil: () => [t('Le Risque-tout'), t('{n} % des items reçus ont un prix douteux. Même pas peur.', { n })],
-    banker: () => [t('Le Banquier'), t('Tu ajoutes des Robux dans {n} % de tes trades.', { n })],
-    negotiator: () => [t('Le Négociateur'), t('On t’ajoute des Robux dans {n} % de tes trades.', { n })],
-    rocket: () => [t('La Fusée'), t('Ton compte a pris {n} % dans l’année.', { n })],
-    phoenix: () => [t('Le Phénix'), t('Ton compte a chuté, puis il est remonté de {n} %.', { n })],
-    patient: () => [t('Le Patient'), t('Peu de trades, mais bien choisis.')],
-    balanced: () => [t('L’Équilibriste'), t('Un peu de tout, sans excès : {n} trades.', { n })]
+    sniper: () => ['Sniper', t('{n} % de trades gagnants', { n })],
+    upgrader: () => ['Upgrader', t('{n} % de trades vers moins d’items', { n })],
+    downgrader: () => ['Downgrader', t('{n} % de trades vers plus d’items', { n })],
+    swapper: () => ['Swapper', t('{n} % de trades un contre un', { n })],
+    stacker: () => ['Stacker', t('{n} items par trade en moyenne', { n })],
+    grinder: () => ['Grinder', t('{n} trades dans l’année', { n })],
+    daily: () => ['Daily trader', t('{n} jours de trade dans l’année', { n })],
+    flipper: () => ['Flipper', t('{n} % des items reçus repartis en un jour', { n })],
+    holder: () => ['Holder', t('{n} % des items reçus gardés', { n })],
+    night: () => ['Night trader', t('{n} % de trades entre minuit et 6 h', { n })],
+    early: () => ['Early trader', t('{n} % de trades entre 6 h et 10 h', { n })],
+    weekend: () => ['Weekend trader', t('{n} % de trades le week-end', { n })],
+    duo: () => ['Duo', t('{n} trades avec le même partenaire', { n })],
+    networker: () => ['Networker', t('{n} partenaires différents', { n })],
+    hightier: () => ['High tier', t('Un item à {n} reçu dans l’année', { n })],
+    rares: () => ['Rare hunter', t('{n} items rares reçus', { n })],
+    demand: () => ['High demand', t('{n} % d’items très demandés', { n })],
+    risk: () => ['Risk taker', t('{n} % d’items au prix incertain', { n })],
+    adder: () => ['Adder', t('Robux ajoutés dans {n} % de tes trades', { n })],
+    negotiator: () => ['Negotiator', t('Robux reçus dans {n} % de tes trades', { n })],
+    growth: () => ['Growth', t('+{n} % sur la value du compte', { n })],
+    comeback: () => ['Comeback', t('+{n} % depuis le plus bas du compte', { n })],
+    selective: () => ['Selective', t('{n} trades dans l’année', { n })],
+    allround: () => ['All-round', t('{n} trades, sans dominante', { n })]
   }[id]();
 }
 
-export const ORDER = Object.keys(SCENES);
+/** Du plus général au plus fort. Les scènes sans détails d'abord : elles laissent le temps de lire les trades. */
+export const ORDER = ['intro', 'trades', 'days', 'clock', 'partner', 'robux', 'account', 'habits', 'gone', 'star', 'worst', 'huge', 'best', 'facts', 'style', 'final'];
+/** L'entrée de chaque scène : un volet dont le sens suit son contenu. */
+const FX = { trades: 'iris', days: 'left', clock: 'iris', partner: 'doors', account: 'left', habits: 'slant', star: 'doors', worst: 'slant', best: 'iris', facts: 'left', style: 'slant', final: 'iris' };
 /** Assez de détails lus pour en parler : tous, ou au moins 30. */
 export const enough = (d) => d.read > 0 && (d.read >= 30 || d.read >= d.trades);
 /** Les scènes de cette année-là. `quickOnly` : celles qui n'attendent pas les détails. Une scène sans données n'existe pas. */
-export function playlist(d, quickOnly = false) {
+export function playlist(d, quickOnly = false, first = 'white') {
   return ORDER.filter(id => (SCENES[id].quick || id === 'final' || (!quickOnly && enough(d))) && (!quickOnly || id !== 'final') && (!SCENES[id].when || SCENES[id].when(d)))
     .reduce((list, id) => {
       // Un studio sur deux, quelles que soient les scènes absentes.
-      const room = SCENES[id].room || (list[list.length - 1]?.room === 'white' ? 'graphite' : 'white');
-      return [...list, { id, room, dur: SCENES[id].dur }];
+      const room = SCENES[id].room || (!list.length ? first : list[list.length - 1].room === 'white' ? 'graphite' : 'white');
+      return [...list, { id, room, dur: SCENES[id].dur, fx: FX[id] || 'up' }];
     }, []);
 }
 export const sceneHtml = (id, d) => SCENES[id].html(d);

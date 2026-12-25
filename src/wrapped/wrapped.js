@@ -14,12 +14,17 @@ import { load as load3d, view, cameraFor } from '../flex/avatar3d.js';
 import { full, playlist, sayScene, sceneHtml, styleText, ORDER } from './scenes.js';
 import { drawCard } from './card.js';
 import { player } from './music.js';
+import { noel } from './noel.js';
 
-const YEAR = yearOf(), body = document.body, stage = $('#stage'), bars = $('#bars');
+const YEAR = yearOf(), NOW = new Date(), NOEL = NOW.getMonth() === 11 || (NOW.getMonth() === 0 && NOW.getDate() <= 6);
+const body = document.body, stage = $('#stage'), bars = $('#bars');
 const pref = { get: (k, or) => { try { return localStorage.getItem('wrapped:' + k) ?? or; } catch { return or; } }, set: (k, v) => { try { localStorage.setItem('wrapped:' + k, v); } catch { /* préférence d'affichage */ } } };
 const music = player(Number(pref.get('track', '0')) || 0);
 music.mute(pref.get('mute', '') === '1');
 
+const decor = NOEL ? noel(REDUCED_MOTION) : null;
+const FIRST = NOEL ? 'graphite' : 'white';     // la neige se voit mieux sur un studio sombre
+body.classList.toggle('xmas', NOEL);
 let D = null, list = [], i = 0, s = 0, paused = false, held = false, over = false, last = 0;
 let whole = false, refreshed = null, stale = false;   // `whole` : la liste contient les scènes des détails ; `stale` : des chiffres plus justes attendent
 let state = { listed: false, total: 0, read: 0 }, done = false;
@@ -34,7 +39,8 @@ async function collect(onStep) {
     const r = await ask({ type: 'ronote:wrapped', year: YEAR, fresh });
     if (!r) { if (++silent > 5) return onStep({ error: 'silent' }); await sleep(2000); continue; }
     silent = 0; fresh = false; state = r;
-    done = r.listed && r.read === r.total;
+    done = r.listed && r.read === r.total && r.checked !== false;
+    if (body.dataset.step === 'play') { stale = true; reading(r); }
     onStep(r);
     if (r.error === 'auth' || done) return undefined;
     if (r.wait) await sleep(r.wait * 1000);
@@ -88,7 +94,8 @@ async function boot() {
   $('#c-gauge').style.setProperty('--p', 1);
   await Promise.race([Promise.all([avatar.load(D.me.id), document.fonts.load('900 40px Onest')]).catch(() => {}), sleep(3500)]);
   whole = done;
-  list = playlist(D, !whole);
+  list = playlist(D, !whole, FIRST);
+  if (!done) reading(state);
   paintBars();
   // Rien à cliquer : ça part tout seul, une fois l'onglet sous les yeux.
   if (document.hidden) await new Promise(ok => document.addEventListener('visibilitychange', ok, { once: true }));
@@ -110,11 +117,20 @@ function extend() {
   refreshed ||= getData().then((d) => {
     if (d) D = d;
     const past = list.slice(0, i + 1), seen = new Set(past.map(x => x.id)), last = ORDER.indexOf(past[i].id);
-    list = [...past, ...playlist(D).filter(x => !seen.has(x.id) && ORDER.indexOf(x.id) > last)];
+    list = [...past, ...playlist(D, false, FIRST).filter(x => !seen.has(x.id) && ORDER.indexOf(x.id) > last)];
     whole = true;
     paintBars();
   }).finally(() => { refreshed = null; });
   return refreshed;
+}
+
+/** Où en est la lecture, dans un coin. Finie sur le dernier écran : ses chiffres se mettent à jour. */
+function reading(r) {
+  const el = $('#reading');
+  el.classList.toggle('on', !done);
+  el.style.setProperty('--p', (r.read / Math.max(1, r.total)).toFixed(3));
+  el.querySelector('span').textContent = t('{a} trades lus sur {b}', { a: full(r.read), b: full(r.total) });
+  if (done && whole && i === list.length - 1) extend().then(() => { go(i); toast(t('Tout est lu : ton bilan est à jour.')); });
 }
 
 /* ---------------------------------- l'avatar en 3D --------------------------------- */
@@ -136,7 +152,7 @@ const avatar = {
     // Il entre en tournant, puis se balance doucement.
     const a = REDUCED_MOTION ? 9 : (now - this.born) / 1000, turn = -200 * Math.pow(Math.max(0, 1 - a / 1.9), 3) + (REDUCED_MOTION ? 0 : 14 * Math.sin(Math.max(0, a - 0.6) * 0.8) + 26 * tilt.x);   // et il te suit du regard
     const fov = this.meta.camera.fov;
-    this.draw(cameraFor(this.meta, 2, { fov, rot: turn, dist: 1 }), fov);
+    this.draw(cameraFor(this.meta, 2, { fov, rot: turn, dist: 1.1 }), fov);
   },
 };
 
@@ -150,6 +166,7 @@ function show(id, back) {
   avatar.mount(el);
   stage.classList.toggle('back', !!back);
   tip();
+  decor?.scene(el, id, i / Math.max(1, ORDER.length - 1));
 }
 async function go(to) {
   // Au bout des scènes rapides : celles des détails se préparent ; on n'attend que si elles ne sont pas là.
@@ -160,14 +177,16 @@ async function go(to) {
   if (refreshed && to === i + 1 && whole) await refreshed;
   i = Math.min(list.length - 1, Math.max(0, to)); s = 0; over = false;
   if (body.dataset.room !== list[i].room) {
-    for (const r of document.querySelectorAll('.rooms i')) r.classList.toggle('was', r.className.startsWith('r-' + body.dataset.room));
+    for (const r of document.querySelectorAll('.rooms i')) r.classList.toggle('was', r.classList.contains('r-' + body.dataset.room));
+    const band = $('.rooms .band');
+    band.replaceWith(band.cloneNode());                                // cloné : son animation repart de zéro
     body.dataset.room = list[i].room;
   }
   body.toggleAttribute('data-last', whole && i === list.length - 1);
   $('#prev').disabled = i === 0;
   $('#say').textContent = sayScene(list[i].id, D);
   [...bars.children].forEach((b, k) => b.style.setProperty('--p', k < i ? 1 : 0));
-  $('.rooms').classList.toggle('back', back);
+  $('.rooms').dataset.fx = body.dataset.fx = back ? 'back' : list[i].fx;
   show(list[i].id, back);
   paintButtons();
 }
@@ -183,6 +202,7 @@ function tick(now) {
   const dt = Math.min(0.1, (now - last) / 1000);     // un onglet qui revient ne saute pas de scène
   last = now;
   avatar.paint(now);
+  decor?.frame(dt, music.levels());
   const lv = music.levels();
   $('#sound').querySelectorAll('.eq i').forEach((e, k) => e.style.setProperty('--e', (0.18 + lv[k] * 0.82).toFixed(2)));
   if (!REDUCED_MOTION) {
@@ -193,6 +213,8 @@ function tick(now) {
   s += dt;
   bars.children[i]?.style.setProperty('--p', Math.min(1, s / list[i].dur));
   if (s < list[i].dur) return;
+  // On attend le prochain temps fort : la scène tombe avec la musique. Au plus une seconde.
+  if (s < list[i].dur + 1.2 && music.toBeat() > dt * 1.5) return;
   if (whole && i === list.length - 1) { if (!over) { over = true; paintButtons(); } } else step(1);
 }
 /** La scène suit la souris, avec un temps de retard : les items s'inclinent, l'avatar tourne. */
@@ -254,7 +276,7 @@ const ACT = {
     pref.set('title', D.style.id);
     const name = styleText(D.style)[0];
     b.querySelector('b').remove(); b.insertAdjacentHTML('afterbegin', `<b>${name}</b>`); b.classList.add('turn');
-    b.setAttribute('aria-label', `${t('Changer de titre')} : ${name}`);
+    b.setAttribute('aria-label', `${t('Changer de style')} : ${name}`);
     toast(styleText(D.style)[1]);
   },
   again,
@@ -272,6 +294,14 @@ function flash(b) { b.classList.add('ok'); setTimeout(() => b.classList.remove('
 /* ---------------------------------- commandes --------------------------------- */
 stage.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](b); else if (e.target.closest('[data-tip]')) step(1); });
 $('#play').onclick = toggle;
+// Une onde là où on appuie.
+addEventListener('pointerdown', (e) => {
+  if (REDUCED_MOTION || body.dataset.step !== 'play') return;
+  const o = Object.assign(document.createElement('i'), { className: 'wave' });
+  o.style.left = `${e.clientX}px`; o.style.top = `${e.clientY}px`;
+  body.append(o);
+  o.onanimationend = () => o.remove();
+});
 $('#sound').onclick = () => { music.mute(!music.muted); pref.set('mute', music.muted ? '1' : ''); paintButtons(); };
 $('#track').onclick = () => { if (music.muted) music.mute(false); pref.set('track', music.next()); paintButtons(); };
 $('#names').onclick = () => { D.show = !D.show; pref.set('names', D.show ? '1' : '0'); go(i); };

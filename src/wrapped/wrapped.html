@@ -8,13 +8,13 @@
   <link rel="stylesheet" href="wrapped.css">
 </head>
 <body data-step="load" data-room="blue">
-  <div class="rooms" aria-hidden="true"><i class="r-white"></i><i class="r-graphite"></i><i class="r-blue"></i><i class="beat"></i></div>
+  <div class="rooms" aria-hidden="true"><i class="band"></i><i class="r-white"></i><i class="r-graphite"></i><i class="r-blue"></i><i class="beat"></i></div>
   <main id="stage"></main>
   <p class="sr" id="say" aria-live="polite"></p>
 
   <section class="cover" id="cover">
     <h1 id="c-year"></h1>
-    <p class="lead" id="c-lead">Je relis ton année…</p>
+    <p class="lead" id="c-lead">Je lis tes trades…</p>
     <div class="gauge" id="c-gauge"><i></i></div>
     <p class="note" id="c-note"></p>
   </section>
@@ -29,6 +29,7 @@
     <button id="names" type="button"></button>
     <button id="close" type="button" aria-label="Fermer (Échap)"><i data-ic="x"></i></button>
   </nav>
+  <div class="reading" id="reading" role="status"><i></i><span></span></div>
   <div class="tip" id="tip" aria-hidden="true"></div>
   <div class="toast" id="toast" role="status"></div>
   <script type="module" src="wrapped.js"></script>

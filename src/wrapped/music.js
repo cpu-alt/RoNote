@@ -6,6 +6,8 @@
  */
 import { clamp } from '../common/utils.js';
 
+// Tempo et premier temps mesurés sur les fichiers : les scènes changent sur un temps (`toBeat`).
+const BEAT = [[123.95, 0.406], [144, 0.37], [116, 0.239]];
 export const TRACKS = ['1', '2', '3'].map(n => new URL(`../assets/wrapped/${n}.ogg`, import.meta.url).href);
 const VOL = 0.6;
 
@@ -45,6 +47,12 @@ export function player(first = 0) {
     behind(on) { behind = on; mix(0.45); },
     next() { open(); load(at + 1); mix(0.4); return at; },
     hide(on) { if (ctx) (on ? ctx.suspend() : ctx.resume()).catch(() => {}); },
+    /** Secondes jusqu'au prochain temps fort (un sur deux) ; 0 sans musique. */
+    toBeat() {
+      if (!el || el.paused || muted || ctx.state !== 'running') return 0;
+      const [bpm, first] = BEAT[at], two = 120 / bpm;
+      return two - (((el.currentTime - first) % two) + two) % two;
+    },
     /** [grave, bas-médium, médium, aigu], de 0 à 1. */
     levels() {
       if (!ctx || muted || ctx.state !== 'running') return [0, 0, 0, 0];

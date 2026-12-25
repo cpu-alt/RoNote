@@ -1,7 +1,8 @@
 /**
  * MON ANNÉE : LA COLLECTE
  *
- * La liste des trades terminés de l'année (100 par page), puis le détail de chacun, du plus récent au plus ancien.
+ * La liste des trades terminés de l'année (100 par page), recoupée avec celle de la v2, puis le détail de chacun, pris à
+ * intervalles réguliers dans toute l'année : une lecture en cours en donne déjà une image juste.
  * La v1 de Roblox accepte 500 requêtes par minute (porte `trades-v1`, api.js) ; elle ne sait pas décrire un bundle :
  * ces trades-là passent par la v2, limitée à 50. Un trade terminé ne change plus : il n'est lu qu'une fois.
  *
@@ -18,12 +19,13 @@ import { lite, robuxYear, yearStats, yearRange } from '../wrapped/stats.js';
 const KEY = 'wrapped', READY = 'wrappedReady', GATE = 'trades-v1';
 const PAGES = 5, BATCH = 60;
 const SLOW = 6, SLOW_GAP = 9000;      // la v2 : 6 trades toutes les 9 s, 40 par minute
+const CROSS_GAP = 3000, CROSS_TTL = 12 * 60 * 60e3;   // le recoupement : une page de la v2 toutes les 3 s, deux fois par jour au plus
 const KEEP = 4;                       // comptes × années gardés
 const PRICES = 70;                    // items dont le prix passé est cherché, au plus : une page Rolimon's chacun, 4 par minute
 const TX_TTL = 60 * 60e3, FRESH = 6 * 60 * 60e3;
 
 const queue = serialQueue();          // la page et la surveillance : un pas à la fois
-let slowAt = 0, live = null, unsaved = 0;   // l'année en cours de lecture, écrite un pas sur trois (les onglets écoutent le stockage)
+let slowAt = 0, crossAt = 0, live = null, unsaved = 0;   // l'année en cours de lecture, écrite un pas sur trois (les onglets écoutent le stockage)
 
 async function load(id) {
   if (live?.id === id) return live.rec;
@@ -40,22 +42,43 @@ async function save(id, rec) {
   await B.storage.local.set({ [KEY]: newestEntries({ ...all, [id]: { ...rec, at: Date.now() } }, KEEP) });
 }
 
-/** Quelques pages de la liste. Reprise d'une année déjà lue : on s'arrête au premier trade connu. */
+/** Les trades d'une page qui sont de l'année et pas encore connus. Rend vrai si toute la page est plus vieille. */
+function take(rec, rows, [from, to]) {
+  for (const r of rows) {
+    const at = Date.parse(r.created) || 0;
+    if (!rec.trades[r.id] && at >= from && at < to) rec.trades[r.id] = { at, p: [Number(r.user?.id) || 0, r.user?.name || ''] };
+  }
+  return rows.length > 0 && rows.every(r => (Date.parse(r.created) || 0) < from);
+}
+
+/**
+ * Quelques pages de la liste, relue en entier à chaque fois : elle est triée par date d'ENVOI, donc un trade accepté
+ * après coup se glisse loin derrière des trades déjà connus.
+ */
 async function listStep(rec, year) {
-  const [from, to] = yearRange(year);
   for (let n = 0; n < PAGES && !rec.listed; n++) {
     const page = await api.listTrades('Completed', 100, rec.cursor, GATE), rows = page?.data || [];
-    let known = false;
-    for (const r of rows) {
-      const at = Date.parse(r.created) || 0;
-      if (rec.trades[r.id]) known = true;
-      else if (at >= from && at < to) rec.trades[r.id] = { at, p: [Number(r.user?.id) || 0, r.user?.name || ''] };
-    }
-    const older = rows.length > 0 && rows.every(r => (Date.parse(r.created) || 0) < from);
+    const older = take(rec, rows, yearRange(year));
     rec.cursor = page?.nextPageCursor || '';
-    if (!rec.cursor || older || (known && rec.whole)) { rec.listed = rec.whole = true; rec.cursor = ''; }
+    if (!rec.cursor || older) { rec.listed = true; rec.cursor = ''; }
   }
 }
+
+/** Une page de la liste v2 : ce que la v1 aurait oublié. Un refus arrête le recoupement, pas la lecture. */
+async function crossStep(rec, year) {
+  const x = rec.cross;
+  if (x.done || Date.now() - crossAt < CROSS_GAP) return;
+  crossAt = Date.now();
+  try {
+    const page = await api.listTradesV2('Completed', 100, x.cursor), before = Object.keys(rec.trades).length;
+    const older = take(rec, page?.data || [], yearRange(year));
+    x.found = (x.found || 0) + Object.keys(rec.trades).length - before;
+    x.cursor = page?.nextPageCursor || '';
+    if (!x.cursor || older) Object.assign(x, { done: true, at: Date.now(), cursor: '' });
+  } catch (e) { if (!e?.isRate) Object.assign(x, { done: true, at: Date.now(), cursor: '' }); else crossAt = Date.now() + 30e3; }
+}
+/** `n` éléments pris à intervalles réguliers. */
+const spread = (list, n) => (list.length <= n ? list : Array.from({ length: n }, (_, i) => list[Math.floor(i * list.length / n)]));
 
 /** Un lot de détails. `slow` : ceux que la v1 ne sait pas lire. */
 async function detailStep(rec, me, ids, slow) {
@@ -66,14 +89,14 @@ async function detailStep(rec, me, ids, slow) {
     try {
       const d = await (slow ? api.getTradeOnce(id) : api.getTradeFast(id));
       if (d) { x.d = lite(d, me) || 0; delete x.b; } else x.b = 1;
-    } catch (e) { if (slow && [400, 403, 404].includes(e?.status)) { x.d = 0; delete x.b; } else failure = e; }   // 0 : illisible, pas redemandé
+    } catch (e) { if (slow && [400, 403, 404].includes(e?.status)) { x.d = 0; x.n = (x.n || 0) + 1; delete x.b; } else failure = e; }   // 0 : illisible pour l'instant
   });
   if (failure) throw failure;
 }
 
 const progress = (rec) => {
   const all = Object.values(rec.trades);
-  return { listed: rec.listed, total: all.length, read: all.filter(x => 'd' in x).length };
+  return { listed: rec.listed, total: all.length, read: all.filter(x => 'd' in x).length, checked: !!rec.cross?.done };
 };
 
 /** `fresh` : relire le début de la liste (les trades faits depuis). `patient` : attendre son tour pour la v2. */
@@ -81,15 +104,17 @@ export const wrappedStep = (me, year, fresh = false, patient = true) => queue(as
   const id = `${me}:${year}`, rec = await load(id);
   if (fresh) {
     rec.listed = false; rec.cursor = '';
+    for (const x of Object.values(rec.trades)) if (x.d === 0 && (x.n || 0) < 3) { delete x.d; x.b = 1; }   // trois essais, à des moments différents
     for (const k of Object.keys(rec.px || {})) if (!rec.px[k]) delete rec.px[k];   // une page illisible hier l'est peut-être aujourd'hui
   }
+  if (!rec.cross || (fresh && rec.cross.done && Date.now() - rec.cross.at > CROSS_TTL)) rec.cross = { cursor: '', done: false };
   let wait = 0, error = '';
   try {
     if (!rec.listed) await listStep(rec, year);
     else {
       const todo = Object.entries(rec.trades).filter(([, x]) => !('d' in x)).sort((a, b) => b[1].at - a[1].at);
-      const fast = todo.filter(([, x]) => !x.b).slice(0, BATCH).map(([k]) => k), slow = todo.filter(([, x]) => x.b).slice(0, SLOW).map(([k]) => k);
-      if (fast.length) await detailStep(rec, me, fast, false);
+      const fast = spread(todo.filter(([, x]) => !x.b), BATCH).map(([k]) => k), slow = todo.filter(([, x]) => x.b).slice(0, SLOW).map(([k]) => k);
+      await Promise.all([crossStep(rec, year), fast.length && detailStep(rec, me, fast, false)]);
       if (slow.length) {
         const left = slowAt + SLOW_GAP - Date.now();
         if (left > 0 && patient && !fast.length) await sleep(left);
@@ -100,9 +125,9 @@ export const wrappedStep = (me, year, fresh = false, patient = true) => queue(as
     wait = Math.min(120, Math.max(5, Number(e?.retryAfter) || 0));
     error = e?.isRate ? 'rate' : e?.isAuth ? 'auth' : 'network';
   }
-  const now = progress(rec), done = now.listed && now.read === now.total;
+  const now = progress(rec), done = now.listed && now.read === now.total && now.checked;
   if (++unsaved >= 3 || error || done) await save(id, rec);
-  return { ...now, wait, error };
+  return { ...now, wait: wait || (!done && now.read === now.total ? 2 : 0), error };
 });
 
 const tradesOf = (rec) => Object.entries(rec.trades).map(([id, x]) => ({ id: Number(id), at: x.at, partner: { id: x.p[0], name: x.p[1] }, d: x.d || null }));
@@ -152,21 +177,29 @@ export async function wrappedPrepare(me, settings) {
     if (!ready.priced && (await wrappedPrices(me, year, settings)).done) await B.storage.local.set({ [READY]: { ...ready, priced: true } });
     return;
   }
-  const rec = await load(id), p0 = progress(rec);
-  const r = await wrappedStep(me, year, rec.listed && p0.read === p0.total, false);
-  if (!r.error && r.listed && r.read === r.total) await B.storage.local.set({ [READY]: { id, at: Date.now() } });
+  const rec = await load(id), whole = (p) => p.listed && p.read === p.total && p.checked;
+  const r = await wrappedStep(me, year, whole(progress(rec)), false);
+  if (!r.error && whole(r)) await B.storage.local.set({ [READY]: { id, at: Date.now() } });
 }
 
 /** Les images en 420 px : le cache des vignettes de RoNote est en 150, flou en grand. */
+const shots = new Map();             // la page relit ses chiffres à chaque scène : une image n'est demandée qu'une fois
 async function pictures(items) {
   const ids = (kind) => [...new Set(items.flatMap(i => i.thumbs).filter(k => k[0] === kind).map(k => Number(k.slice(2))))];
-  const [a, b] = await Promise.all([safe(() => api.fetchAssetThumbs(ids('a'), '420x420'), {}), safe(() => api.fetchBundleThumbs(ids('b'), '420x420'), {})]);
+  const get = async (kind, read) => {
+    const all = ids(kind), need = all.filter(id => !shots.has(kind + id));
+    const got = need.length ? await safe(() => read(need, '420x420'), {}) : {};
+    for (const id of need) if (got?.[id]) shots.set(kind + id, got[id]);
+    return Object.fromEntries(all.map(id => [id, shots.get(kind + id) || '']));
+  };
+  const [a, b] = await Promise.all([get('a', api.fetchAssetThumbs), get('b', api.fetchBundleThumbs)]);
   for (const i of items) {
     i.img = i.thumbs.map(k => (k[0] === 'a' ? a : b)?.[k.slice(2)]).find(Boolean) || '';
     delete i.thumbs;
   }
 }
 
+let people = null;                   // ton profil et les visages du podium
 /** Les chiffres et les adresses des images : ce que la page dessine. Rien d'incomplet n'est caché : `read` sur `trades`. */
 export async function wrappedData(me, year, settings) {
   const rec = await load(`${me}:${year}`);
@@ -180,12 +213,13 @@ export async function wrappedData(me, year, settings) {
   s.robux = robuxYear(rec.tx?.d, cat);
 
   const items = [s.best, s.worst, s.huge].filter(Boolean).flatMap(x => [...x.give, ...x.get]).concat([s.star, s.gone, s.regular?.item, s.flash?.item, s.robux?.like].filter(Boolean));
-  const [, heads, avatar, profile] = await Promise.all([
-    pictures([...new Set(items)]),
+  const faces = s.top.map(p => p.id).join();
+  if (people?.key !== me + faces || Date.now() - people.at > 10 * 60e3) people = { key: me + faces, at: Date.now(), got: Promise.all([
     safe(() => api.getUserHeadshots(s.top.map(p => p.id)), {}),
     safe(() => api.avatarThumbnail(me, 'avatar'), null),
     safe(() => api.getUserProfile(me), null)
-  ]);
+  ]) };
+  const [[heads, avatar, profile]] = await Promise.all([people.got, pictures([...new Set(items)])]);
   s.top.forEach(p => { p.img = heads?.[p.id] || ''; });
   return { ...s, me: { id: me, name: profile?.name || '', created: profile?.created || 0, img: avatar?.imageUrl || '' } };
 }

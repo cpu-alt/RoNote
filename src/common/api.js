@@ -63,7 +63,7 @@ const RATE = {
   'roblox.com':       { start: 90, min: 15 },
   // Mesuré le 25 déc. (en-têtes x-ratelimit) : trades v1, liste et détail, 500/min ; trades v2, 50/min. « Mon année »
   // relit tout par la v1, avec sa propre porte ; la surveillance garde le reste.
-  'trades-v1':        { start: 400, min: 60 },
+  'trades-v1':        { start: 470, min: 60 },
   "rolimons.com":     { start: 12, min: 3 },
   'www.rolimons.com': { start: 4,  min: 1 }
 };
@@ -282,7 +282,7 @@ async function apiGet(url, { allowRelay = true, retryOn429 = true, retryOnCsrf =
   }
 
   // Bientôt au bout du quota annoncé : on attend la minute suivante au lieu d'aller chercher le 429.
-  if (gate && res?.ok && res.headers.get('x-ratelimit-remaining') && Number(res.headers.get('x-ratelimit-remaining')) < 60) {
+  if (gate && res?.ok && res.headers.get('x-ratelimit-remaining') && Number(res.headers.get('x-ratelimit-remaining')) < 25) {
     const g = gateFor(url, gate);
     g.holdUntil = Math.max(g.holdUntil, Date.now() + (Number(res.headers.get('x-ratelimit-reset')) || 10) * 1000);
   }
@@ -333,11 +333,13 @@ export function getInboundCount() {
 }
 
 /** type: Inbound | Outbound | Completed | Inactive */
-export function listTrades(type, limit = 25, cursor = '', gate = '') {
+export function listTrades(type, limit = 25, cursor = '', gate = '', base = TRADES) {
   const q = new URLSearchParams({ limit: String(limit), sortOrder: 'Desc' });
   if (cursor) q.set('cursor', cursor);
-  return apiGet(`${TRADES}/trades/${type}?${q}`, { gate });
+  return apiGet(`${base}/trades/${type}?${q}`, { gate });
 }
+/** La même liste par la v2 (50 par minute) : elle sert à recouper celle de la v1. */
+export const listTradesV2 = (type, limit, cursor) => listTrades(type, limit, cursor, '', TRADES_V2);
 
 /* ========================= detail d'un trade ============================ */
 

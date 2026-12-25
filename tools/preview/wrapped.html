@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>RoNote : aperçu de Mon année</title>
 <!-- La vraie page (src/wrapped/), sans extension : un faux `browser` et une année d'exemple passée par le vrai calcul.
-     ?lang=en|de ; ?anon ; ?today : sans les prix du jour ; ?slow : la lecture prend du temps ; ?shot=best&s=3.1 : une scène figée à 3,1 s (99 = finie) ;
+     ?lang=en|de ; ?anon ; ?sobre : sans Noël ; ?today : sans les prix du jour ; ?slow : la lecture prend du temps ; ?shot=best&s=3.1 : une scène figée à 3,1 s (99 = finie) ;
      ?card : la carte à partager ; ?m3d=<adresse rbxcdn d'un JSON 3D> : le modèle 3D ; ?sheet=large|haut : toutes les scènes finies. -->
 <base href="../../src/wrapped/">
 <link rel="stylesheet" href="wrapped.css">
@@ -42,7 +42,7 @@
   const { flexCat, flexTrades, flexWallet, flexTx, flexPx } = await import('../../tools/preview/wrapped-data.js');
   const { setLang } = await import('../../src/common/i18n.js'), { sceneHtml, playlist } = await import('../../src/wrapped/scenes.js');
   setLang(mem.settings.lang);
-  const d = { ...data(), show: !q.has('anon') }, list = playlist(d);
+  const d = { ...data(), show: !q.has('anon') }, xmas = !q.has('sobre'), list = playlist(d, false, xmas ? 'graphite' : 'white');
 
   if (q.has('sheet')) {
     const [w, h, k, cols] = q.get('sheet') === 'haut' ? [430, 860, 0.7, 5] : [1280, 720, 0.49, 3];
@@ -64,6 +64,7 @@
       document.querySelector('#stage').innerHTML = `<section class="scene in s-${it.id}">${sceneHtml(it.id, d)}</section>`;
       const av = document.querySelector('[data-avatar]');
       if (av) { av.hidden = !d.show; av.innerHTML = `<img src="${d.me.img}" alt="">`; }
+      if (xmas) { const { noel } = await import('../../src/wrapped/noel.js'); document.body.classList.add('xmas'); noel(true).scene(document.querySelector('.scene'), it.id, list.indexOf(it) / 15); await new Promise(r => setTimeout(r, 60)); }
       const s = Number(q.get('s') || 99);
       document.getAnimations().forEach((a) => { const end = a.effect.getComputedTiming().endTime; a.pause(); a.currentTime = Math.min(s * 1000, end === Infinity ? 0 : end); });
     }

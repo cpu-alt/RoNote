@@ -2838,8 +2838,8 @@ Mesuré : sur Roblox, 14 emplacements sur 14 appris en 7,3 s (9 demandes), écar
 ## Mon année (`src/wrapped/`, 25 déc.)
 
 - **Lecture** (`background/wrapped.js`) : la liste par 100, puis chaque détail par la **v1** de `trades.roblox.com`, limitée à 500 requêtes
-  par minute (mesuré le 25 déc. par les en-têtes `x-ratelimit-*`, la v2 est à 50). Porte à part `trades-v1` (400 par minute, attend la
-  minute suivante sous 60 restantes) : la surveillance n'est pas ralentie. La v1 ne décrit pas un bundle : ces trades passent par la v2,
+  par minute (mesuré le 25 déc. par les en-têtes `x-ratelimit-*`, la v2 est à 50). Porte à part `trades-v1` (470 par minute, attend la
+  minute suivante sous 25 restantes) : la surveillance n'est pas ralentie. La v1 ne décrit pas un bundle : ces trades passent par la v2,
   6 toutes les 9 s. Un détail n'est jamais relu. Gardé dans `storage.local.wrapped` (4 comptes × années).
 - **Prête d'avance** : en décembre et janvier, chaque tour de surveillance fait un pas (`wrappedPrepare`), puis un coup d'œil toutes les 6 h.
 - **Départ sans attendre** : les scènes `quick` n'ont besoin que de la liste ; les autres se préparent pendant qu'elles jouent (`extend`,
@@ -2851,7 +2851,16 @@ Mesuré : sur Roblox, 14 emplacements sur 14 appris en 7,3 s (9 demandes), écar
 - **Prix douteux** (`soft`) : un projected sans value (compté `projectedKeep` % de son RAP) ou un limited que Rolimon's ne suit pas. Plus de
   20 % du trade : il ne peut être ni le plus beau, ni le pire, ni le plus gros. Un item sans aucun prix : ni gagné ni perdu.
 - **Un côté sans item** dans la réponse de la v1 : elle a perdu un bundle, la v2 relit le trade.
-- **Titres** (`styles.js`) : trente traits, chacun avec son seuil ; le plus marqué gagne, les quatre suivants se proposent sur l'écran final.
+- **Styles** (`styles.js`) : des mots de trader (Sniper, Upgrader, Flipper…), les mêmes dans toutes les langues, chacun avec son seuil et
+  son chiffre ; le plus marqué gagne, les quatre suivants se proposent sur l'écran final. Des surnoms (« L'Intouchable ») ont été refusés.
+- **Trades manqués** : la liste est triée par date d'ENVOI. S'arrêter au premier trade connu perdait ceux acceptés sur le tard : on la
+  relit en entier à chaque ouverture. La liste v2 la recoupe (une page toutes les 3 s, deux fois par jour au plus). Un détail illisible
+  est retenté à trois ouvertures différentes.
+- **Lire pendant que ça joue** : les détails sont pris à intervalles réguliers dans toute l'année, donc une lecture en cours en donne déjà une
+  image juste ; les scènes à venir se refont avec ce qui est lu, l'écran final se met à jour à la fin de la lecture.
+- **Entre les scènes** : une bande de couleur puis le nouveau fond, par `clip-path` (cercle, portes, diagonale, volet : `FX`). La scène
+  attend le prochain temps fort de la musique, 1,2 s au plus (`toBeat`, tempo mesuré sur chaque fichier : à refaire si on en change).
+- **Noël** (`noel.js`) : du 1er décembre au 6 janvier. Mouvements réduits : le décor reste, immobile.
 - **Robux** : le résumé des transactions de Roblox, sur douze mois glissants (5 requêtes par minute, gardé 1 h). Format non documenté :
   un champ absent ou inconnu disparaît, et sans total il n'y a pas d'écran.
 - **Scènes** (`scenes.js`) : du HTML animé en CSS, l'état normal est l'état final. `card.js` dessine la carte à partager (1080 × 1350).

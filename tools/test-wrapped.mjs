@@ -55,9 +55,9 @@ check('l’habitué et le plus pressé ne sont jamais le même item', [back.regu
 const rx = robuxYear({ purchasesTotal: -500, adSpendTotal: 0, outgoingRobuxTotal: -700, salesTotal: 90 }, cat);
 const many = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 const styles = (list) => yearStats({ trades: list, cat, year: 2026 }).styles;
-check('titres : la nuit et le même partenaire', styles(many(30, i => tr(i, at(i % 9, 1 + i % 27, 2), 7, [1], [1]))).map(x => x.id).sort(), ['devotee', 'duelist', 'generous', 'loyal', 'night'].sort());
-check('titres : que des gains, L’Intouchable efface Le Sniper', styles(many(25, i => tr(i, at(i % 9, 1 + i, 15), i + 1, [1], [2]))).map(x => x.id).filter(x => ['untouchable', 'sniper'].includes(x)), ['untouchable']);
-check('titres : jamais aucun', [styles([trades[0]])[0].id, STYLES.includes('patient')], ['patient', true]);
+check('titres : la nuit et le même partenaire', styles(many(30, i => tr(i, at(i % 9, 1 + i % 27, 2), 7, [1], [1]))).map(x => x.id).sort(), ['duo', 'night', 'swapper']);
+check('styles : que des gains, Sniper retenu avec son chiffre', styles(many(25, i => tr(i, at(i % 9, 1 + i, 15), i + 1, [1], [2]))).find(x => x.id === 'sniper'), { id: 'sniper', n: 100 });
+check('titres : jamais aucun', [styles([trades[0]])[0].id, STYLES.includes('selective')], ['selective', true]);
 check('Robux : signes oubliés, lignes à zéro cachées, total déduit s’il manque', [rx.spent, rx.out, rx.earned, rx.like], [700, [['buy', 500]], 90, null]);
 check('Robux illisibles : pas d’écran', [robuxYear(null, cat), robuxYear({ inconnu: 5 }, cat)], [null, null]);
 
@@ -71,14 +71,16 @@ globalThis.fetch = async (u) => {
   calls.push(url.pathname);
   if (/completed/i.test(url.pathname + url.search)) {
     const c = Number(url.searchParams.get('cursor')) || 0, n = Number(url.searchParams.get('limit'));
-    return reply({ data: rows.slice(c, c + n), nextPageCursor: c + n < rows.length ? String(c + n) : null });
+    // Le n° 998 manque à la liste v1 : seule la v2 le connaît.
+    const all = url.pathname.startsWith('/v2/') ? rows : rows.filter(x => x.id !== 998);
+    return reply({ data: all.slice(c, c + n), nextPageCursor: c + n < all.length ? String(c + n) : null });
   }
   if (/rolimons\.com$/.test(url.hostname) && /^\/item\//.test(url.pathname)) return new Response(`<script>var history_data = ${JSON.stringify({ timestamp: [at(0, 2) / 1000, at(5, 20) / 1000], rap: [40, 80], best_price: [0, 0] })};\nvar value_changes = [];\n</script>`, { status: 200 });
   if (/transaction-totals/.test(url.pathname)) return reply({ outgoingRobuxTotal: -10, incomingRobuxTotal: 4 });
   if (limited) return reply({ errors: [] }, 429);
   const id = Number(/trades\/(\d+)/.exec(url.pathname)?.[1]);
   if (/\/v1\/trades\//.test(url.pathname)) {
-    if (id === 999) return reply({ errors: [] }, 403);          // un bundle : la v1 ne sait pas le décrire
+    if (id === 1000) return reply({ errors: [] }, 403);          // un bundle : la v1 ne sait pas le décrire
     const a = (n) => ({ id: n, assetId: n, name: 'x' + n, recentAveragePrice: 5 });
     return reply({ id, offers: [{ user: { id: ME, name: 'moi' }, robux: 0, userAssets: [a(1)] }, { user: { id: 9, name: 'Autre' }, robux: 0, userAssets: [a(2)] }] });
   }
@@ -91,15 +93,15 @@ globalThis.setTimeout = (fn, ms, ...a) => real(fn, Math.min(ms, 1), ...a);   // 
 let r = await wrappedStep(ME, 2026, true);
 check('un pas = cinq pages de 100', [r.listed, r.total, calls.length], [false, 500, 5]);
 r = await wrappedStep(ME, 2026);
-check('la suite s’arrête à l’an dernier', [r.listed, r.total, r.read], [true, 640, 0]);
+check('la suite s’arrête à l’an dernier', [r.listed, r.total, r.read], [true, 639, 0]);
 calls.length = 0;
 r = await wrappedStep(ME, 2026);
-check('un pas = 60 trades par la v1, une requête chacun ; le bundle attend la v2', [r.read, calls.length, calls.every(c => c.startsWith('/v1/'))], [59, 60, true]);
+check('un pas = 60 trades par la v1 ; le bundle attend la v2, et la v2 ajoute le trade oublié', [r.read, r.total, calls.filter(c => c.startsWith('/v1/trades/')).length, calls.filter(c => c.startsWith('/v2/'))], [59, 640, 60, ['/v2/trades/Completed']]);
 let d = await wrappedData(ME, 2026, {});
 check('lecture en cours : on montre déjà, et on dit sur combien', [d.trades, d.read, d.robux.spent], [640, 59, 10]);
 calls.length = 0;
 r = await wrappedStep(ME, 2026);
-check('le bundle passe par la v2', [r.read, calls.filter(c => c.startsWith('/v2/'))], [120, ['/v2/trades/999']]);
+check('le bundle passe par la v2', [r.read, calls.filter(c => c.startsWith('/v2/'))], [120, ['/v2/trades/1000']]);
 limited = true;
 r = await wrappedStep(ME, 2026);
 check('429 : le pas s’arrête, rien n’est marqué lu', [r.read, r.error, r.wait >= 10], [120, 'rate', true]);
@@ -110,10 +112,12 @@ let ahead = 10 * 60e3;
 Date.now = () => clock() + ahead;   // la pause demandée par Roblox est passée
 for (let n = 0; n < 12 && r.read < r.total; n++) { ahead += 60e3; r = await wrappedStep(ME, 2026); }
 check('640 trades lus en une douzaine de pas', [r.read, r.total], [640, 640]);
+rows.splice(320, 0, { id: 500000, created: rows[320].created, user: { id: 9, name: 'Autre' } });   // envoyé avant, accepté après
 rows = [{ id: 2000, created: new Date(at(7, 1)).toISOString(), user: { id: 9, name: 'Autre' } }, ...rows];
 calls.length = 0;
 r = await wrappedStep(ME, 2026, true);
-check('page rouverte : seul le nouveau trade s’ajoute, une page suffit', [r.listed, r.total, calls.length], [true, 641, 1]);
+r = await wrappedStep(ME, 2026);
+check('page rouverte : la liste est relue en entier, un trade accepté sur le tard ne se perd pas', [r.listed, r.total], [true, 642]);
 check('Rolimon’s coupé : aucun prix demandé', (({ done, got }) => [done, got])(await wrappedPrices(ME, 2026, { useRolimons: false })), [true, 0]);
 check('relevés d’un item : l’année seulement, et seulement ce qui change', yearPoints({ t: [at(0, 1) - 40 * 864e5, at(0, 5), at(1, 1), at(2, 1)], v: [1, 5, 5, 6], r: [1, 100, 101, 100] }, [at(0, 1, 0), at(11, 31)]), [[at(0, 5), 5, 100], [at(2, 1), 6, 100]]);
 const year = yearOf(new Date(Date.now()));
