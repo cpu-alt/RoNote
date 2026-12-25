@@ -903,12 +903,20 @@ export async function getCatalogDetails(items) {
   return JSON.parse(res.body || '{}').data || [];
 }
 
+const saleIds = new Map();   // item → identifiant de vente : il ne change jamais
+const saleItem = (kind, id) => ({ itemType: kind === 'bundle' ? 'Bundle' : 'Asset', id: Number(id) });
+/** Les identifiants de vente de tout un lot, 120 par requête. */
+export async function prepareSales(items) {
+  const need = items.map(i => saleItem(i.kind, i.id)).filter(i => i.id && !saleIds.has(i.itemType + i.id));
+  for (let i = 0; i < need.length; i += 120) for (const d of await getCatalogDetails(need.slice(i, i + 120))) if (d.collectibleItemId) saleIds.set(d.itemType + d.id, d.collectibleItemId);
+}
+
 /** Ce qu'il faut savoir avant de confirmer : copies vendables, plancher, frais. */
 export async function resaleQuote(userId, kind, id) {
   const uid = Number(userId), iid = Number(id);
   if (!uid || !iid) throw new ApiError('item inconnu', 0);
-  const det = await apiPost(`${CATALOG}/catalog/items/details`, { items: [{ itemType: kind === 'bundle' ? 'Bundle' : 'Asset', id: iid }] });
-  const cid = JSON.parse(det.body || '{}').data?.[0]?.collectibleItemId;
+  await prepareSales([{ kind, id: iid }]);
+  const cid = saleIds.get((kind === 'bundle' ? 'Bundle' : 'Asset') + iid);
   if (!cid) throw new ApiError('cet item ne se revend pas', 0);
   const [params, inst] = await Promise.all([
     apiGet(`${SALES}/${cid}/get-resale-parameters`),
@@ -922,6 +930,7 @@ export async function resaleQuote(userId, kind, id) {
     floor: Number(params?.priceFloor) || 0, owned: copies.length, held: copies.filter(c => c.isHeld).length,
     onSale: copies.filter(c => c.saleState === 'OnSale').length,
     copy: free[0] ? { instance: free[0].collectibleInstanceId, product: free[0].collectibleProductId, serial: free[0].serialNumber ?? null } : null,
+    copies: copies.filter(c => !c.isHeld).map(c => ({ instance: c.collectibleInstanceId, product: c.collectibleProductId, on: c.saleState === 'OnSale', price: Number(c.price ?? c.resalePrice) || 0 })),
     // 7 déc. : la copie déjà en vente, pour « Modifier le prix » (son prix si Roblox le donne, sinon 0)
     listed: sold[0] ? { instance: sold[0].collectibleInstanceId, product: sold[0].collectibleProductId, serial: sold[0].serialNumber ?? null,
       price: Number(sold[0].price ?? sold[0].resalePrice) || 0 } : null
@@ -949,6 +958,29 @@ export async function putOnSale(userId, kind, id, price, headers = {}, edit = fa
     throw e;
   }
   return { ok: true, price: p, net: resaleNet(p, q.fee, q.minFee), serial: copy.serial, edit: !!edit };
+}
+
+/**
+ * La vente en lot (25 déc.) : `count` copies du même item à `price`, ou toutes retirées (`off`). Celles déjà en vente
+ * d'abord : elles changent de prix. Relançable : une copie déjà au bon prix, ou dans `done`, n'est pas renvoyée ; une
+ * erreur porte `done`, pour reprendre après une pause ou un code.
+ * shortcut: 100 copies d'un même item au plus, suivre le curseur de resellable-instances si quelqu'un en a davantage.
+ */
+export async function sellMany(userId, kind, id, { price = 0, count = 1, off = false, done = [], headers = {} } = {}) {
+  const p = Math.floor(Number(price)), sent = [...done];
+  const step = async (run) => { try { return await run(); } catch (e) { if (isChallenge(e)) e.challenge ||= true; e.done = sent; throw e; } };
+  const q = await step(() => resaleQuote(userId, kind, id));
+  if (!off && !(p >= Math.max(1, q.floor))) throw new ApiError(`prix minimum : ${q.floor} R$`, 0);
+  const pick = off ? q.copies.filter(c => c.on) : [...q.copies].sort((a, b) => b.on - a.on).slice(0, Math.max(0, Math.floor(Number(count)) || 0));
+  if (!pick.length && !off) throw new ApiError(q.held ? 'toutes tes copies sont en hold' : 'aucune copie à mettre en vente', 0);
+  for (const c of pick) {
+    if (sent.includes(c.instance) || (!off && c.on && c.price === p)) continue;
+    await step(() => apiPost(`${SALES}/${q.cid}/instance/${c.instance}/resale`,
+      { price: off ? c.price : p, isOnSale: !off, sellerId: Number(userId), sellerType: 'User', collectibleProductId: c.product }, headers, 'PATCH'));
+    headers = {};                       // un code ne vaut que pour un envoi
+    sent.push(c.instance);
+  }
+  return { ok: true, total: pick.length };
 }
 
 /** Roblox exige une verification en deux etapes : l'extension ne la passe pas. */

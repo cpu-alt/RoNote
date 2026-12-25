@@ -2609,6 +2609,27 @@ async function handleMessage(msg, sender = null) {
       }
     }
 
+    // La vente en lot (popup/sellmany.js) : un item et toutes ses copies par message. `done` : les copies déjà passées.
+    case 'ronote:sell-prep':
+      await safe(() => api.prepareSales(msg.items || []));
+      return { ok: true };
+    case 'ronote:sell-many': {
+      const me = (await getState()).userId;
+      if (!me) return { error: 'non connecté' };
+      try {
+        return await api.sellMany(me, msg.kind === 'bundle' ? 'bundle' : 'asset', msg.id, { price: msg.price, count: msg.count, off: !!msg.off, done: msg.done || [], headers: msg.challengeHeaders || {} });
+      } catch (e) {
+        const done = e?.done || msg.done || [];
+        if (e?.isRate) return { wait: Math.min(120, Math.max(10, Number(e.retryAfter) || 0)), done };
+        if (e?.challenge) {
+          // Le code a servi (une copie de plus est passée) : un nouveau défi se redemande, au lieu d'échouer.
+          const { challengeHeaders, ...rest } = msg;
+          return askTwoStep(e.challenge, done.length > (msg.done?.length || 0) ? { ...rest, done } : msg);
+        }
+        return { error: String(e?.message || e) };
+      }
+    }
+
     // Accepter un trade reçu depuis le popup (deux clics côté interface).
     case 'ronote:accept': {
       const id = Number(msg.tradeId);

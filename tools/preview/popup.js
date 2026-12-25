@@ -331,6 +331,13 @@ const mockRuntime = {
           listed: { instance: 'j', product: 'p', serial: null, price: 0 } } };
         return { ok: true, price: msg.price, net: Math.floor(msg.price * 0.7) };
       }
+      // La vente en lot : un refus sur sept, une pause de Roblox sur neuf, pour voir chaque état.
+      case 'ronote:sell-prep': return { ok: true };
+      case 'ronote:sell-many': {
+        await new Promise(r => setTimeout(r, 250));
+        if (msg.id % 9 === 4 && !msg.done?.length) return { wait: 2, done: ['i'] };
+        return msg.id % 7 === 3 ? { error: 'toutes tes copies sont en hold' } : { ok: true, total: msg.count || 1 };
+      }
       case 'ronote:roli-deals': {
         await new Promise(r => setTimeout(r, 200));
         return { at: Date.now(), items: report.items.slice(0, 40).filter(i => i.rap).map((i, n) => {

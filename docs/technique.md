@@ -2886,3 +2886,11 @@ Mesuré : sur Roblox, 14 emplacements sur 14 appris en 7,3 s (9 demandes), écar
 - `prefers-reduced-motion` : chaque écran s'affiche fini, et on passe au suivant à la main.
 - Aperçu : `tools/preview/wrapped.html` (`?sheet=large|haut` : toutes les scènes ; `?shot=best&s=1.5` : une scène à cet instant ; `?card`,
   `?slow`, `?anon`, `?lang=en`).
+
+### Mes items : la vente en lot (25 déc.)
+
+`popup/sellmany.js` (liste, règles de prix, file) et `api.sellMany` (un item, `count` copies). Le popup mène la file, un
+item par message `ronote:sell-many` ; le fermer l'arrête. Retirer = le même PATCH avec `isOnSale: false`. Un 429 rend
+`{ wait, done }` et la reprise saute les copies de `done` ; la 2SV suit `askTwoStep`, et un second défi après une copie
+passée se redemande. `ronote:sell-prep` lit les `collectibleItemId` de tout le lot (120 par requête), gardés en mémoire.
+Quatre refus de suite arrêtent la file. 100 copies d'un même item au plus.

@@ -19,6 +19,7 @@ import { send } from '../common/ui.js';
 import { toolHead, countHtml } from './deals.js';
 import { lockHtml } from './lock.js';
 import { askTwoStepCode } from './twostep.js';
+import { bindBulk, bulkHtml, runJob, shownItems } from './sellmany.js';
 import { captureFocus, releaseFocus } from './overlay.js';
 
 const KEY = 'ronote.myitems';
@@ -28,7 +29,7 @@ let query = '';            // la recherche par nom (non gardée : on rouvre sur 
 const pick = () => {
   let p = {};
   try { p = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* privé */ }
-  return { min: MINS.includes(p.min) ? p.min : 0, sort: SORTS.some(([k]) => k === p.sort) ? p.sort : 'ratio', all: !!p.all };
+  return { min: MINS.includes(p.min) ? p.min : 0, sort: SORTS.some(([k]) => k === p.sort) ? p.sort : 'ratio', all: !!p.all, bulk: !!p.bulk };
 };
 const write = (p) => { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* privé */ } };
 
@@ -100,7 +101,8 @@ function rowHtml(r, mine) {
         : `<span class="mi-num"><b class="mi-ratio solo">${t('Seul')}</b></span>`}
     </button>
     ${st ? `<span class="mi-listed ${st}"><small>${st === 'best' ? t('Meilleur prix ✓') : t('Dépassé')}</small><b>${money(mine.price)}</b>
-      <button class="mi-edit" data-mi-sell="${escapeHtml(r.key)}" data-mi-edit>${t('Modifier le prix')}</button></span>`
+      <button class="mi-edit" data-mi-sell="${escapeHtml(r.key)}" data-mi-edit>${t('Modifier le prix')}</button>
+      <button class="mi-edit" data-mi-off="${escapeHtml(r.key)}">${t('Retirer')}</button></span>`
       : `<button class="mi-sell" data-mi-sell="${escapeHtml(r.key)}">${t('Vendre')}</button>`}
   </div>`;
 }
@@ -267,15 +269,22 @@ function empty(title, text) {
   return `<div class="empty"><div class="empty-ic">${ic('percent')}</div><b>${t(title)}</b>${text ? `<span>${t(text)}</span>` : ''}</div>`;
 }
 
+/** Les items de la vente en lot : tout l'inventaire, vendu par quelqu'un ou non. */
+function bulkItems() {
+  const { rows, idle } = rowsOf(report?.items, last?.data?.prices || {}), q = query.trim().toLowerCase();
+  return shownItems([...rows, ...idle], { match: r => matches(r, q) });
+}
+
 function paint(root) {
   const p = pick();
   const head = (count) => `<div class="pf-head">${toolHead('myitems', count == null ? '' : countHtml(count, t('{n} objets', { n: count })))}
-    <div class="pf-bar"><div class="pf-seg" role="radiogroup" aria-label="${escapeHtml(t('Ratio minimum'))}">${MINS.map(m =>
+    <div class="pf-seg mi-mode" role="radiogroup" aria-label="${escapeHtml(t('Mes items'))}">${chip('data-mi-mode', '', t('Meilleur prix'), !p.bulk)}${chip('data-mi-mode', 1, t('Vente en lot'), p.bulk)}</div>
+    ${p.bulk ? '' : `<div class="pf-bar"><div class="pf-seg" role="radiogroup" aria-label="${escapeHtml(t('Ratio minimum'))}">${MINS.map(m =>
       chip('data-mi-min', m, m ? 'x' + m + '+' : t('Tous'), m === p.min)).join('')}</div>
-      <div class="pf-seg" role="radiogroup" aria-label="${escapeHtml(t('Tri'))}">${SORTS.map(([k, l]) => chip('data-mi-sort', k, t(l), k === p.sort)).join('')}</div></div>
+      <div class="pf-seg" role="radiogroup" aria-label="${escapeHtml(t('Tri'))}">${SORTS.map(([k, l]) => chip('data-mi-sort', k, t(l), k === p.sort)).join('')}</div></div>`}
     <div class="pf-bar dl-search"><input type="search" data-mi-q placeholder="${escapeHtml(t('Chercher un item (nom, initiales ou id)'))}"
       value="${escapeHtml(query)}" aria-label="${escapeHtml(t('Chercher un item'))}" autocomplete="off" spellcheck="false">
-      <button class="mi-all" role="switch" aria-checked="${p.all}" data-mi-all>${t('Pas en vente aussi')}</button></div></div>`;
+      ${p.bulk ? '' : `<button class="mi-all" role="switch" aria-checked="${p.all}" data-mi-all>${t('Pas en vente aussi')}</button>`}</div></div>`;
   if (!last) { root.innerHTML = head(null) + `<div class="pf-list">${'<div class="pf-skel"></div>'.repeat(4)}</div>`; return; }
   if (last.locked) { root.innerHTML = head(null) + lockHtml(last); return; }
   if (!last.data) {
@@ -284,6 +293,15 @@ function paint(root) {
     return;
   }
   if (!report?.items?.length) { root.innerHTML = head(null) + empty('Inventaire pas encore lu', 'Ouvre le Portefeuille une fois, puis reviens ici.'); return; }
+  if (p.bulk) {
+    // Les prix s'y tapent : impossible à flouter sans mentir.
+    if (hidden) { root.innerHTML = head(null) + empty('Montants masqués', 'Quitte le mode anonyme pour fixer tes prix.'); return; }
+    const items = bulkItems(), at = root.querySelector('.ms-list')?.scrollTop || 0;
+    root.innerHTML = head(items.length) + (items.length ? bulkHtml(items, listed()) : empty('Aucun item', 'Aucun item de ton inventaire ne correspond.'));
+    const list = root.querySelector('.ms-list');
+    if (list) list.scrollTop = at;
+    return;
+  }
   const { rows, unlisted, idle } = rowsOf(report.items, last.data.prices || {});
   const mine = listed();
   const row = (r) => rowHtml(r, mine[r.key]);
@@ -307,6 +325,7 @@ export async function renderMyItems(root, inventory, hideAmounts = false) {
   hidden = hideAmounts;
   if (!root.dataset.miBound) {
     root.dataset.miBound = '1';
+    bindBulk({ root, active: () => root.dataset.tab === 'myitems' && pick().bulk && !!last?.data, items: bulkItems, listed, keep, paint: () => root.dataset.tab === 'myitems' && paint(root) });
     root.addEventListener('click', (e) => {
       if (root.dataset.tab !== 'myitems') return;
       const sell = e.target.closest('[data-mi-sell]');
@@ -317,10 +336,20 @@ export async function renderMyItems(root, inventory, hideAmounts = false) {
         if (r) sellDialog(r, sell.dataset.miEdit !== undefined).then(() => { if (root.dataset.tab === 'myitems') paint(root); });
         return;
       }
-      const el = e.target.closest('[data-mi-min], [data-mi-sort], [data-mi-all]');
+      const off = e.target.closest('[data-mi-off]');
+      if (off) {
+        const i = report.items.find(x => x.key === off.dataset.miOff);
+        off.disabled = true; off.textContent = '…';
+        runJob({ type: 'ronote:sell-many', kind: i.kind, id: i.id, off: true }).then((res) => {
+          if (res.ok) { keep(i.key, 0); if (root.dataset.tab === 'myitems') paint(root); } else { off.disabled = false; off.textContent = t('Retirer'); off.title = res.error || ''; }
+        });
+        return;
+      }
+      const el = e.target.closest('[data-mi-min], [data-mi-sort], [data-mi-all], [data-mi-mode]');
       if (!el) return;
       const p = pick();
-      if (el.dataset.miAll !== undefined) p.all = !p.all;
+      if (el.dataset.miMode !== undefined) p.bulk = !!el.dataset.miMode;
+      else if (el.dataset.miAll !== undefined) p.all = !p.all;
       else if (el.dataset.miMin !== undefined) p.min = Number(el.dataset.miMin);
       else p.sort = el.dataset.miSort;
       write(p);

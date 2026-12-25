@@ -30,5 +30,41 @@ check('curseur : 30 % sous le plus bas, 20 % au-dessus du plus haut, sans les ab
 check('curseur : un prix hors bornes reste au bord', sc.at(1) === 0 && sc.at(9999) === 100 && scaleOf([]) === null);
 const { resaleNet } = await import('../src/common/api.js');
 check('vente : 30 % de frais, 1 R$ minimum', resaleNet(200) === 140 && resaleNet(2) === 1 && resaleNet(1) === 0);
+// La vente en lot
+const { rulePrice, lotTotals, runJob, shownItems } = await import('../src/popup/sellmany.js');
+check('lot : −1 R$ sous le meilleur prix ; seul vendeur, le prix de référence ; RAP ; même prix', rulePrice({ bp: 100, rap: 80 }, 'bp0') === 99 && rulePrice({ bp: 0, rap: 80, value: 90 }, 'bp0') === 90 && rulePrice({ bp: 100, rap: 80 }, 'bp10') === 90 && rulePrice({ rap: 80 }, 'rap') === 80 && rulePrice({ rap: 80 }, 'same', 7) === 7);
+const lot = lotTotals([{ r: { rap: 50 }, price: 100, count: 11 }, { r: { rap: 50 }, price: 2, count: 1 }]);
+check('lot : toutes les copies, frais compris, ventes à perte comptées', lot.copies === 12 && lot.net === 771 && lot.loss === 1);
+check('lot : les petits d’abord', shownItems([{ value: 9 }, { rap: 2 }, { value: 5 }]).map(r => r.value || r.rap).join() === '2,5,9');
+const replies = [{ wait: 1, done: ['a'] }, { twoStep: { key: 'k' } }], seenDone = [];
+const ran = await runJob({ id: 1 }, { ask: async (m) => { seenDone.push(m.done.join()); return replies.shift(); }, code: async () => ({ ok: true, total: 3 }), wait: async () => {} });
+check('lot : reprend après une pause sans refaire les copies passées, puis demande le code', ran.ok && seenDone.join('|') === '|a');
+// Roblox de test : 4 copies, une en hold, une déjà en vente.
+const api = await import('../src/common/api.js');
+const sent = []; let refuse = 0;
+const copies = [{ collectibleInstanceId: 'h', isHeld: true, saleState: 'OffSale' }, { collectibleInstanceId: 'a', saleState: 'OffSale' }, { collectibleInstanceId: 'b', saleState: 'OnSale', price: 50 }, { collectibleInstanceId: 'c', saleState: 'OffSale' }];
+const json = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } });
+globalThis.fetch = async (u, o = {}) => {
+  u = String(u?.url || u);
+  if (u.includes('/items/details')) return json({ data: [{ id: 5, itemType: 'Asset', collectibleItemId: 'cid' }] });
+  if (u.includes('get-resale-parameters')) return json({ priceFloor: 10, resalePercentageFee: 30 });
+  if (u.includes('resellable-instances')) return json({ itemInstances: copies });
+  if (/\/resale$/.test(u)) { if (refuse && sent.length >= refuse) return json({}, 429); sent.push([/instance\/(\w+)/.exec(u)[1], JSON.parse(o.body)]); return json({}); }
+  return json({}, 404);
+};
+const r1 = await api.sellMany(1, 'asset', 5, { price: 40, count: 9 });
+check('lot : toutes les copies libres au prix voulu, celle déjà en vente change de prix, jamais celle en hold', r1.total === 3 && sent.map(x => x[0]).join() === 'b,a,c' && sent.every(x => x[1].price === 40 && x[1].isOnSale === true));
+sent.length = 0;
+await api.sellMany(1, 'asset', 5, { price: 50, count: 2 });
+check('lot : une copie déjà au bon prix compte sans être renvoyée', sent.map(x => x[0]).join() === 'a');
+sent.length = 0;
+await api.sellMany(1, 'asset', 5, { off: true });
+check('retirer : seulement ce qui est en vente', sent.length === 1 && sent[0][0] === 'b' && sent[0][1].isOnSale === false);
+sent.length = 0;
+const low = await api.sellMany(1, 'asset', 5, { price: 3, count: 1 }).catch(e => e);
+check('lot : sous le plancher de Roblox, rien ne part', /minimum/.test(low.message) && !sent.length);
+refuse = 1;
+const cut = await api.sellMany(1, 'asset', 5, { price: 40, count: 9 }).catch(e => e);
+check('lot : freiné en route, on sait quelles copies sont passées', cut.isRate && cut.done.join() === 'b');
 console.log(`\n${passed} réussis, ${failed} échoués`);
 process.exit(failed ? 1 : 0);

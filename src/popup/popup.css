@@ -2705,6 +2705,38 @@ span.ta-slot { cursor: default; }
 .nc-gone { opacity: .35; }
 .nc-gone .nc-v { text-decoration: line-through; }
 
+/* ================= Mes items : la vente en lot (25 déc.) ================= */
+.mi-mode { margin-bottom: 8px; }
+.ms-bar { display: grid; gap: 5px; margin-bottom: 8px; } .ms-l { color: var(--dim); font-size: 10.5px; }
+.ms-line { display: flex; align-items: center; gap: 8px; } .ms-line .pf-seg { flex: 1; }
+.ms-all { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.ms-row input[type=checkbox], .ms-all input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.ms-row { display: grid; grid-template-columns: 16px 38px minmax(0, 1fr) auto 74px auto; align-items: center; gap: 6px; padding: 6px 7px; border-radius: var(--r-lg);
+  border: 1px solid var(--line-soft); background: var(--surface); content-visibility: auto; contain-intrinsic-size: auto 52px; }
+.ms-row.on { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.ms-row em { font-style: normal; font-weight: 700; } .ms-row em.ok { color: var(--win); } .ms-row em.bad { color: var(--loss); } .ms-row em.run { color: var(--accent); }
+.ms-p { display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 7px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); }
+.ms-p:focus-within, .ms-n input:focus { border-color: var(--accent); }
+.ms-p input { flex: 1; width: 100%; min-width: 0; border: 0; outline: none; background: none; color: var(--text); font: inherit; font-size: 12px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+.ms-p i { font-style: normal; font-size: 10px; color: var(--dim); } .ms-p.low input { color: var(--loss); }
+.ms-same { height: 32px; }
+.ms-n { display: flex; align-items: center; gap: 2px; color: var(--dim); font-size: 11px; }
+.ms-n input { width: 30px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-md); outline: none; background: var(--surface-2); color: var(--text); font: inherit; font-weight: 750; text-align: center; }
+.ms-act { display: flex; gap: 4px; } .ms-row .mi-sell { padding: 6px 7px; } .ms-row .mi-sell:disabled { opacity: .45; cursor: default; }
+.ms-off { display: grid; place-items: center; width: 28px; border: 1px solid var(--line-soft); border-radius: 8px; background: none; color: var(--dim); cursor: pointer; }
+.ms-off:hover { border-color: var(--loss); color: var(--loss); } .ms-off .ic { width: 13px; height: 13px; }
+.ms-foot .tsv-ok { padding: 9px 13px; border-radius: 10px; }
+.ms-row .mi-id small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ms-foot { position: sticky; bottom: -10px; z-index: 3; display: flex; align-items: center; gap: 8px; margin: 0 -2px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface-2); box-shadow: 0 -8px 22px #0007; }
+.ms-sum { flex: 1; display: grid; min-width: 0; font-size: 12px; font-variant-numeric: tabular-nums; } .ms-sum b { font-size: 13px; } .ms-sum small { color: var(--dim); font-size: 11px; }
+.ms-ghost, .ms-stop { padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.ms-ghost:disabled { opacity: .45; cursor: default; } .ms-stop { border-color: var(--loss); color: var(--loss); }
+@media (max-width: 430px) {   /* panneau étroit : le prix et les boutons passent sous le nom */
+  .ms-row { grid-template-columns: 16px 38px minmax(0, 1fr) auto; } .ms-row .mi-id { grid-column: 3 / -1; } .ms-row .ms-n, .ms-row > span:nth-child(4) { grid-column: 1 / 3; } .ms-row .ms-p { grid-column: 3; }
+  .ms-line { flex-wrap: wrap; } .ms-line .pf-seg { order: 3; flex: 1 1 100%; } .ms-all { flex: 1; }
+}
+:is(.ms-ghost, .ms-stop, .ms-off, .ms-row .mi-sell):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
 /* ================= Mes items : best price / RAP de mon inventaire (24 nov.) ================= */
 .mi-list { display: grid; gap: 6px; padding: 0 0 8px; }
 .mi-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; padding-right: 8px;
