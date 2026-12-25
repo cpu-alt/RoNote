@@ -59,7 +59,7 @@ p, h1, h2, dl, dd { margin: 0; font-weight: inherit; }
 @keyframes in-left { from { opacity: 0; transform: translateX(calc(12 * var(--u))); } } @keyframes out-left { to { opacity: 0; transform: translateX(calc(-9 * var(--u))); } }
 @keyframes in-right { from { opacity: 0; transform: translateX(calc(-12 * var(--u))); } } @keyframes out-right { to { opacity: 0; transform: translateX(calc(9 * var(--u))); } }
 @keyframes in-near { from { opacity: 0; transform: scale(.9); } } @keyframes out-near { to { opacity: 0; transform: scale(1.1); } }
-.paused .scene, .paused .scene * { animation-play-state: paused !important; }
+.scene.still, .scene.still * { animation-play-state: paused !important; }
 
 .ln { text-wrap: balance; }
 .w { display: inline-block; max-width: 100%; vertical-align: top; overflow: hidden; padding: .1em .04em .14em 0; margin: -.1em -.04em -.14em 0; }
@@ -184,6 +184,8 @@ p, h1, h2, dl, dd { margin: 0; font-weight: inherit; }
 .hot-tx { color: var(--hot); margin-top: calc(3 * var(--u)); }
 .ctr { text-align: center; }
 
+.vlt { display: flex; flex-wrap: wrap; justify-content: center; row-gap: calc(3 * var(--u)); } .vlt .xn { right: auto; left: 0; }
+
 /* 8. un trade : deux panneaux jumeaux, puis l'écart */
 .tr { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: calc(3 * var(--u)); margin: calc(2.4 * var(--u)) 0; min-height: 0; }
 .sd { display: flex; flex-direction: column; min-width: 0; padding: calc(2.6 * var(--u)) calc(3 * var(--u)); border-radius: calc(2.6 * var(--u)); background: var(--pan); animation: pan-l .9s var(--d) var(--ease) backwards; } .sd.r { animation-name: pan-r; }
@@ -198,9 +200,6 @@ p, h1, h2, dl, dd { margin: 0; font-weight: inherit; }
 .xn { position: absolute; z-index: 2; top: 0; right: 0; padding: .1em .5em; border-radius: 99px; background: var(--fg); color: #12151b; font: 900 calc(2 * var(--u))/1.35 "Onest"; } [data-room=white] .xn { color: #fff; }
 .dl { display: flex; align-items: baseline; justify-content: center; gap: calc(2.4 * var(--u)); } .dl .roll { font-size: calc(min(12, 74 / var(--len)) * var(--u)); line-height: 1; } .dl .sb { margin: 0; font-size: calc(3.6 * var(--u)); font-weight: 800; color: inherit; }
 
-.leaving img { animation: bob 5s ease-in-out infinite alternate, none; }
-.leaving { animation: drop 1s var(--d) var(--spring) backwards, leave 2.4s 1.6s cubic-bezier(.5, 0, .3, 1) forwards; }
-@keyframes leave { to { transform: translateX(-34%) rotate(-9deg) scale(.9); opacity: .8; } }
 .dash { animation: dash 1.1s var(--d) var(--ease) backwards; } @keyframes dash { from { opacity: 0; transform: translateX(calc(60 * var(--u))) skewX(14deg); } }
 .hb { flex: 1; display: flex; justify-content: space-around; align-items: center; gap: calc(6 * var(--u)); text-align: center; } .hb > div { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; } .hb .hd { margin-top: calc(4 * var(--u)); }
 
@@ -328,6 +327,7 @@ body:not([data-room=white]) .tools button::after { color: #12151b; }
   .hb { flex-direction: column; } .hb .pr { width: calc(24 * var(--u)); } .hb .hd { margin-top: calc(2 * var(--u)); }
   .adz .feed { width: 100%; height: calc(36 * var(--u)); } .s-ads .mid { font-size: calc(min(14, 74 / var(--len)) * var(--u)); } .bdg { row-gap: calc(2.2 * var(--u)); } .bdg div { width: 33.3%; } .bdg img, .bdg i { width: calc(12 * var(--u)); height: calc(12 * var(--u)); } .bdg b { font-size: calc(2.2 * var(--u)); }
   .jk { top: auto; bottom: calc(-9 * var(--u)); max-width: 100%; }
+  .vlt { width: 100%; } .vlt .im { height: calc(13 * var(--u)); }
   .crowd, .web { width: calc(46 * var(--u)); } .ppl .crowd { order: -1; width: calc(37 * var(--u)); } .ppl, .ntw { gap: calc(1 * var(--u)); } .ppl .tx, .ntw .tx { width: 100%; } .ppl ol { margin-top: calc(2 * var(--u)); } .ppl .huge, .ntw .huge { font-size: calc(min(15, 60 / var(--len)) * var(--u)); }
   .fw { grid-template-columns: 1fr 1fr; gap: 0 calc(3 * var(--u)); } .fw b { font-size: calc(6.4 * var(--u)); } .fw span { font-size: calc(2 * var(--u)); }
   .yr { font-size: calc(11 * var(--u)); } .fin dd { font-size: calc(3.2 * var(--u)); }

@@ -1401,6 +1401,10 @@ export async function getSales(userId) {
   return Array.isArray(j?.data) ? j.data : [];
 }
 
+/** Une page de mes achats en Robux (même route et même quota serré que les ventes). */
+export const getPurchases = (userId, cursor = '') => apiGet(`https://apis.roblox.com/transaction-records/v1/users/${Number(userId)}/transactions?limit=100&transactionType=Purchase&itemPricingType=PaidAndLimited&cursor=${encodeURIComponent(cursor)}`,
+  { allowRelay: false, retryOn429: false, ownQuota: true });
+
 export async function getChatConversations() {
   const j = await apiGet('https://apis.roblox.com/platform-chat-api/v1/get-user-conversations?cursor=&pageSize=30', { allowRelay: false });
   return Array.isArray(j?.conversations) ? j.conversations : [];

@@ -24,10 +24,11 @@ const SLOW = 6, SLOW_GAP = 9000;      // la v2 : 6 trades toutes les 9 s, 40 par
 const CROSS_GAP = 3000, CROSS_TTL = 12 * 60 * 60e3;   // le recoupement : une page de la v2 toutes les 3 s, deux fois par jour au plus
 const KEEP = 4;                       // comptes × années gardés
 const PRICES = 70;                    // items dont le prix passé est cherché, au plus : une page Rolimon's chacun, 4 par minute
+const BUYS = 10, BUY_GAP = 20e3, BUY_REST = 5 * 60e3, BUY_TTL = 24 * 60 * 60e3;   // les achats : 10 pages de 100 au plus, une à la fois, une fois par jour
 const TX_TTL = 60 * 60e3, FRESH = 6 * 60 * 60e3;
 
 const queue = serialQueue();          // la page et la surveillance : un pas à la fois
-let slowAt = 0, crossAt = 0, live = null, unsaved = 0;   // l'année en cours de lecture, écrite un pas sur trois (les onglets écoutent le stockage)
+let slowAt = 0, crossAt = 0, buyAt = 0, live = null, unsaved = 0;   // l'année en cours de lecture, écrite un pas sur trois (les onglets écoutent le stockage)
 
 async function load(id) {
   if (live?.id === id) return live.rec;
@@ -145,6 +146,21 @@ export function yearPoints(h, [from, to]) {
   return out;
 }
 
+/** Une page de mes achats en Robux : un item acheté puis revendu n'est ni dans un trade, ni dans l'inventaire. */
+async function buyStep(rec, me, [from]) {
+  if (!rec.buy || (rec.buy.done && Date.now() - rec.buy.at > BUY_TTL)) rec.buy = { cursor: '', n: 0, it: [], done: false };
+  const b = rec.buy;
+  if (b.done || Date.now() < buyAt) return;
+  buyAt = Date.now() + BUY_GAP;
+  try {
+    const page = await api.getPurchases(me, b.cursor), rows = page?.data || [];
+    for (const { created, details: x } of rows) if (x?.id && (x.type === 'Asset' || x.type === 'Bundle')) b.it.push([Date.parse(created) || 0, x.type === 'Asset' ? x.id : 0, x.type === 'Bundle' ? x.id : 0, x.name || '']);
+    b.cursor = page?.nextPageCursor || '';
+    b.done = !b.cursor || ++b.n >= BUYS || rows.some(r => Date.parse(r.created) < from);
+  } catch (e) { if (e?.isRate) buyAt = Date.now() + BUY_REST; else b.done = true; }
+  if (b.done) b.at = Date.now();
+}
+
 /**
  * Le prix passé d'UN item, celui qui compte le plus pour les trades mis en avant (stats.js, `need`). `settled` : les
  * finalistes sont jugés au jour du trade ; `done` : plus rien à chercher.
@@ -154,7 +170,8 @@ export const wrappedPrices = (me, year, settings) => priceQueue(async () => {
   if (!settings.useRolimons) return { got: 0, settled: true, done: true, wait: 0 };
   const id = `${me}:${year}`, rec = await load(id), cat = await safe(() => getCatalog(settings), null);
   rec.px ||= {};
-  const look = () => yearStats({ trades: tradesOf(rec), cat, year, keep: settings.projectedKeep ?? 50, px: rec.px });
+  const look = () => yearStats({ trades: tradesOf(rec), cat, year, keep: settings.projectedKeep ?? 50, px: rec.px, bought: rec.buy?.it });
+  await buyStep(rec, me, yearRange(year));
   let s = look(), wait = 0;
   const got = () => Object.keys(rec.px).length;
   if (cat?.ready && s.need.length && (got() < PRICES || !s.settled)) {
@@ -168,7 +185,9 @@ export const wrappedPrices = (me, year, settings) => priceQueue(async () => {
     }
     if (!wait) { await save(id, rec); s = look(); }
   } else if (!cat?.ready) wait = 30;
-  return { got: got(), settled: s.settled, done: !wait && (!s.need.length || (got() >= PRICES && s.settled)), wait };
+  if (!wait && !rec.buy.done && !s.need.length) wait = Math.ceil(Math.max(1000, buyAt - Date.now()) / 1000);
+  if (rec.buy.done && !wait) await save(id, rec);
+  return { got: got() + (rec.buy.done ? 1 : 0), settled: s.settled, done: !wait && rec.buy.done && (!s.need.length || (got() >= PRICES && s.settled)), wait };
 });
 
 /** Un pas de la surveillance, en décembre et janvier. Rien à faire une fois l'année lue, puis un coup d'œil toutes les 6 h. */
@@ -222,11 +241,11 @@ export async function wrappedData(me, year, settings, owned = []) {
     const tx = await safe(() => api.robuxTotals(me), null);
     if (tx) rec.tx = { at: Date.now(), d: tx };
   }
-  const s = yearStats({ trades: tradesOf(rec), cat, portfolio: await getPortfolio(), year, keep: settings.projectedKeep ?? 50, px: rec.px || {}, owned });
+  const s = yearStats({ trades: tradesOf(rec), cat, portfolio: await getPortfolio(), year, keep: settings.projectedKeep ?? 50, px: rec.px || {}, owned, bought: rec.buy?.it });
   delete s.need;
   s.robux = robuxYear(rec.tx?.d, cat);
 
-  const items = [s.best, s.worst, s.huge].filter(Boolean).flatMap(x => [...x.give, ...x.get]).concat([s.star, s.gone, s.serials?.low, s.serials?.fun, s.regular?.item, s.flash?.item, s.robux?.like].filter(Boolean));
+  const items = [s.best, s.worst, s.huge].filter(Boolean).flatMap(x => [...x.give, ...x.get]).concat([...s.vault.list, s.serials?.low, s.serials?.fun, s.regular?.item, s.flash?.item, s.robux?.like].filter(Boolean));
   const faces = s.crowd.map(p => p.id).join();
   if (people?.key !== me + faces || Date.now() - people.at > 10 * 60e3) people = { key: me + faces, at: Date.now(), got: Promise.all([
     safe(() => api.getUserHeadshots(s.crowd.map(p => p.id)), {}),

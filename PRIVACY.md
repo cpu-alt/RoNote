@@ -21,6 +21,7 @@ From your browser, while you are signed in to Roblox:
 - **your account**: Roblox ID, username, avatar, and whether you have Premium;
 - **your trades**: players, items, Robux, dates, status;
 - **your inventory**: for the portfolio, the trade editor and the alerts about your items;
+- **your Robux purchases of the year**, only for "My year": they stay in your browser;
 - **your latest sales**: to tell you when an item sells. Can be turned off;
 - **your latest private messages on Roblox**: the sender and the start of the text, only to show the notification. RoNote keeps the message's ID so it doesn't ring twice, never its text. Can be turned off;
 - **your Robux balance**: only when the Wardrobe shows what a purchase would leave you. It isn't kept;

@@ -50,8 +50,9 @@ const nextDay = (at) => { const d = new Date(at); return new Date(d.getFullYear(
  * @param px         { page Rolimon's: relevés | 0 } (0 : pas d'historique)
  * @param keep       ce que compte un projected sans value, en % de son RAP (réglage `projectedKeep`)
  * @param owned      l'inventaire d'aujourd'hui (api.getTradableItems) : ce qui a été acheté n'est dans aucun trade
+ * @param bought     mes achats en Robux, [[ms, assetId, bundleId, nom]] : même ce qui a été revendu depuis
  */
-export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50, px = {}, owned = [] }) {
+export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50, px = {}, owned = [], bought = [] }) {
   const [from, to] = yearRange(year);
   const list = trades.filter(x => x.at >= from && x.at < to).sort((a, b) => a.at - b.at);
 
@@ -104,14 +105,17 @@ export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50,
 
   const received = rated.flatMap(x => x.get.map(i => ({ ...i, at: x.at }))).filter(i => i.worth && !i.soft);
   const given = rated.flatMap(x => x.give.map(i => ({ ...i, at: x.at }))).filter(i => i.worth && !i.soft);
-  // Le plus gros item de l'année : reçu, donné (il fallait bien l'avoir) ou acheté et toujours là, à son prix de ce jour-là.
-  const now = Date.now(), still = now < to ? owned.map(o => read(now)([o.assetId, o.bundleId, o.name, o.recentAveragePrice])).filter(i => i.worth && !i.soft).map(i => ({ ...i, at: now, how: 'own' })) : [];
-  const held = [...received.map(i => ({ ...i, how: 'got' })), ...given.map(i => ({ ...i, how: 'gave' })), ...still], star = maxBy(held, i => i.price);
+  // Tout ce que j'ai eu dans l'année : reçu, donné (il fallait bien l'avoir), acheté, ou toujours là. Chacun à son prix de ce jour-là.
+  const now = Date.now(), firmly = (l) => l.filter(i => i.worth && !i.soft);
+  const buys = bought.filter(b => b[0] >= from && b[0] < to).map(([at, ...b]) => ({ ...read(at)([...b, 0]), at, how: 'buy' }));
+  const still = now < to ? owned.map(o => ({ ...read(now)([o.assetId, o.bundleId, o.name, o.recentAveragePrice]), at: now, how: 'own' })) : [];
+  const held = [...received.map(i => ({ ...i, how: 'got' })), ...firmly(buys), ...given.map(i => ({ ...i, how: 'gave' })), ...firmly(still)];
+  const best1 = new Map();
+  for (const i of held) if (!(best1.get(i.key)?.price >= i.price)) best1.set(i.key, i);
+  const vault = { n: new Set([...rated.flatMap(x => [...x.get, ...x.give]), ...buys, ...still].map(i => i.key)).size, list: top([...best1.values()], i => i.price, 7) }, star = vault.list[0] || null;
   // Les serials reçus : le plus petit, et un numéro qui fait sourire.
   const numbered = rated.flatMap(x => x.get.filter(i => i.serial > 0).map(i => ({ ...i, at: x.at }))), low = maxBy(numbered, i => -i.serial);
   const serials = low && { low, fun: numbered.find(i => i.key + i.serial !== low.key + low.serial && funSerial(i.serial)) || null, small: new Set(numbered.filter(i => i.serial < 100).map(i => i.key + i.serial)).size };
-  // Parti, et jamais revenu depuis dans un trade.
-  const gone = maxBy(given.filter(i => i.key !== star?.key && !received.some(r => r.key === i.key && r.at >= i.at)), i => i.price);
 
   // L'habitué : l'item passé le plus souvent entre tes mains. L'éclair : reçu, puis reparti le plus vite.
   const seen = new Map(), since = new Map();
@@ -150,7 +154,7 @@ export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50,
     hours, week, pause, days, topDay: maxBy(days, d => d.n), streak, partners: mates.length, top: mates.slice(0, 3), crowd: mates.slice(0, 40), again: mates.filter(m => m.n > 1).length,
     items: sum(rated, x => x.give.length + x.get.length), moved: sum(rated, x => x.r),
     wins, sure: sure.length, winRate: sure.length ? Math.round(wins / sure.length * 100) : null, net: sum(sure, x => x.net),
-    best, worst, huge, need, settled, star, serials, gone, regular, flash, inTrades, account, biggest: Math.max(0, ...rated.map(x => x.give.length + x.get.length))
+    best, worst, huge, need, settled, star, vault, serials, regular, flash, inTrades, account, biggest: Math.max(0, ...rated.map(x => x.give.length + x.get.length))
   };
   const styles = list.length ? stylesOf(stats, rated) : [];
   return { ...stats, styles, style: styles[0] || null };

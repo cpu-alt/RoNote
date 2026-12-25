@@ -50,7 +50,8 @@ check('item de l’année : un achat toujours possédé compte', starOf({ trades
 Date.now = () => new Date(2027, 1, 1).getTime();
 check('l’inventaire de l’an prochain ne change pas une année finie', starOf({ trades: onlyGiven, owned: bought })[0], 'x4');
 Date.now = RealNow;
-check('laissé partir : ni l’item de l’année, ni un item revenu depuis', s.gone, null);
+check('acheté puis revendu en Robux : compté, à son prix du jour', starOf({ trades: onlyGiven, bought: [[at(1, 1), 2, 0, 'x2'], [new Date(2025, 5, 1).getTime(), 2, 0, 'vieux']], px: { 2: [[at(0, 2), 80000, 70000]] } }), ['x2', 80000, 10000, 'buy', true]);
+check('vitrine : chaque item une fois, du plus gros au plus petit ; tous comptés, même sans prix sûr', [s.vault.list.map(i => i.name), s.vault.n], [['x2', 'x4', 'x1'], 5]);
 check('partenaire n° 1', [s.top[0].id, s.top[0].n, s.partners], [7, 2, 3]);
 check('le compte part de sa value du 1er janvier', [s.account.start, s.account.end, s.account.top.v, s.account.from], [100, 200, 300, new Date(2026, 0, 1).getTime()]);
 const empty = yearStats({ trades: [], year: 2026 });
@@ -96,6 +97,7 @@ globalThis.fetch = async (u) => {
     return reply({ data: all.slice(c, c + n), nextPageCursor: c + n < all.length ? String(c + n) : null });
   }
   if (/rolimons\.com$/.test(url.hostname) && /^\/item\//.test(url.pathname)) return new Response(`<script>var history_data = ${JSON.stringify({ timestamp: [at(0, 2) / 1000, at(5, 20) / 1000], rap: [40, 80], best_price: [0, 0] })};\nvar value_changes = [];\n</script>`, { status: 200 });
+  if (/\/transactions$/.test(url.pathname)) return reply({ data: [{ created: new Date(at(1, 1)).toISOString(), details: { id: 2, name: 'x2', type: 'Asset' } }, { created: new Date(at(1, 1)).toISOString(), details: { id: 3, name: 'pass', type: 'GamePass' } }], nextPageCursor: null });
   if (/transaction-totals/.test(url.pathname)) return reply({ outgoingRobuxTotal: -10, incomingRobuxTotal: 4 });
   if (limited) return reply({ errors: [] }, 429);
   const id = Number(/trades\/(\d+)/.exec(url.pathname)?.[1]);

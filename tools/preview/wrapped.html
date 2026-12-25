@@ -24,7 +24,7 @@
     d.roli.badges = d.roli.badges.map(b => { const title = badgeTitle(b.id), a = art[title]; return { ...b, title, rank: a?.rank ?? -1, img: a ? 'data:image/svg+xml,' + encodeURIComponent(a.svg) : '' }; }).sort((a, b) => b.rank - a.rank);
     d.net = { rank: 7, players: 71000, partners: 51, reach: 9160, network: 214000, since: Date.UTC(Y, 2, 28) / 1000 };
     const pics = { 1365767: '33ebc9fedab2e19a669b6686ad7a656b', 1029025: '1de084fa35fdeace0b12fd5b21077677', 20573078: '1985eb1fd025811e5510ee3b9e123318', 1235488: 'd0db3468dbf03000a63aea76ed970dcf', 11748356: 'd239b55c4dd1c98964a60b962db50d05', 439945661: '570a262a110ba320a89eaee2784fd60d' };
-    [d.best, d.worst, d.huge].filter(Boolean).flatMap(x => [...x.give, ...x.get]).concat([d.star, d.gone, d.serials?.low, d.serials?.fun, d.regular?.item, d.flash?.item, d.robux.like].filter(Boolean)).forEach(x => { x.img = im('180DAY-' + pics[(x.key || x.thumbs[0].replace(':', '')).slice(1)]); });
+    [d.best, d.worst, d.huge].filter(Boolean).flatMap(x => [...x.give, ...x.get]).concat([...d.vault.list, d.serials?.low, d.serials?.fun, d.regular?.item, d.flash?.item, d.robux.like].filter(Boolean)).forEach(x => { x.img = im('180DAY-' + pics[(x.key || x.thumbs[0].replace(':', '')).slice(1)]); });
     const img = im('30DAY-Avatar-131CB9651F81D53857315F49BBE8ABA7-Png', '720/720/Avatar');
     if (d.top[1]) d.top[1].img = img;
     return { ...d, me: { id: 1, name: 'RoNoteDemo', created: Date.UTC(2017, 4, 2), img } };

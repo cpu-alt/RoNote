@@ -77,8 +77,8 @@ function tradeScene(d, x, title, total = false) {
     ${foot(x.dated ? [t('Aux values du jour du trade'), Math.abs(x.now - x.net) > Math.max(x.g, x.r) * 0.02 && !total ? t('aujourd’hui, ce serait {v}', { v: signed(x.now) }) : ''].filter(Boolean).join(' · ') : basisText(d), T.end + 1)}`;
 }
 
-/** Deux clins d'œil dans toute l'année, là où n'importe quel trader l'a déjà entendu. */
-const chat = (id) => ({ gone: () => t('« désolé, NFT »'), worst: () => t('« t’inquiète, ça va remonter »') })[id]?.() || '';
+/** Un seul clin d'œil dans toute l'année. */
+const chat = (id) => ({ worst: () => t('« t’inquiète, ça va remonter »') })[id]?.() || '';
 
 /** Des cercles serrés autour du plus gros, sans se toucher : [{ x, y, r }], dans un carré de 100. */
 export function pack(sizes) {
@@ -163,7 +163,7 @@ const SCENES = {
   ads: { dur: 7, quick: true, when: (d) => d.roli?.ads >= 10,
     html(d) {
       const tags = [['Any', 'Adds'], ['Upgrade'], ['Demand', 'Rares'], ['Downgrade', 'Adds'], ['RAP', 'Any']];
-      const items = [d.star, d.gone, d.regular?.item, d.flash?.item, d.serials?.low].filter(x => x?.img);
+      const items = [...d.vault.list.slice(0, 3), d.regular?.item, d.flash?.item, d.serials?.low].filter(x => x?.img);
       const ad = (i) => `<div class="ad"><div>${(items.length ? [0, 1, 2].slice(0, 1 + i % 3).map(k => items[(i + k) % items.length]) : []).map(x => `<img src="${esc(x.img)}" alt="" draggable="false">`).join('') || '<em>?</em>'}</div><s></s><div>${tags[i % 5].map(x => `<b>${x}</b>`).join('')}</div></div>`;
       return `<div class="two adz"><div class="tx">${head(t('Tes trade ads sur Rolimon’s'))}${roll(full(d.roli.ads), 0.5, 'mid')}${line(t('depuis toujours'), 1.1, 'sb')}
         ${line(t('À une toutes les 15 minutes, ça fait {x} sans dormir.', { x: lasting(d.roli.ads * 15 * 6e4) }), 2, 'lg')}</div>
@@ -222,7 +222,7 @@ const SCENES = {
   star: { dur: 6, when: (d) => !!d.star,
     html(d) {
       const x = d.star, fell = x.known && x.how !== 'own' && Math.abs(x.worth - x.price) > x.price * 0.02;
-      return `<div class="two rev">${product(x, 0.35, 58, 'hero')}<div class="tx">${head(t('Ton plus gros item de l’année'))}${line(esc(x.name), 0.7, 'xl')}${roll(full(x.price), 1, 'mid blue')}${line(x.how === 'own' ? t('Toujours dans ton inventaire') : t(x.how === 'got' ? 'Reçu le {d}' : 'Donné le {d}', { d: dayName(x.at) }), 1.6, 'sb')}</div></div>
+      return `<div class="two rev">${product(x, 0.35, 58, 'hero')}<div class="tx">${head(t('Ton plus gros item de l’année'))}${line(esc(x.name), 0.7, 'xl')}${roll(full(x.price), 1, 'mid blue')}${line(x.how === 'own' ? t('Toujours dans ton inventaire') : t({ got: 'Reçu le {d}', buy: 'Acheté le {d}', gave: 'Donné le {d}' }[x.how], { d: dayName(x.at) }), 1.6, 'sb')}</div></div>
         ${x.known && x.how !== 'own' ? foot([t('À sa value de ce jour-là'), fell ? t('aujourd’hui, {v}', { v: full(x.worth) }) : ''].filter(Boolean).join(' · '), 2) : basis(d, 2)}`;
     },
     say: (d) => `${t('Ton plus gros item de l’année')} : ${d.star.name}, ${full(d.star.price)}` },
@@ -230,9 +230,11 @@ const SCENES = {
   huge: { dur: 9, when: (d) => !!d.huge && d.huge.id !== d.best?.id && d.huge.id !== d.worst?.id, html: (d) => tradeScene(d, d.huge, t('Ton plus gros trade'), true),
     say: (d) => `${t('Ton plus gros trade')} : ${full(d.huge.g + d.huge.r)}` },
 
-  gone: { dur: 6.5, when: (d) => !!d.gone,
-    html: (d) => `<div class="two rev">${product(d.gone, 0.3, 58, 'hero leaving')}<div class="tx">${head(t('Ton plus gros item donné'))}${line(esc(d.gone.name), 0.7, 'xl')}${line(t('Donné le {d}', { d: dayName(d.gone.at) }), 1, 'sb')}${line(t('Il vaut {v}', { v: full(d.gone.worth) }), 2.4, 'lg')}</div></div>${basis(d, 2.8)}`,
-    say: (d) => `${t('Ton plus gros item donné')} : ${d.gone.name}. ${t('Il vaut {v}', { v: full(d.gone.worth) })}` },
+  vault: { dur: 8, when: (d) => d.vault.list.length > 4,
+    html: (d) => `<div class="two"><div class="tx">${head(t('Passés entre tes mains'))}${roll(full(d.vault.n), 0.45, 'huge')}${line(t('items différents'), 1, 'xl')}${line(t('Les plus gros, juste derrière ton n° 1'), 1.5, 'sb')}</div>
+      <div class="vlt" style="--n:3">${d.vault.list.slice(1).map((x, i) => `<div class="cell" style="--d:${(1.4 + i * 0.16).toFixed(2)}s"><div class="im"><em class="xn">${i + 2}</em>${x.img ? `<img src="${esc(x.img)}" alt="" draggable="false">` : ''}</div><p><b>${full(x.price)}</b>${esc(x.name)}</p></div>`).join('')}</div></div>
+      ${foot(d.vault.list.every(x => x.known || x.how === 'own') ? t('Chacun à sa value du jour où tu l’as eu') : basisText(d), 2.8)}`,
+    say: (d) => `${full(d.vault.n)} ${t('items différents')}. ${d.vault.list.slice(1).map(x => `${x.name}, ${full(x.price)}`).join('. ')}` },
 
   habits: { dur: 7, when: (d) => !!(d.regular || d.flash),
     html: (d) => `<div class="hb">${d.regular ? `<div>${product(d.regular.item, 0.3, 30)}${head(t('Ton item le plus tradé'), 0.6)}${line(esc(d.regular.item.name), 0.75, 'lg')}${line(t('Apparu {n} fois dans tes trades', { n: full(d.regular.n) }), 0.95, 'sb')}</div>` : ''}
@@ -320,7 +322,7 @@ export function styleText({ id, n = 0 }) {
 }
 
 /** Du plus général au plus fort. Les scènes sans détails d'abord : elles laissent le temps de lire les trades. */
-export const ORDER = ['intro', 'trades', 'days', 'clock', 'partner', 'network', 'robux', 'account', 'ads', 'badges', 'habits', 'gone', 'serial', 'star', 'worst', 'huge', 'best', 'facts', 'style', 'final'];
+export const ORDER = ['intro', 'trades', 'days', 'clock', 'partner', 'network', 'robux', 'account', 'ads', 'badges', 'habits', 'serial', 'vault', 'star', 'worst', 'huge', 'best', 'facts', 'style', 'final'];
 /** L'entrée de chaque scène : un volet dont le sens suit son contenu. */
 const FX = { network: 'iris', ads: 'left', badges: 'iris', serial: 'doors', trades: 'iris', days: 'left', clock: 'iris', partner: 'doors', account: 'left', habits: 'slant', star: 'doors', worst: 'slant', best: 'iris', facts: 'left', style: 'slant', final: 'iris' };
 /** Assez de détails lus pour en parler : tous, ou au moins 30. */

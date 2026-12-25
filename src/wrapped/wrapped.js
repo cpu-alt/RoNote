@@ -75,7 +75,7 @@ const getData = async () => {
   d.show = D ? D.show : pref.get('names', '1') === '1';
   d.style = d.styles.find(x => x.id === pref.get('title', '')) || d.style;
   // Les images d'avance : une scène ne commence jamais sur un trou.
-  const urls = [d.me.img, d.robux?.like?.img, ...[d.best, d.worst, d.huge].filter(Boolean).flatMap(x => [...x.give, ...x.get].map(y => y.img)), ...[d.star, d.gone, d.regular?.item, d.flash?.item].map(x => x?.img), ...d.crowd.slice(0, 12).map(x => x.img)];
+  const urls = [d.me.img, d.robux?.like?.img, ...[d.best, d.worst, d.huge].filter(Boolean).flatMap(x => [...x.give, ...x.get].map(y => y.img)), ...[...d.vault.list, d.regular?.item, d.flash?.item].map(x => x?.img), ...d.crowd.slice(0, 12).map(x => x.img)];
   await Promise.race([Promise.all([...new Set(urls.filter(Boolean))].map(u => { const im = new Image(); im.src = u; return im.decode().catch(() => {}); })), sleep(4000)]);
   return d;
 };
@@ -159,7 +159,7 @@ const avatar = {
 /* ---------------------------------- la lecture --------------------------------- */
 function paintBars() { bars.innerHTML = list.map((_, k) => `<i style="--p:${k < i ? 1 : 0}"></i>`).join(''); }
 function show(id, back) {
-  for (const old of stage.querySelectorAll('.scene:not(.out)')) { old.classList.add('out'); old.classList.remove('in'); setTimeout(() => old.remove(), REDUCED_MOTION ? 0 : 290); }
+  for (const old of stage.querySelectorAll('.scene:not(.out)')) { old.classList.add('out'); old.classList.remove('in', 'still'); setTimeout(() => old.remove(), REDUCED_MOTION ? 0 : 290); }
   const el = Object.assign(document.createElement('section'), { className: `scene in s-${id}`, innerHTML: sceneHtml(id, D) });
   el.dataset.room = list[i].room;
   stage.append(el);
@@ -174,7 +174,6 @@ async function go(to) {
   if (!whole && to >= list.length - 1) { const wait = extend(); if (to >= list.length) await wait; }
   // Des prix plus justes sont arrivés : la suite est refaite pendant que cette scène joue.
   else if (whole && stale && to < list.length - 1) setTimeout(extend, 900);
-  if (refreshed && to === i + 1 && whole) await refreshed;
   i = Math.min(list.length - 1, Math.max(0, to)); s = 0; over = false;
   if (body.dataset.room !== list[i].room) {
     for (const r of document.querySelectorAll('.rooms i')) r.classList.toggle('was', r.classList.contains('r-' + body.dataset.room));
@@ -237,7 +236,15 @@ function tip(e) {
   b.textContent = on.dataset.tip;
   b.style.left = `${Math.min(innerWidth - 90, Math.max(90, r.x + r.width / 2))}px`; b.style.top = `${Math.max(90, r.y)}px`;
 }
-function freeze() { const on = paused || held; body.classList.toggle('paused', on); music.behind(on); }
+let frozen = false;
+/** Fige l'écran affiché. Celui qu'on ouvre pendant la pause entre normalement, sinon il resterait à moitié invisible. */
+function freeze() {
+  const on = paused || held;
+  if (on === frozen) return;
+  frozen = on;
+  for (const el of stage.querySelectorAll('.scene:not(.out)')) el.classList.toggle('still', on);
+  body.classList.toggle('paused', on); music.behind(on);
+}
 function pause(on) { paused = on; freeze(); paintButtons(); }
 const again = () => { paused = false; freeze(); go(0); };
 const toggle = () => (over ? again() : pause(!paused));

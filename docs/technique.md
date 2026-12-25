@@ -2849,7 +2849,8 @@ Mesuré : sur Roblox, 14 emplacements sur 14 appris en 7,3 s (9 demandes), écar
   de surveillance, ou en boucle page ouverte. Un trade n'est jugé au jour dit que si tous ses items au-dessus de 4 % de leur côté ont
   leur prix (`dated`) ; sinon aux values d'aujourd'hui, et l'écran le dit. Un RAP gonflé ce jour-là est ramené à son niveau habituel.
 - **Plus gros item de l'année** (`star`) : reçu, donné, ou acheté et encore dans l'inventaire (`owned`), à sa value du jour du trade. Ne regarder
-  que les reçus aux values d'aujourd'hui était faux (Purple Ice Crown : 450k en novembre, 300k en décembre). Acheté puis revendu en Robux : pas vu.
+  que les reçus aux values d'aujourd'hui était faux (Purple Ice Crown : 450k en novembre, 300k en décembre). Les achats en Robux
+  (`buyStep`, 10 pages de 100 au plus, une par jour et par compte) couvrent ce qui a été revendu sans trade.
 - **Prix douteux** (`soft`) : un projected sans value (compté `projectedKeep` % de son RAP) ou un limited que Rolimon's ne suit pas. Plus de
   20 % du trade : il ne peut être ni le plus beau, ni le pire, ni le plus gros. Un item sans aucun prix : ni gagné ni perdu.
 - **Un côté sans item** dans la réponse de la v1 : elle a perdu un bundle, la v2 relit le trade.
@@ -2859,7 +2860,7 @@ Mesuré : sur Roblox, 14 emplacements sur 14 appris en 7,3 s (9 demandes), écar
   chacun, d'où ceux de l'année. Noms et dessins viennent de la page publique `/rolibadges` (`badges.js`, relue une fois par semaine, SVG montrés
   en `<img>` donc sans script) ; un badge inconnu garde un nom lisible et une médaille simple. Rien si Rolimon's est coupé.
 - **Serials** : dans le détail des trades (`lite`), depuis la version 2 de l'enregistrement ; un enregistrement plus ancien est relu une fois.
-- **Bulles** (`chat`, scenes.js) : deux dans toute l'année (item donné, pire trade). Une par scène, c'était lourd (MYd, 25 déc.).
+- **Bulles** (`chat`, scenes.js) : une seule dans toute l'année (pire trade). Une par scène, c'était lourd (MYd, 25 déc.).
 - **Neuronal** (`neuronalYear`) : `GET /ext/v1/player/<id>/year?y=` rend le rang, les partenaires et la portée à deux trades. Seulement si
   `neuronalLookup` est coché ; sinon, ou route absente, la scène n'existe pas.
 - **Trades manqués** : la liste est triée par date d'ENVOI. S'arrêter au premier trade connu perdait ceux acceptés sur le tard : on la
