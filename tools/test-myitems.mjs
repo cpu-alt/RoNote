@@ -41,36 +41,70 @@ const ran = await runJob({ id: 1 }, { ask: async (m) => { seenDone.push(m.done.j
 check('lot : reprend après une pause sans refaire les copies passées, puis demande le code', ran.ok && seenDone.join('|') === '|a');
 // Roblox de test : 4 copies, une en hold, une déjà en vente.
 const api = await import('../src/common/api.js');
-const sent = []; let refuse = 0;
-const copies = [{ collectibleInstanceId: 'h', isHeld: true, saleState: 'OffSale' }, { collectibleInstanceId: 'a', saleState: 'OffSale' }, { collectibleInstanceId: 'b', saleState: 'OnSale', price: 50 }, { collectibleInstanceId: 'c', saleState: 'OffSale' }];
-const json = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } });
+const sent = [], hits = []; let refuse = 0, left = '';   // `left` : ce que Roblox dit qu'il reste dans la minute
+let copies = [{ collectibleInstanceId: 'h', isHeld: true, saleState: 'OffSale' }, { collectibleInstanceId: 'a', saleState: 'OffSale' }, { collectibleInstanceId: 'b', saleState: 'OnSale', price: 50 }, { collectibleInstanceId: 'c', saleState: 'OffSale' }];
+const json = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json', ...(left && { 'x-ratelimit-remaining': left, 'x-ratelimit-reset': '40' }) } });
 globalThis.fetch = async (u, o = {}) => {
-  u = String(u?.url || u);
-  if (u.includes('/items/details')) return json({ data: [{ id: 5, itemType: 'Asset', collectibleItemId: 'cid' }] });
+  u = String(u?.url || u); hits.push(u);
+  if (u.includes('/items/details')) return json({ data: [{ id: 5, itemType: 'Asset', collectibleItemId: 'cid', lowestResalePrice: 45 }] });
   if (u.includes('get-resale-parameters')) return json({ priceFloor: 10, resalePercentageFee: 30 });
-  if (u.includes('resellable-instances')) return json({ itemInstances: copies });
-  if (/\/resale$/.test(u)) { if (refuse && sent.length >= refuse) return json({}, 429); sent.push([/instance\/(\w+)/.exec(u)[1], JSON.parse(o.body)]); return json({}); }
+  if (u.includes('resellable-instances')) { const at = Number(new URL(u).searchParams.get('cursor')) || 0; return json({ itemInstances: copies.slice(at, at + 100), nextPageCursor: copies.length > at + 100 ? String(at + 100) : null }); }
+  if (/\/resale$/.test(u)) { if (refuse && sent.length >= refuse) return json({}, 429); if (JSON.parse(o.body).isOnSale && JSON.parse(o.body).price < 10) return json({}, 400); sent.push([/instance\/(\w+)/.exec(u)[1], JSON.parse(o.body)]); return json({}); }
   return json({}, 404);
 };
-const r1 = await api.sellMany(1, 'asset', 5, { price: 40, count: 9 });
+const r1 = await api.sellMany(2, 'asset', 5, { price: 40, count: 9 });
 check('lot : toutes les copies libres au prix voulu, celle déjà en vente change de prix, jamais celle en hold', r1.total === 3 && sent.map(x => x[0]).join() === 'b,a,c' && sent.every(x => x[1].price === 40 && x[1].isOnSale === true));
 sent.length = 0;
-await api.sellMany(1, 'asset', 5, { price: 50, count: 2 });
+await api.sellMany(3, 'asset', 5, { price: 50, count: 2 });
 check('lot : une copie déjà au bon prix compte sans être renvoyée', sent.map(x => x[0]).join() === 'a');
 sent.length = 0;
-await api.sellMany(1, 'asset', 5, { off: true });
+await api.sellMany(4, 'asset', 5, { off: true });
 check('retirer : seulement ce qui est en vente', sent.length === 1 && sent[0][0] === 'b' && sent[0][1].isOnSale === false);
 sent.length = 0;
-const low = await api.sellMany(1, 'asset', 5, { price: 3, count: 1 }).catch(e => e);
+const low = await api.sellMany(5, 'asset', 5, { price: 3, count: 1 }).catch(e => e);
 check('lot : sous le plancher de Roblox, rien ne part', /minimum/.test(low.message) && !sent.length);
-await api.sellMany(1, 'asset', 5, { price: 40, only: ['c', 'h'] });
+await api.sellMany(6, 'asset', 5, { price: 40, only: ['c', 'h'] });
 check('copies choisies : seulement elles, jamais une copie en hold', sent.map(x => x[0]).join() === 'c');
 sent.length = 0;
-await api.sellMany(1, 'asset', 5, { off: true, only: ['a', 'b'] });
+await api.sellMany(7, 'asset', 5, { off: true, only: ['a', 'b'] });
 check('retirer des copies choisies : seulement celles en vente', sent.map(x => x[0]).join() === 'b' && sent[0][1].isOnSale === false);
 sent.length = 0;
+// Le parcours de la page Roblox : ouvrir, vendre 11 copies par paquets, relire, tout retirer.
+const make = (n, serial) => Array.from({ length: n }, (_, i) => ({ collectibleInstanceId: 'n' + i, collectibleProductId: 'p', saleState: 'OffSale', serialNumber: serial?.[i] ?? null }));
+copies = make(11); hits.length = 0;
+const seen = await api.recentQuote(50, 'asset', 5); await api.bestResale('asset', 5);
+const opened = hits.length;
+for (let i = 0; i < 11; i += 4) await api.sellMany(50, 'asset', 5, { price: 44, only: seen.copies.slice(i, i + 4).map(c => c.instance) });
+const after = await api.recentQuote(50, 'asset', 5);
+check(`11 copies : ${opened} lecture à l’ouverture, puis une requête par copie et pas une de plus`, opened <= 2 && hits.length - opened === 11 && after.copies.every(c => c.on && c.price === 44));
+hits.length = 0;
+await api.sellMany(50, 'asset', 5, { off: true });
+check('tout retirer : une requête par copie, sans relire', hits.length === 11 && hits.every(u => /\/resale$/.test(u)));
+
+copies = make(130); hits.length = 0;
+const all130 = await api.recentQuote(51, 'asset', 5);
+check('plus de 100 copies : toutes lues', all130.owned === 130 && hits.filter(u => u.includes('resellable')).length === 2);
+
+check('numéros rares : petits, répétés, suites', [1, 100, 777, 1234, 1337].every(api.rareSerial) && ![0, null, 101, 1200, 7778].some(api.rareSerial));
+copies = make(4, [7, 4210, 777, 38000]); sent.length = 0;
+const num = await api.sellMany(52, 'asset', 5, { price: 40, count: 4 });
+check('lot numéroté : les numéros ordinaires partent, du plus grand au plus petit ; les rares sont gardés et nommés', sent.map(x => x[0]).join() === 'n3,n1' && num.total === 2 && num.kept.join() === '7,777');
+sent.length = 0;
+const back = await api.sellMany(53, 'asset', 5, { price: 40, count: 2, done: ['n3'] });
+check('reprise : la copie déjà passée compte, aucune autre n’est ajoutée', sent.map(x => x[0]).join() === 'n1' && back.total === 2 && !back.kept.length);
+copies = make(1, [7]); sent.length = 0;
+const only7 = await api.sellMany(54, 'asset', 5, { price: 40, count: 1 });
+check('un seul exemplaire, au numéro rare : gardé, sans erreur', only7.total === 0 && only7.kept.join() === '7' && !sent.length);
+await api.sellMany(54, 'asset', 5, { price: 40, only: ['n0'] });
+check('numéro rare choisi exprès : il part', sent.length === 1);
+
+copies = make(3); sent.length = 0; left = '2';
+const quota = await api.sellMany(55, 'asset', 5, { price: 40, count: 3 }).catch(e => e);
+check('presque au bout du quota : RoNote attend de lui-même, sans aller chercher le refus', quota.isRate && quota.retryAfter > 30 && !sent.length);
+api.clearRateHolds(); left = '';
+copies = make(3).map((c, i) => ({ ...c, collectibleInstanceId: 'bac'[i], saleState: i ? 'OffSale' : 'OnSale' })); sent.length = 0;
 refuse = 1;
-const cut = await api.sellMany(1, 'asset', 5, { price: 40, count: 9 }).catch(e => e);
+const cut = await api.sellMany(8, 'asset', 5, { price: 40, count: 9 }).catch(e => e);
 check('lot : freiné en route, on sait quelles copies sont passées', cut.isRate && cut.done.join() === 'b');
 console.log(`\n${passed} réussis, ${failed} échoués`);
 process.exit(failed ? 1 : 0);

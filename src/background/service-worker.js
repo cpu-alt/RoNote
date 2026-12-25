@@ -2618,8 +2618,10 @@ async function handleMessage(msg, sender = null) {
       if (!await safe(premiumElite, false)) return { locked: true };
       const kind = msg.kind === 'bundle' ? 'bundle' : 'asset', id = Number(msg.id) || 0;
       try {
-        const [quote, cat, det] = await Promise.all([api.resaleQuote(me, kind, id), safe(async () => getCatalog(await getSettings()), null), safe(() => api.getCatalogDetails([{ itemType: kind === 'bundle' ? 'Bundle' : 'Asset', id }]), [])]);
-        return { quote: { ...quote, best: Number(det[0]?.lowestResalePrice) || 0, rap: (cat && resolveItem(kind === 'bundle' ? { bundleId: id } : { assetId: id }, cat).rap) || 0 } };
+        const [quote, cat] = await Promise.all([api.recentQuote(me, kind, id), safe(async () => getCatalog(await getSettings(), { fast: true }), null)]);
+        // Le moins cher vient avec l'identifiant de vente ; relu après un retrait (`fresh`), le nôtre n'y est plus.
+        const best = await safe(() => api.bestResale(kind, id, !!msg.fresh), 0);
+        return { quote: { ...quote, best, rap: (cat && resolveItem(kind === 'bundle' ? { bundleId: id } : { assetId: id }, cat).rap) || 0 } };
       } catch (e) { return { error: String(e?.message || e) }; }
     }
     case 'ronote:sell-prep':
@@ -2633,7 +2635,7 @@ async function handleMessage(msg, sender = null) {
         return await api.sellMany(me, msg.kind === 'bundle' ? 'bundle' : 'asset', msg.id, { price: msg.price, count: msg.count, off: !!msg.off, only: Array.isArray(msg.only) ? msg.only : null, done: msg.done || [], headers: msg.challengeHeaders || {} });
       } catch (e) {
         const done = e?.done || msg.done || [];
-        if (e?.isRate) return { wait: Math.min(120, Math.max(10, Number(e.retryAfter) || 0)), done };
+        if (e?.isRate) return { wait: Math.min(120, Math.ceil(Number(e.retryAfter) || 10) + 1), done };
         if (e?.challenge) {
           // Le code a servi (une copie de plus est passée) : un nouveau défi se redemande, au lieu d'échouer.
           const { challengeHeaders, ...rest } = msg;

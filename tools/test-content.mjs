@@ -62,7 +62,7 @@ function tab() {
     href: 'https://www.roblox.com/trades?tab=Outbound', origin: 'https://www.roblox.com'
   };
   ctx.navigator = { language: 'fr-FR' };
-  ctx.MutationObserver = class { observe() {} disconnect() {} };
+  ctx.MutationObserver = ctx.IntersectionObserver = class { observe() {} disconnect() {} };
   ctx.document = {
     ...node(),
     documentElement: node(), body: node(), head: node(),

@@ -3601,5 +3601,6 @@ export const DE = {
   "Une rangée au-dessus de « Best Price » : sa value ou son RAP, sa demande et sa tendance, avec un lien vers sa fiche Rolimon's.": "Eine Zeile über „Best Price“: Value oder RAP, Nachfrage und Trend, mit einem Link zu seiner Rolimon's-Seite.",
   "Vente rapide de tes copies": "Schnellverkauf deiner Exemplare",
   "RoNote Elite : sur la page d'un limited que tu possèdes, mets en vente toutes tes copies d'un coup, repasse sous le moins cher ou retire-les. La liste de Roblox reste à un clic.": "RoNote Elite: Auf der Seite eines Limiteds, das du besitzt, alle Exemplare auf einmal verkaufen, den günstigsten Preis unterbieten oder zurückziehen. Die Roblox-Liste bleibt einen Klick entfernt.",
+  "gardé : #{n}": "behalten: #{n}",
   "trade": "Trade",
 };

@@ -3785,6 +3785,7 @@ const EN = {
   "Une rangée au-dessus de « Best Price » : sa value ou son RAP, sa demande et sa tendance, avec un lien vers sa fiche Rolimon's.": "A row above “Best Price”: its value or RAP, its demand and trend, with a link to its Rolimon's page.",
   "Vente rapide de tes copies": "Quick sell for your copies",
   "RoNote Elite : sur la page d'un limited que tu possèdes, mets en vente toutes tes copies d'un coup, repasse sous le moins cher ou retire-les. La liste de Roblox reste à un clic.": "RoNote Elite: on the page of a limited you own, put all your copies on sale at once, go back below the cheapest, or take them off. Roblox's list stays one click away.",
+  "gardé : #{n}": "kept: #{n}",
   "trade": "trade",
 };
 

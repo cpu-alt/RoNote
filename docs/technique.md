@@ -2912,3 +2912,11 @@ La table Rolimon's (et RoUtility) expire au bout de 5 min. `getCatalog(settings,
 s'AFFICHE sur roblox.com, rend la table gardée si elle a moins de 24 h et charge la neuve derrière ; son écriture
 (`roli`, `routility`) redessine les pages. Alertes, portefeuille et Mass send gardent l'attente d'une table fraîche.
 La demande Neuronal n'est plus attendue que 250 ms (`partial` : la page redemande 2 s après). Test : `tools/test-values.mjs`.
+
+### Vente : requêtes et numéros (25 déc.)
+
+`marketplace-sales` annonce 50 requêtes par minute (`x-ratelimit-*`) : porte `sales` à part dans `api.js` (48/min, 2 à la
+fois), qui attend la minute suivante quand il en reste moins de 3. `recentQuote` garde les copies 1 min et `sellMany` les tient à jour
+après chaque envoi ; frais et plancher gardés 10 min, le plancher n'est relu qu'après un refus. `rareSerial` : numéro
+≤ 100, répété, suite ou 1337 ; jamais pris par un lot (`kept`), seulement par `only`. Le panneau ne lit rien tant que la
+liste est à plus de 700 px sous l'écran.

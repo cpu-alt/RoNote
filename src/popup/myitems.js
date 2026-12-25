@@ -233,7 +233,7 @@ function sellDialog(r, edit = false) {
       if (!edit && !q.copy) { sub.textContent = q.held ? t('Toutes tes copies sont en hold.') : t('Aucune copie à vendre.'); return; }
       const now = q.listed?.price || listed()[r.key]?.price || 0;
       sub.textContent = edit ? (now ? t('En vente à {n} R$', { n: exact(now) }) : t('Une copie en vente'))
-        : t('{n} copie(s) vendable(s) · une seule part en vente', { n: q.owned - q.held - q.onSale });
+        : t('{n} copie(s) vendable(s) · une seule part en vente', { n: q.owned - q.held - q.onSale }) + (q.copy.serial ? ` · ${q.copy.rare ? '★ ' : ''}#${q.copy.serial}` : '');   // le numéro qui part
       $('.mi-sd-body').hidden = false;
       const ref = (k, label, n) => n > 0 ? `<button type="button" class="mi-sd-ref ${k}" data-ref data-n="${n}" title="${escapeHtml(t('Mettre ce prix'))}"><small>${t(label)}</small><b>${short(n)}</b></button>` : '';
       $('.mi-sd-refs').innerHTML = ref('bp', 'Meilleur prix', r.bp) + ref('rap', 'RAP', r.rap) + (r.value !== r.rap ? ref('value', 'Value', r.value) : '');

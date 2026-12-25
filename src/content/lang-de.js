@@ -275,6 +275,9 @@
     "Sell your copies": "Exemplare verkaufen",
     "Stop": "Stoppen",
     "Stopping…": "Wird gestoppt…",
+    "All but the rare ones": "Alle außer den seltenen",
+    "Rare number: it sells for more": "Seltene Nummer: sie bringt mehr",
+    "Take this number off": "Diese Nummer zurückziehen",
   };
   // La langue de la page, relue à chaque appel : au document_start, <html> n'a pas encore la sienne.
   const german = () => /^de/i.test(document.documentElement?.lang || navigator.language || '');

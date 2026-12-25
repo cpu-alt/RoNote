@@ -49,6 +49,7 @@
     .num.p{padding:0 12px;gap:8px} .num.p input{width:96px;text-align:left} .num.p i{font-style:normal;opacity:.55;font-size:13px}
     .chip{height:32px;padding:0 11px;border:0;border-radius:16px;background:color-mix(in srgb,currentColor 9%,transparent);font-size:13px;white-space:nowrap} .chip b{margin-left:5px} .chip:hover{background:color-mix(in srgb,currentColor 16%,transparent)} .chip[aria-pressed=true]{background:#335fff;color:#fff}
     .nums{display:flex;flex-wrap:wrap;gap:6px;max-height:112px;overflow:auto;padding:2px}
+    .chip.all{box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 35%,transparent);background:none} .chip.rare:not([aria-pressed=true]){color:var(--o)} .line .nums{flex-basis:100%;padding-bottom:10px}
     .get small{font-size:13px;opacity:.7} .get strong{margin:2px 0 1px;font-size:28px;line-height:1.15;font-weight:800;letter-spacing:-.01em} .get strong i{font-style:normal;font-size:15px;font-weight:600;opacity:.6} .get .w{min-height:18px;margin-bottom:14px;font-size:13px;opacity:.7} .get .w.low{color:var(--o);opacity:1;font-weight:600}
     .go{height:44px;margin-top:auto;padding:0 14px;border:0;border-radius:8px;background:#335fff;color:#fff;font-size:16px;font-weight:700;transition:background .15s} .go:hover:not(:disabled){background:#4a72ff} .go.sure{background:#d9660b} .go.sure:hover:not(:disabled){background:#ea7a20}
     .sale{padding:6px 20px;border-top:1px solid color-mix(in srgb,currentColor 10%,transparent);max-height:300px;overflow:auto} .line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-height:48px} .line+.line{border-top:1px solid color-mix(in srgb,currentColor 8%,transparent)}
@@ -64,26 +65,30 @@
   /** Ce qui est en vente : une ligne par prix, ou par copie quand elles ont un numéro. */
   function groups() {
     const out = new Map();
-    for (const c of onSale()) { const k = numbered() ? c.instance : String(c.price); if (!out.has(k)) out.set(k, { k, price: c.price, copies: [] }); out.get(k).copies.push(c); }
+    for (const c of onSale()) { const k = String(c.price); if (!out.has(k)) out.set(k, { k, price: c.price, copies: [] }); out.get(k).copies.push(c); }
     return [...out.values()].sort((a, b) => a.price - b.price);
   }
 
+  const byNumber = (a, b) => (a.serial || 0) - (b.serial || 0);
+  const plain = () => free().filter(c => !c.rare);
+
   function lineHtml(g) {
     const k = g.copies.length, low = under(), beaten = g.price > low, dis = busy ? 'disabled' : '', id = esc(g.k);
-    const what = numbered() ? `#${n(g.copies[0].serial)}` : L(`${k} en vente`, `${k} on sale`, `${k} im Verkauf`);
+    const what = k === 1 && g.copies[0].serial ? `${g.copies[0].rare ? '★ ' : ''}#${n(g.copies[0].serial)}` : L(`${k} en vente`, `${k} on sale`, `${k} im Verkauf`);
     const take = (m, label) => `<button class="s" data-off="${id}" data-n="${m}" ${dis}>${label}</button>`;
     return `<div class="line"><p>${what} ${L('à', 'at', 'für')} <b>${g.price ? n(g.price) + ' R$' : '?'}</b>${!g.price ? '' : beaten ? `<em class="b">${L('Dépassé', 'Beaten')}</em>` : `<em class="a">${L('Le moins cher', 'Cheapest')}</em>`}</p>
       ${beaten && low >= floor() ? `<button class="s up" data-up="${id}" data-to="${low}" ${dis}>${L(`Passer à ${n(low)}`, `Lower to ${n(low)}`, `Auf ${n(low)} senken`)}</button>` : ''}
-      ${k > 1 ? take(1, L('Retirer 1', 'Take off 1', '1 zurückziehen')) + take(k, L('Tout retirer', 'Take all off')) : take(1, L('Retirer', 'Take off', 'Zurückziehen'))}</div>`;
+      ${k > 1 && numbered() ? take(k, L('Tout retirer', 'Take all off')) + `<div class="nums">${[...g.copies].sort(byNumber).map(c => `<button class="chip" data-one="${esc(c.instance)}" title="${L('Retirer ce numéro', 'Take this number off')}" ${dis}>${c.rare ? '★ ' : ''}#${n(c.serial)} ×</button>`).join('')}</div>` : k > 1 ? take(1, L('Retirer 1', 'Take off 1', '1 zurückziehen')) + take(k, L('Tout retirer', 'Take all off')) : take(1, L('Retirer', 'Take off', 'Zurückziehen'))}</div>`;
   }
 
   function live() {      // ce qui dépend du prix et de la quantité, sans redessiner le champ où l'on tape
     const $ = (s) => root.querySelector(s);
     if (!$('.go')) return;
-    const k = chosen().length, ok = price >= floor(), low = ok && price < q.rap, w = $('.w'), go = $('.go');
+    const k = chosen().length, ok = price >= floor(), low = ok && price < q.rap, star = chosen().filter(c => c.rare).map(c => c.serial), w = $('.w'), go = $('.go');
     $('.get strong').innerHTML = `${n(ok ? net(price) * k : 0)} <i>R$</i>`;
-    w.className = 'w' + (low || (price && !ok) ? ' low' : '');
+    w.className = 'w' + (low || star.length || (price && !ok) ? ' low' : '');
     w.textContent = price && !ok ? L(`Minimum ${n(floor())} R$ pour cet item`, `Minimum ${n(floor())} R$ for this item`, `Mindestens ${n(floor())} R$ für dieses Item`)
+      : star.length ? L(`Numéro rare dans le lot : #${star.join(', #')}`, `Rare number in the lot: #${star.join(', #')}`, `Seltene Nummer dabei: #${star.join(', #')}`)
       : low ? L(`Sous le RAP (${n(q.rap)})`, `Below RAP (${n(q.rap)})`, `Unter dem RAP (${n(q.rap)})`)
         : ok ? L(`${n(net(price))} par copie, frais de ${q.fee} % déduits`, `${n(net(price))} each, after the ${q.fee}% fee`, `${n(net(price))} pro Exemplar, nach ${q.fee} % Gebühr`) : '';
     root.querySelectorAll('[data-p]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.p) === price)));
@@ -96,7 +101,7 @@
     const b = under(), cut = Math.floor((q.best || q.rap) * 0.95), f = free().length, dis = busy ? 'disabled' : '', seen = new Set();
     const chips = [[b, q.best ? L('Le moins cher', 'Cheapest') : 'RAP'], [q.rap, 'RAP'], [cut, '−5 %']].filter(([p]) => p >= floor() && !seen.has(p) && seen.add(p));
     const pickRow = numbered()
-      ? `<div class="f"><span class="t">${L('Copies', 'Copies')}</span><div class="nums">${free().map(c => `<button class="chip" data-c="${esc(c.instance)}" aria-pressed="${sel.has(c.instance)}" ${dis}>#${n(c.serial)}</button>`).join('')}</div></div>`
+      ? `<div class="f"><span class="t">${L('Copies', 'Copies')}</span><div class="nums">${plain().length > 1 ? `<button class="chip all" data-plain ${dis}>${free().some(c => c.rare) ? L('Toutes sauf les rares', 'All but the rare ones') : L('Toutes', 'All')}<b>${plain().length}</b></button>` : ''}${free().sort(byNumber).map(c => `<button class="chip${c.rare ? ' rare' : ''}" ${c.rare ? `title="${L('Numéro rare : il se vend plus cher', 'Rare number: it sells for more')}"` : ''} data-c="${esc(c.instance)}" aria-pressed="${sel.has(c.instance)}" ${dis}>${c.rare ? '★ ' : ''}#${n(c.serial)}</button>`).join('')}</div></div>`
       : f > 1 ? `<div class="f"><span class="t">${L('Quantité', 'Quantity')}</span><div class="in"><div class="num"><button data-q="-1" aria-label="${L('Moins', 'Fewer')}" ${dis}>−</button><input data-qty inputmode="numeric" autocomplete="off" value="${qty}" aria-label="${L('Quantité', 'Quantity')}" ${dis}><button data-q="1" aria-label="${L('Plus', 'More')}" ${dis}>+</button></div><button class="chip" data-q="all" ${dis}>${L('Tout', 'All')}<b>${f}</b></button></div></div>` : '';
     root.innerHTML = `<style>${CSS}</style><section aria-label="${L('Vendre tes copies', 'Sell your copies')}">
       <header><h2>${L('Vendre tes copies', 'Sell your copies')}<span>${L(`${q.owned} en tout`, `${q.owned} owned`, `${q.owned} insgesamt`)}${q.held ? L(`, ${q.held} en hold`, `, ${q.held} on hold`, `, ${q.held} im Hold`) : ''}</span></h2>
@@ -157,7 +162,8 @@
       }
     }
     changed = true;
-    const fresh = await ask({ type: 'ronote:sale-copies', ...it });
+    // Les copies sont déjà à jour côté RoNote : rien n'est relu chez Roblox, sauf le moins cher après un retrait.
+    const fresh = await ask({ type: 'ronote:sale-copies', ...it, fresh: off });
     busy = false;
     if (keyOf(item()) !== at) return;
     if (fresh?.quote) q = fresh.quote;
@@ -174,16 +180,21 @@
       if (on('[data-native]')) { if (changed && !native) { location.reload(); return; } native = !native; fold(); draw(); return; }
       if (busy) return;
       armed = '';
-      const step = on('[data-q]'), chip = on('[data-p]'), num = on('[data-c]'), up = on('[data-up]'), off = on('[data-off]');
+      const step = on('[data-q]'), chip = on('[data-p]'), num = on('[data-c]'), up = on('[data-up]'), off = on('[data-off]'), one = on('[data-one]');
+      if (one) { run(q.copies.filter(c => c.instance === one.dataset.one), true); return; }
       if (step) setQty(step.dataset.q === 'all' ? free().length : qty + Number(step.dataset.q));
-      else if (chip) { price = Number(chip.dataset.p); root.querySelector('[data-price]').value = price; } else if (num) {
+      else if (on('[data-plain]')) {
+        const all = plain().every(c => sel.has(c.instance));      // un second clic décoche
+        for (const c of plain()) if (all) sel.delete(c.instance); else sel.add(c.instance);
+        root.querySelectorAll('[data-c]').forEach(x => x.setAttribute('aria-pressed', String(sel.has(x.dataset.c))));
+      } else if (chip) { price = Number(chip.dataset.p); root.querySelector('[data-price]').value = price; } else if (num) {
         const c = num.dataset.c;
         if (sel.has(c)) sel.delete(c); else sel.add(c);
         num.setAttribute('aria-pressed', String(sel.has(c)));
       } else if (on('.go')) {
         const list = chosen();
-        // Plusieurs copies, ou à perte : un second clic.
-        if ((list.length > 1 || price < q.rap) && was !== 'go') armed = 'go'; else { run(list, false); return; }
+        // Plusieurs copies, un numéro rare, ou à perte : un second clic.
+        if ((list.length > 1 || price < q.rap || list.some(c => c.rare)) && was !== 'go') armed = 'go'; else { run(list, false); return; }
       } else if (up) {
         const to = Number(up.dataset.to), g = groups().find(x => x.k === up.dataset.up);
         if (to < q.rap && !up.classList.contains('sure')) { up.classList.add('sure'); up.textContent = L(`Sous le RAP, ${n(to)} ?`, `Below RAP, ${n(to)}?`, `Unter RAP, ${n(to)}?`); } else { run(g.copies, false, to); return; }
@@ -221,6 +232,8 @@
     if (!list?.querySelector('.item-details-limited-inventory-row')) return;
     if (host) { if (!host.isConnected) place(list); return; }
     if (asking || Date.now() < retryAt) return;
+    // Rien n'est demandé tant que la liste est loin de l'écran : regarder un item ne coûte aucune requête.
+    if (list.getBoundingClientRect().top > innerHeight + 700) { near.disconnect(); near.observe(list); return; }
     asking = true;
     const res = await ask({ type: 'ronote:sale-copies', ...it });
     asking = false;
@@ -235,6 +248,7 @@
     bind(); draw(); place(document.querySelector(LIST) || list);
   }
   function place(list) { (list.closest('#item-details-limited-inventory-container') || list).before(host); fold(); }
+  const near = new IntersectionObserver((es) => { if (es.some(x => x.isIntersecting)) { near.disconnect(); schedule(); } }, { rootMargin: '0px 0px 700px 0px' });
   function schedule() { if (!timer) timer = setTimeout(tick, 200); }
 
   const observer = new MutationObserver(() => { if (host ? !host.isConnected : document.querySelector(LIST)) schedule(); });

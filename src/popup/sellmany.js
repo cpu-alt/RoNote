@@ -137,10 +137,13 @@ export function bindBulk(ctx) {
       state.set(j.r.key, { k: 'run', text: t('En cours…') }); redraw(j.r);
       const res = await runJob({ type: 'ronote:sell-many', kind: j.r.kind, id: j.r.id, price: j.price, count: j.count, off },
         { stopped: () => stop, onWait: (s) => say(t('Roblox freine : reprise dans {n} s', { n: s })) });
-      if (res.ok) {
+      if (res.ok && !res.total && res.kept?.length) {      // que des numéros rares : gardés, ce n'est pas un refus
+        sel.delete(j.r.key); inRow = 0;
+        state.set(j.r.key, { k: 'run', text: t('gardé : #{n}', { n: res.kept.join(', #') }) });
+      } else if (res.ok) {
         good++; inRow = 0; sel.delete(j.r.key);
         ctx.keep(j.r.key, off ? 0 : j.price);
-        state.set(j.r.key, { k: 'ok', text: off ? (res.total ? t('Retiré de la vente') : t('Pas en vente')) : t('{n} en vente à {p} R$', { n: res.total, p: exact(j.price) }) });
+        state.set(j.r.key, { k: 'ok', text: off ? (res.total ? t('Retiré de la vente') : t('Pas en vente')) : t('{n} en vente à {p} R$', { n: res.total, p: exact(j.price) }) + (res.kept?.length ? ` · ${t('gardé : #{n}', { n: res.kept.join(', #') })}` : '') });
       } else if (res.cancelled) { state.delete(j.r.key); stop = true; } else {
         bad++; inRow++;
         state.set(j.r.key, { k: 'bad', text: res.error || t('La mise en vente a échoué.') });

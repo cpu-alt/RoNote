@@ -46,7 +46,7 @@ const ROBLOX_TABS = 'https://www.roblox.com/*';
  * vaut pour l'hote entier : la porte se ferme pour tout le monde le temps
  * demande, au lieu de laisser chaque appel suivant aller le chercher.
  */
-const MAX_INFLIGHT = { 'roblox.com': 5, 'trades-v1': 8, "rolimons.com": 2, 'www.rolimons.com': 1 };
+const MAX_INFLIGHT = { 'roblox.com': 5, 'trades-v1': 8, 'sales': 2, "rolimons.com": 2, 'www.rolimons.com': 1 };
 
 /**
  * Plafond de cadence, en requetes par minute et par hote.
@@ -64,6 +64,9 @@ const RATE = {
   // Mesuré le 25 déc. (en-têtes x-ratelimit) : trades v1, liste et détail, 500/min ; trades v2, 50/min. « Mon année »
   // relit tout par la v1, avec sa propre porte ; la surveillance garde le reste.
   'trades-v1':        { start: 470, min: 60 },
+  // Relevé le 25 déc. : la vente (marketplace-sales) a sa limite à elle, 50/min, que la page Roblox entame aussi.
+  // Chaque réponse dit ce qui reste : à 3 (`keep`), on attend la minute suivante au lieu de prendre un 429.
+  'sales':            { start: 48, min: 10, keep: 3 },
   "rolimons.com":     { start: 12, min: 3 },
   'www.rolimons.com': { start: 4,  min: 1 }
 };
@@ -131,6 +134,12 @@ function holdBack(url, seconds, as = '') {
     for (const o of gates.values()) if (o.roli) o.holdUntil = Math.max(o.holdUntil, until);
     Promise.resolve().then(() => B.storage.local.set({ [ROLI_HOLD_KEY]: g.holdUntil })).catch(() => {});
   }
+}
+
+/** Ce que Roblox dit qu'il reste dans la minute : presque rien, et la porte attend sa remise à zéro. */
+function noteQuota(url, res, gate) {
+  const left = res.headers.get('x-ratelimit-remaining'), g = gateFor(url, gate);
+  if (left && Number(left) < (RATE[g.host].keep ?? 25)) g.holdUntil = Math.max(g.holdUntil, Date.now() + (Number(res.headers.get('x-ratelimit-reset')) || 10) * 1000);
 }
 
 /** La pause Rolimon's d'avant le sommeil du service worker, relue une fois par réveil. */
@@ -282,10 +291,7 @@ async function apiGet(url, { allowRelay = true, retryOn429 = true, retryOnCsrf =
   }
 
   // Bientôt au bout du quota annoncé : on attend la minute suivante au lieu d'aller chercher le 429.
-  if (gate && res?.ok && res.headers.get('x-ratelimit-remaining') && Number(res.headers.get('x-ratelimit-remaining')) < 25) {
-    const g = gateFor(url, gate);
-    g.holdUntil = Math.max(g.holdUntil, Date.now() + (Number(res.headers.get('x-ratelimit-reset')) || 10) * 1000);
-  }
+  if (gate && res?.ok) noteQuota(url, res, gate);
   if (res?.ok) return res.json();
 
   // Roblox limite le debit par salves courtes. Une seule attente suffit
@@ -747,7 +753,15 @@ async function apiPost(url, payload = {}, extra = {}, method = 'POST') {
     csrfToken = fresh;
     if (!res.ok) { try { res = await send(); } catch (e) { netErr = e; } }
   }
+  const sales = url.startsWith(SALES);
+  if (sales && res?.ok) noteQuota(url, res, 'sales');
   if (res?.ok) return { ok: true, via: 'direct', body: await res.text().catch(() => '') };
+  // Freiné : le redemander depuis un onglet compterait double sur la même limite.
+  if (sales && res?.status === 429) {
+    const wait = Number(res.headers.get('retry-after')) || Number(res.headers.get('x-ratelimit-reset')) || 10;
+    holdBack(url, wait, 'sales');
+    throw new ApiError('HTTP 429', 429, wait);
+  }
   // Un défi dès l'envoi direct : le relais en déclencherait un second, inutile.
   const direct = challengeOf(res);
   if (direct) throw Object.assign(new ApiError('vérification en deux étapes requise', 403), { challenge: { ...direct, via: 'direct' } });
@@ -904,37 +918,73 @@ export async function getCatalogDetails(items) {
 }
 
 const saleIds = new Map();   // item → identifiant de vente : il ne change jamais
+const bests = new Map();     // item → { at, best } : le moins cher en vente
+const quotes = new Map();    // compte + item → { at, q } : mes copies, tenues à jour par nos propres envois
+const QUOTE_MS = 60 * 1000;
 const saleItem = (kind, id) => ({ itemType: kind === 'bundle' ? 'Bundle' : 'Asset', id: Number(id) });
+const saleKey = (kind, id) => (kind === 'bundle' ? 'Bundle' : 'Asset') + Number(id);
+async function readSaleItems(items) {
+  for (let i = 0; i < items.length; i += 120) for (const d of await getCatalogDetails(items.slice(i, i + 120))) {
+    if (d.collectibleItemId) saleIds.set(d.itemType + d.id, d.collectibleItemId);
+    bests.set(d.itemType + d.id, { at: Date.now(), best: Number(d.lowestResalePrice) || 0 });
+  }
+}
 /** Les identifiants de vente de tout un lot, 120 par requête. */
-export async function prepareSales(items) {
-  const need = items.map(i => saleItem(i.kind, i.id)).filter(i => i.id && !saleIds.has(i.itemType + i.id));
-  for (let i = 0; i < need.length; i += 120) for (const d of await getCatalogDetails(need.slice(i, i + 120))) if (d.collectibleItemId) saleIds.set(d.itemType + d.id, d.collectibleItemId);
+export const prepareSales = (items) => readSaleItems(items.map(i => saleItem(i.kind, i.id)).filter(i => i.id && !saleIds.has(i.itemType + i.id)));
+
+/** Le moins cher en vente, relu au plus une fois par minute (`fresh` : tout de suite). */
+export async function bestResale(kind, id, fresh = false) {
+  const k = saleKey(kind, id);
+  if (fresh || !(Date.now() - bests.get(k)?.at < QUOTE_MS)) await readSaleItems([saleItem(kind, id)]);
+  return bests.get(k)?.best || 0;
 }
 
-/** Ce qu'il faut savoir avant de confirmer : copies vendables, plancher, frais. */
-export async function resaleQuote(userId, kind, id) {
+/** Un numéro qui se vend plus cher que les autres : les 100 premiers, 777, 1234… Jamais vendu avec le lot. Exposé pour les tests. */
+export function rareSerial(n) {
+  const s = String(n ?? '');
+  return Number(n) > 0 && (Number(n) <= 100 || s === '1337' || (s.length > 2 && (/^(\d)\1+$/.test(s) || '123456789'.startsWith(s))));
+}
+/** Dans quel ordre s'en séparer : les numéros ordinaires d'abord, du plus grand au plus petit. */
+const dullFirst = (a, b) => rareSerial(a.serial) - rareSerial(b.serial) || (b.serial || 0) - (a.serial || 0);
+
+/** Ce qu'il faut savoir avant de confirmer : copies vendables, plancher, frais. `params` à false : sans les frais ni le plancher (une requête de moins). */
+export async function resaleQuote(userId, kind, id, { params = true } = {}) {
   const uid = Number(userId), iid = Number(id);
   if (!uid || !iid) throw new ApiError('item inconnu', 0);
   await prepareSales([{ kind, id: iid }]);
-  const cid = saleIds.get((kind === 'bundle' ? 'Bundle' : 'Asset') + iid);
+  const cid = saleIds.get(saleKey(kind, iid));
   if (!cid) throw new ApiError('cet item ne se revend pas', 0);
-  const [params, inst] = await Promise.all([
-    apiGet(`${SALES}/${cid}/get-resale-parameters`),
-    apiGet(`${SALES}/${cid}/resellable-instances?${new URLSearchParams({ cursor: '', ownerType: 'User', ownerId: String(uid), limit: '100' })}`)
-  ]);
-  const copies = inst?.itemInstances || [];
-  const free = copies.filter(c => !c.isHeld && c.saleState !== 'OnSale');
-  const sold = copies.filter(c => c.saleState === 'OnSale');
-  return {
-    cid, fee: Number(params?.resalePercentageFee) || 30, minFee: Number(params?.minimumFee) || 1,
-    floor: Number(params?.priceFloor) || 0, owned: copies.length, held: copies.filter(c => c.isHeld).length,
-    onSale: copies.filter(c => c.saleState === 'OnSale').length,
-    copy: free[0] ? { instance: free[0].collectibleInstanceId, product: free[0].collectibleProductId, serial: free[0].serialNumber ?? null } : null,
-    copies: copies.filter(c => !c.isHeld).map(c => ({ instance: c.collectibleInstanceId, serial: c.serialNumber ?? null, product: c.collectibleProductId, on: c.saleState === 'OnSale', price: Number(c.price ?? c.resalePrice) || 0 })),
+  const page = (cursor) => apiGet(`${SALES}/${cid}/resellable-instances?${new URLSearchParams({ cursor, ownerType: 'User', ownerId: String(uid), limit: '100' })}`, { gate: 'sales' });
+  const [par, inst] = await Promise.all([params ? saleParams(cid) : null, page('')]);
+  const all = [...(inst?.itemInstances || [])];
+  // Plus de 100 copies : la suite, 1 000 au plus.
+  for (let next = inst?.nextPageCursor, n = 1; next && n < 10; n++) { const more = await page(next); all.push(...(more?.itemInstances || [])); next = more?.nextPageCursor; }
+  const copies = all.filter(c => !c.isHeld).map(c => ({ instance: c.collectibleInstanceId, product: c.collectibleProductId, serial: c.serialNumber ?? null, rare: rareSerial(c.serialNumber),
+    on: c.saleState === 'OnSale', price: Number(c.price ?? c.resalePrice) || 0 }));
+  const sold = copies.filter(c => c.on);
+  const q = {
+    cid, fee: Number(par?.resalePercentageFee) || 30, minFee: Number(par?.minimumFee) || 1, floor: Number(par?.priceFloor) || 0,
+    owned: all.length, held: all.length - copies.length, onSale: sold.length,
+    copy: copies.filter(c => !c.on).sort(dullFirst)[0] || null, copies,
     // 7 déc. : la copie déjà en vente, pour « Modifier le prix » (son prix si Roblox le donne, sinon 0)
-    listed: sold[0] ? { instance: sold[0].collectibleInstanceId, product: sold[0].collectibleProductId, serial: sold[0].serialNumber ?? null,
-      price: Number(sold[0].price ?? sold[0].resalePrice) || 0 } : null
+    listed: sold[0] || null
   };
+  quotes.set(`${uid}:${saleKey(kind, iid)}`, { at: Date.now(), q, params });
+  return q;
+}
+/** Frais et plancher d'un item, gardés 10 min. */
+const paramsOf = new Map();
+async function saleParams(cid) {
+  const hit = paramsOf.get(cid);
+  if (hit && Date.now() - hit.at < 600e3) return hit.v;
+  const v = await apiGet(`${SALES}/${cid}/get-resale-parameters`, { gate: 'sales' });
+  paramsOf.set(cid, { at: Date.now(), v });
+  return v;
+}
+/** Le devis de moins d'une minute, sinon un neuf : une vente en lot ne relit pas les copies à chaque envoi. */
+export function recentQuote(userId, kind, id, { params = true } = {}) {
+  const hit = quotes.get(`${Number(userId)}:${saleKey(kind, id)}`);
+  return hit && Date.now() - hit.at < QUOTE_MS && (hit.params || !params) ? hit.q : resaleQuote(userId, kind, id, { params });
 }
 
 /** Ce que le vendeur touche : le prix moins les frais Roblox. Exposé pour les tests. */
@@ -950,13 +1000,15 @@ export async function putOnSale(userId, kind, id, price, headers = {}, edit = fa
   const copy = edit ? q.listed : q.copy;
   if (!copy) throw new ApiError(edit ? 'aucune copie en vente' : q.held ? 'toutes tes copies sont en hold' : 'aucune copie à mettre en vente', 0);
   if (!(p >= Math.max(1, q.floor))) throw new ApiError(`prix minimum : ${q.floor} R$`, 0);
+  const url = `${SALES}/${q.cid}/instance/${copy.instance}/resale`;
   try {
-    await apiPost(`${SALES}/${q.cid}/instance/${copy.instance}/resale`,
-      { price: p, isOnSale: true, sellerId: Number(userId), sellerType: 'User', collectibleProductId: copy.product }, headers, 'PATCH');
+    await through(url, () => apiPost(url,
+      { price: p, isOnSale: true, sellerId: Number(userId), sellerType: 'User', collectibleProductId: copy.product }, headers, 'PATCH'), 'sales');
   } catch (e) {
     if (isChallenge(e)) e.challenge ||= true;
     throw e;
   }
+  quotes.delete(`${Number(userId)}:${saleKey(kind, id)}`);
   return { ok: true, price: p, net: resaleNet(p, q.fee, q.minFee), serial: copy.serial, edit: !!edit };
 }
 
@@ -964,24 +1016,48 @@ export async function putOnSale(userId, kind, id, price, headers = {}, edit = fa
  * La vente en lot (25 déc.) : `count` copies du même item à `price`, ou toutes retirées (`off`). Celles déjà en vente
  * d'abord : elles changent de prix. Relançable : une copie déjà au bon prix, ou dans `done`, n'est pas renvoyée ; une
  * erreur porte `done`, pour reprendre après une pause ou un code.
- * `only` : seulement ces copies-là (content/item-sell.js).
- * shortcut: 100 copies d'un même item au plus, suivre le curseur de resellable-instances si quelqu'un en a davantage.
+ * `only` : seulement ces copies-là (content/item-sell.js). Sans lui, un numéro rare n'est jamais mis en vente : `kept`.
+ * Une requête par copie (Roblox n'en a pas de groupée), plus une pour lire les copies si on ne les connaît pas déjà.
  */
 export async function sellMany(userId, kind, id, { price = 0, count = 1, off = false, only = null, done = [], headers = {} } = {}) {
-  const p = Math.floor(Number(price)), sent = [...done];
-  const step = async (run) => { try { return await run(); } catch (e) { if (isChallenge(e)) e.challenge ||= true; e.done = sent; throw e; } };
-  const q = await step(() => resaleQuote(userId, kind, id));
-  if (!off && !(p >= Math.max(1, q.floor))) throw new ApiError(`prix minimum : ${q.floor} R$`, 0);
-  const pick = only ? q.copies.filter(c => only.includes(c.instance) && (c.on || !off)) : off ? q.copies.filter(c => c.on) : [...q.copies].sort((a, b) => b.on - a.on).slice(0, Math.max(0, Math.floor(Number(count)) || 0));
-  if (!pick.length && !off) throw new ApiError(q.held ? 'toutes tes copies sont en hold' : 'aucune copie à mettre en vente', 0);
+  const p = Math.floor(Number(price)), sent = [...done], key = `${Number(userId)}:${saleKey(kind, id)}`;
+  if (!off && !(p >= 1)) throw new ApiError('prix minimum : 1 R$', 0);
+  const step = async (run) => {
+    try { return await run(); } catch (e) {
+      if (isChallenge(e)) e.challenge ||= true;
+      if (!e.challenge && !e.isRate) quotes.delete(key);        // une copie vendue ou partie entre-temps : on relira
+      e.done = sent; throw e;
+    }
+  };
+  const q = await step(() => recentQuote(userId, kind, id, { params: false }));
+  if (!off && p < q.floor) throw new ApiError(`prix minimum : ${q.floor} R$`, 0);
+  const want = Math.max(0, Math.floor(Number(count)) || 0);
+  let pick, kept = [];
+  if (only) pick = q.copies.filter(c => only.includes(c.instance) && (c.on || !off));
+  else if (off) pick = q.copies.filter(c => c.on || sent.includes(c.instance));
+  else {
+    // Celles déjà passées restent dans le compte : une reprise ne va pas en chercher d'autres.
+    const line = [...q.copies].sort((a, b) => sent.includes(b.instance) - sent.includes(a.instance) || b.on - a.on || dullFirst(a, b));
+    pick = line.filter(c => c.on || !c.rare).slice(0, want);
+    kept = pick.length < want ? line.filter(c => !c.on && c.rare).map(c => c.serial).sort((a, b) => a - b) : [];
+  }
+  if (!pick.length && !off && !kept.length) throw new ApiError(q.held ? 'toutes tes copies sont en hold' : 'aucune copie à mettre en vente', 0);
   for (const c of pick) {
     if (sent.includes(c.instance) || (!off && c.on && c.price === p)) continue;
-    await step(() => apiPost(`${SALES}/${q.cid}/instance/${c.instance}/resale`,
-      { price: off ? c.price : p, isOnSale: !off, sellerId: Number(userId), sellerType: 'User', collectibleProductId: c.product }, headers, 'PATCH'));
+    const url = `${SALES}/${q.cid}/instance/${c.instance}/resale`;
+    try {
+      await step(() => through(url, () => apiPost(url,
+        { price: off ? c.price : p, isOnSale: !off, sellerId: Number(userId), sellerType: 'User', collectibleProductId: c.product }, headers, 'PATCH'), 'sales'));
+    } catch (e) {
+      // Refusé : si c'est le prix plancher, le dire clairement (lu seulement dans ce cas).
+      const floor = !off && e.status === 400 ? Number((await saleParams(q.cid).catch(() => null))?.priceFloor) || 0 : 0;
+      throw p < floor ? Object.assign(new ApiError(`prix minimum : ${floor} R$`, 0), { done: sent }) : e;
+    }
     headers = {};                       // un code ne vaut que pour un envoi
     sent.push(c.instance);
+    c.on = !off; if (!off) c.price = p;
   }
-  return { ok: true, total: pick.length };
+  return { ok: true, total: pick.length, kept };
 }
 
 /** Roblox exige une verification en deux etapes : l'extension ne la passe pas. */
