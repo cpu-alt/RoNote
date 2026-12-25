@@ -15,7 +15,7 @@ export function lite(detail, myId) {
   const offers = detail?.offers || [], mine = offers.find(o => Number(o.user?.id) === Number(myId));
   const theirs = offers.find(o => o !== mine);
   if (!mine || !theirs) return null;
-  const side = (o) => ({ rx: o.robux || 0, it: (o.userAssets || []).map(i => [i.assetId || 0, i.bundleId || 0, i.name || '', i.recentAveragePrice || 0]) });
+  const side = (o) => ({ rx: o.robux || 0, it: (o.userAssets || []).map(i => [i.assetId || 0, i.bundleId || 0, i.name || '', i.recentAveragePrice || 0, Number(i.serialNumber) || 0, i.stock || 0]) });
   return { give: side(mine), get: side(theirs) };
 }
 
@@ -36,6 +36,9 @@ export function priceAt(points, at) {
   const [, v, r] = points[i], usual = median(points.map(p => p[2]).filter(Boolean));
   return v || (usual && r > usual * 1.5 ? usual : r);
 }
+
+/** 69, 1337, 777… */
+export const funSerial = (n) => [67, 69, 404, 420, 1234, 1337, 6969].includes(n) || /^(\d)\1{2,}$/.test(String(n));
 
 const dayKey = (at) => { const d = new Date(at); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
 const nextDay = (at) => { const d = new Date(at); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(); };
@@ -68,13 +71,13 @@ export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50,
   for (const { at } of days) { if (prev) pause = Math.max(pause, Math.round((at - prev) / 864e5) - 1); run = prev && nextDay(prev) === at ? run + 1 : 1; prev = at; streak = Math.max(streak, run); }
 
   // --- les items, pour les trades dont le détail est lu ---
-  const read = (at) => ([assetId, bundleId, name, rap]) => {
+  const read = (at) => ([assetId, bundleId, name, rap, serial = 0, stock = 0]) => {
     const r = resolveItem({ assetId, bundleId, name }, cat);
     // Le RAP gardé avec le trade ne sert que si Rolimon's ne connaît pas l'item (limiteds UGC).
     const full = r.value || rap, pid = r.legacyAssetId || r.assetId || r.bundleId, listed = !!(cat?.assets?.[pid] || cat?.bundles?.[pid]);
     // `soft` : un prix à ne pas croire sur parole, un projected sans value ou un limited que Rolimon's ne suit pas.
     const soft = r.noValue && (r.projected || (!!cat?.ready && !listed));   // Rolimon's coupé : tout est au RAP, rien n'est écarté
-    return { key: r.bundleId ? 'b' + r.bundleId : 'a' + (r.legacyAssetId || r.assetId), name: r.name, worth: Math.round(soft ? full * keep / 100 : full), day: Math.round(priceAt(px[pid], at)), pid: listed ? pid : 0, soft, rare: r.rare, demand: r.demand, thumbs: thumbKeysFor(r) };
+    return { key: r.bundleId ? 'b' + r.bundleId : 'a' + (r.legacyAssetId || r.assetId), name: r.name, serial, stock, worth: Math.round(soft ? full * keep / 100 : full), day: Math.round(priceAt(px[pid], at)), pid: listed ? pid : 0, soft, rare: r.rare, demand: r.demand, thumbs: thumbKeysFor(r) };
   };
   const rated = [];
   for (const x of list) {
@@ -100,6 +103,9 @@ export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50,
   const received = rated.flatMap(x => x.get.map(i => ({ ...i, at: x.at }))).filter(i => i.worth && !i.soft);
   const given = rated.flatMap(x => x.give.map(i => ({ ...i, at: x.at }))).filter(i => i.worth && !i.soft);
   const star = maxBy(received, i => i.worth);
+  // Les serials reçus : le plus petit, et un numéro qui fait sourire.
+  const numbered = rated.flatMap(x => x.get.filter(i => i.serial > 0).map(i => ({ ...i, at: x.at }))), low = maxBy(numbered, i => -i.serial);
+  const serials = low && { low, fun: numbered.find(i => i.key + i.serial !== low.key + low.serial && funSerial(i.serial)) || null, small: new Set(numbered.filter(i => i.serial < 100).map(i => i.key + i.serial)).size };
   // Parti, et jamais revenu depuis dans un trade.
   const gone = maxBy(given.filter(i => i.key !== star?.key && !received.some(r => r.key === i.key && r.at >= i.at)), i => i.worth);
 
@@ -137,7 +143,7 @@ export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50,
     hours, week, pause, days, topDay: maxBy(days, d => d.n), streak, partners: mates.length, top: mates.slice(0, 3),
     items: sum(rated, x => x.give.length + x.get.length), moved: sum(rated, x => x.r),
     wins, sure: sure.length, winRate: sure.length ? Math.round(wins / sure.length * 100) : null, net: sum(sure, x => x.net),
-    best, worst, huge, need, settled, star, gone, regular, flash, inTrades, account, biggest: Math.max(0, ...rated.map(x => x.give.length + x.get.length))
+    best, worst, huge, need, settled, star, serials, gone, regular, flash, inTrades, account, biggest: Math.max(0, ...rated.map(x => x.give.length + x.get.length))
   };
   const styles = list.length ? stylesOf(stats, rated) : [];
   return { ...stats, styles, style: styles[0] || null };
@@ -158,6 +164,13 @@ export function robuxYear(tx, cat) {
   const known = [1365767, 1029025, 11748356, 1235488, 20573078, 48545806, 21070012].map(id => resolveItem({ assetId: id }, cat))
     .filter(i => i.value > 0 && spent / i.value >= 1.5).sort((a, b) => b.value - a.value)[0];
   return { spent, earned, out: clean(out), inn: clean(inn), like: known ? { name: known.name, n: Math.floor(spent / known.value), thumbs: thumbKeysFor(known) } : null };
+}
+
+/** Ce que Rolimon's publie sur le joueur. Les annonces et le rang sont ceux de toujours ; un badge a sa date. */
+export function roliYear(info, year) {
+  if (!info || !(info.ads || info.rank || info.badges?.length)) return null;
+  const [from, to] = yearRange(year);
+  return { ads: info.ads, rank: info.rank, total: info.badges.length, badges: info.badges.filter(b => b.at >= from && b.at < to).sort((a, b) => b.at - a.at) };
 }
 
 /** `n` points au plus, le premier, le dernier et le sommet toujours gardés. */

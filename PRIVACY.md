@@ -30,7 +30,7 @@ From your browser, while you are signed in to Roblox:
 ## Where it is stored
 
 In your browser's **local storage**, on your computer: settings, trade tracking, account value
-history, log, completed trades read for "My year" (items, date and partner; read ahead in
+history, log, completed trades read for "My year" (items, serials, date and partner; read ahead in
 December and January) and Robux totals, imported images and
 sounds.
 
@@ -47,7 +47,7 @@ trade tracking. For data an option sent elsewhere, see [Deleting your data](#del
 | Site | Why | What it receives |
 |---|---|---|
 | Roblox (`roblox.com` and its image servers) | Trades, items, profiles, prices, sales, messages, avatar | The request, with the Roblox session of your browser, as when you browse the site |
-| Rolimon's (`rolimons.com`) | Item values, price histories, deals, public player profiles | The page requested. For a profile, the player's public Roblox ID: yours for the portfolio, theirs for a card |
+| Rolimon's (`rolimons.com`) | Item values, price histories, deals, public player profiles | The page requested. For a profile, the player's public Roblox ID: yours for the portfolio and "My year", theirs for a card |
 
 Rolimon's can be **turned off** in the settings: RoNote then uses the RAP given by Roblox.
 

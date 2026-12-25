@@ -1,3 +1,4 @@
+import { melt } from '../wrapped/noel.js';
 import { B } from '../common/shim.js';
 import { mountQuickCode } from './autocode-quick.js';
 import { takeSetupFlag, SETUP_FLAG } from '../common/autocode-beside.js';
@@ -1798,23 +1799,26 @@ function newsPending() {
 function yearPending() {
   try { return localStorage.getItem('ronote:year') !== String(yearOf()); } catch { return false; }
 }
-function yearCard() {
+/** Un petit mot de trader, un par jour. */
+const yearQuip = () => [t('Ton pire trade est dedans. Désolé.'), t('Garanti sans lowball.'), t('Le Père Noël n’accepte pas les projected.'), t('Arrivé sans passer par le hold.')][new Date().getDate() % 4];
+/** `mini` : la même carte en bandeau, une fois l'année déjà ouverte. */
+function yearCard(mini = false) {
   const y = yearOf(), now = new Date(), xmas = now.getMonth() === 11 || now.getDate() <= 6;   // la guirlande part à l'Épiphanie, la neige reste
   const bulbs = Array.from({ length: 18 }, (_, k) => {
     const w = 400 / 3, u = (k % 6 + .5) / 6;
     return `<circle cx="${((Math.floor(k / 6) + u) * w).toFixed(1)}" cy="${(8 + 88 * u * (1 - u)).toFixed(1)}" r="4.6" style="--n:${k % 4}"/>`;
   }).join('');
   const digits = (cls) => `<text class="${cls}" x="150" y="104" text-anchor="middle" textLength="284" lengthAdjust="spacingAndGlyphs">${y}</text>`;
-  return `<button class="h-year" data-year>
+  return `<button class="h-year${mini ? ' mini' : ''}" data-year>
     <span class="hy-snow far"></span><span class="hy-snow"></span>
     ${xmas ? `<svg class="hy-lights" viewBox="0 0 400 44" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path d="M0 4q66.7 44 133.3 0q66.7 44 133.3 0q66.7 44 133.4 0"/>${bulbs}</svg>` : ''}
     <svg class="hy-year" viewBox="0 0 300 116" aria-hidden="true">
       <clipPath id="hy-cap"><path d="M0-10H300V32q-10 14-20 0q-13 24-26 0q-9 12-18 0q-12 20-24 0q-15 30-30 0q-11 14-22 0q-13 24-26 0q-10 12-20 0q-14 28-28 0q-12 18-24 0q-9 12-18 0q-11 24-22 0q-11 14-22 0z"/></clipPath>
       ${digits('hy-n')}<g clip-path="url(#hy-cap)">${digits('hy-c')}</g></svg>
-    <span class="hy-t">${t('Ton année {y} est prête', { y })}</span>
-    <span class="hy-s">${t('Tes trades de l’année, mis en scène')}</span>
+    <span class="hy-t">${mini ? t('Ton année de trade') : t('Ton année {y} est prête', { y })}</span>
+    <span class="hy-s">${yearQuip()}</span>
     <svg class="hy-ground" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34Q70 4 150 24T300 20T400 30V90H0z"/><path d="M0 52Q90 26 190 46T400 40V90H0z"/></svg>
-    <span class="hy-go">${ic('play')}${t('Découvrir')}</span>
+    <span class="hy-go">${ic('play')}${mini ? t('Revoir') : t('Découvrir')}${xmas ? `<svg class="hy-melt" viewBox="0 0 130 15" preserveAspectRatio="none" aria-hidden="true"><path d="${melt(130, 15, 4)}"/></svg>` : ''}</span>
   </button>`;
 }
 function openYear() {
@@ -2155,14 +2159,7 @@ function renderHome(entering) {
     : '';
 
   const bigYear = inSeason() && yearPending();
-  const year = inSeason() && !bigYear
-    ? `<button class="h-news" data-year>
-        <span class="h-news-ic">${ic('play')}</span>
-        <span class="jr-m"><span class="jr-t">${t('Ton année {y} est prête', { y: yearOf() })}</span>
-          <span class="jr-s">${t('Tes trades de l’année, mis en scène')}</span></span>
-        <i class="h-go">${ic('chevron')}</i>
-      </button>`
-    : '';
+  const year = inSeason() && !bigYear ? yearCard(true) : '';
 
   const news = newsPending()
     ? `<button class="h-news" data-news>

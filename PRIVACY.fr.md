@@ -30,8 +30,8 @@ Depuis ton navigateur, quand tu es connecté à Roblox :
 ## Où c'est rangé
 
 Dans le **stockage local** de ton navigateur, sur ton ordinateur : réglages, suivi des trades,
-historique de la valeur du compte, journal, trades terminés relus pour « Mon année » (items, date et
-partenaire ; lus d'avance en décembre et janvier) et totaux de Robux, images et sons importés.
+historique de la valeur du compte, journal, trades terminés relus pour « Mon année » (items, serials,
+date et partenaire ; lus d'avance en décembre et janvier) et totaux de Robux, images et sons importés.
 
 **Synchroniser mes appareils (coupé par défaut).** La synchronisation de ton navigateur (Google, Microsoft
 ou Mozilla) transporte alors vers tes autres appareils : tes réglages, ta Watchlist, les joueurs suivis,
@@ -47,7 +47,7 @@ réglages ou le suivi des trades. Pour ce qu'une option a envoyé ailleurs, voir
 | Site | Pourquoi | Ce qu'il reçoit |
 |---|---|---|
 | Roblox (`roblox.com` et ses serveurs d'images) | Trades, items, profils, prix, ventes, messages, avatar | La demande, avec la session Roblox de ton navigateur, comme quand tu visites le site |
-| Rolimon's (`rolimons.com`) | Values des items, historiques de prix, deals, profils publics des joueurs | La page demandée. Pour un profil, l'identifiant Roblox public du joueur : le tien pour le portefeuille, le sien pour une fiche |
+| Rolimon's (`rolimons.com`) | Values des items, historiques de prix, deals, profils publics des joueurs | La page demandée. Pour un profil, l'identifiant Roblox public du joueur : le tien pour le portefeuille et « Mon année », le sien pour une fiche |
 
 Rolimon's **se coupe** dans les réglages : RoNote utilise alors le RAP donné par Roblox.
 

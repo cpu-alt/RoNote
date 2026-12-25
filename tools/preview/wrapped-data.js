@@ -10,7 +10,7 @@ export function flexTrades(year, lite) {
   for (let i = 0; i < 164; i++) {
     const at = new Date(year, 0, 3 + Math.floor(Math.pow(rnd(), .8) * 340), 15).getTime(), k = rnd() < .16 ? 0 : Math.floor(rnd() * 60);
     const hour = [21, 22, 20, 23, 18, 19, 0, 1, 13, 16, 21, 22, 9, 17][Math.floor(rnd() * 14)];
-    const pick = (n) => Array.from({ length: n }, () => pool[3 + Math.floor(rnd() * (pool.length - 3))] || pool[5]).map(x => ({ assetId: x[0], name: x[1] }));
+    const pick = (n) => Array.from({ length: n }, () => pool[3 + Math.floor(rnd() * (pool.length - 3))] || pool[5]).map((x, k) => ({ assetId: x[0], name: x[1], serialNumber: (i * 37 + k * 11) % 9000 + 7 }));
     out.push({ id: i, at: at + (hour - 15) * 36e5, partner: { id: 100 + k, name: names[k] || 'joueur_' + k }, d: lite({ offers: [{ user: { id: 1 }, robux: 0, userAssets: pick(1 + Math.floor(rnd() * 3)) }, { user: { id: 2 }, robux: rnd() < .2 ? 500 : 0, userAssets: pick(1 + Math.floor(rnd() * 2)) }] }, 1) });
   }
   const it = (n) => ({ assetId: ITEMS[n][0], name: ITEMS[n][1] }), best = new Date(year, 7, 14, 18).getTime();
@@ -24,3 +24,6 @@ export const flexTx = { purchasesTotal: -184320, tradeSystemCostsTotal: -61500, 
   currencyPurchasesTotal: 118000, salesTotal: 74210, tradeSystemEarningsTotal: 32900, premiumStipendsTotal: 26400, incomingRobuxTotal: 251510 };
 /** Des prix qui montent dans l'année : le trade le plus beau au jour dit n'est pas celui d'aujourd'hui. */
 export const flexPx = (year) => Object.fromEntries(ITEMS.filter(x => x[2]).map(([id, , v], k) => [id, Array.from({ length: 24 }, (_, i) => [new Date(year, 0, 1 + i * 15).getTime(), Math.round(v * (0.62 + 0.38 * i / 23 + (k % 3) * 0.05) / 500) * 500, Math.round(v * 0.8)])]));
+/** Un profil Rolimon's d'exemple : annonces, rang, badges datés. */
+export const flexRoli = (year) => ({ ads: 25902, rank: 1786, badges: ['value_1m', 'own_5_noob', 'verified', 'value_500k', 'own_1_dominus', 'own_50_of_1_item', 'own_lucky_cat_uaid', 'own_1_serial_1_to_9', 'own_1_immortal_sword', 'create_10000_trade_ads']
+  .map((id, i) => ({ id, at: new Date(id === 'verified' ? year - 4 : year, i, 12).getTime() })) });

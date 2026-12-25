@@ -1604,7 +1604,9 @@ export async function getPlayerInfo(userId) {
     scannedAt: Number(j.last_scan) ? Number(j.last_scan) * 1000 : 0,
     private: !!j.privacy_enabled,
     terminated: !!j.terminated,
-    lastOnline: Number(j.last_online) ? Number(j.last_online) * 1000 : 0
+    lastOnline: Number(j.last_online) ? Number(j.last_online) * 1000 : 0,
+    ads: Number(j.num_trade_ads) || 0,
+    badges: Object.entries(j.rolibadges || {}).map(([id, at]) => ({ id, at: Number(at) * 1000 || 0 }))
   };
 }
 

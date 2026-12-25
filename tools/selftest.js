@@ -948,14 +948,14 @@ try {
     // Mon année : chaque scène dessinée, une année vide comprise.
     await import('../src/background/wrapped.js');
     const yStats = await import('../src/wrapped/stats.js'), yScenes = await import('../src/wrapped/scenes.js');
-    const yTrades = Array.from({ length: 12 }, (_, i) => ({ id: i, at: new Date(2026, 2, 1 + (i >> 1)).getTime(), partner: { id: 5, name: 'Un' }, d: { give: { rx: 0, it: [[i % 2 ? 1 : 3, 0, 'A', 100]] }, get: { rx: 10, it: [[2, 0, 'B', 900]] } } }));
+    const yTrades = Array.from({ length: 12 }, (_, i) => ({ id: i, at: new Date(2026, 2, 1 + (i >> 1)).getTime(), partner: { id: 5, name: 'Un' }, d: { give: { rx: 0, it: [[i % 2 ? 1 : 3, 0, 'A', 100]] }, get: { rx: 10, it: [[2, 0, 'B', 900, i + 69, 0]] } } }));
     await import('../src/wrapped/music.js'); await import('../src/wrapped/styles.js'); const yMelt = (await import('../src/wrapped/noel.js')).melt(120, 30, 4);
-    const yData = (trades, portfolio, tx) => ({ ...yStats.yearStats({ trades, portfolio, year: 2026 }), robux: yStats.robuxYear(tx, null), show: true, me: { name: '<b>moi', created: 0, img: '' } });
+    const yData = (trades, portfolio, tx) => ({ ...yStats.yearStats({ trades, portfolio, year: 2026 }), robux: yStats.robuxYear(tx, null), roli: tx ? yStats.roliYear({ ads: 40, rank: 3, badges: ['value_1m', 'own_5_noob', 'badge_inconnu', 'own_lucky_cat_uaid'].map(id => ({ id, at: new Date(2026, 3, 1).getTime() })) }, 2026) : null, show: true, me: { name: '<b>moi', created: 0, img: '' } });
     const yOne = yData(yTrades, [{ at: new Date(2026, 1, 1).getTime(), v: 10 }, { at: new Date(2026, 3, 1).getTime(), v: 90 }], { purchasesTotal: -40 }), yList = yScenes.playlist(yOne), yBox = document.createElement('div');
     const yBad = yList.filter((x) => { yBox.innerHTML = yScenes.sceneHtml(x.id, yOne); return !yBox.textContent.trim() || /undefined|NaN|\[object/.test(yBox.innerHTML) || yBox.querySelector('b b') || !yScenes.sayScene(x.id, yOne); });
     check('mon année : chaque scène se dessine, deux sur une année vide, jamais deux fonds pareils de suite',
-      [yBad.map(x => x.id), yList.length, yScenes.playlist(yData([], [])).map(x => x.id), yList.some((x, i) => i && x.room === yList[i - 1].room)], [[], 14, ['intro', 'final'], false]);
-    check('mon année : départ sans attendre les détails', [yScenes.playlist(yOne, true).map(x => x.id).slice(-1)[0], yScenes.playlist({ ...yOne, read: 0 }).some(x => x.id === 'best')], ['account', false]);
+      [yBad.map(x => x.id), yList.length, yScenes.playlist(yData([], [])).map(x => x.id), yList.some((x, i) => i && x.room === yList[i - 1].room)], [[], 17, ['intro', 'final'], false]);
+    check('mon année : départ sans attendre les détails', [yScenes.playlist(yOne, true).map(x => x.id).slice(-1)[0], yScenes.playlist({ ...yOne, read: 0 }).some(x => x.id === 'best')], ['badges', false]);
     check('mon année : la neige fondue reste dans son cadre', [/NaN|undefined/.test(yMelt), Math.max(...yMelt.match(/-?[\d.]+/g).map(Number)) <= 120], [false, true]);
     check('mon année : la carte à partager', (await import('../src/wrapped/card.js')).drawCard(yOne, null, null).height, 1350);
     const fw = await import('../src/flex/wallet.js');

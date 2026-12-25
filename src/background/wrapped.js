@@ -14,7 +14,7 @@ import * as api from '../common/api.js';
 import { getCatalog } from '../common/roli.js';
 import { getPortfolio } from '../common/state.js';
 import { eachLimit, inSeason, newestEntries, serialQueue, sleep, yearOf } from '../common/utils.js';
-import { lite, robuxYear, yearStats, yearRange } from '../wrapped/stats.js';
+import { lite, robuxYear, roliYear, yearStats, yearRange } from '../wrapped/stats.js';
 
 const KEY = 'wrapped', READY = 'wrappedReady', GATE = 'trades-v1';
 const PAGES = 5, BATCH = 60;
@@ -31,9 +31,9 @@ async function load(id) {
   if (live?.id === id) return live.rec;
   const all = (await B.storage.local.get(KEY))[KEY] || {};
   live = { id, rec: all[id] || { at: 0, listed: false, cursor: '', trades: {} } };
-  // Avant le 25 déc. au soir, un trade à un seul côté était gardé tel quel : la v2 le relit.
-  if (!live.rec.v) for (const x of Object.values(live.rec.trades)) if (x.d && !(x.d.give.it.length && x.d.get.it.length)) { delete x.d; x.b = 1; }
-  live.rec.v = 1;
+  // Ce qui a été lu avant la version 2 l'est une dernière fois : il y manque les serials, et parfois un côté entier.
+  if (live.rec.v !== 2) for (const x of Object.values(live.rec.trades)) delete x.d;
+  live.rec.v = 2;
   return live.rec;
 }
 async function save(id, rec) {
@@ -212,14 +212,15 @@ export async function wrappedData(me, year, settings) {
   delete s.need;
   s.robux = robuxYear(rec.tx?.d, cat);
 
-  const items = [s.best, s.worst, s.huge].filter(Boolean).flatMap(x => [...x.give, ...x.get]).concat([s.star, s.gone, s.regular?.item, s.flash?.item, s.robux?.like].filter(Boolean));
+  const items = [s.best, s.worst, s.huge].filter(Boolean).flatMap(x => [...x.give, ...x.get]).concat([s.star, s.gone, s.serials?.low, s.serials?.fun, s.regular?.item, s.flash?.item, s.robux?.like].filter(Boolean));
   const faces = s.top.map(p => p.id).join();
   if (people?.key !== me + faces || Date.now() - people.at > 10 * 60e3) people = { key: me + faces, at: Date.now(), got: Promise.all([
     safe(() => api.getUserHeadshots(s.top.map(p => p.id)), {}),
     safe(() => api.avatarThumbnail(me, 'avatar'), null),
-    safe(() => api.getUserProfile(me), null)
+    safe(() => api.getUserProfile(me), null),
+    settings.useRolimons ? safe(() => api.getPlayerInfo(me), null) : null
   ]) };
-  const [[heads, avatar, profile]] = await Promise.all([people.got, pictures([...new Set(items)])]);
+  const [[heads, avatar, profile, roli]] = await Promise.all([people.got, pictures([...new Set(items)])]);
   s.top.forEach(p => { p.img = heads?.[p.id] || ''; });
-  return { ...s, me: { id: me, name: profile?.name || '', created: profile?.created || 0, img: avatar?.imageUrl || '' } };
+  return { ...s, roli: roliYear(roli, year), me: { id: me, name: profile?.name || '', created: profile?.created || 0, img: avatar?.imageUrl || '' } };
 }

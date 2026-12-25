@@ -4,7 +4,7 @@ const mem = {};
 globalThis.browser = { runtime: { id: 'test', getURL: (p) => p }, storage: { onChanged: { addListener() {} },
   local: { get: async (k) => (k == null ? structuredClone(mem) : Object.fromEntries([].concat(k).filter(x => x in mem).map(x => [x, structuredClone(mem[x])]))), set: async (o) => { Object.assign(mem, structuredClone(o)); }, remove: async () => {} } } };
 const { STYLES } = await import('../src/wrapped/styles.js');
-const { yearStats, robuxYear, lite, priceAt } = await import('../src/wrapped/stats.js'), { yearOf, inSeason } = await import('../src/common/utils.js');
+const { yearStats, robuxYear, roliYear, lite, priceAt } = await import('../src/wrapped/stats.js'), { yearOf, inSeason } = await import('../src/common/utils.js');
 
 let passed = 0, failed = 0;
 function check(label, got, expected) {
@@ -58,6 +58,11 @@ const styles = (list) => yearStats({ trades: list, cat, year: 2026 }).styles;
 check('titres : la nuit et le même partenaire', styles(many(30, i => tr(i, at(i % 9, 1 + i % 27, 2), 7, [1], [1]))).map(x => x.id).sort(), ['duo', 'night', 'swapper']);
 check('styles : que des gains, Sniper retenu avec son chiffre', styles(many(25, i => tr(i, at(i % 9, 1 + i, 15), i + 1, [1], [2]))).find(x => x.id === 'sniper'), { id: 'sniper', n: 100 });
 check('titres : jamais aucun', [styles([trades[0]])[0].id, STYLES.includes('selective')], ['selective', true]);
+const ser = (id, ...l) => { const x = tr(id, at(3, id), 7, [1], l.map(() => 2)); l.forEach((n, i) => { x.d.get.it[i][4] = n; }); return x; };
+const sl = yearStats({ trades: [ser(1, 412, 69), ser(2, 0, 7)], cat, year: 2026 }).serials;
+check('serials : le plus petit reçu, un numéro qui fait sourire, un serial inconnu ne compte pas', [sl.low.serial, sl.fun.serial, sl.small, yearStats({ trades: [ser(1, 0)], cat, year: 2026 }).serials], [7, 69, 2, null]);
+const rb = roliYear({ ads: 9, rank: 4, badges: [{ id: 'a', at: at(1, 1) }, { id: 'b', at: at(5, 1) }, { id: 'c', at: 0 }] }, 2026);
+check('RoliBadges : ceux de l’année, le dernier d’abord ; profil illisible : pas d’écran', [rb.badges.map(b => b.id), rb.total, roliYear(null, 2026)], [['b', 'a'], 3, null]);
 check('Robux : signes oubliés, lignes à zéro cachées, total déduit s’il manque', [rx.spent, rx.out, rx.earned, rx.like], [700, [['buy', 500]], 90, null]);
 check('Robux illisibles : pas d’écran', [robuxYear(null, cat), robuxYear({ inconnu: 5 }, cat)], [null, null]);
 
