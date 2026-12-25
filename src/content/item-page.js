@@ -2,10 +2,11 @@
  * ==========================================================================
  *  LA COTE SUR LA PAGE D'UN OBJET ROBLOX
  * --------------------------------------------------------------------------
- *  Sur /catalog/{id} et /bundles/{id}, un encart sous le nom : la value (ou
- *  le RAP), le meilleur prix comparé, la demande, la tendance, et un bouton
- *  vers la fiche Rolimon's. Seuls les objets du catalogue Rolimon's (les
- *  limiteds) sont concernés. Refait le 25/12 : une pastille au-dessus du nom.
+ *  Sur /catalog/{id} et /bundles/{id}, une rangée « Value » (ou « RAP » sans
+ *  value) au-dessus de « Best Price », écrite comme elle : le chiffre, puis une
+ *  petite ligne avec la demande, la tendance et le lien Rolimon's, là où
+ *  Roblox met « See More Resellers ». Seuls les objets du catalogue Rolimon's
+ *  (les limiteds) sont concernés.
  *
  *  Script classique : la page Roblox n'accepte pas les imports d'une
  *  extension (voir content/tradedom.js).
@@ -64,116 +65,58 @@
     if (changes.roli && enabled) { infoKey = ''; retryAt = 0; schedule(); }
   });
 
+  // Les tailles de la rangée « Best Price » de Roblox, relevées sur la page (25/12).
   const CSS = `
-    :host{display:block;color:inherit;margin:0 0 14px}
-    .c{padding:12px 14px;border-radius:12px;font:13px/1.25 "Builder Sans","Gotham SSm",system-ui,sans-serif;font-variant-numeric:tabular-nums;
-      background:color-mix(in srgb,currentColor 6%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 13%,transparent)}
-    .top{display:flex;align-items:center;gap:11px}
-    .main{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
-    .main b{font-size:24px;line-height:1.1;font-weight:800;letter-spacing:-.01em}
-    .k{opacity:.65} .main .k{font-size:13px;font-weight:600}
-    .one{display:inline-flex;gap:5px;font-size:13px} .main .one b{font-size:13px;line-height:inherit;letter-spacing:0}
-    .logo{flex:none;width:26px;height:26px;object-fit:contain;display:block}
-    .proj{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:6px;background:#ffc40026;color:#ffc400;font-size:12px;font-weight:700}
-    .proj svg,.rare svg{width:14px;height:14px;display:block} .rare{align-self:center}
-    .go{flex:none;display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:8px;color:inherit;text-decoration:none;font-weight:700;
-      background:color-mix(in srgb,currentColor 11%,transparent);transition:background .15s}
-    .go:hover{background:color-mix(in srgb,currentColor 20%,transparent)} .go:focus-visible{outline:2px solid #5f82ff;outline-offset:2px}
-    .go svg{width:12px;height:12px;opacity:.7}
-    .cells{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:11px;padding-top:10px;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
-    .cells>span{display:grid;gap:2px} .cells .k{font-size:11.5px} .cells b{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700}
-    .bars{display:inline-flex;align-items:flex-end;gap:2px;height:11px} .bars i{width:3px;border-radius:1px;background:currentColor;opacity:.22} .bars i.on{opacity:1}
-    .good{color:#3ddc84}.mid{color:#ffc857}.bad{color:#ff7d88}`;
-
-  const ARROW = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2h6v6M10 2 3 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-
-  /** Le nom de l'objet dans le panneau d'infos : c'est au-dessus qu'on se pose. */
-  function titleEl() {
-    const panel = document.getElementById('item-info-container-frontend');
-    if (!panel) return null;
-    const named = panel.querySelector('h1') || panel.querySelector('h2,[class*="item-name"],[class*="ItemName"]');
-    if (named) return named;
-    // Sinon : le texte le plus gros du panneau, c'est le nom de l'objet.
-    let best = null, size = 0;
-    for (const el of panel.querySelectorAll('span,div,p')) {
-      if (el.childElementCount || !el.textContent.trim() || el.closest('[data-rn]')) continue;
-      const px = parseFloat(getComputedStyle(el).fontSize) || 0;
-      if (px > size) { size = px; best = el; }
-    }
-    return size >= 20 ? best : null;
-  }
+    :host{display:block;color:inherit}
+    a{color:inherit;text-decoration:none} a:hover .v,.go:hover{text-decoration:underline;text-underline-offset:3px} a:focus-visible{outline:2px solid #5f82ff;outline-offset:2px;border-radius:4px}
+    .l1{display:flex;align-items:center;gap:7px;min-height:23px} .l1>a{display:inline-flex;align-items:center;gap:7px}
+    .logo{width:16px;height:16px;object-fit:contain;display:block} .v{font-size:20px;line-height:23px;font-weight:700}
+    .l2{display:flex;flex-wrap:wrap;gap:1px 0;margin-top:5px;font-size:12px;line-height:15px} .l2>*+*::before{content:'·';display:inline-block;width:13px;text-align:center;opacity:.6;font-weight:400}
+    .go{font-weight:600}
+    .m{display:none;font-size:13px} @media (max-width:767px){.m{display:inline}}   /* étroit : Roblox cache la colonne des libellés de prix */
+    .proj{display:inline-flex;align-items:center;gap:4px;color:color-mix(in srgb,#f0a800 82%,currentColor);font-size:13px;font-weight:600} .proj svg,.rare svg{width:14px;height:14px;display:block}`;
 
   function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
 
   const WARN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 1 14h14L8 1.8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 6.4v3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="11.9" r=".95" fill="currentColor"/></svg>';
 
-  /** Le meilleur prix écrit par Roblox sur la page (0 : personne ne vend). */
-  const bestPrice = () => Number((document.querySelector('#item-details .item-price-value .text-robux-lg')?.textContent || '').replace(/\D/g, '')) || 0;
-
-  function draw(data, best) {
-    const cell = (label, body, tone = '') => `<span><span class="k">${label}</span><b class="${tone}">${body}</b></span>`;
-    const ref = data.value > 0 ? data.value : data.rap;
-    const cells = [];
-    if (data.value > 0 && data.rap > 0) cells.push(cell('RAP', esc(number.format(data.rap))));
-    if (data.ru > 0) cells.push(cell('RoUtility', esc(number.format(data.ru))));
-    if (best > 0 && ref > 0) {
-      const gap = Math.round((best / ref - 1) * 100);
-      cells.push(cell(data.value > 0 ? L('Prix contre value', 'Price vs value') : L('Prix contre RAP', 'Price vs RAP'),
-        gap ? `${gap > 0 ? '+' : '−'}${esc(number.format(Math.abs(gap)))} %` : L('Pareil', 'Same'), gap <= -5 ? 'good' : gap >= 15 ? 'bad' : ''));
-    }
-    if (DEMAND[data.demand]) {
-      const tone = data.demand >= 3 ? 'good' : data.demand === 2 ? 'mid' : 'bad';
-      cells.push(cell(L('Demande', 'Demand'), `<span class="bars" aria-hidden="true">${[0, 1, 2, 3, 4].map(i => `<i class="${i < Math.max(1, data.demand) ? 'on' : ''}" style="height:${3 + i * 2}px"></i>`).join('')}</span>${DEMAND[data.demand]}`, tone));
-    }
-    if (TREND[data.trend]) cells.push(cell(L('Tendance', 'Trend'), TREND[data.trend], ['bad', 'mid', '', 'good', 'mid'][data.trend]));
+  function draw(data) {
     const flags = [];
     if (data.projected) flags.push(`<span class="proj" title="${L('RAP gonflé par des reventes, chiffre peu fiable', 'RAP inflated by resales, unreliable figure')}">${WARN}Projected</span>`);
     if (data.rare && globalThis.RoNoteMarks?.DIAMOND) flags.push(`<span class="rare" title="${L('Objet rare selon Rolimon’s', 'Rare item according to Rolimon’s')}">${globalThis.RoNoteMarks.DIAMOND}</span>`);
-    const roliUrl = /^https:\/\/www\.rolimons\.com\/(item|bundle)\/\d+$/.test(data.roliUrl || '') ? data.roliUrl
+    const url = /^https:\/\/www\.rolimons\.com\/(item|bundle)\/\d+$/.test(data.roliUrl || '') ? data.roliUrl
       : data.roliId ? `https://www.rolimons.com/item/${Number(data.roliId)}` : '';
-    return `<style>${CSS}</style><div class="c"><div class="top"><img class="logo" alt="" src="${assetUrl('assets/rolimons-logo.webp')}">
-      <div class="main">${ref > 0 ? `<b>${esc(number.format(ref))}</b>` : ''}<span class="k">${data.value > 0 ? 'Value' : ref > 0 ? `RAP · ${L('pas de value', 'no value')}` : L('Pas de value', 'No value')}</span>${flags.join('')}${cells.length === 1 ? cells[0].replace('<span>', '<span class="one">') : ''}</div>
-      ${roliUrl ? `<a class="go" href="${roliUrl}" target="_blank" rel="noopener noreferrer" title="${L('Voir sur Rolimon’s', 'View on Rolimon’s')}">Rolimon’s ${ARROW}</a>` : ''}</div>
-      ${cells.length > 1 ? `<div class="cells">${cells.join('')}</div>` : ''}</div>`;
+    const link = (cls, body) => url ? `<a class="${cls}" href="${url}" target="_blank" rel="noopener noreferrer">${body}</a>` : `<span class="${cls}">${body}</span>`;
+    const more = [];
+    if (data.value > 0) { if (data.rap > 0) more.push(`RAP ${esc(number.format(data.rap))}`); } else if (data.rap > 0) more.push(L('Pas de value', 'No value'));
+    if (data.ru > 0) more.push(`RoUtility ${esc(number.format(data.ru))}`);
+    if (DEMAND[data.demand]) more.push(`${L('Demande', 'Demand')}${fr ? ' :' : ':'} ${DEMAND[data.demand].toLowerCase()}`);
+    if (TREND[data.trend]) more.push(TREND[data.trend]);
+    return `<style>${CSS}</style><div class="l1">${link('', `<img class="logo" alt="" src="${assetUrl('assets/rolimons-logo.webp')}"><span class="v">${esc(number.format(data.value > 0 ? data.value : data.rap))}</span>`)}<span class="m">${data.value > 0 ? 'Value' : 'RAP'}</span>${flags.join('')}</div>
+      <div class="l2">${more.map(m => `<span>${m}</span>`).join('')}${url ? link('go', L('Voir sur Rolimon’s', 'View on Rolimon’s')) : ''}</div>`;
   }
 
-  // Où l'encart est posé, et de quoi vérifier qu'il y est toujours.
-  let seat = null;
+  let row = null;      // la rangée posée dans la liste de Roblox
 
   function place() {
-    if (!info?.known) { remove(); return; }
-    const panel = document.getElementById('item-info-container-frontend');
-    if (!panel) return;
+    if (!info?.known || !(info.value > 0 || info.rap > 0)) { remove(); return; }
+    const list = document.querySelector('#item-info-container-frontend #item-details');
+    if (!list?.firstElementChild) return;
     if (!host) {
       host = document.createElement('div');
-      host.dataset.rn = 'item-page';
       host._shadow = host.attachShadow({ mode: 'closed' });
+      // Les classes de Roblox : colonnes, couleurs et espacements sont les siens, dans ses deux thèmes.
+      row = document.createElement('div');
+      row.dataset.rn = 'item-page';
+      row.className = 'item-info-row-container';
+      row.innerHTML = '<div class="text-label row-label price-label"></div><div class="row-content"></div>';
+      row.lastChild.append(host);
     }
-    if (!seat?.holds()) {
-      remove();
-      // Sous le nom et l'auteur, juste au-dessus de « Best Price ».
-      let anchor = panel.querySelector('#item-details');
-      if (!anchor) {
-        // Panneau que Roblox a changé : au-dessus du nom, et de la rangée entière s'il la partage avec le panier.
-        anchor = titleEl();
-        if (!anchor?.parentElement) return;
-        for (let p = anchor.parentElement; p && p !== panel; p = anchor.parentElement) {
-          const css = getComputedStyle(p);
-          if (!/flex|grid/.test(css.display) || (css.display.includes('flex') && css.flexDirection.startsWith('column'))) break;
-          anchor = p;
-        }
-      }
-      anchor.before(host);
-      seat = { holds: () => host.isConnected && host.nextElementSibling === anchor };
-    }
-    const best = bestPrice();
-    if (host._drawn !== info || host._best !== best) { host._shadow.innerHTML = draw(info, best); host._drawn = info; host._best = best; }
+    if (list.firstElementChild !== row) list.prepend(row);
+    if (host._drawn !== info) { row.firstChild.textContent = info.value > 0 ? 'Value' : 'RAP'; host._shadow.innerHTML = draw(info); host._drawn = info; }
   }
 
-  function remove() {
-    host?.remove();
-    seat = null;
-  }
+  function remove() { row?.remove(); }
 
   async function run() {
     timer = null;
@@ -219,7 +162,7 @@
   observer = new MutationObserver(() => {
     if (location.href !== seenUrl) { seenUrl = location.href; onItem = !!pageItem(); schedule(); return; }
     if (!onItem || !enabled) return;
-    if (!infoKey || (info?.known && (!host?.isConnected || host._best !== bestPrice()))) schedule();
+    if (!infoKey || (info?.known && !host?.isConnected)) schedule();
   });
   // Branché seulement sur une page d'objet (RoNoteRoute) ; en partir nettoie le bloc.
   if (globalThis.RoNoteRoute) {

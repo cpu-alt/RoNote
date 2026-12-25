@@ -15,6 +15,9 @@ h1{font-size:32px;line-height:1.2;margin:0}.cart{font-size:26px}
 .btn{display:block;width:100%;padding:12px;margin:0 0 10px;border:0;border-radius:8px;font-size:18px;font-weight:600}
 .buy{background:#335fff;color:#fff}.add{background:#fff;color:#111}
 .controls{width:100%}button.t{padding:6px 10px;margin:0 6px 6px 0;border:0;border-radius:4px;background:#553079;color:#fff;cursor:pointer}
+/* Relevé sur roblox.com (25/12) : l'en-tête FLOTTE, un bloc posé après lui passe dessous. */
+.item-details-info-header{float:right;width:100%;margin-bottom:12px}
+#item-details{display:flex;flex-direction:column;gap:12px}.item-info-row-container{display:flex}.row-label{width:150px;flex:none;color:#c8b5de}.row-content{flex:1}
 </style>
 <main>
   <div class="controls">
@@ -24,8 +27,8 @@ h1{font-size:32px;line-height:1.2;margin:0}.cart{font-size:26px}
   </div>
   <div class="thumb"></div>
   <div id="item-info-container-frontend">
-    <div class="shopping-cart"><div class="head"><h1>Perfectly Legitimate Business Hat</h1><span class="cart">🛒</span></div>
-    <div class="by">By Roblox · Owned Items (2)</div>
+    <div class="shopping-cart"><div class="item-details-info-header"><div class="head"><h1>Perfectly Legitimate Business Hat</h1><span class="cart">🛒</span></div>
+    <div class="by">By Roblox · Owned Items (2)</div></div>
     <div id="item-details"></div></div>
   </div>
   <div style="width:100%"><div id="item-details-limited-inventory-container"></div></div>
@@ -53,7 +56,7 @@ document.getElementById('item-details-limited-inventory-container').innerHTML = 
 const mine = Array.from({ length: own }, (_, i) => ({ instance: 'c' + i, serial: q.has('serial') ? 1200 + i * 37 : null, on: i === 1, price: i === 1 ? 900 : 0 }));
 let calls = 0; const sentMsgs = globalThis.sentMsgs = [];
 async function sell(m) {
-  if (m.type === 'ronote:sale-copies') return { quote: { fee: 30, minFee: 1, floor: 10, owned: own + 1, held: 1, rap: cases[pick].rap || 0, copies: mine.map(c => ({ ...c })) } };
+  if (m.type === 'ronote:sale-copies') return { quote: { fee: 30, minFee: 1, floor: 10, best: Number(q.get("best")) || 815, owned: own + 1, held: 1, rap: cases[pick].rap || 0, copies: mine.map(c => ({ ...c })) } };
   if (m.type === 'ronote:2sv') return m.code === '000000' ? { badCode: true } : sell(sell.wait);
   sentMsgs.push(m); await new Promise(r => setTimeout(r, 300)); calls++;
   if (calls === 2 && q.has('slow')) return { wait: 2, done: [m.only[0]] };

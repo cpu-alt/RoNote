@@ -2614,10 +2614,11 @@ async function handleMessage(msg, sender = null) {
     case 'ronote:sale-copies': {
       const me = (await getState()).userId;
       if (!me) return { error: 'non connecté' };
+      if (!await safe(premiumElite, false)) return { locked: true };
       const kind = msg.kind === 'bundle' ? 'bundle' : 'asset', id = Number(msg.id) || 0;
       try {
-        const [quote, cat] = await Promise.all([api.resaleQuote(me, kind, id), safe(async () => getCatalog(await getSettings()), null)]);
-        return { quote: { ...quote, rap: (cat && resolveItem(kind === 'bundle' ? { bundleId: id } : { assetId: id }, cat).rap) || 0 } };
+        const [quote, cat, det] = await Promise.all([api.resaleQuote(me, kind, id), safe(async () => getCatalog(await getSettings()), null), safe(() => api.getCatalogDetails([{ itemType: kind === 'bundle' ? 'Bundle' : 'Asset', id }]), [])]);
+        return { quote: { ...quote, best: Number(det[0]?.lowestResalePrice) || 0, rap: (cat && resolveItem(kind === 'bundle' ? { bundleId: id } : { assetId: id }, cat).rap) || 0 } };
       } catch (e) { return { error: String(e?.message || e) }; }
     }
     case 'ronote:sell-prep':
@@ -2626,6 +2627,7 @@ async function handleMessage(msg, sender = null) {
     case 'ronote:sell-many': {
       const me = (await getState()).userId;
       if (!me) return { error: 'non connecté' };
+      if (msg.only && !await safe(premiumElite, false)) return { error: 'RoNote Elite' };   // la vente depuis la page Roblox
       try {
         return await api.sellMany(me, msg.kind === 'bundle' ? 'bundle' : 'asset', msg.id, { price: msg.price, count: msg.count, off: !!msg.off, only: Array.isArray(msg.only) ? msg.only : null, done: msg.done || [], headers: msg.challengeHeaders || {} });
       } catch (e) {

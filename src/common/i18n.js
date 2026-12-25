@@ -3782,9 +3782,9 @@ const EN = {
   "À perte ?": "At a loss?",
   "Vente en lot": "Bulk sell",
   "Quitte le mode anonyme pour fixer tes prix.": "Leave anonymous mode to set your prices.",
-  "Un encart sous le nom : sa value ou son RAP, le prix comparé, sa demande et sa tendance, avec un bouton vers sa fiche Rolimon's.": "A card below the name: its value or RAP, the price compared, its demand and trend, with a button to its Rolimon's page.",
+  "Une rangée au-dessus de « Best Price » : sa value ou son RAP, sa demande et sa tendance, avec un lien vers sa fiche Rolimon's.": "A row above “Best Price”: its value or RAP, its demand and trend, with a link to its Rolimon's page.",
   "Vente rapide de tes copies": "Quick sell for your copies",
-  "Sur la page d'un limited que tu possèdes : choisis un prix et mets en vente, ou retire, toutes tes copies d'un coup. La liste de Roblox reste à un clic.": "On the page of a limited you own: pick a price and put all your copies on sale, or take them off, at once. Roblox's list stays one click away.",
+  "RoNote Elite : sur la page d'un limited que tu possèdes, mets en vente toutes tes copies d'un coup, repasse sous le moins cher ou retire-les. La liste de Roblox reste à un clic.": "RoNote Elite: on the page of a limited you own, put all your copies on sale at once, go back below the cheapest, or take them off. Roblox's list stays one click away.",
   "trade": "trade",
 };
 

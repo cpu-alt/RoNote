@@ -1015,7 +1015,7 @@ src/
     scrape.js              repli : envoie le trade lu au service worker
     trade-delta.js         bandeau des écarts et cotes sur la page d'un trade
     trade-list.js          écarts sur les listes Reçus / Envoyés / Terminés
-    item-page.js           encart Rolimon's sur la page d'un limited
+    item-page.js           rangée Value / RAP sur la page d'un limited
     item-sell.js           vente rapide de mes copies sur cette page
     page-bg.js             ton image en fond de roblox.com
     smooth.js              préchargement au survol, catalogue allégé, mode léger
@@ -2896,10 +2896,11 @@ item par message `ronote:sell-many` ; le fermer l'arrête. Retirer = le même PA
 passée se redemande. `ronote:sell-prep` lit les `collectibleItemId` de tout le lot (120 par requête), gardés en mémoire.
 Quatre refus de suite arrêtent la file. 100 copies d'un même item au plus.
 
-### Page d'un limited : encart et vente rapide (25 déc.)
+### Page d'un limited : value et vente rapide (25 déc.)
 
-Structure relevée sur roblox.com : l'encart se pose avant `#item-details` ; le meilleur prix se lit dans
-`#item-details .item-price-value .text-robux-lg`. La vente (`content/item-sell.js`) se pose avant
+Structure relevée sur roblox.com : la rangée est le premier enfant de `#item-details`, avec les classes de
+Roblox (l'en-tête au-dessus est flottant : un bloc posé entre les deux passe dessous). Elite : `premiumElite`, contrôlé
+par le worker. La vente (`content/item-sell.js`) se pose avant
 `#item-details-limited-inventory-container` et replie la liste de Roblox (`.item-details-limited-inventory`, hauteur 0)
 sans la retirer. Copies par `ronote:sale-copies`, envois par `ronote:sell-many` avec `only`, cinq copies par message ;
 code 2FA tapé dans le panneau (`ronote:2sv`). Ombre fermée et `isTrusted` : la page ne peut pas déclencher une vente.
