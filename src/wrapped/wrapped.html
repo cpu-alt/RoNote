@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mon année · RoNote</title>
+  <link rel="icon" href="../icons/icon32.png">
+  <link rel="stylesheet" href="wrapped.css">
+</head>
+<body data-step="load">
+  <main class="stage" id="stage" data-theme="blue">
+    <canvas id="view" aria-hidden="true"></canvas>
+    <p class="sr" id="say" aria-live="polite"></p>
+    <div class="bars" id="bars" aria-hidden="true"></div>
+    <button class="side prev" id="prev" type="button" aria-label="Précédent"></button>
+    <button class="side next" id="next" type="button" aria-label="Suivant"></button>
+
+    <section class="cover" id="cover">
+      <h1 id="c-year"></h1>
+      <p class="lead" id="c-lead">Je relis ton année…</p>
+      <div class="gauge" id="c-gauge" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+      <p class="note" id="c-note"></p>
+      <button class="go" id="start" type="button" hidden>Lancer</button>
+      <button class="link" id="skip" type="button" hidden>Voir déjà ce qui est prêt</button>
+    </section>
+  </main>
+
+  <nav class="tools" id="tools" aria-label="Partager">
+    <button id="play" type="button"><i data-ic="pause"></i></button>
+    <button id="sound" type="button"><i data-ic="volume"></i></button>
+    <button id="names" type="button"><i data-ic="eye"></i></button>
+    <hr>
+    <button id="copy" type="button" title="Copier cette image" aria-label="Copier cette image"><i data-ic="copy"></i></button>
+    <button id="image" type="button" title="Télécharger cette image" aria-label="Télécharger cette image"><i data-ic="download"></i></button>
+    <button id="video" class="main" type="button" title="Toute l’année en vidéo"><i data-ic="play"></i><span>Vidéo</span></button>
+  </nav>
+  <button class="close" id="close" type="button" title="Fermer (Échap)" aria-label="Fermer"><i data-ic="x"></i></button>
+  <div class="toast" id="toast" role="status"></div>
+  <script type="module" src="wrapped.js"></script>
+</body>
+</html>

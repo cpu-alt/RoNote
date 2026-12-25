@@ -1,0 +1,71 @@
+/* Mon année : la toile 9:16 au milieu, ses commandes à côté. Tout le reste est dessiné par scenes.js. */
+@font-face {
+  font-family: "Onest"; src: url("../assets/onest.woff2") format("woff2");
+  font-weight: 100 900; font-style: normal; font-display: block;
+}
+:root { --bg: #07080b; --line: rgba(255, 255, 255, .12); --ease: cubic-bezier(.2, .8, .2, 1); color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex; align-items: center; justify-content: center; gap: 20px; overflow: hidden;
+  font: 14px/1.45 "Onest", system-ui, sans-serif; color: #eef1f6; background: var(--bg); -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+[hidden] { display: none !important; }
+.ic { width: 20px; height: 20px; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.stage {
+  --w: min(calc(100vh - 40px), calc((100vw - 140px) * 16 / 9), 1920px);
+  position: relative; height: var(--w); aspect-ratio: 9 / 16; border-radius: 22px; overflow: hidden; background: #2468f2;
+  container-type: size; user-select: none; touch-action: manipulation;
+}
+#view { display: block; width: 100%; height: 100%; }
+.stage[data-theme=paper] { color: #0c0e13; }
+.bars { position: absolute; inset: 2.2% 4% auto; display: flex; gap: 5px; pointer-events: none; }
+.bars i { flex: 1; height: 4px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, currentColor 28%, transparent); }
+.bars i::after { content: ""; display: block; height: 100%; border-radius: 2px; background: currentColor; transform: scaleX(var(--p, 0)); transform-origin: left; }
+.side { position: absolute; top: 5%; bottom: 0; }
+.side:focus-visible { outline-offset: -8px; outline-color: currentColor; }
+.prev { left: 0; width: 32%; } .next { right: 0; width: 68%; }
+
+/* L'attente : le même bleu que la première scène, qui prend la suite sans rupture. */
+.cover {
+  position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start;
+  padding: 0 8cqw 11cqh; background: #2468f2; color: #fff;
+}
+.cover h1 { margin: 0 0 auto; padding-top: 13cqh; font-size: 38cqw; font-weight: 900; line-height: 1; letter-spacing: -.04em; }
+.lead { margin: 0 0 3cqh; font-size: 7.6cqw; font-weight: 800; line-height: 1.15; text-wrap: balance; }
+.gauge { width: 100%; height: 8px; border-radius: 4px; background: #5a8ff7; overflow: hidden; }
+.gauge i { display: block; height: 100%; border-radius: 4px; background: #fff; transform: scaleX(var(--p, 0)); transform-origin: left; transition: transform .6s var(--ease); }
+.note { min-height: 2.8em; margin: 1.6cqh 0 0; font-size: max(13px, 3.4cqw); font-weight: 600; color: #dbe7ff; }
+.go { margin-top: 2cqh; padding: 1.7cqh 9cqw; border-radius: 99px; background: #fff; color: #1b55d0; font-size: max(16px, 5cqw); font-weight: 800; transition: transform .25s var(--ease); }
+.go:hover { transform: scale(1.04); } .go:active { transform: scale(.97); }
+.link { margin-top: 1.4cqh; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+body:not([data-step=load]) .cover, [data-step=load] :is(.bars, .side) { display: none; }
+
+.tools { display: flex; flex-direction: column; gap: 8px; width: 56px; }
+[data-step=load] .tools { visibility: hidden; }
+.tools hr { width: 100%; margin: 6px 0; border: 0; border-top: 1px solid var(--line); }
+.tools button, .close { display: grid; place-items: center; width: 56px; height: 48px; border-radius: 14px; background: #171a21; transition: background .2s, transform .2s var(--ease); }
+.tools button:hover, .close:hover { background: #242935; }
+.tools button:active { transform: scale(.94); }
+.tools button:disabled { opacity: .4; pointer-events: none; }
+.tools .main { height: 66px; gap: 2px; align-content: center; background: #2468f2; font-size: 12px; font-weight: 700; }
+.tools .main:hover { background: #3b79f5; }
+.close { position: fixed; top: 16px; right: 16px; width: 44px; height: 44px; }
+.toast {
+  position: fixed; left: 50%; bottom: 28px; max-width: min(440px, 90vw); padding: 11px 18px; border-radius: 14px; background: #f4f6fa; color: #0c0e13;
+  font-weight: 700; text-align: center; opacity: 0; transform: translate(-50%, 16px); transition: opacity .25s, transform .25s var(--ease); pointer-events: none;
+}
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-aspect-ratio: 3 / 4) {
+  body { flex-direction: column; gap: 14px; padding-top: 44px; }
+  .stage { --w: min(calc(100vh - 150px), calc((100vw - 24px) * 16 / 9)); }
+  .tools { flex-direction: row; width: auto; } .tools hr { width: 0; height: 34px; margin: 7px 2px; border: 0; border-left: 1px solid var(--line); }
+  .tools button { width: 46px; } .tools .main { height: 48px; width: 60px; }
+  .close { top: 8px; right: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

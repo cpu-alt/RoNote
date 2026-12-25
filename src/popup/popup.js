@@ -3,7 +3,7 @@ import { mountQuickCode } from './autocode-quick.js';
 import { takeSetupFlag, SETUP_FLAG } from '../common/autocode-beside.js';
 import { NEURONAL } from '../common/defaults.js';
 import {
-  fmtNum, fmtPct, fmtFull, fmtSigned, fmtDate, timeAgo, timeUntil, toneOf, escapeHtml
+  fmtNum, fmtPct, fmtFull, fmtSigned, fmtDate, timeAgo, timeUntil, toneOf, escapeHtml, inSeason, yearOf
 } from '../common/utils.js';
 import { DEMAND_LABEL, TREND_LABEL } from '../common/roli.js';
 import { t, p as plural, locale } from '../common/i18n.js';
@@ -1794,6 +1794,15 @@ function newsPending() {
   if (!v) return false;
   try { return localStorage.getItem(VERSION_KEY) !== v; } catch { return false; }
 }
+/** « Mon année » sur l'accueil : en décembre et janvier, tant qu'on ne l'a pas ouverte. Elle reste dans le journal. */
+function yearPending() {
+  try { return inSeason() && localStorage.getItem('ronote:year') !== String(yearOf()); } catch { return false; }
+}
+function openYear() {
+  try { localStorage.setItem('ronote:year', String(yearOf())); } catch { /* le bandeau reviendra */ }
+  send({ type: 'ronote:wrapped-open' }).catch(() => {});
+  renderList();
+}
 function markNewsSeen() {
   try { localStorage.setItem(VERSION_KEY, appVersion()); } catch { /* le bandeau reviendra */ }
 }
@@ -2014,7 +2023,7 @@ function homeSignature() {
     data.state?.portfolioLast?.v, data.state?.portfolioLast?.at, data.settings?.trackPortfolio,
     data.settings?.favUsers, data.settings?.laterUsers,
     data.portfolio?.length || 0, data.portfolio?.[data.portfolio.length - 1]?.at || 0,
-    wallet.hidden, hideAmounts(), newsPending(), marksSig(), !!data.settings?.neuronalAsked, !!data.settings?.neuronalShare, joinRefused]);
+    wallet.hidden, hideAmounts(), newsPending(), yearPending(), marksSig(), !!data.settings?.neuronalAsked, !!data.settings?.neuronalShare, joinRefused]);
 }
 
 /**
@@ -2124,6 +2133,15 @@ function renderHome(entering) {
           <a class="h-join-more" href="${NEURONAL.ronote}" target="_blank" rel="noopener">${t('En savoir plus')}</a>
         </div>
       </section>`
+    : '';
+
+  const year = yearPending()
+    ? `<button class="h-news" data-year>
+        <span class="h-news-ic">${ic('play')}</span>
+        <span class="jr-m"><span class="jr-t">${t('Ton année {y} est prête', { y: yearOf() })}</span>
+          <span class="jr-s">${t('Tes trades de l’année en une minute, à partager')}</span></span>
+        <i class="h-go">${ic('chevron')}</i>
+      </button>`
     : '';
 
   const news = newsPending()
@@ -2252,7 +2270,7 @@ function renderHome(entering) {
       : todoHtml;
 
   const typed = document.getElementById('h-uq')?.value || '';   // un redessin ne vide pas la saisie
-  listEl.innerHTML = hero + join + segsHtml + segHtml + recentHtml + usersHtml + tiles + news;
+  listEl.innerHTML = hero + year + join + segsHtml + segHtml + recentHtml + usersHtml + tiles + news;
   if (!entering && !REDUCED_MOTION && best && homeBest !== undefined && best.tradeId !== homeBest) listEl.querySelector('.h-best .tc')?.classList.add('tc-new');
   homeBest = best?.tradeId ?? null;
   if (typed) document.getElementById('h-uq').value = typed;
@@ -2384,7 +2402,8 @@ function journalSummaryHtml(hist) {
     ${done.length ? `<div class="ls-aside"><span>${t('Bilan')}</span><b class="${toneOf(net)}">${fmtSigned(net)}</b>
       <small>${plural(done.length, '{n} trade terminé', '{n} trades terminés')}</small></div>` : ''}
   </section>
-  <button class="rc-open" id="rc-open">${ic('calendar')}<span>${t('Bilan du mois')}</span><small>${t('Une carte à partager')}</small>${ic('chevron')}</button>`;
+  <button class="rc-open" id="rc-open">${ic('calendar')}<span>${t('Bilan du mois')}</span><small>${t('Une carte à partager')}</small>${ic('chevron')}</button>
+  <button class="rc-open" data-year>${ic('play')}<span>${t('Mon année')}</span><small>${t('Animée, à partager en vidéo')}</small>${ic('chevron')}</button>`;
 }
 
 function renderJournal(entering) {
@@ -3645,6 +3664,7 @@ const LIST_ACTIONS = [
     renderList();
   }],
   ['#rc-open', () => openSharing('month')],
+  ['[data-year]', openYear],
   ['.jr[data-jtrade]', (el) => openAnyTrade(Number(el.dataset.jtrade), el.dataset.jkind, el)],
   // La carte entière ouvre le zoom, sauf un bouton qu'aucun geste ne réclame.
   // Un clic commencé sur un bouton n'ouvre jamais le zoom, même si le bouton a été redessiné sous le doigt.

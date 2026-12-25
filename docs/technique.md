@@ -2834,3 +2834,19 @@ Trois défauts trouvés le 24/12 avec le vrai compte, chacun renvoyait en silenc
 
 Mesuré : sur Roblox, 14 emplacements sur 14 appris en 7,3 s (9 demandes), écart 0,001 au plus. Sur un faux Roblox local, items déjà chargés :
 1 à 81 ms du clic à l'image (15 en général), aucune tâche de plus de 50 ms dans la page.
+
+## Mon année (`src/wrapped/`, 25 déc.)
+
+- **Lecture** (`background/wrapped.js`) : c'est la page qui demande chaque pas (`ronote:wrapped`), donc rien ne tourne une fois
+  l'onglet fermé. Un pas = une page de la liste (50) ou 5 détails, 6 s au moins entre deux lots : 50 requêtes par minute, sous les 90
+  de la porte de débit que la surveillance partage. Un détail coûte une requête (`getTradeOnce`, v2 directe) et n'est jamais relu.
+  Gardé dans `storage.local.wrapped` (4 comptes × années), écrit un pas sur cinq ; un 429 arrête le pas sans rien marquer lu.
+- **Values d'aujourd'hui, et c'est écrit** : Roblox ne donne pas la value du jour du trade. « Plus beau trade » = le mieux vieilli. Un
+  trade avec un item sans prix ne compte ni gagné ni perdu ; un projected sans value compte `projectedKeep` % de son RAP et n'est
+  jamais « le plus gros item ».
+- **Lecture incomplète** (« Voir déjà ce qui est prêt ») : les écrans tirés des détails (meilleur trade, items, style) disparaissent
+  plutôt que de donner un faux « meilleur ».
+- **Une seule scène pour l'écran et la vidéo** (`scenes.js`) : tout est une fonction de l'instant, `render(toile, liste, i, s, données)`.
+  L'encodage (`flex/encode.js`) est celui du Studio Flex, sorti de `flex.js` pour être partagé. Débit calculé pour rester sous 9,5 Mo.
+- `prefers-reduced-motion` : chaque écran s'affiche fini, et on passe au suivant à la main.
+- Aperçu : `tools/preview/wrapped.html` (`?sheet` : toutes les scènes ; `?shot=4&s=0.2,1.5` : une scène à ces instants ; `?slow`, `?lang=en`).

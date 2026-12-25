@@ -176,3 +176,9 @@ export const toneOf = (n, dead = 0) =>
   (n > dead ? 'win' : n < -dead ? 'loss' : 'even');
 
 export const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+
+/* « Mon année » (src/wrapped/) : ici pour que le popup ne charge pas ses calculs. */
+/** En janvier, c'est encore l'année qui vient de finir qu'on raconte. */
+export const yearOf = (now = new Date()) => now.getFullYear() - (now.getMonth() === 0 ? 1 : 0);
+/** La bannière de l'accueil : décembre et janvier. */
+export const inSeason = (now = new Date()) => now.getMonth() === 11 || now.getMonth() === 0;

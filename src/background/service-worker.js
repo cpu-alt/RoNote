@@ -11,6 +11,7 @@ import {
 import { getCatalog, readEntry, valueChanges } from '../common/roli.js';
 import { profitBases, profitFromHistory } from './profit.js';
 import { cabine } from './cabine.js';
+import { wrappedStep, wrappedData } from './wrapped.js';
 import { pageDetail, analyzePage, capturedForPage, resolveNames, findByName, addKnownInstances, goneItems } from '../common/page-trade.js';
 import { setLang, t, t as tr } from '../common/i18n.js';   // `tr` : là où `t` désigne un trade
 import { syncNow, isSettingsChange, notifiedElsewhere, shareNotifs, closedElsewhere, leaveSync } from '../common/sync.js';
@@ -2903,6 +2904,17 @@ async function handleMessage(msg, sender = null) {
       const near = sender?.tab ? { index: sender.tab.index + 1, openerTabId: sender.tab.id } : {};
       await B.tabs.create({ url: B.runtime.getURL(`flex/flex.html#${id}`), ...near });
       return { ok: true };
+    }
+    // Mon année (src/wrapped/) : la page demande un pas de lecture à la fois, puis les chiffres.
+    case 'ronote:wrapped-open':
+      await B.tabs.create({ url: B.runtime.getURL('wrapped/wrapped.html') });
+      return { ok: true };
+    case 'ronote:wrapped':
+    case 'ronote:wrapped-data': {
+      const me = Number((await getState()).userId) || Number((await safe(() => api.getAuthenticatedUser(), null))?.id) || 0;
+      const year = Number(msg.year);
+      if (!me || !(year > 2000)) return { error: 'auth' };
+      return msg.type === 'ronote:wrapped' ? wrappedStep(me, year, !!msg.fresh) : wrappedData(me, year, await getSettings());
     }
     case 'ronote:cabine': {
       const r = await cabine(msg);

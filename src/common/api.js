@@ -520,6 +520,12 @@ export async function getTrade(id, hint = null) {
   throw relayNote ? new ApiError(`${first.message} : ${relayNote}`, first.status, first.retryAfter) : first;
 }
 
+/** Le détail d'un trade en une requête : la v2 décrit tout, bundles compris. getTrade en coûte deux pour un trade à bundle. */
+export async function getTradeOnce(id) {
+  const d = normalizeTradeDetail(await apiGet(`${TRADES_V2}/trades/${Number(id)}`, { allowRelay: false, retryOn429: false }));
+  return itemCount(d) || robuxTotal(d) ? d : getTrade(id);
+}
+
 /**
  * Les exemplaires exacts d'un trade, par joueur : { [userId]: [{ id (UUID v2), assetId, bundleId, serialNumber }] }.
  * Le détail v1 ne donne qu'un userAssetId, que l'inventaire échangeable (v2) ne connaît pas : sans ça, on ne peut

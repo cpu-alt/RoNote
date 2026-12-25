@@ -29,7 +29,8 @@ From your browser, while you are signed in to Roblox:
 ## Where it is stored
 
 In your browser's **local storage**, on your computer: settings, trade tracking, account value
-history, log, imported images and sounds.
+history, log, completed trades read for "My year" (items, date and partner), imported images and
+sounds.
 
 **Sync my devices (off by default).** Your browser's own sync (Google, Microsoft or Mozilla) then
 carries to your other devices: your settings, your Watchlist, the players you follow, ignore or

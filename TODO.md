@@ -2,4 +2,3 @@
 - [ ] Code 2FA : prévenir AVANT de demander le code quand Roblox va refuser le trade (« ratio »), et plus de réglages du code dans les Réglages. En attente des précisions de MYd : le message exact affiché après le code, et les réglages voulus. Déjà fait : après un code accepté, l'erreur dit « Ton code est bon, mais Roblox refuse le trade » (12/12)
 - [ ] Sons de notification dans l'esprit de Trade Simulator : MYd a des idées à préciser ; sons composés pour RoNote, pas les fichiers du jeu (12/12)
 - [ ] Cabine d'essayage (`src/cabine`, `docs/technique.md`) : calculs de pose vérifiés sur Roblox avec le vrai avatar. Reste : la page elle-même et l'enregistrement avec le vrai compte, puis vêtements sans attente, animation, bundles (24/12)
-- [ ] Wrapped de l'année (idée de MYd, pour la prochaine version) : le bilan de ton année de trade et de ton compte Roblox, en écrans animés très fluides et soignés, qui se lance tout seul et se partage avec ses amis (25/12)

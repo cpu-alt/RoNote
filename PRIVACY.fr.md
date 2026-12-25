@@ -29,7 +29,8 @@ Depuis ton navigateur, quand tu es connecté à Roblox :
 ## Où c'est rangé
 
 Dans le **stockage local** de ton navigateur, sur ton ordinateur : réglages, suivi des trades,
-historique de la valeur du compte, journal, images et sons importés.
+historique de la valeur du compte, journal, trades terminés relus pour « Mon année » (items, date et
+partenaire), images et sons importés.
 
 **Synchroniser mes appareils (coupé par défaut).** La synchronisation de ton navigateur (Google, Microsoft
 ou Mozilla) transporte alors vers tes autres appareils : tes réglages, ta Watchlist, les joueurs suivis,

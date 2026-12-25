@@ -22,8 +22,9 @@ export { isNewer } from './utils.js';
 const ALL_RELEASES = [
   {
     version: null,
-    title: item('Le code 2FA, une seule fois', 'The 2FA code, just once'),
+    title: item('Ton année de trade, et le code 2FA une seule fois', 'Your year in trades, and the 2FA code just once'),
     items: [
+      item('Mon année : tes trades de l’année en dix écrans animés, avec ton plus beau trade, ton partenaire n° 1 et ton style de trade. À partager en vidéo ou en image, pseudos cachés si tu veux.', 'My year: your trades of the year in ten animated screens, with your best trade, your no. 1 partner and your trading style. Share it as a video or an image, with usernames hidden if you like.'),
       item('Code 2FA : RoNote n’oublie plus la demande pendant que tu prends ton téléphone, un code débloque tous les trades en attente, et un code automatique refusé est retenté avec le suivant avant de te déranger.', '2FA code: RoNote no longer forgets the request while you grab your phone, one code unblocks every waiting trade, and a refused automatic code is retried with the next one before bothering you.'),
       item('Mass send : ton mot de passe RoNote une seule fois par envoi, au lancement ou en cours de route, et rien du tout si le code est déjà déverrouillé. Une seule fenêtre de code à la fois.', 'Mass send: your RoNote password just once per run, at launch or along the way, and not at all if the code is already unlocked. Only one code window at a time.'),
       item('Mass send : 15 trades par heure au plus (réglable) et 2 minutes au moins entre deux trades, pour tout ton compte. Trop de trades à la suite, et Roblox bloquait puis redemandait le code 2FA.', 'Mass send: 15 trades per hour at most (adjustable) and at least 2 minutes between trades, across your whole account. Too many trades in a row made Roblox block you and ask for the 2FA code again.'),
