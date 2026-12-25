@@ -2148,8 +2148,9 @@ function renderHome(entering) {
       </section>`
     : '';
 
-  const bigYear = inSeason() && yearPending();
-  const year = inSeason() && !bigYear ? yearCard(true) : '';
+  const season = inSeason() && st.userId;      // sans compte connecté, aucune année à raconter
+  const bigYear = season && yearPending();
+  const year = season && !bigYear ? yearCard(true) : '';
 
   const news = newsPending()
     ? `<button class="h-news" data-news>
