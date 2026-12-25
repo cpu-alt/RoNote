@@ -949,7 +949,7 @@ try {
     await import('../src/background/wrapped.js');
     const yStats = await import('../src/wrapped/stats.js'), yScenes = await import('../src/wrapped/scenes.js');
     const yTrades = Array.from({ length: 12 }, (_, i) => ({ id: i, at: new Date(2026, 2, 1 + (i >> 1)).getTime(), partner: { id: 5, name: 'Un' }, d: { give: { rx: 0, it: [[i % 2 ? 1 : 3, 0, 'A', 100]] }, get: { rx: 10, it: [[2, 0, 'B', 900]] } } }));
-    await import('../src/wrapped/music.js');
+    await import('../src/wrapped/music.js'); await import('../src/wrapped/styles.js');
     const yData = (trades, portfolio, tx) => ({ ...yStats.yearStats({ trades, portfolio, year: 2026 }), robux: yStats.robuxYear(tx, null), show: true, me: { name: '<b>moi', created: 0, img: '' } });
     const yOne = yData(yTrades, [{ at: new Date(2026, 1, 1).getTime(), v: 10 }, { at: new Date(2026, 3, 1).getTime(), v: 90 }], { purchasesTotal: -40 }), yList = yScenes.playlist(yOne), yBox = document.createElement('div');
     const yBad = yList.filter((x) => { yBox.innerHTML = yScenes.sceneHtml(x.id, yOne); return !yBox.textContent.trim() || /undefined|NaN|\[object/.test(yBox.innerHTML) || yBox.querySelector('b b') || !yScenes.sayScene(x.id, yOne); });

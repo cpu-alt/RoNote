@@ -528,11 +528,12 @@ export async function getTrade(id, hint = null) {
   throw relayNote ? new ApiError(`${first.message} : ${relayNote}`, first.status, first.retryAfter) : first;
 }
 
-/** Le détail par la v1, dix fois plus large que la v2. null : elle ne sait pas le décrire (un bundle), à relire par la v2. */
+/** Le détail par la v1, dix fois plus large que la v2. null : elle ne sait pas le décrire en entier (un bundle), à relire
+ *  par la v2. Un côté sans item en est le signe : on ne peut pas proposer un trade sans item de chaque côté. */
 export async function getTradeFast(id) {
   try {
     const d = normalizeTradeDetail(await apiGet(`${TRADES}/trades/${Number(id)}`, { allowRelay: false, retryOn429: false, gate: 'trades-v1' }));
-    return itemCount(d) || robuxTotal(d) ? d : null;
+    return d?.offers?.length === 2 && d.offers.every(o => o.userAssets.length) ? d : null;
   } catch (e) {
     if ([400, 403, 404].includes(e?.status)) return null;
     throw e;

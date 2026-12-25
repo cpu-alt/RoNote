@@ -27,8 +27,9 @@ export function drawCard(d, avatar, logo) {
   }
   const top = 860;
   g.textAlign = 'left'; g.fillStyle = '#12151b';
-  fit(g, d.style ? styleText(d.style.id)[0] : t('Ton année de trade'), 560, 76, 900);
-  g.fillText(d.style ? styleText(d.style.id)[0] : t('Ton année de trade'), M, top);
+  const title = d.style ? styleText(d.style)[0] : t('Ton année de trade');
+  fit(g, title, 560, 76, 900);
+  g.fillText(title, M, top);
   if (d.show && d.me.name) { g.textAlign = 'right'; fit(g, '@' + d.me.name, 350, 38, 700); g.fillStyle = '#5a6372'; g.fillText('@' + d.me.name, W - M, top - 6); }
   summary(d).forEach(([label, value], i) => {
     const x = i % 2 ? W / 2 + 20 : M, y = top + 52 + Math.floor(i / 2) * 120, w = W / 2 - M - 20;

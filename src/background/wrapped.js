@@ -19,6 +19,7 @@ const KEY = 'wrapped', READY = 'wrappedReady', GATE = 'trades-v1';
 const PAGES = 5, BATCH = 60;
 const SLOW = 6, SLOW_GAP = 9000;      // la v2 : 6 trades toutes les 9 s, 40 par minute
 const KEEP = 4;                       // comptes × années gardés
+const PRICES = 70;                    // items dont le prix passé est cherché, au plus : une page Rolimon's chacun, 4 par minute
 const TX_TTL = 60 * 60e3, FRESH = 6 * 60 * 60e3;
 
 const queue = serialQueue();          // la page et la surveillance : un pas à la fois
@@ -28,6 +29,9 @@ async function load(id) {
   if (live?.id === id) return live.rec;
   const all = (await B.storage.local.get(KEY))[KEY] || {};
   live = { id, rec: all[id] || { at: 0, listed: false, cursor: '', trades: {} } };
+  // Avant le 25 déc. au soir, un trade à un seul côté était gardé tel quel : la v2 le relit.
+  if (!live.rec.v) for (const x of Object.values(live.rec.trades)) if (x.d && !(x.d.give.it.length && x.d.get.it.length)) { delete x.d; x.b = 1; }
+  live.rec.v = 1;
   return live.rec;
 }
 async function save(id, rec) {
@@ -75,7 +79,10 @@ const progress = (rec) => {
 /** `fresh` : relire le début de la liste (les trades faits depuis). `patient` : attendre son tour pour la v2. */
 export const wrappedStep = (me, year, fresh = false, patient = true) => queue(async () => {
   const id = `${me}:${year}`, rec = await load(id);
-  if (fresh) { rec.listed = false; rec.cursor = ''; }
+  if (fresh) {
+    rec.listed = false; rec.cursor = '';
+    for (const k of Object.keys(rec.px || {})) if (!rec.px[k]) delete rec.px[k];   // une page illisible hier l'est peut-être aujourd'hui
+  }
   let wait = 0, error = '';
   try {
     if (!rec.listed) await listStep(rec, year);
@@ -98,11 +105,53 @@ export const wrappedStep = (me, year, fresh = false, patient = true) => queue(as
   return { ...now, wait, error };
 });
 
+const tradesOf = (rec) => Object.entries(rec.trades).map(([id, x]) => ({ id: Number(id), at: x.at, partner: { id: x.p[0], name: x.p[1] }, d: x.d || null }));
+
+/** Les relevés d'un item sur l'année, réduits aux changements : [[ms, value, rap]]. */
+export function yearPoints(h, [from, to]) {
+  const out = [];
+  h.t.forEach((at, i) => {
+    if (at < from - 20 * 864e5 || at >= to) return;
+    const last = out[out.length - 1];
+    if (!last || h.v[i] !== last[1] || Math.abs(h.r[i] - last[2]) > last[2] * 0.02) out.push([at, h.v[i], h.r[i]]);
+  });
+  return out;
+}
+
+/**
+ * Le prix passé d'UN item, celui qui compte le plus pour les trades mis en avant (stats.js, `need`). `settled` : les
+ * finalistes sont jugés au jour du trade ; `done` : plus rien à chercher.
+ */
+const priceQueue = serialQueue();
+export const wrappedPrices = (me, year, settings) => priceQueue(async () => {
+  if (!settings.useRolimons) return { got: 0, settled: true, done: true, wait: 0 };
+  const id = `${me}:${year}`, rec = await load(id), cat = await safe(() => getCatalog(settings), null);
+  rec.px ||= {};
+  const look = () => yearStats({ trades: tradesOf(rec), cat, year, keep: settings.projectedKeep ?? 50, px: rec.px });
+  let s = look(), wait = 0;
+  const got = () => Object.keys(rec.px).length;
+  if (cat?.ready && s.need.length && (got() < PRICES || !s.settled)) {
+    const item = s.need[0];
+    try {
+      rec.px[item] = yearPoints(await api.getItemHistory(item), yearRange(year));
+      if (!rec.px[item].length) rec.px[item] = 0;
+    } catch (e) {
+      if (e instanceof api.ApiError && [0, 404].includes(e.status)) rec.px[item] = 0;   // pas d'historique dans sa page
+      else wait = Math.min(300, Math.max(20, Number(e?.retryAfter) || 0));
+    }
+    if (!wait) { await save(id, rec); s = look(); }
+  } else if (!cat?.ready) wait = 30;
+  return { got: got(), settled: s.settled, done: !wait && (!s.need.length || (got() >= PRICES && s.settled)), wait };
+});
+
 /** Un pas de la surveillance, en décembre et janvier. Rien à faire une fois l'année lue, puis un coup d'œil toutes les 6 h. */
-export async function wrappedPrepare(me) {
+export async function wrappedPrepare(me, settings) {
   if (!me || !inSeason()) return;
   const year = yearOf(), id = `${me}:${year}`, ready = (await B.storage.local.get(READY))[READY] || {};
-  if (ready.id === id && Date.now() - ready.at < FRESH) return;
+  if (ready.id === id && Date.now() - ready.at < FRESH) {
+    if (!ready.priced && (await wrappedPrices(me, year, settings)).done) await B.storage.local.set({ [READY]: { ...ready, priced: true } });
+    return;
+  }
   const rec = await load(id), p0 = progress(rec);
   const r = await wrappedStep(me, year, rec.listed && p0.read === p0.total, false);
   if (!r.error && r.listed && r.read === r.total) await B.storage.local.set({ [READY]: { id, at: Date.now() } });
@@ -121,16 +170,16 @@ async function pictures(items) {
 /** Les chiffres et les adresses des images : ce que la page dessine. Rien d'incomplet n'est caché : `read` sur `trades`. */
 export async function wrappedData(me, year, settings) {
   const rec = await load(`${me}:${year}`);
-  const trades = Object.entries(rec.trades).map(([id, x]) => ({ id: Number(id), at: x.at, partner: { id: x.p[0], name: x.p[1] }, d: x.d || null }));
   const cat = await safe(() => getCatalog(settings), null);
   if (!rec.tx || Date.now() - rec.tx.at > TX_TTL) {
     const tx = await safe(() => api.robuxTotals(me), null);
     if (tx) rec.tx = { at: Date.now(), d: tx };
   }
-  const s = yearStats({ trades, cat, portfolio: await getPortfolio(), year, keep: settings.projectedKeep ?? 50 });
+  const s = yearStats({ trades: tradesOf(rec), cat, portfolio: await getPortfolio(), year, keep: settings.projectedKeep ?? 50, px: rec.px || {} });
+  delete s.need;
   s.robux = robuxYear(rec.tx?.d, cat);
 
-  const items = [s.best, s.worst].filter(Boolean).flatMap(x => [...x.give, ...x.get]).concat([s.star, s.gone, s.regular?.item, s.flash?.item, s.robux?.like].filter(Boolean));
+  const items = [s.best, s.worst, s.huge].filter(Boolean).flatMap(x => [...x.give, ...x.get]).concat([s.star, s.gone, s.regular?.item, s.flash?.item, s.robux?.like].filter(Boolean));
   const [, heads, avatar, profile] = await Promise.all([
     pictures([...new Set(items)]),
     safe(() => api.getUserHeadshots(s.top.map(p => p.id)), {}),

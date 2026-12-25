@@ -2844,9 +2844,14 @@ Mesuré : sur Roblox, 14 emplacements sur 14 appris en 7,3 s (9 demandes), écar
 - **Prête d'avance** : en décembre et janvier, chaque tour de surveillance fait un pas (`wrappedPrepare`), puis un coup d'œil toutes les 6 h.
 - **Départ sans attendre** : les scènes `quick` n'ont besoin que de la liste ; les autres se préparent pendant qu'elles jouent (`extend`,
   wrapped.js) avec tout ce qui est lu à ce moment-là, dès 30 trades. Le bas de l'écran dit alors « sur tes N derniers trades lus ».
-- **Values d'aujourd'hui, et c'est écrit** : Roblox ne donne pas la value du jour du trade. « Plus beau trade » = le mieux vieilli. Un
-  trade avec un item sans prix ne compte ni gagné ni perdu ; un projected sans value compte `projectedKeep` % de son RAP et n'est
-  jamais « le plus gros item ».
+- **Prix du jour du trade** (`wrappedPrices`) : Roblox ne le donne pas, la page Rolimon's de chaque item si (4 par minute). On lit d'abord
+  les items des finalistes (6 meilleurs, 4 pires, 3 plus gros trades), puis les plus gros trades de l'année, 70 items au plus : un par tour
+  de surveillance, ou en boucle page ouverte. Un trade n'est jugé au jour dit que si tous ses items au-dessus de 4 % de leur côté ont
+  leur prix (`dated`) ; sinon aux values d'aujourd'hui, et l'écran le dit. Un RAP gonflé ce jour-là est ramené à son niveau habituel.
+- **Prix douteux** (`soft`) : un projected sans value (compté `projectedKeep` % de son RAP) ou un limited que Rolimon's ne suit pas. Plus de
+  20 % du trade : il ne peut être ni le plus beau, ni le pire, ni le plus gros. Un item sans aucun prix : ni gagné ni perdu.
+- **Un côté sans item** dans la réponse de la v1 : elle a perdu un bundle, la v2 relit le trade.
+- **Titres** (`styles.js`) : trente traits, chacun avec son seuil ; le plus marqué gagne, les quatre suivants se proposent sur l'écran final.
 - **Robux** : le résumé des transactions de Roblox, sur douze mois glissants (5 requêtes par minute, gardé 1 h). Format non documenté :
   un champ absent ou inconnu disparaît, et sans total il n'y a pas d'écran.
 - **Scènes** (`scenes.js`) : du HTML animé en CSS, l'état normal est l'état final. `card.js` dessine la carte à partager (1080 × 1350).

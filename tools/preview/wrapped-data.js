@@ -22,3 +22,5 @@ export const flexWallet = (year) => Array.from({ length: 300 }, (_, i) => ({ at:
 /** Le résumé des transactions, tel que Roblox le rend. */
 export const flexTx = { purchasesTotal: -184320, tradeSystemCostsTotal: -61500, adSpendTotal: -4200, individualToGroupTotal: -900, outgoingRobuxTotal: -250920,
   currencyPurchasesTotal: 118000, salesTotal: 74210, tradeSystemEarningsTotal: 32900, premiumStipendsTotal: 26400, incomingRobuxTotal: 251510 };
+/** Des prix qui montent dans l'année : le trade le plus beau au jour dit n'est pas celui d'aujourd'hui. */
+export const flexPx = (year) => Object.fromEntries(ITEMS.filter(x => x[2]).map(([id, , v], k) => [id, Array.from({ length: 24 }, (_, i) => [new Date(year, 0, 1 + i * 15).getTime(), Math.round(v * (0.62 + 0.38 * i / 23 + (k % 3) * 0.05) / 500) * 500, Math.round(v * 0.8)])]));

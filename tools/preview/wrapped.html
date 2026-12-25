@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>RoNote : aperçu de Mon année</title>
 <!-- La vraie page (src/wrapped/), sans extension : un faux `browser` et une année d'exemple passée par le vrai calcul.
-     ?lang=en|de ; ?anon ; ?slow : la lecture prend du temps ; ?shot=best&s=3.1 : une scène figée à 3,1 s (99 = finie) ;
+     ?lang=en|de ; ?anon ; ?today : sans les prix du jour ; ?slow : la lecture prend du temps ; ?shot=best&s=3.1 : une scène figée à 3,1 s (99 = finie) ;
      ?card : la carte à partager ; ?m3d=<adresse rbxcdn d'un JSON 3D> : le modèle 3D ; ?sheet=large|haut : toutes les scènes finies. -->
 <base href="../../src/wrapped/">
 <link rel="stylesheet" href="wrapped.css">
@@ -18,10 +18,10 @@
   const data = () => {
     const trades = flexTrades(Y, lite);
     if (slow) trades.sort((a, b) => b.at - a.at).forEach((x, i) => { if (i >= n) x.d = null; });
-    const d = yearStats({ trades, cat: flexCat, portfolio: flexWallet(Y), year: Y });
+    const d = yearStats({ trades, cat: flexCat, portfolio: flexWallet(Y), year: Y, px: q.has('today') ? {} : flexPx(Y) });
     d.robux = robuxYear(flexTx, flexCat);
     const pics = { 1365767: '33ebc9fedab2e19a669b6686ad7a656b', 1029025: '1de084fa35fdeace0b12fd5b21077677', 20573078: '1985eb1fd025811e5510ee3b9e123318', 1235488: 'd0db3468dbf03000a63aea76ed970dcf', 11748356: 'd239b55c4dd1c98964a60b962db50d05', 439945661: '570a262a110ba320a89eaee2784fd60d' };
-    [d.best, d.worst].filter(Boolean).flatMap(x => [...x.give, ...x.get]).concat([d.star, d.gone, d.regular?.item, d.flash?.item, d.robux.like].filter(Boolean)).forEach(x => { x.img = im('180DAY-' + pics[(x.key || x.thumbs[0].replace(':', '')).slice(1)]); });
+    [d.best, d.worst, d.huge].filter(Boolean).flatMap(x => [...x.give, ...x.get]).concat([d.star, d.gone, d.regular?.item, d.flash?.item, d.robux.like].filter(Boolean)).forEach(x => { x.img = im('180DAY-' + pics[(x.key || x.thumbs[0].replace(':', '')).slice(1)]); });
     const img = im('30DAY-Avatar-131CB9651F81D53857315F49BBE8ABA7-Png', '720/720/Avatar');
     if (d.top[1]) d.top[1].img = img;
     return { ...d, me: { id: 1, name: 'RoNoteDemo', created: Date.UTC(2017, 4, 2), img } };
@@ -29,6 +29,7 @@
   globalThis.browser = {
     runtime: { id: 'preview', getURL: (p) => new URL('../' + p, document.baseURI).href, sendMessage: async (m) => {
       if (m.type === 'ronote:wrapped-data') return data();
+      if (m.type === 'ronote:wrapped-prices') return { got: 1, settled: true, done: true, wait: 0 };
       if (slow) await new Promise(r => setTimeout(r, 1500));
       return { listed: true, total: 166, read: slow ? Math.min(166, n += 20) : 166, wait: 0, error: '' };
     } },
@@ -38,7 +39,7 @@
   window.fetch = (u, o) => (String(u).includes('/avatar-3d') ? Promise.resolve(new Response(JSON.stringify(m3d ? { state: 'Completed', imageUrl: m3d } : { state: 'Blocked' }))) : realFetch(u, o));
   // Après le faux `browser` : shim.js le lit à son chargement.
   const { yearStats, robuxYear, lite } = await import('../../src/wrapped/stats.js'), Y = (await import('../../src/common/utils.js')).yearOf();
-  const { flexCat, flexTrades, flexWallet, flexTx } = await import('../../tools/preview/wrapped-data.js');
+  const { flexCat, flexTrades, flexWallet, flexTx, flexPx } = await import('../../tools/preview/wrapped-data.js');
   const { setLang } = await import('../../src/common/i18n.js'), { sceneHtml, playlist } = await import('../../src/wrapped/scenes.js');
   setLang(mem.settings.lang);
   const d = { ...data(), show: !q.has('anon') }, list = playlist(d);

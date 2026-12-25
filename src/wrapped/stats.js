@@ -1,10 +1,12 @@
 /**
  * MON ANNÉE : LES CHIFFRES (module pur, tools/test-wrapped.mjs)
  *
- * Tout est compté aux values D'AUJOURD'HUI : Roblox ne dit pas ce que valait un item le jour du trade, et l'inventer
- * serait mentir. « Ton plus beau trade » est donc celui qui a le mieux vieilli, et la page l'écrit.
+ * Roblox ne dit pas ce que valait un item le jour du trade ; la page Rolimon's de l'item, si (`px`, lu par
+ * background/wrapped.js). Un trade dont tous les items qui comptent ont leur prix du jour est jugé dessus (`dated`) ;
+ * les autres le sont aux values d'aujourd'hui, et la page dit toujours lequel des deux elle montre.
  */
 import { resolveItem, netRobux, thumbKeysFor } from '../common/analysis.js';
+import { stylesOf } from './styles.js';
 
 export const yearRange = (y) => [new Date(y, 0, 1).getTime(), new Date(y + 1, 0, 1).getTime()];
 
@@ -19,6 +21,22 @@ export function lite(detail, myId) {
 
 const sum = (list, f) => list.reduce((s, x) => s + f(x), 0);
 const maxBy = (list, f) => list.reduce((b, x) => (b == null || f(x) > f(b) ? x : b), null);
+const median = (l) => { const x = [...l].sort((a, b) => a - b); return x[x.length >> 1] || 0; };
+const top = (list, f, n) => [...list].sort((a, b) => f(b) - f(a)).slice(0, n);
+const MINOR = 0.04;          // un item sous 4 % de son côté ne change pas le verdict : sa value d'aujourd'hui suffit
+
+/**
+ * Le prix d'un item à une date, d'après ses relevés [[ms, value, rap]] triés. 0 : on ne sait pas. Sans value, c'est son
+ * RAP, mais ramené à son niveau habituel s'il était gonflé ce jour-là (un projected ne vaut pas son RAP).
+ */
+export function priceAt(points, at) {
+  if (!points?.length || at < points[0][0] - 45 * 864e5) return 0;
+  let i = 0;
+  while (i + 1 < points.length && points[i + 1][0] <= at) i++;
+  const [, v, r] = points[i], usual = median(points.map(p => p[2]).filter(Boolean));
+  return v || (usual && r > usual * 1.5 ? usual : r);
+}
+
 const dayKey = (at) => { const d = new Date(at); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
 const nextDay = (at) => { const d = new Date(at); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(); };
 
@@ -26,9 +44,10 @@ const nextDay = (at) => { const d = new Date(at); return new Date(d.getFullYear(
  * @param trades     [{ id, at, partner: { id, name }, d: lite() | null }]
  * @param cat        le catalogue Rolimon's (ou null)
  * @param portfolio  la courbe du compte, [{ at, v }]
+ * @param px         { page Rolimon's: relevés | 0 } (0 : pas d'historique)
  * @param keep       ce que compte un projected sans value, en % de son RAP (réglage `projectedKeep`)
  */
-export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50 }) {
+export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50, px = {} }) {
   const [from, to] = yearRange(year);
   const list = trades.filter(x => x.at >= from && x.at < to).sort((a, b) => a.at - b.at);
 
@@ -49,23 +68,33 @@ export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50 
   for (const { at } of days) { if (prev) pause = Math.max(pause, Math.round((at - prev) / 864e5) - 1); run = prev && nextDay(prev) === at ? run + 1 : 1; prev = at; streak = Math.max(streak, run); }
 
   // --- les items, pour les trades dont le détail est lu ---
-  const read = ([assetId, bundleId, name, rap]) => {
+  const read = (at) => ([assetId, bundleId, name, rap]) => {
     const r = resolveItem({ assetId, bundleId, name }, cat);
     // Le RAP gardé avec le trade ne sert que si Rolimon's ne connaît pas l'item (limiteds UGC).
-    const full = r.value || rap, soft = r.projected && r.noValue;
-    return { key: r.bundleId ? 'b' + r.bundleId : 'a' + (r.legacyAssetId || r.assetId), name: r.name, worth: Math.round(soft ? full * keep / 100 : full), soft, thumbs: thumbKeysFor(r) };
+    const full = r.value || rap, pid = r.legacyAssetId || r.assetId || r.bundleId, listed = !!(cat?.assets?.[pid] || cat?.bundles?.[pid]);
+    // `soft` : un prix à ne pas croire sur parole, un projected sans value ou un limited que Rolimon's ne suit pas.
+    const soft = r.noValue && (r.projected || (!!cat?.ready && !listed));   // Rolimon's coupé : tout est au RAP, rien n'est écarté
+    return { key: r.bundleId ? 'b' + r.bundleId : 'a' + (r.legacyAssetId || r.assetId), name: r.name, worth: Math.round(soft ? full * keep / 100 : full), day: Math.round(priceAt(px[pid], at)), pid: listed ? pid : 0, soft, rare: r.rare, demand: r.demand, thumbs: thumbKeysFor(r) };
   };
   const rated = [];
   for (const x of list) {
     if (!x.d) continue;
-    const give = x.d.give.it.map(read), get = x.d.get.it.map(read);
+    const give = x.d.give.it.map(read(x.at)), get = x.d.get.it.map(read(x.at));
     const g = sum(give, i => i.worth) + x.d.give.rx, r = sum(get, i => i.worth) + netRobux(x.d.get.rx);
-    rated.push({ id: x.id, at: x.at, partner: x.partner, give, get, giveRobux: x.d.give.rx, getRobux: x.d.get.rx, g, r, net: r - g,
-      pct: g > 0 ? (r - g) / g * 100 : 0, blind: [...give, ...get].some(i => !i.worth) });
+    // Les items qui comptent, et ceux dont il manque le prix du jour.
+    const heavy = [...give.filter(i => i.worth >= g * MINOR), ...get.filter(i => i.worth >= r * MINOR)], missing = heavy.filter(i => !i.day);
+    const dated = heavy.length > 0 && !missing.length, now = r - g;
+    if (dated) for (const i of [...give, ...get]) i.day ||= i.worth;
+    const dg = dated ? sum(give, i => i.day) + x.d.give.rx : g, dr = dated ? sum(get, i => i.day) + netRobux(x.d.get.rx) : r;
+    rated.push({ id: x.id, at: x.at, partner: x.partner, give, get, giveRobux: x.d.give.rx, getRobux: x.d.get.rx, g: dg, r: dr, net: dr - dg, now, dated,
+      need: missing.map(i => i.pid).filter(id => id && !(id in px)), pct: dg > 0 ? (dr - dg) / dg * 100 : 0, blind: [...give, ...get].some(i => !i.worth) });
   }
-  const sure = rated.filter(x => !x.blind && x.g > 0 && x.r > 0);
-  const best = maxBy(sure.filter(x => x.net > 0), x => x.net);
-  const worst = maxBy(sure.filter(x => x.net < 0), x => -x.net);
+  // Un trade se juge seulement si chaque côté a au moins un item, tous avec un prix.
+  const sure = rated.filter(x => !x.blind && x.give.length && x.get.length && x.g > 0 && x.r > 0);
+  // Pour un titre de « plus beau », rien qui tienne surtout à des prix douteux.
+  const firm = sure.filter(x => sum([...x.give, ...x.get].filter(i => i.soft), i => i.worth) <= 0.2 * Math.min(x.g, x.r));
+  const gains = firm.filter(x => x.net > 0), losses = firm.filter(x => x.net < 0);
+  const best = maxBy(gains, x => x.net), worst = maxBy(losses, x => -x.net), huge = maxBy(firm, x => x.g + x.r);
   const wins = sure.filter(x => x.pct > 1).length;
 
   const received = rated.flatMap(x => x.get.map(i => ({ ...i, at: x.at }))).filter(i => i.worth && !i.soft);
@@ -89,6 +118,12 @@ export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50 
   }
   const inTrades = { given: sum(rated, x => x.giveRobux), got: sum(rated, x => x.getRobux), tax: sum(rated, x => x.getRobux - netRobux(x.getRobux)) };
 
+  // Les prix du jour à aller chercher : d'abord ceux des finalistes, puis ceux des plus gros items de l'année (un trade
+  // sous-estimé aujourd'hui, parce que l'item a baissé depuis, peut alors remonter).
+  const finalists = [...top(gains, x => x.net, 6), ...top(losses, x => -x.net, 4), ...top(firm, x => x.g + x.r, 3)];
+  const heaviest = top(firm, x => x.g + x.r, 60);
+  const need = [...new Set([...finalists, ...heaviest].flatMap(x => x.need))], settled = finalists.every(x => !x.need.length);
+
   // --- la courbe du compte : le dernier point d'avant l'année sert de départ ---
   const pts = portfolio.filter(p => p.v > 0).sort((a, b) => a.at - b.at);
   const inYear = pts.filter(p => p.at >= from && p.at < to), before = pts.filter(p => p.at < from).pop();
@@ -96,15 +131,16 @@ export function yearStats({ trades, cat = null, portfolio = [], year, keep = 50 
   const account = curve.length > 1 ? { curve: thin(curve, 160), start: curve[0].v, end: curve[curve.length - 1].v,
     from: curve[0].at, top: maxBy(curve, p => p.v) } : null;
 
-  const top = [...partners.values()].sort((a, b) => b.n - a.n);
+  const mates = [...partners.values()].sort((a, b) => b.n - a.n);
   const stats = {
     year, trades: list.length, read: rated.length, months, topMonth: list.length ? months.indexOf(Math.max(...months)) : -1,
-    hours, week, pause, days, topDay: maxBy(days, d => d.n), streak, partners: top.length, top: top.slice(0, 3),
+    hours, week, pause, days, topDay: maxBy(days, d => d.n), streak, partners: mates.length, top: mates.slice(0, 3),
     items: sum(rated, x => x.give.length + x.get.length), moved: sum(rated, x => x.r),
     wins, sure: sure.length, winRate: sure.length ? Math.round(wins / sure.length * 100) : null, net: sum(sure, x => x.net),
-    best, worst, star, gone, regular, flash, inTrades, account, biggest: Math.max(0, ...rated.map(x => x.give.length + x.get.length))
+    best, worst, huge, need, settled, star, gone, regular, flash, inTrades, account, biggest: Math.max(0, ...rated.map(x => x.give.length + x.get.length))
   };
-  return { ...stats, style: list.length ? styleOf(stats, rated) : null };
+  const styles = list.length ? stylesOf(stats, rated) : [];
+  return { ...stats, styles, style: styles[0] || null };
 }
 
 /**
@@ -131,22 +167,4 @@ function thin(pts, n) {
   const keep = new Set([top]);
   for (let i = 0; i < n; i++) keep.add(pts[Math.round(i * step)]);
   return pts.filter(p => keep.has(p));
-}
-
-/** Tous les styles, dans l'ordre où la roulette les fait défiler. */
-export const STYLES = ['sniper', 'upgrader', 'downgrader', 'marathon', 'loyal', 'explorer', 'patient', 'balanced'];
-
-/** Le style de trader : le premier trait vraiment marqué. `n` : le chiffre qui le prouve, montré avec. */
-export function styleOf(s, rated) {
-  const swaps = rated.filter(x => x.give.length && x.get.length), many = s.read >= 10;
-  const up = swaps.filter(x => x.give.length > x.get.length).length, down = swaps.filter(x => x.give.length < x.get.length).length;
-  const pct = (n) => Math.round(n / swaps.length * 100);
-  if (many && s.sure >= 10 && s.winRate >= 70) return { id: 'sniper', n: s.winRate };
-  if (s.trades >= 300) return { id: 'marathon', n: s.trades };
-  if (many && up / swaps.length >= 0.5) return { id: 'upgrader', n: pct(up) };
-  if (many && down / swaps.length >= 0.5) return { id: 'downgrader', n: pct(down) };
-  if (s.trades >= 10 && s.top[0]?.n / s.trades >= 0.25) return { id: 'loyal', n: s.top[0].n };
-  if (s.trades < 10) return { id: 'patient', n: s.trades };
-  if (s.partners / s.trades >= 0.9) return { id: 'explorer', n: s.partners };
-  return { id: 'balanced', n: s.trades };
 }

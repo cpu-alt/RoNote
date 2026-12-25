@@ -3,7 +3,7 @@
  *
  * Elle démarre dès que la liste des trades est lue (quelques secondes) : les premières scènes n'ont pas besoin des
  * détails, qui continuent d'arriver pendant ce temps (background/wrapped.js). Les suivantes sont préparées juste avant
- * leur tour, avec tout ce qui est lu à ce moment-là. Clic, flèches, Espace, M, N ; appui long : tout se fige.
+ * leur tour, avec tout ce qui est lu à ce moment-là, prix du jour des trades compris (`price`). Clic, flèches, Espace, M, N ; appui long : tout se fige.
  */
 import { t } from '../common/i18n.js';
 import { $, ask, applyLang, REDUCED_MOTION } from '../common/ui.js';
@@ -11,7 +11,7 @@ import { ic, fillIcons } from '../common/icons.js';
 import { sleep, yearOf } from '../common/utils.js';
 import { getSettings } from '../common/state.js';
 import { load as load3d, view, cameraFor } from '../flex/avatar3d.js';
-import { full, playlist, sayScene, sceneHtml, ORDER } from './scenes.js';
+import { full, playlist, sayScene, sceneHtml, styleText, ORDER } from './scenes.js';
 import { drawCard } from './card.js';
 import { player } from './music.js';
 
@@ -21,7 +21,7 @@ const music = player(Number(pref.get('track', '0')) || 0);
 music.mute(pref.get('mute', '') === '1');
 
 let D = null, list = [], i = 0, s = 0, paused = false, held = false, over = false, last = 0;
-let whole = false, refreshed = null;            // `whole` : la liste des scènes contient celles des détails
+let whole = false, refreshed = null, stale = false;   // `whole` : la liste contient les scènes des détails ; `stale` : des chiffres plus justes attendent
 let state = { listed: false, total: 0, read: 0 }, done = false;
 
 /* ---------------------------------- lecture de l'année --------------------------------- */
@@ -37,6 +37,17 @@ async function collect(onStep) {
     done = r.listed && r.read === r.total;
     onStep(r);
     if (r.error === 'auth' || done) return undefined;
+    if (r.wait) await sleep(r.wait * 1000);
+  }
+}
+/** Les prix du jour des trades mis en avant, un item à la fois (background/wrapped.js, `wrappedPrices`). */
+async function price() {
+  for (let got = -1; ;) {
+    const r = await ask({ type: 'ronote:wrapped-prices', year: YEAR });
+    if (!r || r.error) return;
+    if (got >= 0 && r.got > got) stale = true;
+    got = r.got;
+    if (r.done) return;
     if (r.wait) await sleep(r.wait * 1000);
   }
 }
@@ -56,8 +67,9 @@ const getData = async () => {
   const d = await ask({ type: 'ronote:wrapped-data', year: YEAR });
   if (!d || d.error) return null;
   d.show = D ? D.show : pref.get('names', '1') === '1';
+  d.style = d.styles.find(x => x.id === pref.get('title', '')) || d.style;
   // Les images d'avance : une scène ne commence jamais sur un trou.
-  const urls = [d.me.img, d.robux?.like?.img, ...[d.best, d.worst].filter(Boolean).flatMap(x => [...x.give, ...x.get].map(y => y.img)), ...[d.star, d.gone, d.regular?.item, d.flash?.item].map(x => x?.img), ...d.top.map(x => x.img)];
+  const urls = [d.me.img, d.robux?.like?.img, ...[d.best, d.worst, d.huge].filter(Boolean).flatMap(x => [...x.give, ...x.get].map(y => y.img)), ...[d.star, d.gone, d.regular?.item, d.flash?.item].map(x => x?.img), ...d.top.map(x => x.img)];
   await Promise.race([Promise.all([...new Set(urls.filter(Boolean))].map(u => { const im = new Image(); im.src = u; return im.decode().catch(() => {}); })), sleep(4000)]);
   return d;
 };
@@ -84,6 +96,7 @@ async function boot() {
   if (!REDUCED_MOTION) await sleep(400);
   body.dataset.step = 'play';
   music.start();
+  price();
   go(0);
   last = performance.now();
   requestAnimationFrame(tick);
@@ -91,15 +104,16 @@ async function boot() {
 }
 function stuck(text) { $('#c-lead').textContent = text; $('#c-note').textContent = ''; $('#c-gauge').remove(); }
 
-/** Les scènes des détails, ajoutées à la suite avec ce qui est lu maintenant. Celles déjà vues ne bougent pas. */
+/** Les scènes à venir, refaites avec ce qui est lu maintenant. Celles déjà vues ne bougent pas. */
 function extend() {
+  stale = false;
   refreshed ||= getData().then((d) => {
     if (d) D = d;
-    const seen = new Set(list.map(x => x.id));
-    list = [...list, ...playlist(D).filter(x => !seen.has(x.id))].sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+    const past = list.slice(0, i + 1), seen = new Set(past.map(x => x.id)), last = ORDER.indexOf(past[i].id);
+    list = [...past, ...playlist(D).filter(x => !seen.has(x.id) && ORDER.indexOf(x.id) > last)];
     whole = true;
     paintBars();
-  });
+  }).finally(() => { refreshed = null; });
   return refreshed;
 }
 
@@ -120,7 +134,7 @@ const avatar = {
   paint(now) {
     if (!this.draw || !this.canvas.isConnected || !this.canvas.clientWidth) return;
     // Il entre en tournant, puis se balance doucement.
-    const a = REDUCED_MOTION ? 9 : (now - this.born) / 1000, turn = -200 * Math.pow(Math.max(0, 1 - a / 1.9), 3) + (REDUCED_MOTION ? 0 : 24 * Math.sin(Math.max(0, a - 0.6) * 0.8));
+    const a = REDUCED_MOTION ? 9 : (now - this.born) / 1000, turn = -200 * Math.pow(Math.max(0, 1 - a / 1.9), 3) + (REDUCED_MOTION ? 0 : 14 * Math.sin(Math.max(0, a - 0.6) * 0.8) + 26 * tilt.x);   // et il te suit du regard
     const fov = this.meta.camera.fov;
     this.draw(cameraFor(this.meta, 2, { fov, rot: turn, dist: 1 }), fov);
   },
@@ -128,16 +142,22 @@ const avatar = {
 
 /* ---------------------------------- la lecture --------------------------------- */
 function paintBars() { bars.innerHTML = list.map((_, k) => `<i style="--p:${k < i ? 1 : 0}"></i>`).join(''); }
-function show(id) {
+function show(id, back) {
   for (const old of stage.querySelectorAll('.scene:not(.out)')) { old.classList.add('out'); old.classList.remove('in'); setTimeout(() => old.remove(), REDUCED_MOTION ? 0 : 290); }
   const el = Object.assign(document.createElement('section'), { className: `scene in s-${id}`, innerHTML: sceneHtml(id, D) });
   el.dataset.room = list[i].room;
   stage.append(el);
   avatar.mount(el);
+  stage.classList.toggle('back', !!back);
+  tip();
 }
 async function go(to) {
   // Au bout des scènes rapides : celles des détails se préparent ; on n'attend que si elles ne sont pas là.
+  const back = to < i;
   if (!whole && to >= list.length - 1) { const wait = extend(); if (to >= list.length) await wait; }
+  // Des prix plus justes sont arrivés : la suite est refaite pendant que cette scène joue.
+  else if (whole && stale && to < list.length - 1) setTimeout(extend, 900);
+  if (refreshed && to === i + 1 && whole) await refreshed;
   i = Math.min(list.length - 1, Math.max(0, to)); s = 0; over = false;
   if (body.dataset.room !== list[i].room) {
     for (const r of document.querySelectorAll('.rooms i')) r.classList.toggle('was', r.className.startsWith('r-' + body.dataset.room));
@@ -147,7 +167,8 @@ async function go(to) {
   $('#prev').disabled = i === 0;
   $('#say').textContent = sayScene(list[i].id, D);
   [...bars.children].forEach((b, k) => b.style.setProperty('--p', k < i ? 1 : 0));
-  show(list[i].id);
+  $('.rooms').classList.toggle('back', back);
+  show(list[i].id, back);
   paintButtons();
 }
 let moving = false;
@@ -164,12 +185,35 @@ function tick(now) {
   avatar.paint(now);
   const lv = music.levels();
   $('#sound').querySelectorAll('.eq i').forEach((e, k) => e.style.setProperty('--e', (0.18 + lv[k] * 0.82).toFixed(2)));
-  if (!REDUCED_MOTION) body.style.setProperty('--beat', (lv[0] * lv[0]).toFixed(3));
+  if (!REDUCED_MOTION) {
+    $('.beat').style.opacity = (lv[0] * lv[0] * 0.5).toFixed(3);
+    lean(dt);
+  }
   if (paused || held || moving || REDUCED_MOTION) return;
   s += dt;
   bars.children[i]?.style.setProperty('--p', Math.min(1, s / list[i].dur));
   if (s < list[i].dur) return;
   if (whole && i === list.length - 1) { if (!over) { over = true; paintButtons(); } } else step(1);
+}
+/** La scène suit la souris, avec un temps de retard : les items s'inclinent, l'avatar tourne. */
+const aim = { x: 0, y: 0 }, tilt = { x: 0, y: 0 };
+addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { aim.x = e.clientX / innerWidth * 2 - 1; aim.y = e.clientY / innerHeight * 2 - 1; } tip(e); });
+document.documentElement.addEventListener('pointerleave', () => { aim.x = aim.y = 0; tip(); });
+function lean(dt) {
+  const k = 1 - Math.exp(-dt * 6), dx = (aim.x - tilt.x) * k, dy = (aim.y - tilt.y) * k;
+  if (Math.abs(dx) + Math.abs(dy) < 0.0004) return;
+  tilt.x += dx; tilt.y += dy;
+  const el = stage.lastElementChild;
+  el?.style.setProperty('--mx', tilt.x.toFixed(3)); el?.style.setProperty('--my', tilt.y.toFixed(3));
+}
+/** Un mois ou un jour sous la souris : son compte. */
+function tip(e) {
+  const on = e && document.elementsFromPoint(e.clientX, e.clientY).find(x => x.dataset?.tip), b = $('#tip');
+  b.classList.toggle('on', !!on);
+  if (!on) return;
+  const r = on.getBoundingClientRect();
+  b.textContent = on.dataset.tip;
+  b.style.left = `${Math.min(innerWidth - 90, Math.max(90, r.x + r.width / 2))}px`; b.style.top = `${Math.max(90, r.y)}px`;
 }
 function freeze() { const on = paused || held; body.classList.toggle('paused', on); music.behind(on); }
 function pause(on) { paused = on; freeze(); paintButtons(); }
@@ -204,6 +248,15 @@ const card = async () => {
   return new Promise((ok, ko) => c.toBlob(b => (b ? ok(b) : ko(new Error('png'))), 'image/png'));
 };
 const ACT = {
+  // Un autre des titres gagnés : gardé, et repris sur la carte.
+  title: (b) => {
+    D.style = D.styles[(D.styles.findIndex(x => x.id === D.style.id) + 1) % D.styles.length];
+    pref.set('title', D.style.id);
+    const name = styleText(D.style)[0];
+    b.querySelector('b').remove(); b.insertAdjacentHTML('afterbegin', `<b>${name}</b>`); b.classList.add('turn');
+    b.setAttribute('aria-label', `${t('Changer de titre')} : ${name}`);
+    toast(styleText(D.style)[1]);
+  },
   again,
   copy: (b) => navigator.clipboard.write([new ClipboardItem({ 'image/png': card() })])
     .then(() => { flash(b); toast(t('Image copiée. Colle-la où tu veux.')); }, () => toast(t('La copie a été refusée. Télécharge l’image à la place.'))),
@@ -217,7 +270,7 @@ const ACT = {
 function flash(b) { b.classList.add('ok'); setTimeout(() => b.classList.remove('ok'), 1500); }
 
 /* ---------------------------------- commandes --------------------------------- */
-stage.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](b); });
+stage.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](b); else if (e.target.closest('[data-tip]')) step(1); });
 $('#play').onclick = toggle;
 $('#sound').onclick = () => { music.mute(!music.muted); pref.set('mute', music.muted ? '1' : ''); paintButtons(); };
 $('#track').onclick = () => { if (music.muted) music.mute(false); pref.set('track', music.next()); paintButtons(); };
