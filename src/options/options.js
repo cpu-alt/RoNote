@@ -1,4 +1,4 @@
-import { B } from '../common/shim.js';
+import { B, dataConsent } from '../common/shim.js';
 import { SOUNDS, DEFAULTS, NEURONAL } from '../common/defaults.js';
 import { timeAgo, escapeHtml } from '../common/utils.js';
 import { t, currentLang, locale } from '../common/i18n.js';
@@ -748,7 +748,7 @@ function wire() {
     $('#' + key)?.addEventListener('change', async (e) => {
       const box = e.target;
       if (box.checked) {
-        const ok = await B.permissions.request({ origins: NEURONAL.origins }).catch(() => false);
+        const ok = await B.permissions.request({ origins: NEURONAL.origins, ...dataConsent('personallyIdentifyingInfo', 'websiteContent') }).catch(() => false);
         if (!ok) { box.checked = false; return; }
       } else if (!$('#neuronalLookup').checked && !$('#neuronalShare').checked) {
         B.permissions.remove({ origins: NEURONAL.origins }).catch(() => {});

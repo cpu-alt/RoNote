@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_appName__",
-  "version": "2.20.2",
+  "version": "2.21.0",
   "default_locale": "en",
   "description": "__MSG_appDesc__",
   "browser_specific_settings": {
@@ -9,7 +9,8 @@
       "id": "ronote@cpu-alt.github.io",
       "strict_min_version": "128.0",
       "data_collection_permissions": {
-        "required": ["none"]
+        "required": ["none"],
+        "optional": ["personallyIdentifyingInfo", "websiteContent", "authenticationInfo"]
       }
     }
   },
@@ -124,7 +125,7 @@
         "content/trade-flex.js",
         "content/trade-delta.js",
         "content/list-look.js",
-        "content/trade-list.js",
+        "content/trade-list.js", "content/faces.js",
         "content/item-page.js", "content/item-sell.js",
         "content/profile-card.js",
         "content/search-user.js",

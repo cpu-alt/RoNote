@@ -4,7 +4,7 @@
  * Tout passe par le service worker (background/premium.js) ; cette page n'affiche que son état.
  * Le vrai verrou est sur Neuronal : ici, rien ne débloque quoi que ce soit.
  */
-import { B } from '../common/shim.js';
+import { B, dataConsent } from '../common/shim.js';
 import { NEURONAL } from '../common/defaults.js';
 import { MASS_SEND } from '../common/flags.js';
 import { escapeHtml } from '../common/utils.js';
@@ -154,7 +154,7 @@ async function refresh(fresh = false) {
 
 /** La permission sur neuronal.live : demandée DANS le geste, avant tout await. */
 function askPermission() {
-  return B.permissions.request({ origins: NEURONAL.origins }).catch(() => false);
+  return B.permissions.request({ origins: NEURONAL.origins, ...dataConsent('personallyIdentifyingInfo', 'websiteContent') }).catch(() => false);
 }
 
 async function act(type, extra = {}, okText = '') {

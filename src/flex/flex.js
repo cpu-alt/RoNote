@@ -436,7 +436,7 @@ function fit() {
   const pw = Math.min(O.w, Math.round(w * dpr)), ph = Math.round(pw * O.h / O.w);
   if (card.width !== pw || card.height !== ph) Object.assign(card, { width: pw, height: ph });
 }
-new ResizeObserver(() => { if (S.fg.width > 1) { fit(); paint(true); } }).observe(stage);
+new ResizeObserver(() => { if (S.prefs && S.fg.width > 1) { fit(); paint(true); } }).observe(stage);
 
 /** Où en est le fond animé dans sa boucle, de 0 à 1. */
 function phase(now = performance.now()) {

@@ -21,8 +21,8 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
-    version: null,
-    title: item('Ton année de trade, et le code 2FA une seule fois', 'Your year in trades, and the 2FA code just once'),
+    version: '2.21.0',
+    title: item('Ton année de trade, et la vente en lot', 'Your year in trades, and bulk selling'),
     items: [
       item('Mon année : ton année de trade mise en scène, en plein écran et en musique. Tes Robux dépensés, ton heure de pointe, ton plus beau trade et le pire, tes partenaires, ton style, et une carte à partager à la fin. Tout démarre en quelques secondes.', 'My year: your year of trades brought to life, full screen and with music. Robux spent, your peak hour, your best trade and the worst, your partners, your style, and a card to share at the end. It all starts within seconds.'),
       item('Mes items : la vente en lot. Tout ton inventaire du plus petit au plus gros : coche, choisis un prix pour tous ou une règle, et tout part en vente d’un coup. Un clic retire un item de la vente.', 'My items: bulk sell. Your whole inventory, smallest first: tick, pick one price for all or a rule, and everything goes on sale at once. One click takes an item off sale.'),
@@ -30,6 +30,7 @@ const ALL_RELEASES = [
       item('Page d’un limited sur Roblox : sa value et son lien Rolimon’s sur une ligne, juste au-dessus de « Best Price ».', 'Limited pages on Roblox: its value and Rolimon’s link on one row, right above “Best Price”.'),
       item('Vente rapide : bien moins de requêtes vers Roblox, et les numéros rares (les 100 premiers, 777, 1234…) marqués d’une étoile, jamais vendus avec le lot.', 'Quick sell: far fewer requests to Roblox, and rare serial numbers (the first 100, 777, 1234…) get a star and never go with the lot.'),
       item('Les values s’affichent sans attendre sur les pages Roblox : celles déjà connues tout de suite, puis la mise à jour de Rolimon’s et RoUtility derrière.', 'Values show without waiting on Roblox pages: the known ones right away, then the Rolimon’s and RoUtility update behind them.'),
+      item('Page des trades : les photos de profil que Roblox laisse en gris reviennent toutes seules.', 'Trades page: profile pictures Roblox leaves greyed out now come back on their own.'),
       item('Code 2FA : RoNote n’oublie plus la demande pendant que tu prends ton téléphone, un code débloque tous les trades en attente, et un code automatique refusé est retenté avec le suivant avant de te déranger.', '2FA code: RoNote no longer forgets the request while you grab your phone, one code unblocks every waiting trade, and a refused automatic code is retried with the next one before bothering you.'),
       item('Mass send : ton mot de passe RoNote une seule fois par envoi, au lancement ou en cours de route, et rien du tout si le code est déjà déverrouillé. Une seule fenêtre de code à la fois.', 'Mass send: your RoNote password just once per run, at launch or along the way, and not at all if the code is already unlocked. Only one code window at a time.'),
       item('Mass send : 15 trades par heure au plus (réglable) et 2 minutes au moins entre deux trades, pour tout ton compte. Trop de trades à la suite, et Roblox bloquait puis redemandait le code 2FA.', 'Mass send: 15 trades per hour at most (adjustable) and at least 2 minutes between trades, across your whole account. Too many trades in a row made Roblox block you and ask for the 2FA code again.'),

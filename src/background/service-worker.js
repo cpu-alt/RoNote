@@ -1299,7 +1299,11 @@ B.permissions?.onAdded?.addListener(async (perm) => {
     await saveSettings({ neuronalShare: true, neuronalLookup: true, neuronalAsked: true, neuronalJoinAt: 0 });
   }
 });
-B.permissions?.onRemoved?.addListener(() => safe(syncHelloScript));
+B.permissions?.onRemoved?.addListener(async (perm) => {
+  await safe(syncHelloScript);
+  // Firefox : l'accord sur les données retiré depuis la page des modules, la contribution s'arrête.
+  if (perm?.data_collection?.length) await saveSettings({ neuronalShare: false });
+});
 
 // La page neuronal.live/ronote (Chrome seulement, voir neuronal.js) : rien
 // d'autre que « RoNote est-il là ? » et « ouvre les réglages Neuronal ».
@@ -2612,6 +2616,9 @@ async function handleMessage(msg, sender = null) {
 
     // La vente en lot (popup/sellmany.js) : un item et toutes ses copies par message. `done` : les copies déjà passées.
     // Mes copies, pour la vente rapide sur la page de l'item (content/item-sell.js).
+    // Les photos que Roblox laisse « en préparation » sur la page des trades (content/faces.js).
+    case 'ronote:faces':
+      return { faces: await safe(() => api.getUserHeadshots((Array.isArray(msg.ids) ? msg.ids : []).filter(id => /^\d{1,15}$/.test(id))), {}) };
     case 'ronote:sale-copies': {
       const me = (await getState()).userId;
       if (!me) return { error: 'non connecté' };

@@ -1,5 +1,5 @@
 import { melt } from '../wrapped/noel.js';
-import { B } from '../common/shim.js';
+import { B, dataConsent } from '../common/shim.js';
 import { mountQuickCode } from './autocode-quick.js';
 import { takeSetupFlag, SETUP_FLAG } from '../common/autocode-beside.js';
 import { NEURONAL } from '../common/defaults.js';
@@ -1832,7 +1832,7 @@ async function joinNeuronal(yes) {
     await send({ type: 'ronote:settings', patch: { neuronalAsked: true } });
     return;
   }
-  const asking = B.permissions.request({ origins: NEURONAL.origins }).catch(() => false);
+  const asking = B.permissions.request({ origins: NEURONAL.origins, ...dataConsent('personallyIdentifyingInfo', 'websiteContent') }).catch(() => false);
   send({ type: 'ronote:settings', patch: { neuronalJoinAt: Date.now() } });
   if (!await asking) {
     joinRefused = true;

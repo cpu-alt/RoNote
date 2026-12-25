@@ -21,11 +21,11 @@ Deux points de `src/manifest.firefox.json` conditionnent l'envoi. Ils sont faits
 | Clé | Valeur | Pourquoi |
 |---|---|---|
 | `gecko.id` | `ronote@cpu-alt.github.io` | Mozilla exige un identifiant au format adresse (ou GUID) et vérifie qu'il est unique à la première signature. Il **ne doit plus changer ensuite** : l'extension signée y est rattachée. Il reprend le domaine GitHub Pages du projet. |
-| `gecko.data_collection_permissions` | `{ "required": ["none"] }` | **Obligatoire pour toute nouvelle extension soumise depuis le 3 novembre 2025.** RoNote ne transmet aucune donnée : c'est la valeur exacte à déclarer. |
+| `gecko.data_collection_permissions` | `required: ["none"]`, `optional: ["personallyIdentifyingInfo", "websiteContent", "authenticationInfo"]` | Rien ne part sans accord ; la contribution Neuronal et le Premium envoient l'identité Roblox et les trades, « Continuer sur le serveur » les sessions Rolimon's et RoUtility. Demandé au moment d'activer (`dataConsent`, `common/shim.js`). |
 
 La déclaration de collecte n'est prise en charge qu'à partir de **Firefox 140** ; les
-versions plus anciennes l'ignorent. Comme RoNote ne collecte rien, aucun écran de
-consentement n'est à prévoir pour elles, et `strict_min_version` reste à **128**.
+versions plus anciennes l'ignorent : pour elles, l'écran de RoNote qui active l'option (coupée par
+défaut) dit lui-même ce qui part, et `strict_min_version` reste à **128**.
 
 ---
 

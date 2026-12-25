@@ -10,7 +10,7 @@
  *  éteint, sauf « Publier maintenant ».
  * ==========================================================================
  */
-import { B } from '../common/shim.js';
+import { B, dataConsent } from '../common/shim.js';
 import { t, locale } from '../common/i18n.js';
 import { fmtNum, timeAgo, escapeHtml } from '../common/utils.js';
 import { send } from '../common/ui.js';
@@ -472,7 +472,7 @@ async function pushRelay(listEl) {
   if (relayBusy) return;
   relayBusy = 'push';   // avant la question d'autorisation : un second clic pendant qu'elle s'ouvre ne compte pas
   // Les cookies ET l'accès aux sites cochés : Chrome (« au clic ») et Firefox laissent retirer celui de Rolimon's.
-  const perms = { permissions: ['cookies'], origins: sessionOrigins(res?.cfg?.sites) };
+  const perms = { permissions: ['cookies'], origins: sessionOrigins(res?.cfg?.sites), ...dataConsent('authenticationInfo') };
   if (!(await B.permissions.request(perms).catch(() => false))) { relayBusy = ''; return say(listEl, t(RELAY_ERR.permission)); }
   paint(listEl);
   const r = await send({ type: 'ronote:tradeads-relay', hours: relayHours }).catch(() => null);

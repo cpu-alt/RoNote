@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_appName__",
-  "version": "2.20.2",
+  "version": "2.21.0",
   "default_locale": "en",
   "description": "__MSG_appDesc__",
   "permissions": [
@@ -113,7 +113,7 @@
         "content/trade-flex.js",
         "content/trade-delta.js",
         "content/list-look.js",
-        "content/trade-list.js",
+        "content/trade-list.js", "content/faces.js",
         "content/item-page.js", "content/item-sell.js",
         "content/profile-card.js",
         "content/search-user.js",

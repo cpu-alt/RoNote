@@ -2920,3 +2920,9 @@ fois), qui attend la minute suivante quand il en reste moins de 3. `recentQuote`
 après chaque envoi ; frais et plancher gardés 10 min, le plancher n'est relu qu'après un refus. `rareSerial` : numéro
 ≤ 100, répété, suite ou 1337 ; jamais pris par un lot (`kept`), seulement par `only`. Le panneau ne lit rien tant que la
 liste est à plus de 700 px sous l'écran.
+
+### Photos de profil bloquées sur /trades (25 déc.)
+
+Roblox abandonne une photo restée « Pending » (`icon-pending`) jusqu'au rechargement. `content/faces.js` les repère une fois
+par seconde, les demande ensemble (`ronote:faces` → `getUserHeadshots`, gardées 1 h) et les pose en fond du conteneur, que
+React ne touche pas. Pas prête : 3 s, 10 s, 30 s, 1 min, 2 min, puis plus rien. Test : `tools/test-faces.mjs`.
