@@ -114,7 +114,7 @@
         "content/trade-delta.js",
         "content/list-look.js",
         "content/trade-list.js",
-        "content/item-page.js",
+        "content/item-page.js", "content/item-sell.js",
         "content/profile-card.js",
         "content/search-user.js",
         "content/friends-menu.js",

@@ -1061,7 +1061,6 @@ export const DE = {
   "Les utilisateurs de RoNote verront ton pseudo Discord sur ta page Roblox. Désactivable à tout moment.": "RoNote-Nutzer sehen deinen Discord-Namen auf deiner Roblox-Seite. Jederzeit abschaltbar.",
   "Ton Discord est visible sur ton profil Roblox.": "Dein Discord ist auf deinem Roblox-Profil sichtbar.",
   "Ton Discord est masqué.": "Dein Discord ist ausgeblendet.",
-  "Une rangée « Value » sous « Best Price » : sa value, sa demande et sa tendance, avec un lien vers sa fiche Rolimon's.": "Eine Zeile „Value“ unter „Best Price“: Value, Demand und Trend des Items, mit Link zu seiner Rolimon's-Seite.",
   "Page d'un trade sur Roblox": "Trade-Seite auf Roblox",
   "Ajouts RoNote sur la page des trades": "RoNote-Extras auf der Trade-Seite",
   "Bandeau des écarts, cotes des objets et badge « projected ». S'applique tout de suite aux onglets ouverts.": "Unterschieds-Banner, Item-Values und „projected“-Badge. Gilt sofort für offene Tabs.",
@@ -3599,5 +3598,8 @@ export const DE = {
   "À perte ?": "Mit Verlust?",
   "Vente en lot": "Massenverkauf",
   "Quitte le mode anonyme pour fixer tes prix.": "Verlasse den anonymen Modus, um deine Preise festzulegen.",
+  "Un encart sous le nom : sa value ou son RAP, le prix comparé, sa demande et sa tendance, avec un bouton vers sa fiche Rolimon's.": "Eine Karte unter dem Namen: Value oder RAP, Preisvergleich, Nachfrage und Trend, mit einem Button zu seiner Rolimon's-Seite.",
+  "Vente rapide de tes copies": "Schnellverkauf deiner Exemplare",
+  "Sur la page d'un limited que tu possèdes : choisis un prix et mets en vente, ou retire, toutes tes copies d'un coup. La liste de Roblox reste à un clic.": "Auf der Seite eines Limiteds, das du besitzt: Preis wählen und alle Exemplare auf einmal verkaufen oder zurückziehen. Die Roblox-Liste bleibt einen Klick entfernt.",
   "trade": "Trade",
 };

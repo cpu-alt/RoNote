@@ -63,6 +63,12 @@ check('retirer : seulement ce qui est en vente', sent.length === 1 && sent[0][0]
 sent.length = 0;
 const low = await api.sellMany(1, 'asset', 5, { price: 3, count: 1 }).catch(e => e);
 check('lot : sous le plancher de Roblox, rien ne part', /minimum/.test(low.message) && !sent.length);
+await api.sellMany(1, 'asset', 5, { price: 40, only: ['c', 'h'] });
+check('copies choisies : seulement elles, jamais une copie en hold', sent.map(x => x[0]).join() === 'c');
+sent.length = 0;
+await api.sellMany(1, 'asset', 5, { off: true, only: ['a', 'b'] });
+check('retirer des copies choisies : seulement celles en vente', sent.map(x => x[0]).join() === 'b' && sent[0][1].isOnSale === false);
+sent.length = 0;
 refuse = 1;
 const cut = await api.sellMany(1, 'asset', 5, { price: 40, count: 9 }).catch(e => e);
 check('lot : freiné en route, on sait quelles copies sont passées', cut.isRate && cut.done.join() === 'b');

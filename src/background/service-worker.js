@@ -2610,6 +2610,16 @@ async function handleMessage(msg, sender = null) {
     }
 
     // La vente en lot (popup/sellmany.js) : un item et toutes ses copies par message. `done` : les copies déjà passées.
+    // Mes copies, pour la vente rapide sur la page de l'item (content/item-sell.js).
+    case 'ronote:sale-copies': {
+      const me = (await getState()).userId;
+      if (!me) return { error: 'non connecté' };
+      const kind = msg.kind === 'bundle' ? 'bundle' : 'asset', id = Number(msg.id) || 0;
+      try {
+        const [quote, cat] = await Promise.all([api.resaleQuote(me, kind, id), safe(async () => getCatalog(await getSettings()), null)]);
+        return { quote: { ...quote, rap: (cat && resolveItem(kind === 'bundle' ? { bundleId: id } : { assetId: id }, cat).rap) || 0 } };
+      } catch (e) { return { error: String(e?.message || e) }; }
+    }
     case 'ronote:sell-prep':
       await safe(() => api.prepareSales(msg.items || []));
       return { ok: true };
@@ -2617,7 +2627,7 @@ async function handleMessage(msg, sender = null) {
       const me = (await getState()).userId;
       if (!me) return { error: 'non connecté' };
       try {
-        return await api.sellMany(me, msg.kind === 'bundle' ? 'bundle' : 'asset', msg.id, { price: msg.price, count: msg.count, off: !!msg.off, done: msg.done || [], headers: msg.challengeHeaders || {} });
+        return await api.sellMany(me, msg.kind === 'bundle' ? 'bundle' : 'asset', msg.id, { price: msg.price, count: msg.count, off: !!msg.off, only: Array.isArray(msg.only) ? msg.only : null, done: msg.done || [], headers: msg.challengeHeaders || {} });
       } catch (e) {
         const done = e?.done || msg.done || [];
         if (e?.isRate) return { wait: Math.min(120, Math.max(10, Number(e.retryAfter) || 0)), done };

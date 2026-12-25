@@ -161,7 +161,7 @@ RoNote acts only when you ask it to:
 |---|---|
 | Accept, decline or cancel a trade, send a counter-offer | Two clicks |
 | Send trades with **Mass send** | You launch it and confirm, then it sends by itself |
-| Put an item on sale, or change its price | You type the price and confirm; a second click below RAP or the best price. In bulk: you tick the items, then confirm a summary; a single item goes in one click, two below RAP |
+| Put an item on sale, or change its price | You type the price and confirm; a second click below RAP or the best price. In bulk: you tick the items, then confirm a summary; a single item goes in one click, two below RAP. Same on a limited's Roblox page: two clicks for several copies |
 | Take an item off sale | One click on that item, or on the items you ticked |
 | Unfriend or block a player | Two clicks |
 | Change what your avatar wears | One click: an item in the editor, or *Save to Roblox* in the Wardrobe |

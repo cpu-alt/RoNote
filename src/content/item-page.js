@@ -2,11 +2,10 @@
  * ==========================================================================
  *  LA COTE SUR LA PAGE D'UN OBJET ROBLOX
  * --------------------------------------------------------------------------
- *  Sur /catalog/{id} et /bundles/{id}, une rangée « Value » sous « Best
- *  Price », à l'allure des rangées de Roblox : la value Rolimon's, la demande
- *  et la tendance, le tout menant à la fiche Rolimon's. Sans rangée « Best
- *  Price » (aucun revendeur), le bloc se pose au-dessus du nom. Seuls les
- *  objets du catalogue Rolimon's (les limiteds) sont concernés.
+ *  Sur /catalog/{id} et /bundles/{id}, un encart sous le nom : la value (ou
+ *  le RAP), le meilleur prix comparé, la demande, la tendance, et un bouton
+ *  vers la fiche Rolimon's. Seuls les objets du catalogue Rolimon's (les
+ *  limiteds) sont concernés. Refait le 25/12 : une pastille au-dessus du nom.
  *
  *  Script classique : la page Roblox n'accepte pas les imports d'une
  *  extension (voir content/tradedom.js).
@@ -66,30 +65,25 @@
   });
 
   const CSS = `
-    :host{display:block;color:inherit}
-    .r{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 14px;max-width:100%;box-sizing:border-box;
-      padding:6px 10px;border-radius:8px;color:inherit;text-decoration:none;
-      font:13px/18px "Builder Sans","Gotham SSm",system-ui,sans-serif;font-variant-numeric:tabular-nums;
-      background:color-mix(in srgb,currentColor 6%,transparent);
-      box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 12%,transparent);
-      transition:background .15s,box-shadow .15s}
-    a.r:hover{background:color-mix(in srgb,currentColor 11%,transparent);
-      box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 22%,transparent)}
-    a.r:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}
-    .logo{width:16px;height:16px;object-fit:contain;display:block;margin-right:-6px}
-    .v{font-size:15px;font-weight:700}
-    .k{opacity:.6;margin-right:3px}
-    .proj{color:#ffc400;font-weight:600;display:inline-flex;align-items:center;gap:4px}
-    .proj svg,.rare svg{width:13px;height:13px;display:block}
-    .rare{display:inline-flex}
-    .go{width:12px;height:12px;opacity:.45;transition:opacity .15s,transform .15s}
-    a.r:hover .go{opacity:.9;transform:translate(1px,-1px)}
-    /* Dans la liste de Roblox : une valeur parmi les autres, sans cadre. */
-    .inrow .r{padding:0;background:none;box-shadow:none;border-radius:4px;font:inherit;gap:4px 12px}
-    .inrow a.r:hover{background:none;box-shadow:none}
-    .inrow a.r:hover .v{text-decoration:underline;text-underline-offset:3px}
-    .inrow .v{font-size:inherit}
-    .inrow .logo{margin-right:-8px}`;
+    :host{display:block;color:inherit;margin:0 0 14px}
+    .c{padding:12px 14px;border-radius:12px;font:13px/1.25 "Builder Sans","Gotham SSm",system-ui,sans-serif;font-variant-numeric:tabular-nums;
+      background:color-mix(in srgb,currentColor 6%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 13%,transparent)}
+    .top{display:flex;align-items:center;gap:11px}
+    .main{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+    .main b{font-size:24px;line-height:1.1;font-weight:800;letter-spacing:-.01em}
+    .k{opacity:.65} .main .k{font-size:13px;font-weight:600}
+    .one{display:inline-flex;gap:5px;font-size:13px} .main .one b{font-size:13px;line-height:inherit;letter-spacing:0}
+    .logo{flex:none;width:26px;height:26px;object-fit:contain;display:block}
+    .proj{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:6px;background:#ffc40026;color:#ffc400;font-size:12px;font-weight:700}
+    .proj svg,.rare svg{width:14px;height:14px;display:block} .rare{align-self:center}
+    .go{flex:none;display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:8px;color:inherit;text-decoration:none;font-weight:700;
+      background:color-mix(in srgb,currentColor 11%,transparent);transition:background .15s}
+    .go:hover{background:color-mix(in srgb,currentColor 20%,transparent)} .go:focus-visible{outline:2px solid #5f82ff;outline-offset:2px}
+    .go svg{width:12px;height:12px;opacity:.7}
+    .cells{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:11px;padding-top:10px;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+    .cells>span{display:grid;gap:2px} .cells .k{font-size:11.5px} .cells b{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700}
+    .bars{display:inline-flex;align-items:flex-end;gap:2px;height:11px} .bars i{width:3px;border-radius:1px;background:currentColor;opacity:.22} .bars i.on{opacity:1}
+    .good{color:#3ddc84}.mid{color:#ffc857}.bad{color:#ff7d88}`;
 
   const ARROW = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2h6v6M10 2 3 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -113,91 +107,38 @@
 
   const WARN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 1 14h14L8 1.8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 6.4v3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="11.9" r=".95" fill="currentColor"/></svg>';
 
-  /** `inRow` : posée dans la liste de Roblox, sous « Best Price ». Le libellé
-   *  « Value » est alors dans la colonne de gauche, et le RAP déjà affiché
-   *  par Roblox dans son tableau des prix. */
-  function draw(data, inRow) {
-    const logo = assetUrl('assets/rolimons-logo.webp');
-    const parts = [];
-    const amount = `<span class="v">${esc(number.format(data.value))}</span>`;
-    parts.push(data.value > 0
-      ? (inRow ? amount : `<span><span class="k">Value</span>${amount}</span>`)
-      : `<span class="k">${L('Pas de value', 'No value')}</span>`);
-    if (data.ru > 0) parts.push(`<span><span class="k">RoUtility</span>${esc(number.format(data.ru))}</span>`);
-    if (data.rap > 0 && !inRow) parts.push(`<span><span class="k">RAP</span>${esc(number.format(data.rap))}</span>`);
-    if (DEMAND[data.demand]) parts.push(`<span><span class="k">${L('Demande', 'Demand')}</span>${DEMAND[data.demand]}</span>`);
-    if (TREND[data.trend]) parts.push(`<span><span class="k">${L('Tendance', 'Trend')}</span>${TREND[data.trend]}</span>`);
+  /** Le meilleur prix écrit par Roblox sur la page (0 : personne ne vend). */
+  const bestPrice = () => Number((document.querySelector('#item-details .item-price-value .text-robux-lg')?.textContent || '').replace(/\D/g, '')) || 0;
+
+  function draw(data, best) {
+    const cell = (label, body, tone = '') => `<span><span class="k">${label}</span><b class="${tone}">${body}</b></span>`;
+    const ref = data.value > 0 ? data.value : data.rap;
+    const cells = [];
+    if (data.value > 0 && data.rap > 0) cells.push(cell('RAP', esc(number.format(data.rap))));
+    if (data.ru > 0) cells.push(cell('RoUtility', esc(number.format(data.ru))));
+    if (best > 0 && ref > 0) {
+      const gap = Math.round((best / ref - 1) * 100);
+      cells.push(cell(data.value > 0 ? L('Prix contre value', 'Price vs value') : L('Prix contre RAP', 'Price vs RAP'),
+        gap ? `${gap > 0 ? '+' : '−'}${esc(number.format(Math.abs(gap)))} %` : L('Pareil', 'Same'), gap <= -5 ? 'good' : gap >= 15 ? 'bad' : ''));
+    }
+    if (DEMAND[data.demand]) {
+      const tone = data.demand >= 3 ? 'good' : data.demand === 2 ? 'mid' : 'bad';
+      cells.push(cell(L('Demande', 'Demand'), `<span class="bars" aria-hidden="true">${[0, 1, 2, 3, 4].map(i => `<i class="${i < Math.max(1, data.demand) ? 'on' : ''}" style="height:${3 + i * 2}px"></i>`).join('')}</span>${DEMAND[data.demand]}`, tone));
+    }
+    if (TREND[data.trend]) cells.push(cell(L('Tendance', 'Trend'), TREND[data.trend], ['bad', 'mid', '', 'good', 'mid'][data.trend]));
     const flags = [];
     if (data.projected) flags.push(`<span class="proj" title="${L('RAP gonflé par des reventes, chiffre peu fiable', 'RAP inflated by resales, unreliable figure')}">${WARN}Projected</span>`);
     if (data.rare && globalThis.RoNoteMarks?.DIAMOND) flags.push(`<span class="rare" title="${L('Objet rare selon Rolimon’s', 'Rare item according to Rolimon’s')}">${globalThis.RoNoteMarks.DIAMOND}</span>`);
-    const body = `<img class="logo" alt="" src="${logo}">` + parts.join('') + flags.join('');
-    // Toute la ligne mène à la fiche Rolimon's : une seule cible, évidente.
     const roliUrl = /^https:\/\/www\.rolimons\.com\/(item|bundle)\/\d+$/.test(data.roliUrl || '') ? data.roliUrl
       : data.roliId ? `https://www.rolimons.com/item/${Number(data.roliId)}` : '';
-    const row = roliUrl
-      ? `<a class="r" href="${roliUrl}" target="_blank" rel="noopener noreferrer"
-          title="${L('Voir sur Rolimon’s', 'View on Rolimon’s')}">${body}${ARROW.replace('<svg', '<svg class="go"')}</a>`
-      : `<span class="r">${body}</span>`;
-    return `<style>${CSS}</style>${inRow ? `<div class="inrow">${row}</div>` : row}`;
+    return `<style>${CSS}</style><div class="c"><div class="top"><img class="logo" alt="" src="${assetUrl('assets/rolimons-logo.webp')}">
+      <div class="main">${ref > 0 ? `<b>${esc(number.format(ref))}</b>` : ''}<span class="k">${data.value > 0 ? 'Value' : ref > 0 ? `RAP · ${L('pas de value', 'no value')}` : L('Pas de value', 'No value')}</span>${flags.join('')}${cells.length === 1 ? cells[0].replace('<span>', '<span class="one">') : ''}</div>
+      ${roliUrl ? `<a class="go" href="${roliUrl}" target="_blank" rel="noopener noreferrer" title="${L('Voir sur Rolimon’s', 'View on Rolimon’s')}">Rolimon’s ${ARROW}</a>` : ''}</div>
+      ${cells.length > 1 ? `<div class="cells">${cells.join('')}</div>` : ''}</div>`;
   }
 
-  // Ce que RoNote a inséré dans la page (une rangée, ou un libellé et sa
-  // cellule) et de quoi vérifier que c'est toujours à sa place.
+  // Où l'encart est posé, et de quoi vérifier qu'il y est toujours.
   let seat = null;
-
-  const short = (el) => {
-    const t = (el?.textContent || '').trim();
-    return t.length > 0 && t.length < 40 && !el.querySelector('button,img,a');
-  };
-  const bare = (el, deep) => {
-    const c = el.cloneNode(deep);
-    for (const n of [c, ...c.querySelectorAll('[id]')]) n.removeAttribute('id');
-    return c;
-  };
-
-  /**
-   * La rangée « Best Price » de Roblox, repérée par sa structure plutôt que
-   * par ses classes ou son texte (traduit) : c'est celle du bouton d'achat,
-   * le bouton le plus large du panneau, et elle est suivie d'une rangée
-   * libellé / valeur (« Tradable ») dont on copie l'allure.
-   */
-  function priceRow(panel) {
-    let buy = null, width = 0;
-    for (const b of panel.querySelectorAll('button')) {
-      const w = b.getBoundingClientRect().width;
-      if (w > width) { width = w; buy = b; }
-    }
-    if (!buy || width < 120) return null;
-    for (let n = buy; n?.parentElement && n !== panel; n = n.parentElement) {
-      const next = n.nextElementSibling;
-      if (!next || next.contains(buy)) continue;
-      // Rangées enveloppées : [libellé | cellule], [libellé | cellule]…
-      if (n.children.length === 2 && !n.children[0].contains(buy) && short(n.children[0]) &&
-          next.children.length === 2 && short(next.children[0])) {
-        return { after: n, build: () => {
-          const row = bare(next, false);
-          const label = bare(next.children[0], true);
-          const cell = bare(next.children[1], false);
-          label.textContent = 'Value';
-          cell.append(host); row.append(label, cell);
-          return [row];
-        } };
-      }
-      // Grille à plat : libellé, cellule, libellé, cellule…
-      const cellTpl = next.nextElementSibling;
-      if (short(n.previousElementSibling) && short(next) && cellTpl && !cellTpl.querySelector('button') &&
-          /grid/.test(getComputedStyle(n.parentElement).display)) {
-        return { after: n, build: () => {
-          const label = bare(next, true);
-          const cell = bare(cellTpl, false);
-          label.textContent = 'Value';
-          cell.append(host);
-          return [label, cell];
-        } };
-      }
-    }
-    return null;
-  }
 
   function place() {
     if (!info?.known) { remove(); return; }
@@ -208,41 +149,28 @@
       host.dataset.rn = 'item-page';
       host._shadow = host.attachShadow({ mode: 'closed' });
     }
-    // Toujours en place : rien à faire (l'observateur rappelle souvent).
-    if (seat?.holds()) {
-      if (host._drawn !== info) { host._shadow.innerHTML = draw(info, seat.inRow); host._drawn = info; }
-      return;
-    }
-    remove();
-    const found = priceRow(panel);
-    if (found) {
-      const nodes = found.build();
-      nodes.forEach(n => { n.dataset.rn = 'item-page'; });
-      found.after.after(...nodes);
-      host.style.margin = '';
-      seat = { nodes, inRow: true, holds: () => nodes.every(n => n.isConnected) && nodes[0].previousElementSibling === found.after };
-    } else {
-      // Pas de rangée « Best Price » (objet sans revendeur…) : au-dessus du nom.
-      const title = titleEl();
-      if (!title?.parentElement) return;
-      // Le nom partage parfois une rangée avec le panier : on se pose au-dessus
-      // de la rangée entière, pas à côté du nom.
-      let anchor = title;
-      for (let p = anchor.parentElement; p && p !== panel; p = anchor.parentElement) {
-        const css = getComputedStyle(p);
-        if (!/flex|grid/.test(css.display) || (css.display.includes('flex') && css.flexDirection.startsWith('column'))) break;
-        anchor = p;
+    if (!seat?.holds()) {
+      remove();
+      // Sous le nom et l'auteur, juste au-dessus de « Best Price ».
+      let anchor = panel.querySelector('#item-details');
+      if (!anchor) {
+        // Panneau que Roblox a changé : au-dessus du nom, et de la rangée entière s'il la partage avec le panier.
+        anchor = titleEl();
+        if (!anchor?.parentElement) return;
+        for (let p = anchor.parentElement; p && p !== panel; p = anchor.parentElement) {
+          const css = getComputedStyle(p);
+          if (!/flex|grid/.test(css.display) || (css.display.includes('flex') && css.flexDirection.startsWith('column'))) break;
+          anchor = p;
+        }
       }
       anchor.before(host);
-      host.style.margin = '0 0 10px';
-      // Une rangée « Best Price » apparue après coup reprend la main.
-      seat = { nodes: [host], inRow: false, holds: () => host.nextElementSibling === anchor && !priceRow(panel) };
+      seat = { holds: () => host.isConnected && host.nextElementSibling === anchor };
     }
-    host._shadow.innerHTML = draw(info, seat.inRow); host._drawn = info;
+    const best = bestPrice();
+    if (host._drawn !== info || host._best !== best) { host._shadow.innerHTML = draw(info, best); host._drawn = info; host._best = best; }
   }
 
   function remove() {
-    for (const n of seat?.nodes || []) n.remove();
     host?.remove();
     seat = null;
   }
@@ -280,7 +208,7 @@
     dead = true;
     observer?.disconnect();
     clearTimeout(timer);
-    try { remove(); } catch { /* ignore */ }   // remove() : le libellé « Value » cloné dans la rangée part aussi
+    try { remove(); } catch { /* ignore */ }
   }
 
   // Roblox navigue parfois sans recharger, et React redessine le panneau :
@@ -291,7 +219,7 @@
   observer = new MutationObserver(() => {
     if (location.href !== seenUrl) { seenUrl = location.href; onItem = !!pageItem(); schedule(); return; }
     if (!onItem || !enabled) return;
-    if (!infoKey || (info?.known && !host?.isConnected)) schedule();
+    if (!infoKey || (info?.known && (!host?.isConnected || host._best !== bestPrice()))) schedule();
   });
   // Branché seulement sur une page d'objet (RoNoteRoute) ; en partir nettoie le bloc.
   if (globalThis.RoNoteRoute) {

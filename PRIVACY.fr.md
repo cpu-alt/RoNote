@@ -161,7 +161,7 @@ RoNote n'agit que si tu le demandes :
 |---|---|
 | Accepter, refuser ou annuler un trade, envoyer une contre-offre | Deux clics |
 | Envoyer des trades avec le **Mass send** | Tu le lances et tu confirmes, puis il envoie tout seul |
-| Mettre un item en vente, ou changer son prix | Tu tapes le prix et tu confirmes ; un second clic sous le RAP ou le meilleur prix. En lot : tu coches les items, puis tu confirmes un récapitulatif ; un seul item part en un clic, deux sous le RAP |
+| Mettre un item en vente, ou changer son prix | Tu tapes le prix et tu confirmes ; un second clic sous le RAP ou le meilleur prix. En lot : tu coches les items, puis tu confirmes un récapitulatif ; un seul item part en un clic, deux sous le RAP. Pareil sur la page Roblox d'un limited : deux clics pour plusieurs copies |
 | Retirer un item de la vente | Un clic sur cet item, ou sur ceux que tu as cochés |
 | Retirer un ami ou bloquer un joueur | Deux clics |
 | Changer ce que porte ton avatar | Un clic : un item dans l'éditeur, ou *Enregistrer sur Roblox* dans la garde-robe |

@@ -24,20 +24,21 @@ h1{font-size:32px;line-height:1.2;margin:0}.cart{font-size:26px}
   </div>
   <div class="thumb"></div>
   <div id="item-info-container-frontend">
-    <div class="head"><h1>Perfectly Legitimate Business Hat</h1><span class="cart">🛒</span></div>
+    <div class="shopping-cart"><div class="head"><h1>Perfectly Legitimate Business Hat</h1><span class="cart">🛒</span></div>
     <div class="by">By Roblox · Owned Items (2)</div>
-    <div id="details"></div>
+    <div id="item-details"></div></div>
   </div>
+  <div style="width:100%"><div id="item-details-limited-inventory-container"></div></div>
 </main>
 <script>
 // Seule l'extension est simulée : le vrai script de contenu tourne ici.
 const q = new URLSearchParams(location.search);
 const pick = q.get('k') || 'normal', layout = q.get('l') || 'rows';
 history.replaceState(null, '', '/catalog/19027209/Perfectly-Legitimate-Business-Hat?' + q);
-const priceCell = `<div class="price">⏣ 3 596</div><div class="more">See More Resellers</div>
+const priceCell = `<div class="item-price-value price">⏣ <span class="text-robux-lg">${q.get("best") || (pick === "novalue" ? "815" : "3 596")}</span></div><div class="more">See More Resellers</div>
   <div><button class="btn buy">Buy</button><button class="btn add">Add to cart</button></div>`;
 const facts = [['Tradable', 'Yes'], ['Holding Period', 'Yes'], ['Type', 'Head Accessories'], ['Created', 'Dec 09, 2009']];
-const details = document.getElementById('details');
+const details = document.getElementById('item-details');
 if (layout === 'grid') {
   details.className = 'grid';
   details.innerHTML = `<div class="l">Best Price</div><div class="c">${priceCell}</div>` +
@@ -45,6 +46,21 @@ if (layout === 'grid') {
 } else {
   details.innerHTML = (layout === 'nobuy' ? '' : `<div class="row"><div class="l">Best Price</div><div class="c">${priceCell}</div></div>`) +
     facts.map(([l, c]) => `<div class="row"><div class="l">${l}</div><div class="c">${c}</div></div>`).join('');
+}
+// Mes copies : la liste de Roblox (un bouton par copie), et de faux envois avec une pause puis un code.
+const own = Number(q.get('own') ?? 11);
+document.getElementById('item-details-limited-inventory-container').innerHTML = own ? `<div class="item-details-limited-inventory"><span class="font-header-1">Owned Items (${own})</span>${Array.from({ length: own }, () => '<div class="item-details-limited-inventory-row">Goldrow <button>Sell</button></div>').join('')}</div>` : '';
+const mine = Array.from({ length: own }, (_, i) => ({ instance: 'c' + i, serial: q.has('serial') ? 1200 + i * 37 : null, on: i === 1, price: i === 1 ? 900 : 0 }));
+let calls = 0; const sentMsgs = globalThis.sentMsgs = [];
+async function sell(m) {
+  if (m.type === 'ronote:sale-copies') return { quote: { fee: 30, minFee: 1, floor: 10, owned: own + 1, held: 1, rap: cases[pick].rap || 0, copies: mine.map(c => ({ ...c })) } };
+  if (m.type === 'ronote:2sv') return m.code === '000000' ? { badCode: true } : sell(sell.wait);
+  sentMsgs.push(m); await new Promise(r => setTimeout(r, 300)); calls++;
+  if (calls === 2 && q.has('slow')) return { wait: 2, done: [m.only[0]] };
+  if (calls === 1 && q.has('code')) { sell.wait = m; return { twoStep: { key: 'k', media: 'authenticator' } }; }
+  if (q.has('fail')) return { error: 'You need Premium to sell' };
+  const hit = mine.filter(c => m.only.includes(c.instance)); hit.forEach(c => { c.on = !m.off; c.price = m.off ? 0 : m.price; });
+  return { ok: true, total: hit.length };
 }
 const cases = {
   normal: { known: true, ready: true, roliId: 19027209, value: 3500, rap: 3542, demand: 3, trend: 2, projected: false, rare: false },
@@ -66,7 +82,7 @@ function testImage() {
 }
 const bg = q.has('bg') ? { pageBgImage: testImage(), settings: { pageBgDim: Number(q.get('bg')) || 60, pageBgBlur: Number(q.get('blur')) || 0 } } : { settings: {} };
 globalThis.chrome = {
-  runtime: { id: 'preview', getURL: p => '/src/' + p, sendMessage: async () => cases[pick] },
+  runtime: { id: 'preview', getURL: p => '/src/' + p, sendMessage: async (m) => m.type === 'ronote:item-page' ? cases[pick] : sell(m) },
   storage: { local: { get: async () => bg }, onChanged: { addListener() {} } }
 };
 for (const b of document.querySelectorAll('button.t')) b.onclick = () => {
@@ -77,4 +93,5 @@ for (const b of document.querySelectorAll('button.t')) b.onclick = () => {
 <script src="/src/content/page-bg.js"></script>
 <script src="/src/content/item-marks.js"></script>
 <script src="/src/content/item-page.js"></script>
+<script src="/src/content/item-sell.js"></script>
 </html>

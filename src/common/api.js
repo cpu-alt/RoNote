@@ -930,7 +930,7 @@ export async function resaleQuote(userId, kind, id) {
     floor: Number(params?.priceFloor) || 0, owned: copies.length, held: copies.filter(c => c.isHeld).length,
     onSale: copies.filter(c => c.saleState === 'OnSale').length,
     copy: free[0] ? { instance: free[0].collectibleInstanceId, product: free[0].collectibleProductId, serial: free[0].serialNumber ?? null } : null,
-    copies: copies.filter(c => !c.isHeld).map(c => ({ instance: c.collectibleInstanceId, product: c.collectibleProductId, on: c.saleState === 'OnSale', price: Number(c.price ?? c.resalePrice) || 0 })),
+    copies: copies.filter(c => !c.isHeld).map(c => ({ instance: c.collectibleInstanceId, serial: c.serialNumber ?? null, product: c.collectibleProductId, on: c.saleState === 'OnSale', price: Number(c.price ?? c.resalePrice) || 0 })),
     // 7 déc. : la copie déjà en vente, pour « Modifier le prix » (son prix si Roblox le donne, sinon 0)
     listed: sold[0] ? { instance: sold[0].collectibleInstanceId, product: sold[0].collectibleProductId, serial: sold[0].serialNumber ?? null,
       price: Number(sold[0].price ?? sold[0].resalePrice) || 0 } : null
@@ -964,14 +964,15 @@ export async function putOnSale(userId, kind, id, price, headers = {}, edit = fa
  * La vente en lot (25 déc.) : `count` copies du même item à `price`, ou toutes retirées (`off`). Celles déjà en vente
  * d'abord : elles changent de prix. Relançable : une copie déjà au bon prix, ou dans `done`, n'est pas renvoyée ; une
  * erreur porte `done`, pour reprendre après une pause ou un code.
+ * `only` : seulement ces copies-là (content/item-sell.js).
  * shortcut: 100 copies d'un même item au plus, suivre le curseur de resellable-instances si quelqu'un en a davantage.
  */
-export async function sellMany(userId, kind, id, { price = 0, count = 1, off = false, done = [], headers = {} } = {}) {
+export async function sellMany(userId, kind, id, { price = 0, count = 1, off = false, only = null, done = [], headers = {} } = {}) {
   const p = Math.floor(Number(price)), sent = [...done];
   const step = async (run) => { try { return await run(); } catch (e) { if (isChallenge(e)) e.challenge ||= true; e.done = sent; throw e; } };
   const q = await step(() => resaleQuote(userId, kind, id));
   if (!off && !(p >= Math.max(1, q.floor))) throw new ApiError(`prix minimum : ${q.floor} R$`, 0);
-  const pick = off ? q.copies.filter(c => c.on) : [...q.copies].sort((a, b) => b.on - a.on).slice(0, Math.max(0, Math.floor(Number(count)) || 0));
+  const pick = only ? q.copies.filter(c => only.includes(c.instance) && (c.on || !off)) : off ? q.copies.filter(c => c.on) : [...q.copies].sort((a, b) => b.on - a.on).slice(0, Math.max(0, Math.floor(Number(count)) || 0));
   if (!pick.length && !off) throw new ApiError(q.held ? 'toutes tes copies sont en hold' : 'aucune copie à mettre en vente', 0);
   for (const c of pick) {
     if (sent.includes(c.instance) || (!off && c.on && c.price === p)) continue;
