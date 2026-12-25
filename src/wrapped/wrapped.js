@@ -11,7 +11,7 @@ import { ic, fillIcons } from '../common/icons.js';
 import { sleep, yearOf } from '../common/utils.js';
 import { getSettings } from '../common/state.js';
 import { load as load3d, view, cameraFor } from '../flex/avatar3d.js';
-import { full, playlist, sayScene, sceneHtml, styleText, ORDER } from './scenes.js';
+import { full, playlist, sayScene, sceneHtml, styleText, tagImg, ORDER } from './scenes.js';
 import { drawCard } from './card.js';
 import { player } from './music.js';
 import { noel } from './noel.js';
@@ -75,7 +75,8 @@ const getData = async () => {
   d.show = D ? D.show : pref.get('names', '1') === '1';
   d.style = d.styles.find(x => x.id === pref.get('title', '')) || d.style;
   // Les images d'avance : une scène ne commence jamais sur un trou.
-  const urls = [d.me.img, d.robux?.like?.img, ...[d.best, d.worst, d.huge].filter(Boolean).flatMap(x => [...x.give, ...x.get].map(y => y.img)), ...[...d.vault.list, d.regular?.item, d.flash?.item].map(x => x?.img), ...d.crowd.slice(0, 12).map(x => x.img)];
+  const urls = [d.me.img, d.robux?.like?.img, ...[d.best, d.worst, d.huge].filter(Boolean).flatMap(x => [...x.give, ...x.get].map(y => y.img)), ...[...d.vault.list, d.regular?.item, d.flash?.item].map(x => x?.img), ...d.crowd.slice(0, 12).map(x => x.img),
+    ...(d.myAds || []).slice(0, 1).flatMap(a => [...[...a.offer, ...a.items].map(x => x.img), ...a.tags.map(tagImg)])];
   await Promise.race([Promise.all([...new Set(urls.filter(Boolean))].map(u => { const im = new Image(); im.src = u; return im.decode().catch(() => {}); })), sleep(4000)]);
   return d;
 };
@@ -299,6 +300,7 @@ const ACT = {
 function flash(b) { b.classList.add('ok'); setTimeout(() => b.classList.remove('ok'), 1500); }
 
 /* ---------------------------------- commandes --------------------------------- */
+stage.addEventListener('error', (e) => { if (e.target.closest?.('.sl')) e.target.remove(); }, true);   // un tag sans image : son nom
 stage.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](b); else if (e.target.closest('[data-tip]')) step(1); });
 $('#play').onclick = toggle;
 // Une onde là où on appuie.

@@ -15,7 +15,9 @@ import { getCatalog } from '../common/roli.js';
 import { getPortfolio } from '../common/state.js';
 import { eachLimit, inSeason, newestEntries, serialQueue, sleep, yearOf } from '../common/utils.js';
 import { neuronalYear } from './neuronal.js';
+import { getConfig as adConfig, robuxFor } from './tradeads.js';
 import { badgeTitle, parseBadges } from '../wrapped/badges.js';
+import { resolveItem, thumbKeysFor } from '../common/analysis.js';
 import { lite, robuxYear, roliYear, yearStats, yearRange } from '../wrapped/stats.js';
 
 const KEY = 'wrapped', READY = 'wrappedReady', GATE = 'trades-v1';
@@ -232,6 +234,16 @@ async function dressBadges(badges) {
     .sort((a, b) => b.rank - a.rank || b.at - a.at);
 }
 
+/** Mes vraies annonces, telles que réglées dans RoNote : celle du moment, puis les enregistrées. Aucune : liste vide. */
+export function myAds(cfg, cat) {
+  const item = (id) => { const r = resolveItem({ assetId: id }, cat); return { name: r.name, worth: r.value, thumbs: thumbKeysFor(r) }; };
+  const seen = new Set();
+  return [cfg, ...(cfg.saved || []).map(x => x.ad)].filter((a) => {
+    const key = JSON.stringify([a?.offer, a?.items, a?.tags]);
+    return a?.offer?.length && (a.items?.length || a.tags?.length) && !seen.has(key) && seen.add(key);
+  }).slice(0, 3).map(a => ({ offer: a.offer.map(item), items: (a.items || []).map(item), tags: a.tags || [], robux: robuxFor(a.robux, a.offer, a.offer.map(id => ({ id, rap: resolveItem({ assetId: id }, cat).rap }))) }));
+}
+
 let people = null;                   // ton profil et les visages du podium
 /** Les chiffres et les adresses des images : ce que la page dessine. Rien d'incomplet n'est caché : `read` sur `trades`. */
 export async function wrappedData(me, year, settings, owned = []) {
@@ -245,7 +257,8 @@ export async function wrappedData(me, year, settings, owned = []) {
   delete s.need;
   s.robux = robuxYear(rec.tx?.d, cat);
 
-  const items = [s.best, s.worst, s.huge].filter(Boolean).flatMap(x => [...x.give, ...x.get]).concat([...s.vault.list, s.serials?.low, s.serials?.fun, s.regular?.item, s.flash?.item, s.robux?.like].filter(Boolean));
+  s.myAds = myAds(await safe(() => adConfig(), {}), cat);
+  const items = [s.best, s.worst, s.huge].filter(Boolean).flatMap(x => [...x.give, ...x.get]).concat([...s.vault.list, ...s.myAds.flatMap(a => [...a.offer, ...a.items]), s.serials?.low, s.serials?.fun, s.regular?.item, s.flash?.item, s.robux?.like].filter(Boolean));
   const faces = s.crowd.map(p => p.id).join();
   if (people?.key !== me + faces || Date.now() - people.at > 10 * 60e3) people = { key: me + faces, at: Date.now(), got: Promise.all([
     safe(() => api.getUserHeadshots(s.crowd.map(p => p.id)), {}),

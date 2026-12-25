@@ -110,6 +110,12 @@ globalThis.fetch = async (u) => {
   return reply({ tradeId: id, participantAOffer: { user: { id: ME, name: 'moi' }, robux: 0, items: [item(1)] }, participantBOffer: { user: { id: 9, name: 'Autre' }, robux: 0, items: [item(2)] } });
 };
 const { wrappedStep, wrappedPrepare, wrappedData, wrappedPrices, yearPoints } = await import('../src/background/wrapped.js');
+const { myAds } = await import('../src/background/wrapped.js');
+const ad = (offer, items, tags) => ({ offer, items, tags, robux: 0 });
+check('trade ads : la vraie annonce, puis les enregistrées, sans doublon ni annonce vide', myAds({ ...ad([2], [], ['adds']), saved: [{ ad: ad([2], [], ['adds']) }, { ad: ad([1], [4], []) }, { ad: ad([], [], []) }] }, cat).map(a => [a.offer.map(x => x.worth), a.items.map(x => x.worth), a.tags]),
+  [[[10000], [], ['adds']], [[1000], [6000], []]]);
+check('trade ads : « Max » montre les Robux qui partent vraiment (la moitié du RAP offert)', myAds({ ...ad([2], [], ['adds']), robux: 1e7 }, cat)[0].robux, 4500);
+check('trade ads : rien de réglé, rien d’inventé', myAds({}, cat), []);
 const real = globalThis.setTimeout;
 globalThis.setTimeout = (fn, ms, ...a) => real(fn, Math.min(ms, 1), ...a);   // sans attendre les 6 s entre deux pas
 let r = await wrappedStep(ME, 2026, true);

@@ -3747,13 +3747,15 @@ const EN = {
   "Ton année {y}": "Your {y}",
   "Ton plus gros item de l’année": "Your biggest item of the year",
   "Toujours dans ton inventaire": "Still in your inventory",
-  "À sa value de ce jour-là": "At its value that day",
   "aujourd’hui, {v}": "today, {v}",
   "Passés entre tes mains": "They passed through your hands",
   "items différents": "different items",
-  "Les plus gros, juste derrière ton n° 1": "The biggest, right behind your no. 1",
   "Chacun à sa value du jour où tu l’as eu": "Each at its value on the day you had it",
   "Acheté le {d}": "Bought on {d}",
+  "À sa value du jour où tu l’as eu quand elle est connue, sinon à celle d’aujourd’hui": "At its value on the day you had it when known, otherwise today’s",
+  "Ton annonce du moment": "Your current ad",
+  "{n} autre annonce enregistrée": "{n} more saved ad",
+  "{n} autres annonces enregistrées": "{n} more saved ads",
   "trade": "trade",
 };
 

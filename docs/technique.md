@@ -2851,6 +2851,12 @@ Mesuré : sur Roblox, 14 emplacements sur 14 appris en 7,3 s (9 demandes), écar
 - **Plus gros item de l'année** (`star`) : reçu, donné, ou acheté et encore dans l'inventaire (`owned`), à sa value du jour du trade. Ne regarder
   que les reçus aux values d'aujourd'hui était faux (Purple Ice Crown : 450k en novembre, 300k en décembre). Les achats en Robux
   (`buyStep`, 10 pages de 100 au plus, une par jour et par compte) couvrent ce qui a été revendu sans trade.
+- **Un seul écran pour les items** (`star`) : le n° 1 en grand, puis la vitrine des six suivants (`vault.list`). Deux écrans (« ton plus gros item », puis
+  « les plus gros derrière ») se répétaient, et un n° 1 seulement donné ne se comprenait pas seul (MYd, 25 déc.). Le bas de l'écran dit si les prix
+  sont ceux du jour, ceux d'aujourd'hui, ou les deux.
+- **Trade ads** (`ads`) : la carte est la vraie annonce réglée dans RoNote (`myAds`, background/wrapped.js), avec les vignettes de tags de
+  Rolimon's ; une vignette qui ne charge pas est retirée (écouteur `error` de wrapped.js, la CSP interdit `onerror`) et le nom du tag prend sa
+  place. Sans annonce réglée, rien d'inventé : le total et une journée en quarts d'heure. Un défilé de fausses annonces a été refusé (25 déc.).
 - **Prix douteux** (`soft`) : un projected sans value (compté `projectedKeep` % de son RAP) ou un limited que Rolimon's ne suit pas. Plus de
   20 % du trade : il ne peut être ni le plus beau, ni le pire, ni le plus gros. Un item sans aucun prix : ni gagné ni perdu.
 - **Un côté sans item** dans la réponse de la v1 : elle a perdu un bundle, la v2 relit le trade.
