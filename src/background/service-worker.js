@@ -556,6 +556,8 @@ async function stepCompleted(ctx) {
   // aujourd'hui pouvait être au-delà des 25 premiers, donc jamais vu ni compté. 100 : toujours un seul appel.
   const r = await pollStream('completed', ctx.streams, { pageLimit: 100 });
   ctx.snapshot.completed = r.all.slice(0, SNAPSHOT_LIMIT).map(liteTrade);
+  // La contribution prend toute la page : un trade créé il y a des jours et conclu aujourd'hui est au-delà des 25 premiers.
+  ctx.snapshot.completedIds = r.all.map(t => Number(t.id)).filter(Boolean);
   if (r.seeded) return;
   // Un trade conclu ailleurs (accepté sur roblox.com, ou par le partenaire) change les deux inventaires : sans
   // ça, l'éditeur et l'envoi rapide proposaient pendant 3 min des objets déjà partis (Roblox refuse tout le trade).
@@ -1014,7 +1016,7 @@ async function tick(reason = 'manual') {
         // Inventaire prive : son total (calcule ici depuis l'inventaire Roblox) ne sort pas du navigateur.
         settings, me, portfolio: state.portfolioPrivate ? null : state.portfolioLast, detailOf: cachedDetail,
         fetchDetail: (id) => api.getTrade(id),   // 2 par passage au plus, une fois par trade
-        completed: (state.snapshot?.completed || []).map(t => t.tradeId)
+        completed: state.snapshot?.completedIds || (state.snapshot?.completed || []).map(t => t.tradeId)
       }));
       await safe(() => shareInventories({ settings, me }));   // inventaires d'autres joueurs déjà lus : toutes les 5 min au plus
     }

@@ -2935,6 +2935,8 @@ Mesuré sur la base de Neuronal avant de toucher au code :
   n'était jamais plus fraîche que la sienne. `/ext/v1/prices` rend 503, les anciennes versions se taisent six heures.
 - **Un trade avec un bundle ou un visage part sans `uaid`** : la v2 de Roblox ne donne qu'un UUID, que le réseau ne connaît pas.
   Rien à corriger ici, le serveur retrouve les copies par le contenu exact du trade.
+- **Toute la page des trades conclus** (`snapshot.completedIds`, 100) : Roblox la trie par date de création, un trade accepté tard
+  était au-delà des 25 du popup. Détail manquant : 2 relectures par passage ; un 400 ou un 404 est noté, sinon il les prendrait toujours.
 - **Les inventaires d'autres joueurs** (`noteInventory`, `shareInventories`) : notés par `collectiblesOf`, jamais lus pour ça.
   Case à part (`neuronalShareInv`), jamais allumée chez qui avait consenti à l'ancienne liste. Les écritures passent l'une après
   l'autre (`invChain`) : le Mass send en lit plusieurs à la fois, et `storage.session` n'a pas de transaction.

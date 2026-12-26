@@ -6,6 +6,7 @@ l'utilisateur, pas la liste des commits.
 ## En préparation
 
 - **Contribuer au réseau, moins d’envois inutiles** : les meilleurs prix ne partent plus vers Neuronal, qui relit déjà tout le catalogue toutes les deux minutes.
+- **Contribuer au réseau, plus aucun trade oublié** : un trade créé il y a plusieurs jours et accepté aujourd’hui pouvait ne jamais partir. RoNote regarde maintenant tes 100 derniers trades conclus au lieu de 25, sans requête de liste en plus, et un trade que Roblox ne connaît plus ne bloque plus les suivants.
 - **Signaler les inventaires qui ont bougé** (nouvelle case dans Réglages › Neuronal, coupée si tu contribuais déjà) : les inventaires des autres joueurs que RoNote lit pour l’éditeur de trade ou le Mass send partent aussi vers Neuronal, qui repère plus vite leurs trades. Ni ton compte ni ton inventaire n’y sont, Neuronal ne garde pas ces listes, et RoNote ne demande rien de plus à Roblox.
 
 ## v2.21.0 : ton année de trade, et la vente en lot

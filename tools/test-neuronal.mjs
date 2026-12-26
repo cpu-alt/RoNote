@@ -199,6 +199,18 @@ console.log('\nLot refusé, trades sans détail, pannes');
   check('route absente : 6 h', holdFor({ hold: 6 * 3600e3 }, 1) === 6 * 3600e3);
 }
 
+console.log('\nTrades que Roblox ne connaît plus');
+{
+  store.clear(); posts = []; status = 200;
+  const read = [];
+  const fetchDetail = async (id) => { read.push(id); if (id < 903) throw Object.assign(new Error('x'), { status: id === 901 ? 404 : 400 }); if (id === 903) throw new Error('réseau'); return detail(id); };
+  const go = () => shareWithNeuronal({ settings, me, completed: [901, 902, 903, 904], detailOf: () => null, fetchDetail });
+  await go(); await go();
+  check('deux trades morts ne bloquent pas les suivants', read.join() === '901,902,903,904' && posts.at(-1).body.trades[0].id === 904);
+  await go();
+  check('une panne réseau, elle, est réessayée', read.slice(4).join() === '903');
+}
+
 console.log('\nInventaires déjà lus');
 {
   store.clear(); session.clear(); posts = []; status = 200;

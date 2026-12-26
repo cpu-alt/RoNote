@@ -519,7 +519,11 @@ export async function shareWithNeuronal({ settings, me, completed = [], detailOf
     const id = Number(raw);
     if (!(id > 0) || sent.has(id) || reports.length >= cap) continue;
     let d = detailOf(id);
-    if (!d && fetchDetail && fetched < MAX_FETCH) { fetched++; d = await fetchDetail(id).catch(() => null); if (!d) continue; }
+    if (!d && fetchDetail && fetched < MAX_FETCH) {
+      fetched++;
+      // Roblox ne connaît plus ce trade (400, 404) : noté, sinon deux trades morts prendraient les deux relectures à chaque passage.
+      d = await fetchDetail(id).catch((e) => { if (e?.status === 400 || e?.status === 404) { sent.add(id); skipped++; } return null; });
+    }
     if (!d) continue;
     const rep = tradeReport(d, me.id, now);
     if (rep) reports.push(rep); else { sent.add(id); skipped++; }
