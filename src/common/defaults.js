@@ -9,6 +9,7 @@ export const DEFAULTS = {
   syncDevices: false,         // (a activer sur chaque appareil) reglages et notifications partages entre mes appareils (stockage synchronise du navigateur, common/sync.js)
   neuronalLookup: false,      // fiches joueur / objet : ce que Neuronal en sait (permission optionnelle)
   neuronalShare: false,       // contribuer au reseau : presence du compte + trades termines (meme permission)
+  neuronalShareInv: false,    // en plus : les inventaires d'autres joueurs deja lus (editeur de trade, Mass send), sans le compte
   neuronalAsked: false,       // la question « rejoindre la carte Neuronal ? » a eu sa reponse (installation ou mise a jour)
   neuronalJoinAt: 0,          // « Contribuer » cliqué : le worker finit le travail si le popup s'est ferme sur la demande de permission
 

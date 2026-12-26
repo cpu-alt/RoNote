@@ -65,7 +65,8 @@ Rien de ce tableau n'arrive tant que tu ne l'actives pas ou ne cliques pas.
 | Option | Ce qui part | Vers |
 |---|---|---|
 | Fiches Neuronal | L'identifiant Roblox du joueur ou de l'item que tu regardes ; le tien dans « Mon année » | Neuronal |
-| Contribuer au réseau | Ton compte, tes trades terminés, des prix déjà lus | Neuronal |
+| Contribuer au réseau | Ton compte, tes trades terminés | Neuronal |
+| Signaler les inventaires qui ont bougé | L'inventaire d'autres joueurs, déjà lu pour tes trades | Neuronal |
 | RoNote premium | Ton identifiant et ton nom Discord, ton identifiant et ton pseudo Roblox | Neuronal |
 | Montrer mon Discord | Ton choix de montrer ton Discord sur ton profil Roblox | Neuronal, puis les utilisateurs de RoNote |
 | Partager un proof | Une capture du trade et cinq lignes de texte | Neuronal, puis tes MP Discord |
@@ -91,14 +92,19 @@ Neuronal et, s'il a choisi de le montrer, son Discord. Sa photo Discord vient al
 
 ### Contribuer au réseau
 
-RoNote envoie trois choses :
+RoNote envoie deux choses :
 
 - **ton compte**, toutes les 6 heures au plus : identifiant Roblox, pseudo, nom affiché, version de RoNote, et valeur de l'inventaire si le portefeuille est actif ;
-- **tes trades terminés**, une fois chacun : date, items avec leurs numéros d'exemplaire et de série, Robux, identifiant et pseudo Roblox de l'autre joueur ;
-- **les meilleurs prix que RoNote a déjà lus** : item, prix et heure, rien sur toi ni sur les vendeurs.
+- **tes trades terminés**, une fois chacun : date, items avec leurs numéros d'exemplaire et de série, Robux, identifiant et pseudo Roblox de l'autre joueur.
 
 **C'est fait pour être public** : ton compte peut apparaître sur la carte Neuronal comme utilisateur de RoNote,
 et tes trades, une fois vérifiés, rejoignent ceux que le réseau montre. Couper l'option arrête tout de suite les envois.
+
+**Signaler les inventaires qui ont bougé** est une case à part, qui ne marche qu'avec la contribution. Quand RoNote lit
+l'inventaire d'un autre joueur pour l'éditeur de trade ou le Mass send, il en envoie aussi la liste : l'identifiant Roblox de ce
+joueur, ses items et leur nombre, et l'heure. Ton compte et ton propre inventaire n'y sont pas. Neuronal compare cette liste à ce
+qu'il connaît pour savoir s'il doit revérifier ce joueur, puis l'oublie : elle n'est ni gardée ni montrée. Accepter la carte
+« Rejoindre la carte Neuronal ? » l'active aussi ; si tu contribuais déjà, elle reste coupée tant que tu ne la coches pas.
 
 ### RoNote premium
 

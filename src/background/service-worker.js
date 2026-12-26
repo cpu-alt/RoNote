@@ -26,7 +26,7 @@ import { passesFilters } from '../common/filters.js';
 import { historyFor, thinSeries, playerFaces, partnerTimeline, partnerStats } from '../common/player.js';
 import { eachLimit, inQuietHours, newestEntries, serialQueue, sleep } from '../common/utils.js';
 import { pollStream, markSeen, directionOf } from './streams.js';
-import { neuronalPlayerTrades, neuronalLookup, neuronalProfiles, neuronalDeals, neuronalBots, neuronalBestPrices, neuronalProjected, neuronalDemand, shareWithNeuronal, sharePrices, notePrices, neuronalExternal, syncHelloScript, neuronalForget, neuronalWatch, neuronalRoop, neuronalPeek } from './neuronal.js';
+import { neuronalPlayerTrades, neuronalLookup, neuronalProfiles, neuronalDeals, neuronalBots, neuronalBestPrices, neuronalProjected, neuronalDemand, shareWithNeuronal, shareInventories, noteInventory, neuronalExternal, syncHelloScript, neuronalForget, neuronalWatch, neuronalRoop, neuronalPeek } from './neuronal.js';
 import { premiumStatus, premiumConnect, premiumKey, premiumLink, premiumVerify, premiumRobloxOAuth, premiumCancel, premiumLogout, premiumShowcase, premiumGet, premiumHeaders, premiumHas, premiumTrial, premiumElite } from './premium.js';
 import { proofPrepare, proofShare, proofSave } from './proof.js';
 import { recordSent, sentHistory, clearSent, markHeld } from './sent.js';
@@ -1016,7 +1016,7 @@ async function tick(reason = 'manual') {
         fetchDetail: (id) => api.getTrade(id),   // 2 par passage au plus, une fois par trade
         completed: (state.snapshot?.completed || []).map(t => t.tradeId)
       }));
-      await safe(() => sharePrices({ settings }));   // best prices déjà lus : toutes les 10 min au plus
+      await safe(() => shareInventories({ settings, me }));   // inventaires d'autres joueurs déjà lus : toutes les 5 min au plus
     }
     await flushThumbs({ force: true });
     await refreshLuckyCat(settings);
@@ -1296,7 +1296,7 @@ B.permissions?.onAdded?.addListener(async (perm) => {
   // fermer sur la boîte de permission avant qu'il enregistre la réponse.
   const s = await getSettings();
   if (s.neuronalJoinAt > Date.now() - 120e3 && (perm?.origins || []).some(o => NEURONAL.origins.includes(o))) {
-    await saveSettings({ neuronalShare: true, neuronalLookup: true, neuronalAsked: true, neuronalJoinAt: 0 });
+    await saveSettings({ neuronalShare: true, neuronalShareInv: true, neuronalLookup: true, neuronalAsked: true, neuronalJoinAt: 0 });
   }
 });
 B.permissions?.onRemoved?.addListener(async (perm) => {
@@ -2139,7 +2139,6 @@ async function handleMessage(msg, sender = null) {
         : { e: null }) : Promise.resolve(null);
       const [sale, est] = await Promise.all([api.getResellers(kind, id).catch(e => ({ error: e?.status === 429 ? 'busy' : 'network' })), estimate]);
       const out = { ...sale };
-      if (sale.best > 0) getSettings().then(s => notePrices({ [(kind === 'bundle' ? 'b' : 'a') + id]: sale.best }, Date.now(), !!s.neuronalShare)).catch(() => {});
       if (est?.locked) out.locked = true;
       else if (est) out.estimate = capToBest(est.e, sale.best);
       return out;
@@ -3115,8 +3114,10 @@ function collectiblesOf(userId, fresh = false, mine = false) {
   // Chaque survol du bouton Trade (inv-warm) en ajoute un : les entrées expirées partent au fil de l'eau.
   for (const [k, v] of collectiblesCache) if (Date.now() - v.at > MY_COLLECTIBLES_TTL) collectiblesCache.delete(k);
   collectiblesCache.set(uid, { at: Date.now(), p });
-  p.then((v) => { if (!v?.complete && !v?.private) collectiblesCache.delete(uid); },
-    () => collectiblesCache.delete(uid));
+  p.then((v) => {
+    if (!v?.complete && !v?.private) collectiblesCache.delete(uid);
+    else if (!mine && !v.private) getSettings().then(s => s.neuronalShare && s.neuronalShareInv && noteInventory(uid, v.items)).catch(() => {});
+  }, () => collectiblesCache.delete(uid));
   return p;
 }
 

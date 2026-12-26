@@ -3,6 +3,11 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## En préparation
+
+- **Contribuer au réseau, moins d’envois inutiles** : les meilleurs prix ne partent plus vers Neuronal, qui relit déjà tout le catalogue toutes les deux minutes.
+- **Signaler les inventaires qui ont bougé** (nouvelle case dans Réglages › Neuronal, coupée si tu contribuais déjà) : les inventaires des autres joueurs que RoNote lit pour l’éditeur de trade ou le Mass send partent aussi vers Neuronal, qui repère plus vite leurs trades. Ni ton compte ni ton inventaire n’y sont, Neuronal ne garde pas ces listes, et RoNote ne demande rien de plus à Roblox.
+
 ## v2.21.0 : ton année de trade, et la vente en lot
 
 - **Mon année** : ton année de trade mise en scène, en plein écran et en musique. Tes trades mois par mois, ta plus grosse journée, ton heure de pointe, tes Robux dépensés et reçus, la courbe de ton compte, tes partenaires, ton plus beau trade et le pire, tes plus gros items à leur value du jour où tu les as eus, des chiffres en vrac et ton style de trade, dans les mots des traders (tu choisis lequel garder). Ta trade ad du moment, ton rang et tes RoliBadges de l’année sur Rolimon’s y sont aussi, avec leurs vrais dessins et ton plus petit serial reçu. Tous ceux avec qui tu as tradé forment une foule, et, si les fiches Neuronal sont activées, ton rang parmi les traders suivis et le nombre de joueurs à deux trades de toi. Jusqu’à l’Épiphanie : neige, guirlande et neige fondue sur les boutons. Les scènes changent en rythme avec la musique, et la lecture des trades continue pendant que tu regardes. Ton avatar y entre en 3D, trois musiques au choix, et une carte à copier ou télécharger à la fin. En décembre et janvier, une grande carte de Noël l’ouvre depuis l’accueil (un bandeau enneigé une fois vue), et toute l’année depuis le Journal. RoNote la prépare d’avance pendant ces deux mois ; sinon elle démarre dès que la liste de tes trades est lue, et le reste arrive pendant que ça joue. Les pseudos se cachent d’un clic. Le plus beau, le pire et le plus gros trade sont jugés à la value des items le jour du trade, d’après l’historique Rolimon’s ; tant qu’elle n’est pas lue, à celle d’aujourd’hui, et l’écran dit laquelle.

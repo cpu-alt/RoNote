@@ -21,6 +21,14 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: null,
+    title: item('Une contribution plus utile', 'A more useful contribution'),
+    items: [
+      item('Contribuer au réseau : une nouvelle case, « Signaler les inventaires qui ont bougé ». Les inventaires des autres joueurs que RoNote lit pour tes trades aident Neuronal à repérer plus vite leurs trades. Ni ton compte ni ton inventaire n’y sont. Coupée si tu contribuais déjà.', 'Contribute to the network: a new box, “Report inventories that changed”. Other players’ inventories that RoNote reads for your trades help Neuronal spot their trades sooner. Neither your account nor your inventory is in there. Off if you already contributed.'),
+      item('Contribuer au réseau : les meilleurs prix ne sont plus envoyés, Neuronal relit déjà tout le catalogue.', 'Contribute to the network: lowest prices are no longer sent, Neuronal already re-reads the whole catalog.')
+    ]
+  },
+  {
     version: '2.21.0',
     title: item('Ton année de trade, et la vente en lot', 'Your year in trades, and bulk selling'),
     items: [

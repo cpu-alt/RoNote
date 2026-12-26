@@ -2926,3 +2926,15 @@ liste est à plus de 700 px sous l'écran.
 Roblox abandonne une photo restée « Pending » (`icon-pending`) jusqu'au rechargement. `content/faces.js` les repère une fois
 par seconde, les demande ensemble (`ronote:faces` → `getUserHeadshots`, gardées 1 h) et les pose en fond du conteneur, que
 React ne touche pas. Pas prête : 3 s, 10 s, 30 s, 1 min, 2 min, puis plus rien. Test : `tools/test-faces.mjs`.
+
+## Ce que la contribution envoie, et pourquoi (26 déc.)
+
+Mesuré sur la base de Neuronal avant de toucher au code :
+
+- **Les best prices ne partent plus.** Le serveur relit tout le catalogue toutes les deux minutes : une lecture de l'extension
+  n'était jamais plus fraîche que la sienne. `/ext/v1/prices` rend 503, les anciennes versions se taisent six heures.
+- **Un trade avec un bundle ou un visage part sans `uaid`** : la v2 de Roblox ne donne qu'un UUID, que le réseau ne connaît pas.
+  Rien à corriger ici, le serveur retrouve les copies par le contenu exact du trade.
+- **Les inventaires d'autres joueurs** (`noteInventory`, `shareInventories`) : notés par `collectiblesOf`, jamais lus pour ça.
+  Case à part (`neuronalShareInv`), jamais allumée chez qui avait consenti à l'ancienne liste. Les écritures passent l'une après
+  l'autre (`invChain`) : le Mass send en lit plusieurs à la fois, et `storage.session` n'a pas de transaction.

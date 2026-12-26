@@ -23,7 +23,7 @@ function showUnreachable() {
 
 /* Chaque reglage vit dans un champ du meme nom : les interrupteurs, les
    listes (texte ou nombre) et les champs numeriques bornes. */
-const BOOLS = ['enabled', 'watchInbound', 'watchCompleted', 'notifyMessages', 'watchOutbound', 'watchRejectedError',
+const BOOLS = ['enabled', 'neuronalShareInv', 'watchInbound', 'watchCompleted', 'notifyMessages', 'watchOutbound', 'watchRejectedError',
   'autoTrackOutbound', 'autoTrackCounters', 'notifyUntrackedOutbound',
   'desktopNotifications', 'showItems', 'requireInteraction', 'openOnClick', 'badge',
   'sound', 'soundByQuality', 'useRolimons', 'rolimonsProfit', 'rolimonsAdFree', 'robloxPrefetch', 'robloxLazyRender', 'robloxLight', 'trackPortfolio', 'robuxTax', 'revalAlerts',
@@ -455,6 +455,7 @@ function fill() {
   document.documentElement.dataset.ui = settings.uiTheme || DEFAULTS.uiTheme;
   $('#neuronalLookup').checked = !!settings.neuronalLookup;
   $('#neuronalShare').checked = !!settings.neuronalShare;
+  $('#neuronalShareInv').disabled = !settings.neuronalShare;     // un complément de la contribution, rien sans elle
   $('#nwRonoteLink').href = NEURONAL.ronote;
   showShareState();
   for (const k of [...BOOLS, 'routilityAdFree']) { const el = $('#' + k); if (el) el.checked = !!settings[k]; }
@@ -753,6 +754,7 @@ function wire() {
       } else if (!$('#neuronalLookup').checked && !$('#neuronalShare').checked) {
         B.permissions.remove({ origins: NEURONAL.origins }).catch(() => {});
       }
+      if (key === 'neuronalShare') $('#neuronalShareInv').disabled = !box.checked;
       set(key === 'neuronalShare' ? { neuronalShare: box.checked, neuronalAsked: true } : { [key]: box.checked });
     });
   }

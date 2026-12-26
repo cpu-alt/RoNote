@@ -65,7 +65,8 @@ Nothing in this table happens until you turn it on or click.
 | Option | What is sent | To |
 |---|---|---|
 | Neuronal lookups | The Roblox ID of the player or item you look at; yours in "My year" | Neuronal |
-| Contribute to the network | Your account, your completed trades, prices already read | Neuronal |
+| Contribute to the network | Your account, your completed trades | Neuronal |
+| Report inventories that changed | Other players' inventories, already read for your trades | Neuronal |
 | RoNote premium | Your Discord ID and name, your Roblox ID and username | Neuronal |
 | Show my Discord | Your choice to show your Discord on your Roblox profile | Neuronal, then RoNote users |
 | Share proof | A screenshot of the trade and five lines of text | Neuronal, then your Discord DMs |
@@ -91,14 +92,19 @@ if they chose to show it, their Discord. Their Discord picture then loads from D
 
 ### Contribute to the network
 
-RoNote sends three things:
+RoNote sends two things:
 
 - **your account**, every 6 hours at most: Roblox ID, username, display name, RoNote version, and inventory value if the portfolio is on;
-- **your completed trades**, once each: date, items with their copy and serial numbers, Robux, and the other player's Roblox ID and username;
-- **the lowest prices RoNote already read**: item, price and time, nothing about you or the sellers.
+- **your completed trades**, once each: date, items with their copy and serial numbers, Robux, and the other player's Roblox ID and username.
 
 **This is meant to be public**: your account can appear on the Neuronal map as a RoNote user, and
 once verified your trades join those the network shows. Turning the option off stops it at once.
+
+**Report inventories that changed** is a separate box that only works with the contribution. When RoNote reads another
+player's inventory for the trade editor or Mass send, it also sends the list: that player's Roblox ID, their items and how many,
+and the time. Your account and your own inventory are not in it. Neuronal compares the list with what it knows to decide whether
+to check that player again, then forgets it: it is neither kept nor shown. Accepting the "Join the Neuronal map?" card turns it
+on too; if you already contributed, it stays off until you tick it.
 
 ### RoNote premium
 

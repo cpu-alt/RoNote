@@ -92,20 +92,19 @@ par lots de 25 max, tels que l'API Roblox les a rendus.
 Le corps de la réponse n'est pas lu (renvoie `{ "ok": true, "accepted": n }`
 si tu veux, pour le debug).
 
-### `POST /ext/v1/prices` (2.19.13, à créer côté Neuronal)
+### `POST /ext/v1/inventory` (2.22, option « Signaler les inventaires qui ont bougé »)
 
-Les meilleurs prix en vente que l'extension a **déjà lus** (watchlist, fiche d'un
-objet) : aucune requête de plus vers Roblox. Au plus un envoi toutes les 10 min,
-200 items, **sans compte** (ni `reporter`, ni vendeurs) :
+Les inventaires échangeables d'**autres** joueurs, déjà lus par l'éditeur de trade ou le Mass send : aucune
+requête de plus vers Roblox. Au plus un envoi toutes les 5 min, 40 joueurs, un joueur une fois par heure,
+**sans compte** :
 
 ```json
-{ "prices": [ { "assetId": 1365767, "bundleId": 0, "best": 4500, "at": 1765670400 } ] }
+{ "inventories": [ { "user": 77, "at": 1798280000, "items": { "1365767": 1, "159143520773591": 2 } } ] }
 ```
 
-- `assetId` OU `bundleId` (l'autre à 0), `best` en Robux, `at` = lecture (secondes Unix).
-- Mêmes codes que `trades` ; tant que la route rend 404, l'extension garde ses prix et réessaie dans 6 h.
-- Anti-abus : un prix isolé est une déclaration. Le garder s'il concorde avec d'autres
-  lectures (ou avec le scan du serveur), et le plus récent gagne.
+- `items` : id d'asset ou de bundle → nombre de copies ; `at` = lecture (secondes Unix, moins d'une heure).
+- Un indice, jamais une preuve : Neuronal compare à sa dernière photo et ne fait qu'avancer la suivante. Rien n'est gardé.
+- Mêmes codes que `trades`. `POST /ext/v1/prices` (2.19.13 à 2.21) est retirée : elle rend 503.
 
 ---
 

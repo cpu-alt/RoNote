@@ -38,7 +38,7 @@ import { B, safe } from './shim.js';
  */
 
 export const LOCAL_ONLY = ['syncDevices', 'syncSettings', 'syncLists', 'syncNotifs',
-  'neuronalLookup', 'neuronalShare', 'neuronalAsked', 'neuronalJoinAt'];
+  'neuronalLookup', 'neuronalShare', 'neuronalShareInv', 'neuronalAsked', 'neuronalJoinAt'];
 const USER_LISTS = ['ignoredUsers', 'favUsers', 'laterUsers'];
 export const FIELD = 'cfg:';
 const NOTIF = 'notif:';

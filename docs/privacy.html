@@ -134,7 +134,8 @@ every 6 hours at most, without sending anything about you. A store install doesn
 <thead><tr><th scope="col">Option</th><th scope="col">What is sent</th><th scope="col">To</th></tr></thead>
 <tbody>
 <tr><td data-th="Option">Neuronal lookups</td><td data-th="What is sent">The Roblox ID of the player or item you look at; yours in "My year"</td><td data-th="To">Neuronal</td></tr>
-<tr><td data-th="Option">Contribute to the network</td><td data-th="What is sent">Your account, your completed trades, prices already read</td><td data-th="To">Neuronal</td></tr>
+<tr><td data-th="Option">Contribute to the network</td><td data-th="What is sent">Your account, your completed trades</td><td data-th="To">Neuronal</td></tr>
+<tr><td data-th="Option">Report inventories that changed</td><td data-th="What is sent">Other players' inventories, already read for your trades</td><td data-th="To">Neuronal</td></tr>
 <tr><td data-th="Option">RoNote premium</td><td data-th="What is sent">Your Discord ID and name, your Roblox ID and username</td><td data-th="To">Neuronal</td></tr>
 <tr><td data-th="Option">Show my Discord</td><td data-th="What is sent">Your choice to show your Discord on your Roblox profile</td><td data-th="To">Neuronal, then RoNote users</td></tr>
 <tr><td data-th="Option">Share proof</td><td data-th="What is sent">A screenshot of the trade and five lines of text</td><td data-th="To">Neuronal, then your Discord DMs</td></tr>
@@ -156,14 +157,18 @@ your access. Looking someone up never adds them to the network.</p>
 <p>When you open a Roblox profile, RoNote also sends <strong>that player's ID</strong> to get their Neuronal rank and,
 if they chose to show it, their Discord. Their Discord picture then loads from Discord's servers.</p>
 <h3 id="contribute-to-the-network">Contribute to the network</h3>
-<p>RoNote sends three things:</p>
+<p>RoNote sends two things:</p>
 <ul>
 <li><strong>your account</strong>, every 6 hours at most: Roblox ID, username, display name, RoNote version, and inventory value if the portfolio is on;</li>
-<li><strong>your completed trades</strong>, once each: date, items with their copy and serial numbers, Robux, and the other player's Roblox ID and username;</li>
-<li><strong>the lowest prices RoNote already read</strong>: item, price and time, nothing about you or the sellers.</li>
+<li><strong>your completed trades</strong>, once each: date, items with their copy and serial numbers, Robux, and the other player's Roblox ID and username.</li>
 </ul>
 <p><strong>This is meant to be public</strong>: your account can appear on the Neuronal map as a RoNote user, and
 once verified your trades join those the network shows. Turning the option off stops it at once.</p>
+<p><strong>Report inventories that changed</strong> is a separate box that only works with the contribution. When RoNote reads another
+player's inventory for the trade editor or Mass send, it also sends the list: that player's Roblox ID, their items and how many,
+and the time. Your account and your own inventory are not in it. Neuronal compares the list with what it knows to decide whether
+to check that player again, then forgets it: it is neither kept nor shown. Accepting the "Join the Neuronal map?" card turns it
+on too; if you already contributed, it stays off until you tick it.</p>
 <h3 id="ronote-premium">RoNote premium</h3>
 <p>You sign in with <strong>Discord</strong>, which gives Neuronal your Discord ID and name (no e-mail, no servers,
 no messages), or with a <strong>key</strong>. To link your Roblox account, you sign in on Roblox's own page, which

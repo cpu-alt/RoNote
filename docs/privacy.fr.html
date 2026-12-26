@@ -134,7 +134,8 @@ les 6 heures au plus, sans rien envoyer te concernant. Une installation depuis u
 <thead><tr><th scope="col">Option</th><th scope="col">Ce qui part</th><th scope="col">Vers</th></tr></thead>
 <tbody>
 <tr><td data-th="Option">Fiches Neuronal</td><td data-th="Ce qui part">L'identifiant Roblox du joueur ou de l'item que tu regardes ; le tien dans « Mon année »</td><td data-th="Vers">Neuronal</td></tr>
-<tr><td data-th="Option">Contribuer au réseau</td><td data-th="Ce qui part">Ton compte, tes trades terminés, des prix déjà lus</td><td data-th="Vers">Neuronal</td></tr>
+<tr><td data-th="Option">Contribuer au réseau</td><td data-th="Ce qui part">Ton compte, tes trades terminés</td><td data-th="Vers">Neuronal</td></tr>
+<tr><td data-th="Option">Signaler les inventaires qui ont bougé</td><td data-th="Ce qui part">L'inventaire d'autres joueurs, déjà lu pour tes trades</td><td data-th="Vers">Neuronal</td></tr>
 <tr><td data-th="Option">RoNote premium</td><td data-th="Ce qui part">Ton identifiant et ton nom Discord, ton identifiant et ton pseudo Roblox</td><td data-th="Vers">Neuronal</td></tr>
 <tr><td data-th="Option">Montrer mon Discord</td><td data-th="Ce qui part">Ton choix de montrer ton Discord sur ton profil Roblox</td><td data-th="Vers">Neuronal, puis les utilisateurs de RoNote</td></tr>
 <tr><td data-th="Option">Partager un proof</td><td data-th="Ce qui part">Une capture du trade et cinq lignes de texte</td><td data-th="Vers">Neuronal, puis tes MP Discord</td></tr>
@@ -156,14 +157,18 @@ accès. Regarder un joueur ne l'ajoute jamais au réseau.</p>
 <p>Quand tu ouvres un profil Roblox, RoNote envoie aussi <strong>l'identifiant de ce joueur</strong> pour connaître son rang
 Neuronal et, s'il a choisi de le montrer, son Discord. Sa photo Discord vient alors des serveurs de Discord.</p>
 <h3 id="contribuer-au-réseau">Contribuer au réseau</h3>
-<p>RoNote envoie trois choses :</p>
+<p>RoNote envoie deux choses :</p>
 <ul>
 <li><strong>ton compte</strong>, toutes les 6 heures au plus : identifiant Roblox, pseudo, nom affiché, version de RoNote, et valeur de l'inventaire si le portefeuille est actif ;</li>
-<li><strong>tes trades terminés</strong>, une fois chacun : date, items avec leurs numéros d'exemplaire et de série, Robux, identifiant et pseudo Roblox de l'autre joueur ;</li>
-<li><strong>les meilleurs prix que RoNote a déjà lus</strong> : item, prix et heure, rien sur toi ni sur les vendeurs.</li>
+<li><strong>tes trades terminés</strong>, une fois chacun : date, items avec leurs numéros d'exemplaire et de série, Robux, identifiant et pseudo Roblox de l'autre joueur.</li>
 </ul>
 <p><strong>C'est fait pour être public</strong> : ton compte peut apparaître sur la carte Neuronal comme utilisateur de RoNote,
 et tes trades, une fois vérifiés, rejoignent ceux que le réseau montre. Couper l'option arrête tout de suite les envois.</p>
+<p><strong>Signaler les inventaires qui ont bougé</strong> est une case à part, qui ne marche qu'avec la contribution. Quand RoNote lit
+l'inventaire d'un autre joueur pour l'éditeur de trade ou le Mass send, il en envoie aussi la liste : l'identifiant Roblox de ce
+joueur, ses items et leur nombre, et l'heure. Ton compte et ton propre inventaire n'y sont pas. Neuronal compare cette liste à ce
+qu'il connaît pour savoir s'il doit revérifier ce joueur, puis l'oublie : elle n'est ni gardée ni montrée. Accepter la carte
+« Rejoindre la carte Neuronal ? » l'active aussi ; si tu contribuais déjà, elle reste coupée tant que tu ne la coches pas.</p>
 <h3 id="ronote-premium">RoNote premium</h3>
 <p>Tu te connectes avec <strong>Discord</strong>, qui donne à Neuronal ton identifiant et ton nom Discord (ni e-mail, ni
 serveurs, ni messages), ou avec une <strong>clé</strong>. Pour lier ton compte Roblox, tu te connectes sur la page de Roblox

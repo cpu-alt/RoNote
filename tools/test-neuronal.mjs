@@ -32,7 +32,7 @@ globalThis.fetch = async (url, init = {}) => {
 };
 let responder = null;
 
-const { tradeReport, shareWithNeuronal, neuronalLookup, neuronalExternal, holdFor, notePrices, sharePrices } = await import('../src/background/neuronal.js');
+const { tradeReport, shareWithNeuronal, neuronalLookup, neuronalExternal, holdFor, noteInventory, shareInventories } = await import('../src/background/neuronal.js');
 
 let passed = 0, failed = 0;
 const check = (label, ok) => { if (ok) { passed++; console.log('  ✓ ' + label); } else { failed++; console.error('  ✗ ' + label); } };
@@ -199,38 +199,43 @@ console.log('\nLot refusé, trades sans détail, pannes');
   check('route absente : 6 h', holdFor({ hold: 6 * 3600e3 }, 1) === 6 * 3600e3);
 }
 
-console.log('\nBest prices déjà lus');
+console.log('\nInventaires déjà lus');
 {
   store.clear(); session.clear(); posts = []; status = 200;
-  const now = Date.UTC(2026, 11, 14);
-  await notePrices({ a1365767: 4500, b5: 900, x9: 1, a2: 0 }, now);
-  await sharePrices({ settings: { neuronalShare: false }, now });
-  check('option coupée : rien', posts.length === 0);
-  const r = await sharePrices({ settings, now });
-  const body = posts[0]?.body?.prices || [];
-  check('un seul envoi, regroupé, sans compte ni vendeur', r.n === 2 && posts.length === 1 && posts[0].url.endsWith('/prices')
-    && JSON.stringify(body[0]) === JSON.stringify({ assetId: 1365767, bundleId: 0, best: 4500, at: now / 1000 }) && !('reporter' in posts[0].body));
-  await notePrices({ a7: 100 }, now + 60e3);
+  const now = Date.UTC(2026, 11, 26), on = { neuronalShare: true, neuronalShareInv: true };
+  const inv = [{ assetId: 10 }, { assetId: 10 }, { bundleId: 5, assetId: 0 }];
+  // Le Mass send en lit plusieurs à la fois : aucun ne se perd
+  await Promise.all([77, 78, 1].map(uid => noteInventory(uid, inv, now)));
+  await shareInventories({ settings: { neuronalShare: true }, me, now });
+  await shareInventories({ settings: { neuronalShareInv: true }, me, now });
+  check('sans les deux options : rien', posts.length === 0);
+  const r = await shareInventories({ settings: on, me, now });
+  const body = posts[0]?.body;
+  check('un envoi groupé, sans mon compte ni mon inventaire', r.n === 2 && posts.length === 1 && posts[0].url.endsWith('/inventory')
+    && JSON.stringify(Object.keys(body)) === '["inventories"]' && !body.inventories.some(i => i.user === 1));
+  check('items comptés, bundles compris', JSON.stringify(body.inventories[0]) === JSON.stringify({ user: 77, at: now / 1000, items: { 5: 1, 10: 2 } }));
   posts = [];
-  await sharePrices({ settings, now: now + 60e3 });
-  check('pas plus d\'un envoi toutes les 10 min', posts.length === 0);
-  await sharePrices({ settings, now: now + 11 * 60e3 });
-  check('10 min plus tard : seulement le nouveau', posts.length === 1 && posts[0].body.prices.length === 1);
-  status = 404; posts = [];
-  await notePrices({ a8: 50 }, now + 22 * 60e3);
-  await sharePrices({ settings, now: now + 22 * 60e3 });
-  await sharePrices({ settings, now: now + 40 * 60e3 });
-  check('route absente : une requête puis 6 h de pause, prix gardés', posts.length === 1 && Object.keys(session.get('neuronalPrices')).length === 1);
-  // 14 déc. : le même prix relu (watchlist, toutes les 2 min) n'est pas renvoyé avant 30 min ; un prix changé, si
-  session.delete('neuronalPrices');
-  await notePrices({ a7: 100 }, now + 12 * 60e3);
-  check('prix inchangé envoyé il y a moins de 30 min : pas noté', !session.get('neuronalPrices')?.a7);
-  await notePrices({ a7: 120 }, now + 12 * 60e3);
-  check('prix changé : noté', session.get('neuronalPrices')?.a7?.p === 120);
-  session.delete('neuronalPrices');
-  await notePrices({ a9: 10 }, now, false);
-  check('contribution coupée : rien n\'est noté', !session.get('neuronalPrices'));
-  status = 200;
+  await noteInventory(77, inv, now + 6 * 60e3); await noteInventory(79, inv, now + 60e3);
+  await shareInventories({ settings: on, me, now: now + 2 * 60e3 });
+  check('pas plus d\'un envoi toutes les 5 min', posts.length === 0);
+  await shareInventories({ settings: on, me, now: now + 6 * 60e3 });
+  check('un joueur déjà envoyé attend une heure', posts.length === 1 && posts[0].body.inventories.map(i => i.user).join() === '79');
+  status = 503; posts = [];
+  await noteInventory(80, inv, now + 20 * 60e3);
+  await shareInventories({ settings: on, me, now: now + 20 * 60e3 });
+  await shareInventories({ settings: on, me, now: now + 40 * 60e3 });
+  check('route coupée : une requête puis 6 h de pause', posts.length === 1);
+  status = 200; posts = [];
+  await shareInventories({ settings: on, me, now: now + 7 * 3600e3 });
+  check('une lecture trop vieille ne part jamais', posts.length === 0);
+  // Le corps reste sous les 64 Ko du site
+  store.clear(); session.clear();
+  const big = Array.from({ length: 900 }, (_, i) => ({ assetId: 100000000000000 + i }));
+  for (let u = 100; u < 160; u++) await noteInventory(u, big, now + u);
+  await noteInventory(200, Array.from({ length: 1001 }, (_, i) => ({ assetId: i + 1 })), now);
+  await shareInventories({ settings: on, me, now: now + 60e3 });
+  check('40 joueurs au plus en attente, moins de 64 Ko par envoi', Object.keys(session.get('neuronalInv').buf).length === 38
+    && posts[0].body.inventories.length === 2 && JSON.stringify(posts[0].body).length < 64000);
 }
 
 console.log(`\n${passed} réussis, ${failed} échoués`);

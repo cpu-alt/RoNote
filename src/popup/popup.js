@@ -1841,7 +1841,7 @@ async function joinNeuronal(yes) {
     return;
   }
   // La carte disparaît d'elle-même : les réglages changent, l'accueil se redessine.
-  await send({ type: 'ronote:settings', patch: { neuronalShare: true, neuronalLookup: true, neuronalAsked: true, neuronalJoinAt: 0 } });
+  await send({ type: 'ronote:settings', patch: { neuronalShare: true, neuronalShareInv: true, neuronalLookup: true, neuronalAsked: true, neuronalJoinAt: 0 } });
 }
 
 /** Change d'onglet comme un clic sur la barre. */
@@ -2138,7 +2138,7 @@ function renderHome(entering) {
     ? `<section class="h-join">
         <div class="h-join-h"><img src="../assets/neuronal-logo.png" alt="" width="20" height="20">
           <b>${t('Rejoindre la carte Neuronal ?')}</b></div>
-        <p>${t("Ton compte apparaîtra sur neuronal.live avec le cadre bleu RoNote, et tes trades terminés y seront envoyés : objets et Robux de chaque côté, avec l'identifiant de ton partenaire, et les meilleurs prix en vente déjà lus (l'item et son prix). Ça aide le réseau à ne plus se tromper. Tu peux arrêter à tout moment dans les réglages.")}</p>
+        <p>${t("Ton compte apparaîtra sur neuronal.live avec le cadre bleu RoNote, et tes trades terminés y seront envoyés : objets et Robux de chaque côté, avec l'identifiant de ton partenaire. Les inventaires des autres joueurs que RoNote lit pour préparer tes trades y partent aussi, sans dire que c'est toi. Ça aide le réseau à ne plus se tromper. Tu peux arrêter à tout moment dans les réglages.")}</p>
         ${joinRefused ? `<p class="h-join-err">${t("Sans l'accès à neuronal.live, RoNote ne peut rien y envoyer.")}</p>` : ''}
         <div class="h-join-a">
           <button class="h-join-yes" data-join="yes">${t('Contribuer')}</button>

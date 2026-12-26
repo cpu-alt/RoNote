@@ -385,7 +385,7 @@ export async function neuronalDemand(settings) {
  *  CONTRIBUER AU RÉSEAU : CE QUE RONOTE ENVOIE DE LUI-MÊME
  * --------------------------------------------------------------------------
  *  Option `neuronalShare`, coupée par défaut, même permission que les fiches.
- *  Deux choses partent, et seulement elles :
+ *  Deux choses partent (les inventaires des autres ont leur propre option, plus bas) :
  *   - la PRÉSENCE du compte (id, pseudo, version, valeur du portefeuille) :
  *     le site le montre sur sa carte avec le cadre des joueurs RoNote ;
  *   - ses TRADES TERMINÉS, tels que Roblox les a rendus : exemplaires exacts
@@ -561,73 +561,86 @@ export async function shareWithNeuronal({ settings, me, completed = [], detailOf
 }
 
 /* ==========================================================================
- *  LES MEILLEURS PRIX DÉJÀ LUS (best prices)
+ *  LES INVENTAIRES DÉJÀ LUS : UN INDICE POUR LE RÉSEAU (26 déc.)
  * --------------------------------------------------------------------------
- *  RoNote lit déjà le prix le plus bas en vente de certains items : la
- *  watchlist (une requête catalogue toutes les 2 min) et la fiche d'un objet
- *  (vendeurs). Avec la contribution activée, ces prix partent aussi vers
- *  Neuronal, regroupés : un envoi toutes les 10 min au plus, 200 items, sans
- *  AUCUNE requête de plus vers Roblox. Rien d'autre que l'item, son prix et
- *  l'heure de la lecture : ni le compte, ni les vendeurs.
+ *  L'éditeur de trade et le Mass send lisent l'inventaire échangeable d'autres
+ *  joueurs. Avec `neuronalShareInv` (à part, en plus de la contribution), leur
+ *  contenu part vers Neuronal, sans aucune requête de plus vers Roblox :
+ *  { joueur, heure, item: nombre }. Ni le compte, ni SON inventaire. Neuronal
+ *  compare à sa dernière photo et ne garde rien : un joueur dont des items sont
+ *  partis et d'autres arrivés est revérifié tout de suite, au lieu d'attendre
+ *  son tour, jusqu'à sept jours pour un joueur calme.
+ *  (Les best prices, envoyés de la 2.19.13 à la 2.21, ne partent plus : le
+ *  serveur relit tous les prix toutes les deux minutes.)
  * ==========================================================================
  */
-const PRICES_KEY = 'neuronalPrices';           // storage.session : le tampon
-const PRICES_META = 'neuronalPricesMeta';      // storage.local : pause, dernier envoi
-const PRICES_SENT = 'neuronalPricesSent';     // storage.session : le dernier prix envoyé de chaque item
-const PRICES_EVERY = 10 * 60e3;
-const PRICES_MAX = 200;
-const PRICES_SAME_S = 30 * 60;                 // le même prix déjà envoyé : pas renvoyé avant 30 min (le site le garde 2 h)
+const INV_KEY = 'neuronalInv';                // storage.session : { buf: { joueur: {at, items} }, sent: { joueur: at } }
+const INV_META = 'neuronalInvMeta';           // storage.local : pause, dernier envoi
+const INV_EVERY = 5 * 60e3;
+const INV_SAME = 60 * 60e3;                   // un joueur déjà envoyé : pas renvoyé avant une heure
+const INV_KEEP = 50 * 60e3;                   // plus vieux : le site le refuse (1 h)
+const INV_MAX = 40;                           // joueurs par envoi, et gardés en attente
+const INV_ENTRIES = 2000;                     // items par envoi : ~50 Ko, le site en accepte 64
+const INV_ITEMS = 1000;                       // items différents par joueur
+let invChain = Promise.resolve();             // le Mass send lit plusieurs inventaires à la fois : une écriture après l'autre
 
-/**
- * Note des prix lus : `{ a123: 4500, b77: 900 }` (a = asset, b = bundle). Rien sans la
- * contribution (`share` faux). Un prix identique au dernier envoyé il y a moins de
- * 30 min n'est pas noté : la watchlist relit les mêmes prix toutes les 2 min.
- */
-export async function notePrices(map, now = Date.now(), share = true) {
-  if (!share) return;
-  const fresh = Object.entries(map || {}).filter(([k, p]) => /^[ab][1-9]\d*$/.test(k) && Number(p) > 0);
-  if (!fresh.length) return;
-  const got = await B.storage.session?.get([PRICES_KEY, PRICES_SENT]).catch(() => null);
-  const buf = got?.[PRICES_KEY] || {}, last = got?.[PRICES_SENT] || {};
-  const at = Math.floor(now / 1000);
-  let changed = false;
-  for (const [k, raw] of fresh) {
-    const p = Math.floor(Number(raw));
-    if (!buf[k] && last[k]?.p === p && at - last[k].at < PRICES_SAME_S) continue;
-    delete buf[k]; buf[k] = { p, at }; changed = true;
+const invState = async () => {
+  const s = (await B.storage.session?.get(INV_KEY).catch(() => null))?.[INV_KEY];
+  return { buf: s?.buf || {}, sent: s?.sent || {} };
+};
+const invEdit = (fn) => (invChain = invChain.then(async () => {
+  const s = await invState();
+  if (fn(s) !== false) await B.storage.session?.set({ [INV_KEY]: s });
+}).catch(() => {}));
+
+/** Note l'inventaire complet d'un autre joueur (`items` de getTradableItems). */
+export function noteInventory(userId, items, now = Date.now()) {
+  const uid = Number(userId), count = {};
+  for (const it of items || []) {
+    const id = Number(it.bundleId) || Number(it.assetId);
+    if (id > 0) count[id] = (count[id] || 0) + 1;
   }
-  if (!changed) return;
-  const keys = Object.keys(buf);
-  for (const k of keys.slice(0, Math.max(0, keys.length - PRICES_MAX))) delete buf[k];   // les plus anciens partent
-  await B.storage.session?.set({ [PRICES_KEY]: buf }).catch(() => {});
+  const n = Object.keys(count).length;
+  if (!(uid > 0) || !n || n > INV_ITEMS) return Promise.resolve();
+  return invEdit((s) => {
+    if (now - (s.sent[uid] || 0) < INV_SAME) return false;
+    delete s.buf[uid];
+    s.buf[uid] = { at: Math.floor(now / 1000), items: count };
+    const old = Object.keys(s.buf).sort((a, b) => s.buf[a].at - s.buf[b].at);
+    for (const k of old.slice(0, Math.max(0, old.length - INV_MAX))) delete s.buf[k];
+  });
 }
 
-export async function sharePrices({ settings, now = Date.now() }) {
-  if (!settings?.neuronalShare) return { off: true };
+export async function shareInventories({ settings, me, now = Date.now() }) {
+  if (!settings?.neuronalShare || !settings?.neuronalShareInv) return { off: true };
   const granted = await B.permissions?.contains({ origins: NEURONAL.origins }).catch(() => false);
   if (!granted) return { off: true, permission: false };
-  const meta = (await B.storage.local.get(PRICES_META).catch(() => null))?.[PRICES_META] || {};
-  if (meta.holdUntil > now || now - (meta.at || 0) < PRICES_EVERY) return { held: true };
-  const buf = (await B.storage.session?.get(PRICES_KEY).catch(() => null))?.[PRICES_KEY] || {};
-  const keys = Object.keys(buf);
-  if (!keys.length) return { ok: true, n: 0 };
-  const prices = keys.map(k => ({
-    assetId: k[0] === 'a' ? Number(k.slice(1)) : 0, bundleId: k[0] === 'b' ? Number(k.slice(1)) : 0,
-    best: buf[k].p, at: buf[k].at
-  }));
-  const r = await post('prices', { prices });
-  if (r.ok || r.rejected) {
-    const left = (await B.storage.session?.get(PRICES_KEY).catch(() => null))?.[PRICES_KEY] || {};
-    for (const k of keys) if (left[k]?.at === buf[k].at) delete left[k];   // un prix relu entre-temps reste
-    const sentNow = (await B.storage.session?.get(PRICES_SENT).catch(() => null))?.[PRICES_SENT] || {};
-    for (const k of keys) sentNow[k] = buf[k];
-    for (const k of Object.keys(sentNow)) if (Math.floor(now / 1000) - sentNow[k].at >= PRICES_SAME_S) delete sentNow[k];
-    await B.storage.session?.set({ [PRICES_KEY]: left, [PRICES_SENT]: sentNow }).catch(() => {});
-    await B.storage.local.set({ [PRICES_META]: { at: now } }).catch(() => {});
-    return { ok: !!r.ok, n: prices.length };
+  const meta = (await B.storage.local.get(INV_META).catch(() => null))?.[INV_META] || {};
+  if (meta.holdUntil > now || now - (meta.at || 0) < INV_EVERY) return { held: true };
+  await invChain;
+  const { buf } = await invState();
+  const inventories = [];
+  let entries = 0;
+  for (const [uid, v] of Object.entries(buf)) {
+    if (Number(uid) === Number(me?.id) || now - v.at * 1000 > INV_KEEP) continue;
+    const n = Object.keys(v.items).length;
+    if (entries + n > INV_ENTRIES) continue;          // le reste part au passage suivant
+    entries += n;
+    inventories.push({ user: Number(uid), at: v.at, items: v.items });
   }
-  await B.storage.local.set({ [PRICES_META]: { at: meta.at || 0, holdUntil: now + r.hold } }).catch(() => {});
-  return r;
+  if (!inventories.length) return { ok: true, n: 0 };
+  const r = await post('inventory', { inventories });
+  if (!r.ok && !r.rejected) {
+    await B.storage.local.set({ [INV_META]: { at: meta.at || 0, holdUntil: now + r.hold } }).catch(() => {});
+    return r;
+  }
+  await invEdit((s) => {
+    for (const { user, at } of inventories) { if (s.buf[user]?.at === at) delete s.buf[user]; s.sent[user] = now; }
+    for (const k of Object.keys(s.buf)) if (Number(k) === Number(me?.id) || now - s.buf[k].at * 1000 > INV_KEEP) delete s.buf[k];
+    for (const k of Object.keys(s.sent)) if (now - s.sent[k] >= INV_SAME) delete s.sent[k];
+  });
+  await B.storage.local.set({ [INV_META]: { at: now } }).catch(() => {});
+  return { ok: !!r.ok, n: inventories.length };
 }
 
 /* ==========================================================================
