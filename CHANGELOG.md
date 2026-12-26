@@ -5,6 +5,9 @@ l'utilisateur, pas la liste des commits.
 
 ## En préparation
 
+- **RoNote s’entend avec RoPro, RoValk et BTRoblox** : ils écrivent leurs chiffres dans les mêmes cartes, et RoNote pouvait les coller aux siens. Avec RoValk, un item à 930 de RAP suivi de sa value 410 était lu 930 410, et le gain affiché devenait énorme et faux. RoNote reconnaît maintenant leurs ajouts et ne lit que ce que Roblox a écrit : page d’un trade, éditeur, inventaires et listes.
+- **Plus rien l’un sur l’autre** : dans la liste des trades, RoNote range ses chiffres à gauche des leurs, et le bandeau des écarts leur laisse leur ligne.
+- **Masquer les values en double** (nouvelle case dans Réglages › Sur Roblox et Rolimon’s, coupée d’office) : les values, totaux et gains de RoPro et RoValk s’effacent là où RoNote affiche les siens. Le reste de ces extensions ne change pas, et les Réglages disent lesquelles RoNote a vues.
 - **Contribuer au réseau, moins d’envois inutiles** : les meilleurs prix ne partent plus vers Neuronal, qui relit déjà tout le catalogue toutes les deux minutes.
 - **Contribuer au réseau, plus aucun trade oublié** : un trade créé il y a plusieurs jours et accepté aujourd’hui pouvait ne jamais partir. RoNote regarde maintenant tes 100 derniers trades conclus au lieu de 25, sans requête de liste en plus, et un trade que Roblox ne connaît plus ne bloque plus les suivants.
 - **Signaler les inventaires qui ont bougé** (nouvelle case dans Réglages › Neuronal, coupée si tu contribuais déjà) : les inventaires des autres joueurs que RoNote lit pour l’éditeur de trade ou le Mass send partent aussi vers Neuronal, qui repère plus vite leurs trades. Ni ton compte ni ton inventaire n’y sont, Neuronal ne garde pas ces listes, et RoNote ne demande rien de plus à Roblox.

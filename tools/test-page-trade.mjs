@@ -157,6 +157,7 @@ const context = vm.createContext({
     // Le Lucky Cat a sa propre question, hors du compte des analyses.
     sendMessage: msg => msg.type === 'ronote:lucky-cat' ? Promise.resolve({ luckyCat: null })
       : new Promise(resolve => requests.push({ msg, resolve })) } },
+  RoNoteOthers: { scan: () => false, alien: el => !!el?.closest?.('[data-rn]'), added: () => [], text: el => el?.textContent || '', solo: () => false },
   RoNoteDom: { readTradePage: () => shown, signatureOf: p => p.tradeId + ':' + p.sides.map(s => s.robux || 0).join(','), plain: p => p,
     phaseOf: t => /would have/i.test(t) ? 'inactive' : /gave|received/i.test(t) ? 'done' : t ? 'open' : '' },
   MutationObserver: class { observe() {} disconnect() {} }, addEventListener(type, fn) { globalListeners[type] = fn; },

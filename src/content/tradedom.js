@@ -51,6 +51,99 @@
  *  compte, c'est l'identifiant.
  * ==========================================================================
  */
+
+/* ==========================================================================
+ *  LES AUTRES EXTENSIONS (26 décembre) : RoPro, RoValk, BTRoblox
+ * --------------------------------------------------------------------------
+ *  Elles écrivent dans les mêmes cartes que nous. Lu tel quel, « 930 » suivi
+ *  de la value de RoValk « 410 » devenait un RAP de 930 410. Tout ce qui lit la
+ *  page passe donc par `text` et `alien`, qui sautent leurs ajouts et les nôtres.
+ *
+ *  Reconnues à ce qu'elles laissent dans la page, jamais en sondant le
+ *  navigateur : aucune permission, et rien n'en sort. Seulement des éléments
+ *  AJOUTÉS par elles : une classe posée sur un élément de Roblox (`btr-…`,
+ *  `hasAssetLink`) n'en fait pas un ajout, l'écarter effacerait l'objet.
+ * ========================================================================== */
+(() => {
+  if (globalThis.RoNoteOthers) return;
+  const B = globalThis.browser ?? globalThis.chrome;
+  const KNOWN = {
+    ropro: {
+      added: ['[data-ropro-card-line]', '[data-ropro-trade-total-line]', '.ropro-rolimons-icon', '.ropro-rolimons-icon + span',
+        '.ropro-trade-detail-winloss', '.ropro-trade-thumb-loader', '.ropro-trade-infocard-overlay', '.tradeinfocard', '#winDiv',
+        '.rolimons-user-link', '.trade-sent-date:has(> img[src*="ropro_icon"])'],
+      traces: ['[data-ropro-formatted]', '.ropro-icon']
+    },
+    rovalk: {
+      added: ['.valueSpan', '.icon-rolimons', '.flagBox', '#winLossStatsContainer', '#valueWarning', '.tradeListValuesBox'],
+      traces: ['.hasAssetLink', '[rolimonsTradeId]', '#rolimonsInitTooltipsScript']
+    },
+    btroblox: { added: ['[class^="btr-robuxToCash"]'], traces: ['html[btr-loaded]'] }
+  };
+  const ADDED = Object.values(KNOWN).flatMap(k => k.added).join(',');
+  const SKIP = '[data-rn],' + ADDED;
+
+  let present = false;
+  const seen = new Set();
+  /** À rappeler avant chaque lecture. Sans autre extension, tout le reste lit comme avant, au même prix. */
+  function scan() {
+    present = !!document.querySelector(ADDED);
+    const fresh = Object.keys(KNOWN).filter(id => !seen.has(id) && document.querySelector([...KNOWN[id].added, ...KNOWN[id].traces].join(',')));
+    if (fresh.length) { fresh.forEach(id => seen.add(id)); paint(); remember(fresh); }
+    return present;
+  }
+  // Pour la page de réglages : { ropro: date de dernière vue }. Local, écrit au plus une fois par jour et par extension.
+  async function remember(ids) {
+    try {
+      const { others = {} } = await B.storage.local.get('others');
+      const old = ids.filter(id => !(Date.now() - others[id] < 864e5));
+      if (old.length) await B.storage.local.set({ others: { ...others, ...Object.fromEntries(old.map(id => [id, Date.now()])) } });
+    } catch { /* extension rechargée, ou page de test */ }
+  }
+  setTimeout(() => { if (typeof document.querySelector === 'function') scan(); }, 5000);
+
+  /** Un ajout (le nôtre ou celui d'une autre extension), ou quelque chose dedans. */
+  const alien = (el) => !!el?.closest?.(present ? SKIP : '[data-rn]');
+  /** Ajouts des autres extensions dans cet élément, les plus hauts seulement. */
+  const added = (root) => present ? [...root.querySelectorAll(ADDED)].filter(el => !el.parentElement.closest(ADDED)) : [];
+  /** `textContent`, tel que Roblox l'a écrit. */
+  function text(node) {
+    if (!present || !node?.querySelector?.(SKIP)) return node?.textContent || '';
+    let t = '';
+    for (const n of node.childNodes) if (n.nodeType === 3) t += n.nodeValue; else if (n.nodeType === 1 && !n.matches(SKIP)) t += text(n);
+    return t;
+  }
+
+  /* « Masquer les values en double » (coupé d'office) : leurs chiffres s'effacent là où le nôtre est
+     affiché, et seulement là. Rien n'est retiré de la page : décocher les rend aussitôt. */
+  const ON = 'html[data-rn-solo] ', ITEM = ':has([data-rn="item-value"]) ';
+  const OFFER = ':is(.trade-list-detail-offer,.trade-request-window-offer):has([data-rn="total-value"]) ';
+  const under = (scope, list) => list.map(s => ON + scope + s).join(',');
+  const RV_VALUE = ['.valueSpan', '.icon-rolimons', 'br:has(+ .icon-rolimons)', '.icon-rolimons ~ a:has(> .icon-link)'];
+  const CSS = `${under(':is(.item-card-container,.trade-request-item)' + ITEM, [...RV_VALUE, '[data-ropro-card-line="value"]', '[data-ropro-card-line="demand"]', '.ropro-rolimons-icon', '.ropro-rolimons-icon + span'])},
+    ${under(':is(.item-card-container,.trade-request-item):has([data-rn="item-projected"]) ', ['.projected-flag', '[data-ropro-card-line="projected"]'])},
+    ${under(OFFER, [...RV_VALUE, '[data-ropro-trade-total-line]'])},
+    ${under('body:has([data-rn="delta"]) ', ['#winLossStatsContainer', '.ropro-trade-detail-winloss', '#winDiv'])},
+    ${under('.trade-row:has(.ronote-lb) ', ['.tradeListValuesBox', '.trade-sent-date:has(> img[src*="ropro_icon"])'])}{display:none!important}
+    ${ON}${OFFER}.robux-line-amount,.item-card-container${ITEM}.item-card-price.hasAssetLink{height:auto!important}
+    ${ON}body:has([data-rn="delta"]) :has(> #winLossStatsContainer){padding-top:0!important}`;
+  let solo = false;
+  function setSolo(settings) {
+    solo = settings?.hideDoubles === true && settings.pageItemValues !== false;
+    document.documentElement.toggleAttribute?.('data-rn-solo', solo);
+    if (solo) paint();
+  }
+  function paint() {
+    if (document.getElementById('ronote-solo')) return;
+    const style = document.createElement('style');
+    style.id = 'ronote-solo'; style.dataset.rn = 'solo'; style.textContent = CSS;
+    document.head.append(style);
+  }
+  B?.storage?.local?.get('settings').then(got => setSolo(got?.settings)).catch(() => {});
+  B?.storage?.onChanged?.addListener((c, area) => { if (area === 'local' && c.settings) setSolo(c.settings.newValue); });
+
+  globalThis.RoNoteOthers = { scan, alien, added, text, solo: () => solo };
+})();
 (() => {
 
 const ITEM_LINK = 'a[href*="/catalog/"], a[href*="/bundles/"]';
@@ -75,8 +168,8 @@ function idOf(a) {
 function linkText(a) {
   let t = '';
   for (const n of a.childNodes) {
-    if (n.nodeType === 1 && n.dataset?.rn) continue;
-    t += n.textContent || '';
+    if (n.nodeType === 1 && (n.dataset?.rn || alien(n))) continue;
+    t += text(n);
   }
   return t.trim();
 }
@@ -91,6 +184,11 @@ function nameOf(a) {
 }
 
 const USER_LINK = 'a[href*="/users/"]';
+
+const others = globalThis.RoNoteOthers;
+const { alien, text } = others;
+/** Ce que Roblox a mis dans la page : ni nos ajouts, ni ceux d'une autre extension. */
+const own = (root, selector) => [...root.querySelectorAll(selector)].filter(el => !alien(el));
 
 // Montants exacts seulement : jamais un 1.4K ou un numéro de série pris pour un prix.
 function count(text) {
@@ -144,10 +242,11 @@ function headingFor(root) {
 
 function numericIn(node) {
   if (!node) return null;
-  const direct = count(node.getAttribute?.('title')) ?? count(node.textContent);
+  const direct = count(node.getAttribute?.('title')) ?? count(text(node));
   if (direct !== null) return direct;
   for (const el of node.querySelectorAll('*')) {
-    const n = count(el.getAttribute('title')) ?? count(el.textContent);
+    if (alien(el)) continue;
+    const n = count(el.getAttribute('title')) ?? count(text(el));
     if (n !== null) return n;
   }
   return null;
@@ -155,7 +254,7 @@ function numericIn(node) {
 
 function labeledAmount(root, pattern) {
   for (const el of root.querySelectorAll('*')) {
-    if (!pattern.test((el.textContent || '').trim()) || el.querySelector(ITEM_LINK)) continue;
+    if (!pattern.test(text(el).trim()) || el.querySelector(ITEM_LINK) || alien(el)) continue;
     for (let row = el.parentElement, depth = 0; row && root.contains(row) && depth < 3; row = row.parentElement, depth++) {
       if (row.querySelector(ITEM_LINK)) break;
       const amount = numericIn(row);
@@ -170,7 +269,7 @@ function amountLeaf(node) {
   if (!node) return null;
   if (!node.childElementCount && count(node.textContent) !== null) return node;
   for (const el of node.querySelectorAll('*')) {
-    if (!el.childElementCount && !el.closest('[data-rn]') && count(el.textContent) !== null) return el;
+    if (!el.childElementCount && !alien(el) && count(el.textContent) !== null) return el;
   }
   return null;
 }
@@ -179,13 +278,13 @@ function itemOnPage(a, root) {
   const id = idOf(a), key = i => i.bundleId ? 'b' + i.bundleId : 'a' + i.assetId;
   let card = a, rap = null, priceEl = null;
   for (let node = a; node && node !== root; node = node.parentElement) {
-    const links = [...node.querySelectorAll(ITEM_LINK)];
+    const links = own(node, ITEM_LINK);
     if (links.some(link => idOf(link) && key(idOf(link)) !== key(id))) break;
     // Au-delà de sa propre carte, un nœud qui contient une autre vignette est une
     // grille entière : ses prix sont ceux des voisines (cartes sans lien comprises).
-    if (node !== a && node.querySelectorAll('img').length > Math.max(1, a.querySelectorAll('img').length)) break;
+    if (node !== a && own(node, 'img').length > Math.max(1, own(a, 'img').length)) break;
     if (card === a && node.matches?.('.item-card,.item-card-container,li')) card = node;
-    const prices = [...node.querySelectorAll('[class*="robux" i]')];
+    const prices = own(node, '[class*="robux" i]');
     for (const price of prices) {
       rap = numericIn(price);
       if (rap !== null) priceEl = amountLeaf(price);
@@ -315,12 +414,12 @@ function userIdsIn(root) {
  * @returns {string|null} null si la colonne n'affiche aucun Robux.
  */
 function robuxTextIn(root) {
-  for (const el of root.querySelectorAll('[class*="robux" i]')) {
+  for (const el of own(root, '[class*="robux" i]')) {
     // L'icone elle-meme n'a pas de texte : le montant est a cote, donc on
     // remonte d'un cran ou deux, sans jamais sortir de la colonne.
     let node = el;
     for (let up = 0; up < 3 && node && node !== root.parentElement; up++) {
-      const txt = (node.textContent || '').trim();
+      const txt = text(node).trim();
       if (/\d/.test(txt)) return txt.slice(0, 40);
       node = node.parentElement;
     }
@@ -373,7 +472,7 @@ function visibleText(re) {
     const v = n.nodeValue;
     if (v.length > 40 || !re.test(v.trim().replace(/\s*:$/, ''))) continue;
     const el = n.parentElement;
-    if (el && el.offsetParent !== null && !el.closest('[data-rn]')) return el;
+    if (el && el.offsetParent !== null && !alien(el)) return el;
   }
   return null;
 }
@@ -437,7 +536,7 @@ const STATUS_TEXT = /^(?:holding|on hold|en attente|bloqu[ée]e?|#\d+|serial.*|l
  * grille entière, quels que soient les icônes ou images qu'elle contient.
  */
 function tileCards(root) {
-  const leaves = [...root.querySelectorAll('*')].filter(e => !e.childElementCount && !e.closest('[data-rn]') &&
+  const leaves = [...root.querySelectorAll('*')].filter(e => !e.childElementCount && !alien(e) &&
     e.offsetParent !== null && count(e.textContent) !== null && !e.closest('input,textarea,select'));
   const amounts = new Map();                 // élément -> montants sous lui
   for (const leaf of leaves) {
@@ -459,7 +558,7 @@ function namedItems(root) {
   const rows = new Set();
   for (const [card, priceEl] of tileCards(root)) {
     const texts = [...card.querySelectorAll('*')]
-      .filter(e => !e.childElementCount && !e.closest('[data-rn]'))
+      .filter(e => !e.childElementCount && !alien(e))
       .map(e => (e.textContent || '').trim()).filter(Boolean);
     if (texts.some(t => TOTAL_LABEL.test(t))) continue;
     const names = texts.filter(t => count(t) === null && /[a-z]/i.test(t) && !STATUS_TEXT.test(t));
@@ -470,10 +569,10 @@ function namedItems(root) {
   }
   // Une carte seule dans sa liste n'a pas de sœur : lecture par sa vignette.
   for (const img of root.querySelectorAll('img')) {
-    if (img.offsetParent === null || img.closest('[data-rn]')) continue;
+    if (img.offsetParent === null || alien(img)) continue;
     for (let row = img.parentElement, depth = 0; row && row !== root && depth < 5; row = row.parentElement, depth++) {
-      if (row.querySelectorAll('img').length > 1 || row.querySelector('input')) break;
-      const leaves = [...row.querySelectorAll('*')].filter(e => !e.childElementCount && !e.closest('[data-rn]'));
+      if (own(row, 'img').length > 1 || row.querySelector('input')) break;
+      const leaves = [...row.querySelectorAll('*')].filter(e => !e.childElementCount && !alien(e));
       const texts = leaves.map(e => (e.textContent || '').trim()).filter(Boolean);
       if (texts.some(t => TOTAL_LABEL.test(t))) break;
       const rap = texts.map(count).find(n => n !== null);
@@ -512,7 +611,7 @@ function inventoryItems(exclude = [], heads = null) {
   while (col && !col.contains(theirs)) col = col.parentElement;
   if (!col || col === document.body || col === document.documentElement) return null;
   const seen = new Set();
-  let items = [...col.querySelectorAll(ITEM_LINK)]
+  let items = own(col, ITEM_LINK)
     .filter(a => idOf(a) && a.offsetParent !== null)
     .map(a => itemOnPage(a, col))
     .filter(it => !seen.has(it.card) && seen.add(it.card));
@@ -528,7 +627,7 @@ function readComposer() {
   if (!roots[0] || !roots[1]) return null;
   const sides = roots.map((root, i) => {
     const seen = new Set();
-    let items = [...root.querySelectorAll(ITEM_LINK)]
+    let items = own(root, ITEM_LINK)
       .filter(a => idOf(a) && a.offsetParent !== null)
       .map(a => itemOnPage(a, root))
       .filter(it => !seen.has(it.card) && seen.add(it.card));
@@ -555,9 +654,10 @@ function readComposer() {
 }
 
 function readTradePage() {
+  others.scan();
   const composer = readComposer();
   if (composer) return composer;
-  const links = [...document.querySelectorAll(ITEM_LINK)]
+  const links = own(document, ITEM_LINK)
     .filter(a => idOf(a) && a.offsetParent !== null);
   if (!links.length) return { ok: false, reason: 'vide', tradeId: '', handle: '', sides: [] };
 
@@ -598,7 +698,7 @@ function signatureOf(page) {
   if (!page?.ok) return 'x:' + (page?.reason || '');
   return (page.composer ? 'new|' : '') + page.tradeId + '|' + page.sides.map(s =>
     s.items.map(i => (i.bundleId ? 'b' : 'a') + (i.bundleId || i.assetId || i.name) + ':' + i.rap + ':' +
-      [...(i.card?.querySelectorAll?.('*') || [])].filter(el => !el.childElementCount && /^#\s*\d+$/.test((el.textContent || '').trim())).map(el => el.textContent.trim()).join('.')).join(',')
+      [...(i.card?.querySelectorAll?.('*') || [])].filter(el => !el.childElementCount && !alien(el) && /^#\s*\d+$/.test((el.textContent || '').trim())).map(el => el.textContent.trim()).join('.')).join(',')
     + '/' + s.role + '/' + s.rapTotal + '/' + s.robux + '/' + s.robuxNet
     + '/' + (s.robuxText || '') + '/' + s.userIds.join('.')
   ).join('||');

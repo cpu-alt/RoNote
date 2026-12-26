@@ -33,7 +33,7 @@ From your browser, while you are signed in to Roblox:
 In your browser's **local storage**, on your computer: settings, trade tracking, account value
 history, log, completed trades read for "My year" (items, serials, date and partner; read ahead in
 December and January) and Robux totals, imported images and
-sounds.
+sounds, and which of RoPro, RoValk and BTRoblox were recognized on Roblox pages (never sent).
 
 **Sync my devices (off by default).** Your browser's own sync (Google, Microsoft or Mozilla) then
 carries to your other devices: your settings, your Watchlist, the players you follow, ignore or

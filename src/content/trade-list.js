@@ -32,7 +32,7 @@
  */
 (() => {
   const B = globalThis.browser ?? globalThis.chrome;
-  const look = globalThis.RoNoteListLook;
+  const look = globalThis.RoNoteListLook, others = globalThis.RoNoteOthers;
   if (!B || !look || globalThis.__rnListBadges) return;
   globalThis.__rnListBadges = true;
 
@@ -155,15 +155,16 @@
   function textLeaves(row) {
     const out = [];
     for (const el of row.querySelectorAll('*')) {
-      if (el.children.length || el.closest('[data-rn]')) continue;
-      if (el.textContent.trim()) out.push(el);
+      // Un pseudo auquel RoPro a accroché son lien garde son texte pour lui : c'est toujours une feuille.
+      if (others.alien(el) || !others.text(el).trim() || [...el.children].some(c => others.text(c).trim() && !others.alien(c))) continue;
+      out.push(el);
     }
     return out;
   }
 
   /** L'élément de Roblox qui porte la date (masqué ou non), jamais notre copie. */
   function dateElIn(row) {
-    return textLeaves(row).find(el => DATE_ONLY.test(el.textContent.trim())) || null;
+    return textLeaves(row).find(el => DATE_ONLY.test(others.text(el).trim())) || null;
   }
 
   /**
@@ -189,8 +190,14 @@
   function textRect(el) {
     const range = document.createRange();
     range.selectNodeContents(el);
+    if (others.added(el).length) {
+      const mine = [...el.childNodes].filter(n => n.nodeType === 3 && n.nodeValue.trim());
+      if (mine.length) { range.setStartBefore(mine[0]); range.setEndAfter(mine.at(-1)); }
+    }
     return range.getBoundingClientRect();
   }
+  /** La boîte d'une ligne de texte, sans ce qu'une autre extension y a accroché. */
+  const lineBox = (el) => (others.added(el).length ? textRect(el) : el.getBoundingClientRect());
 
   function findRows() {
     const seen = new Set();
@@ -202,7 +209,7 @@
       // Une ligne de liste est compacte (pseudo, statut, date) ; un texte
       // bien plus long trahit un ancêtre trop large : mieux vaut l'ignorer
       // que risquer une pastille posée n'importe où.
-      const text = row.textContent.trim();
+      const text = others.text(row).trim();
       if (!text || text.length > 160 || !ROW_DATE.test(text)) continue;
       const name = firstText(row);
       if (!name) continue;
@@ -287,7 +294,7 @@
       copy.style.font = cs.font;
       copy.style.color = cs.color;
       const text = textRect(anchor);
-      const box = anchor.getBoundingClientRect();
+      const box = lineBox(anchor);
       const dateText = date ? date.textContent.trim() : copy.textContent.replace(/^·\s*/, '');
       if (statusEl) {
         copy.textContent = '· ' + dateText;
@@ -308,9 +315,13 @@
     badge.style.fontSize = parseFloat(cs.fontSize) * look.SIZES[prefs.size] + 'px';
     badge.style.color = cs.color;
     const dateRect = date?.getBoundingClientRect();
-    badge.style.right = (dateRect ? Math.round(rowRect.right - dateRect.right) : 12) + 'px';
-    const nameBox = nameEl?.getBoundingClientRect();
-    const statusBox = statusEl?.getBoundingClientRect() || nameBox;
+    // RoPro et RoValk écrivent leurs totaux dans ce même coin : on se range à leur gauche.
+    const taken = others.added(tile).filter(el => /\d/.test(el.textContent)).map(el => el.getBoundingClientRect())
+      .filter(r => r.width && r.left > rowRect.left + rowRect.width / 2).map(r => r.left);
+    badge.style.right = (taken.length ? Math.round(rowRect.right - Math.min(...taken)) + 8
+      : dateRect ? Math.round(rowRect.right - dateRect.right) : 12) + 'px';
+    const nameBox = nameEl && lineBox(nameEl);
+    const statusBox = statusEl ? lineBox(statusEl) : nameBox;
 
     // En Robux complets tant qu'ils ne touchent pas le texte de gauche
     // (pseudo très long, fenêtre étroite) ; sinon la forme courte.
@@ -321,6 +332,8 @@
       look.write(badge, prefs, false);
       if (badge.getBoundingClientRect().left < textRight + 12) look.write(badge, prefs, true);
     }
+    // Plus la place à côté d'une autre extension : notre copie de la date cède la sienne avant les chiffres.
+    if (copy) copy.style.visibility = taken.length && badge.getBoundingClientRect().left < copy.getBoundingClientRect().right + 6 ? 'hidden' : '';
 
     if (!nameBox || !firstLine) return;
     // Trois lignes (mode RoUtility « les deux ») : elles ne s'alignent plus sur pseudo + statut, on centre.
@@ -367,7 +380,7 @@
     schedule();
   }
 
-  let scanning = false;
+  let scanning = false, intrudersAt = '0';
   async function update() {
     if (!alive()) return;
     lastUrl = location.href;
@@ -385,6 +398,10 @@
       // Toutes les lignes, déjà badgées comprises : le rapprochement se fait
       // par rang, et retirer les lignes déjà servies décalerait tous les
       // suivants : une ligne évaluée en retard ne recevait alors jamais rien.
+      others.scan();
+      // Une autre extension a pu écrire dans une ligne déjà servie : nos chiffres se replacent.
+      const intruders = document.querySelectorAll('.tradeListValuesBox, .trade-row .trade-sent-date > img').length + (others.solo() ? 's' : '');
+      if (intruders !== intrudersAt) { intrudersAt = intruders; document.querySelectorAll('[data-rn-badge]').forEach(layout); }
       const rows = findRows();
       if (!rows.some(r => !r.row.dataset.rnBadge)) return;
       // Seul le relevé des listes sert : lu dans le stockage, sans réveiller le service worker ni recevoir historique et portefeuille.

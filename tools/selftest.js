@@ -840,6 +840,48 @@ try {
     realInv.map(i => i.name), ['Signature Kicks', 'Camoface', 'Snow Leopard Fedora', 'Snow Leopard Fedora', 'Goldrow', 'White Ninja Headband of t…']);
   check('inventaires : « Holding » jamais pris pour un nom, RAP et son element lus',
     realInv.map(i => [i.rap, !!i.priceEl && i.priceEl.textContent]), [[657, '657'], [7563, '7563'], [1496, '1496'], [1496, '1496'], [293, '293'], [1742, '1742']]);
+
+  // Les ajouts de RoPro et de RoValk, tels que relevés dans la page (26 déc.) : la lecture ne doit pas bouger d'un chiffre.
+  group('Avec RoPro et RoValk sur la même page');
+  const others = globalThis.RoNoteOthers;
+  let poses = 0;
+  const envahir = () => {
+    poses = 0;
+    for (const card of stage.querySelectorAll('.item-card-container,.item-card,.card,.tile')) {
+      const price = card.querySelector('.item-card-price,[class*="robux" i]') || [...card.querySelectorAll('*')].find(e => /^[\d,]+$/.test(e.textContent.trim()))?.parentElement;
+      if (!price) continue;
+      poses++;
+      price.insertAdjacentHTML('beforeend', '<br><span class="icon icon-rolimons"></span><span class="valueSpan text-robux">410</span>');
+      card.insertAdjacentHTML('beforeend', '<div class="flagBox"><div class="projected-flag"><img alt="Projected"></div></div>'
+        + '<div class="item-card-price" data-ropro-card-line="value"><span class="ropro-rolimons-icon"></span><span class="text-robux">410</span></div>'
+        + '<span class="limited-icon-container" data-ropro-card-line="demand"><div class="demand-tooltip-text">4.0</div><span>#</span></span>');
+      card.querySelector('a[href*="/catalog/"]')?.insertAdjacentHTML('afterbegin', '<span data-ropro-card-line="demand">4.0 #</span>');
+    }
+    for (const total of stage.querySelectorAll('.robux-line-amount,#get-total,#give-total'))
+      total.insertAdjacentHTML('beforeend', '<br><span class="icon-rolimons"></span><span class="valueSpan text-robux-lg">410</span>');
+    stage.insertAdjacentHTML('beforeend', '<div class="tradeinfocard"><a href="/catalog/999/x">Fiche RoPro</a></div>');
+  };
+  const lue = () => { const p = dom.readTradePage(); return p.ok ? [dom.plain(p), dom.signatureOf(p)] : p; };
+  stage.innerHTML = liveMarkup;
+  const seule = lue();
+  envahir();
+  check('trade ouvert : mêmes objets, RAP et totaux', [lue(), poses > 0], [seule, true]);
+  stage.innerHTML = await (await fetch('./fixtures/trade-detail.html')).text();
+  const modele = stage.querySelector('#card').textContent;
+  const poser = (sel, list) => { stage.querySelector(sel).innerHTML = list.map(([i, n, r]) => modele.replaceAll('{id}', i).replace('{name}', n).replace('{rap}', r)).join(''); };
+  poser('#give-items', [[101, 'Alpha Hood', '850'], [102, 'Beta Crown', '580']]);
+  poser('#get-items', [[201, 'Gamma Visor', '930']]);
+  const petits = lue();
+  check('RAP sous 1 000 lus', petits[0].sides.map(s => s.items.map(i => i.rap)), [[850, 580], [930]]);
+  envahir();
+  check('930 suivi de leur 410 reste 930, jamais 930 410', [lue(), poses], [petits, 3]);
+  check('la carte de Roblox n\'est pas prise pour un ajout', others.alien(stage.querySelector('.item-card-name')), false);
+  stage.innerHTML = await (await fetch('./fixtures/trade-new-real.html')).text();
+  const editeur = lue(), inventaire2 = dom.inventoryItems(dom.readTradePage().sides.map(s => s.root)).map(i => [i.name, i.rap]);
+  for (const el of [...stage.querySelectorAll('*')].filter(e => !e.childElementCount && /^\d{3,}$/.test(e.textContent.trim())))
+    el.insertAdjacentHTML('afterend', '<span class="ropro-rolimons-icon"></span><span class="text-robux">410</span><span class="valueSpan text-robux">410</span>');
+  check('éditeur de trade : mêmes paniers', lue(), editeur);
+  check('éditeur de trade : mêmes inventaires', dom.inventoryItems(dom.readTradePage().sides.map(s => s.root)).map(i => [i.name, i.rap]), inventaire2);
   stage.innerHTML = liveMarkup;
 
   const hidden = document.createElement('div');

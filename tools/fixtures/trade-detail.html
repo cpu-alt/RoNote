@@ -1,0 +1,41 @@
+<!-- La page /trades de Roblox (application React, déc. 2026) : la liste à gauche, un trade ouvert à droite. Classes
+     relevées dans la page et dans ce que RoPro et RoValk y cherchent ; joueurs, objets et montants fictifs. -->
+<style>
+  body{margin:0;background:#191b1d;color:#fff;font:14px/20px "Builder Sans","Segoe UI",Arial,sans-serif}
+  #trades-web-app *{box-sizing:border-box} #trades-web-app a{color:inherit;text-decoration:none}
+  .trades-container{display:flex;gap:24px;width:960px;margin:20px auto}
+  .trade-row-list{flex:0 0 330px} .trade-row{position:relative;display:flex;gap:12px;padding:12px;border-bottom:1px solid #393b3d}
+  .avatar-card-link{width:48px;height:48px;border-radius:50%;background:#393b3d;flex:none} .trade-row-details{flex:1;min-width:0}
+  .text-lead{font-weight:600} .trade-row .text-label{color:#bdbebe;font-size:12px;line-height:16px} .trade-sent-date{position:absolute;right:12px;top:14px;color:#bdbebe;font-size:12px;line-height:16px}
+  .trades-list-detail{flex:1;min-width:0} .hlist{display:flex;gap:12px;list-style:none;margin:0;padding:0}
+  .item-card-container{width:126px} .item-card-link{display:block;position:relative} .item-card-thumb-container{position:relative;height:126px;border-radius:8px;background:#393b3d}
+  .item-card-thumb-container>.thumbnail-2d-container img{width:126px;height:126px;display:block}
+  .item-card-name{font-weight:600;height:20px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis} .item-card-price{color:#bdbebe;font-size:13px}
+  .icon-robux-16x16{display:inline-block;width:13px;height:13px;border:2px solid #bdbebe;border-radius:4px;margin-right:4px;vertical-align:-1px}
+  .robux-line{display:flex;justify-content:space-between;margin:12px 0} .trade-offer-divider{height:1px;border-top:1px solid #393b3d;margin:14px 0 10px}
+  .limited-icon-container{position:absolute;left:4px;bottom:4px;line-height:20px}
+  h3{font-size:16px;margin:4px 0 10px}
+</style>
+<div id="trades-web-app"><div class="trades-container">
+  <div class="trade-row-list">
+    <div class="trade-row selected" tradeid="9001"><a class="avatar-card-link" href="/users/501/profile"></a><div class="trade-row-details"><div class="text-lead">Aurora</div><div class="text-label">Open</div><span class="trade-sent-date">12/24/2026</span></div></div>
+    <div class="trade-row" tradeid="9002"><a class="avatar-card-link" href="/users/502/profile"></a><div class="trade-row-details"><div class="text-lead">Basalt</div><div class="text-label">Open</div><span class="trade-sent-date">12/23/2026</span></div></div>
+  </div>
+  <div class="trades-list-detail">
+    <div class="trades-header-nowrap"><h3 class="paired-name"><span>Trade with</span> <span>Aurora</span> <span>@aurora</span></h3></div>
+    <div class="trade-offer-divider"></div>
+    <div class="trade-list-detail-offer" id="give-offer">
+      <div class="trade-list-detail-offer-header"><h3>Items you will give</h3></div>
+      <ul class="hlist" id="give-items"></ul>
+      <div class="robux-lines"><div class="robux-line"><span class="text-lead">Total Value:</span><span class="robux-line-amount"><span class="icon-robux-16x16"></span><span class="text-robux-lg robux-line-value">1,430</span></span></div></div>
+    </div>
+    <div class="trade-offer-divider"></div>
+    <div class="trade-list-detail-offer" id="get-offer">
+      <div class="trade-list-detail-offer-header"><h3>Items you will receive</h3></div>
+      <ul class="hlist" id="get-items"></ul>
+      <div class="robux-lines"><div class="robux-line"><span class="text-lead">Total Value:</span><span class="robux-line-amount"><span class="icon-robux-16x16"></span><span class="text-robux-lg robux-line-value">930</span></span></div></div>
+    </div>
+    <div class="trade-buttons"><button>Accept</button> <button>Counter</button> <button>Decline</button></div>
+  </div>
+</div></div>
+<script type="text/template" id="card"><li><div class="item-card-container"><a class="item-card-link" href="/catalog/{id}/x"><div class="item-card-thumb-container"><span class="thumbnail-2d-container" thumbnail-target-id="{id}"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></span></div><div class="item-card-caption"><div class="item-card-name">{name}</div><div class="item-card-price"><span class="icon-robux-16x16"></span><span class="text-robux">{rap}</span></div></div></a></div></li></script>

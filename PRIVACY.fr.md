@@ -32,7 +32,8 @@ Depuis ton navigateur, quand tu es connecté à Roblox :
 
 Dans le **stockage local** de ton navigateur, sur ton ordinateur : réglages, suivi des trades,
 historique de la valeur du compte, journal, trades terminés relus pour « Mon année » (items, serials,
-date et partenaire ; lus d'avance en décembre et janvier) et totaux de Robux, images et sons importés.
+date et partenaire ; lus d'avance en décembre et janvier) et totaux de Robux, images et sons importés,
+et parmi RoPro, RoValk et BTRoblox, celles que RoNote a reconnues sur les pages de Roblox (jamais envoyé).
 
 **Synchroniser mes appareils (coupé par défaut).** La synchronisation de ton navigateur (Google, Microsoft
 ou Mozilla) transporte alors vers tes autres appareils : tes réglages, ta Watchlist, les joueurs suivis,

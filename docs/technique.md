@@ -2927,6 +2927,23 @@ Roblox abandonne une photo restée « Pending » (`icon-pending`) jusqu'au recha
 par seconde, les demande ensemble (`ronote:faces` → `getUserHeadshots`, gardées 1 h) et les pose en fond du conteneur, que
 React ne touche pas. Pas prête : 3 s, 10 s, 30 s, 1 min, 2 min, puis plus rien. Test : `tools/test-faces.mjs`.
 
+## Les autres extensions : RoPro, RoValk, BTRoblox (`RoNoteOthers`, 26 déc.)
+
+Essayé avec leur vrai code (RoPro 1.7.3, RoValk 3.6.1) sur `tools/fixtures/trade-detail.html` : un RAP de 930 suivi de la value 410
+de RoValk était lu 930 410, et le bandeau annonçait +928 980 au lieu de −500.
+
+- **Une seule porte**, en tête de `content/tradedom.js` : `text(el)` (le texte de Roblox), `alien(el)` (un ajout, le nôtre ou le leur),
+  `added(el)` (leurs ajouts), `scan()` avant chaque lecture. Rien trouvé : on lit comme avant. Tout nouveau code qui lit un texte ou
+  compte des images dans une carte de Roblox passe par là.
+- **Reconnues à leurs éléments**, sans permission ni sondage de `chrome-extension://`. Les sélecteurs visent ce qu'elles AJOUTENT :
+  RoPro et BTRoblox posent aussi des classes et attributs sur des éléments de Roblox (`data-ropro-formatted`, `btr-…`), qu'il ne faut pas écarter.
+- **Placement** : la pastille d'une ligne se mesure et passe à gauche de leurs totaux ; un filet où RoValk écrit son gain n'est plus
+  masqué par le bandeau ; les lignes de total de RoPro restent collées à celle de Roblox (marge négative), les nôtres suivent.
+- **`hideDoubles`** (coupé) : du CSS sous `html[data-rn-solo]`, qui exige notre élément à côté (`:has`). Rien n'est retiré du DOM.
+- `storage.others` : date de dernière vue par extension, pour les Réglages seulement.
+
+Si l'une change ses classes, le défaut revient pour elle : compléter `KNOWN` et le groupe « Avec RoPro et RoValk » de `tools/selftest.js`.
+
 ## Ce que la contribution envoie, et pourquoi (26 déc.)
 
 Mesuré sur la base de Neuronal avant de toucher au code :

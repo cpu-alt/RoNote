@@ -103,6 +103,7 @@ export const DEFAULTS = {
   // --- Apparence sur roblox.com -------------------------------------------
   pageDelta: true,            // ecarts RAP / Value et cote des objets sur la page des trades Roblox
   pageItemValues: true,       // cote Rolimon's sous chaque objet et total des deux offres
+  hideDoubles: false,         // cacher les values de RoPro et RoValk là où la nôtre est affichée (page des trades)
   pageBgDim: 60,              // ton image en fond de roblox.com (cle `pageBgImage`) : force du voile, en %
   pageBgBlur: 0,              // ... et flou de l'image, en px
   itemPageValue: true,        // value et lien Rolimon's sur la page d'un limited Roblox

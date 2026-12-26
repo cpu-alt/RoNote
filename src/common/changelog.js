@@ -22,8 +22,10 @@ export { isNewer } from './utils.js';
 const ALL_RELEASES = [
   {
     version: null,
-    title: item('Une contribution plus utile', 'A more useful contribution'),
+    title: item('Bien avec RoPro et RoValk, et une contribution plus utile', 'At home with RoPro and RoValk, and a more useful contribution'),
     items: [
+      item('RoPro et RoValk : leurs chiffres ne faussent plus ceux de RoNote. Un RAP de 930 suivi de leur value 410 pouvait être lu 930 410. Et plus rien ne se chevauche dans la liste des trades ni autour du bandeau.', 'RoPro and RoValk: their numbers no longer throw off RoNote’s. A RAP of 930 followed by their value 410 could be read as 930,410. And nothing overlaps anymore in the trade list or around the banner.'),
+      item('Nouvelle case « Masquer les values en double » (Réglages, Sur Roblox et Rolimon’s) : les values de RoPro et RoValk s’effacent là où RoNote affiche les siennes.', 'New “Hide duplicate values” box (Settings, On Roblox and Rolimon’s): RoPro and RoValk values are hidden wherever RoNote shows its own.'),
       item('Contribuer au réseau : une nouvelle case, « Signaler les inventaires qui ont bougé ». Les inventaires des autres joueurs que RoNote lit pour tes trades aident Neuronal à repérer plus vite leurs trades. Ni ton compte ni ton inventaire n’y sont. Coupée si tu contribuais déjà.', 'Contribute to the network: a new box, “Report inventories that changed”. Other players’ inventories that RoNote reads for your trades help Neuronal spot their trades sooner. Neither your account nor your inventory is in there. Off if you already contributed.'),
       item('Contribuer au réseau : plus aucun trade oublié. RoNote partage tes 100 derniers trades conclus au lieu de 25, même ceux acceptés des jours après leur envoi.', 'Contribute to the network: no more missed trades. RoNote shares your last 100 completed trades instead of 25, even those accepted days after they were sent.'),
       item('Contribuer au réseau : les meilleurs prix ne sont plus envoyés, Neuronal relit déjà tout le catalogue.', 'Contribute to the network: lowest prices are no longer sent, Neuronal already re-reads the whole catalog.')

@@ -28,7 +28,7 @@ const BOOLS = ['enabled', 'neuronalShareInv', 'watchInbound', 'watchCompleted', 
   'desktopNotifications', 'showItems', 'requireInteraction', 'openOnClick', 'badge',
   'sound', 'soundByQuality', 'useRolimons', 'rolimonsProfit', 'rolimonsAdFree', 'robloxPrefetch', 'robloxLazyRender', 'robloxLight', 'trackPortfolio', 'robuxTax', 'revalAlerts',
   'onlyWins', 'ignoreProjected', 'alwaysNotifyCounters', 'dealAlerts', 'dealSkipProjected', 'watchPriceAlerts', 'watchSaleAlerts',
-  'showRare', 'showLuckyCat', 'pageDelta', 'pageItemValues', 'itemPageValue', 'quickSell', 'profileCard', 'profileHeader', 'profilePanel', 'profileChart', 'profileTrades', 'sentHistory', 'bannerPct', 'listBadges', 'gamePlayButton', 'composeInPopup', 'listLabels', 'sidePanel', 'syncDevices', 'syncSettings', 'syncLists', 'syncNotifs',
+  'showRare', 'showLuckyCat', 'pageDelta', 'pageItemValues', 'hideDoubles', 'itemPageValue', 'quickSell', 'profileCard', 'profileHeader', 'profilePanel', 'profileChart', 'profileTrades', 'sentHistory', 'bannerPct', 'listBadges', 'gamePlayButton', 'composeInPopup', 'listLabels', 'sidePanel', 'syncDevices', 'syncSettings', 'syncLists', 'syncNotifs',
   'anonShowValues', 'anonShowRobux'];
 const SELECTS = ['lang', 'bannerShow', 'bannerFormat', 'bannerStyle', 'bannerSize',
   'listShow', 'listFormat', 'listStyle', 'listSize', 'projectedSize', 'projectedShape', 'projectedCorner', 'demandIcon', 'proofMask', 'proofScope'];
@@ -478,6 +478,7 @@ function fill() {
   renderIgnored();
   renderDiag();
   renderNews();
+  renderOthers();
   renderLooks();
   renderAutoCode();
   renderSyncVaults();
@@ -518,6 +519,16 @@ async function renderSyncVaults() {
  * (`updatedFrom`, posé par le worker) sont dépliées et marquées « Nouveau ».
  * Rendu une fois par langue : la liste ne change pas d'une relecture à l'autre.
  */
+// Les autres extensions reconnues sur roblox.com (content/tradedom.js, `RoNoteOthers`), pour situer « Masquer les values en double ».
+const OTHERS = { ropro: 'RoPro', rovalk: "RoValk / Rolimon's", btroblox: 'BTRoblox' };
+async function renderOthers() {
+  const { others = {} } = await B.storage.local.get('others').catch(() => ({}));
+  const list = Object.keys(OTHERS).filter(id => Date.now() - others[id] < 30 * 864e5).map(id => OTHERS[id]).join(', ');
+  const line = $('#others-seen');
+  line.hidden = !list;
+  line.textContent = list ? t('Vues sur Roblox ces 30 derniers jours : {list}.', { list }) : '';
+}
+
 let updatedFrom = '';
 B.storage.local.get('updatedFrom').then((r) => {
   updatedFrom = String(r?.updatedFrom || '');

@@ -1,7 +1,7 @@
 // Script classique du monde isolé : aucun import que la CSP de Roblox pourrait bloquer.
 (() => {
   const B = globalThis.browser ?? globalThis.chrome;
-  const dom = globalThis.RoNoteDom;
+  const dom = globalThis.RoNoteDom, others = globalThis.RoNoteOthers;
   if (!dom || globalThis.__rnDelta) return;
   globalThis.__rnDelta = true;
   // Recharger ou mettre à jour l'extension laisse cette copie tourner dans les
@@ -484,7 +484,7 @@
   // Le numéro de série que Roblox écrit sur une carte (« #1371 »), pour reconnaître l'exemplaire Lucky Cat.
   function serialOf(card) {
     for (const leaf of card.querySelectorAll('*')) {
-      if (leaf.childElementCount || leaf.closest('[data-rn]')) continue;
+      if (leaf.childElementCount || others.alien(leaf)) continue;
       const text = (leaf.textContent || '').trim();
       if (/^#\s*\d+$/.test(text)) return text.replace(/\D/g, '');
     }
@@ -954,7 +954,7 @@
     if (badge.clamped?.el.isConnected) return false;
     badge.clamped = null;
     for (const el of card.querySelectorAll('*')) {
-      if (el.closest('[data-rn]') || el.querySelector('img,svg,[data-rn]') || el.contains(badge.node) ||
+      if (others.alien(el) || el.querySelector('img,svg,[data-rn]') || el.contains(badge.node) ||
           (badge.line && (badge.line.contains(el) || el.contains(badge.line)))) continue;
       const text = (el.textContent || '').trim();
       if (text.length < 4 || /^[\d\s,.#]+$/.test(text)) continue;
@@ -1077,7 +1077,7 @@
     total.row = row;
     // Même libellé et même montant que Roblox, typographie du thème comprise.
     const sourceAmount = [...(row.querySelectorAll?.('*') || [])].reverse().find(el =>
-      !el.childElementCount && /\d/.test(el.textContent || '')) || row.lastElementChild;
+      !el.childElementCount && !others.alien(el) && /\d/.test(el.textContent || '')) || row.lastElementChild;
     for (const [source, target] of [[side.totalLabel, total.label], [sourceAmount, total.amount],
       [side.totalLabel, total.dlabel], [sourceAmount, total.dhost]]) {
       if (!source) continue;
@@ -1088,7 +1088,9 @@
       }
     }
     total.icon.style.width = '1em'; total.icon.style.height = '1em';
-    if (total.node.previousElementSibling !== row) row.after(total.node);
+    // Les lignes de RoPro remontent sur celle qui les précède : elles restent collées au total de Roblox, les nôtres suivent.
+    const above = [...row.parentElement.children].filter(el => el.matches?.('[data-ropro-trade-total-line]')).at(-1) || row;
+    if (total.node.previousElementSibling !== above) above.after(total.node);
     return total;
   }
 
@@ -1106,7 +1108,7 @@
     if (!side.robux) return;
     const row = side.robuxRow;
     if (row?.isConnected && !row.contains?.(side.totalLabel) && !row.querySelector?.('[data-rn]')) row.setAttribute('data-rn-robux', '');
-    const leaf = total?.row && [...(total.row.querySelectorAll?.('*') || [])].reverse().find(el => !el.childElementCount && /\d/.test(el.textContent || ''));
+    const leaf = total?.row && [...(total.row.querySelectorAll?.('*') || [])].reverse().find(el => !el.childElementCount && !others.alien(el) && /\d/.test(el.textContent || ''));
     const raps = side.items.map(i => i.rap);
     if (!leaf || !raps.every(Number.isFinite)) return;
     if (!leaf.hasAttribute('data-rn-alt')) leaf.style.setProperty('--rn-alt-fs', getComputedStyle(leaf).fontSize);
@@ -1330,7 +1332,7 @@
       const next = branch.nextElementSibling;
       const candidates = [parent, next, ...(next?.querySelectorAll?.('*') || [])].filter(Boolean);
       for (const el of candidates) {
-        if (el.dataset?.rn) continue;
+        if (others.alien(el)) continue;
         const r = el.getBoundingClientRect(), css = getComputedStyle(el);
         if (r.width < h.width * .7 || Math.abs(r.left - h.left) > 40) continue;
         if (r.top >= h.bottom - 2 && r.top <= h.bottom + 48) {
@@ -1596,7 +1598,7 @@
       background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E");background-size:14px;background-position:center;background-repeat:no-repeat}`;
   /** Une ligne se reconnaît à son texte (pseudo, statut, date, gains), React pouvant la recréer entre deux clics,
       et à son rang parmi les lignes au même texte : deux trades avec le même joueur le même jour restent deux. */
-  const rowText = (row) => (row.textContent || '').replace(/\s+/g, ' ').trim();
+  const rowText = (row) => others.text(row).replace(/\s+/g, ' ').trim();
   const pickRows = () => [...document.querySelectorAll('.trade-row-list .trade-row, .trade-row')].filter((r, i, all) => all.indexOf(r) === i && !r.closest('[data-rn]'));
   function pickKeyed() {
     const seen = new Map();
@@ -1959,7 +1961,7 @@
         if (parent && parent !== card && /^#\s*\d+$/.test((parent.textContent || '').trim()) && !parent.querySelector?.('button') && !candidates.includes(parent)) candidates.push(parent);
       }
       for (const el of candidates) {
-        if (el.closest('[data-rn]') || candidates.some(other => other !== el && other.contains(el) && /^#?\s*\d+$/.test((other.textContent || '').trim()))) continue;
+        if (others.alien(el) || candidates.some(other => other !== el && other.contains(el) && /^#?\s*\d+$/.test((other.textContent || '').trim()))) continue;
         const text = (el.textContent || '').trim();
         if (text && !/^#?\s*\d+$/.test(text)) continue;
         const serial = text.replace(/\D/g, '') ||
@@ -2240,7 +2242,8 @@
   }
 
   function isDivider(el) {
-    if (!el || el === host || (el.textContent || '').trim() || el.querySelector?.('a,button,input,img')) return false;
+    // Le gain/perte de RoValk s'écrit DANS le filet : masquer le filet l'effacerait. Sauf s'il est déjà masqué par notre réglage.
+    if (!el || el === host || (others.solo() ? others.text(el) : el.textContent || '').trim() || el.querySelector?.('a,button,input,img')) return false;
     if (el.tagName === 'HR' || el.getAttribute?.('role') === 'separator' ||
         /(?:^|[\s_-])(?:divider|separator)(?:$|[\s_-])/i.test(el.className || '')) return true;
     // Roblox utilise aussi des div vides avec une bordure CSS au lieu d'un HR.
@@ -2263,8 +2266,10 @@
     return [...new Set(candidates.filter(isDivider))];
   }
 
+  let replaced = [];
   function replaceLine(first, second, lines) {
     restore();
+    replaced = lines;
     const override = (el, property, value) => {
       if (!el?.style?.setProperty) return;
       const before = el.style.getPropertyValue(property), priority = el.style.getPropertyPriority(property);
@@ -2301,7 +2306,7 @@
    * position candidate est essayée et MESURÉE : gardée seulement si le bandeau
    * apparaît où il doit, sur toute la largeur, sans rien déplacer de ce qu'on surveille.
    * -------------------------------------------------------------------- */
-  let placement = '', lastPlaceTry = 0;
+  let placement = '', lastPlaceTry = 0, intrudedAt = '0|0';
 
   /* ----------------------------------------------------------------------
    * Ce que RoNote voit d'une page de trade, gardé pour Réglages > Maintenance >
@@ -2459,13 +2464,16 @@
     let anchor = second;
     while (anchor.parentElement !== parent) anchor = anchor.parentElement;
     const heading = page.sides[1].heading;
-    if (heading && second.contains(heading)) { parent = heading.parentElement; anchor = heading; }
+    // Une autre extension écrit au-dessus de ce titre : on se met avant toute l'offre, pas entre les deux.
+    if (heading && second.contains(heading) && !others.added(heading.parentElement).length) { parent = heading.parentElement; anchor = heading; }
     if (lines.length) { anchor = lines[0]; parent = anchor.parentElement; }
     // Même prudence sur un trade existant : dans l'offre reçue, plutôt.
     if (sideBySide(parent)) { parent = second; anchor = second.firstChild; lines.length = 0; }
     replaceLine(first, second, lines);
     if (!host?.isConnected) createHost();
     place(parent, anchor);
+    // RoPro écrit son gain/perte juste au-dessus de l'offre reçue, par-dessus tout : on lui laisse sa ligne.
+    host.style.marginBottom = !others.solo() && document.querySelector('.ropro-trade-detail-winloss') ? '26px' : '12px';
     return true;
   }
 
@@ -2600,6 +2608,9 @@
     if (!page.ok) { clear(); return; }
     const sig = location.href + '|' + dom.signatureOf(page);
     shownPage = page;
+    // Une autre extension a répondu après nous et écrit dans le filet que le bandeau remplace, ou dans sa marge.
+    const intruded = others.solo() ? '' : replaced.filter(l => others.added(l).length).length + '|' + document.querySelectorAll('.ropro-trade-detail-winloss').length;
+    if (intruded !== intrudedAt) { intrudedAt = intruded; signature = ''; }
     // La page n'était pas encore mise en page quand le bandeau a été posé : on
     // remesure, au plus toutes les 2 s, sans perdre l'analyse en route.
     if (page.composer && sig === signature && host?.isConnected && placement === 'fallback' && Date.now() - lastPlaceTry > 2000) {
