@@ -458,12 +458,6 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
 .ph-rows { flex: 1; display: flex; flex-direction: column; gap: 5px; }
 /* 84 px au plus : dans une grande barre latérale, une ligne reste une ligne. */
 .ph-rows > .ph-cell { flex: 1 1 0; min-height: 50px; max-height: 84px; }
-/* Popup bas (600 px) : la phrase s'efface, les neuf lignes tiennent sans défiler. */
-@media (max-height: 700px) {
-  .ph-txt small { display: none; }
-  .ph-sec, .ph-rows { gap: 4px; } .ph-sec h3 { margin-top: 3px; }
-  .ph-rows > .ph-cell { min-height: 33px; } .ph-card { padding-block: 3px; } .ph-card .jr-ic { width: 26px; height: 26px; border-radius: 8px; }
-}
 .ph.insider { --rk1: #ff6b9d; --rk2: #ffc1d6; }
 .ph.tracker { --rk1: #00c2a8; --rk2: #8ff5e4; }
 .ph-hero {
@@ -517,6 +511,13 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
 /* Mass send barrée dans le paquet publié sans lui (flags.js, MYd 7 déc.). */
 .ph-card:disabled { opacity: .5; cursor: not-allowed; transform: none; }
 .ph-card:disabled b { text-decoration: line-through; }
+/* Popup bas (600 px) : la phrase s'efface, les dix lignes tiennent sans défiler. Après les règles générales, qu'il corrige. */
+@media (max-height: 700px) {
+  .ph-txt small { display: none; }
+  .ph-sec, .ph-rows { gap: 4px; } .ph-sec h3 { margin-top: 2px; }
+  .pf-list.ph { padding-bottom: 3px; } .ph-hero { padding-block: 4px; } .ph-star { width: 28px; height: 28px; }
+  .ph-rows > .ph-cell { min-height: 31px; } .ph-card { padding-block: 2px; } .ph-card .jr-ic { width: 24px; height: 24px; border-radius: 8px; }
+}
 /* L'épingle : envoie l'outil sur le rail, sous l'étoile (renderPins). Hors de la carte, qui est déjà un bouton. */
 .ph-pin { position: absolute; top: calc(50% - 11px); right: 9px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; cursor: pointer;
   border-radius: 7px; border: 0; background: none; color: var(--faint); transition: background var(--d-fast), color var(--d-fast); }

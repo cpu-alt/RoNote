@@ -71,7 +71,7 @@ async function cache() {
 // chaque écriture y recopie TOUT le cache. Gardées en mémoire seulement ; un worker
 // réveillé les relit, et le cache HTTP du navigateur (ETag → 304) rend ça presque gratuit.
 // Best prices (tous les limiteds) et Deals par période en font partie : ils y étaient réécrits chaque minute.
-const VOLATILE = /^(profiles:|deals\d*$|demand$|bestprices$)/;
+const VOLATILE = /^(profiles:|deals\d*$|demand$|bestprices$|tracked$)/;
 
 /** Ce qui est déjà en mémoire pour `key` (même périmé), sans requête : le sommaire Premium du popup. */
 export async function neuronalPeek(key) { return (await cache())[key]?.value || null; }
@@ -158,6 +158,38 @@ export async function neuronalWatch(set = null, retried = false) {
     if (!res.ok) return { error: 'HTTP ' + res.status };
     return { data: await res.json() };
   } catch (e) {
+    return { error: String(e?.message || e) };
+  }
+}
+
+/**
+ * Tracker (26 déc.) : les comptes suivis du membre Elite. `set` null → l'état (gardé 1 min) ; sinon { do: 'add', player },
+ * { do: 'remove', id } ou { do: 'pref', id, key, on }, et la réponse est le nouvel état. `refused` : la raison du serveur.
+ */
+export async function neuronalTracked(set = null, retried = false) {
+  const granted = await B.permissions?.contains({ origins: NEURONAL.origins }).catch(() => false);
+  if (!granted) return { off: true };
+  if (!set) {
+    const hit = (await cache()).tracked;
+    if (hit && hit.until > Date.now()) return hit.value;
+    const value = await fetchOne('tracked', 0, 'tracked');
+    await remember('tracked', value, value.data ? 60e3 : value.locked ? LOCKED_MS : 10e3);
+    return value;
+  }
+  if (!retried && !rateBudget()) return { limited: true };
+  try {
+    // L'ajout lit le compte et son inventaire chez Roblox : plus long que les autres.
+    const res = await fetch(NEURONAL.api + 'tracked', { signal: AbortSignal.timeout(45000), method: 'POST', credentials: 'omit',
+      headers: { 'Content-Type': 'application/json', 'X-RoNote': B.runtime.getManifest?.().version || '1', ...(await premiumHeaders()) },
+      body: JSON.stringify(set) });
+    const body = await res.json().catch(() => ({}));
+    if (res.status === 401 && !retried && await premiumRetry(body.error)) return neuronalTracked(set, true);
+    if (res.status === 401 || res.status === 403) return { locked: body.error || 'login', subscribeUrl: body.subscribe_url || '' };
+    if (!res.ok) { if (res.status === 429 && !body.error) ratePause(res); return { refused: body.error || 'busy' }; }
+    await remember('tracked', { data: body }, 60e3);
+    return { data: body };
+  } catch (e) {
+    await forget(['tracked']);   // réponse perdue : l'action a pu passer, l'état est à relire
     return { error: String(e?.message || e) };
   }
 }

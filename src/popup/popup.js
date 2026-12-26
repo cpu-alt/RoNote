@@ -19,6 +19,7 @@ import { renderMyItems } from './myitems.js';
 import { renderWatchlist } from './watchlist.js';
 import { renderRoliDeals } from './roli-deals.js';
 import { renderValueChanges } from './vchanges.js';
+import { renderTracked } from './tracked.js';
 import { nwTradeCard } from './nwcard.js';
 import { lockHtml } from './lock.js';
 import { RANGES, WALLET_SERIES, HERO_LABEL, WALLET_KEY, rangeStart } from '../flex/wallet.js';
@@ -1853,6 +1854,7 @@ const premiumTools = () => [
   ['profiles', 'radar', t('Profils'), t('Les joueurs à qui proposer un trade'), 'prem'],
   ['deals', 'flame', t('Deals'), t('Les bonnes affaires du marché, en direct'), 'prem'],
   ['myitems', 'box', t('Mes items'), t('Le meilleur prix de chacun de tes items'), 'prem'],
+  ['tracked', 'pulse', 'Tracker', t('Tes comptes suivis : value, trades, habitudes'), 'prem'],
   ['tradeads', 'megaphone', t('Trade ads'), t('Ton annonce, republiée toute seule'), 'prem'],
   ['vchanges', 'trend-up', t('Value changes'), t('Les values qui viennent de bouger'), 'free'],
   // Freemium : gratuit avec une limite que l'abonnement lève (3 items surveillés ; deals relus toutes les 15 min).
@@ -1879,7 +1881,7 @@ function premiumHub() {
   const row = ([go, icon, name, sub, kind]) => `<div class="ph-cell"><button class="ph-card ${kind}" ${go === 'mass' ? `data-mm="mass"${MASS_SEND ? '' : ' disabled'}` : `data-go-tab="${go}"`}>
       <span class="jr-ic" title="${KIND()[kind]}">${ic(icon)}</span><span class="ph-txt"><b>${name}</b><small>${escapeHtml(sub)}</small></span>
       <span class="ph-live" data-live="${go}"></span></button>${go !== 'mass' || MASS_SEND ? pin(go) : ''}</div>`;
-  const SECTIONS = [['Trouver un trade', ['profiles', 'deals', 'rdeals', 'tradeads']], ['Suivre tes items', ['myitems', 'vchanges', 'watch']], ['Outils', ['mass', 'coin']]];
+  const SECTIONS = [['Trouver un trade', ['profiles', 'deals', 'rdeals', 'tradeads']], ['Suivre', ['tracked', 'myitems', 'vchanges', 'watch']], ['Outils', ['mass', 'coin']]];
   listEl.innerHTML = `<div class="pf-list ph">
     <div class="ph-hero"><i class="ph-star">${ic('star')}</i><span><b>RoNote Premium</b><small class="ph-key"><span><i class="prem"></i>Premium</span><span><i class="mix"></i>Freemium</span></small></span>
       <button class="ph-state" data-settings="s-premium" hidden></button></div>
@@ -3293,6 +3295,8 @@ function renderList() {
   if (tab === 'rdeals') { lastListSig = ''; if (entering) renderRoliDeals(listEl); return; }
   // Value changes : les révisions de Rolimon's ou de RoUtility relevées par le worker (vchanges.js).
   if (tab === 'vchanges') { lastListSig = ''; if (entering) renderValueChanges(listEl, () => B.runtime.openOptionsPage()); return; }
+  // Tracker : les comptes suivis du membre Elite, les mêmes que sur Discord (tracked.js).
+  if (tab === 'tracked') { lastListSig = ''; if (entering) renderTracked(listEl); return; }
   // L'auto-post de trade ads (tradeads.js) : relu en arrivant sur l'onglet seulement.
   if (tab === 'tradeads') { lastListSig = ''; if (entering) tradeAdsMod().then(({ renderTradeAds }) => { if (tab === 'tradeads') renderTradeAds(listEl, data.report, hideAmounts()); }); return; }
   if (tab === 'home') {

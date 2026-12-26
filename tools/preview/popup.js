@@ -424,6 +424,30 @@ const mockRuntime = {
       case 'ronote:partners':
         // « Déjà tradé avec lui » : deux partenaires connus du journal (un trade conclu, un simple contact)
         return { partners: { 31: { done: 2, sent: 3, received: 1, net: 4200, last: Date.now() - 3 * 86400e3 }, 23: { done: 0, sent: 2, received: 0, net: null, last: Date.now() - 86400e3 } } };
+      case 'ronote:tracked': {
+        const now = Math.floor(Date.now() / 1000), H = 3600;
+        const it = (id, name, value, n = 1) => ({ id, name, value, n, thumb: '', roli: `https://www.rolimons.com/item/${id}` });
+        const prefs = { trades: true, prix: true, values: true, deblocages: true, bilan: true };
+        globalThis.__trk ||= { v: 1, used: 1, max: 2, accounts: [
+          { id: 42, name: 'DemoTrader', thumb: '', seen: now - 240, mine: true, value: 1284000, rap: 1190000, items: 21, copies: 34, day: 12400, week: 86200,
+            curve: [1150, 1162, 1158, 1190, 1201, 1198, 1220, 1262, 1271, 1284], hold: { n: 0, value: 0, next: [] }, habits: null, events: [], prefs: { ...prefs } },
+          { id: 31, name: 'ValkFlipper', thumb: '', seen: now - 700, mine: false, value: 412000, rap: 398000, items: 12, copies: 15, day: -3100, week: -18400,
+            curve: [440, 436, 431, 433, 428, 420, 418, 415, 412], hold: { n: 8, value: 96000, next: [2, 9, 20, 31, 40, 47].map((h, i) => ({ at: now + h * H + 60, item: it(i + 1, ['Valkyrie Helm', 'Bucket', 'Domino Crown', 'Clockwork Shades', 'Zipper Cap', 'Red Baseball Cap'][i], 12000) })) },
+            habits: { n: 27, per_week: 3.2, gain: -4.5, up: 18, down: 6, even: 3, from: 19, hours: 4, share: 62 }, prefs: { ...prefs, prix: false },
+            events: [
+              { kind: 'trade', at: now - 2 * H, trade: { id: 1, at: now - 2 * H, partner: { id: 5, name: 'midnight_rap' }, parts: 1, gave_items: [it(4, 'Clockwork Shades', 18000), it(5, 'Bucket', 4200)], got_items: [it(3, 'Valkyrie Helm', 21000)], gave_more: 0, got_more: 0, gave: 22200, got: 21000, gave_robux: 0, got_robux: 0 } },
+              { kind: 'value', at: now - 20 * H, item: it(1, 'Domino Crown', 52000, 2), from: 48000, to: 52000 },
+              { kind: 'sold', at: now - 40 * H, item: it(7, 'Red Baseball Cap', 4000), price: 3900 },
+              { kind: 'bought', at: now - 60 * H, item: it(8, 'Zipper Cap avec un nom vraiment très long pour voir', 0), price: null }] }] };
+        const T = globalThis.__trk, s = msg.set;
+        if (new URLSearchParams(location.search).has('noelite')) return { locked: 'subscribe' };
+        if (!globalThis.__trkFull) { globalThis.__trkFull = true; if (new URLSearchParams(location.search).get('trk') === 'vide') T.accounts = [], T.used = 0; }
+        if (s) await new Promise(r => setTimeout(r, 300));
+        if (s?.do === 'add') return { refused: 'private' };
+        if (s?.do === 'pref') T.accounts.find(a => a.id === s.id).prefs[s.key] = s.on;
+        if (s?.do === 'remove') { T.accounts = T.accounts.filter(a => a.id !== s.id); T.used = T.accounts.length; }
+        return { data: JSON.parse(JSON.stringify(T)) };
+      }
       case 'ronote:neuronal-deals': {
         await new Promise(r => setTimeout(r, 250));
         const now = Math.floor(Date.now() / 1000);

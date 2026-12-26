@@ -97,7 +97,7 @@ export function knownBadge(uid) {
  * L'en-tête d'un outil Premium : le retour au sommaire, le nom de l'outil, son compteur. Jusqu'au 13 déc. c'était un
  * sélecteur des six outils ; le sommaire en cartes et les épingles du rail font ce travail, il ne restait qu'un doublon.
  */
-const toolNames = () => ({ profiles: t('Profils'), deals: t('Deals'), myitems: t('Mes items'), watch: t('Watchlist'), rdeals: "Rolimon's", vchanges: t('Value changes') });
+const toolNames = () => ({ profiles: t('Profils'), deals: t('Deals'), myitems: t('Mes items'), watch: t('Watchlist'), rdeals: "Rolimon's", vchanges: t('Value changes'), tracked: 'Tracker' });
 export const toolHead = (active, extra = '') =>
   `<div class="dc-head"><button class="dc-back" data-go-tab="premium">${ic('chevron')}Premium</button><b>${toolNames()[active]}</b>${extra}</div>`;
 

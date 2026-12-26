@@ -121,6 +121,7 @@ Some premium tools send what they need to answer:
 - **My profit on Rolimon's**: the IDs of your items and the date you got each one. Not stored;
 - **Real price of a projected**: the IDs of the items shown;
 - **Item filter in Profiles**: the items you picked. Neuronal keeps them: it is the same filter as on Discord;
+- **Tracker**: the username you add, the alerts you turn on or off. Neuronal keeps them, as if you had set them on Discord;
 - **Trial key**: the key and the IDs of the Roblox accounts RoNote follows, kept to prevent abuse.
 
 ### Show my Discord on my Roblox profile

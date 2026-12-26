@@ -5,6 +5,8 @@ l'utilisateur, pas la liste des commits.
 
 ## En préparation
 
+- **Tracker, tes comptes suivis dans RoNote (Elite)** : le suivi de RoOp Tracker, dans Premium. Pour chaque compte, sa value et sa courbe, l’écart du jour et de la semaine, ses items en trade hold, puis ses trades, ses ventes et les changements de value de ses items sur 14 jours. Pour le compte d’un autre, « Comment il trade » : ses heures, s’il regroupe ou divise, combien il paie en plus d’habitude. Tu ajoutes ou arrêtes un suivi ici, et chaque compte a ses propres alertes Discord.
+- **Sommaire Premium dans le popup** : les lignes ne se chevauchent plus.
 - **RoNote s’entend avec RoPro, RoValk et BTRoblox** : ils écrivent leurs chiffres dans les mêmes cartes, et RoNote pouvait les coller aux siens. Avec RoValk, un item à 930 de RAP suivi de sa value 410 était lu 930 410, et le gain affiché devenait énorme et faux. RoNote reconnaît maintenant leurs ajouts et ne lit que ce que Roblox a écrit : page d’un trade, éditeur, inventaires et listes.
 - **Plus rien l’un sur l’autre** : dans la liste des trades, RoNote range ses chiffres à gauche des leurs, et le bandeau des écarts leur laisse leur ligne.
 - **Masquer les values en double** (nouvelle case dans Réglages › Sur Roblox et Rolimon’s, coupée d’office) : les values, totaux et gains de RoPro et RoValk s’effacent là où RoNote affiche les siens. Le reste de ces extensions ne change pas, et les Réglages disent lesquelles RoNote a vues.

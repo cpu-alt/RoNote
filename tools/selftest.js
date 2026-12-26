@@ -1200,6 +1200,10 @@ try {
     check('value changes : baisses', vc.shownOf(rows, 'down').map(x => x.id), [2]);
     check('value changes : à moi', vc.shownOf(rows, 'mine').map(x => x.id), [1]);
     check('value changes : initiales', vc.shownOf(rows, 'all', 'de').map(x => x.id), [2]);
+    const tk = await import('../src/popup/tracked.js');
+    check('tracker : ventes et achats ensemble', tk.eventsOf([{ kind: 'trade' }, { kind: 'sold' }, { kind: 'bought' }, { kind: 'value' }], 'market').map(x => x.kind), ['sold', 'bought']);
+    check('tracker : 22 h UTC pendant 4 h, à Paris l’hiver', tk.localSpan(22, 4, -60), ['23:00', '3:00']);
+    check('tracker : une heure et demie de décalage en Inde', tk.localSpan(20, 4, -330), ['1:30', '5:30']);
   }
 } catch (e) {
   fail++;

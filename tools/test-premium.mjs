@@ -153,6 +153,24 @@ console.log('\nSe connecter avec Roblox (2.16.8)');
   check('pas encore ouvert côté serveur : erreur claire', (await premium.premiumRobloxOAuth()).error === 'roblox_oauth_off');
 }
 
+console.log('\nTracker : lu une fois, réglé, refusé');
+{
+  await reset(); store.set('state', { userId: 42, accounts: [{ id: 42, name: 'me' }] });
+  store.set('premium', { token: 'TRK', exp: later(10) });
+  const { neuronalTracked } = await import('../src/background/neuronal.js');
+  routes.tracked = [200, { accounts: [], used: 0, max: 2 }];
+  await neuronalTracked();
+  const again = await neuronalTracked();
+  check('deux ouvertures, une requête, avec le jeton', calls.length === 1 && calls[0].headers.Authorization === 'Bearer TRK' && again.data.max === 2);
+  routes.tracked = [200, { accounts: [{ id: 7 }], used: 1, max: 2 }];
+  await neuronalTracked({ do: 'add', player: 'x' });
+  check('l’état rendu par l’ajout remplace celui gardé', calls.at(-1).body.player === 'x' && (await neuronalTracked()).data.used === 1 && calls.length === 2);
+  routes.tracked = [409, { error: 'private' }];
+  check('un refus garde sa raison, et l’état d’avant', (await neuronalTracked({ do: 'add', player: 'y' })).refused === 'private' && (await neuronalTracked()).data.used === 1);
+  routes.tracked = [403, { error: 'subscribe' }];
+  check('sans Elite : verrouillé', (await neuronalTracked({ do: 'remove', id: 7 })).locked === 'subscribe');
+}
+
 console.log('\nSe déconnecter');
 {
   store.set('premium', { token: 'BYE', exp: later(10) });

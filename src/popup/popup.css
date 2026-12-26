@@ -2917,6 +2917,58 @@ span.ta-slot { cursor: default; }
 .vc-pct.down { background: #ff5f6622; color: var(--loss); }
 .vc-row .mi-num small:not(.win):not(.loss) { color: var(--faint); font-weight: 500; }
 
+/* ================= Tracker (tracked.js, 26 déc.) ================= */
+.tk-tabs button { min-width: 0; padding-inline: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-tabs button[aria-pressed="true"], .tk-tabs .tk-plus[aria-expanded="true"] { background: var(--surface-3); color: var(--fg); }
+.tk-tabs .tk-plus { flex: 0 0 34px; font-size: 15px; }
+.tk-top, .tk-box { display: grid; gap: 8px; padding: 12px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line-soft); min-width: 0; }
+.tk-who { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.tk-who > img, .tk-who > .nc-ph { width: 40px; height: 40px; border-radius: 50%; background: var(--surface-2); }
+.tk-who > span:not(.nc-ph) { display: grid; gap: 1px; min-width: 0; }
+.tk-who b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; }
+.tk-who small, .tk-val small { color: var(--dim); font-size: 10.5px; font-weight: 500; }
+.tk-who .pf-ib { width: 28px; height: 28px; border-radius: 8px; background: none; }
+.tk-who .pf-ib[aria-expanded="true"] { color: var(--fg); border-color: var(--line); background: var(--surface-2); }
+.tk-val { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; font-variant-numeric: tabular-nums; }
+.tk-val > b { font-size: 24px; letter-spacing: -.6px; }
+.tk-d { margin-left: 6px; font-size: 12px; font-weight: 700; }
+.tk-d.win, .tk-ev .win { color: var(--win); } .tk-d.loss, .tk-ev .loss { color: var(--loss); } .tk-d.even { color: var(--dim); }
+.tk-curve { display: block; width: 100%; height: 38px; }
+.tk-curve polyline { fill: none; stroke: var(--dim); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.tk-curve.win polyline { stroke: var(--win); } .tk-curve.loss polyline { stroke: var(--loss); }
+.tk-acts .pf-qa { display: flex; gap: 6px; }
+.tk-acts .pf-ib { height: 28px; min-width: 32px; border-radius: 8px; background: none; }
+.tk-acts .pf-send { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--accent); }
+.tk-box h3 { display: flex; justify-content: space-between; margin: 0; font-size: 12px; font-weight: 700; }
+.tk-box h3 i { color: var(--dim); font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tk-hab { display: grid; grid-template-columns: 16px 1fr; align-items: center; gap: 10px; }
+.tk-hab .ic { width: 15px; height: 15px; color: var(--dim); }
+.tk-hab span { display: grid; gap: 1px; } .tk-hab b { font-size: 12px; font-weight: 650; } .tk-hab small { color: var(--dim); font-size: 10.5px; }
+.tk-holds { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tk-hold { display: grid; justify-items: center; gap: 3px; width: 50px; padding: 5px 2px; border: 1px solid var(--line-soft); border-radius: var(--r-md); background: none; color: var(--dim); font: inherit; cursor: pointer; }
+.tk-hold:hover { border-color: var(--line); color: var(--fg); } .tk-hold small { font-size: 9.5px; white-space: nowrap; }
+.tk-feed { background: none; border: 0; padding: 4px 0 0; }
+.tk-ev { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 7px 10px 7px 7px; border-radius: var(--r-lg);
+  border: 1px solid var(--line-soft); background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tk-ev:hover { border-color: var(--line); } .tk-ev .mi-num b { font-size: 12.5px; } .tk-ev .mi-num small { color: var(--dim); font-weight: 500; }
+.tk-prefs { display: grid; gap: 2px; padding-top: 6px; border-top: 1px solid var(--line-soft); }
+.tk-prefs p { margin: 2px 0 4px; color: var(--dim); font-size: 10.5px; }
+.tk-prefs button { padding: 6px 8px; border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.tk-prefs button:hover { background: var(--surface-2); }
+.tk-prefs [role="switch"] { display: flex; align-items: center; justify-content: space-between; padding-inline: 0; }
+.tk-sw { position: relative; width: 28px; height: 16px; border-radius: 999px; background: var(--surface-3); transition: background .15s; }
+.tk-sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform .15s; }
+[aria-checked="true"] > .tk-sw { background: var(--win); } [aria-checked="true"] > .tk-sw::after { transform: translateX(12px); }
+.tk-prefs .tk-end { justify-self: start; margin-left: -8px; color: var(--loss); }
+.tk-stop { display: flex; align-items: center; gap: 6px; font-size: 12px; } .tk-stop span { flex: 1; } .tk-stop .bad { background: var(--loss); color: #fff; }
+.tk-add { display: flex; gap: 6px; width: 100%; }
+.tk-add input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border-radius: var(--r-md); border: 1px solid var(--line-soft); background: var(--surface); color: inherit; font: inherit; font-size: 12px; }
+.tk-go { padding: 0 14px; border: 0; border-radius: var(--r-md); background: var(--accent); color: #fff; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.tk-go:disabled { opacity: .6; cursor: progress; }
+.tk-note { margin: 0; color: var(--loss); font-size: 11.5px; } .tk-first .tk-add { margin-top: 12px; } .tk-first .tk-note { margin-top: 8px; }
+.tk button:focus-visible, .tk-tabs button:focus-visible, .tk-go:focus-visible, .tk-add input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .tk-sw, .tk-sw::after { transition: none; } }
+
 /* 4 déc. : une nouvelle version prête (ou sortie sur GitHub) : une ligne sous l'état, un bouton. */
 .upd {
   display: flex; align-items: center; gap: 8px; margin: 6px 12px 0; padding: 6px 6px 6px 11px; border-radius: 10px;

@@ -122,6 +122,7 @@ Certains outils premium envoient ce qu'il leur faut pour répondre :
 - **Mon profit sur Rolimon's** : les identifiants de tes items et la date où tu as eu chacun. Rien n'est enregistré ;
 - **Vrai prix d'un projected** : les identifiants des items affichés ;
 - **Filtre par items de Profils** : les items choisis. Neuronal les garde : c'est le même filtre que sur Discord ;
+- **Tracker** : le pseudo que tu ajoutes, les alertes que tu allumes ou coupes. Neuronal les garde, comme si tu l'avais fait sur Discord ;
 - **Clé d'essai** : la clé et les identifiants des comptes Roblox suivis par RoNote, gardés pour éviter les abus.
 
 ### Montrer mon Discord sur mon profil Roblox

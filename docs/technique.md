@@ -1465,6 +1465,13 @@ d'au moins 3 %, sur 7 jours (`roliChanges` ; `routilityChanges` via `diffRu` pou
 la liste commence le jour où RoNote tourne, et RoUtility n'est suivi que si sa table est lue, c'est-à-dire
 si `valueSource` l'utilise ou si l'onglet est ouvert avec la permission routility.io accordée.
 
+## Tracker (`popup/tracked.js`, 26 déc.)
+
+`GET/POST /ext/v1/tracked` (Neuronal, `18qbfg_ronote_suivi.py`), réservé au service `bundle` (Elite). Le POST rend le
+nouvel état entier : l'écran n'a rien à recalculer, et un réglage vaut aussi sur Discord. État gardé 1 min en mémoire
+(`tracked`, VOLATILE). Les heures des habitudes arrivent en UTC et sont converties ici (`localSpan`). Pas de notification
+du navigateur : les alertes partent déjà en message privé Discord, elles feraient doublon.
+
 ## L'encart de l'éditeur d'avatar : retirer et annuler (24 déc.)
 
 L'éditeur garde la tenue dans un contexte React et l'enregistre entière (`PATCH /v4/avatar`, par `fetch` depuis
