@@ -1,6 +1,6 @@
 # Politique de confidentialité : RoNote
 
-**Dernière mise à jour : 25 décembre 2026 · Vaut pour la version 2.20.2 et la suivante**
+**Dernière mise à jour : 26 décembre 2026 · Vaut pour la version 2.20.2 et la suivante**
 
 *[English version](PRIVACY.md)*
 
@@ -85,7 +85,8 @@ deux sites de *Continuer sur le serveur*.
 Quand tu ouvres la fiche d'un joueur ou d'un item, RoNote envoie **son identifiant Roblox** et reçoit ce que le
 réseau en sait. Les autres listes (demande, deals, profils, meilleurs prix, bots de trade) sont téléchargées
 sans rien envoyer te concernant. Si tu es abonné, ton jeton premium accompagne la demande, pour vérifier ton
-accès. Regarder un joueur ne l'ajoute jamais au réseau.
+accès. Regarder un joueur ne l'ajoute jamais au réseau ; s'il y est
+déjà, Neuronal relit son inventaire public plus tôt, sans noter qui a ouvert la fiche.
 
 Quand tu ouvres un profil Roblox, RoNote envoie aussi **l'identifiant de ce joueur** pour connaître son rang
 Neuronal et, s'il a choisi de le montrer, son Discord. Sa photo Discord vient alors des serveurs de Discord.

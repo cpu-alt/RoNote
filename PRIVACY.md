@@ -1,6 +1,6 @@
 # Privacy Policy : RoNote
 
-**Last updated: 25 December 2026 · Covers version 2.20.2 and the next one**
+**Last updated: 26 December 2026 · Covers version 2.20.2 and the next one**
 
 *[Version française](PRIVACY.fr.md)*
 
@@ -85,7 +85,8 @@ sessions of *Continue on server*.
 When you open a player's or an item's sheet, RoNote sends **its Roblox ID** and receives what the
 network knows. Other lists (demand, deals, profiles, best prices, trading bots) are downloaded without
 sending anything about you. If you are a subscriber, your premium token goes with the request, to check
-your access. Looking someone up never adds them to the network.
+your access. Looking someone up never adds them to the network; if they are
+already in it, Neuronal re-reads their public inventory sooner, without recording who opened the page.
 
 When you open a Roblox profile, RoNote also sends **that player's ID** to get their Neuronal rank and,
 if they chose to show it, their Discord. Their Discord picture then loads from Discord's servers.
