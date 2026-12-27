@@ -179,6 +179,11 @@ for (let i = 120; i >= 0; i--) {
     n: Math.round(184 + (120 - i) * 0.12 + Math.sin(i / 11) * 3)
   });
 }
+// promo : la courbe aboutit à la valeur du compte, sinon son dernier point fait une marche verticale.
+if (PROMO) {
+  const end = series[series.length - 1], kv = report.value / end.v, kr = report.rap / end.r;
+  for (const p of series) { p.v *= kv; p.r *= kr; }
+}
 
 const STATE = {
   userId: ME, userName: 'DemoTrader', userLogin: 'demotrader', enabled: true,
