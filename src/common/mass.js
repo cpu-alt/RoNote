@@ -44,6 +44,7 @@ export const HOUR_LIMIT = 15;       // trades du compte par heure glissante, san
 export const HOUR_MAX = 30;         // le plus haut réglable
 export const MAX_TRADES = 200;      // par lancement
 export const DAY_LIMIT = 100;       // Roblox : 100 trades envoyés sur 24 h glissantes
+export const FREE_DAY = 50;         // sans Insider ni Elite : offres du Mass send par 24 h
 export const SOURCE_CAP = 500;      // joueurs tirés d'une source, au plus
 const AIM = 0.25;                   // où viser dans la fourchette de profit
 const SCAN = 60;                    // combinaisons regardées par fenêtre

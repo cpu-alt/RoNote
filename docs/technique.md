@@ -1465,9 +1465,16 @@ d'au moins 3 %, sur 7 jours (`roliChanges` ; `routilityChanges` via `diffRu` pou
 la liste commence le jour où RoNote tourne, et RoUtility n'est suivi que si sa table est lue, c'est-à-dire
 si `valueSource` l'utilise ou si l'onglet est ouvert avec la permission routility.io accordée.
 
+## Limites par accès (27 déc.)
+
+`premiumService(...clés)` lit les services du jeton. Mass send : `deps.freeCap` coupe à `FREE_DAY` (50) offres par 24 h sans
+`discovery` ni `bundle`, comptées dans `massSent` (les trades faits à la main n'y sont pas) ; `job.quota = { free }`.
+Vente en lot, vente rapide et relais des trade ads : `premiumElite`. Neuronal refuse aussi le relais (`tradeads_server`) ;
+le reste est un verrou d'interface.
+
 ## Tracker (`popup/tracked.js`, 26 déc.)
 
-`GET/POST /ext/v1/tracked` (Neuronal, `18qbfg_ronote_suivi.py`), réservé au service `bundle` (Elite). Le POST rend le
+`GET/POST /ext/v1/tracked` (Neuronal, `18qbfg_ronote_suivi.py`), ouvert à Tracker (1 compte) et Elite (2). Le POST rend le
 nouvel état entier : l'écran n'a rien à recalculer, et un réglage vaut aussi sur Discord. État gardé 1 min en mémoire
 (`tracked`, VOLATILE). Les heures des habitudes arrivent en UTC et sont converties ici (`localSpan`). Pas de notification
 du navigateur : les alertes partent déjà en message privé Discord, elles feraient doublon.

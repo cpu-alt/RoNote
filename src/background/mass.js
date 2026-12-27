@@ -30,7 +30,7 @@
  */
 import { B, safe } from '../common/shim.js';
 import { releaseMass } from '../common/totp.js';
-import { cfgKey, cfgOfPlan, cleanMark, compileFlow, dayKey, eliteUses, ensureGraph, gapOf, guardPlan, HOUR_LIMIT, isRunnable, MIN_DELAY, pct, pickDeals, pickPartners, pickProfiles, pickRecentOwners, planOffer, pricedOf, unprojected, validateFlow, valueFloor } from '../common/mass.js';
+import { cfgKey, cfgOfPlan, cleanMark, compileFlow, dayKey, eliteUses, FREE_DAY, ensureGraph, gapOf, guardPlan, HOUR_LIMIT, isRunnable, MIN_DELAY, pct, pickDeals, pickPartners, pickProfiles, pickRecentOwners, planOffer, pricedOf, unprojected, validateFlow, valueFloor } from '../common/mass.js';
 
 export const ALARM = 'ronote:mass';
 export const FLOWS = 'massFlows';
@@ -494,6 +494,14 @@ async function tickOnce(deps, clock, rnd, slot = 0) {
   job.pauseUntil = 0;
   // La limite de Roblox (100 trades sur 24 h glissantes) atteinte : l'envoi attend que la plus vieille place revienne,
   // au lieu d'aller au refus (et de finir en pause sur cinq erreurs). Aperçu et test n'envoient rien : pas concernés.
+  // Sans Insider ni Elite : 50 offres du Mass send par 24 h (27 déc.). Les trades faits à la main n'y comptent pas.
+  if (!job.test && deps.freeCap && await safe(deps.freeCap, false)) {
+    const mine = Object.values(await get(SENT, {})).filter(t => clock() - t < 864e5).sort((a, b) => a - b);
+    if (mine.length >= FREE_DAY) {
+      job.pauseUntil = mine[mine.length - FREE_DAY] + 864e5 + 60_000; job.quota = { free: FREE_DAY };
+      await schedule(job, job.pauseUntil); await saveJob(job); return job;
+    }
+  }
   if (!job.test && deps.sent24) {
     const sent = (await safe(() => deps.sent24(), null)) || [];
     const day = sent.filter(t => clock() - t < 864e5).sort((a, b) => a - b);

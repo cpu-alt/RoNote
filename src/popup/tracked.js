@@ -1,6 +1,6 @@
 /**
  * ==========================================================================
- *  TRACKER (26 déc.) : les comptes suivis du membre Elite
+ *  TRACKER (26 déc.) : les comptes suivis du membre (Tracker : 1, Elite : 2)
  * --------------------------------------------------------------------------
  *  Le même suivi que sur Discord (RoOp Tracker), lu dans Neuronal : rien n'est
  *  demandé à Roblox, et un réglage changé ici l'est aussi là-bas.

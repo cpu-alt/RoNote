@@ -294,6 +294,7 @@ function paint(root) {
   }
   if (!report?.items?.length) { root.innerHTML = head(null) + empty('Inventaire pas encore lu', 'Ouvre le Portefeuille une fois, puis reviens ici.'); return; }
   if (p.bulk) {
+    if (!last.elite) { root.innerHTML = head(null) + lockHtml({ ...last, locked: 'elite' }); return; }
     // Les prix s'y tapent : impossible à flouter sans mentir.
     if (hidden) { root.innerHTML = head(null) + empty('Montants masqués', 'Quitte le mode anonyme pour fixer tes prix.'); return; }
     const items = bulkItems(), at = root.querySelector('.ms-list')?.scrollTop || 0;

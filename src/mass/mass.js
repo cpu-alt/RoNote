@@ -31,7 +31,7 @@ import {
   newBlock, starterFlow, fromTemplate, eliteTemplate, ELITE_SOURCES, ELITE_STRATEGIES, compileFlow, parseUserList, formatUserList, validateFlow, isRunnable, sameCfg, ensureGraph, tidy, eliteUses,
   chainOf, activeBlocks, isSource, portsOf, linkProblem, connect, disconnect, removeBlock, removeBlocks, copyBlocks, pasteBlocks,
   sendRoom, dayKey, ownerId, allBlocks, FLOW_ICONS, cleanMark, hasAlt, altsOf, usedBlocks,
-  dressOf, dressPreview, DRESS_DY, DRESS_SHARES, DRESS_KINDS, DRESS_ORDERS, DAY_LIMIT, paceSeen
+  dressOf, dressPreview, DRESS_DY, DRESS_SHARES, DRESS_KINDS, DRESS_ORDERS, DAY_LIMIT, FREE_DAY, paceSeen
 } from '../common/mass.js';
 import { SEND_LIMIT, sentWindow } from '../common/state.js';
 import { vaultOf, openSecret, massSecret, holdForMass, releaseMass, secretFromPassword, keepOpen } from '../common/totp.js';
@@ -1659,6 +1659,7 @@ function bodyOf(b) {
         + row('calendar', tt('Durée'), words(tt('{n} h au plus'), { n: numIn('maxHours', b.maxHours ?? 0, { min: 0, max: 72 }) }), tt('Comptée depuis le lancement, pauses comprises. 0 = pas de limite de durée.'))
         + sec('', tt('Sur 24 heures'), tt('Roblox en accepte 100, ceux faits à la main compris. Baisse cette limite pour garder des trades pour toi : une fois atteinte, l’envoi attend qu’une place se libère.'))
         + row('shield', tt('Trades sur 24 h'), words(tt('{n} au plus'), { n: numIn('dayMax', b.dayMax ?? DAY_LIMIT, { min: 1, max: DAY_LIMIT, inc: 5 }) }))
+        + (S.free ? `<p class="insp-note">${esc(tt('Sans Insider ni Elite, le Mass send envoie {n} offres par 24 h au plus.', { n: FREE_DAY }))}</p>` : '')
         + sec('', tt('Le même joueur'), tt('Un joueur déjà contacté par un mass send est sauté pendant ce temps.'))
         + row('refresh', tt('Ne pas le relancer avant'), numIn('skipDays', b.skipDays, { min: 0, max: 90, unit: tt('j') }), tt('0 = relancer sans attendre'));
       break;
@@ -2254,7 +2255,8 @@ const gainSay = (v) => tt(v === 'rap' ? 'gain en RAP' : v === 'both' ? 'gain sur
 /** Une source Profile discovery en continu dans le scénario : l'envoi n'a pas de nombre de trades. */
 const endlessFlow = () => !!S.flow && activeBlocks(S.flow).some(b => b.type === 'discovery' && b.watch !== false);
 /** Ce qu'attend un envoi en cours : la limite de Roblox, Roblox qui freine, de nouveaux profils (Profile discovery en continu), ou le délai. */
-const waitSay = (j, s) => (j.quota?.hour ? tt('Limite de {n} trades par heure : reprise vers {t}', { n: j.quota.hour, t: hm(j.pauseUntil) })
+const waitSay = (j, s) => (j.quota?.free ? tt('Mass send gratuit : {n} offres par 24 h, sans limite avec Insider ou Elite. Reprise vers {t}', { n: j.quota.free, t: hm(j.pauseUntil) })
+  : j.quota?.hour ? tt('Limite de {n} trades par heure : reprise vers {t}', { n: j.quota.hour, t: hm(j.pauseUntil) })
   : j.quota > 1 ? tt('Ta limite ({n} trades sur 24 h) : reprise vers {t}', { n: j.quota, t: hm(j.pauseUntil) })
   : j.quota ? tt('Limite Roblox (100 trades sur 24 h) : reprise vers {t}', { t: hm(j.pauseUntil) })
   : j.pauseUntil ? tt('Roblox freine : reprise dans {s} s', { s })
@@ -2955,7 +2957,7 @@ async function boot() {
   S.meName = r?.meName || '';
   // Une demande par ouverture de la page ; sans réponse, le bloc garde son icône.
   if (S.me) ask({ type: 'ronote:headshot', userId: S.me }).then(h => { if (!h?.url) return; S.meHead = h.url; renderCanvas(); if (block()?.type === 'account') renderInspector(); }).catch(() => {});
-  S.elite = !!r?.elite;
+  S.elite = !!r?.elite; S.free = !!r?.free;
   const want = new URLSearchParams(location.search).get('tpl');
   mountFlow();
   // Un envoi tourne : la page s'ouvre sur SON scénario, et sur la liste des scénarios.

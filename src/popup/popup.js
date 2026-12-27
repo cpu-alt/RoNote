@@ -1857,7 +1857,7 @@ const premiumTools = () => [
   ['tracked', 'pulse', 'Tracker', t('Tes comptes suivis : value, trades, habitudes'), 'prem'],
   ['tradeads', 'megaphone', t('Trade ads'), t('Ton annonce, republiée toute seule'), 'prem'],
   ['vchanges', 'trend-up', t('Value changes'), t('Les values qui viennent de bouger'), 'free'],
-  // Freemium : gratuit avec une limite que l'abonnement lève (3 items surveillés ; deals relus toutes les 15 min).
+  // Freemium : gratuit avec une limite que l'abonnement lève (3 items surveillés ; deals relus toutes les 20 min).
   ['watch', 'eye', t('Watchlist'), t('Une alerte quand un item passe sous ton prix'), 'mix'],
   ['rdeals', 'percent', "Rolimon's", t('Les deals de rolimons.com'), 'mix'],
   ['coin', 'coin', t('Pile ou face'), t('Pour trancher un trade indécis'), 'free']

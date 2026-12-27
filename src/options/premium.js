@@ -20,9 +20,10 @@ const FEATURES = [
   ['tradeads', 'Trade ads automatiques', "Ton annonce publiée toute seule sur Rolimon's et RoUtility."],
   ['proof', 'Share proof', 'La capture du trade terminé, envoyée en MP sur Discord (Elite).'],
   ['watchlist', 'Watchlist illimitée', 'Plus de 3 items surveillés, avec leur alerte.'],
-  ['roli_deals', "Deals Rolimon's en direct", 'Mis à jour toutes les 30 s au lieu de 15 min.'],
-  ['profit', "Mon profit sur Rolimon's", 'Sous chaque item de ta page joueur, ce que tu y as gagné.'],
+  ['roli_deals', "Deals Rolimon's en direct", 'Mis à jour toutes les 30 s au lieu de 20 min (Elite).'],
+  ['profit', "Mon profit sur Rolimon's", 'Sous chaque item de ta page joueur, ce que tu y as gagné (Elite).'],
   ['proof_batch', 'Proof en lot', 'Plusieurs trades terminés en une seule image (Elite).'],
+  ['tracked', 'Tracker', 'Tes comptes suivis dans RoNote : 1 avec Tracker, 2 avec Elite.'],
   // Pas de fonction Neuronal à soi : ouvert par le service « bundle » (Elite), comme background/premium.js premiumElite.
   ...(MASS_SEND ? [['mass_elite', 'Mass send Elite', 'Les modèles Projected flip et Free upgrade du Mass send (Elite).']] : [])
 ];

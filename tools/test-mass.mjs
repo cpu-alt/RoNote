@@ -339,6 +339,19 @@ const ready = () => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['ac
     check('15 trades dans l’heure : l’envoi attend la place qui revient', full.n === 0 && full.j.status === 'running' && full.j.quota?.hour === 15 && full.j.pauseUntil === hour[0] + 3600e3 + 1000);
     check('… 20 par heure réglés : il part', more.n === 1);
     check('un trade parti il y a 30 s : le suivant attend, même d’un autre envoi', close.n === 0 && close.j.nextAt === now - 30e3 + 96e3 && free.n === 1);
+    // 27 déc. : sans Insider ni Elite, 50 offres du Mass send par 24 h ; une place revient quand la plus vieille sort.
+    const capped = async (count, free) => {
+      store.set('massSent', Object.fromEntries(Array.from({ length: count }, (_, k) => [900000 + k, now - 20 * 3600e3 + k * 1000])));
+      const dr = deps({ freeCap: async () => free });
+      await R.startJob(ready(), dr, clock);
+      await new Promise(res => setTimeout(res, 10));
+      const j = await R.getJob();
+      await R.controlJob('stop', dr, clock); await R.controlJob('clear', dr, clock); store.delete('massSent');
+      return { n: dr.sent.length, j };
+    };
+    const atCap = await capped(50, true), under = await capped(49, true), paid = await capped(50, false);
+    check('gratuit : 50 offres par 24 h, puis il attend la place qui revient', atCap.n === 0 && atCap.j.quota?.free === 50 && atCap.j.pauseUntil === now - 20 * 3600e3 + 864e5 + 60_000);
+    check('… sous 50 il part, et Insider ou Elite n’ont pas ce plafond', under.n === 1 && paid.n === 1);
     const old = M.ensureGraph({ ...ready(), blocks: ready().blocks.map(b => (b.type === 'pace' ? { ...b, delay: 60 } : b)) });
     check('ancien scénario à 60 s : remonté à 2 min', old.blocks.find(b => b.type === 'pace').delay === 120 && M.compileFlow(old).pace.delay === 120);
   }

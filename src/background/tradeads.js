@@ -16,7 +16,7 @@
  */
 import { B, safe } from '../common/shim.js';
 import { getState } from '../common/state.js';
-import { premiumGet, premiumHeaders, premiumRetry } from './premium.js';
+import { premiumElite, premiumGet, premiumHeaders, premiumRetry } from './premium.js';
 import { NEURONAL } from '../common/defaults.js';
 
 export const ALARM = 'ronote:tradeads';
@@ -315,7 +315,7 @@ export async function tradeAdsStatus() {
     if (st === 'login' && k !== 'rolimons') st = (await safe(() => retryWithSession(k, () => site.status(cfg)), null)) || st;
     out[k] = typeof st === 'object' ? { ...base, state: 'ok', account: st } : { ...base, state: st };
   }
-  return { cfg, sites: out };
+  return { cfg, sites: out, elite: await safe(premiumElite, false) };
 }
 
 /**
@@ -571,6 +571,7 @@ function merge(cfg, v) {
 export async function relayPush(hours, inputs) {
   const cfg = await getConfig();
   if (await tradeAdsLocked(inputs.me)) return { error: 'premium' };
+  if (!await safe(premiumElite, false)) return { error: 'elite' };   // Neuronal le refuse aussi
   if (!(await safe(() => B.permissions.contains({ permissions: ['cookies'] }), false))) return { error: 'permission' };
   const ticked = Object.keys(SITES).filter(k => cfg.sites[k]);
   const sansAcces = [];

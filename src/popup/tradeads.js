@@ -453,6 +453,7 @@ const RELAY_ERR = {
   permission: "Autorisation refusée : RoNote ne peut pas lire tes sessions.",
   no_session: 'Aucune session trouvée pour {sites} : clique sur « Se connecter » à côté du site. Si ça revient, ton navigateur bloque les cookies du site : autorise-les dans ses réglages de cookies (par exemple [*.]rolimons.com dans les sites autorisés), puis reconnecte-toi.',
   site_perm: 'RoNote n’a pas accès à {sites} : autorise l’accès quand le navigateur le demande, ou dans les réglages de l’extension (Accès aux sites).',
+  elite: 'Publier depuis le serveur, PC éteint, est réservé à RoNote Elite. Ici, tes annonces partent tant que ton navigateur est ouvert.',
   premium: 'Réservé aux abonnés, comme l’auto-post.', empty_ad: 'Ton annonce est vide.',
   network: 'Serveur Neuronal injoignable, réessaie.'
 };
@@ -470,6 +471,7 @@ async function pullRelay(listEl, stop) {
 /** « Sur le serveur » : la permission au clic (Chrome ne la propose que sur un geste), puis l'annonce part. */
 async function pushRelay(listEl) {
   if (relayBusy) return;
+  if (!res?.elite) return say(listEl, t(RELAY_ERR.elite));
   relayBusy = 'push';   // avant la question d'autorisation : un second clic pendant qu'elle s'ouvre ne compte pas
   // Les cookies ET l'accès aux sites cochés : Chrome (« au clic ») et Firefox laissent retirer celui de Rolimon's.
   const perms = { permissions: ['cookies'], origins: sessionOrigins(res?.cfg?.sites), ...dataConsent('authenticationInfo') };

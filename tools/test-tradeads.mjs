@@ -49,7 +49,7 @@ const check = (label, ok) => { if (ok) { passed++; console.log('  ✓ ' + label)
 const ROLI = 'https://api.rolimons.com/tradeads/v2/createad';
 const RU = 'https://routility.io/api/ads/';
 const ME = 'https://routility.io/api/auth/me';
-const PREMIUM = { token: 't', exp: 4e9, me: { features: { tradeads: true }, roblox: { id: 42 } } };
+const PREMIUM = { token: 't', exp: 4e9, me: { features: { tradeads: true }, services: [{ key: 'bundle' }], roblox: { id: 42 } } };
 const reset = () => { store.clear(); store.set('premium', clone(PREMIUM)); calls = []; routes = {}; alarms.clear(); granted = new Set(['https://routility.io/*', 'https://api.rolimons.com/*', 'https://rolimons.com/*']); };
 const MIN = 60e3;
 
@@ -358,6 +358,9 @@ console.log('\nModèles d\'annonce');
   granted.add('cookies');
   routes[RELAY] = [200, { active: true, since: 1e9, until: 1e9 + 43200, sites: ['rolimons'], next: { rolimons: 2e12 },
     sent: { rolimons: [1e12 + 5] }, log: [{ at: 1e12 + 5, site: 'rolimons', result: 'ok', offer: 1, server: true }] }];
+  store.set('premium', { ...PREMIUM, me: { ...PREMIUM.me, services: [{ key: 'discovery' }] } });
+  check('sur le serveur sans Elite → refusé, rien ne part', (await ta.relayPush(12, { me: 42, inventaire: [{ id: 1, value: 5000 }] })).error === 'elite');
+  store.set('premium', PREMIUM);
   const push = await ta.relayPush(12, { me: 42, inventaire: [{ id: 1, value: 5000 }], offerable: new Set([1]) });
   const envoi = calls.find(c => c.url === RELAY);
   check('l\'annonce part avec la session du site connecté seulement', push.cfg?.relay && JSON.stringify(Object.keys(envoi.body.sessions)) === '["rolimons"]'

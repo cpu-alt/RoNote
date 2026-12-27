@@ -263,7 +263,7 @@
     if (trades.loading) return `<div class="pane">${head}<div class="sk" style="flex:1;min-height:160px"></div></div>`;
     if (trades.locked || trades.off) {
       const url = /^https:\/\//.test(trades.subscribeUrl || '') ? trades.subscribeUrl : 'https://discord.gg/neuronal';
-      return `<div class="pane">${head}<div class="lock"><span>🔒 ${L('Les trades prouvés de ce joueur, vus par Neuronal : réservé aux abonnés Insider et Elite.', 'This player’s proven trades seen by Neuronal: for Insider and Elite subscribers.')}</span>
+      return `<div class="pane">${head}<div class="lock"><span>🔒 ${L('Les trades prouvés de ce joueur, vus par Neuronal : réservé à RoNote Elite.', 'This player’s proven trades seen by Neuronal: for RoNote Elite.')}</span>
         <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${L('Débloquer', 'Unlock')}</a></div></div>`;
     }
     const list = trades.data?.recent || [];

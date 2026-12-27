@@ -27,7 +27,7 @@ import { historyFor, thinSeries, playerFaces, partnerTimeline, partnerStats } fr
 import { eachLimit, inQuietHours, newestEntries, serialQueue, sleep } from '../common/utils.js';
 import { pollStream, markSeen, directionOf } from './streams.js';
 import { neuronalPlayerTrades, neuronalLookup, neuronalProfiles, neuronalDeals, neuronalTracked, neuronalBots, neuronalBestPrices, neuronalProjected, neuronalDemand, shareWithNeuronal, shareInventories, noteInventory, neuronalExternal, syncHelloScript, neuronalForget, neuronalWatch, neuronalRoop, neuronalPeek } from './neuronal.js';
-import { premiumStatus, premiumConnect, premiumKey, premiumLink, premiumVerify, premiumRobloxOAuth, premiumCancel, premiumLogout, premiumShowcase, premiumGet, premiumHeaders, premiumHas, premiumTrial, premiumElite } from './premium.js';
+import { premiumStatus, premiumService, premiumConnect, premiumKey, premiumLink, premiumVerify, premiumRobloxOAuth, premiumCancel, premiumLogout, premiumShowcase, premiumGet, premiumHeaders, premiumHas, premiumTrial, premiumElite } from './premium.js';
 import { proofPrepare, proofShare, proofSave } from './proof.js';
 import { recordSent, sentHistory, clearSent, markHeld } from './sent.js';
 import { roliDeals } from './roli-deals.js';
@@ -1761,6 +1761,7 @@ function massDeps() {
     },
     // Mes envois des dernières 24 h (state.sentAt, tenu par afterSend) : la limite de Roblox, sans requête.
     sent24: async () => sentWindow(await getState()),
+    freeCap: async () => !await premiumService('discovery', 'bundle'),
     // Le temps laissé entre deux joueurs lus chez Roblox (ms), doublé après chaque freinage (mass.js).
     robloxGap: 2500,
     owners: (itemId, cursor) => api.getItemOwners(itemId, cursor),
@@ -1814,7 +1815,7 @@ async function massMessage(msg) {
   switch (msg.op) {
     case 'state': {
       const st = await getState();
-      return { flows: await massFlows(), jobs: await massJobs(), me: st.userId || null, meName: st.userLogin || st.userName || '', elite: await safe(premiumElite, false) };
+      return { flows: await massFlows(), jobs: await massJobs(), me: st.userId || null, meName: st.userLogin || st.userName || '', elite: await safe(premiumElite, false), free: !await safe(() => premiumService('discovery', 'bundle'), false) };
     }
     case 'save': return { flow: await massSaveFlow(msg.flow), flows: await massFlows() };
     case 'delete': await massDeleteFlow(String(msg.id || '')); return { flows: await massFlows() };
@@ -2103,7 +2104,7 @@ async function handleMessage(msg, sender = null) {
 
     // L'onglet Mes items du popup : le best price de chaque limited (Insider/Elite).
     case 'ronote:neuronal-bestprices':
-      return neuronalBestPrices(await getSettings());
+      return { ...await neuronalBestPrices(await getSettings()), elite: await safe(premiumElite, false) };
 
     // RoNote premium (premium.js) : la carte Premium des réglages. Connecté ou déconnecté,
     // les réponses Neuronal gardées (refus compris) sont oubliées, et les fiches s'allument.
@@ -2311,7 +2312,7 @@ async function handleMessage(msg, sender = null) {
       if (cursor) { try { return { page: await load() }; } catch (e) { return { error: String(e?.message || e) }; } }
       return readThrough({ key: 'profileStores', id, field: 'page', ttl: PLAYER_TTL, cap: PLAYER_CAP }, load);
     }
-    // Le cadre « derniers trades » du profil Roblox : Insider / Elite (Neuronal le vérifie).
+    // Le cadre « derniers trades » du profil Roblox : Elite (Neuronal le vérifie).
     // Les items surveilles, communs a Discord (filtre « RoNote ») et a l'onglet Profils.
     case 'ronote:watch':
       return neuronalWatch(msg.set || null);
@@ -2343,7 +2344,7 @@ async function handleMessage(msg, sender = null) {
     case 'ronote:roli-deals': {
       if (!await rolimonsOn()) return { off: true };
       const settings = await getSettings();
-      // En direct (30 s) avec Insider ou Elite ; sinon la page relue toutes les 10 min.
+      // En direct (30 s) avec Elite ; sinon la page relue toutes les 20 min.
       const live = await premiumHas('roli_deals');
       try { return { ...await roliDeals(await getCatalog(settings), { force: !!msg.force, live }), live }; }
       catch (e) { return { error: String(e?.message || e) }; }
@@ -2642,7 +2643,8 @@ async function handleMessage(msg, sender = null) {
     case 'ronote:sell-many': {
       const me = (await getState()).userId;
       if (!me) return { error: 'non connecté' };
-      if (msg.only && !await safe(premiumElite, false)) return { error: 'RoNote Elite' };   // la vente depuis la page Roblox
+      // La vente en lot et la vente rapide : Elite (27 déc.). Retirer de la vente reste ouvert à tous.
+      if (!msg.off && !await safe(premiumElite, false)) return { error: 'RoNote Elite' };
       try {
         return await api.sellMany(me, msg.kind === 'bundle' ? 'bundle' : 'asset', msg.id, { price: msg.price, count: msg.count, off: !!msg.off, only: Array.isArray(msg.only) ? msg.only : null, done: msg.done || [], headers: msg.challengeHeaders || {} });
       } catch (e) {

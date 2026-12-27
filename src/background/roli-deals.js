@@ -14,7 +14,7 @@ import * as api from '../common/api.js';
 import { B } from '../common/shim.js';
 import { resolveItem } from '../common/analysis.js';
 
-const PAGE_EVERY = 15 * 60 * 1000;
+const PAGE_EVERY = 20 * 60 * 1000;
 const DELTA_EVERY = 25 * 1000;
 
 let base = null;           // { at, deltaAt, items: { "1:id": {...} } }
@@ -61,7 +61,7 @@ export async function roliDeals(cat, { force = false, live = true } = {}) {
     try {
       if (!base) base = (await B?.storage?.session?.get(SESSION_KEY).catch(() => null))?.[SESSION_KEY] || null;
       const now = Date.now();
-      // Sans premium (`live` faux) : la page seule, relue toutes les 15 min ; ni changements en direct, ni relecture forcée.
+      // Sans premium (`live` faux) : la page seule, relue toutes les 20 min ; ni changements en direct, ni relecture forcée.
       if ((force && live) || !base || now - base.at > PAGE_EVERY) {
         base = { at: now, deltaAt: now, items: itemsOf(await api.getDealsPage()) };
         await B?.storage?.session?.set({ [SESSION_KEY]: base }).catch(() => {});
