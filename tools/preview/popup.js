@@ -53,6 +53,16 @@ const SETTINGS = {
 };
 
 const ME = 1234567890;
+const PROMO = new URLSearchParams(location.search).get('promo') === '1';
+// Un objet de démo par son nom : vrai identifiant, vraies cotes et vraie vignette, sinon un trader voit tout de suite que c'est faux.
+const byName = new Map(Object.entries(cat.assets).map(([id, e]) => [roli.readEntry(e).name, id]));
+const demo = (name, n = 1) => {
+  const id = byName.get(name), r = roli.readEntry(cat.assets[id]);
+  if (!r) throw new Error('objet de démo absent du catalogue : ' + name);
+  return { id: Number(id), name, n, value: r.value, rap: r.rap, thumb: thumbs[id] || '', roli: 'https://www.rolimons.com/item/' + id };
+};
+const sum = (list, k = 'value') => list.reduce((s, i) => s + i[k] * i.n, 0);
+const face = (id) => thumbs['u' + id] || '';
 // Chaque exemplaire a son userAssetId : la contre-offre les retrouve dans les inventaires.
 let nextUaid = 900000;
 const asset = (id, rap, name, serial = null) =>
@@ -86,11 +96,16 @@ function makeCard(kind, partner, mine, theirs, { robuxMine = 0, robuxTheirs = 0,
   };
 }
 
-const bob   = { id: 261, name: 'Shedletsky', displayName: 'Shedletsky' };
-const alice = { id: 1, name: 'Roblox', displayName: 'Roblox' };
+const bob   = PROMO ? { id: 26, name: 'ValkFlipper', displayName: 'ValkFlipper' } : { id: 261, name: 'Shedletsky', displayName: 'Shedletsky' };
+const alice = PROMO ? { id: 24, name: 'midnight_rap', displayName: 'midnight_rap' } : { id: 1, name: 'Roblox', displayName: 'Roblox' };
+const own = (name, serial = null) => { const d = demo(name); return asset(d.id, d.rap, name, serial); };
 
 const CARDS = {
-  inbound: [
+  inbound: PROMO ? [
+    makeCard('inbound', bob, [own('Supa Fly Cap'), own('8-Bit Royal Crown'), own('Golden Crown')], [own('Scissors', 1873)], { minutes: 3 }),
+    makeCard('counter', alice, [own('Black Iron Horns', 4412)], [asset(1037673, 24448, "Jester's Cap")], { minutes: 42 }),
+    makeCard('inbound', { id: 21, name: 'QuietSwapper', displayName: 'QuietSwapper' }, [own('Adurite Antlers')], [own('Bucket')], { robuxTheirs: 5000, minutes: 130 })
+  ] : [
     // Le cas qui ne s'affichait pas du tout avant : des visages des deux cotes.
     makeCard('inbound', bob,
       [bundle(74870047635131, 13601, 'Snowman Face', 88)],
@@ -154,7 +169,6 @@ portfolioMod.attachPortfolioThumbs(report,
 
 // `promo=1` : même courbe, décalée pour finir en hausse sur 24 h, 7 j et 1 mois
 // (captures du Store), et l'accueil annonce la version réelle du manifeste.
-const PROMO = new URLSearchParams(location.search).get('promo') === '1';
 const [P1, P2] = PROMO ? [16, 6] : [0, 0];
 const series = [];
 for (let i = 120; i >= 0; i--) {
@@ -168,11 +182,11 @@ for (let i = 120; i >= 0; i--) {
 
 const STATE = {
   userId: ME, userName: 'DemoTrader', userLogin: 'demotrader', enabled: true,
-  userAvatar: CARDS.inbound[0]?.headshot || null,
+  userAvatar: face(ME) || null,
   // Comptes deja vus sur ce navigateur : le menu du portrait les propose.
   accounts: [
-    { id: ME, name: 'demotrader', displayName: 'DemoTrader', avatar: CARDS.inbound[0]?.headshot || null, at: Date.now() },
-    { id: 4242, name: 'demo_alt', displayName: 'Alt du démo', avatar: CARDS.inbound[1]?.headshot || null, at: Date.now() - 2 * 864e5 },
+    { id: ME, name: 'demotrader', displayName: 'DemoTrader', avatar: face(ME) || null, at: Date.now() },
+    { id: 4242, name: 'demo_alt', displayName: 'Alt du démo', avatar: face(4242) || null, at: Date.now() - 2 * 864e5 },
     { id: 4343, name: 'mulefarm', displayName: 'mulefarm', avatar: null, at: Date.now() - 9 * 864e5 }
   ],
   inboundCount: CARDS.inbound.length, lastOkAt: Date.now() - 12000, lastError: null,
@@ -331,12 +345,12 @@ const mockRuntime = {
           listed: { instance: 'j', product: 'p', serial: null, price: 0 } } };
         return { ok: true, price: msg.price, net: Math.floor(msg.price * 0.7) };
       }
-      // La vente en lot : un refus sur sept, une pause de Roblox sur neuf, pour voir chaque état.
+      // La vente en lot : un refus sur sept, une pause de Roblox sur neuf, pour voir chaque état (jamais en promo).
       case 'ronote:sell-prep': return { ok: true };
       case 'ronote:sell-many': {
         await new Promise(r => setTimeout(r, 250));
-        if (msg.id % 9 === 4 && !msg.done?.length) return { wait: 2, done: ['i'] };
-        return msg.id % 7 === 3 ? { error: 'toutes tes copies sont en hold' } : { ok: true, total: msg.count || 1 };
+        if (!PROMO && msg.id % 9 === 4 && !msg.done?.length) return { wait: 2, done: ['i'] };
+        return !PROMO && msg.id % 7 === 3 ? { error: 'toutes tes copies sont en hold' } : { ok: true, total: msg.count || 1 };
       }
       case 'ronote:roli-deals': {
         await new Promise(r => setTimeout(r, 200));
@@ -346,12 +360,18 @@ const mockRuntime = {
             bp, rap: i.rap, value: i.value, dealRap: Math.round(100 - bp / i.rap * 100), dealValue: i.value ? Math.round(100 - bp / i.value * 100) : null, projected: n % 9 === 4 };
         }).filter(x => x.dealRap > 0 || x.dealValue > 0) };
       }
+      // La watchlist se souvient des ajouts et des retraits, comme la vraie.
       case 'ronote:wl-get': {
-        const its = report.items.slice(3, 7);
-        return { checkedAt: Date.now(), max: 60, items: its.map((i, n) => ({ key: 'a' + i.id, id: i.id, kind: 'asset', name: i.name,
-          value: i.value, rap: i.rap, thumb: i.thumb, bp: Math.round(i.rap * [0.9, 1.05, 1.4, 1.2][n]), target: [Math.round(i.rap), Math.round(i.rap), 0, Math.round(i.rap)][n] })) };
+        globalThis.__wl ||= report.items.slice(3, PROMO ? 5 : 7).map((i, n) => ({ key: 'a' + i.id, id: i.id, kind: 'asset', name: i.name,
+          value: i.value, rap: i.rap, thumb: i.thumb, bp: Math.round(i.rap * [0.9, 1.05, 1.4, 1.2][n]), target: [Math.round(i.rap), Math.round(i.rap), 0, Math.round(i.rap)][n] }));
+        return { checkedAt: Date.now(), max: 60, items: globalThis.__wl };
       }
-      case 'ronote:wl-set': return { ok: true };
+      case 'ronote:wl-set': {
+        const { id, name } = msg.item, r = roli.readEntry(cat.assets[id]);
+        globalThis.__wl = (globalThis.__wl || []).filter(w => w.id !== id);
+        if (!msg.remove && r) globalThis.__wl.push({ key: 'a' + id, id, kind: 'asset', name, value: r.value, rap: r.rap, thumb: thumbs[id] || null, bp: Math.round(r.rap * 0.97), target: 0 });
+        return { ok: true };
+      }
       // Fiche d'un objet : best price, 5 revendeurs, vrai prix d'un projected (Elite).
       case 'ronote:item-market': {
         const base = 4400 + (Number(msg.id) % 7) * 37;
@@ -363,7 +383,7 @@ const mockRuntime = {
         const items = report.items;
         const prices = {};
         items.forEach((i, n) => { if (n % 5 !== 4 && i.rap) prices[String(i.id)] = Math.round(i.rap * (0.8 + (n * 37 % 17) / 10)); });
-        return { data: { v: 1, at: Date.now() / 1000, prices } };
+        return { data: { v: 1, at: Date.now() / 1000, prices }, elite: !new URLSearchParams(location.search).has('noelite') };
       }
       case 'ronote:neuronal-profiles': {
         await new Promise(r => setTimeout(r, 300));
@@ -371,17 +391,17 @@ const mockRuntime = {
         const neuro = msg.kind === 'neuronal';
         const tiers = neuro ? ['ghost', 'rookie', 'novice', 'beginner', 'casual', 'regular', 'active', 'experienced', 'veteran']
           : ['rookie', 'novice', 'beginner', 'casual', 'regular', 'active', 'experienced', 'veteran'];
-        const it = (id, name, value, n = 1) => ({ id, name, value, n, thumb: '' });
-        const last = (gave, got, gv, gt) => ({ id: 1, at: now - 240, gave_items: gave, got_items: got, gave_more: 0, got_more: 0, gave: gv, got: gt, parts: 1 });
+        const it = demo;
+        const last = (gave, got) => ({ id: 1, at: now - 240, gave_items: gave, got_items: got, gave_more: 0, got_more: 0, gave: sum(gave), got: sum(got), parts: 1 });
         const all = [
-          { id: 21, name: 'QuietSwapper', ads: 0, tier: 'ghost', at: now - 240, value: 184000, ronote: true, partner: { id: 22, name: 'Telamon' }, trade: 1,
-            last: { ...last([it(1, 'Domino Crown', 52000), it(2, 'Sparkle Time Fedora', 9100, 2)], [it(3, 'Valkyrie Helm', 71000), { ...it(11, 'Bombastic Hat', 900), gone: true }], 70200, 71900), got_robux: 1200, via_ronote: true } },
-          { id: 23, name: 'FirstAdGuy', ads: 1, tier: 'rookie', at: now - 900, value: 32000, roli_verified: true, offering: [it(4, 'Clockwork Shades', 18000), { ...it(5, 'Bucket', 4200), hold: '1d 4h' }, it(7, 'Purple Banded Top Hat', 6100), it(8, 'Red Baseball Cap', 2500)], wanting: [it(6, 'Tailflipped Cap', 0)] },
-          { id: 28, name: 'Laterfdh', ads: 4, tier: 'novice', at: now - 60, value: 14000, roli_verified: false, storage: true, offering: [it(9, 'Black Iron Antlers', 6000), { ...it(10, 'Emerald Wings', 3500), hold: true }] },
-          { id: 24, name: 'midnight_rap', ads: 4, tier: 'novice', at: now - 3600, value: 71500, partner: { id: 25, name: 'Builderman' }, trade: 2 },
+          { id: 21, name: 'QuietSwapper', ads: 0, tier: 'ghost', at: now - 240, value: 684000, ronote: true, partner: { id: 22, name: 'Telamon' }, trade: 1,
+            last: { ...last([it('Blue Clockwork Headphones'), it('Scissors')], [it('Valkyrie Helm'), { ...it('Bucket'), gone: !PROMO }]), got_robux: 1200, via_ronote: true } },
+          { id: 23, name: 'FirstAdGuy', ads: 1, tier: 'rookie', at: now - 900, value: 232000, roli_verified: true, offering: [it('Supa Fly Cap'), { ...it('Bucket'), hold: '1d 4h' }, it('8-Bit Royal Crown'), it('Rubber Duckie')], wanting: [it('Scissors')] },
+          { id: 28, name: 'Laterfdh', ads: 4, tier: 'novice', at: now - 60, value: 54000, roli_verified: false, storage: true, offering: [it('Black Iron Antlers'), { ...it('Adurite Antlers'), hold: true }] },
+          { id: 24, name: 'midnight_rap', ads: 4, tier: 'novice', at: now - 3600, value: 371500, partner: { id: 25, name: 'Builderman' }, trade: 2 },
           { id: 26, name: 'ValkFlipper', ads: 22, tier: 'casual', at: now - 7200, value: 1240000, ronote: true },
-          { id: 27, name: 'shadow_lim', ads: 0, tier: 'ghost', at: now - 10800, value: 9800 }
-        ].filter(p => tiers.includes(p.tier) && (!msg.tier || p.tier === msg.tier));
+          { id: 27, name: 'shadow_lim', ads: 0, tier: 'ghost', at: now - 10800, value: 98000 }
+        ].map(p => ({ ...p, thumb: face(p.id) })).filter(p => tiers.includes(p.tier) && (!msg.tier || p.tier === msg.tier));
         return { data: { v: 1, kind: msg.kind, tier: msg.tier || null, tiers, profiles: all } };
       }
       // Trade ads automatiques : la vraie logique de réglages, trois sites dans trois états.
@@ -420,25 +440,27 @@ const mockRuntime = {
       case 'ronote:watch':
         // Le filtre « RoNote » du membre sur Discord : un item, côté « possède », DM actifs
         return msg.set ? { data: { items: (msg.set.items || []).map(id => ({ id, name: '#' + id })), side: msg.set.side, dm: true, max: 5 } }
-          : { data: { items: [{ id: 3, name: 'Valkyrie Helm' }], side: 'get', dm: true, max: 5 } };
+          : { data: { items: [{ id: demo('Valkyrie Helm').id, name: 'Valkyrie Helm' }], side: 'get', dm: true, max: 5 } };
       case 'ronote:partners':
         // « Déjà tradé avec lui » : deux partenaires connus du journal (un trade conclu, un simple contact)
         return { partners: { 31: { done: 2, sent: 3, received: 1, net: 4200, last: Date.now() - 3 * 86400e3 }, 23: { done: 0, sent: 2, received: 0, net: null, last: Date.now() - 86400e3 } } };
       case 'ronote:tracked': {
         const now = Math.floor(Date.now() / 1000), H = 3600;
-        const it = (id, name, value, n = 1) => ({ id, name, value, n, thumb: '', roli: `https://www.rolimons.com/item/${id}` });
+        const it = demo;
         const prefs = { trades: true, prix: true, values: true, deblocages: true, bilan: true };
+        const gave = [it('Supa Fly Cap'), it('Bucket')], got = [it('Beast Mode')];
         globalThis.__trk ||= { v: 1, used: 1, max: 2, accounts: [
-          { id: 42, name: 'DemoTrader', thumb: '', seen: now - 240, mine: true, value: 1284000, rap: 1190000, items: 21, copies: 34, day: 12400, week: 86200,
+          { id: 42, name: 'DemoTrader', thumb: face(ME), seen: now - 240, mine: true, value: 1284000, rap: 1190000, items: 21, copies: 34, day: 12400, week: 86200,
             curve: [1150, 1162, 1158, 1190, 1201, 1198, 1220, 1262, 1271, 1284], hold: { n: 0, value: 0, next: [] }, habits: null, events: [], prefs: { ...prefs } },
-          { id: 31, name: 'ValkFlipper', thumb: '', seen: now - 700, mine: false, value: 412000, rap: 398000, items: 12, copies: 15, day: -3100, week: -18400,
-            curve: [440, 436, 431, 433, 428, 420, 418, 415, 412], hold: { n: 8, value: 96000, next: [2, 9, 20, 31, 40, 47].map((h, i) => ({ at: now + h * H + 60, item: it(i + 1, ['Valkyrie Helm', 'Bucket', 'Domino Crown', 'Clockwork Shades', 'Zipper Cap', 'Red Baseball Cap'][i], 12000) })) },
+          { id: 31, name: 'ValkFlipper', thumb: face(26), seen: now - 700, mine: false, value: 412000, rap: 398000, items: 12, copies: 15, day: -3100, week: -18400,
+            curve: [440, 436, 431, 433, 428, 420, 418, 415, 412], hold: { n: 8, value: 96000, next: [2, 9, 20, 31, 40, 47].map((h, i) => ({ at: now + h * H + 60, item: it(['Valkyrie Helm', 'Bucket', 'Golden Crown', 'Supa Fly Cap', '8-Bit HP Bar', 'Rubber Duckie'][i]) })) },
             habits: { n: 27, per_week: 3.2, gain: -4.5, up: 18, down: 6, even: 3, from: 19, hours: 4, share: 62 }, prefs: { ...prefs, prix: false },
             events: [
-              { kind: 'trade', at: now - 2 * H, trade: { id: 1, at: now - 2 * H, partner: { id: 5, name: 'midnight_rap' }, parts: 1, gave_items: [it(4, 'Clockwork Shades', 18000), it(5, 'Bucket', 4200)], got_items: [it(3, 'Valkyrie Helm', 21000)], gave_more: 0, got_more: 0, gave: 22200, got: 21000, gave_robux: 0, got_robux: 0 } },
-              { kind: 'value', at: now - 20 * H, item: it(1, 'Domino Crown', 52000, 2), from: 48000, to: 52000 },
-              { kind: 'sold', at: now - 40 * H, item: it(7, 'Red Baseball Cap', 4000), price: 3900 },
-              { kind: 'bought', at: now - 60 * H, item: it(8, 'Zipper Cap avec un nom vraiment très long pour voir', 0), price: null }] }] };
+              { kind: 'trade', at: now - 2 * H, trade: { id: 1, at: now - 2 * H, partner: { id: 5, name: 'midnight_rap' }, parts: 1, gave_items: gave, got_items: got, gave_more: 0, got_more: 0, gave: sum(gave), got: sum(got), gave_robux: 0, got_robux: 0 } },
+              { kind: 'value', at: now - 20 * H, item: it('Black Iron Horns'), from: 110000, to: 120000 },
+              { kind: 'sold', at: now - 40 * H, item: it('Rubber Duckie'), price: 7900 },
+              // hors promo : un nom interminable et sans cote, pour voir la ligne tenir
+              { kind: 'bought', at: now - 60 * H, item: PROMO ? it('8-Bit Tabby Cat') : { id: 8, name: 'Zipper Cap avec un nom vraiment très long pour voir', value: 0, n: 1, thumb: '' }, price: PROMO ? 8200 : null }] }] };
         const T = globalThis.__trk, s = msg.set;
         if (new URLSearchParams(location.search).has('noelite')) return { locked: 'subscribe' };
         if (!globalThis.__trkFull) { globalThis.__trkFull = true; if (new URLSearchParams(location.search).get('trk') === 'vide') T.accounts = [], T.used = 0; }
@@ -451,30 +473,31 @@ const mockRuntime = {
       case 'ronote:neuronal-deals': {
         await new Promise(r => setTimeout(r, 250));
         const now = Math.floor(Date.now() / 1000);
-        const it = (id, name, value, n = 1) => ({ id, name, value, n, thumb: '' });
+        const it = demo;
+        const k = (n) => (n < 0 ? '-' : '+') + (Math.abs(n) >= 1000 ? Math.round(Math.abs(n) / 1000) + 'k' : Math.abs(n));
+        const deal = (id, ago, user, score, grade, give, get, demand) => {
+          const gv = sum(give), tv = sum(get), gr = sum(give, 'rap'), tr = sum(get, 'rap');
+          return { id, at: now - ago, user, score, grade, give, get, give_value: gv, get_value: tv, give_rap: gr, get_rap: tr,
+            reasons: [[true, `+${Math.round((tv - gv) / gv * 100)}% VALUE`], demand, [tr >= gr, 'RAP ' + k(tr - gr)]].filter(Boolean) };
+        };
         const deals = [
-          { id: 91, at: now - 120, user: { id: 31, name: 'ValkFlipper' }, score: 86, grade: 'S', give: [it(1, 'Domino Crown', 52000)],
-            get: [it(3, 'Valkyrie Helm', 71000), it(5, 'Bucket', 4200)], give_value: 52000, get_value: 75200, give_rap: 50000, get_rap: 69000,
-            reasons: [[true, '+45% VALUE'], [true, 'HIGH DEMAND'], [true, 'RAP +19k']] },
-          { id: 92, at: now - 400, user: { id: 32, name: 'midnight_rap' }, score: 68, grade: 'A', give: [it(4, 'Clockwork Shades', 18000)],
-            get: [it(2, 'Sparkle Time Fedora', 9100, 2), it(6, 'Tailflipped Cap', 2600)], give_value: 18000, get_value: 20800, give_rap: 17000, get_rap: 19500,
-            reasons: [[true, '+16% VALUE'], [true, 'RAP +2.5k']] },
-          { id: 93, at: now - 1100, user: { id: 33, name: 'shadow_lim' }, score: 54, grade: 'B', give: [it(7, 'Red Baseball Cap', 4000)],
-            get: [it(8, 'Zipper Cap', 4900)], give_value: 4000, get_value: 4900, give_rap: 4100, get_rap: 3500,
-            reasons: [[true, '+23% VALUE'], [false, 'LOW DEMAND'], [false, 'RAP -600']] }
+          deal(91, 120, { id: 31, name: 'ValkFlipper' }, 86, 'S', [it('Black Iron Horns')], [it('Pretty Pretty Princess'), it('Bucket')], [true, 'HIGH DEMAND']),
+          deal(92, 400, { id: 32, name: 'midnight_rap' }, 68, 'A', [it('8-Bit Royal Crown')], [it('Supa Fly Cap')]),
+          deal(93, 1100, { id: 33, name: 'shadow_lim' }, 54, 'B', [it('Golden Crown')], [it('Adurite Antlers')], [false, 'LOW DEMAND'])
         ];
+        const valk = it('Valkyrie Helm'), petits = [it('Bucket'), it('Rubber Duckie')];
         const robux = [
-          { id: 94, at: now - 60, user: { id: 34, name: 'cashout_kid' }, get: [it(3, 'Valkyrie Helm', 71000)], value: 71000, rap: 68000, market: 79000, demand: 3, only_robux: true },
-          { id: 95, at: now - 500, user: { id: 35, name: 'lowball_larry' }, get: [it(5, 'Bucket', 4200), it(7, 'Red Baseball Cap', 4000)], value: 8200, rap: 7900, market: null, demand: 1, only_robux: false }
+          { id: 94, at: now - 60, user: { id: 34, name: 'cashout_kid' }, get: [valk], value: valk.value, rap: valk.rap, market: Math.round(valk.value * 1.1), demand: 3, only_robux: true },
+          { id: 95, at: now - 500, user: { id: 35, name: 'lowball_larry' }, get: petits, value: sum(petits), rap: sum(petits, 'rap'), market: null, demand: 1, only_robux: false }
         ];
         return { data: { v: 1, at: now - 60, min_score: 50, deals, robux } };
       }
       case 'ronote:neuronal': {
         await new Promise(r => setTimeout(r, 450));
         const now = Date.now() / 1000;
-        const it = (id, name, n, value) => ({ id, name, n, value });
-        const tr = (h, a, b, gave, got, gv, gt, more = 0) => ({ id: h, at: now - h * 3600, a, b, partner: b,
-          gave_items: gave, got_items: got, gave_more: more, got_more: 0, gave: gv, got: gt, parts: 1 });
+        const it = demo;
+        const tr = (h, a, b, gave, got, more = 0) => ({ id: h, at: now - h * 3600, a, b, partner: b,
+          gave_items: gave, got_items: got, gave_more: more, got_more: 0, gave: sum(gave), got: sum(got), parts: 1 });
         const shed = { id: bob.id, name: bob.name }, x = { id: 11, name: 'Builderman' }, y = { id: 12, name: 'Telamon' };
         if (msg.kind === 'player') {
           if (Number(msg.id) !== bob.id) return { data: { v: 1, id: Number(msg.id), known: false } };
@@ -482,8 +505,8 @@ const mockRuntime = {
             first_seen: now - 41 * 86400, last_check: now - 600, trades: 37, partners: 21,
             top: [], stats: { judged: 18, net: 412300, won: 11, lost: 6 },
             recent: [
-              tr(3, shed, x, [it(1, 'Domino Crown', 1, 4100000)], [it(2, 'Sparkle Time Fedora', 1, 3200000), it(3, 'Valkyrie Helm', 2, 520000)], 4100000, 4240000),
-              tr(26, shed, y, [it(4, 'Clockwork\'s Headphones', 1, 210000), it(5, 'Bucket', 3, 9000)], [it(6, 'Red Sparkle Time Fedora', 1, 180000)], 237000, 180000, 1)
+              tr(3, shed, x, [it('Valkyrie Helm')], [it('Blue Clockwork Headphones'), it('Scissors')]),
+              tr(26, shed, y, [it('Supa Fly Cap'), it('Bucket', 3)], [it('Super Super Happy Face')], 1)
             ] } };
         }
         if (Number(msg.id) % 2) return { data: { v: 1, id: Number(msg.id), known: false } };
@@ -491,8 +514,8 @@ const mockRuntime = {
           trades: 14, holders: 9, copies: 12,
           top_holders: [{ id: 11, name: 'Builderman', n: 3 }, { id: 12, name: 'Telamon', n: 2 }, { id: bob.id, name: bob.name, n: 1 }],
           recent: [
-            tr(5, x, y, [it(Number(msg.id), 'Cet objet', 1, 25000)], [it(7, 'Midnight Shades', 1, 31000)], 25000, 31000),
-            tr(49, y, shed, [it(8, 'Ice Valkyrie', 1, 60000)], [it(Number(msg.id), 'Cet objet', 2, 25000)], 60000, 50000)
+            tr(5, x, y, [{ ...it('Supa Fly Cap'), id: Number(msg.id), name: 'Cet objet' }], [it('Beast Mode')]),
+            tr(49, y, shed, [it('Super Super Happy Face')], [{ ...it('Supa Fly Cap'), id: Number(msg.id), name: 'Cet objet', n: 2 }])
           ] } };
       }
       case 'ronote:item-history':
@@ -512,7 +535,7 @@ const mockRuntime = {
         const priv = id === alice.id;
         return {
           events: playerMod.historyFor(HISTORY, who),
-          profile: { id, name: who.name, displayName: who.displayName, created: priv ? Date.parse('2006-02-27') : Date.now() - 12 * 864e5, banned: false, verified: priv },
+          profile: { id, name: who.name, displayName: who.displayName, created: priv || PROMO ? Date.parse('2016-02-27') : Date.now() - 12 * 864e5, banned: false, verified: priv },
           roli: { value: priv ? 0 : 1250400, rap: priv ? 0 : 986200, rank: priv ? 0 : 8123, private: priv, terminated: false, lastOnline: Date.now() - 3 * 3600e3 },
           ignored: SETTINGS.ignoredUsers.some(u => Number(u.id) === id),
           rolimons: true
