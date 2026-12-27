@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoNote: live demo</title>
+<!-- La démo publique (neuronal.live/ronote) : le vrai popup et rien autour, nourri par le faux service worker du banc
+     (popup.js). `node tools/demo-site.mjs` en fait le paquet que le site sert ; ici, elle s'ouvre telle quelle :
+     http://127.0.0.1:8777/tools/preview/demo.html?lang=en&promo=1 -->
+<style>
+  html, body { margin:0; height:100%; background:transparent; overflow:hidden; }
+  .frame, iframe { display:block; width:494px; height:600px; border:0; }
+  #log { display:none; }
+  #toast { position:fixed; left:50%; bottom:46px; transform:translateX(-50%); max-width:360px; margin:0; padding:9px 14px; border-radius:10px;
+    background:#e9eef8; color:#0b0d12; font:600 12.5px/1.35 system-ui,sans-serif; text-align:center; box-shadow:0 8px 24px #000a;
+    opacity:0; pointer-events:none; transition:opacity .18s; }
+  #toast.on { opacity:1; }
+</style>
+</head>
+<body>
+  <script>
+    addEventListener('error', e => console.error('demo', e.message));
+    addEventListener('unhandledrejection', e => console.error('demo', e.reason?.message || e.reason));
+  </script>
+  <div class="frame"><iframe id="f" title="RoNote"></iframe></div>
+  <p id="log"></p>
+  <p id="toast" role="status"></p>
+  <script type="module" src="./popup.js"></script>
+  <script type="module">
+    // La page qui embarque la démo suit la largeur du popup (420 + le rail ; 800 quand une fiche de joueur s'ouvre).
+    const f = document.getElementById('f');
+    // `?hide=tracked,coin` : des onglets que la démo ne montre pas (le site y met ce qui n'est pas encore dans la version
+    // publiée). L'onglet du rail et sa ligne dans le menu Premium disparaissent ; le reste du popup n'en sait rien.
+    const hide = (new URLSearchParams(location.search).get('hide') || '').split(',').filter(x => /^[a-z]+$/.test(x));
+    if (hide.length) {
+      const wait = setInterval(() => {
+        const d = document.getElementById('f').contentDocument;
+        if (!d?.getElementById('acct')) return;
+        clearInterval(wait);
+        const st = d.createElement('style');
+        st.textContent = hide.map(x => `.tab[data-tab="${x}"],.ph-cell:has([data-go-tab="${x}"])`).join(',') + '{display:none!important}';
+        d.head.append(st);
+      }, 50);
+    }
+    // Le banc écrit dans #log ce que le popup demande au navigateur (un onglet, une fenêtre) : ici, on le dit au visiteur.
+    const toast = document.getElementById('toast');
+    let timer;
+    new MutationObserver(() => {
+      toast.textContent = 'In the extension, this opens its own page. The demo stays in this window.';
+      toast.classList.add('on'); clearTimeout(timer); timer = setTimeout(() => toast.classList.remove('on'), 3200);
+    }).observe(document.getElementById('log'), { childList: true, characterData: true, subtree: true });
+    new ResizeObserver(() => parent !== window && parent.postMessage({ ronoteDemo: { width: f.offsetWidth, height: f.offsetHeight } }, location.origin)).observe(f);
+  </script>
+</body>
+</html>

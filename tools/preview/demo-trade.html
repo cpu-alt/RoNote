@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoNote: simulated trades page</title>
+<!-- La page de trades simulée de la démo publique (neuronal.live/ronote) : la structure de la page Roblox, sans son logo,
+     avec le compte et les trades de démonstration du popup. Les annotations sont posées par les vrais scripts de page
+     de RoNote (tradedom, projected-badge, delta-banner, trade-delta) ; seul le service worker est simulé (demo-trade.js).
+     http://127.0.0.1:8777/tools/preview/demo-trade.html -->
+<style>
+  html, body { margin:0; height:100%; }
+  body { background:#191b1d; color:#fff; font:14px "Segoe UI", system-ui, Arial, sans-serif; overflow-y:auto; }
+  a { color:inherit; text-decoration:none; }
+  .nav { display:flex; align-items:center; gap:18px; height:44px; padding:0 18px; background:#232527; border-bottom:1px solid #111214; position:sticky; top:0; z-index:5; }
+  .nav b { font-size:13px; letter-spacing:.02em; }
+  .nav span { color:#bdbebe; font-size:13px; }
+  .nav .sim { color:#8f9296; font-size:12px; }
+  .nav .me { margin-left:auto; display:flex; align-items:center; gap:8px; font-weight:600; font-size:13px; }
+  .nav .me img { width:26px; height:26px; border-radius:50%; background:#393b3d; }
+  /* Calé à gauche et étroit : sur le site, le popup de RoNote s'ouvre à droite et ne doit pas cacher le trade. */
+  .trades-container { display:flex; align-items:flex-start; gap:20px; max-width:700px; padding:16px 18px 40px; }
+  h1 { margin:16px 0 0; padding:0 18px; font-size:22px; font-weight:700; }
+  .trade-row-list { flex:none; width:206px; background:#232527; border-radius:8px; overflow:hidden; }
+  .trade-row { display:flex; align-items:center; gap:10px; padding:10px 12px; border-bottom:1px solid #191b1d; cursor:pointer; }
+  .trade-row:hover { background:#2b2d30; }
+  .trade-row.selected { background:#393b3d; }
+  .trade-row img { width:40px; height:40px; border-radius:50%; background:#393b3d; flex:none; }
+  .trade-row-details { min-width:0; }
+  .text-lead { font-weight:600; }
+  .text-label, .trade-sent-date { color:#bdbebe; font-size:12px; }
+  .trade-sent-date { margin-left:6px; }
+  .trades-list-detail { flex:1; min-width:0; }
+  .paired-name { margin:0 0 4px; font-size:20px; font-weight:700; }
+  .paired-name span:last-child { color:#bdbebe; font-weight:400; font-size:14px; }
+  .trade-offer-divider { height:1px; border-top:1px solid #393b3d; margin:12px 0; }
+  .trade-list-detail-offer h3 { font-size:16px; font-weight:700; margin:4px 0 10px; }
+  .hlist { display:flex; flex-wrap:wrap; gap:12px; list-style:none; margin:0; padding:0; }
+  .item-card-container { width:110px; min-width:0; }
+  .item-card-thumb-container { height:110px; background:#393b3d; border-radius:8px; margin-bottom:6px; overflow:hidden; }
+  .item-card-thumb-container img { width:110px; height:110px; display:block; }
+  .item-card-name { font-weight:600; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item-card-price { display:flex; align-items:center; gap:4px; color:#bdbebe; font-size:13px; }
+  .icon-robux-16x16 { width:13px; height:13px; border-radius:3px; border:2px solid #bdbebe; box-sizing:border-box; display:inline-block; }
+  .robux-line { display:flex; justify-content:flex-end; align-items:center; gap:10px; margin-top:10px; color:#bdbebe; }
+  .robux-line-amount { display:flex; align-items:center; gap:5px; }
+  .text-robux-lg { color:#fff; font-weight:700; }
+  .trade-buttons { display:flex; gap:10px; margin-top:16px; }
+  .trade-buttons button { flex:1; height:38px; border-radius:8px; border:1px solid #4a4c4f; background:transparent; color:#fff; font:600 14px inherit; cursor:pointer; }
+  .trade-buttons button:first-child { background:#fff; color:#191b1d; border-color:#fff; }
+  #note { min-height:18px; margin:10px 0 0; color:#8f9296; font-size:12px; text-align:center; }
+  @media (max-width:700px) {
+    .trades-container { flex-direction:column; }
+    .trade-row-list { width:100%; display:flex; overflow-x:auto; }
+    .trade-row { border-bottom:0; flex:none; }
+    .nav span:not(.sim) { display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="nav"><b>Trades</b><span>Inbound</span><span>Outbound</span><span>Completed</span>
+  <span class="sim">Simulated page · nothing is sent to Roblox</span>
+  <div class="me"><img id="me-face" alt=""><span>DemoTrader</span></div></div>
+<h1>Trades</h1>
+<main><div id="trades-web-app"><div class="trades-container">
+  <div class="trade-row-list" id="rows"></div>
+  <div class="trades-list-detail"><div id="stage"></div>
+    <div class="trade-buttons"><button type="button">Accept</button><button type="button">Counter</button><button type="button">Decline</button></div>
+    <p id="note" role="status"></p></div>
+</div></div></main>
+<script type="module" src="./demo-trade.js"></script>
+</body>
+</html>

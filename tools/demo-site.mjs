@@ -1,0 +1,46 @@
+// La démo publique de RoNote pour neuronal.live/ronote : le banc d'essai du popup (tools/preview/demo.html, le vrai
+// popup nourri par un faux service worker) et la page de trades simulée (demo-trade.html), emballés en une poignée de fichiers statiques.
+// Usage : node tools/demo-site.mjs [dossier de sortie]      (défaut : dist/demo)
+//
+// L'arbre de sortie garde les chemins relatifs du dépôt (tools/preview, tools/fixtures, src/popup…) : le code du banc
+// et du popup retrouve ses fichiers sans une ligne changée. Seuls les modules sont regroupés (une centaine de petits
+// fichiers en feraient autant de requêtes, et le garde du site compte les 404).
+import { rolldown } from 'rolldown';
+import { mkdirSync, copyFileSync, readFileSync, writeFileSync, rmSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const out = resolve(process.argv[2] || join(root, 'dist', 'demo'));
+rmSync(out, { recursive: true, force: true });
+
+for (const [entry, prefix] of [['tools/preview/popup.js', 'm'], ['tools/preview/demo-trade.js', 't'], ['src/popup/popup.js', 'p']]) {
+  const bundle = await rolldown({ input: join(root, entry), logLevel: 'warn' });
+  await bundle.write({ dir: join(out, dirname(entry)), format: 'esm', minify: true,
+    entryFileNames: '[name].js', chunkFileNames: `${prefix}-[hash].js` });
+  await bundle.close();
+}
+
+// Ce que le banc et le popup lisent par adresse (fetch, <link>, <script>, url()).
+const COPIES = [
+  'tools/preview/demo.html', 'tools/preview/demo-trade.html',
+  ...['tradedom', 'projected-badge', 'delta-banner', 'trade-delta'].map(f => `src/content/${f}.js`),
+  'tools/fixtures/rolimons-v3-itemdetails.json', 'tools/fixtures/rolimons-itemdetails.json',
+  'tools/fixtures/thumbs.json', 'tools/fixtures/portfolio-sample.json',
+  'src/popup/popup.html', 'src/popup/popup.css', 'src/popup/neuronal.css',
+  'src/content/item-marks.js', 'src/icons/icon48.png',
+  // un 404 compte comme une faute pour le garde du site : tous les logos et la police, même ceux qu'un seul écran montre
+  ...['onest.woff2', 'neuronal-logo.png', 'rolimons-logo.webp', 'routility-logo.png', 'roop.webp'].map(f => `src/assets/${f}`),
+  ...process.argv.slice(3)
+];
+for (const f of COPIES) {
+  mkdirSync(dirname(join(out, f)), { recursive: true });
+  copyFileSync(join(root, f), join(out, f));
+}
+// Le banc ne lit du manifeste que le numéro de version : inutile de publier le reste.
+const { version } = JSON.parse(readFileSync(join(root, 'src/manifest.json'), 'utf8'));
+writeFileSync(join(out, 'src/manifest.json'), JSON.stringify({ version }));
+
+const files = (dir) => readdirSync(dir).flatMap((e) => statSync(join(dir, e)).isDirectory() ? files(join(dir, e)) : [join(dir, e)]);
+const all = files(out);
+console.log(`${all.length} fichiers, ${Math.round(all.reduce((s, f) => s + statSync(f).size, 0) / 1024)} Ko -> ${out}`);
