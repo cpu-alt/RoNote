@@ -10,6 +10,8 @@
      http://127.0.0.1:8777/tools/preview/demo-trade.html -->
 <style>
   html, body { margin:0; height:100%; }
+  /* Dans le cadre du site : des barres de défilement sombres et fines, pas celles, claires, du système. */
+  html, body { color-scheme:dark; scrollbar-width:thin; scrollbar-color:#4a4c4f transparent; }
   body { background:#191b1d; color:#fff; font:14px "Segoe UI", system-ui, Arial, sans-serif; overflow-y:auto; }
   a { color:inherit; text-decoration:none; }
   .nav { display:flex; align-items:center; gap:18px; height:44px; padding:0 18px; background:#232527; border-bottom:1px solid #111214; position:sticky; top:0; z-index:5; }
@@ -51,7 +53,7 @@
   #note { min-height:18px; margin:10px 0 0; color:#8f9296; font-size:12px; text-align:center; }
   @media (max-width:700px) {
     .trades-container { flex-direction:column; }
-    .trade-row-list { width:100%; display:flex; overflow-x:auto; }
+    .trade-row-list { width:100%; display:flex; overflow-x:auto; scrollbar-width:none; }
     .trade-row { border-bottom:0; flex:none; }
     .nav span:not(.sim) { display:none; }
   }
