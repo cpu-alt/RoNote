@@ -42,6 +42,22 @@
         d.head.append(st);
       }, 50);
     }
+    // Le site pilote la démo au fil de sa page : {ronoteDemo: {tab, click: [sélecteurs]}} montre un onglet du popup, puis
+    // clique dans l'ordre (ouvrir une fiche, passer en vente groupée). Une demande plus récente annule la précédente.
+    let run = 0;
+    addEventListener('message', async (e) => {
+      const go = e.source === parent && e.origin === location.origin && e.data?.ronoteDemo;
+      if (!go || !/^[a-z]+$/.test(go.tab || '')) return;
+      const mine = ++run, d = document.getElementById('f').contentDocument;
+      const until = async (test) => { for (let i = 0; i < 200 && mine === run && !test(); i++) await new Promise(r => setTimeout(r, 50)); return mine === run && test(); };
+      if (!await until(() => d.getElementById('acct')?.textContent.startsWith('@'))) return;
+      if (d.getElementById('side')) d.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));   // la fiche d'un joueur restée ouverte
+      d.querySelector(`.tab[data-tab="${go.tab}"]`)?.click();
+      for (const sel of Array.isArray(go.click) ? go.click : []) {
+        if (!await until(() => d.querySelector(sel))) return;
+        d.querySelector(sel).click();
+      }
+    });
     // Le banc écrit dans #log ce que le popup demande au navigateur (un onglet, une fenêtre) : ici, on le dit au visiteur.
     const toast = document.getElementById('toast');
     let timer;
