@@ -61,9 +61,9 @@ if (!mine) { console.error('Ton inventaire est privé : rien à tester.'); proce
 const projs = mine.filter(i => i.projected && !i.onHold && i.value > 0);
 
 // Les joueurs : les auteurs des trade ads récentes, inventaire public, pas moi.
-const ads = (await getJson('https://api.rolimons.com/tradeads/v1/getrecentads'))?.trade_ads || [];
+const ads = (await getJson('https://api.rolimons.com/tradeads/v2/getrecentads'))?.trade_ads || [];   // la v1 tait les annonces à bundle sans visage
 const players = [];
-for (const [, , uid, name] of ads) {
+for (const { player_id: uid, player_name: name } of ads) {
   if (players.length >= PLAYERS) break;
   if (uid === ME || players.some(p => p.id === uid)) continue;
   const items = await inventory(uid).catch(() => null);

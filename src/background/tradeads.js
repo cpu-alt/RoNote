@@ -71,11 +71,16 @@ export const SITES = {
       return d?.roblox_id ? { ok: true, robloxId: Number(d.roblox_id), name: String(d.username || '') } : 'login';
     },
     async post(ad) {
+      // RoUtility ne connaît que des assets : un bundle sans visage (pont sur lui-même) n'y part pas.
+      // shortcut: l'annonce qui n'a plus rien à offrir ou à demander est dite « refusée » ; un code à part si ces bundles se multiplient.
+      const asset = (id) => Number(ad.bundleOf?.[id]) !== id;
+      const offer = ad.offer.filter(asset), items = ad.items.filter(asset);
+      if (!offer.length || !(items.length + ad.tags.length)) return 'error';
       const res = await fetch('https://routility.io/api/ads/', { signal: AbortSignal.timeout(15000),
         method: 'POST', credentials: 'include', headers: json,
         body: JSON.stringify({
-          offering: ad.offer.map(id => ({ asset_id: String(id) })),
-          looking_for: [...ad.items.map(id => ({ asset_id: String(id) })), ...ad.tags.map(tag => ({ type: 'tag', tag }))],
+          offering: offer.map(id => ({ asset_id: String(id) })),
+          looking_for: [...items.map(id => ({ asset_id: String(id) })), ...ad.tags.map(tag => ({ type: 'tag', tag }))],
           note: ad.note || '',
           show_as: 'roblox'                 // champ ajouté par la mise à jour du site (20 nov.) : le profil Roblox, pas Discord
         })
@@ -105,7 +110,7 @@ export const SITES = {
 /**
  * Le corps de createad v2 (annonce de Rolimon's du 18 déc.) : chaque item est `{ item_id, item_type }` (1 asset,
  * 2 bundle). L'annonce garde un visage sous son ancien asset (celui que RoUtility attend) : `ad.bundleOf` le
- * rend en bundle, comme la v2 le veut. Un champ vide ne part pas, comme dans les exemples de Rolimon's.
+ * rend en bundle, comme la v2 le veut ; un bundle sans visage y pointe sur lui-même. Un champ vide ne part pas, comme dans les exemples de Rolimon's.
  * Robux (4 déc., MYd) : seulement s'ils valent plus de 0, comme le champ « Robux » de rolimons.com/tradeadcreate.
  */
 /**

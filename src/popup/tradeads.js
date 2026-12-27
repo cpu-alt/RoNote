@@ -92,7 +92,7 @@ const askInfo = new Map();   // assetId → { name, acronym, value, thumb } des 
 let flash = '';              // message bref (import réussi, copié…)
 
 /** L'id que les sites attendent : l'asset, ou l'ancien asset d'un visage (bundle). */
-const tradeId = (i) => (i.kind === 'bundle' ? i.faceAssetId : i.id);
+const tradeId = (i) => (i.kind === 'bundle' ? i.faceAssetId || i.id : i.id);   // sans visage : l'id du bundle (tradeAdsInputs, worker)
 const inventory = () => (report?.items || []).filter(i => tradeId(i) > 0);
 const nameOf = (id) => inventory().find(i => tradeId(i) === id)?.name || askInfo.get(id)?.name || found.find(i => i.assetId === id)?.name || '#' + id;
 const filtersOf = (cfg) => ({ noEggs: cfg.noEggs, minValue: cfg.minValue, noProjected: cfg.noProjected, exclude: cfg.exclude || [] });
@@ -614,7 +614,8 @@ export function renderTradeAds(listEl, portfolioReport, hideAmounts = false) {
         const r = await send({ type: 'ronote:catalog-search', query }).catch(() => null);
         if (seq !== searchSeq) return;   // la réponse d'une frappe dépassée n'écrase pas la plus récente
         // un visage (bundle) se demande sous son ancien asset, comme il s'offre : avant le 18 déc., il était écarté
-        found = (r?.items || []).map(i => ({ ...i, assetId: i.assetId || i.legacyAssetId || 0 })).filter(i => i.assetId > 0);
+        // un bundle sans visage (The Jade Catseye) : sous son id de bundle, Rolimon's l'accepte en demande depuis le 27 déc.
+        found = (r?.items || []).map(i => ({ ...i, assetId: i.assetId || i.legacyAssetId || i.bundleId || 0 })).filter(i => i.assetId > 0);
         paint(listEl);
       }, 250);
     });

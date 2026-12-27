@@ -127,10 +127,10 @@ if (!MINE_RAW) { console.error('Ton inventaire est privé.'); process.exit(1); }
 const MINE = evaluate(MINE_RAW);
 
 console.log('Joueurs des trade ads Rolimon’s…');
-const ads = (await cached('tradeads.json', 1, () => getJson('https://api.rolimons.com/tradeads/v1/getrecentads')))?.trade_ads || [];
+const ads = (await cached('tradeads-v2.json', 1, () => getJson('https://api.rolimons.com/tradeads/v2/getrecentads')))?.trade_ads || [];   // la v1 tait les annonces à bundle sans visage
 const PEOPLE = [];                // { id, name, ad }
 for (const ad of ads) {
-  const [, at, uid, name] = ad;
+  const { created_at: at, player_id: uid, player_name: name } = ad;
   if (uid === ME || PEOPLE.some(p => p.id === uid)) continue;
   PEOPLE.push({ id: uid, name, at: at * 1000, ad });
   if (PEOPLE.length >= PLAYERS) break;
@@ -157,10 +157,10 @@ const grades = ['S', 'A', 'B', 'C'];
 const hash = (n) => { let x = Number(n) % 2147483647; x = (x * 48271) % 2147483647; return x; };
 const DEALS = {
   deals: PEOPLE.map(p => {
-    const offer = p.ad[4] || {}, request = p.ad[5] || {};
-    const get = (offer.items || []).map(id => ({ id }));
+    const offer = p.ad.offer || {}, request = p.ad.request || {};   // v2 : chaque item est { item_id, item_type }
+    const get = (offer.items || []).map(i => ({ id: i.item_id }));
     return { user: { id: p.id, name: p.name }, at: p.at, grade: grades[hash(p.id) % 4],
-      get, give: (request.items || []).map(id => ({ id })), get_value: get.reduce((s, i) => s + (cat.assets[i.id]?.value || 0), 0) };
+      get, give: (request.items || []).map(i => ({ id: i.item_id })), get_value: get.reduce((s, i) => s + (cat.assets[i.id]?.value || 0), 0) };
   }),
   robux: PEOPLE.slice(0, 5).map(p => ({ user: { id: p.id, name: p.name }, at: p.at, value: 5000, get: [] }))
 };

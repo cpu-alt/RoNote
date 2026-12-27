@@ -124,6 +124,23 @@ console.log('\nVisages (bundles) : createad v2');
   const roli = calls.find(c => c.url === ROLI), ru = calls.find(c => c.url === RU && c.method === 'POST');
   check('worker : le pont des visages arrive jusqu\'à Rolimon\'s', roli?.body?.offer?.items?.[0]?.item_type === 2 && roli.body.request.items[0].item_id === 158380697314856);
   check('RoUtility garde l\'ancien asset du visage', ru?.body?.offering?.[0]?.asset_id === '494291269');
+  // The Jade Catseye (bundle 939596) n'a pas de visage : le pont pointe sur lui-même
+  const sans = { ...bundleOf, 939596: 939596 };
+  check('un bundle sans visage se demande en bundle, type 2',
+    JSON.stringify(ta.rolimonsBody({ offer: [111], items: [939596], tags: [], robux: 0, bundleOf: sans }, 42).request.items) === '[{"item_id":939596,"item_type":2}]');
+  reset();
+  await ta.saveTradeAds({ on: true, interval: 15, offer: [111], items: [939596, 333], tags: [], sites: { rolimons: true, routility: true } });
+  routes[ROLI] = [201, {}];
+  routes[RU] = [201, { id: 'a2' }];
+  await ta.runTradeAds({ me: 42, now: 1e12, inputs: async () => ({ me: 42, offerable: null, inventaire: null, demandables: null, bundleOf: sans }) });
+  const ru2 = calls.find(c => c.url === RU && c.method === 'POST');
+  check('RoUtility reçoit l\'annonce sans ce bundle, Rolimon\'s avec', JSON.stringify(ru2?.body?.looking_for) === '[{"asset_id":"333"}]'
+    && calls.find(c => c.url === ROLI)?.body?.request?.items?.length === 2);
+  reset();
+  await ta.saveTradeAds({ on: true, interval: 15, offer: [111], items: [939596], tags: [], sites: { rolimons: true, routility: true } });
+  routes[ROLI] = [201, {}];
+  const seul = await ta.runTradeAds({ me: 42, now: 1e12, inputs: async () => ({ me: 42, offerable: null, inventaire: null, demandables: null, bundleOf: sans }) });
+  check('rien d\'autre à demander : RoUtility n\'est pas appelé', seul.results.rolimons === 'ok' && seul.results.routility === 'error' && !calls.some(c => c.url === RU && c.method === 'POST'));
 }
 
 console.log('\nAléatoire : retiré à chaque envoi');

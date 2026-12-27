@@ -276,11 +276,14 @@ B.tabs?.onUpdated?.addListener((tabId, info) => { onTradeAdsTab(tabId, info).cat
 /** Ce que les tirages des trade ads lisent : l'inventaire du portefeuille et, pour la demande aléatoire, le catalogue en cache. */
 async function tradeAdsInputs({ pool = false } = {}) {
   const [state, report] = await Promise.all([getState(), getPortfolioReport()]);
-  const inventaire = (report?.items || []).map(i => ({ id: i.kind === 'bundle' ? i.faceAssetId : i.id, value: i.value, rap: i.rap, name: i.name, projected: i.projected })).filter(i => i.id > 0);
+  // Un bundle sans visage (The Jade Catseye, Signature Kicks) n'a pas d'ancien asset : il voyage sous son id de bundle.
+  // Rolimon's les accepte aussi côté demande depuis le 27 déc. ; avant, RoNote ne savait ni les offrir ni les demander.
+  const adId = (i) => (i.kind === 'bundle' ? i.faceAssetId || i.id : i.id);
+  const inventaire = (report?.items || []).map(i => ({ id: adId(i), value: i.value, rap: i.rap, name: i.name, projected: i.projected })).filter(i => i.id > 0);
   // id → exemplaires possédés : une annonce peut offrir le même item autant de fois qu'on l'a.
   const offerable = inventaire.length ? new Map() : null;
   for (const i of report?.items || []) {
-    const id = i.kind === 'bundle' ? i.faceAssetId : i.id;
+    const id = adId(i);
     if (offerable && id > 0) offerable.set(id, (offerable.get(id) || 0) + (i.count || 1));
   }
   // La table Rolimon's déjà en cache (celle du portefeuille) : ancien asset d'un visage → son bundle, que
@@ -288,6 +291,9 @@ async function tradeAdsInputs({ pool = false } = {}) {
   const cat = await safe(async () => getCatalog(await getSettings()), null);
   const bundleOf = { ...(cat?.bundleOf || {}) };
   for (const i of report?.items || []) if (i.kind === 'bundle' && i.faceAssetId > 0) bundleOf[i.faceAssetId] = i.id;
+  // sans visage : le pont pointe sur lui-même (createad le veut en type 2). Jamais si un asset porte le même numéro.
+  const sansVisage = (id) => !cat?.faceOf?.[id] && !cat?.assets?.[id];
+  for (const id of Object.keys(cat?.bundles || {})) if (sansVisage(id)) bundleOf[id] = Number(id);
   // Sans projected, œuf, ni item sans vraie value. Les visages aussi (sous leur ancien asset, comme partout dans
   // l'annonce) : avant le 18 déc., la demande aléatoire n'en tirait jamais, seuls les assets étaient lus.
   let demandables = null;
@@ -298,7 +304,7 @@ async function tradeAdsInputs({ pool = false } = {}) {
       if (id > 0 && e && !e.noValue && !e.projected && !/\begg/i.test(e.name || '')) demandables.push({ id, value: e.value });
     };
     for (const [id, entry] of Object.entries(cat.assets || {})) take(Number(id), entry);
-    for (const [id, entry] of Object.entries(cat.bundles || {})) take(Number(cat.faceOf?.[id]) || 0, entry);
+    for (const [id, entry] of Object.entries(cat.bundles || {})) take(Number(cat.faceOf?.[id]) || (sansVisage(id) ? Number(id) : 0), entry);
   }
   return { me: Number(state.userId) || 0, inventaire, offerable, demandables, bundleOf };
 }

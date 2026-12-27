@@ -5,6 +5,7 @@ l'utilisateur, pas la liste des commits.
 
 ## En préparation
 
+- **Trade ads : les bundles sans visage** (The Jade Catseye, Signature Kicks) s’offrent et se demandent dans ton annonce. Rolimon’s les accepte côté demande depuis le 27 décembre ; RoUtility ne les connaît pas et reçoit l’annonce sans eux.
 - **Accès revus** : Elite seul a la vente en lot, les Deals Rolimon’s en direct (toutes les 20 min sinon), le profit par item, les derniers trades sur les profils et les trade ads publiées PC éteint. Le Mass send envoie 50 offres par 24 h en gratuit et avec Tracker, sans limite de notre part avec Insider ou Elite (Roblox s’arrête à 100). Retirer un item de la vente reste ouvert à tous.
 - **Tracker, tes comptes suivis dans RoNote (Tracker : 1 compte, Elite : 2)** : le suivi de RoOp Tracker, dans Premium. Pour chaque compte, sa value et sa courbe, l’écart du jour et de la semaine, ses items en trade hold, puis ses trades, ses ventes et les changements de value de ses items sur 14 jours. Pour le compte d’un autre, « Comment il trade » : ses heures, s’il regroupe ou divise, combien il paie en plus d’habitude. Tu ajoutes ou arrêtes un suivi ici, et chaque compte a ses propres alertes Discord.
 - **Sommaire Premium dans le popup** : les lignes ne se chevauchent plus.
