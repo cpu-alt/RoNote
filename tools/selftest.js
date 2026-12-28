@@ -151,6 +151,12 @@ try {
   await import('../src/common/autocode-beside.js');   // activer le code 2FA à côté de Roblox
   await import('../src/options/autocode.js');         // l'assistant du code 2FA (réglages, barre latérale)
 
+  group('Une icône par thème');
+  {
+    const { THEMES } = await import('../src/options/themes.js'), files = THEMES.flatMap(x => ['.svg', '-16.png', '-32.png'].map(end => `../src/icons/${x.ui}${end}`));
+    check('aucune ne manque', (await Promise.all(files.map(async f => (await fetch(f)).ok ? '' : f))).filter(Boolean), []);
+  }
+
   group('Oreilles de Neko');
   {
     await import('../src/common/ears.js');

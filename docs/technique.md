@@ -1625,6 +1625,13 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
   page ; rien en mode anonyme). Titres en Source Sans Pro si elle est installée, sinon Segoe UI.
 - **La 3D** : `tools/themes-3d/neko.py` (surfaces lisses par distances signées) donne la tuile et `assets/neko.webp`, le chat détouré ; `stickers.py`, les autocollants d'`assets/neko/`. Tout se refait avec `faire.py`.
 
+## Une icône par thème (`tools/icones.py`, 28 déc.)
+
+- `src/icons/<thème>.svg` (pages) et `<thème>-16/32.png` (barre du navigateur) sortent de `python tools/icones.py` ; `FORME` choisit le dessin (`fleches`, `ruban`, `r`), `planche` les montre tous
+  (`archive/logo-idees/themes.html`). Un thème de plus : une ligne dans `THEMES` du script.
+- Barre du navigateur : `wearIcon()` (service-worker.js), au réveil et à chaque changement de réglages ; le navigateur oublie `setIcon` en se fermant. Pages : `<img data-logo>`, tenu par skin.js.
+- `icon16` à `icon128.png` (store, page des extensions, notifications) sont fixes : ces endroits lisent le manifeste.
+
 ## Les curseurs de thème (`rnCursor`, common/skin.js, 28 déc.)
 
 - `HANDS` : par thème, la flèche et la main, en SVG 32 × 32 avec leur point actif. Neko, Void, Liquid Glass et Roblox 2008 ; les autres gardent le curseur du système. Réglage `themeCursor`.

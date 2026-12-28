@@ -63,12 +63,15 @@
   root.dataset.page = me.dataset.page;
   root.style.setProperty('--stud', STUD);
   let now = '', turn = 0, engine = null;
+  const logos = () => { for (const img of document.querySelectorAll('img[data-logo]')) img.src = at(`../icons/${now || 'neuronal'}.svg`); };   // le logo de chaque thème (tools/icones.py)
+  document.addEventListener('DOMContentLoaded', logos);
 
   function skin(ui = 'neuronal') {
     if (!Object.hasOwn(LOOKS, ui)) ui = 'neuronal';
     if (now === ui) return;
     const glassy = ui === 'glass' || ui === 'void', { sheets, motor } = LOOKS[ui];
     now = ui;
+    logos();
     if (glassy) root.dataset.skin = 'glass'; else delete root.dataset.skin;
     if (ui === 'glass') delete root.dataset.matter; else root.dataset.matter = ui;
     try { localStorage.rnSkin = ui; } catch { /* stockage coupé : un éclair à l'ouverture, rien de plus */ }

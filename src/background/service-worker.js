@@ -259,6 +259,16 @@ async function applySidePanel(settings) {
   }
 }
 
+// L'icône de la barre suit le thème (src/icons/<thème>-16/32.png, tools/icones.py). Le navigateur l'oublie en se fermant : reposée à chaque réveil.
+let worn = '';
+async function wearIcon(ui = 'neuronal') {
+  if (worn === ui) return;
+  worn = ui;
+  const put = (name) => B.action.setIcon({ path: { 16: `/icons/${name}-16.png`, 32: `/icons/${name}-32.png` } });
+  await safe(() => put(ui).catch(() => put('neuronal')));
+}
+getSettings().then(s => wearIcon(s.uiTheme)).catch(() => {});
+
 // Firefox : le clic n'arrive ici que si le popup est retire, donc barre
 // laterale active. `toggle()` exige le geste de l'utilisateur : aucun await avant.
 B.action.onClicked.addListener(() => { B.sidebarAction?.toggle(); });
@@ -1183,6 +1193,7 @@ async function syncFromCloud() {
 // Les réglages d'un autre appareil arrivent clé par clé : on attend qu'ils soient tous là (300 ms de calme).
 let syncInTimer = null;
 B.storage.onChanged?.addListener(async (changes, areaName) => {
+  if (areaName === 'local' && changes.settings?.newValue) wearIcon(changes.settings.newValue.uiTheme);
   if (isSettingsChange(changes, areaName)) {
     clearTimeout(syncInTimer);
     syncInTimer = setTimeout(() => { safe(syncFromCloud); }, 300);

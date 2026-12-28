@@ -270,7 +270,7 @@ function renderMe() {
     $('#me-name').textContent = me.displayName || me.name;
     $('#acct').textContent = me.name ? '@' + me.name : '';
   } else {
-    $('#me-av').innerHTML = '<img src="../icons/icon48.png" alt="">';
+    $('#me-av').innerHTML = `<img src="../icons/${document.documentElement.dataset.matter || 'glass'}.svg" data-logo alt="">`;
     $('#me-name').textContent = 'RoNote';
     $('#acct').textContent = data.state ? t('Non connecté') : t('Chargement…');
   }
