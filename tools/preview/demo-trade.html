@@ -12,9 +12,9 @@
   html, body { margin:0; height:100%; }
   /* Dans le cadre du site : des barres de défilement sombres et fines, pas celles, claires, du système. */
   html, body { color-scheme:dark; scrollbar-width:thin; scrollbar-color:#4a4c4f transparent; }
-  body { background:#191b1d; color:#fff; font:14px "Segoe UI", system-ui, Arial, sans-serif; overflow-y:auto; }
+  body { background:var(--page, #191b1d); color:#fff; font:14px "Segoe UI", system-ui, Arial, sans-serif; overflow-y:auto; }
   a { color:inherit; text-decoration:none; }
-  .nav { display:flex; align-items:center; gap:18px; height:44px; padding:0 18px; background:#232527; border-bottom:1px solid #111214; position:sticky; top:0; z-index:5; }
+  .nav { display:flex; align-items:center; gap:18px; height:44px; padding:0 18px; background:var(--bar, #232527); border-bottom:1px solid var(--bar-line, #111214); position:sticky; top:0; z-index:5; }
   .nav b { font-size:13px; letter-spacing:.02em; }
   .nav span { color:#bdbebe; font-size:13px; }
   .nav .sim { color:#8f9296; font-size:12px; }
@@ -70,6 +70,12 @@
     <div class="trade-buttons"><button type="button">Accept</button><button type="button">Counter</button><button type="button">Decline</button></div>
     <p id="note" role="status"></p></div>
 </div></div></main>
+<script>
+  // `?bg=0f1012` : le fond de la page qui embarque la démo. La page s'y fond (plus de rectangle gris), sa barre reste lisible.
+  { const bg = new URLSearchParams(location.search).get('bg') || '';
+    if (/^[0-9a-f]{6}$/.test(bg)) { const s = document.documentElement.style;
+      s.setProperty('--page', '#' + bg); s.setProperty('--bar', '#' + bg + 'e6'); s.setProperty('--bar-line', '#232527'); } }
+</script>
 <script type="module" src="./demo-trade.js"></script>
 </body>
 </html>

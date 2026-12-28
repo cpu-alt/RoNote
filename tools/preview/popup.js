@@ -191,8 +191,8 @@ const STATE = {
   // Comptes deja vus sur ce navigateur : le menu du portrait les propose.
   accounts: [
     { id: ME, name: 'demotrader', displayName: 'DemoTrader', avatar: face(ME) || null, at: Date.now() },
-    { id: 4242, name: 'demo_alt', displayName: 'Alt du démo', avatar: face(4242) || null, at: Date.now() - 2 * 864e5 },
-    { id: 4343, name: 'mulefarm', displayName: 'mulefarm', avatar: null, at: Date.now() - 9 * 864e5 }
+    { id: 4242, name: 'demo_alt', displayName: PROMO ? 'DemoAlt' : 'Alt du démo', avatar: face(4242) || null, at: Date.now() - 2 * 864e5 },
+    { id: 4343, name: PROMO ? 'demo_vault' : 'mulefarm', displayName: PROMO ? 'DemoVault' : 'mulefarm', avatar: null, at: Date.now() - 9 * 864e5 }
   ],
   inboundCount: CARDS.inbound.length, lastOkAt: Date.now() - 12000, lastError: null,
   // Compteur « Trades envoyés · 24 h » de l'accueil : 37 envois étalés sur la journée.
@@ -293,7 +293,7 @@ const mockRuntime = {
       case 'ronote:refresh':
         // ?slow=1500 : un service worker endormi, qui met son temps à répondre.
         if (SLOW) await new Promise(r => setTimeout(r, SLOW));
-        return { settings: SETTINGS, state: STATE, history: HISTORY, portfolio: FRESH ? [] : series, report: FRESH ? null : report };
+        return { settings: SETTINGS, state: STATE, history: HISTORY, portfolio: FRESH ? [] : shared(series), report: FRESH ? null : shared(report) };
       case 'ronote:hydrate': {
         const all = [...CARDS.inbound, ...CARDS.outbound, ...CARDS.completed, ...OLDER_COMPLETED];
         await new Promise(r => setTimeout(r, 300));
@@ -312,7 +312,7 @@ const mockRuntime = {
         return { trades: all.slice(start, start + 50).map(lite), cursor: start + 50 < all.length ? String(start + 50) : null };
       }
       case 'ronote:portfolio': {
-        if (!FRESH) return { state: STATE, portfolio: series, report };
+        if (!FRESH) return { state: STATE, portfolio: shared(series), report: shared(report) };
         await new Promise(r => setTimeout(r, 1200));
         const rep = FRESH === 'empty' ? portfolioMod.emptyReport(ME) : { ...report, estimated: true, own: true, rank: 0, at: Date.now() };
         STATE.portfolioLast = { v: rep.value, r: rep.rap, at: Date.now() };
@@ -422,7 +422,7 @@ const mockRuntime = {
             last: { rolimons: n - 9 * 6e4, routility: n - 4 * 6e4 }, sent: { rolimons: Array.from({ length: 31 }, (_, i) => n - i * 26 * 6e4), routility: Array.from({ length: 58 }, (_, i) => n - i * 15 * 6e4) },
             relay: { since: n - 5 * 36e5, until: null, sites: ['rolimons', 'routility'], next: { rolimons: n + 17 * 6e4, routility: n + 11 * 6e4 } } });
         }
-        return { cfg: globalThis.__ta, sites: {
+        return { cfg: globalThis.__ta, elite: !new URLSearchParams(location.search).has('noelite'), sites: {   // « Sur le serveur » : réservé à Elite
           rolimons: { name: "Rolimon's", login: 'https://www.rolimons.com/tradeads', state: 'unknown', cooldown: 15, daily: 55, on: globalThis.__ta.sites.rolimons },
           routility: { name: 'RoUtility', origin: 'https://routility.io/*', state: 'ok', account: { name: 'DemoTrader' }, on: globalThis.__ta.sites.routility } } };
       }
@@ -735,6 +735,29 @@ const mockChrome = {
   }
 };
 globalThis.__ronoteMock = mockChrome;
+
+// La démo du site (demo.html) : changer de compte pour de bon. Dans l'extension, c'est roblox.com qui bascule et RoNote
+// suit le nouveau compte ; ici, chaque compte connu a sa part des trades et du portefeuille de démonstration, pour
+// qu'on voie le popup changer : le premier a tout, le deuxième un trade de chaque sorte, le troisième rien.
+const ALL_CARDS = { ...CARDS }, ALL_TRACKED = STATE.tracked;
+let SHARE = 1;
+function shared(x) {
+  if (SHARE === 1) return x;
+  const cut = (o, keys) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, keys.includes(k) && typeof v === 'number' ? Math.round(v * SHARE) : v]));
+  return Array.isArray(x) ? x.map(p => cut(p, ['v', 'r'])) : cut(x, ['value', 'rap']);
+}
+mockChrome.demoSwitch = (id) => {
+  const k = STATE.accounts.findIndex(a => a.id === Number(id));
+  if (k < 0) return false;
+  const a = STATE.accounts[k], n = [Infinity, 1, 0][k] ?? 0;
+  SHARE = [1, 0.18, 0.02][k] ?? 0.02;
+  for (const kind of ['inbound', 'outbound', 'completed']) CARDS[kind] = ALL_CARDS[kind].slice(-n || ALL_CARDS[kind].length);
+  a.at = Date.now();
+  Object.assign(STATE, { userId: a.id, userName: a.displayName, userLogin: a.name, userAvatar: a.avatar, inboundCount: CARDS.inbound.length, tracked: k ? {} : ALL_TRACKED,
+    snapshot: { at: Date.now(), inbound: CARDS.inbound.map(lite), outbound: CARDS.outbound.map(lite), completed: CARDS.completed.map(lite) },
+    portfolioLast: FRESH ? null : { v: Math.round(report.value * SHARE), r: Math.round(report.rap * SHARE), at: Date.now() } });
+  return true;
+};
 
 /* ------------------------- états pour les captures --------------------- */
 

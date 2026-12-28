@@ -8,7 +8,7 @@
      (popup.js). `node tools/demo-site.mjs` en fait le paquet que le site sert ; ici, elle s'ouvre telle quelle :
      http://127.0.0.1:8777/tools/preview/demo.html?lang=en&promo=1 -->
 <style>
-  html, body { margin:0; height:100%; background:transparent; overflow:hidden; }
+  html, body { margin:0; height:100%; background:transparent; overflow:hidden; color-scheme:dark; }
   .frame, iframe { display:block; width:494px; height:600px; border:0; }
   #log { display:none; }
   #toast { position:fixed; left:50%; bottom:46px; transform:translateX(-50%); max-width:360px; margin:0; padding:9px 14px; border-radius:10px;
@@ -31,31 +31,48 @@
     const f = document.getElementById('f');
     // `?hide=tracked,coin` : des onglets que la démo ne montre pas (le site y met ce qui n'est pas encore dans la version
     // publiée). L'onglet du rail et sa ligne dans le menu Premium disparaissent ; le reste du popup n'en sait rien.
-    const hide = (new URLSearchParams(location.search).get('hide') || '').split(',').filter(x => /^[a-z]+$/.test(x));
-    if (hide.length) {
+    // `?bg=0f1012` : le fond de la page qui embarque la démo, pour que le popup s'y fonde au lieu de s'y découper.
+    // Le bandeau « Ton année » (le wrapped) n'est jamais montré : la fonction s'arrête avec l'année.
+    const q = new URLSearchParams(location.search);
+    const hide = (q.get('hide') || '').split(',').filter(x => /^[a-z]+$/.test(x));
+    const bg = /^[0-9a-f]{6}$/.test(q.get('bg') || '') ? '#' + q.get('bg') : '';
+    const ready = new Promise((ok) => {
       const wait = setInterval(() => {
         const d = document.getElementById('f').contentDocument;
         if (!d?.getElementById('acct')) return;
         clearInterval(wait);
         const st = d.createElement('style');
-        st.textContent = hide.map(x => `.tab[data-tab="${x}"],.ph-cell:has([data-go-tab="${x}"])`).join(',') + '{display:none!important}';
+        st.textContent = [...hide.map(x => `.tab[data-tab="${x}"],.ph-cell:has([data-go-tab="${x}"])`), '.h-year'].join(',') + '{display:none!important}'
+          + (bg ? `body{background:${bg}!important}` : '');
         d.head.append(st);
+        ok(d);
       }, 50);
-    }
+    });
+    // Changer de compte : dans l'extension, le clic ouvre roblox.com, qui fait la bascule. Ici le banc bascule lui-même
+    // (popup.js, demoSwitch), puis le popup relit son état comme il le fait quand le compte change pour de bon.
+    ready.then((d) => d.addEventListener('click', (e) => {
+      const el = e.target.closest?.('[data-mm="switch"]');
+      if (!el || !globalThis.__ronoteMock.demoSwitch?.(el.dataset.id)) return;
+      e.preventDefault(); e.stopPropagation();
+      d.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));   // referme le menu du compte
+      d.getElementById('btn-refresh')?.click();
+    }, true));
     // Le site pilote la démo au fil de sa page : {ronoteDemo: {tab, click: [sélecteurs]}} montre un onglet du popup, puis
-    // clique dans l'ordre (ouvrir une fiche, passer en vente groupée). Une demande plus récente annule la précédente.
+    // clique dans l'ordre (ouvrir une fiche, passer en vente groupée). Un sélecteur précédé de « ? » est facultatif : on
+    // le clique s'il est là dans la seconde, sinon on passe. Une demande plus récente annule la précédente.
     let run = 0;
     addEventListener('message', async (e) => {
       const go = e.source === parent && e.origin === location.origin && e.data?.ronoteDemo;
       if (!go || !/^[a-z]+$/.test(go.tab || '')) return;
       const mine = ++run, d = document.getElementById('f').contentDocument;
-      const until = async (test) => { for (let i = 0; i < 200 && mine === run && !test(); i++) await new Promise(r => setTimeout(r, 50)); return mine === run && test(); };
+      const until = async (test, tries = 200) => { for (let i = 0; i < tries && mine === run && !test(); i++) await new Promise(r => setTimeout(r, 50)); return mine === run && test(); };
       if (!await until(() => d.getElementById('acct')?.textContent.startsWith('@'))) return;
       if (d.getElementById('side')) d.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));   // la fiche d'un joueur restée ouverte
       d.querySelector(`.tab[data-tab="${go.tab}"]`)?.click();
-      for (const sel of Array.isArray(go.click) ? go.click : []) {
-        if (!await until(() => d.querySelector(sel))) return;
-        d.querySelector(sel).click();
+      for (const item of Array.isArray(go.click) ? go.click : []) {
+        const opt = item.startsWith('?'), sel = opt ? item.slice(1) : item;
+        if (await until(() => d.querySelector(sel), opt ? 20 : 200)) d.querySelector(sel).click();
+        else if (!opt || mine !== run) return;
       }
     });
     // Le banc écrit dans #log ce que le popup demande au navigateur (un onglet, une fenêtre) : ici, on le dit au visiteur.
