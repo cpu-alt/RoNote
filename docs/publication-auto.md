@@ -120,7 +120,7 @@ met à jour toute seule, fini le module temporaire.
 ## 4. Edge Add-ons (une fois)
 
 Premier envoi à la main, avec [publication-edge.md](publication-edge.md). Ensuite, dans Partner Center › *Publish API* :
-activer la nouvelle expérience, *Create API credentials*, puis trois secrets GitHub :
+activer l’API, puis trois secrets GitHub (la clé : `bash tools/edge-cle.sh`, puis la copier ; contrôle : `gh workflow run stores.yml`) :
 
 | Secret | Valeur |
 |---|---|
