@@ -958,13 +958,20 @@ try {
     check('thèmes : les fonds sont peints en JPEG', /^data:image\/jpeg;base64,/.test(await themes.paintBackground('ocean')), true);
     check('thèmes : le fond du Liquid Glass aussi', /^data:image\/jpeg;base64,.{9999}/.test(await themes.paintBackground('glass', 'aube')), true);
     await import('../src/common/glass-core.js');
-    const glass = await import('../src/common/glass.js');
-    check('verre : distance et direction du bord (côté, coin arrondi, dehors)', [glass.edge(3, 50, 200, 100, 20), glass.edge(20, 0, 200, 100, 20), glass.edge(1, 1, 200, 100, 20)[0] < 0],
+    await import('../src/common/glass.js');
+    check('verre : distance et direction du bord (côté, coin arrondi, dehors)', [globalThis.rnGlass.edge(3, 50, 200, 100, 20), globalThis.rnGlass.edge(20, 0, 200, 100, 20), globalThis.rnGlass.edge(1, 1, 200, 100, 20)[0] < 0],
       [[3, -1, 0], [0, 0, -1], true]);
     const s = { x: 0, v: 0 }; let top = 0, n = 0;
     while (globalThis.rnGlass.spring(s, 1, 17, .42, .016) && n++ < 500) top = Math.max(top, s.x);
     check('verre : le ressort dépasse sa cible, puis s’y pose pour de bon', [top > 1.1 && top < 1.4, s.x, s.v, n < 90], [true, 1, 0, true]);
     check('thèmes : « Thème Roblox » ne pose pas d’image, la page la peint', await themes.paintBackground('glass', 'roblox'), '');
+    const off = new OfflineAudioContext(1, 9600, 48000); let loud = 0, end = 0;
+    globalThis.rnGlass.bubble(off, globalThis.rnGlass.outlet(off), 'down', .5);
+    (await off.startRendering()).getChannelData(0).forEach((v, i) => { loud = Math.max(loud, Math.abs(v)); if (Math.abs(v) > .001) end = i / 48; });
+    check('verre : le bruit de l’appui reste à peine audible et très court', [loud > .005 && loud < .05, end < 90], [true, true]);
+    const lens = globalThis.rnGlass.lenses(), pair = [0, 1].map(() => { const e = document.body.appendChild(document.createElement('i')); e.style.cssText = 'display:block;width:90px;height:40px;border-radius:12px'; lens.add(e); return e; });
+    check('verre : deux vitres de même taille partagent la même lentille, tout part à l’arrêt', [new Set(pair.map(e => e.style.getPropertyValue('--gl-lens'))).size, (lens.stop(), pair.map(e => e.style.getPropertyValue('--gl-lens')).join(''))], [1, '']);
+    pair.forEach(e => e.remove());
     // src/common/skin.js : script classique, dans sa propre page.
     const f = document.createElement('iframe');
     document.body.append(f);

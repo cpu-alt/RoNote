@@ -1,6 +1,6 @@
 /**
  * ==========================================================================
- *  LIQUID GLASS : LE TOUCHER ET LES BRUITS
+ *  LIQUID GLASS : LA LENTILLE, LE TOUCHER, LES BRUITS
  * --------------------------------------------------------------------------
  *  Commun au popup, aux réglages, au Mass send (common/glass.js) et aux pages
  *  Roblox (content/page-glass.js), d'où un script classique : une page Roblox
@@ -12,9 +12,17 @@
  *  ressort : c'est leur léger décalage qui fait la matière. Le survol, lui, est
  *  sans rebond : on traverse une liste cent fois par jour, elle doit rester calme.
  *
- *  Les bruits. Trois ou quatre bulles très courtes, fabriquées à la volée, un
- *  peu différentes à chaque fois. Rien au survol. Le moteur audio s'endort
- *  après quelques secondes : endormi, il ne coûte rien.
+ *  Les bruits. Une touche feutrée à l'appui, une note sur un interrupteur, à la
+ *  limite de l'audible (MYd, 28 déc. : la première version était « abusée »).
+ *  Rien au survol ni à la relâche. Le moteur audio s'endort après quelques secondes.
+ *
+ *  La lentille. Le bord d'une vitre dévie ce qui passe derrière : une image de
+ *  déplacement (de combien et vers où, pixel par pixel), calculée à la taille de
+ *  l'élément, est donnée à `backdrop-filter: url(#…)`. Les trois couleurs sont
+ *  déviées un peu différemment, comme dans un vrai verre, et un filet de lumière
+ *  suit l'arête. Un filtre par TAILLE, pas par élément : les lignes d'une liste
+ *  partagent le même. Chromium seul le sait ; ailleurs la vitre garde son flou.
+ *  D'après shuding/liquid-glass et archisvaze/liquid-glass (MIT), réécrit ici.
  *
  *  Ressorts : formule et point de départ de bilalgursen/liquid-glass (MIT).
  * ==========================================================================
@@ -42,11 +50,11 @@
 
   /**
    * Branche le toucher sur `root`. `selector` : ce qui se touche ; `still` : ce qui, dedans, ne penche pas ;
-   * `play(nom)` : le bruit à faire. Les panneaux de RoNote sur Roblox vivent dans des racines fermées, d'où `roots`.
+   * `play()` : le bruit de l'appui. Les panneaux de RoNote sur Roblox vivent dans des racines fermées, d'où `roots`.
    */
   function touch({ root = document, selector, still = '', play = () => {}, signal }) {
     const calm = matchMedia('(prefers-reduced-motion: reduce)'), live = new Map();
-    let frame = 0, last = 0, scrolled = 0, pressed = false;
+    let frame = 0, last = 0, scrolled = 0;
 
     function step(now) {
       const dt = Math.min(.032, Math.max(.001, (now - last) / 1000));
@@ -104,52 +112,153 @@
     on('pointerdown', (e) => {
       const el = hit(e);
       if (!el || e.button || el.matches(':disabled, [aria-disabled=true]')) return;
-      play('down'); pressed = true;
+      play('down');
       const s = calm.matches ? null : grab(el);
       if (s) { s.feel = 'down'; wake(); }
     });
-    const release = (e) => {
-      if (pressed && e.type === 'pointerup') play('up');
-      pressed = false;
+    const release = () => {
       for (const s of live.values()) if (s.feel === 'down') { s.feel = 'jelly'; wake(); }
     };
     for (const type of ['pointerup', 'pointercancel', 'dragstart']) on(type, release, document);
     signal?.addEventListener('abort', () => { cancelAnimationFrame(frame); for (const el of live.keys()) clear(el); live.clear(); });
   }
 
+  /** La lumière suit la souris sur la vitre survolée (`--mx`, `--my`), une fois par image au plus. */
+  function glow({ selector, signal }) {
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    let lit = null, at = null;
+    document.addEventListener('pointermove', (e) => {
+      if (calm.matches || e.pointerType === 'touch') return;
+      if (!at) requestAnimationFrame(() => {
+        const { target, clientX, clientY } = at, el = target.closest?.(selector) ?? null;
+        at = null;
+        if (lit && lit !== el) { lit.style.removeProperty('--mx'); lit.style.removeProperty('--my'); }
+        lit = signal.aborted ? null : el;
+        if (!lit) return;
+        const r = lit.getBoundingClientRect();
+        lit.style.setProperty('--mx', `${Math.round(clientX - r.left)}px`); lit.style.setProperty('--my', `${Math.round(clientY - r.top)}px`);
+      });
+      at = e;
+    }, { passive: true, signal });
+  }
+
+  /* -------------------------------- la goutte ------------------------------- */
+
+  const px = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, `${v}px`]));
+  /** La place d'un élément, par son centre : touché, il est gonflé, son coin a bougé mais pas son milieu. */
+  const around = (box, el, x = 0, y = 0) => ({ left: box.left + (box.width - el.offsetWidth) / 2 - x, top: box.top + (box.height - el.offsetHeight) / 2 - y, width: el.offsetWidth, height: el.offsetHeight });
+
+  /** D'une place à l'autre : la goutte couvre d'abord les deux, amincie, puis se rassemble à l'arrivée. */
+  function stretch(from, to) {
+    const [at, len, side, wide] = Math.abs(to.top - from.top) > Math.abs(to.left - from.left) ? ['top', 'height', 'left', 'width'] : ['left', 'width', 'top', 'height'];
+    const a = Math.min(from[at], to[at]), b = Math.max(from[at] + from[len], to[at] + to[len]);
+    const thin = Math.min(8, (b - a) / 22);                  // plus le chemin est long, plus la goutte s'amincit
+    const mid = { [at]: a, [len]: b - a, [side]: (from[side] + to[side]) / 2 + thin / 2, [wide]: Math.max(18, (from[wide] + to[wide]) / 2 - thin) };
+    return [{ ...px(from), easing: 'cubic-bezier(.4, 0, .7, .4)' }, { ...px(mid), offset: .38, easing: 'cubic-bezier(.2, 1.3, .4, 1)' }, px(to)];
+  }
+  /** Une goutte claire part de l'ancien choix `old` et se pose sur `el`. */
+  function travel(old, el, radius) {
+    const lens = Object.assign(document.createElement('span'), { className: 'gl-lens' });
+    lens.setAttribute('aria-hidden', 'true');
+    lens.style.borderRadius = radius;
+    document.body.append(lens);              // sur la page : la rangée peut être redessinée par ce clic
+    const move = lens.animate(stretch(around(old.getBoundingClientRect(), old), around(el.getBoundingClientRect(), el)), { duration: 420, fill: 'forwards' });
+    move.onfinish = () => { lens.animate({ opacity: 0 }, { duration: 140, fill: 'forwards' }).onfinish = () => lens.remove(); };
+  }
+
+  /* ------------------------------- la lentille ------------------------------ */
+
+  const BEZEL = 20, PULL = 42;            // largeur du bord courbe, déviation au plus fort (px)
+  const NS = 'http://www.w3.org/2000/svg';
+
+  /** Distance au bord (positive dedans) et direction du bord le plus proche, pour un rectangle arrondi. */
+  function edge(x, y, w, h, r) {
+    const cx = x - w / 2, cy = y - h / 2, sx = cx < 0 ? -1 : 1, sy = cy < 0 ? -1 : 1;
+    const qx = Math.abs(cx) - w / 2 + r, qy = Math.abs(cy) - h / 2 + r;
+    if (qx > 0 && qy > 0) { const l = Math.hypot(qx, qy); return [r - l, sx * qx / l, sy * qy / l]; }
+    return qx > qy ? [r - qx, sx, 0] : [r - qy, 0, sy];
+  }
+
+  /** Les deux images du filtre : le déplacement (rouge = x, vert = y, 128 = rien) et le filet de lumière. */
+  function maps(w, h, r) {
+    const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d');
+    const move = g.createImageData(w, h), shine = g.createImageData(w, h), b = Math.min(BEZEL, w / 2, h / 2);
+    new Uint32Array(move.data.buffer).fill(0xff808080);           // le milieu ne dévie rien
+    const rim = Math.ceil(Math.max(b, r));                        // seul le tour se calcule : le milieu est plat
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (x === rim && y >= rim && y < h - rim && w > 2 * rim) x = w - rim;
+      const [d, nx, ny] = edge(x + .5, y + .5, w, h, r), i = (y * w + x) * 4;
+      const k = d >= b ? 0 : (1 - Math.max(0, d) / b) ** 2.2;
+      move.data[i] = 128 - 127 * nx * k; move.data[i + 1] = 128 - 127 * ny * k;
+      // La lumière vient d'en haut à gauche et ressort en bas à droite.
+      const lit = Math.abs(nx * -.5 + ny * -.866) ** 1.6, line = Math.exp(-((d - .6) ** 2) / .5) + .13 * k;
+      shine.data[i] = shine.data[i + 1] = shine.data[i + 2] = 255; shine.data[i + 3] = d < 0 ? 0 : 205 * line * (.08 + .92 * lit);
+    }
+    return [move, shine].map(im => { g.putImageData(im, 0, 0); return c.toDataURL(); });
+  }
+
+  /** Un atelier de lentilles. `add(el, '::before')` : la vitre est peinte par ce pseudo-élément. */
+  function lenses() {
+    const worn = new Map(), cut = new Map();                      // élément -> { part, size } ; taille -> filtre
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.style.cssText = 'position:absolute;width:0;height:0;pointer-events:none';
+    const resized = new ResizeObserver((all) => { for (const e of all) if (worn.has(e.target)) fit(e.target); });
+    let count = 0;
+
+    function filter(size, w, h, r) {
+      if (cut.has(size)) return cut.get(size).id;
+      const [move, shine] = maps(w, h, r), box = `x="0" y="0" width="${w}" height="${h}"`, f = document.createElementNS(NS, 'filter');
+      // Une seule couleur gardée par passage : la matrice éteint les deux autres.
+      const pass = ['1 0 0 0 0 0 0 0 0 0 0 0 0 0 0', '0 0 0 0 0 0 1 0 0 0 0 0 0 0 0', '0 0 0 0 0 0 0 0 0 0 0 0 1 0 0'].map((m, i) =>
+        `<feDisplacementMap in="SourceGraphic" in2="m" scale="${PULL * [1.12, 1, .88][i]}" xChannelSelector="R" yChannelSelector="G"/>
+         <feColorMatrix values="${m} 0 0 0 1 0" result="c${i}"/>`).join('');
+      // Un identifiant neuf à chaque taille : Chromium garde sinon l'ancien rendu.
+      for (const [k, v] of Object.entries({ id: `gl-lens-${++count}`, x: 0, y: 0, width: w, height: h, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })) f.setAttribute(k, v);
+      f.innerHTML = `<feImage href="${move}" ${box} preserveAspectRatio="none" result="m"/>${pass}
+        <feBlend in="c0" in2="c1" mode="screen" result="rg"/><feBlend in="rg" in2="c2" mode="screen" result="glass"/>
+        <feImage href="${shine}" ${box} preserveAspectRatio="none" result="s"/><feComposite in="s" in2="glass" operator="over"/>`;
+      svg.append(f); cut.set(size, f);
+      return f.id;
+    }
+    function fit(el) {
+      const lens = worn.get(el), s = getComputedStyle(el, lens.part);
+      const w = Math.round(lens.part ? parseFloat(s.width) : el.offsetWidth), h = Math.round(lens.part ? parseFloat(s.height) : el.offsetHeight);
+      if (!(w >= 24 && h >= 24)) return;                          // caché, ou replié
+      const r = Math.min(parseFloat(s.borderTopLeftRadius) || 0, w / 2, h / 2), size = `${w} ${h} ${r}`;
+      if (lens.size === size) return;
+      lens.size = size;
+      el.style.setProperty('--gl-lens', `url(#${filter(size, w, h, r)})`);
+      if (cut.size < 12) return;                                  // un panneau qu'on élargit à la souris laisse une taille par image
+      for (const e of worn.keys()) if (!e.isConnected) { resized.unobserve(e); worn.delete(e); }
+      const used = new Set([...worn.values()].map(l => l.size));
+      for (const [k, f] of cut) if (!used.has(k)) { f.remove(); cut.delete(k); }
+    }
+    return {
+      add(el, part = null) {
+        if (!navigator.userAgentData || worn.has(el)) return;
+        if (!svg.isConnected) document.body.append(svg);
+        worn.set(el, { part, size: '' }); fit(el); resized.observe(el, { box: 'border-box' });
+      },
+      stop() { resized.disconnect(); for (const el of worn.keys()) el.style.removeProperty('--gl-lens'); worn.clear(); cut.clear(); svg.remove(); }
+    };
+  }
+
   /* --------------------------------- bruits -------------------------------- */
 
-  /** Écrit le bruit `kind` dans le contexte audio `ac` : [note de départ, d'arrivée, durée, force, retard], et un souffle. */
-  const BUBBLES = {
-    down: { notes: [[250, 128, .1, .55, 0]], puff: [620, 260, .06, .2] },                  // on enfonce : la bulle descend
-    up: { notes: [[190, 400, .11, .34, 0]], puff: [420, 900, .05, .09] },                  // on relâche : elle remonte
-    on: { notes: [[262, 392, .13, .42, 0], [392, 587, .16, .3, .07]] },
-    off: { notes: [[392, 294, .13, .38, 0], [294, 196, .16, .28, .07]] },
-    slide: { notes: [[220, 330, .24, .2, 0]], puff: [380, 1100, .22, .13] }                // le choix qui glisse
-  };
+  /** [note de départ, d'arrivée, durée, force] : une seule note, très courte. */
+  const BUBBLES = { down: [310, 220, .055, .5], on: [330, 415, .08, .42], off: [330, 262, .08, .42] };
   function bubble(ac, out, kind, wild = Math.random()) {
-    const b = BUBBLES[kind];
-    if (!b) return;
-    const t0 = ac.currentTime + .004, tune = 1 + (wild - .5) * .12;
-    const shape = (g, at, dur, force) => { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(force, at + .007); g.gain.exponentialRampToValueAtTime(.0008, at + dur); };
-    for (const [from, to, dur, force, late] of b.notes) {
-      const o = ac.createOscillator(), g = ac.createGain(), at = t0 + late;
-      o.frequency.setValueAtTime(from * tune, at); o.frequency.exponentialRampToValueAtTime(to * tune, at + dur * .8);
-      shape(g, at, dur, force); o.connect(g).connect(out); o.start(at); o.stop(at + dur + .02);
-    }
-    if (b.puff) {
-      const [from, to, dur, force] = b.puff, n = Math.ceil(ac.sampleRate * dur), buf = ac.createBuffer(1, n, ac.sampleRate), data = buf.getChannelData(0);
-      for (let i = 0; i < n; i++) data[i] = Math.random() * 2 - 1;
-      const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-      s.buffer = buf; f.type = 'bandpass'; f.Q.value = 1.2;
-      f.frequency.setValueAtTime(from, t0); f.frequency.exponentialRampToValueAtTime(to, t0 + dur);
-      shape(g, t0, dur, force); s.connect(f).connect(g).connect(out); s.start(t0);
-    }
+    const [from, to, dur, force] = BUBBLES[kind], tune = 1 + (wild - .5) * .08, at = ac.currentTime + .004;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.setValueAtTime(from * tune, at); o.frequency.exponentialRampToValueAtTime(to * tune, at + dur * .8);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(force, at + .01); g.gain.exponentialRampToValueAtTime(.0008, at + dur);
+    o.connect(g).connect(out); o.start(at); o.stop(at + dur + .02);
   }
-  /** La sortie : assourdie et basse, un bruit de doigt et non une alerte. */
+  /** La sortie : assourdie et très basse, un bruit de doigt et non une alerte. */
   function outlet(ac) {
     const soft = ac.createBiquadFilter(), g = ac.createGain();
-    soft.type = 'lowpass'; soft.frequency.value = 1900; g.gain.value = .2;
+    soft.type = 'lowpass'; soft.frequency.value = 900; g.gain.value = .05;
     soft.connect(g).connect(ac.destination);
     return soft;
   }
@@ -157,7 +266,7 @@
   const heard = {};
   function sound(kind) {
     const now = performance.now();
-    if (now - (heard[kind] ?? -99) < 45) return;                  // deux fois le même, collés, feraient un clic sec
+    if (now - (heard[kind] ?? -99) < 90) return;                  // deux collés feraient un clic sec
     heard[kind] = now;
     try {
       ac ||= new AudioContext({ latencyHint: 'interactive' }); out ||= outlet(ac);
@@ -166,5 +275,5 @@
     } catch { /* pas de sortie audio : le toucher suffit */ }
   }
 
-  globalThis.rnGlass = { spring, touch, sound, bubble, outlet, BUBBLES };
+  globalThis.rnGlass = { spring, touch, glow, travel, stretch, around, px, edge, lenses, sound, bubble, outlet, BUBBLES };
 })();

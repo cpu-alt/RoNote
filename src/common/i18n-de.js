@@ -1183,7 +1183,7 @@ export const DE = {
   "Ce qu'on voit à travers les vitres. « Thème Roblox » prend les couleurs du thème choisi sur ton compte Roblox, et change avec lui.": "Was man durch das Glas sieht. „Roblox-Design“ nimmt die Farben des Designs deines Roblox-Kontos und ändert sich mit ihm.",
   "Thème Roblox": "Roblox-Design",
   "Petits bruits": "Leise Geräusche",
-  "Une bulle discrète quand tu appuies et relâches, dans RoNote et sur Roblox.": "Eine leise Blase beim Drücken und Loslassen, in RoNote und auf Roblox.",
+  "Une touche feutrée, à peine audible, quand tu appuies, dans RoNote et sur Roblox.": "Ein gedämpfter, kaum hörbarer Ton beim Drücken, in RoNote und auf Roblox.",
   "Lac": "See",
   "Aube": "Morgenrot",
   "Sauge": "Salbei",

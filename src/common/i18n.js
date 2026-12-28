@@ -1294,7 +1294,7 @@ const EN = {
   "Ce qu'on voit à travers les vitres. « Thème Roblox » prend les couleurs du thème choisi sur ton compte Roblox, et change avec lui.": "What you see through the glass. “Roblox theme” takes the colors of the theme set on your Roblox account, and follows it.",
   "Thème Roblox": "Roblox theme",
   "Petits bruits": "Soft sounds",
-  "Une bulle discrète quand tu appuies et relâches, dans RoNote et sur Roblox.": "A quiet bubble when you press and release, in RoNote and on Roblox.",
+  "Une touche feutrée, à peine audible, quand tu appuies, dans RoNote et sur Roblox.": "A muffled, barely audible touch when you press, in RoNote and on Roblox.",
   "Lac": "Lake",
   "Aube": "Dawn",
   "Sauge": "Sage",
