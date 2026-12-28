@@ -13,7 +13,7 @@ import { profitBases, profitFromHistory } from './profit.js';
 import { cabine } from './cabine.js';
 import { wrappedStep, wrappedData, wrappedPrepare, wrappedPrices } from './wrapped.js';
 import { pageDetail, analyzePage, capturedForPage, resolveNames, findByName, addKnownInstances, goneItems } from '../common/page-trade.js';
-import { setLang, t, t as tr } from '../common/i18n.js';   // `tr` : là où `t` désigne un trade
+import { loadLang, setLang, t, t as tr } from '../common/i18n.js';   // `tr` : là où `t` désigne un trade
 import { syncNow, isSettingsChange, notifiedElsewhere, shareNotifs, closedElsewhere, leaveSync } from '../common/sync.js';
 import { NEURONAL } from '../common/defaults.js';
 import { MASS_SEND } from '../common/flags.js';
@@ -53,6 +53,9 @@ import { alarmSlot as massAlarmSlot, massTick, startJob as massStart, controlJob
   getJobs as massJobs, listFlows as massFlows, saveFlow as massSaveFlow, deleteFlow as massDeleteFlow, massWatch, needsElite as massNeedsElite,
   twoStepWaiting as massTwoStepWaiting, twoStepDone as massTwoStepDone, updateJob as massUpdate, rearmJobs as massRearm } from './mass.js';
 import { updateInfo, checkForUpdate, installNow, onUpdateAvailable } from './update.js';
+
+/** La langue des réglages, dictionnaire compris (common/lang/). */
+const useLang = async (lang) => { await loadLang(lang); setLang(lang); };
 
 const ALARM = 'ronote:poll';
 const HYDRATE_PARALLEL = 3;   // trades evalues en meme temps pour le popup
@@ -156,7 +159,7 @@ B.runtime.onInstalled.addListener(async (details) => {
   await installHeaderRules();
   await safe(syncHelloScript);
   const settings = await getSettings();
-  setLang(settings.lang);
+  await useLang(settings.lang);
   await configureAlarm(settings);
   await applySidePanel(settings);
   await safe(() => syncAdFree(settings));
@@ -874,7 +877,7 @@ async function tick(reason = 'manual') {
   let settings = null, after = null;
   try {
     settings = await getSettings();
-    setLang(settings.lang);
+    await useLang(settings.lang);
     if (!settings.enabled) return;
 
     const [state, streams] = await holdStore();
@@ -1170,7 +1173,7 @@ async function afterSend(tradeId, partner = null, counter = false) {
 async function syncFromCloud() {
   const settings = await syncNow(cleanSettings);
   if (!settings) return;
-  setLang(settings.lang);
+  await useLang(settings.lang);
   await configureAlarm(settings);
   await applySidePanel(settings);
   await safe(() => syncAdFree(settings));
@@ -1292,7 +1295,7 @@ B.notifications.onButtonClicked?.addListener(async (id, idx) => {
   if (idx === 0 && rec.url) await openUrl(rec.url);
   if (idx === 1 && rec.userId) {
     const settings = await getSettings();
-    setLang(settings.lang);          // réveil à froid par ce clic : la langue n'est pas encore posée
+    await useLang(settings.lang);          // réveil à froid par ce clic : la langue n'est pas encore posée
     if (!settings.ignoredUsers.some(u => Number(u.id) === Number(rec.userId))) {
       await saveSettings((cur) => cur.ignoredUsers.some(u => Number(u.id) === Number(rec.userId)) ? null
         : { ignoredUsers: [...cur.ignoredUsers, { id: rec.userId, name: rec.userName }] });
@@ -1445,7 +1448,7 @@ async function profileNeuronal(id) {
 /** Les reglages, si Rolimon's est active ; la langue suit, pour le message d'erreur. */
 async function rolimonsOn() {
   const settings = await getSettings();
-  setLang(settings.lang);
+  await useLang(settings.lang);
   return settings.useRolimons ? settings : null;
 }
 
@@ -2325,7 +2328,7 @@ async function handleMessage(msg, sender = null) {
       if (!(id > 0)) return { error: 'identifiant invalide' };
       const settings = await getSettings();
       if (settings.profileCard === false || settings.useRolimons === false) return { off: true };
-      setLang(settings.lang);
+      await useLang(settings.lang);
       const [res, history] = await Promise.all([
         readThrough({ key: 'profileCards2', id, field: 'card', ttl: PLAYER_TTL, cap: PLAYER_CAP }, () => profileCard(id, settings)),
         getHistory()
@@ -2860,7 +2863,7 @@ async function handleMessage(msg, sender = null) {
     }
     case 'ronote:settings': {
       const settings = await saveSettings(msg.patch || {});
-      setLang(settings.lang);
+      await useLang(settings.lang);
       // Un journal raccourci l'est tout de suite, pas au prochain evenement.
       if (msg.patch?.historyLimit) await pushHistory([], settings.historyLimit, true);
       // L'historique d'envoi coupe : ce qui avait ete garde s'efface avec lui.
@@ -2881,7 +2884,7 @@ async function handleMessage(msg, sender = null) {
       const raw = { ...(msg.settings || {}) };
       for (const k of msg.keep || []) if (k in cur) raw[k] = cur[k];
       const settings = await replaceSettings(raw);
-      setLang(settings.lang);
+      await useLang(settings.lang);
       await configureAlarm(settings);
       await applySidePanel(settings);
       await safe(() => syncAdFree(settings));
@@ -2890,7 +2893,7 @@ async function handleMessage(msg, sender = null) {
     }
     case 'ronote:test': {
       const settings = await getSettings();
-      setLang(settings.lang);
+      await useLang(settings.lang);
       // Un trade d'exemple, jugé comme un vrai : un projected reçu, compté selon les réglages.
       const it = (name, value, extra = {}) => ({ name, value, rap: value, prudent: value, ...extra });
       const analysis = {

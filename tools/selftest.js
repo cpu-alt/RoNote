@@ -463,18 +463,14 @@ try {
   // jamais illisible : c'est tout l'interet de ne pas utiliser de cles.
   check('phrase inconnue : repli sur le francais',
     i18n.t('Une phrase jamais traduite'), 'Une phrase jamais traduite');
-  check('resolveLang', [i18n.resolveLang('fr'), i18n.resolveLang('en'), i18n.resolveLang('de'), i18n.resolveLang('zz')],
-    ['fr', 'en', 'de', i18n.resolveLang('auto')]);
+  check('resolveLang', [i18n.resolveLang('fr'), i18n.resolveLang('en'), i18n.resolveLang('de'), i18n.resolveLang('pt'), i18n.resolveLang('zz')],
+    ['fr', 'en', 'de', 'pt', i18n.resolveLang('auto')]);
 
-  // L'allemand : chaque phrase anglaise a sa traduction, avec les mêmes {variables} ; une phrase
-  // absente retombe sur l'anglais, pas sur le français.
-  const { DE } = await import('../src/common/i18n-de.js');
-  const enDict = i18n.dictFor('en');
-  const vars = (s) => (String(s).match(/\{\w+\}/g) || []).sort().join();
-  check('allemand : toutes les phrases traduites', Object.keys(enDict).filter(k => !(k in DE)), []);
-  check('allemand : mêmes {variables} que l’anglais', Object.keys(DE).filter(k => vars(DE[k]) !== vars(enDict[k] ?? k)), []);
-  i18n.setLang('de');
-  check('allemand : traduit', i18n.t('Vous donnez'), DE['Vous donnez']);
+  // Les autres langues, chargées à la demande (leur contenu : tools/test-i18n.mjs).
+  i18n.setLang('pt');
+  check('langue pas encore chargée : anglais, pas français', i18n.t('Vous donnez'), 'You give');
+  await i18n.loadLang('pt'); await i18n.loadLang('de');
+  check('langues chargées : traduites', ['pt', 'de'].map(l => { i18n.setLang(l); return ![ 'You give', 'Vous donnez' ].includes(i18n.t('Vous donnez')); }), [true, true]);
   i18n.setLang('fr');
 
   /* Couverture : toute phrase passee a t() doit exister en anglais, sinon
@@ -509,7 +505,7 @@ try {
     'projected', 'rare', 'value', 'Notifications', 'Maintenance', 'Test',
     'Volume', 'Ping', '1 minute', '2 minutes', '5 minutes', '15 min',
     'Value {v}', 'RAP {v}', 'Value {a} vs RAP {b}', 'Total value', 'proj',
-    'Français', 'English', 'Deutsch', 'bundles', 'Volume', 'Notifications', 'Ping', 'Flex', 'Popup', 'Format', 'Style', 'Interface', 'Neuronal', 'Discord',
+    'Français', 'English', 'Deutsch', 'Español', 'Português (Brasil)', 'Italiano', 'Bahasa Indonesia', 'bundles', 'Volume', 'Notifications', 'Ping', 'Flex', 'Popup', 'Format', 'Style', 'Interface', 'Neuronal', 'Discord',
     'Deals', 'Premium', 'Pause', 'Trades', 'My items', 'Trade ads', 'Watchlist', "Rolimon's", 'Trading',
     'Values', 'Values {ago}', 'Value changes', 'Style', 'Upgrade', 'Downgrade', 'vs RAP', 'vs value', 'Best price', 'RoUtility', 'Menu', 'Mass send', 'Liquid Glass', 'Graphite']);
   const reallyMissing = [...missingT].filter(x => !SAME.has(x));
@@ -949,7 +945,7 @@ try {
   //     que l'apparence.
   {
     const themes = await import('../src/options/themes.js');
-    check('thèmes : chacun a son interface et rien que des réglages connus', themes.THEMES.map(th => [th.ui, Object.keys(th.settings).every(k => themes.THEME_KEYS.includes(k))]), [['glass', true], ['void', true], ['neko', true], ['neuronal', true], ['classic', true], ['retro', true]]);
+    check('thèmes : chacun a son interface et rien que des réglages connus', themes.THEMES.map(th => [th.ui, Object.keys(th.settings).every(k => themes.THEME_KEYS.includes(k))]), [['glass', true], ['void', true], ['neko', true], ['neuronal', true], ['classic', true], ['y2017', true], ['retro', true]]);
     const scenes = await import('../src/options/scenes.js'), box = document.body.appendChild(document.createElement('div'));
     box.innerHTML = '<button class="live" style="width:200px;height:100px"></button>'; scenes.playScenes(box);
     const tile = box.firstChild, r = tile.getBoundingClientRect();
@@ -990,15 +986,15 @@ try {
     const sk = d.createElement('script'); sk.src = new URL('../src/common/skin.js', import.meta.url).href; sk.dataset.page = 'popup';
     await new Promise(r => { sk.onload = r; d.head.append(sk); });
     const wear = f.contentWindow.rnSkin, looks = [];
-    for (const ui of ['glass', 'void', 'retro', 'neko', 'classic', 'nimporte']) { wear(ui, 'nimporte'); looks.push(seen()); }
-    check('thèmes : chacun a sa matière et ses feuilles, un inconnu donne Neuronal', looks, [[null, 'glass', 'glass.css'], ['void', 'glass', 'glass.css,void.css'], ['retro', null, 'clair.css,retro.css'], ['neko', null, 'clair.css,neko.css'], ['classic', null, 'classic.css'], ['neuronal', null, 'synapse.css']]);
+    for (const ui of ['glass', 'void', 'retro', 'y2017', 'neko', 'classic', 'nimporte']) { wear(ui, 'nimporte'); looks.push(seen()); }
+    check('thèmes : chacun a sa matière et ses feuilles, un inconnu donne Neuronal', looks, [[null, 'glass', 'glass.css'], ['void', 'glass', 'glass.css,void.css'], ['retro', null, 'clair.css,retro.css'], ['y2017', null, 'clair.css,y2017.css'], ['neko', null, 'clair.css,neko.css'], ['classic', null, 'classic.css'], ['neuronal', null, 'synapse.css']]);
     // Cinq choix d'affilée : seul le moteur du dernier tourne.
     const net = await wait(() => d.querySelector('.syn')), left = !!d.querySelector('.gl-drop');
     wear('retro'); const drop = await wait(() => d.querySelector('.gl-drop')); wear('classic'); const plain = await wait(() => !d.querySelector('.gl-drop'));
     check('thèmes : un moteur à la fois', [net, left, drop, plain, !!d.querySelector('.syn')], [true, false, true, true, false]);
     const neko = await import('../src/common/neko.js'); neko.start();
     document.dispatchEvent(new PointerEvent('pointerdown', { clientX: 20, clientY: 20 }));
-    const paws = document.querySelectorAll('.nk-paw').length; neko.stop();
+    const paws = document.querySelectorAll('.nk-paw:not(.nk-heart)').length; neko.stop();
     check('neko : une patte par clic, plus rien à l’arrêt', [paws, document.querySelectorAll('.nk-paw').length], [matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, 0]);
     const { weave, spread } = await import('../src/common/synapse.js'), web = weave(500, 400), reach = spread(web.cells, 0), first = web.cells[0].near[0];
     check('neuronal : le signal suit les liens et s’éteint', [reach[0], reach[first.to] <= first.len, web.links.every(l => Math.abs(reach[l.a] - reach[l.b]) <= l.len + .01 || !isFinite(reach[l.a] + reach[l.b])), reach.every(v => v < 460 || v === Infinity)], [0, true, true, true]);

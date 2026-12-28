@@ -1,0 +1,128 @@
+/* ==========================================================================
+   RoNote : « Roblox 2017 »
+   --------------------------------------------------------------------------
+   Le site de cette année-là : la barre bleue, la page gris clair, des cartes blanches presque carrées à l'ombre légère,
+   des titres fins, des boutons bleu clair, des avatars dans un rond blanc. Rien ne brille, rien n'a de relief.
+   Source Sans était sa police ; absente du PC, Segoe UI fine en est proche. Les couleurs pour fond clair : clair.css.
+   ========================================================================== */
+
+[data-matter=y2017] {
+  --nav: #0074bd; --sky: #00a2ff; --thin: "Source Sans Pro", "Source Sans 3", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --lift: 0 1px 4px rgba(25, 25, 25, .3);
+  --bg:        #e3e3e3;
+  --panel:     #fff;
+  --surface:   #fff;
+  --surface-2: #f2f2f2;
+  --surface-3: #e3e3e3;
+  --sel:       #d9effc;
+  --line:      #d4d4d4;
+  --line-2:    #b8b8b8;
+  --line-soft: #e3e3e3;
+
+  --fg:    #191919;
+  --dim:   #565656;
+  --faint: #696969;
+
+  --accent:      #006aad;
+  --accent-fill: #0084d8;
+  --accent-soft: #e0f2fe;
+  --win:  #00783a;
+  --loss: #c21a13;
+  --warn: #8a5000;
+  --even: #696969;
+  --face: #6b3fa8;
+  --spec: #96430b;
+  --r-sm: 3px; --r-md: 3px; --r-lg: 3px;
+  color-scheme: light;
+  --on-accent: #005a94; --win-soft: #dcf5e6; --loss-soft: #fde3e1; --loss-ink: #a3140e; --warn-soft: #fdeecb; --face-soft: #ece2f8;   /* clair.css */
+}
+[data-matter=y2017] body { font-family: var(--thin); letter-spacing: 0; background: var(--bg); }
+[data-matter=y2017] ::selection { background: #a8dcff; color: #191919; }
+
+/* La carte : du blanc, trois pixels d'arrondi, une ombre. */
+[data-matter=y2017] :is(.panel, .jr-day, .tc, .w-hero, .z-hero, .p-hero, .ls, .cf-table, .rc-open, .w-sh-chart, .h-tiles, .w-tiles, .h-news, .ph-card, .ph-hero, .pf-card, .g-card, .zoom-card, .me-menu, .qj-box, .rn-toast, .fp, .if-sug, .group, .hero, .saved, .h-seg, .h-join, .pf-head) {
+  border: 0; border-radius: 3px; background: var(--surface); box-shadow: var(--lift);
+}
+[data-matter=y2017] :is(.tc, .h-news, .ph-card, .pf-card):hover { box-shadow: 0 2px 9px rgba(25, 25, 25, .38); }
+[data-matter=y2017] .h-seg.on { box-shadow: var(--lift), inset 0 -4px 0 var(--sky); }
+[data-matter=y2017] :is(.h-year, .ta-head, .rel, .tc-tile, .h-news-ic, .jr-ic, .brand-ic) { border-radius: 3px; }
+[data-matter=y2017] .h-year { background: var(--nav); } [data-matter=y2017] .h-year:hover { background: #0080d0; }
+/* Les grands chiffres et les titres : fins, comme « Hello ». */
+[data-matter=y2017] :is(.w-hero, .p-hero, .h-tiles, .w-tiles) :is(.hero-v, .w-val, .p-val) { font-weight: 300; }
+[data-matter=y2017] :is(.h-segs-l, .ph-sec h3, .list > .h-link, .list > .panel-h, .list > .jr-dh, .list > .det-h) { color: #3c3c3c; font-size: 17px; font-weight: 300; text-transform: none; letter-spacing: 0; }
+[data-matter=y2017] .tc-bal.win { background: var(--win-soft); } [data-matter=y2017] .tc-bal.loss { background: var(--loss-soft); } [data-matter=y2017] .tc-bal.unknown { background: var(--face-soft); }
+[data-matter=y2017] .tc-pill { border-radius: 3px; } [data-matter=y2017] .tc-pill.win { background: var(--win-soft); color: #005c2c; } [data-matter=y2017] .tc-pill.loss { background: var(--loss-soft); color: var(--loss-ink); } [data-matter=y2017] .tc-pill.unknown { background: var(--face-soft); color: #55288c; }
+[data-matter=y2017] :is(.tc-side.get .tc-side-h, .tc-rbx) { color: var(--win); }
+[data-matter=y2017] .tc-tile { background: var(--surface-2); }
+[data-matter=y2017] .chip { --chip: var(--dim); border: 1px solid var(--line); border-radius: 3px; background: #fff; }
+[data-matter=y2017] .av-ring { background: #fff; box-shadow: var(--lift); } [data-matter=y2017] .av { border: 0; background: #fff; }
+[data-matter=y2017] .av-ring:is(.win, .loss, .unknown, .tracked) { box-shadow: 0 0 0 1.5px var(--ring), var(--lift); }
+
+/* Les boutons : blancs à filet gris ; celui qui compte, bleu ; accepter, vert. */
+[data-matter=y2017] :is(.btn, .tc-btn, .w-btn, .w-flex, .w-eye, .rc-btn, .cf-go, .foot .join, .z-close, .lchips button, .w-series button, .ta-btn, .ph-state, .z-open, .z-accept, .z-foot button, .w-chips button, .w-ranges button, .h-join-a button) { border-radius: 3px; }
+[data-matter=y2017] :is(.btn:not(.ghost), .tc-btn, .w-btn, .w-flex, .w-eye, .rc-btn, .z-close, .lchips button, .w-series button, .ta-btn, .ph-state, .z-foot button, .w-chips button) { border: 1px solid var(--line-2); background: #fff; color: #191919; box-shadow: none; }
+[data-matter=y2017] :is(.btn:not(.ghost), .tc-btn, .w-btn, .w-flex, .w-eye, .rc-btn, .z-close, .lchips button, .w-series button, .ta-btn, .ph-state, .z-foot button):hover { background: #fff; box-shadow: 0 1px 3px rgba(150, 150, 150, .74); }
+[data-ui][data-matter=y2017] :is(.btn.primary, .btn.pm-main, .rc-btn.main, .cf-go, .ta-btn.primary, .foot .join, .lchips button.on, .w-ranges button.on, .h-join-yes) { border-color: transparent; background: var(--accent-fill); color: #fff; box-shadow: none; }
+[data-ui][data-matter=y2017] :is(.btn.primary, .btn.pm-main, .rc-btn.main, .cf-go, .ta-btn.primary, .foot .join, .h-join-yes):hover { background: #0095f0; box-shadow: 0 1px 3px rgba(150, 150, 150, .74); }
+[data-ui][data-matter=y2017] :is(.z-foot .z-accept, .tc-btn.ok.armed) { border-color: transparent; background: #00863f; color: #fff; } [data-ui][data-matter=y2017] .z-foot .z-accept:hover { background: #009a48; color: #fff; }
+[data-matter=y2017] .btn.danger { border-color: #e2231a; color: var(--loss-ink); }
+[data-matter=y2017] .btn.ghost, [data-matter=y2017] .h-join-more { color: var(--accent); }
+[data-matter=y2017] .tc-btn.nix:hover { color: var(--loss-ink); } [data-matter=y2017] :is(.tc-btn.nix.armed, .z-foot .z-decline.armed) { background: #c21a13; color: #fff; }
+[data-matter=y2017] .tc-btn.ok:hover { color: #005c2c; }
+[data-matter=y2017] .w-series button.on { border-color: var(--sky); background: var(--accent-soft); }
+[data-matter=y2017] .z-tile-rbx .ph { background: #c5ecd6; }
+[data-matter=y2017] .fh { border-radius: 3px; background: rgba(0, 0, 0, .06); }
+[data-matter=y2017] .zoom { background: rgba(25, 25, 25, .55); }
+[data-matter=y2017] :is(input, select, textarea):not([type=checkbox], [type=radio], [type=range], [type=color]) { border: 1px solid var(--line-2) !important; border-radius: 3px !important; background: #fff !important; color: var(--fg); }
+[data-matter=y2017] :is(input, select, textarea):focus { border-color: var(--sky) !important; }
+[data-matter=y2017] .search input { border: 0 !important; background: none !important; }
+[data-matter=y2017] .search { border: 1px solid var(--line-2); border-radius: 3px; background: #fff; }
+[data-matter=y2017] :is(.w-skel, .p-cskel, .p-skel, .p-fskel, .tc-skel::after) { background: linear-gradient(90deg, #ececec, #fafafa, #ececec); background-size: 200% 100%; }
+[data-matter=y2017] .tc-skel i { background: #ececec; }
+[data-matter=y2017] .rel summary:hover .rel-t { color: var(--on-accent); }
+[data-matter=y2017] [stroke="#4d9fff"] { stroke: var(--sky); } [data-matter=y2017] .w-line { filter: none !important; }
+/* L'interrupteur d'alors : une pastille verte, un rond blanc. */
+[data-matter=y2017] :is(.row.switch, .switch-only) > input[type=checkbox] { background: #b8b8b8; box-shadow: none; }
+[data-matter=y2017] :is(.row.switch, .switch-only) > input[type=checkbox]::before { background: #fff; box-shadow: 0 1px 2px rgba(25, 25, 25, .35); }
+[data-matter=y2017] :is(.row.switch, .switch-only) > input:checked { background: #02a94f; }
+
+/* ================================= popup ================================= */
+
+[data-matter=y2017] .top { background: var(--nav); color: #fff; }
+[data-matter=y2017] .top .me { border: 0; border-radius: 3px; background: none; } [data-matter=y2017] .top .me:is(:hover, [aria-expanded="true"]) { background: rgba(25, 25, 25, .14); }
+[data-matter=y2017] .top .me-name { color: #fff; font-size: 15px; font-weight: 400; } [data-matter=y2017] .top :is(.acct, .me-chev) { color: #e2f2fd; }
+[data-matter=y2017] .me > .me-av { background: #fff; box-shadow: 0 1px 4px rgba(25, 25, 25, .4); }
+[data-matter=y2017] .actions { border: 0; background: none; box-shadow: none; } [data-matter=y2017] .actions button.icon { border-radius: 3px; color: #fff; } [data-matter=y2017] .actions .fh { background: rgba(25, 25, 25, .16); }
+[data-matter=y2017] .foot { border-top: 1px solid var(--line); background: #fff; color: var(--dim); }
+[data-matter=y2017] .list { scrollbar-color: #b8b8b8 transparent; }
+@media (max-width: 399.98px) { [data-matter=y2017] .tabs { background: #fff; } .gl-drop { display: none; } }
+@media (min-width: 400px) {
+  html[data-matter=y2017] { --rail-r: 0px; }
+  [data-matter=y2017] .top::before { left: 0; background: none; } [data-matter=y2017] .top::after { display: none; }
+  [data-matter=y2017] #rail { background: #fff; box-shadow: 1px 0 4px rgba(25, 25, 25, .22); }
+  [data-matter=y2017] #rail :is(.tab, .rail-btn) { border-radius: 0; color: #4a4a4a; }
+  [data-matter=y2017] #rail :is(.tab, .rail-btn):hover { background: #f2f2f2; color: #191919; }
+  [data-matter=y2017] #rail .tab.active { background: none; color: var(--accent); } [data-matter=y2017] #rail .tab.active::before { display: none; }
+  [data-matter=y2017] #rail .rail-prem { border: 0; border-radius: 3px; background: none; } [data-matter=y2017] #rail .rail-sep { background: var(--line); }
+  [data-matter=y2017] #rail .pill { border-radius: 9px; background: var(--accent-fill); color: #fff; } [data-matter=y2017] #rail .pill.amber { background: #f6d28a; color: #4d2f00; }
+  /* L'onglet ouvert : le trait bleu des onglets du site, qui glisse de l'un à l'autre. */
+  .gl-drop { position: absolute; z-index: 0; box-sizing: border-box; pointer-events: none; opacity: 0; background: #e8f5fd; box-shadow: inset 4px 0 0 var(--sky); }
+}
+
+/* ================================ réglages ================================ */
+
+[data-matter=y2017] .shell > .side { padding: 10px; border-top: 6px solid var(--nav); border-radius: 3px; background: #fff; box-shadow: var(--lift); }
+[data-matter=y2017] .nav a { border-radius: 0; color: #4a4a4a; } [data-matter=y2017] .nav a:hover { background: #f2f2f2; } [data-matter=y2017] .nav a.on, [data-matter=y2017] .nav a.on > i { color: var(--accent); }
+[data-matter=y2017] .nav-ind { border: 0; border-radius: 0; background: #e8f5fd; box-shadow: inset 4px 0 0 var(--sky); }
+[data-matter=y2017] :is(.hero h1, section.card h2) { font-size: 30px; font-weight: 300; letter-spacing: 0; }
+[data-matter=y2017] section.card h3 { color: #3c3c3c; font-size: 20px; font-weight: 300; }
+[data-matter=y2017] section.card h2 > i { border: 0; border-radius: 50%; background: #fff; color: var(--accent-fill); box-shadow: var(--lift); }
+[data-matter=y2017] :is(.dg-tile, .diag-more, .theme, .checks label) { border: 1px solid var(--line); border-radius: 3px; background: #fff; }
+[data-matter=y2017] .checks label:has(input:checked) { border-color: var(--sky); background: var(--accent-soft); color: var(--on-accent); }
+[data-matter=y2017] .rel-tag { background: var(--accent-soft); color: var(--on-accent); }
+
+/* =============================== Mass send =============================== */
+
+[data-matter=y2017][data-page=mass] body { --bg: #ececec; background: var(--bg); }
+[data-matter=y2017] :is(.elite-t, .cv-probs.ok.elite) { color: #5b2f96; }
+[data-matter=y2017][data-page=mass] .bar input:not(:hover, :focus) { border-color: transparent !important; background: none !important; }

@@ -20,7 +20,7 @@
  */
 import { B } from '../common/shim.js';
 import { applyLang } from '../common/ui.js';
-import { t } from '../common/i18n.js';
+import { t, LANGS, loadLang } from '../common/i18n.js';
 import { fillIcons } from '../common/icons.js';
 
 // Chargée aussi par tools/selftest.html (sans API d'extension ni gabarit) : tout est facultatif.
@@ -29,8 +29,9 @@ if (scene) {
   const asked = new URLSearchParams(location.search).get('lang');
   const got = await Promise.resolve(B?.storage?.local?.get('settings')).catch(() => null);
   const saved = got?.settings?.lang;
-  const ok = (l) => ['fr', 'en', 'de'].includes(l);
+  const ok = (l) => Object.hasOwn(LANGS, l);
   const lang = ok(asked) ? asked : ok(saved) ? saved : 'en';
+  await loadLang(lang);
   applyLang(lang);
   document.title = t('Bienvenue sur RoNote');
   document.querySelectorAll('.lang button').forEach(b => {

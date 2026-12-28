@@ -2,8 +2,8 @@
  * ==========================================================================
  *  LES THÈMES RONOTE
  * --------------------------------------------------------------------------
- *  Six, chacun avec son idée : Liquid Glass, Void, Neko, Neuronal, Classique,
- *  Roblox 2008. Un thème choisit l'interface (popup, réglages, Mass send) et règle d'un coup ce que
+ *  Sept, chacun avec son idée : Liquid Glass, Void, Neko, Neuronal, Classique,
+ *  Roblox 2017, Roblox 2008. Un thème choisit l'interface (popup, réglages, Mass send) et règle d'un coup ce que
  *  RoNote ajoute sur Roblox : bandeau des écarts, colonne des listes, badge
  *  « projected ». Les thèmes à image (Casino, Océan…) sont partis le 28 déc.
  *
@@ -36,6 +36,8 @@ const NET = (() => {
   return `<svg class="sc-net" viewBox="-213 -80 426 236" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path class="w" d="${links.map(l => l[0]).join('')}"/>${[0, 1, 2, 3].map(k =>
     `<g class="r" style="--n:${k}">${links.filter(l => l[1] === k).map(l => `<path class="p" pathLength="1" d="${l[0]}"/>`).join('')}${rings[k].map(([x, y]) => `<circle cx="${at(x)}" cy="${at(y)}" r="${[4.4, 3.4, 2.6, 2][k]}"/>`).join('')}</g>`).join('')}<circle class="o" r="20"/><circle class="k" r="10.5"/></svg>`;
 })();
+// Roblox 2017 en petit : sa barre, et cinq amis dans leur rond blanc.
+const SITE = '<span class="sc-17"><i class="bar"><u></u><s></s><b>Games</b><b>Catalog</b><b>Develop</b><b>ROBUX</b><em></em></i><span class="fr"><i class="g"><svg viewBox="0 0 40 40"><path d="M8 40V32c0-4 5-6 12-6s12 2 12 6v8z" fill="#0d69ac"/><rect x="12.500" y="10" width="15" height="15.500" rx="4.500" fill="#f5cd30"/><circle cx="17.200" cy="16.500" r="1.300"/><circle cx="22.800" cy="16.500" r="1.300"/><path d="M16.500 20.300c2 2 5 2 7 0" fill="none" stroke="#191919" stroke-width="1.100" stroke-linecap="round"/></svg></i><i class="g"><svg viewBox="0 0 40 40"><path d="M8 40V32c0-4 5-6 12-6s12 2 12 6v8z" fill="#e2231a"/><rect x="12.500" y="10" width="15" height="15.500" rx="4.500" fill="#f1c9a5"/><circle cx="17.200" cy="16.500" r="1.300"/><circle cx="22.800" cy="16.500" r="1.300"/><path d="M16.500 20.300c2 2 5 2 7 0" fill="none" stroke="#191919" stroke-width="1.100" stroke-linecap="round"/><path d="M11.500 13c0-6 4-8 8.500-8s8.500 2 8.500 8l4 1.500H11.500z" fill="#e2231a"/></svg></i><i class="b"><svg viewBox="0 0 40 40"><path d="M8 40V32c0-4 5-6 12-6s12 2 12 6v8z" fill="#02a94f"/><rect x="12.500" y="10" width="15" height="15.500" rx="4.500" fill="#d9a066"/><circle cx="17.200" cy="16.500" r="1.300"/><circle cx="22.800" cy="16.500" r="1.300"/><path d="M16.500 20.300c2 2 5 2 7 0" fill="none" stroke="#191919" stroke-width="1.100" stroke-linecap="round"/><path d="M11.500 17c-1-9 3-12 8.500-12s9.500 3 8.500 12c-2-5-4-6-8.500-6s-6.500 1-8.500 6z" fill="#5a3419"/></svg></i><i class="g"><svg viewBox="0 0 40 40"><path d="M8 40V32c0-4 5-6 12-6s12 2 12 6v8z" fill="#6b3fa8"/><rect x="12.500" y="10" width="15" height="15.500" rx="4.500" fill="#eadfd6"/><circle cx="17.200" cy="16.500" r="1.300"/><circle cx="22.800" cy="16.500" r="1.300"/><path d="M16.500 20.300c2 2 5 2 7 0" fill="none" stroke="#191919" stroke-width="1.100" stroke-linecap="round"/><path d="M11 22C9 9 14 5 20 5s11 4 9 17c-2-1-2-8-3-10-4 1-8 1-12-1-1 3-1 10-3 11z" fill="#e8c04a"/></svg></i><i class="b"><svg viewBox="0 0 40 40"><path d="M8 40V32c0-4 5-6 12-6s12 2 12 6v8z" fill="#191919"/><rect x="12.500" y="10" width="15" height="15.500" rx="4.500" fill="#f1c9a5"/><circle cx="17.200" cy="16.500" r="1.300"/><circle cx="22.800" cy="16.500" r="1.300"/><path d="M16.500 20.300c2 2 5 2 7 0" fill="none" stroke="#191919" stroke-width="1.100" stroke-linecap="round"/><path d="M11.500 11h17l-2-6.500h-13zM9 11h22v2H9z" fill="#2b2b2b"/></svg></i></span></span>';
 // Une scène en vraie 3D (scenes.css, `.sc-film`).
 const FILM = '<i class="sc-film"></i>';
 
@@ -49,13 +51,15 @@ export const THEMES = [
     swatch: globalThis.rnBackdrop?.VIDE || '#000',
     settings: { ...base, bannerGain: '#7fe3b4', bannerLoss: '#ff929f', bannerSize: 'm',
       listStyle: 'text', listGain: '', listLoss: '', projectedColor: '#f2cf8d', projectedShape: 'circle' } },
-  { id: 'neko', name: 'Neko', desc: 'Tout rose, tout blanc. Des oreilles sur les cartes, des coussinets partout, et un chat qui te regarde.', ui: 'neko',
+  { id: 'neko', name: 'Neko', desc: 'Rose, dentelle et rubans. De grosses oreilles de chat en 3D sur toutes les photos de profil, et elles bougent.', ui: 'neko',
     scene: FILM, swatch: 'linear-gradient(#ff9cc3,#ffd3e4)',
     settings: { ...base, bannerGain: '#1f9d69', bannerLoss: '#e0562c', projectedColor: '#ffb93d', projectedShape: 'circle' } },
   { id: 'neuronal', name: 'Neuronal', desc: 'Un réseau de neurones derrière la page. Chaque clic envoie un signal, et les cartes s’allument à son passage.', ui: 'neuronal', scene: NET, swatch: '#0c0d10', settings: { ...base } },
   { id: 'classic', name: 'Classique', desc: 'Le RoNote d’origine : bleu nuit, simple, sans décor.', ui: 'classic',
     scene: '<span class="sc-card"><i><u class="me"></u><s></s></i><b>+94.4%</b><i><u></u><u></u></i><i><u></u><u></u><u></u></i></span>', swatch: 'radial-gradient(90% 60% at 100% 0,#1b2c5566,transparent 70%),radial-gradient(70% 50% at 0 100%,#2a1a4a44,transparent 70%),#0a0d13',
     settings: { ...base, bannerGain: '#22e57a', bannerLoss: '#ff4d5e', projectedColor: '#ffc400' } },
+  { id: 'y2017', name: 'Roblox 2017', desc: 'La barre bleue, les cartes blanches et les textes fins, comme en 2017.', ui: 'y2017', scene: SITE, swatch: 'linear-gradient(#0074bd 18%,#e3e3e3 0)',
+    settings: { ...base, bannerGain: '#02b757', bannerLoss: '#e2231a', projectedColor: '#f68802' } },
   { id: 'retro', name: 'Roblox 2008', desc: 'Des studs, de grosses briques et des fenêtres grises, comme à l’époque.', ui: 'retro',
     scene: FILM, swatch: 'linear-gradient(#a9d3f3,#c4e6fb 60%,#4b974b 60%)',
     settings: { ...base, bannerGain: '#37c653', bannerLoss: '#f0483c', projectedColor: '#f5cd30' } }

@@ -83,7 +83,8 @@ def scene(u):
     for i,(x,y,z,r,a,c) in enumerate([(3.15,1.1,-1.2,.5,-.3,'ff5f98'),(-4.1,.95,-2.6,.6,.35,'ff7fae'),(4.9,-1.1,-2.4,.8,.25,'ffb3cf'),(-6.4,-1.0,-3.4,.8,-.3,'ffc2d8'),(2.7,-1.2,-1.,.3,.3,'ff5f98'),(-8.3,1.2,-4.4,.62,.2,'ff9dc0')]):
         D[f'c{i}']=forme('coeur',coeur,[-1,-.95,-.5],[1,.95,.5],.025,verni(c),tr(x,y+np.sin(u*2+i)*.09,z)@rz(a+u*.12)@ry(u*.4+(i%3-1)*.3)@np.diag([r,r,r,1.]))
     return D
-if n==1:                                              # le chat seul, détouré
+if n==0: pass                                         # rien que les outils (oreille.py)
+elif n==1:                                            # le chat seul, détouré
     D={'type':'scene','i':{'type':'path','max_depth':7,'hide_emitters':True},
        'jour':{'type':'constant','radiance':{'type':'rgb','value':[.86,.7,.78]}},
        'cle':{'type':'rectangle','to_world':T().look_at(origin=[-6,7,8],target=[0,0,0],up=[0,1,0])@T().scale(3.2),'emitter':{'type':'area','radiance':{'type':'rgb','value':[6.3,5.75,5.7]}}}}

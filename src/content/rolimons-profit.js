@@ -23,11 +23,16 @@
 
   const fr = (navigator.language || '').toLowerCase().startsWith('fr');
   const de = (navigator.language || '').toLowerCase().startsWith('de');
-  const L = de
+  const MORE = {
+    pt: { profit: 'Lucro', since: 'desde', unknown: 'antes do histórico', then: 'antes', now: 'agora', noData: 'histórico indisponível', noDate: 'data ainda desconhecida', d: 'd' },
+    es: { profit: 'Profit', since: 'desde', unknown: 'antes del historial', then: 'entonces', now: 'ahora', noData: 'historial no disponible', noDate: 'fecha aún desconocida', d: 'd' },
+    it: { profit: 'Profit', since: 'dal', unknown: 'prima dello storico', then: 'allora', now: 'ora', noData: 'storico non disponibile', noDate: 'data ancora ignota', d: 'g' },
+    id: { profit: 'Profit', since: 'sejak', unknown: 'sebelum riwayat', then: 'dulu', now: 'sekarang', noData: 'riwayat tak tersedia', noDate: 'tanggal belum diketahui', d: 'h' }
+  }, L = MORE[(navigator.language || '').slice(0, 2).toLowerCase()] ?? (de
     ? { profit: 'Profit', since: 'seit dem', unknown: 'vor dem Verlauf', then: 'damals', now: 'jetzt', noData: 'Verlauf nicht verfügbar', noDate: 'Datum noch unbekannt', d: 'T' }
     : fr
     ? { profit: 'Profit', since: 'depuis le', unknown: "avant l'historique", then: 'alors', now: 'maintenant', noData: 'historique indisponible', noDate: 'date pas encore connue', d: 'j' }
-    : { profit: 'Profit', since: 'since', unknown: 'before the history', then: 'then', now: 'now', noData: 'history unavailable', noDate: 'date not known yet', d: 'd' };
+    : { profit: 'Profit', since: 'since', unknown: 'before the history', then: 'then', now: 'now', noData: 'history unavailable', noDate: 'date not known yet', d: 'd' });
   const MARK = 'data-rn-profit';
 
   /** Une variable JSON posée par la page (`var nom = {…};`, sur une ligne), ou null. */

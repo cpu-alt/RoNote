@@ -295,6 +295,7 @@
     demandAverage: 'Average demand of this side, weighted by each item’s value: Rolimon’s demand when the item has one, otherwise Neuronal’s 30-day trade ranking. Projected and small items are not counted.',
     demandAverageNone: 'Demand N/A: no rated item on this side.'
   };
+  if (!fr && !de) globalThis.RoNoteDeep?.(TEXT);
   // La demande : une icône colorée selon la note (par défaut cinq barres, comme un signal), la note à côté.
   const DEMAND_COLORS = ['', '#e5534b', '#f0954a', '#e3b341', '#8fd14f', '#3fcf6e'];
   const DEMAND_CSS = `
@@ -2138,7 +2139,7 @@
       partner = document.createElement('a');
       partner.dataset.rn = 'trade-partner';
       partner.innerHTML = '<b></b><img alt=""><span></span>';
-      partner.firstElementChild.textContent = fr ? 'Partenaire' : de ? 'Handelspartner' : 'Trade Partner';
+      partner.firstElementChild.textContent = fr ? 'Partenaire' : globalThis.RoNoteDE?.('Trade Partner', 'Handelspartner') ?? 'Trade Partner';
     }
     const id = String(page.partnerId);
     if (partner.dataset.id !== id) {

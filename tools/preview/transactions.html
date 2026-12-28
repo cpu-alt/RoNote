@@ -53,7 +53,7 @@ document.addEventListener('click', (e) => { const li = e.target.closest('li'); i
 render();
 globalThis.chrome = { runtime: { id: 'preview' }, storage: { local: { set: async (o) => { globalThis.saved = o; }, get: async () => ({ settings: { dayTransactions: !q.has('off') } }) }, onChanged: { addListener(f) { globalThis.change = (v) => f({ settings: { newValue: { dayTransactions: v } } }, 'local'); } } } };
 </script>
-<script src="/src/content/lang-de.js"></script>
+<script src="/src/content/lang-more.js"></script><script src="/src/content/lang-de.js"></script>
 <script src="/src/content/tradedom.js"></script>
 <script src="/src/content/sales-calendar.js"></script>
 <script src="/src/content/transactions.js"></script>

@@ -1,8 +1,8 @@
 /**
- * Les textes que RoNote ajoute sur roblox.com, en allemand : { texte anglais : allemand }.
+ * Les textes que RoNote ajoute sur roblox.com : l'allemand ici, { texte anglais : allemand }, les autres langues dans lang-more.js.
  * Chargé avant les autres scripts de contenu (même monde isolé) : leur `L(fr, en, de?)` passe par
- * `globalThis.RoNoteDE` quand la page Roblox est en allemand. Un texte absent reste en anglais.
- * Le popup, les réglages et les notifications ont leur propre dictionnaire (common/i18n-de.js).
+ * `globalThis.RoNoteDE` quand la page Roblox n'est ni en français ni en anglais. Un texte absent reste en anglais.
+ * Le popup, les réglages et les notifications ont leur propre dictionnaire (common/lang/).
  */
 (() => {
   if (globalThis.RoNoteDE) return;
@@ -109,7 +109,7 @@
     "Not enough Rolimon’s scans for this period.": "Nicht genug Rolimon’s-Daten für diesen Zeitraum.",
     "Latest trades": "Neueste Trades",
     "Top limiteds": "Wertvollste Limiteds",
-    "This player’s proven trades seen by Neuronal: for Insider and Elite subscribers.": "Die bewiesenen Trades dieses Spielers, von Neuronal gesehen: nur für Insider- und Elite-Abonnenten.",
+    "This player’s proven trades seen by Neuronal: for RoNote Elite.": "Die bewiesenen Trades dieses Spielers, von Neuronal gesehen: für RoNote Elite.",
     "Unlock": "Freischalten",
     "Neuronal unreachable.": "Neuronal nicht erreichbar.",
     "No proven trade lately.": "Zuletzt kein bewiesener Trade.",
@@ -280,6 +280,36 @@
     "Take this number off": "Diese Nummer zurückziehen",
   };
   // La langue de la page, relue à chaque appel : au document_start, <html> n'a pas encore la sienne.
-  const german = () => /^de/i.test(document.documentElement?.lang || navigator.language || '');
-  globalThis.RoNoteDE = (en, de) => (german() ? (de ?? DE[en] ?? en) : en);
+  const here = () => (document.documentElement?.lang || navigator.language || '').slice(0, 2).toLowerCase();
+  const built = {}, filled = new Map();
+  /** Les mots d'une autre langue (lang-more.js), et ses phrases à trous : « {0}d ago » reconnaît « 3d ago ». */
+  function wordsOf(lang) {
+    if (built[lang] !== undefined) return built[lang];
+    const words = Object.hasOwn(globalThis.RoNoteWords ?? {}, lang) ? globalThis.RoNoteWords[lang]() : null;
+    const holes = words && Object.keys(words).filter(k => k.includes('{0}')).map(k => {
+      const fixed = k.replace(/\{\d\}/g, ''), part = fixed.replace(/[^a-z]/gi, '').length < 6 ? '([\\d.,\\s]+)' : '(.+?)', ids = [...k.matchAll(/\{(\d)\}/g)].map(m => m[1]);
+      return { size: fixed.length, ids, to: words[k], re: new RegExp(`^${k.split(/\{\d\}/).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join(part)}$`) };
+    }).sort((a, b) => b.size - a.size);
+    return (built[lang] = words && { words, holes });
+  }
+  function say(en, lang) {
+    const known = wordsOf(lang);
+    if (!known || typeof en !== 'string') return en;
+    if (Object.hasOwn(known.words, en)) return known.words[en];
+    if (!/\d|@|“|\(/.test(en) && !/^Open /.test(en)) return en;   // rien n'y a été rempli : un texte pas traduit
+    const key = lang + en;
+    if (!filled.has(key)) {
+      const hit = known.holes.map(h => [h, h.re.exec(en)]).find(([, m]) => m);
+      if (filled.size > 800) filled.clear();
+      filled.set(key, hit ? hit[0].to.replace(/\{(\d)\}/g, (_, n) => say(hit[1][hit[0].ids.indexOf(n) + 1], lang)) : en);
+    }
+    return filled.get(key);
+  }
+  /** Le texte anglais dans la langue de la page. `de` : l'allemand d'une phrase à trous. */
+  globalThis.RoNoteDE = (en, de) => { const lang = here(); return lang === 'de' ? (de ?? DE[en] ?? en) : say(en, lang); };
+  /** Tout un objet de textes d'un coup (trade-delta.js), fonctions comprises. */
+  globalThis.RoNoteDeep = (o) => {
+    for (const k in o) { const v = o[k]; o[k] = typeof v === 'string' ? globalThis.RoNoteDE(v) : typeof v === 'function' ? (...a) => globalThis.RoNoteDE(v(...a)) : v && typeof v === 'object' ? globalThis.RoNoteDeep(v) : v; }
+    return o;
+  };
 })();

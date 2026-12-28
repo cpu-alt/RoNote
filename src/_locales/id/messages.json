@@ -1,0 +1,14 @@
+{
+  "appName": {
+    "message": "RoNote",
+    "description": "Extension name, shown in the Web Store and chrome://extensions."
+  },
+  "appDesc": {
+    "message": "Tahu trade Roblox itu W atau L sebelum diterima: value Rolimon's tiap item, projected ditandai, alert instan.",
+    "description": "Short description, 132 characters max."
+  },
+  "actionTitle": {
+    "message": "RoNote",
+    "description": "Toolbar button tooltip."
+  }
+}

@@ -83,7 +83,7 @@ for name in ("manifest.json", "manifest.firefox.json"):
         refs.append(rr.get("path"))
 
     for r in filter(None, refs):
-        if not (SRC / r).exists():
+        if not any(SRC.glob(r)):   # « assets/neko/* » compris
             fail(f"{name} : fichier reference introuvable -> {r}")
     ok(f"{name} : {len(list(filter(None, refs)))} references verifiees")
 

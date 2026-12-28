@@ -34,7 +34,7 @@
       all: 'All', hat: 'Hats', hair: 'Hair', face: 'Face', neck: 'Neck', shoulder: 'Shoulders', front: 'Front', back: 'Back', waist: 'Waist', tops: 'Tops', bottoms: 'Bottoms', swapped: 'Replaced (10 max):', error: 'Nothing changed. Reload the page and try again.' };
   // Page Roblox en allemand : les libellés anglais passent par le dictionnaire de content/lang-de.js.
   if (!fr) for (const k in L) L[k] = globalThis.RoNoteDE?.(L[k]) ?? L[k];
-  if (!fr) { const de = globalThis.RoNoteDE?.('Back (accessory)'); if (de === 'Rücken') L.back = de; }   // « Back » seul y veut dire « Zurück »
+  if (!fr) { const de = globalThis.RoNoteDE?.('Back (accessory)'); if (de && de !== 'Back (accessory)') L.back = de; }   // « Back » seul y veut dire « Zurück »
   const ACC_MAX = 10;              // la limite du serveur (hook.js)
   const ACC = new Set([8, 41, 42, 43, 44, 45, 46, 47]);
   const CLOTHES = new Set([2, 11, 12, 64, 65, 66, 67, 68, 69, 70, 71, 72]);

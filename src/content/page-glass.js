@@ -283,7 +283,7 @@
     const fonts = ['Builder Sans', 'HCo Gotham SSm'].flatMap(n => [300, 400, 500, 600, 700, 800].map(w => `@font-face{font-family:"${n}";src:local("${w > 500 ? 'Verdana Bold' : 'Verdana'}"),local("${w > 500 ? 'Verdana-Bold' : 'Verdana'}");font-weight:${w};size-adjust:86%}`)).join('');
     // Le ruban posé au pied des vignettes : LIMITED, et son U jaune quand l'exemplaire est numéroté.
     const ribbon = (u) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${u ? 74 : 60} 15"><path d="M0 0h${u ? 56 : 60}v15H0z" fill="#1c7a30"/><path d="M0 0h${u ? 56 : 60}v5H0z" fill="#fff" fill-opacity=".22"/>${u ? '<path d="M56 0h18v15H56z" fill="#f5cd30"/><text x="65" y="11.6" text-anchor="middle" font-family="Verdana,Arial" font-weight="900" font-size="11" fill="#14171b">U</text>' : ''}<text x="28.5" y="11" text-anchor="middle" textLength="49" lengthAdjust="spacingAndGlyphs" font-family="Verdana,Arial" font-weight="900" font-style="italic" font-size="9.5" fill="#fff">LIMITED</text></svg>`)}")`;
-    const lang = (document.documentElement.lang || navigator.language || '').slice(0, 2).toLowerCase(), say = (fr, en, de) => (lang === 'fr' ? fr : lang === 'de' ? de : en);
+    const lang = (document.documentElement.lang || navigator.language || '').slice(0, 2).toLowerCase(), say = (fr, en, de) => (lang === 'fr' ? fr : globalThis.RoNoteDE?.(en, de) ?? en);
     const list = '.content .trade-row-list', label = 'font:700 11px/14px Verdana,sans-serif;color:#1d2a38';
     return `${fonts}
       html:not([data-rn-bg]) body{background:transparent!important}
@@ -414,17 +414,29 @@
   /* --------------------------------- Neko ---------------------------------- */
 
   /** Rose et blanc (common/neko.css) : la page est une feuille blanche sur le papier à pattes, et les avatars portent des oreilles. */
+  const kit = (name) => { try { return `url("${B.runtime.getURL(`assets/neko/${name}.webp`)}")`; } catch { return 'none'; } };
+  /** Les oreilles de Neko, sur tout avatar : deux images, chacune vit de son côté (mêmes réglages que common/neko.css). `mine` : ton avatar, avec le ruban. */
+  const ears = (heads, mine, warm) => `${heads}{position:relative!important;overflow:visible!important}
+      ${heads}::before,${heads}::after{content:""!important;display:block!important;position:absolute!important;z-index:3;inset:-31% auto auto -8%!important;width:50%!important;height:57%!important;margin:0;border:0!important;border-radius:0!important;box-shadow:none!important;pointer-events:none;background:var(--nk-ear,${kit('oreille-blanc')}) 50%/contain no-repeat!important;opacity:1;rotate:-20deg;transform-origin:50% 86%}
+      ${heads}::after{left:58%!important;rotate:20deg;scale:-1 1}
+      ${mine ? `${mine}::after{background:${kit('noeud')} 50% 96%/86% no-repeat,${kit('oreille-blanc')} 50%/contain no-repeat!important}` : ''}
+      @media (prefers-reduced-motion:no-preference){${heads}::before{animation:nk-ear 6.4s var(--nk-beat,0s) ease-in-out infinite}${heads}::after{animation:nk-ear 7.9s var(--nk-beat,0s) ease-in-out infinite}
+      ${warm}:hover ${heads}::before,${heads}:hover::before{animation:nk-perk .7s cubic-bezier(.3,1.6,.5,1)}${warm}:hover ${heads}::after,${heads}:hover::after{animation:nk-perk .7s .07s cubic-bezier(.3,1.6,.5,1)}}
+      @keyframes nk-ear{0%,58%,100%{transform:none}14%{transform:rotate(4deg)}34%{transform:rotate(-4deg)}63%{transform:perspective(160px) rotateY(-48deg) rotate(-9deg)}67%{transform:rotate(6deg)}71%{transform:perspective(160px) rotateY(-34deg) rotate(-7deg)}78%{transform:none}}
+      @keyframes nk-perk{0%,100%{transform:none}30%{transform:rotate(9deg) scale(1.02,1.17)}52%{transform:perspective(160px) rotateY(-40deg) rotate(-7deg) scaleY(.95)}72%{transform:rotate(4deg) scale(1,1.05)}}`;
+  const LACE = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 14"><path fill="#fff" fill-rule="evenodd" d="M0 0h24v3a12 10.500 0 0 1-24 0zM12 7.200a1.700 1.700 0 1 0 0 3.400 1.700 1.700 0 0 0 0-3.400zM5.600 4.800a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600zM18.400 4.800a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600z"/></svg>')}")`;
   function nekoPage() {
     const url = (body, box) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}">${body}</svg>`)}")`;
     const paw = (c, o = 1) => `<g fill="${c}" fill-opacity="${o}"><ellipse cx="12" cy="15.6" rx="5" ry="4.1"/><ellipse cx="5.2" cy="10.6" rx="1.9" ry="2.5" transform="rotate(-24 5.2 10.6)"/><ellipse cx="9.4" cy="6.9" rx="1.95" ry="2.7" transform="rotate(-8 9.4 6.9)"/><ellipse cx="14.6" cy="6.9" rx="1.95" ry="2.7" transform="rotate(8 14.6 6.9)"/><ellipse cx="18.8" cy="10.6" rx="1.9" ry="2.5" transform="rotate(24 18.8 10.6)"/></g>`;
-    const ear = (flip) => url(`<g${flip ? ' transform="matrix(-1 0 0 1 26 0)"' : ''}><path d="M2 22C1.5 12 3 4 5 1.8 6 .7 7.500.8 8.600 1.900 14 7 20 13 24.500 22z" fill="#e23580"/><path d="M6.200 19C6 13 6.600 8.500 7.400 6.600 11 10 14.500 14 17 19z" fill="#ffb3cd"/></g>`, '0 0 26 22');
     const paper = url(`<g transform="translate(14 12) rotate(-18 12 12)">${paw('#fff', .62)}</g><g transform="translate(82 70) rotate(22 12 12) scale(1.15)">${paw('#fff', .62)}</g><path d="M96 22c-3-4-9-1-6 4l6 6 6-6c3-5-3-8-6-4zM30 84c-2-3-7-1-5 3l5 5 5-5c2-4-3-6-5-3z" fill="#ff9dc0" fill-opacity=".34"/>`, '0 0 128 112');
     const line = '#ffc7db', pad = `background:#fff!important;border:1.5px solid ${line}!important;border-radius:18px!important;box-shadow:0 8px 24px rgba(214,50,120,.16)!important`, main = 'linear-gradient(#ea4a90,#d42873)', gloss = 'inset 0 1.5px 0 rgba(255,255,255,.45),0 3px 8px rgba(214,40,115,.3)';
-    const head = ':is(.rbx-header .avatar-headshot,.left-nav .avatar-headshot,.content .user-profile-header-details-avatar-container,.trade-row .avatar,.friends-carousel-tile .avatar,.avatar-card .avatar)';
+    const self = ':is(.rbx-header .avatar,.left-nav a>span:has(>.thumbnail-2d-container))';
+    const head = ':is(.rbx-header .avatar,.left-nav a>span:has(>.thumbnail-2d-container),:is(.content,main) .avatar:has(img):not(.avatar *),.react-chat-dialog-avatar-wrap)';
+    const row = ':is(.friends-carousel-list-container>*,.trade-row-list .trade-row,.trade-row-list div:has(>.trade-row),.avatar-card)';
     return `html:not([data-rn-bg]) body{background:transparent!important}
-      html:not([data-rn-bg]) body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;contain:strict;background:${paper} 0 0/150px 131px,linear-gradient(#ffd0e2,#ffe3ee)}
+      html:not([data-rn-bg]) body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;contain:strict;background:${[['fraise', '97.5% 24%', 74], ['noeud', '95.5% 58%', 92], ['cupcake', '98% 88%', 70]].map(([n, at, w]) => `${kit(n)} ${at}/${w}px no-repeat`)},${paper} 0 0/150px 131px,linear-gradient(#ffd0e2,#ffe3ee)}
       :is(${PAGE}){--color-surface-0:#fff!important;--color-surface-100:#fff7fa!important;--color-surface-200:#fff0f6!important;--color-surface-300:#ffe0ec!important}
-      html:not([data-rn-bg]) :is(.content,#content):not(:is(.content,#content) *){background:rgba(255,255,255,.86)!important;box-shadow:0 0 0 14px rgba(255,255,255,.86);border-radius:6px}
+      html:not([data-rn-bg]) :is(.content,#content):not(:is(.content,#content) *){background:rgba(255,255,255,.95)!important;box-shadow:0 0 0 14px rgba(255,255,255,.95);border-radius:6px}
       .rbx-header.navbar-fixed-top{background:linear-gradient(#ff8db6,#ff7fac)!important;border-bottom:0!important;box-shadow:0 2px 12px rgba(214,50,120,.25)!important}
       .rbx-header .navbar-brand>span{filter:url(#gl-logo)}
       .rbx-header :is(ul.rbx-navbar,ul.navbar-right) :is(a,button,.text-header,[class*=icon-]){color:#5c0f36!important}
@@ -457,8 +469,12 @@
       :is(.content,main) :is(input.form-control,textarea.form-control,.input-group,.input-dropdown-btn){border:1.5px solid ${line}!important;border-radius:14px!important;background:#fff!important}
       :is(.content,main) a:is(.text-link,.text-name){color:#cf1f6e!important}
       ::selection{background:#ff9dc0;color:#4c1632}
-      ${head}{position:relative;overflow:visible!important}
-      ${head}::before{content:"";position:absolute;z-index:2;left:-2%;right:-2%;top:-16%;height:34%;pointer-events:none;background:${ear(false)} 0 0/36% 100% no-repeat,${ear(true)} 100% 0/36% 100% no-repeat}
+      ${ears(head, self, ':is(.avatar-card,.trade-row,.friends-carousel-tile,.left-nav a,.age-bracket-label)')}
+      ${row}:nth-child(3n+2){--nk-ear:${kit('oreille-rose')};--nk-beat:-2.3s}${row}:nth-child(3n){--nk-ear:${kit('oreille-noir')};--nk-beat:-4.1s}
+      /* Les oreilles dépassent : la rangée d'amis les coupait. */
+      :is(.friends-carousel-container,.friends-carousel-list-container){height:auto!important;margin:-26px -10px 0!important;padding:26px 10px 0!important}
+      .rbx-header.navbar-fixed-top::after{content:""!important;display:block!important;position:absolute;inset:100% 0 auto;z-index:-1;height:14px;pointer-events:none;background:${LACE} 0 0/24px 14px repeat-x;filter:drop-shadow(0 2px 2px rgba(190,40,105,.22))}
+      :is(.content,main) :is(h1,.container-header h2,.container-header h3)::after{content:" ⋆˚౨ৎ";color:#ff9dc0;font-weight:400}
       .ronote-search-user:not([data-row]),.rn-dr-panel{${pad}}
       :is([data-rn=trade-tools]>*,[data-rn=trade-proof-bottom]>button){border:1.5px solid ${line}!important;border-radius:99px!important;background:#fff!important;color:#a8135a!important;box-shadow:0 2px 0 #ffd0e1!important}
       .react-chat-root section{border-radius:18px 0 0 18px!important}
@@ -467,7 +483,10 @@
       html{scrollbar-color:#f79fc0 #ffe3ee!important}
       .left-nav .scroll-y{overflow-x:hidden!important}`;
   }
-  const NEKO_PANEL = `:host(:is([data-rn="item-sell"],[data-rn="profile-card"])) :is(.box,.pane){border:1.5px solid #ffc7db;border-radius:18px;background:#fff;box-shadow:0 6px 18px rgba(214,50,120,.14)}
+  const NEKO_HEAD = ':is(.pic,.rn-dr-av,.av:not(img,.pic *):has(img))';
+  const NEKO_PANEL = () => `${ears(NEKO_HEAD, '', ':is(.u,.c,.r,button)')}
+    .av:has(>img) img{border-radius:50%}.u:nth-child(3n+2){--nk-ear:${kit('oreille-rose')};--nk-beat:-2.3s}.u:nth-child(3n){--nk-ear:${kit('oreille-noir')};--nk-beat:-4.1s}
+    :host(:is([data-rn="item-sell"],[data-rn="profile-card"])) :is(.box,.pane){border:1.5px solid #ffc7db;border-radius:18px;background:#fff;box-shadow:0 6px 18px rgba(214,50,120,.14)}
     :host(:is([data-rn="item-sell"],[data-rn="profile-card"],[data-rn="proof-panel"])) :is(.go,.s,.b,.send){border-radius:99px}
     :host([data-rn=delta]) .cell{border-radius:99px;background:#ffe9f1;color:#84435f;box-shadow:inset 0 0 0 1.5px #ffc7db;text-shadow:none;backdrop-filter:none}
     :host([data-rn=delta]) .cell[data-tone=up]{background:#d6f5e6;color:#0c5a3a;box-shadow:inset 0 0 0 1.5px #a5e3c6}:host([data-rn=delta]) .cell[data-tone=up] .arrow{background:#1f9d69}
@@ -479,11 +498,94 @@
     :host([data-rn=profile-card]) .b{border:1.5px solid #ffc7db;background:#fff;color:#a8135a}:host([data-rn=profile-card]) .b:hover{background:#fff0f6}
     :host([data-rn=profile-strip]) .p{border-radius:99px}`;
 
-  /** 2008 et Neko n'ont pas de thème sombre : la page passe en clair, et reprend le sien quand on quitte ce style. */
+  /* ------------------------------ Roblox 2017 ------------------------------ */
+
+  /** Le site de 2017 (common/y2017.css) : la barre bleue et ses noms d'alors, « Hello, … ! » sur l'accueil, des cartes blanches sur du gris. */
+  /** Ton nom et ta photo, pour « Hello » : rien en mode anonyme, ni hors de l'accueil. */
+  function me17() {
+    const user = !anon && /\/home\/?$/.test(location.pathname) && document.querySelector('meta[name=user-data]')?.dataset;
+    return user ? [(user.displayname || user.name || '').replace(/[\\"<>\n]/g, ''), document.querySelector('.left-nav .thumbnail-2d-container img')?.src || ''] : ['', ''];
+  }
+  function page17() {
+    const lift = '0 1px 4px rgba(25,25,25,.3)', card = `background:#fff!important;border:0!important;border-radius:3px!important;box-shadow:${lift}!important`, thin = '"Source Sans Pro","Source Sans 3","Segoe UI Variable Display","Segoe UI"';
+    const lang = (document.documentElement.lang || navigator.language || '').slice(0, 2).toLowerCase(), say = (fr, en, de) => (lang === 'fr' ? fr : globalThis.RoNoteDE?.(en, de) ?? en);
+    const word = (id, text) => `.rbx-header #${id}{font-size:0!important}.rbx-header #${id}::after{content:"${text}";font-size:16px}`;
+    const fonts = ['Builder Sans', 'HCo Gotham SSm'].flatMap(n => [300, 400, 500, 600, 700, 800].map(w => { const [a, b] = w > 600 ? ['Bold', 'Bold'] : w > 500 ? ['Semibold', 'Semibold'] : w > 300 ? ['Regular', ''] : ['Light', 'Light'];
+      return `@font-face{font-family:"${n}";src:local("Source Sans Pro${b ? ` ${b}` : ''}"),local("SourceSansPro-${a}"),local("Segoe UI${b ? ` ${b}` : ''}");font-weight:${w}}`; })).join('');
+    const tilt = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path fill="#fff" fill-rule="evenodd" d="M8.200 3 29 8.600 23.800 29 3 23.400zM14 12.300l-1.900 6 6 1.700 1.800-6.200z"/></svg>')}")`;
+    const [name, face] = me17(), hello = name ? `:is(.home-container,#HomeContainer) .container-header:has(>h1){display:flex!important;justify-content:flex-start!important;align-items:center;gap:26px;margin:8px 0 26px!important}
+      ${/^https:\/\/[a-z0-9.-]+\.rbxcdn\.com\/[\w./-]+$/.test(face) ? `:is(.home-container,#HomeContainer) .container-header:has(>h1)::before{content:"";flex:none;float:none;width:150px;height:150px;border-radius:50%;background:url("${face}") 50%/cover,#fff;box-shadow:${lift}}` : ''}
+      :is(.home-container,#HomeContainer) .container-header>h1{font-size:0!important}
+      :is(.home-container,#HomeContainer) .container-header>h1::after{content:"${say('Bonjour, {0} !', 'Hello, {0}!', 'Hallo, {0}!').replace('{0}', name)}";font:300 38px/1.2 ${thin},sans-serif;color:#191919}` : '';
+    return `${fonts}
+      html:not([data-rn-bg]) body{background:#e3e3e3!important}
+      :is(${PAGE}){--color-surface-0:#fff!important;--color-surface-100:#fff!important;--color-surface-200:#f2f2f2!important;--color-surface-300:#e3e3e3!important}
+      html:not([data-rn-bg]) :is(.content,#content,.container-main):not([class*="modal"]){background:none!important}
+      .rbx-header.navbar-fixed-top{background:#0074bd!important;border:0!important;box-shadow:none!important}
+      .rbx-header .navbar-brand>span{background:${tilt} 0 50%/28px 28px no-repeat!important;-webkit-mask:none!important;mask:none!important}.rbx-header .navbar-brand>span::before{content:none!important}
+      .rbx-header .icon-logo-r{background-position:50%!important}
+      .rbx-header :is(ul.rbx-navbar,ul.navbar-right) :is(a,button,span,.text-header,[class*=icon-]){color:#fff!important}
+      .rbx-header .nav-menu-title{font-weight:400!important;font-size:16px!important}
+      ${word('nav-charts-md-link', say('Jeux', 'Games', 'Spiele'))}${word('nav-marketplace-md-link', say('Catalogue', 'Catalog', 'Katalog'))}${word('header-develop-md-link', say('Développer', 'Develop', 'Entwickeln'))}
+      .rbx-header :is(.rbx-navbar-signup,.rbx-navbar-login){border:1px solid #fff!important;border-radius:3px!important;background:none!important}
+      .cart-number-container{background:#f68802!important}
+      #navbar-search-input{border:0!important;border-radius:2px!important;background:linear-gradient(#0084d8,#0084d8) 100% 0/3px 100% no-repeat,#fff!important;color:#191919!important}
+      :is(${PANE}){background:#fff!important;border-right:0!important;box-shadow:0 0 4px rgba(25,25,25,.3)!important}
+      .left-nav :is(a,li>button){border-radius:0!important;color:#4a4a4a!important;font-weight:400!important}.left-nav :is(a,li>button) *{font-weight:400!important}
+      .left-nav :is(a,li>button):hover{background:#f2f2f2!important}
+      .left-nav a[class*="bg-shift-"]{background:#e8f5fd!important;color:#006aad!important;box-shadow:inset 4px 0 0 #00a2ff}.left-nav a[class*="bg-shift-"] *{color:inherit!important}
+      ${OVER}{${card};backdrop-filter:none!important}
+      ${THUMB}{border:0!important;border-radius:3px!important;overflow:hidden;background:#fff!important}${THUMB} *{border-radius:0!important}
+      :is(.content,main) :is(.item-card-container,.game-card-container){border-radius:3px!important;background:#fff!important;box-shadow:${lift};overflow:hidden}
+      :is(.content,main) :is(.item-card-container,.game-card-container):hover{box-shadow:0 2px 9px rgba(25,25,25,.42)}
+      :is(.content,main) :is(.item-card-caption,.game-card-container :is(.info-container,.game-card-name,.game-card-info)){padding-inline:6px}
+      :is(.content,main) .game-card-container :is(.info-container,.info-metadata-container) :is(.game-card-name,.game-card-info){padding-inline:0}
+      ${BTN}{border:1px solid #b8b8b8!important;border-radius:3px!important;background:#fff!important;color:#191919!important}
+      ${BTN} *{color:inherit!important}
+      :is(${BTN}):hover{box-shadow:0 1px 3px rgba(150,150,150,.74)!important}
+      :is(.content,main) :is(.scroller,.spacer){background:none!important}
+      :is(.content,main,.modal-content,[role=dialog],#rn) :is([class*="btn-primary-"],[class*="btn-cta-"],.foundation-web-button[class*="bg-action-emphasis"]),:is(.content,main) :is(.see-all-link-icon,.see-all-link,.btn-more){border-color:transparent!important;border-radius:3px!important;background:#0084d8!important;color:#fff!important}
+      :is(.content,main) :is(.see-all-link-icon,.see-all-link,.btn-more){min-width:90px;padding:7px 14px!important;text-align:center;font:400 14px/16px ${thin},sans-serif!important}:is(.content,main) .see-all-link-icon:is(::before,::after){content:none!important}
+      :is(.content,main,.modal-content,[role=dialog],#rn) :is([class*="btn-growth-"],.foundation-web-button[class*="bg-action-success"],.shopping-cart-buy-button button,button.PurchaseButton){border-color:transparent!important;border-radius:3px!important;background:#00863f!important;color:#fff!important}
+      :is(.content,main) :is(h1,h2,h3,.container-header h3,.section-title,.home-sort-header-container span){font-family:${thin},sans-serif!important;font-weight:300!important;color:#191919!important}
+      .content .rbx-tabs-horizontal>.nav-tabs{${card}}
+      .content .nav-tabs>.rbx-tab>.rbx-tab-heading{border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important}
+      .content .nav-tabs>.rbx-tab:is(.active,:has(>.active))>.rbx-tab-heading{box-shadow:inset 0 -4px 0 #00a2ff!important}
+      .content :is(ul.menu-vertical,.section-content,table.summary,.messages-list,.message-list,.group-list,.group-section-content,.stack-row,.avatar-card-container,.trade-row-list,.trade-list-detail-offer){${card}}
+      .content .section-content :is(.section-content,.stack-row){box-shadow:none!important}
+      .trade-list-detail-offer{box-sizing:border-box;margin-bottom:16px!important;padding:12px 16px!important}
+      .trade-row-list .trade-row:hover{background:#f2f2f2!important}
+      .trade-row-list .trade-row.selected{background:#e8f5fd!important;box-shadow:inset 4px 0 0 #00a2ff}
+      :is(.content,main) button[aria-pressed][aria-pressed="true"]:is(.foundation-web-button,[class*="bg-inverse-surface"]){background:#0084d8!important;border-color:transparent!important;color:#fff!important}
+      :is(.content,main) :is(input.form-control,textarea.form-control,.input-group,.input-dropdown-btn){border:1px solid #b8b8b8!important;border-radius:3px!important;background:#fff!important}
+      :is(.content,main) a:is(.text-link,.text-name){color:#006aad!important}
+      :is(.content,main) .avatar:has(img):not(.avatar *){border-radius:50%;background:#fff!important;box-shadow:${lift}}
+      .friends-carousel-list-container{padding:14px 10px 6px!important;${card};height:auto!important}
+      :is(.friends-carousel-container,.react-friends-carousel-container){height:auto!important;overflow:visible!important}
+      ${hello}
+      ::selection{background:#a8dcff;color:#191919}
+      .ronote-search-user:not([data-row]),.rn-dr-panel{${card}}
+      :is([data-rn=trade-tools]>*,[data-rn=trade-proof-bottom]>button){border:1px solid #b8b8b8!important;border-radius:3px!important;background:#fff!important;color:#191919!important;box-shadow:none!important}
+      :is(.react-chat-dialog-header,div.react-chat-top-radius){border-radius:0!important;background:#0074bd!important;color:#fff!important}.react-chat-root section{border-radius:0!important}
+      html{scrollbar-color:#b8b8b8 #e3e3e3!important}`;
+  }
+  const PANEL17 = `:host{font-family:"Source Sans Pro","Source Sans 3","Segoe UI",sans-serif}
+    :host(:is([data-rn="item-sell"],[data-rn="profile-card"])) :is(.box,.pane){border:0;border-radius:3px;background:#fff;box-shadow:0 1px 4px rgba(25,25,25,.3)}
+    :host(:is([data-rn="item-sell"],[data-rn="profile-card"],[data-rn="proof-panel"])) :is(.go,.s,.b,.send){border-radius:3px}
+    :host([data-rn=delta]) .cell{border-radius:3px;background:#fff;color:#565656;box-shadow:0 1px 4px rgba(25,25,25,.3);text-shadow:none;backdrop-filter:none}
+    :host([data-rn=delta]) .cell[data-tone=up]{background:#dcf5e6;color:#005c2c}:host([data-rn=delta]) .cell[data-tone=up] .arrow{background:#00863f}
+    :host([data-rn=delta]) .cell[data-tone=down]{background:#fde3e1;color:#a3140e}:host([data-rn=delta]) .cell[data-tone=down] .arrow{background:#c21a13}
+    :host(#ronote-nav-players){border-top-color:#e3e3e3}:host(#ronote-nav-players) :is(.h,.e,.who,.b,.av i){color:#4a4a4a}:host(#ronote-nav-players) .u{border-radius:0}:host(#ronote-nav-players) .u:hover{background:#f2f2f2}
+    :host([data-rn=profile-card]) .c{--ac:#0084d8;--good:#00783a;--bad:#c21a13;border-radius:3px;background:#fff;box-shadow:0 1px 4px rgba(25,25,25,.3)}
+    :host([data-rn=profile-card]) .c.tier::after{display:none}
+    :host([data-rn=profile-card]) .b{border:1px solid #b8b8b8;border-radius:3px;background:#fff;color:#191919}:host([data-rn=profile-card]) :is(.bd,.rg,.rg button){border-radius:3px}
+    :host([data-rn=profile-strip]) .p{border-radius:3px}`;
+
+  /** 2008, 2017 et Neko n'ont pas de thème sombre : la page passe en clair, et reprend le sien quand on quitte ce style. */
   const NIGHT = [['dark-theme', 'light-theme'], ['color-mode-dark', 'color-mode-light']];
-  let changed = [];
+  let changed = [], anon = false, waits = 0;
   /** Les thèmes peints en CSS seul : clairs, sans verre. */
-  const plain = () => ['retro', 'neko'].includes(settings.uiTheme);
+  const plain = () => ['retro', 'neko', 'y2017'].includes(settings.uiTheme);
   function day(on) {
     const c = document.body?.classList; if (!c) return;
     if (on) { for (const pair of NIGHT) if (c.replace(...pair) && !changed.includes(pair)) changed.push(pair); }
@@ -538,19 +640,21 @@
 
   function apply() {
     if (!alive()) return;
-    const old = plain(), neko = settings.uiTheme === 'neko';
+    const old = plain(), neko = settings.uiTheme === 'neko', late = settings.uiTheme === 'y2017';
     if (!old && !['glass', 'void'].includes(settings.uiTheme)) { off(); return; }
     const ready = document.body && document.readyState !== 'loading';
     if (!ready) { document.addEventListener('DOMContentLoaded', apply, { once: true }); if (!seen && !old) return; }
     if (old) day(true);
-    const p = neko ? { page: [255, 255, 255], high: [255, 224, 236], accent: [207, 31, 110] } : old ? { page: [255, 255, 255], high: [219, 225, 231], accent: [13, 105, 172] } : ready ? palette() : seen;
+    const p = neko ? { page: [255, 255, 255], high: [255, 224, 236], accent: [207, 31, 110] } : late ? { page: [255, 255, 255], high: [242, 242, 242], accent: [0, 132, 216] } : old ? { page: [255, 255, 255], high: [219, 225, 231], accent: [13, 105, 172] } : ready ? palette() : seen;
     if (!style) { style = document.createElement('style'); style.dataset.rn = 'page-glass'; }
     // La classe du body bouge aussi pour un menu ou une fenêtre : on ne repeint que si les couleurs ont changé.
-    const now = JSON.stringify([p, settings.glassBg, settings.uiTheme, settings.robloxLight]);
+    const who = late ? me17() : [];
+    if (ready && who[0] && !who[1] && waits++ < 12) setTimeout(apply, 500);   // le menu de gauche, et ta photo, arrivent après la page
+    const now = JSON.stringify([p, who, settings.glassBg, settings.uiTheme, settings.robloxLight]);
     if (now !== look) {
       look = now;
-      style.textContent = neko ? nekoPage() : old ? oldPage() : pageCss(p);
-      coat.replaceSync(neko ? NEKO_PANEL : old ? OLD_PANEL : panelCss(p));
+      style.textContent = neko ? nekoPage() : late ? page17() : old ? oldPage() : pageCss(p);
+      coat.replaceSync(neko ? NEKO_PANEL() : late ? PANEL17 : old ? OLD_PANEL : panelCss(p));
     }
     // Le popup prend les couleurs du compte (`robloxBg`) ; écrit seulement quand le thème Roblox change.
     if (ready && !old && JSON.stringify(p) !== JSON.stringify(seen)) { seen = p; B.storage.local.set({ robloxLook: p, robloxBg: duo(p, 'roblox', true).join(' ') }).catch(() => {}); }
@@ -561,7 +665,7 @@
     }
     last();
     if (!ready) return;
-    if (!settings.robloxLight) logo(p);
+    if (!settings.robloxLight && !late) logo(p);
     if (!themes) { themes = new MutationObserver(apply); themes.observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
     if (kill || old || settings.robloxLight) return;               // les briques s'enfoncent en CSS
     kill = new AbortController();
@@ -591,9 +695,11 @@
   const worn = (e) => { if (e.animationName === 'rn-gl-lens' && !e.pseudoElement) glass?.add(e.target, light((seen || palette()).page) ? 'milk' : 'frost', e.target.matches(PANE) ? { w: 8, h: 16, r: 24 } : null); };
   function off() { look = ''; day(false); glass?.stop(); glass = null; mark?.remove(); document.removeEventListener('animationstart', worn, { capture: true }); coat.replaceSync(''); style?.remove(); themes?.disconnect(); themes = null; kill?.abort(); kill = null; }
 
-  B.storage.local.get(['settings', 'robloxLook']).then(got => { settings = got?.settings || {}; seen = got?.robloxLook || null; apply(); }).catch(() => {});
+  B.storage.local.get(['settings', 'robloxLook', 'anon']).then(got => { settings = got?.settings || {}; anon = !!got?.anon; seen = got?.robloxLook || null; apply(); }).catch(() => {});
   B.storage.onChanged?.addListener((changes, area) => {
-    if (area !== 'local' || dead || !changes.settings) return;
+    if (area !== 'local' || dead) return;
+    if (changes.anon) { anon = !!changes.anon.newValue; if (settings.uiTheme === 'y2017') apply(); }
+    if (!changes.settings) return;
     const next = changes.settings.newValue || {}, same = ['uiTheme', 'glassBg', 'robloxLight'].every(k => next[k] === settings[k]);
     if (next.robloxLight && kill) { kill.abort(); kill = null; }
     if (next.uiTheme !== settings.uiTheme) off();                 // du verre au vide : on repart de rien

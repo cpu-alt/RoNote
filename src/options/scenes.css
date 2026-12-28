@@ -64,6 +64,26 @@
 #themes [data-theme=retro] .th-name { margin-bottom: 4px; font: 700 clamp(26px, 5.6cqi, 46px)/1.05 "Comic Sans MS", "Comic Sans", "Comic Neue", Verdana, sans-serif; letter-spacing: -.02em; }
 #themes .live[data-theme=retro] small { width: min(230px, 40cqi); color: #0f2f4a; text-shadow: none; font: 700 11px/1.5 Verdana, sans-serif; }
 
+/* --- Roblox 2017 : le site en petit. Le nom est à la place du « Hello », les amis attendent dans la carte blanche. */
+#themes [data-theme=y2017] { grid-column: 1 / -1; min-height: clamp(210px, 25cqi, 300px); justify-content: center; padding: 58px 26px 18px; border-radius: 4px; color: #191919; --halo: linear-gradient(#0074bd, #b8b8b8); --rim: rgba(25, 25, 25, .14); --lit: #fff; --ring: #0084d8; }
+#themes [data-theme=y2017] .th-sw { background: #e3e3e3 !important; overflow: clip; }
+#themes [data-theme=y2017] :is(.th-name, small) { width: min(300px, 36cqi); color: #191919; font-family: "Source Sans Pro", "Source Sans 3", "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+#themes [data-theme=y2017] .th-name { margin-bottom: 6px; font-size: clamp(26px, 5cqi, 44px); font-weight: 300; letter-spacing: -.01em; line-height: 1.05; } #themes [data-theme=y2017] .th-name .ic { width: 22px; height: 22px; color: #0084d8; }
+#themes [data-theme=y2017] small { color: #4a4a4a; font-size: 13px; }
+.sc-17 { position: absolute; inset: 0; font: 400 13px/1 "Source Sans Pro", "Segoe UI", sans-serif; }
+.sc-17 .bar { position: absolute; inset: 0 0 auto; height: 40px; display: flex; align-items: center; gap: 22px; padding: 0 18px; background: #0074bd; color: #fff; font-style: normal; }
+.sc-17 .bar b { font-weight: 400; } .sc-17 .bar u { width: 17px; height: 11px; border-block: 2px solid #fff; background: linear-gradient(#fff, #fff) 50% / 100% 2px no-repeat; }
+.sc-17 .bar s { width: 17px; height: 17px; border: 6px solid #fff; box-sizing: border-box; rotate: 15deg; }
+.sc-17 .bar em { flex: 0 1 230px; height: 24px; margin-left: 4px; border-radius: 2px; background: linear-gradient(#0084d8, #0084d8) 100% 0 / 26px 100% no-repeat, #fff; }
+.sc-17 .fr { position: absolute; right: 26px; top: calc(50% + 20px); display: flex; gap: min(16px, 1.6cqw); padding: min(20px, 2.2cqw); border-radius: 3px; background: #fff; box-shadow: 0 1px 4px rgba(25, 25, 25, .3); translate: calc(var(--x) * -6px) calc(-50% + var(--y) * -4px); }
+.sc-17 .fr i { position: relative; width: min(78px, 8.4cqw); aspect-ratio: 1; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(25, 25, 25, .3); }
+.sc-17 .fr svg { width: 100%; height: 100%; border-radius: 50%; } .sc-17 .fr i::after { content: ""; position: absolute; right: 0; bottom: 0; width: 24%; aspect-ratio: 1; border: 2px solid #fff; border-radius: 50%; background: #02b757; } .sc-17 .fr .b::after { background: #00a2ff; }
+.themes.playing .sc-17 .fr i { transition: translate .35s cubic-bezier(.3, 1.6, .5, 1); } .sc-17 .fr i:nth-child(even) { translate: 0 calc(var(--y) * -5px); }
+@container (max-width: 520px) {
+  .sc-17 :is(.bar b:nth-of-type(n+3), .bar em) { display: none; } #themes [data-theme=y2017] { justify-content: flex-start; min-height: 250px; } #themes [data-theme=y2017] :is(.th-name, small) { width: auto; }
+  .sc-17 .fr { left: 18px; right: 18px; top: auto; bottom: 16px; justify-content: space-between; gap: 0; padding: 10px 12px; translate: none; } .sc-17 .fr i { width: 15cqw; }
+}
+
 /* --- Neko : le chat salue, ses coussinets en avant. */
 #themes [data-theme=neko] { grid-column: 1 / -1; min-height: clamp(236px, 30cqi, 390px); justify-content: center; --halo: linear-gradient(#ff8fba, #ffd0e2); --rim: rgba(255, 255, 255, .6); --lit: #fff; --ring: #e23580; border-radius: 30px; }
 [data-theme=neko] .sc-film { --film: url(../assets/theme-neko.webp); --wide: 1100 / 408; left: auto; right: 0; top: 50%; translate: 0 -50%; }

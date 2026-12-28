@@ -25,10 +25,8 @@
  * ==========================================================================
  */
 
-import { DE } from './i18n-de.js';
-
-export const LANGS = { fr: 'Français', en: 'English', de: 'Deutsch' };
-const LOCALES = { fr: 'fr-FR', en: 'en-US', de: 'de-DE' };
+export const LANGS = { fr: 'Français', en: 'English', de: 'Deutsch', es: 'Español', id: 'Bahasa Indonesia', it: 'Italiano', pt: 'Português (Brasil)' };
+const LOCALES = { fr: 'fr-FR', en: 'en-US', de: 'de-DE', es: 'es-ES', id: 'id-ID', it: 'it-IT', pt: 'pt-BR' };
 
 /* ------------------------------ dictionnaire ---------------------------- */
 
@@ -610,7 +608,8 @@ const EN = {
   'Rejoindre le Discord': 'Join Discord',
   'Rejoindre le Discord Neuronal': 'Join the Neuronal Discord',
   "Des studs, de grosses briques et des fenêtres grises, comme à l’époque.": "Studs, big bricks and grey windows, like back then.",
-  "Tout rose, tout blanc. Des oreilles sur les cartes, des coussinets partout, et un chat qui te regarde.": "All pink, all white. Ears on the cards, paw pads everywhere, and a cat watching you.",
+  "Rose, dentelle et rubans. De grosses oreilles de chat en 3D sur toutes les photos de profil, et elles bougent.": "Pink, lace and bows. Big 3D cat ears on every profile picture, and they move.",
+  "La barre bleue, les cartes blanches et les textes fins, comme en 2017.": "The blue bar, white cards and thin text, just like in 2017.",
   "Un réseau de neurones derrière la page. Chaque clic envoie un signal, et les cartes s’allument à son passage.": "A neural network behind the page. Every click sends a signal, and the cards light up as it passes.",
   "Le RoNote d’origine : bleu nuit, simple, sans décor.": "The original RoNote: midnight blue, simple, no decoration.",
   'Neuronal (par défaut)': 'Neuronal (default)',
@@ -3872,8 +3871,8 @@ const EN = {
   "Sa value jour après jour, ses trades, ses ventes, ses items en hold, et comment il trade. Les alertes arrivent sur Discord.": "Value day by day, trades, sales, items on hold, and how they trade. Alerts arrive on Discord.",
 };
 
-// L'allemand (2 déc. 2026) : une phrase pas encore traduite retombe sur l'anglais, pas sur le français.
-const DICT = { en: EN, de: { ...EN, ...DE } };
+// Les autres langues : common/lang/<langue>.json, { phrase française : traduction }, 300 Ko chacune, lues seulement si on s'en sert (loadLang).
+const DICT = { en: EN };
 
 /* -------------------------------- moteur -------------------------------- */
 
@@ -3884,6 +3883,13 @@ export function resolveLang(setting) {
   if (setting && setting !== 'auto' && LANGS[setting]) return setting;
   const nav = String(globalThis.navigator?.language || 'fr').slice(0, 2).toLowerCase();
   return LANGS[nav] ? nav : 'en';
+}
+
+/** Lit le dictionnaire d'une langue. À attendre avant `setLang` : les pages le font une fois dans ui.js, le service worker à chaque réveil. */
+export async function loadLang(setting) {
+  const l = resolveLang(setting);
+  if (l === 'fr' || DICT[l]) return;
+  try { DICT[l] = { ...EN, ...await (await fetch(new URL(`./lang/${l}.json`, import.meta.url))).json() }; } catch { /* reste l'anglais */ }
 }
 
 export function setLang(setting) {
@@ -3914,7 +3920,7 @@ export const locale = () => LOCALES[lang] || 'fr-FR';
  * @param vars  { n: 3 } remplace « {n} »
  */
 export function t(fr, vars) {
-  let s = lang === 'fr' ? fr : (DICT[lang]?.[fr] ?? fr);
+  let s = lang === 'fr' ? fr : ((DICT[lang] ?? EN)[fr] ?? fr);
   if (vars) {
     for (const [k, v] of Object.entries(vars)) s = s.split('{' + k + '}').join(String(v));
   }
@@ -3930,8 +3936,7 @@ export const p = (n, one, many) => t(n > 1 ? many : one, { n });
  */
 export function translateDom(root = document) {
   if (lang === 'fr') return;
-  const dict = DICT[lang];
-  if (!dict) return;
+  const dict = DICT[lang] ?? EN;
 
   const walker = document.createTreeWalker(root.body || root, NodeFilter.SHOW_TEXT);
   const swaps = [];

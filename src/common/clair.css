@@ -1,5 +1,5 @@
 /* ==========================================================================
-   RoNote : ce que partagent les thèmes clairs (Roblox 2008, Neko)
+   RoNote : ce que partagent les thèmes clairs (Roblox 2008 et 2017, Neko)
    --------------------------------------------------------------------------
    Le popup et les réglages ont été écrits pour un fond sombre. Ici, leurs couleurs écrites en dur passent sur du clair ;
    chaque thème donne ses teintes par des jetons (`--on-accent`, `--win-soft`, `--loss-soft`…). Chargée avant la feuille du thème (skin.js).
@@ -22,3 +22,4 @@
 [data-matter] .ph-hero b { background: none; color: var(--fg); -webkit-text-fill-color: currentColor; }
 [data-matter] .ph-card.mix .jr-ic { color: var(--warn); }
 [data-matter] .ph-pin.on { color: var(--warn); }
+[data-ui][data-matter] button[data-series].on { color: color-mix(in srgb, var(--c) 45%, #000); }   /* Value, RAP… au-dessus de la courbe */

@@ -6,7 +6,9 @@ l'utilisateur, pas la liste des commits.
 ## En préparation
 
 - **Mass send, le journal en anglais** : les heures (« 04:08:05 PM ») passaient à la ligne et se chevauchaient dans une fenêtre étroite.
-- **Nouveau thème : Neko.** Tout rose, tout blanc, avec un chat : des oreilles sur l’onglet ouvert, sur ton avatar et sur le trade que tu survoles, des coussinets sur les interrupteurs, une patte là où tu cliques, et un chat en vraie 3D sur sa tuile et sur les écrans vides. Dans RoNote et sur roblox.com.
+- **Quatre langues de plus** : portugais (Brésil), espagnol, italien et indonésien. Partout : popup, réglages, notifications, Mass send et ce que RoNote ajoute sur Roblox. RoNote suit la langue du navigateur, ou se règle dans Réglages › Général.
+- **Nouveau thème : Roblox 2017.** La barre bleue et son logo blanc, « Hello, … ! » à côté de ta photo sur l’accueil, Games, Catalog et Develop, les cartes blanches et les titres fins. Dans RoNote et sur roblox.com.
+- **Nouveau thème : Neko.** Tout rose, tout blanc, avec un chat. De grosses oreilles à poil, en 3D, sur toutes les photos de profil (blanches, roses ou noires) : elles bougent toutes seules et se dressent quand tu passes dessus. Ta fiche ressemble à un profil Discord : bannière, ruban, autocollants et bulle. De la dentelle sous la barre, des coussinets sur les interrupteurs, une patte là où tu cliques, et un chat en vraie 3D sur sa tuile et sur les écrans vides. Dans RoNote et sur roblox.com.
 - **Roblox 2008** : une nouvelle tuile en 3D, un mur de grosses briques avec un bonhomme assis dessus.
 - **Ton arrière-plan, partout** (Réglages › Apparence, à droite des thèmes) : une image derrière RoNote et derrière roblox.com, avec n’importe quel thème. Huit fonds dessinés pour RoNote, une couleur, ou tes images : importe, dépose ou colle. Tire l’aperçu pour cadrer, règle le voile, le flou, les couleurs et le zoom : la page suit en direct. RoNote garde tes huit dernières images, et changer de thème n’efface plus ton fond.
 - **Lucky Cat** : un clic sur le chat ouvre sa page Rolimon’s.

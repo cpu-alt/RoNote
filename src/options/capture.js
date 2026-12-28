@@ -6,7 +6,25 @@
 import { B } from '../common/shim.js';
 
 const nav = (navigator.language || '').slice(0, 2);
-const TEXT = nav === 'de' ? {
+const MORE = {
+  pt: {
+    title: 'Permitir capturas de tela', why: 'Só uma vez: depois o RoNote captura o trade do seu proof sem perguntar. O Chrome vai mostrar a janela de permissão: aceite.',
+    allow: 'Permitir', done: 'Pronto: o proof está sendo enviado, pode voltar ao Roblox.', refused: 'Recusado. Tente de novo ou use o compartilhamento de aba no painel.'
+  },
+  es: {
+    title: 'Permitir capturas', why: 'Solo una vez: así RoNote podrá capturar el trade para tu proof sin preguntar. Chrome mostrará su ventana de permiso: acéptala.',
+    allow: 'Permitir', done: 'Listo: se está enviando el proof, puedes volver a Roblox.', refused: 'Rechazado. Reintenta o comparte la pestaña desde el panel.'
+  },
+  it: {
+    title: 'Consenti screenshot', why: 'Una sola volta: poi RoNote cattura il trade per il proof senza chiedere. Chrome mostrerà la richiesta di permesso: accettala.',
+    allow: 'Consenti', done: 'Fatto: il proof è in invio, puoi tornare su Roblox.', refused: 'Rifiutato. Riprova, o usa la condivisione scheda nel pannello.'
+  },
+  id: {
+    title: 'Izinkan screenshot', why: 'Sekali saja: RoNote lalu bisa menangkap trade untuk proof tanpa bertanya. Chrome menampilkan jendela izin: terima.',
+    allow: 'Izinkan', done: 'Beres: proof sedang dikirim, kamu bisa kembali ke Roblox.', refused: 'Ditolak. Coba lagi, atau pakai berbagi tab di panel.'
+  }
+};
+const TEXT = MORE[nav] ?? (nav === 'de' ? {
   title: 'Screenshots erlauben', why: 'Nur einmal: Danach kann RoNote den Trade für deinen Proof aufnehmen, ohne zu fragen. Chrome zeigt gleich sein Berechtigungsfenster: Bestätige es.',
   allow: 'Erlauben', done: 'Fertig: Der Proof wird gesendet, du kannst zurück zu Roblox.', refused: 'Abgelehnt. Versuch es nochmal oder nutze die Tab-Freigabe im Panel.'
 } : nav === 'fr' ? {
@@ -15,7 +33,7 @@ const TEXT = nav === 'de' ? {
 } : {
   title: 'Allow screenshots', why: 'Only once: RoNote can then capture the trade for your proof without asking. Chrome will show its permission window: accept it.',
   allow: 'Allow', done: 'Done: the proof is being sent, you can go back to Roblox.', refused: 'Refused. Try again, or use tab sharing in the panel.'
-};
+});
 const $ = (id) => document.getElementById(id);
 // Chargé à vide par tools/selftest.js : rien à faire sans la page.
 if ($('allow')) {

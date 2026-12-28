@@ -643,21 +643,22 @@ conséquence dans les deux cas.
 
 ## Les langues
 
-Français, anglais et allemand (depuis la 2.19.0), réglables dans **Réglages → Général → Langue** :
-`Automatique` (suit le navigateur), `Français`, `English`, `Deutsch`. Le choix s'applique au
-popup, aux réglages **et aux notifications système**.
+Français, anglais, allemand (2.19.0), puis espagnol, portugais du Brésil, italien et indonésien (28 déc. 2026), réglables dans
+**Réglages → Général → Langue** ou `Automatique` (la langue du navigateur). Le choix s'applique au popup, aux réglages **et aux
+notifications système**.
 
-**L'allemand** vit à part, dans `src/common/i18n-de.js` (`{ phrase française : allemand }`), et
-`DICT.de = { ...EN, ...DE }` : une phrase pas encore traduite retombe sur l'**anglais**, pas sur le
-français. `tools/selftest.js` vérifie que chaque phrase anglaise a son allemand, avec les mêmes `{variables}`.
-Une phrase ajoutée à `EN` doit donc l'être aussi à `DE`.
+**Une langue = un fichier**, `src/common/lang/<langue>.json` (`{ phrase française : traduction }`, ~300 Ko), lu seulement si elle sert :
+`loadLang()` avant `setLang()`. Les pages l'attendent une fois, en tête de `ui.js` (`await` de module : ne jamais importer ui.js dans le
+service worker, qui l'interdit) ; le service worker passe par `useLang()`. Une phrase absente retombe sur l'**anglais**.
+`tools/test-i18n.mjs` échoue si une phrase ajoutée à `EN` manque dans une langue, ou n'a pas les mêmes `{variables}`.
+Une langue de plus : son JSON, une ligne dans `LANGS` et `LOCALES` (i18n.js), dans `lang-more.js`, options.html, welcome.html,
+capture.js, rolimons-profit.js, et `src/_locales/`.
 
-Les **scripts de contenu** ne peuvent pas importer i18n.js. Ils suivent la langue de la page Roblox
-(`<html lang>`), et leur `L(fr, en, de?)` passe par `globalThis.RoNoteDE`, défini par
-`src/content/lang-de.js`, chargé en premier sur roblox.com. Ce fichier contient un dictionnaire
-`{ texte anglais : allemand }`. Une phrase à variables (`` `${n}d ago` ``) donne son allemand en 3ᵉ argument.
-Les gros blocs de textes (`TEXT` de trade-delta.js) ont une branche `de` écrite à la main. L'historique
-des versions (« Quoi de neuf ») n'existe qu'en français et en anglais : l'allemand lit l'anglais.
+Les **scripts de contenu** ne peuvent pas importer i18n.js. Ils suivent la langue de la page Roblox (`<html lang>`), et leur
+`L(fr, en, de?)` passe par `globalThis.RoNoteDE` (`lang-de.js`, chargé en premier) : l'allemand y est, `{ texte anglais : allemand }`,
+les autres langues sont dans `lang-more.js`. Une phrase à trous (`` `${n}d ago` ``) donne son allemand en 3ᵉ argument ; pour les autres
+langues la clé est `{0}d ago`, retrouvée dans la phrase déjà remplie. `RoNoteDeep` traduit d'un coup le `TEXT` de trade-delta.js.
+L'historique des versions (« Quoi de neuf ») n'existe qu'en français et en anglais : les autres lisent l'anglais.
 
 Le français est la langue **source**. Le dictionnaire traduit depuis la phrase
 française, pas depuis une clé abstraite :
@@ -1613,11 +1614,15 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
 
 ## Neko, et les thèmes clairs (`common/clair.css`, `neko.css`, `neko.js`, 28 déc.)
 
-- **`clair.css`** : le popup et les réglages sont écrits pour un fond sombre ; ce fichier reprend leurs couleurs écrites en dur, pour Roblox 2008 et Neko. Un thème clair
+- **`clair.css`** : le popup et les réglages sont écrits pour un fond sombre ; ce fichier reprend leurs couleurs écrites en dur, pour Roblox 2008, Roblox 2017 et Neko. Un thème clair
   de plus : ses jetons (`--on-accent`, `--win-soft`, `--loss-soft`…), sa feuille, et une ligne dans `LOOKS` (skin.js).
-- **Neko** : l'onglet ouvert est la goutte de glass.js avec des oreilles ; `neko.js` ne fait que la patte du clic. Sur Roblox, `nekoPage()` (page-glass.js), page claire
+- **Neko** : l'onglet ouvert est la goutte de glass.js avec des oreilles ; `neko.js` ne fait que la patte du clic et ses trois cœurs. Les oreilles des
+  photos de profil sont des images (`assets/neko/oreille-*.webp`, la droite est le miroir de la gauche) posées en `::before`/`::after`, dans le popup (neko.css) comme sur
+  Roblox (`ears()` et les listes `self`, `head`, `row` de `nekoPage()` : y ajouter le sélecteur d'un avatar oublié). Sur Roblox, `nekoPage()` (page-glass.js), page claire
   forcée comme en 2008. Le gain et la perte y sont vert et orangé : du rouge se perdrait dans le rose.
-- **La 3D** : `tools/themes-3d/neko.py` (surfaces lisses par distances signées) donne la tuile et `assets/neko.webp`, le chat détouré.
+- **Roblox 2017** (`y2017.css`, `page17()`) : pas de moteur ni d'image. « Hello » remplace le titre de l'accueil par du CSS (`me17()` : ton nom et ta photo, déjà dans la
+  page ; rien en mode anonyme). Titres en Source Sans Pro si elle est installée, sinon Segoe UI.
+- **La 3D** : `tools/themes-3d/neko.py` (surfaces lisses par distances signées) donne la tuile et `assets/neko.webp`, le chat détouré ; `oreille.py` et `stickers.py`, les pièces d'`assets/neko/`. Tout se refait avec `faire.py`.
 
 ## L'arrière-plan (`options/fond.js`, `common/skin.js`, `content/page-bg.js`, 28 déc.)
 
@@ -1743,8 +1748,8 @@ Sur la liste /trades, la même pastille, courte (« 58 / 100 »), se pose dans `
 7 déc. sur la vraie page). Une bande de trois tuiles (envois, reçus en attente, portefeuille) a été essayée puis
 retirée le même jour : trop chargée, MYd préfère le seul compteur, dans le style des puces de Roblox.
 
-Optimisation mesurée le 7 déc. et laissée de côté : charger les modules d'onglets du popup ou le dictionnaire
-allemand à la demande ferait gagner ~8 ms et ~2 ms (Node, à froid). Le popup s'affiche déjà depuis
+Optimisation mesurée le 7 déc. et laissée de côté : charger les modules d'onglets du popup à la demande ferait
+gagner ~8 ms (Node, à froid). Le popup s'affiche déjà depuis
 `storage.local` sans attendre le service worker (`paintStored`) : rien de perceptible à gagner là.
 
 ## Le Studio Flex (`src/flex/`, 7 déc.)
@@ -2438,8 +2443,7 @@ Trois audits (scripts de roblox.com, service worker, pages). Retenu, parce que m
 - cards.js : une fiche refaite identique (nouvelle table Rolimon's, mêmes cotes) ne marque plus le cache sale.
   Neuronal : statut réécrit au plus toutes les 10 min sans rien de neuf ; massWatch n'écrit que les changements ;
   `capSet` plafonne `canTradeCache`, `premiumCache` et `headshots` à 500.
-- Écarté pour l'instant : `i18n-de.js` chargé à la demande (quelques ms, mais `import()` est interdit dans le
-  service worker), les 4 listes de trades en parallèle et la fin de passage hors verrou (gain réel, mais touche
+- Écarté pour l'instant : les 4 listes de trades en parallèle et la fin de passage hors verrou (gain réel, mais touche
   au sondage et au comportement face aux 429), et la mise en page groupée de trade-list / play-button.
 
 ## Mass send : l'offre habillée (9 déc.)

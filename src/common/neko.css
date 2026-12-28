@@ -1,8 +1,9 @@
 /* ==========================================================================
    RoNote : « Neko »
    --------------------------------------------------------------------------
-   Rose, blanc, et un chat : des oreilles sur l'onglet ouvert et sur la carte qu'on survole, des coussinets sur les interrupteurs, une patte
-   qui se pose où l'on clique (neko.js), et le chat de la tuile qui attend sur les écrans vides (assets/neko.webp, tools/themes-3d).
+   Rose, blanc, et un chat : chaque photo de profil porte de vraies oreilles en fourrure, qui vivent (assets/neko/, tools/themes-3d/oreille.py) ;
+   de la dentelle, des rubans, des cartes façon profil Discord ; des coussinets sur les interrupteurs, une patte et des cœurs où l'on clique
+   (neko.js), et le chat de la tuile qui attend sur les écrans vides (assets/neko.webp).
    Les couleurs écrites pour un fond sombre sont reprises dans clair.css.
    ========================================================================== */
 
@@ -101,14 +102,13 @@
 /* La patte laissée par un clic (neko.js). */
 .nk-paw { position: fixed; z-index: 2147483000; width: 30px; height: 30px; margin: -15px 0 0 -15px; pointer-events: none; background: var(--paw) 50% / contain no-repeat; }
 
+.nk-heart { width: 14px; height: 14px; margin: -7px 0 0 -7px; background: url(../assets/neko/coeur.webp) 50% / contain no-repeat; }
+
 /* ================================= popup ================================= */
 
 [data-matter=neko] .top { background: linear-gradient(#ff8db6, #ff7fac); }
 [data-matter=neko] .top .me { height: 40px; border: 0; border-radius: 99px; background: #fff; box-shadow: 0 2px 8px rgba(160, 25, 85, .22); }
 [data-matter=neko] .top .me:is(:hover, [aria-expanded="true"]) { background: #fff5f9; }
-/* Ton avatar porte les oreilles. */
-[data-matter=neko] .me-av { position: relative; overflow: visible; }
-[data-matter=neko] .me-av::before { content: ""; position: absolute; z-index: 2; left: -2px; right: -2px; top: -7px; height: 13px; background: var(--ear-pl) 0 0 / 14px 12px no-repeat, var(--ear-pr) 100% 0 / 14px 12px no-repeat; pointer-events: none; }
 [data-matter=neko] .actions { border: 0; border-radius: 99px; background: #fff; box-shadow: 0 2px 8px rgba(160, 25, 85, .22); }
 [data-matter=neko] .actions button.icon { border-radius: 99px; color: var(--accent); }
 [data-matter=neko] .actions .fh { border-radius: 99px; background: var(--sel); }
@@ -155,7 +155,69 @@
 [data-matter=neko] :is(.elite-t, .cv-probs.ok.elite) { color: #6a34a0; }
 [data-matter=neko][data-page=mass] .bar input:not(:hover, :focus) { border-color: transparent !important; background: none !important; }
 
-@media (prefers-reduced-motion: no-preference) {
-  [data-matter=neko] .top .me:hover .me-av::before { animation: nk-ears .5s; }
-  @keyframes nk-ears { 30%, 70% { scale: 1 .7; } 50% { scale: 1 1.12; } }
+/* ============================== les oreilles ============================== */
+
+/* Deux images par photo, la droite est le miroir de la gauche. Tailles en % : elles vont à tout avatar. Seul `transform` bouge. */
+[data-matter=neko] {
+  --ear: url(../assets/neko/oreille-blanc.webp); --bow: url(../assets/neko/noeud.webp);
+  --lace: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 14'%3E%3Cpath fill='%23fff' fill-rule='evenodd' d='M0 0h24v3a12 10.500 0 0 1-24 0zM12 7.200a1.700 1.700 0 1 0 0 3.400 1.700 1.700 0 0 0 0-3.400zM5.600 4.800a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600zM18.400 4.800a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600z'/%3E%3C/svg%3E");
 }
+/* Trois robes : blanche, rose, noire, d'une personne à la suivante. */
+[data-matter=neko] :is(.tc, .h-user, .pf-card, .fd, .mm-acct):nth-child(3n+2) { --ear: url(../assets/neko/oreille-rose.webp); --beat: -2.3s; }
+[data-matter=neko] :is(.tc, .h-user, .pf-card, .fd, .mm-acct):nth-child(3n) { --ear: url(../assets/neko/oreille-noir.webp); --beat: -4.1s; }
+[data-ui][data-matter=neko] :is(.me-av, .av-ring, .h-user-av, .pf-avw, .fd-av) { position: relative; overflow: visible; }
+[data-matter=neko] :is(.me-av, .h-user-av, .fd-av) img { border-radius: 50%; }
+[data-ui][data-matter=neko] :is(.me-av, .av-ring, .h-user-av, .pf-avw, .fd-av):is(*, .on, .game)::before,
+[data-ui][data-matter=neko] :is(.me-av, .av-ring, .h-user-av, .pf-avw, .fd-av):is(*, .on, .game)::after {
+  content: ""; position: absolute; z-index: 3; inset: -31% auto auto -8%; width: 50%; height: 57%; border: 0; border-radius: 0; box-shadow: none; pointer-events: none;
+  background: var(--ear) 50% / contain no-repeat; rotate: -20deg; transform-origin: 50% 86%;
+}
+[data-ui][data-matter=neko] :is(.me-av, .av-ring, .h-user-av, .pf-avw, .fd-av):is(*, .on, .game)::after { left: 58%; rotate: 20deg; scale: -1 1; }
+/* Toi, tu as le ruban. */
+[data-ui][data-matter=neko] .me-av:is(*, .on)::after { background: var(--bow) 50% 96% / 86% no-repeat, var(--ear) 50% / contain no-repeat; }
+/* L'ancien point de présence était leur ::after : c'est l'initiale, cachée derrière la photo, qui le remplace. */
+[data-matter=neko] .h-user-av:is(.on, .game):has(img) i { position: absolute; z-index: 4; right: -1px; bottom: -1px; width: 12px; height: 12px; border: 2.5px solid #fff; border-radius: 50%; background: #23b26d; font-size: 0; }
+[data-matter=neko] .h-user-av.game:has(img) i { background: #3b9bff; }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-ui][data-matter=neko] :is(.me-av, .av-ring, .h-user-av, .pf-avw, .fd-av):is(*, .on, .game)::before { animation: nk-ear 6.4s var(--beat, 0s) ease-in-out infinite; }
+  [data-ui][data-matter=neko] :is(.me-av, .av-ring, .h-user-av, .pf-avw, .fd-av):is(*, .on, .game)::after { animation: nk-ear 7.9s var(--beat, 0s) ease-in-out infinite; }
+  /* On approche la souris : elles se dressent. */
+  [data-ui][data-matter=neko] :is(.me, .mm-me, .mm-row, .tc-head, .h-user, .pf-top, .p-hero, .z-head, .fd-who):hover :is(.me-av, .av-ring, .h-user-av, .pf-avw, .fd-av):is(*, .on, .game)::before { animation: nk-perk .7s cubic-bezier(.3, 1.6, .5, 1); }
+  [data-ui][data-matter=neko] :is(.me, .mm-me, .mm-row, .tc-head, .h-user, .pf-top, .p-hero, .z-head, .fd-who):hover :is(.me-av, .av-ring, .h-user-av, .pf-avw, .fd-av):is(*, .on, .game)::after { animation: nk-perk .7s .07s cubic-bezier(.3, 1.6, .5, 1); }
+}
+@keyframes nk-ear { 0%, 58%, 100% { transform: none; } 14% { transform: rotate(4deg); } 34% { transform: rotate(-4deg); } 63% { transform: perspective(160px) rotateY(-48deg) rotate(-9deg); } 67% { transform: rotate(6deg); } 71% { transform: perspective(160px) rotateY(-34deg) rotate(-7deg); } 78% { transform: none; } }
+@keyframes nk-perk { 0%, 100% { transform: none; } 30% { transform: rotate(9deg) scale(1.02, 1.17); } 52% { transform: perspective(160px) rotateY(-40deg) rotate(-7deg) scaleY(.95); } 72% { transform: rotate(4deg) scale(1, 1.05); } }
+
+/* ============================ profil Discord ============================= */
+
+/* Le bandeau finit en dentelle. */
+[data-ui][data-matter=neko] .top::after { content: ""; display: block; position: absolute; z-index: 2; inset: 100% 0 auto; height: 11px; width: auto; border: 0; opacity: 1; background: var(--lace) 0 0 / 19px 11px repeat-x; filter: drop-shadow(0 2px 2px rgba(190, 40, 105, .22)); pointer-events: none; }
+/* Ton menu : une carte de profil, sa bannière, sa bulle de statut. */
+[data-matter=neko] .me-menu { overflow: visible; }
+[data-ui][data-matter=neko] .mm-me { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 74px 14px 12px; margin: 0 0 6px; border-radius: 16px;
+  background: url(../assets/neko/etoile.webp) 62% 9px / 26px no-repeat, url(../assets/neko/fraise.webp) 84% 20px / 25px no-repeat, url(../assets/neko/coeur.webp) 44% 28px / 18px no-repeat, var(--lace) 0 58px / 19px 11px repeat-x, linear-gradient(#ff8db6, #ffb6d0) 0 0 / 100% 59px no-repeat, #fff5f9; }
+[data-ui][data-matter=neko] .mm-me > .me-av.lg { position: absolute; left: 14px; top: 26px; width: 62px; height: 62px; box-shadow: 0 0 0 4px #fff, 0 3px 10px rgba(160, 25, 85, .3); background: #ffe0ec; }
+[data-ui][data-matter=neko] .mm-me > .mm-id { grid-column: 1; padding-top: 22px; }
+[data-matter=neko] .mm-me > .mm-id b { font-size: 17px; }
+[data-matter=neko] .mm-me > .mm-id b::before { content: "୨୧ "; color: #ff7fac; } [data-matter=neko] .mm-me > .mm-id b::after { content: " ୨୧"; color: #ff7fac; }
+[data-matter=neko] .mm-me > .mm-on { align-self: end; }
+[data-ui][data-matter=neko] .mm-me::after { content: "₍^. .^₎⟆ ♡"; position: absolute; left: 88px; top: 66px; padding: 4px 11px; border: 1.5px solid var(--line); border-radius: 14px 14px 14px 4px; background: #fff; color: var(--on-accent); font-size: 12px; line-height: 16px; box-shadow: 0 3px 8px rgba(214, 50, 120, .16); }
+
+/* La fiche d'un joueur : la même carte de profil. */
+[data-ui][data-matter=neko] .p-sheet > .z-head { position: relative; align-items: flex-end; padding: 66px 14px 10px; border: 0;
+  background: url(../assets/neko/cupcake.webp) 88% 26px / 22px no-repeat, url(../assets/neko/coeur.webp) 71% 34px / 17px no-repeat, url(../assets/neko/etoile.webp) 54% 12px / 22px no-repeat, var(--lace) 0 71px / 19px 11px repeat-x, linear-gradient(#ff8db6, #ffb6d0) 0 0 / 100% 72px no-repeat; }
+[data-ui][data-matter=neko] .p-sheet > .z-head .p-av { padding: 3px; margin-top: -26px; box-shadow: 0 0 0 4px #fff, 0 3px 10px rgba(160, 25, 85, .3); }
+[data-ui][data-matter=neko] .p-sheet > .z-head .p-av .av { width: 62px; height: 62px; border: 0; background: #ffe0ec; }
+[data-ui][data-matter=neko] .p-sheet > .z-head .who { padding-top: 14px; } [data-matter=neko] .p-sheet .z-head .who .n { font-size: 17px; }
+[data-matter=neko] .p-sheet .z-head .who .n::before { content: "୨୧ "; color: #ff7fac; } [data-matter=neko] .p-sheet .z-head .who .n::after { content: " ୨୧"; color: #ff7fac; }
+[data-ui][data-matter=neko] .p-sheet .z-close { position: absolute; right: 10px; top: 10px; border: 0; border-radius: 50%; background: #fff; color: var(--accent); box-shadow: 0 2px 6px rgba(160, 25, 85, .25); }
+/* La carte de l'année et les courbes passent au rose. */
+[data-matter=neko] .h-year { background: linear-gradient(#ee4f95, #d42873); } [data-matter=neko] .h-year:hover { background: linear-gradient(#e8458d, #c71f69); } [data-matter=neko] .hy-s { color: #fff; } [data-matter=neko] .hy-go { color: #c71f69; }
+[data-matter=neko] [stroke="#4d9fff"] { stroke: #ee4f95; } [data-matter=neko] [stop-color="#4d9fff"] { stop-color: #ff7fb0; } [data-matter=neko] .w-line { filter: none !important; }
+[data-matter=neko] :is([style*="#4d9fff"], [data-series=v], [data-s=v]) { --c: #ee4f95 !important; } [data-matter=neko] i[style*="background:#4d9fff"] { background: #ee4f95 !important; }
+[data-matter=neko] .tc > .tc-head { padding-top: 6px; }
+
+/* Les titres, entre deux rubans. */
+[data-matter=neko] :is(.h-segs-l, .ph-sec h3)::after { content: " ⋆˚౨ৎ"; color: #ff7fac; font-weight: 400; letter-spacing: 0; }
+[data-matter=neko] section.card > h2::after { content: "⋆˚౨ৎ ˖"; margin-left: 10px; color: #ff9dc0; font-weight: 400; }

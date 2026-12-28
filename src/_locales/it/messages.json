@@ -1,0 +1,14 @@
+{
+  "appName": {
+    "message": "RoNote",
+    "description": "Extension name, shown in the Web Store and chrome://extensions."
+  },
+  "appDesc": {
+    "message": "Scopri se un trade Roblox è W o L prima di accettare: value Rolimon's item per item, projected segnalati, avvisi immediati.",
+    "description": "Short description, 132 characters max."
+  },
+  "actionTitle": {
+    "message": "RoNote",
+    "description": "Toolbar button tooltip."
+  }
+}

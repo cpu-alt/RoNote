@@ -10,7 +10,10 @@
  * ==========================================================================
  */
 import { B } from './shim.js';
-import { setLang, translateDom } from './i18n.js';
+import { loadLang, setLang, translateDom } from './i18n.js';
+
+// Le dictionnaire de la langue choisie, avant que la page ne dessine quoi que ce soit : `t` répond ensuite tout de suite.
+await loadLang((await Promise.resolve(B?.storage?.local?.get('settings')).catch(() => null))?.settings?.lang);
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 
