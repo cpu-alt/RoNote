@@ -73,7 +73,59 @@
   width: 164px; aspect-ratio: 1; transform: translate(calc(-50% + var(--x) * 5px), calc(-50% + var(--y) * 4px)) rotate(-7deg);
   background: radial-gradient(closest-side, #000 50%, #fff 52.5%, rgba(190, 182, 255, .5) 56%, rgba(130, 118, 230, .2) 72%, transparent); mask: linear-gradient(#000 53%, transparent 63%);
 }
+/* --- Roblox 2008 : le ciel, la plaque à studs qui file vers l'horizon, et les deux chiffres sur des briques. */
+#themes [data-theme=retro] { grid-column: 1 / -1; --halo: linear-gradient(#6db1ea, #4b974b); --rim: rgba(20, 40, 20, .55); --lit: rgba(255, 255, 255, .9); --ring: #f5cd30; border-radius: 10px; overflow: clip; overflow-clip-margin: 60px; }
+.sc-plate { position: absolute; left: -30%; right: -30%; bottom: -34%; height: 100%; background: linear-gradient(transparent 60%, rgba(18, 60, 18, .5)), var(--stud) 50% 0 / 44px 44px, #4b974b; box-shadow: inset 0 5px 0 #8fd08b;
+  transform-origin: 50% 0; transform: perspective(420px) translate(calc(var(--x) * -14px), 0) rotateX(58deg); top: 58%; }
+.sc-cloud { position: absolute; left: 12%; top: 13%; width: 96px; height: 22px; background: #fff; box-shadow: 22px -14px 0 -2px #fff, 46px 8px 0 -4px #fff, -14px 8px 0 -4px #fff; opacity: .92; translate: calc(var(--x) * 10px); }
+.sc-cloud.b { left: 44%; top: 21%; scale: .62; translate: calc(var(--x) * 22px); opacity: .8; }
+/* Une brique : sa face, le dessus et le côté en biais, deux studs par dessus. */
+#themes [data-theme=retro] .th-pill b, .sc-brick { --c: #2f9b46; --hi: #56c26d; --lo: #1c6b2e; position: relative; box-sizing: border-box; background: var(--c); box-shadow: inset 2px 2px 0 rgba(255, 255, 255, .28), inset -2px -2px 0 rgba(0, 0, 0, .16); }
+#themes [data-theme=retro] .th-pill b::before, .sc-brick::before {
+  content: ""; position: absolute; left: 9px; right: -9px; top: -26px; height: 26px; transform: skewX(-45deg); transform-origin: 0 100%; left: 0; right: 0; height: 18px; top: -18px;
+  background: radial-gradient(ellipse 9px 5px at 50% 44%, var(--hi) 92%, transparent), radial-gradient(ellipse 9px 5px at 50% 70%, var(--lo) 92%, transparent), var(--c); background-size: 32px 100%; filter: brightness(1.12);
+}
+#themes [data-theme=retro] .th-pill b::after, .sc-brick::after { content: ""; position: absolute; left: 100%; top: 0; bottom: 0; width: 18px; background: var(--lo); transform: skewY(-45deg); transform-origin: 0 0; }
+#themes [data-theme=retro] .th-pill { z-index: 3; left: auto; right: 9%; top: 47%; gap: 0; align-items: flex-end; translate: calc(var(--x) * 7px) -50%; }
+#themes [data-theme=retro] .th-pill b { width: 192px; padding: 11px 0; text-align: center; font: 700 30px/1.1 Verdana, sans-serif; letter-spacing: 0; color: #fff !important; text-shadow: 0 2px 0 rgba(0, 0, 0, .35); transition: translate .5s cubic-bezier(.3, 1.7, .5, 1); }
+#themes [data-theme=retro] .th-pill b:nth-of-type(2) { --c: #c4281c; --hi: #ea5a4d; --lo: #821911; width: 160px; order: -1; z-index: 1; }
+#themes [data-theme=retro] .th-pill b:first-of-type { translate: 0 0; z-index: 2; }
+.sc-brick { position: absolute; height: 56px; translate: calc(var(--x) * 7px); }
+.sc-brick.y { --c: #f5cd30; --hi: #ffe67a; --lo: #b28d0c; width: 128px; right: calc(9% + 192px); top: calc(47% + 28px); z-index: 1; }
+.sc-brick.u { --c: #0d69ac; --hi: #3b9ae0; --lo: #084573; width: 224px; right: 9%; top: calc(47% + 28px); z-index: 2; }
+.sc-brick.w { --c: #e3e5e8; --hi: #fff; --lo: #9ba1a9; width: 64px; right: calc(9% + 320px); top: calc(47% + 28px); }
+#themes [data-theme=retro]:hover .th-pill b { translate: 0 -12px; }
+#themes [data-theme=retro]:hover .th-pill b:nth-of-type(2) { transition-delay: 70ms; }
+#themes [data-theme=retro] :is(.th-name, small) { width: 44%; text-shadow: 0 1px 0 #143f14, 1px 0 0 #143f14, -1px 0 0 #143f14, 0 -1px 0 #143f14; color: #fff; }
+#themes [data-theme=retro] .th-name { font: 700 22px/1.2 "Comic Sans MS", "Comic Sans", Verdana, sans-serif; }
+
+/* --- Neuronal : deux cellules reliées, le signal passe de l'une à l'autre. */
+#themes [data-theme=neuronal] { --halo: radial-gradient(closest-side, #3d8eff, transparent); --rim: rgba(190, 205, 235, .16); --lit: #7db4ff; --ring: #3d8eff; }
+.sc-net { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; translate: calc(var(--x) * -5px) calc(var(--y) * -4px); }
+.sc-net .w { stroke: rgba(190, 205, 235, .24); stroke-width: 1.2; }
+.sc-net .p { stroke: #5ba0ff; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: .3 1.7; stroke-dashoffset: .31; }
+.sc-net circle { fill: #3d8eff; stroke: rgba(61, 142, 255, .22); stroke-width: 7; }
+#themes [data-theme=neuronal] .th-pill { gap: 56px; translate: calc(var(--x) * -5px) calc(-50% + var(--y) * -4px); }
+#themes [data-theme=neuronal] .th-pill b { padding: 9px 15px; border-radius: 99px; background: #15161a; box-shadow: 0 0 0 1px rgba(190, 205, 235, .2); font-size: 24px; font-weight: 650; }
+#themes [data-theme=neuronal] small { color: #a3a6b0; }
+
+/* --- Classique : la couverture, ses marque-pages, et la page qui se soulève. */
+#themes [data-theme=classic] { --halo: linear-gradient(#1d4fd7, #1d4fd7); --rim: rgba(255, 255, 255, .22); --lit: #fff; --ring: #78aeff; padding-left: 96px; }
+.sc-leaf { position: absolute; inset: 20px -8px -30px 74px; border-radius: 18px 0 0 0; background: #16213f; transform-origin: 0 50%; transform: perspective(900px) rotateY(calc(-13deg + var(--x) * -9deg)); z-index: 1; opacity: .96; }
+.sc-leaf:first-child { background: #0d1428; z-index: 0; transform: none; }
+.sc-leaf.b { box-shadow: 0 0 0 1px rgba(120, 174, 255, .12); }
+.sc-mark { position: absolute; left: 24px; top: 34px; width: 30px; height: 26px; border-radius: 8px; background: rgba(8, 24, 84, .34); }
+.sc-mark.c { top: 128px; }
+.sc-mark.on { left: 14px; top: calc(77px + var(--y) * 5px); width: 66px; height: 34px; border-radius: 12px 0 0 12px; background: #0d1428; }
+#themes [data-theme=classic] .th-sw::before { content: ""; position: absolute; left: 7px; top: 0; bottom: 0; width: 3px; background: rgba(6, 20, 78, .42); }
+#themes [data-theme=classic] .th-pill { left: 74px; z-index: 2; gap: 20px; translate: calc(var(--x) * -4px) -50%; }
+#themes [data-theme=classic] .th-pill b { font-size: 32px; }
+#themes [data-theme=classic] small { color: #a9b7da; }
+
+@media (max-width: 760px) { #themes [data-theme=retro] .th-pill, .sc-brick { scale: .62; transform-origin: 100% 50%; } .sc-brick { display: none; } }
 @media (prefers-reduced-motion: no-preference) {
+  .themes.playing .sc-net .p { animation: sc-run 3.6s calc(var(--n) * .42s) infinite; }
+  @keyframes sc-run { 0% { stroke-dashoffset: .31; } 26%, 100% { stroke-dashoffset: -1.02; } }
   .themes.playing .sc-disc::before { animation: sc-turn 16s linear infinite; }
   @keyframes sc-turn { to { rotate: 360deg; } }
 

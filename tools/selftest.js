@@ -949,7 +949,7 @@ try {
   //     que l'apparence.
   {
     const themes = await import('../src/options/themes.js');
-    check('thèmes : chacun a son interface et rien que des réglages connus', themes.THEMES.map(th => [th.ui, Object.keys(th.settings).every(k => themes.THEME_KEYS.includes(k))]), [['glass', true], ['void', true], ['neuronal', true], ['classic', true]]);
+    check('thèmes : chacun a son interface et rien que des réglages connus', themes.THEMES.map(th => [th.ui, Object.keys(th.settings).every(k => themes.THEME_KEYS.includes(k))]), [['glass', true], ['void', true], ['retro', true], ['neuronal', true], ['classic', true]]);
     const scenes = await import('../src/options/scenes.js'), box = document.body.appendChild(document.createElement('div'));
     box.innerHTML = '<button class="live" style="width:200px;height:100px"></button>'; scenes.playScenes(box);
     const tile = box.firstChild, r = tile.getBoundingClientRect();
@@ -981,20 +981,20 @@ try {
     // src/common/skin.js : script classique, dans sa propre page.
     const f = document.createElement('iframe');
     document.body.append(f);
-    const d = f.contentDocument, was = localStorage.rnSkin, seen = () => [d.documentElement.dataset.ui, d.documentElement.dataset.skin ?? null, d.querySelectorAll('link').length];
-    d.body.innerHTML = '<div id="rail"><button class="tab active" style="width:40px;height:30px"></button></div>';
+    const d = f.contentDocument, was = localStorage.rnSkin, wait = (ok) => new Promise(r => { let n = 0; const id = setInterval(() => { if (ok() || ++n > 40) { clearInterval(id); r(!!ok()); } }, 50); });
+    const seen = () => [d.documentElement.dataset.matter ?? null, d.documentElement.dataset.skin ?? null, [...d.querySelectorAll('link')].filter(l => !l.disabled).map(l => l.href.split('/').pop()).join()];
+    d.body.innerHTML = '<div id="rail"><button class="tab active" style="width:40px;height:30px"></button></div><div id="list"></div>';
     const sk = d.createElement('script'); sk.src = new URL('../src/common/skin.js', import.meta.url).href; sk.dataset.page = 'popup';
     await new Promise(r => { sk.onload = r; d.head.append(sk); });
-    f.contentWindow.rnSkin('neuronal', 'lac'); const plain = seen();
-    f.contentWindow.rnSkin('glass', 'nimporte'); const on = [...seen(), d.documentElement.style.getPropertyValue('--gl-bg').startsWith('radial-gradient')];
-    for (let i = 0; i < 40 && !d.querySelector('.gl-drop'); i++) await new Promise(r => setTimeout(r, 50));
-    const lively = !!d.querySelector('.gl-drop');
-    f.contentWindow.rnSkin('void', 'lac');
-    check('void : du verre d’une autre matière, qui repart avec lui', [seen(), d.documentElement.dataset.matter, (f.contentWindow.rnSkin('glass', 'lac'), d.documentElement.dataset.matter ?? null), [...d.querySelectorAll('link')].map(l => l.disabled)],
-      [['neuronal', 'glass', 2], 'void', null, [false, true]]);
-    f.contentWindow.rnSkin('classic', 'lac'); await new Promise(r => setTimeout(r, 50));
-    check('verre : rien de chargé sans lui, tout retiré après lui', [plain, on, lively, seen().slice(0, 2), !!d.querySelector('.gl-drop')],
-      [['neuronal', null, 0], ['neuronal', 'glass', 1, true], true, ['classic', null], false]);
+    const wear = f.contentWindow.rnSkin, looks = [];
+    for (const ui of ['glass', 'void', 'retro', 'classic', 'nimporte']) { wear(ui, 'nimporte'); looks.push(seen()); }
+    check('thèmes : chacun a sa matière et ses feuilles, un inconnu donne Neuronal', looks, [[null, 'glass', 'glass.css'], ['void', 'glass', 'glass.css,void.css'], ['retro', null, 'retro.css'], ['classic', null, 'classic.css'], ['neuronal', null, 'synapse.css']]);
+    // Cinq choix d'affilée : seul le moteur du dernier tourne.
+    const net = await wait(() => d.querySelector('.syn')), left = !!d.querySelector('.gl-drop');
+    wear('classic'); const drop = await wait(() => d.querySelector('.gl-drop'));
+    check('thèmes : un moteur à la fois', [net, left, drop, !!d.querySelector('.syn')], [true, false, true, false]);
+    const { weave, spread } = await import('../src/common/synapse.js'), web = weave(500, 400), reach = spread(web.cells, 0), first = web.cells[0].near[0];
+    check('neuronal : le signal suit les liens et s’éteint', [reach[0], reach[first.to] <= first.len, web.links.every(l => Math.abs(reach[l.a] - reach[l.b]) <= l.len + .01 || !isFinite(reach[l.a] + reach[l.b])), reach.every(v => v < 460 || v === Infinity)], [0, true, true, true]);
     f.remove(); if (was === undefined) delete localStorage.rnSkin; else localStorage.rnSkin = was;
     await import('../src/popup/coinflip.js');
     await import('../src/popup/profiles.js');

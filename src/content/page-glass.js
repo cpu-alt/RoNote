@@ -3,7 +3,8 @@
  *  LIQUID GLASS SUR ROBLOX
  * --------------------------------------------------------------------------
  *  Quand le style « Liquid Glass » ou « Void » est choisi (réglage `uiTheme`), les pages
- *  Roblox et les panneaux que RoNote y pose passent en verre.
+ *  Roblox et les panneaux que RoNote y pose passent en verre. « Roblox 2008 » passe par
+ *  les mêmes portes avec une autre feuille (`oldPage`), et toujours en clair.
  *
  *  Il suit le thème officiel. Roblox peint tout avec ses jetons de couleur
  *  (`--color-surface-0` à `-300`), qui changent avec le thème du compte, ceux
@@ -262,18 +263,85 @@
     ].join('\n');
   }
 
+  /* ------------------------------ Roblox 2008 ------------------------------ */
+
+  /** Le site d'alors, sur les pages d'aujourd'hui (common/retro.css) : la page est une feuille blanche posée sur la plaque à studs. */
+  function oldPage() {
+    const line = '#2c3138', up = 'inset 1px 1px 0 #fff,inset -1px -2px 0 #a9b1ba', plate = `background:#f4f6f8!important;border:1px solid ${line}!important;border-radius:4px!important;box-shadow:inset 1px 1px 0 #fff,0 2px 0 rgba(0,0,0,.3)!important`;
+    // Une règle par graisse : Roblox déclare les siennes une à une, et la plus précise gagne.
+    const fonts = ['Builder Sans', 'HCo Gotham SSm'].flatMap(n => [300, 400, 500, 600, 700, 800].map(w => `@font-face{font-family:"${n}";src:local("${w > 500 ? 'Verdana Bold' : 'Verdana'}"),local("${w > 500 ? 'Verdana-Bold' : 'Verdana'}");font-weight:${w};size-adjust:86%}`)).join('');
+    return `${fonts}
+      html:not([data-rn-bg]) body{background:transparent!important}
+      html:not([data-rn-bg]) body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;contain:strict;background:linear-gradient(rgba(75,151,75,.4) 0 0),${sky.STUD} 0 0/26px 26px,#4b974b}
+      :is(${PAGE}){--color-surface-0:#fff!important;--color-surface-100:#f4f6f8!important;--color-surface-200:#e8ecf0!important;--color-surface-300:#dbe1e7!important}
+      :is(.content,#content):not(:is(.content,#content) *){background:#fff!important;outline:1px solid ${line};box-shadow:0 4px 0 1px rgba(10,30,10,.4)}
+      .rbx-header.navbar-fixed-top{background:${sky.STUD} 0 7px/26px 26px,#0d69ac!important;border-bottom:2px solid #073f69!important;box-shadow:0 2px 0 rgba(0,0,0,.25)!important}
+      .rbx-header .navbar-brand>span{filter:url(#gl-logo)}
+      .rbx-header :is(ul.rbx-navbar,ul.navbar-right){${plate}}
+      #navbar-search-input{border:1px solid ${line}!important;border-radius:3px!important;background:#fff!important;color:#14171b!important}
+      :is(${PANE}){background:linear-gradient(rgba(141,147,155,.5) 0 0),${sky.STUD} 0 0/22px 22px,#8d939b!important;border-right:2px solid ${line}!important;box-shadow:none!important}
+      .left-nav a{margin-block:2px;border-radius:2px!important;background:#c3c7cc!important;color:#1d2126!important;box-shadow:inset 1px 1px 0 #eceef0,inset -1px -2px 0 #7d848c,0 0 0 1px #33383f}
+      .left-nav a *{color:inherit!important}
+      .left-nav a:hover{background:#d9dce0!important}
+      .left-nav a:active{box-shadow:inset 1px 2px 0 #7d848c,0 0 0 1px #33383f}
+      .left-nav a[class*="bg-shift-"]{background:#f5cd30!important;box-shadow:inset 1px 1px 0 #fff3b8,inset -1px -3px 0 #b58f0c,0 0 0 1px #33383f}
+      ${OVER}{background:#f4f6f8!important;border:1px solid ${line}!important;border-radius:4px!important;box-shadow:inset 1px 1px 0 #fff,0 4px 0 rgba(0,0,0,.35)!important;backdrop-filter:none!important}
+      ${THUMB}{border:1px solid ${line};border-radius:0!important;overflow:hidden;background:#d5e6f5!important}
+      ${THUMB} *{border-radius:0!important}
+      :is(.item-card-container,.game-card-container):hover ${THUMB.replace(':is(.content,main) ', '')}{outline:2px solid #f5cd30}
+      ${BTN}{border:1px solid ${line}!important;border-radius:3px!important;background:#e4e7eb!important;color:#14171b!important;box-shadow:${up}!important}
+      :is(.content,main) :is(.scroller,.spacer){background:none!important}
+      ${BTN} *{color:inherit!important}
+      :is(${BTN}):hover{background:#f7f8fa!important}
+      :is(${BTN}):active{box-shadow:inset 1px 2px 0 #8d97a2!important;translate:0 1px}
+      :is(.content,main,.modal-content,[role=dialog],#rn) :is([class*="btn-primary-"],[class*="btn-cta-"],[class*="btn-growth-"],.foundation-web-button[class*="bg-action-emphasis"],.foundation-web-button[class*="bg-action-success"],.shopping-cart-buy-button button,button.PurchaseButton){background:#217a35!important;color:#fff!important;box-shadow:inset 1px 1px 0 #6fc07f,inset -1px -2px 0 #12501f!important}
+      :is(.content,main,.modal-content,[role=dialog],#rn) :is([class*="btn-primary-"],[class*="btn-cta-"],[class*="btn-growth-"]):hover{background:#28903f!important}
+      :is(.content,main) :is(h1,h2,.container-header h3,.section-title){font-family:"Comic Sans MS","Comic Sans","Comic Neue",Verdana,sans-serif!important;color:#0f2438!important}
+      .content .rbx-tabs-horizontal>.nav-tabs{border:0!important;border-bottom:2px solid ${line}!important;background:none!important;box-shadow:none!important}
+      .content .nav-tabs>.rbx-tab>.rbx-tab-heading{border:1px solid ${line}!important;border-bottom:0!important;border-radius:4px 4px 0 0!important;background:#dbe1e7!important;box-shadow:inset 1px 1px 0 #fff!important}
+      .content .nav-tabs>.rbx-tab:is(.active,:has(>.active))>.rbx-tab-heading{background:#2f6094!important;color:#fff!important}
+      .content .nav-tabs>.rbx-tab:is(.active,:has(>.active))>.rbx-tab-heading *{color:#fff!important}
+      .content :is(ul.menu-vertical,.section-content,table.summary,.messages-list,.message-list,.group-list,.group-section-content,.stack-row,.avatar-card-container,.trade-row-list,.trade-list-detail-offer){border:1px solid #6d7783!important;border-radius:3px!important}
+      .trade-row-list .trade-row.selected{background:#d3e4f4!important}
+      .trade-row-list .trade-row:hover{background:#eef4fa!important}
+      :is(.content,main) :is(input.form-control,textarea.form-control,.input-group,.input-dropdown-btn){border:1px solid #6d7783!important;border-radius:2px!important;background:#fff!important}
+      :is(.content,main) a:is(.text-link,.text-name){color:#0a5594!important}
+      ::selection{background:#f5cd30;color:#14171b}
+      .ronote-search-user:not([data-row]),.rn-dr-panel{${plate}}`;
+  }
+  /** Les panneaux de RoNote en racine fermée : mêmes briques, sans toucher à leur mise en page. */
+  const OLD_PANEL = `:host{font-family:Verdana,Geneva,sans-serif}
+    :host(:is([data-rn="item-sell"],[data-rn="profile-card"])) :is(.box,.pane){border:1px solid #2c3138;border-radius:4px;box-shadow:inset 1px 1px 0 #fff,0 3px 0 rgba(0,0,0,.25)}
+    :host(:is([data-rn="item-sell"],[data-rn="profile-card"],[data-rn="proof-panel"])) :is(.go,.s,.b,.send){border-radius:3px}`;
+
+  /** 2008 n'avait pas de thème sombre : la page passe en clair, et reprend le sien quand on quitte ce style. */
+  const NIGHT = [['dark-theme', 'light-theme'], ['color-mode-dark', 'color-mode-light']];
+  let changed = [];
+  function day(on) {
+    const c = document.body?.classList; if (!c) return;
+    if (on) { for (const pair of NIGHT) if (c.replace(...pair) && !changed.includes(pair)) changed.push(pair); }
+    else { for (const [dark, clear] of changed) c.replace(clear, dark); changed = []; }
+  }
+
   /* ------------------------------- marche, arrêt ---------------------------- */
 
   /** La feuille ferme <html> : à force égale, elle passe après celles de Roblox, qui arrivent encore. */
   function last() {
     const root = document.documentElement;
     if (root.lastElementChild !== style) root.append(style);
-    if (!document.body) new MutationObserver((_, eye) => { if (document.body) { eye.disconnect(); if (style.isConnected) last(); } }).observe(root, { childList: true });
+    if (!document.body) new MutationObserver((_, eye) => { if (document.body) { eye.disconnect(); if (settings.uiTheme === 'retro') day(true); if (style.isConnected) last(); } }).observe(root, { childList: true });
   }
 
   let mark = null;
   /** Le logo en verre : un filtre éclaire le relief des lettres, et la lumière suit la souris dans la barre du haut. */
   function logo(p) {
+    if (settings.uiTheme === 'retro') {                             // des lettres rouges, un filet blanc, un filet noir
+      mark ??= document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      mark.setAttribute('aria-hidden', 'true'); mark.style.cssText = 'position:absolute;width:0;height:0;pointer-events:none';
+      mark.innerHTML = '<filter id="gl-logo" x="-10" y="-10" width="150" height="60" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="1.5" result="w"/><feMorphology in="SourceAlpha" operator="dilate" radius="2.5" result="k"/><feOffset in="k" dy="1" result="k2"/><feFlood flood-color="#fff"/><feComposite in2="w" operator="in" result="white"/><feFlood flood-color="#dd1c1a"/><feComposite in2="SourceAlpha" operator="in" result="red"/><feMerge><feMergeNode in="k2"/><feMergeNode in="k"/><feMergeNode in="white"/><feMergeNode in="red"/></feMerge></filter>';
+      if (!mark.isConnected) document.body.append(mark);
+      return;
+    }
     // En Void : des lettres noires, éclairées par-derrière.
     const pale = light(p.page), empty = settings.uiTheme === 'void' && !pale, glint = pale ? .7 : empty ? .85 : 1, ice = empty ? ['0', '0', '0'] : mix(pale ? [40, 48, 72] : [226, 236, 255], p.accent, pale ? .3 : .16).map(v => (v / 255).toFixed(2));
     mark ??= document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -296,20 +364,22 @@
 
   function apply() {
     if (!alive()) return;
-    if (!['glass', 'void'].includes(settings.uiTheme)) { off(); return; }
+    const old = settings.uiTheme === 'retro';
+    if (!old && !['glass', 'void'].includes(settings.uiTheme)) { off(); return; }
     const ready = document.body && document.readyState !== 'loading';
-    if (!ready) { document.addEventListener('DOMContentLoaded', apply, { once: true }); if (!seen) return; }
-    const p = ready ? palette() : seen;
+    if (!ready) { document.addEventListener('DOMContentLoaded', apply, { once: true }); if (!seen && !old) return; }
+    if (old) day(true);
+    const p = old ? { page: [255, 255, 255], high: [219, 225, 231], accent: [13, 105, 172] } : ready ? palette() : seen;
     if (!style) { style = document.createElement('style'); style.dataset.rn = 'page-glass'; }
     // La classe du body bouge aussi pour un menu ou une fenêtre : on ne repeint que si les couleurs ont changé.
     const now = JSON.stringify([p, settings.glassBg, settings.uiTheme, settings.robloxLight]);
     if (now !== look) {
       look = now;
-      style.textContent = pageCss(p);
-      coat.replaceSync(panelCss(p));
+      style.textContent = old ? oldPage() : pageCss(p);
+      coat.replaceSync(old ? OLD_PANEL : panelCss(p));
     }
     // Le popup prend les couleurs du compte (`robloxBg`) ; écrit seulement quand le thème Roblox change.
-    if (ready && JSON.stringify(p) !== JSON.stringify(seen)) { seen = p; B.storage.local.set({ robloxLook: p, robloxBg: duo(p, 'roblox', true).join(' ') }).catch(() => {}); }
+    if (ready && !old && JSON.stringify(p) !== JSON.stringify(seen)) { seen = p; B.storage.local.set({ robloxLook: p, robloxBg: duo(p, 'roblox', true).join(' ') }).catch(() => {}); }
     if (!glass && !settings.robloxLight && settings.uiTheme === 'glass') {   // Void est plein : rien à dévier
       style.remove();                                             // reposée juste après : ce qui est déjà là se signale aussi
       glass = G.lenses();
@@ -319,7 +389,7 @@
     if (!ready) return;
     if (!settings.robloxLight) logo(p);
     if (!themes) { themes = new MutationObserver(apply); themes.observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
-    if (kill || settings.robloxLight) return;
+    if (kill || old || settings.robloxLight) return;               // les briques s'enfoncent en CSS
     kill = new AbortController();
     const feel = { play: (kind) => { if (settings.glassSound !== false) G.sound(kind, settings.uiTheme === 'void'); }, signal: kill.signal }, wired = new WeakSet();
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -345,7 +415,7 @@
     }, { passive: true, capture: true, signal: kill.signal });
   }
   const worn = (e) => { if (e.animationName === 'rn-gl-lens' && !e.pseudoElement) glass?.add(e.target); };
-  function off() { look = ''; glass?.stop(); glass = null; mark?.remove(); document.removeEventListener('animationstart', worn, { capture: true }); coat.replaceSync(''); style?.remove(); themes?.disconnect(); themes = null; kill?.abort(); kill = null; }
+  function off() { look = ''; day(false); glass?.stop(); glass = null; mark?.remove(); document.removeEventListener('animationstart', worn, { capture: true }); coat.replaceSync(''); style?.remove(); themes?.disconnect(); themes = null; kill?.abort(); kill = null; }
 
   B.storage.local.get(['settings', 'robloxLook']).then(got => { settings = got?.settings || {}; seen = got?.robloxLook || null; apply(); }).catch(() => {});
   B.storage.onChanged?.addListener((changes, area) => {

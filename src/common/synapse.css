@@ -1,0 +1,29 @@
+/* ==========================================================================
+   RoNote : « Neuronal »
+   --------------------------------------------------------------------------
+   Les couleurs et les formes sont celles de popup/neuronal.css et options/neuronal.css, le squelette de tous les thèmes. Ici, ce
+   que le réseau (synapse.js) demande : le cadre devient transparent pour qu'on le voie, et le trait est dessiné par lui.
+   ========================================================================== */
+
+.syn { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+[data-matter=neuronal] { --bg: #0c0d10; --surface: #15161a; --surface-2: #1c1d22; --line: #26282e; }
+
+@media (min-width: 400px) {
+  [data-matter=neuronal] .top { background: none; }
+  [data-matter=neuronal] .top::before, [data-matter=neuronal] .top::after { display: none; }
+  [data-matter=neuronal] #rail { background: none; }
+  [data-matter=neuronal] #rail .tab.active { background: none; color: #fff; }
+  [data-matter=neuronal] #rail .tab.active .ic { color: var(--accent); }
+  [data-matter=neuronal] #rail .tab.active::before { display: none; }
+  [data-matter=neuronal] .top .me { background: var(--surface); border-color: var(--line); }
+  [data-matter=neuronal] .actions { background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+}
+[data-matter=neuronal] .foot { background: var(--bg); }
+/* Une carte touchée répond : son bord prend la couleur du signal, puis la rend. */
+[data-matter=neuronal] :is(.tc, .h-news, .ph-card, .group, .panel):active { border-color: var(--accent); }
+[data-matter=neuronal] :is(.tc, .h-news, .ph-card, .panel) { transition: border-color .5s, transform var(--d-mod) var(--spring); }
+
+[data-matter=neuronal] .nav-ind { background: none; }
+[data-matter=neuronal] .nav a.on { color: #fff; }
+[data-matter=neuronal] .nav a.on > i { color: var(--accent); }
+[data-matter=neuronal] .hero { background: var(--surface); }

@@ -1,0 +1,99 @@
+/* ==========================================================================
+   RoNote : « Classique »
+   --------------------------------------------------------------------------
+   Le carnet. Le cadre est sa couverture bleue, avec le trait du dos ; la page est bleu nuit ; l'onglet ouvert est un marque-page,
+   de la couleur de la page, qui glisse le long du dos (`.gl-drop`, posée par glass.js). Des fonds unis, aucune lueur.
+   ========================================================================== */
+
+[data-matter=classic] {
+  --cover: #1d4fd7; --cover-2: #1841b6;
+  --bg:        #0d1428;
+  --panel:     #131c36;
+  --surface:   #15203d;
+  --surface-2: #1d2a4e;
+  --surface-3: #283763;
+  --sel:       #2d3f73;
+  --line:      #22305a;
+  --line-2:    #3a4b80;
+  --line-soft: #1c284b;
+
+  --fg:    #f1f5ff;
+  --dim:   #a9b7da;
+  --faint: #8c9bc2;
+
+  --accent:      #78aeff;
+  --accent-fill: #1d4fd7;
+  --accent-soft: rgba(120, 174, 255, .16);
+  --win:  #3ddc84;
+  --loss: #ff7a82;
+  --warn: #ffc44d;
+  --face: #cfa9ff;
+  --spec: #ffad73;
+  --r-sm: 9px; --r-md: 11px; --r-lg: 15px;
+}
+[data-matter=classic] body { background: var(--bg); }
+
+/* Ce qui est posé sur la couverture : du blanc sur bleu. */
+[data-matter=classic] :is(.top, #rail), [data-matter=classic] .shell > .side {
+  --panel: var(--cover); --line: var(--cover); --line-2: rgba(255, 255, 255, .24); --surface: var(--cover-2); --surface-2: rgba(8, 24, 84, .34); --surface-3: rgba(8, 24, 84, .56);
+  --fg: #fff; --dim: #dbe5ff; --faint: #c6d4ff; color: var(--fg);
+}
+[data-matter=classic] .me-menu { --panel: #131c36; --line: #22305a; --line-2: #3a4b80; --surface-2: #1d2a4e; --surface-3: #283763; --dim: #a9b7da; --faint: #8c9bc2; }
+[data-matter=classic] .top .me { border-color: transparent; border-radius: 13px; }
+[data-matter=classic] .actions { border-radius: 13px; }
+[data-matter=classic] .actions button.icon { border-radius: 10px; }
+
+/* Les cartes : des fiches, la tranche à la couleur du verdict. */
+[data-matter=classic] .tc { box-shadow: inset 4px 0 0 var(--tone, var(--line-2)); }
+[data-matter=classic] .tc:hover { border-color: var(--line-2); box-shadow: inset 6px 0 0 var(--tone, var(--line-2)); }
+[data-matter=classic] :is(.tc-pill, .lchips button, .w-series button, .pill, .w-chg, .chip, .foot .join, .btn, .w-flex) { border-radius: 99px; }
+[data-matter=classic] :is(.lchips button.on, .w-ranges button.on) { background: var(--cover); color: #fff; }
+[data-matter=classic] .w-ranges button.on { border-radius: 99px; }
+[data-matter=classic] .foot { background: var(--bg); }
+
+@media (max-width: 399.98px) { .gl-drop { display: none; } }
+@media (min-width: 400px) {
+  html[data-matter=classic] { --rail-r: 18px; }
+  html[data-matter=classic].rail-folded { --rail-r: 0px; }
+  /* La couverture touche la page sans filet entre les deux : il couperait le marque-page. */
+  [data-matter=classic] .top::before { display: none; }
+  [data-matter=classic] .top::after { height: var(--rail-r); background: radial-gradient(farthest-side circle at 100% 100%, transparent calc(100% - .5px), var(--cover) 100%) 0 0 / var(--rail-r) var(--rail-r) no-repeat; }
+  [data-matter=classic] #rail { top: calc(var(--band-h) - 1px); padding-top: 5px; }
+  /* Le trait du dos, comme sur l'icône. */
+  [data-matter=classic] #rail::before { content: ""; position: absolute; z-index: 0; left: 5px; top: 0; bottom: 0; width: 2px; background: rgba(6, 20, 78, .42); }
+  [data-matter=classic] #rail :is(.tab, .rail-btn) { z-index: 1; border-radius: 13px 0 0 13px; }
+  [data-matter=classic] #rail .tab.active { background: none; color: #fff; }
+  [data-matter=classic] #rail .tab.active::before { display: none; }
+  [data-matter=classic] #rail .rail-sep { background: rgba(255, 255, 255, .22); }
+  [data-matter=classic] #rail .pill { background: #fff; color: #163da9; }
+  [data-matter=classic] #rail .pill.amber { background: #ffd36e; color: #3a2700; }
+  .gl-drop { position: absolute; z-index: 0; box-sizing: border-box; pointer-events: none; opacity: 0; }
+  .gl-drop::before { content: ""; position: absolute; inset: -1px -12px -1px 0; border-radius: 14px 0 0 14px; background: var(--bg); }
+  /* Les deux congés qui fondent le marque-page dans la page. */
+  .gl-drop::after {
+    content: ""; position: absolute; right: -4px; top: -13px; bottom: -13px; width: 12px;
+    background: radial-gradient(circle at 0 0, transparent 11.5px, var(--bg) 12px) 0 0 / 12px 12px no-repeat, radial-gradient(circle at 0 100%, transparent 11.5px, var(--bg) 12px) 0 100% / 12px 12px no-repeat;
+  }
+  html[data-matter=classic].side-open .gl-drop::before, html[data-matter=classic].in-panel .gl-drop::before { right: -6px; }
+}
+
+/* ================================ réglages ================================ */
+
+[data-matter=classic] .group, [data-matter=classic] .hero { border-radius: 16px; }
+[data-matter=classic] .group .theme, [data-matter=classic] .hero .dg-tile, [data-matter=classic] .hero .diag-more { background: var(--surface-2); border-color: transparent; }
+@media (min-width: 901px) {
+  /* La page dépasse de l'écran : seul son bord gauche est arrondi, contre le dos. */
+  html[data-matter=classic][data-page=options], [data-matter=classic][data-page=options] body { background: var(--cover); }
+  [data-matter=classic] .shell > .main { background: var(--bg); box-shadow: 0 0 0 200vmax var(--bg); clip-path: inset(-14px -200vmax -200vmax calc(-1 * var(--gap)) round 26px); min-height: 100vh; }
+  [data-matter=classic] .shell { --gap: 28px; }
+  [data-matter=classic] .shell > .side > :not(.nav) { margin-right: 14px; }
+  [data-matter=classic] .nav a { border-radius: 14px 0 0 14px; }
+  [data-matter=classic] .shell > .side .nav-ind { border-radius: 14px 0 0 14px; background: #0d1428; }
+  [data-matter=classic] .shell > .side .nav-ind::after {
+    content: ""; position: absolute; right: 0; top: -12px; bottom: -12px; width: 12px;
+    background: radial-gradient(circle at 0 0, transparent 11.5px, #0d1428 12px) 0 0 / 12px 12px no-repeat, radial-gradient(circle at 0 100%, transparent 11.5px, #0d1428 12px) 0 100% / 12px 12px no-repeat;
+  }
+  [data-matter=classic] .nav a.on > i { color: #fff; }
+}
+
+[data-matter=classic][data-page=mass] body { --bg: #0d1428; }
