@@ -148,22 +148,22 @@
   /** La place d'un élément, par son centre : touché, il est gonflé, son coin a bougé mais pas son milieu. */
   const around = (box, el, x = 0, y = 0) => ({ left: box.left + (box.width - el.offsetWidth) / 2 - x, top: box.top + (box.height - el.offsetHeight) / 2 - y, width: el.offsetWidth, height: el.offsetHeight });
 
-  /** D'une place à l'autre : la goutte couvre d'abord les deux, amincie, puis se rassemble à l'arrivée. */
-  function stretch(from, to) {
-    const [at, len, side, wide] = Math.abs(to.top - from.top) > Math.abs(to.left - from.left) ? ['top', 'height', 'left', 'width'] : ['left', 'width', 'top', 'height'];
-    const a = Math.min(from[at], to[at]), b = Math.max(from[at] + from[len], to[at] + to[len]);
-    const thin = Math.min(8, (b - a) / 22);                  // plus le chemin est long, plus la goutte s'amincit
-    const mid = { [at]: a, [len]: b - a, [side]: (from[side] + to[side]) / 2 + thin / 2, [wide]: Math.max(18, (from[wide] + to[wide]) / 2 - thin) };
-    return [{ ...px(from), easing: 'cubic-bezier(.4, 0, .7, .4)' }, { ...px(mid), offset: .38, easing: 'cubic-bezier(.2, 1.3, .4, 1)' }, px(to)];
-  }
-  /** Une goutte claire part de l'ancien choix `old` et se pose sur `el`. */
-  function travel(old, el, radius) {
-    const lens = Object.assign(document.createElement('span'), { className: 'gl-lens' });
-    lens.setAttribute('aria-hidden', 'true');
-    lens.style.borderRadius = radius;
-    document.body.append(lens);              // sur la page : la rangée peut être redessinée par ce clic
-    const move = lens.animate(stretch(around(old.getBoundingClientRect(), old), around(el.getBoundingClientRect(), el)), { duration: 420, fill: 'forwards' });
-    move.onfinish = () => { lens.animate({ opacity: 0 }, { duration: 140, fill: 'forwards' }).onfinish = () => lens.remove(); };
+  const GLIDE = { duration: 380, easing: 'cubic-bezier(.32, .72, 0, 1)' };
+  /**
+   * Le choix glisse : la pastille (`::before` de l'option choisie, donc DERRIÈRE le texte) part de l'ancienne et rejoint la
+   * nouvelle. `on` : ce qui désigne l'option choisie. La rangée est souvent redessinée par le clic : on y retrouve l'option à sa place.
+   */
+  function slide(old, el, on) {
+    const from = around(old.getBoundingClientRect(), old), box = el.getBoundingClientRect();
+    const x = box.left + box.width / 2, y = box.top + box.height / 2;
+    let tries = 8;
+    requestAnimationFrame(function look() {
+      const next = [...document.querySelectorAll(on)].find(n => { const r = n.getBoundingClientRect(); return r.width && Math.abs(r.left + r.width / 2 - x) < 30 && Math.abs(r.top + r.height / 2 - y) < 30; });
+      if (!next) { if (tries--) requestAnimationFrame(look); return; }
+      const to = around(next.getBoundingClientRect(), next), s = getComputedStyle(next, '::before'), at = (side) => parseFloat(s[side]) || 0;
+      next.animate([{ left: `${at('left') + from.left - to.left}px`, right: `${at('right') + to.left + to.width - from.left - from.width}px`,
+        top: `${at('top') + from.top - to.top}px`, bottom: `${at('bottom') + to.top + to.height - from.top - from.height}px` }, {}], { ...GLIDE, pseudoElement: '::before' });
+    });
   }
 
   /* ------------------------------- la lentille ------------------------------ */
@@ -274,5 +274,5 @@
     } catch { /* pas de sortie audio : le toucher suffit */ }
   }
 
-  globalThis.rnGlass = { spring, touch, glow, travel, stretch, around, px, edge, lenses, sound, bubble, outlet, BUBBLES };
+  globalThis.rnGlass = { spring, touch, glow, slide, GLIDE, around, px, edge, lenses, sound, bubble, outlet, BUBBLES };
 })();

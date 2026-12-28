@@ -114,6 +114,40 @@ export function smoothPath(xy) {
   return d;
 }
 
+const areaPath = (d, lastY) => `${d}L${CHART.W},${lastY}L${CHART.W},${CHART.H}L0,${CHART.H}Z`;
+
+const drawn = new Map();   // id -> ce que ce graphique montrait
+/**
+ * D'une période à l'autre, la courbe zoome dans le temps au lieu de s'effacer : on part de l'ancien cadre (début, bas, hauteur)
+ * et on rejoint le nouveau, sur la plus longue des deux séries. Rend false si les deux ne racontent pas la même chose
+ * (autre joueur, autres courbes, variations en %) : l'entrée habituelle joue alors.
+ */
+function zoom(plot, was, now) {
+  const a = was?.pts, b = now.pts, end = b[b.length - 1], old = a?.[a.length - 1];
+  if (!old || was.keys !== now.keys || was.m.percent || now.m.percent || a[0].at === b[0].at || old.at !== end.at) return false;
+  const keys = now.m.lines.map(l => l.key);
+  if (keys.some(k => old[k] !== end[k])) return false;
+  const pts = a[0].at < b[0].at ? a : b, from = end.at - a[0].at, to = end.at - b[0].at;
+  // Dans le SVG, la première courbe est dessinée la dernière.
+  const lines = [...plot.querySelectorAll('.w-line')].reverse(), areas = [...plot.querySelectorAll('.w-area')].reverse(), ends = plot.querySelectorAll('.w-end');
+  const last = [...lines, ...areas].map(p => [p, p.getAttribute('d')]);
+  const mix = (x, y, k) => x + (y - x) * k, began = performance.now();
+  (function step(time) {
+    const p = Math.min(1, Math.max(0, time - began) / 520), k = 1 - (1 - p) ** 4;
+    if (p === 1) { for (const [path, d] of last) path.setAttribute('d', d); return; }
+    const wide = Math.exp(mix(Math.log(from), Math.log(to), k)), min = mix(was.m.min, now.m.min, k), span = mix(was.m.span, now.m.span, k);
+    const x = (pt) => 1 - (end.at - pt.at) / wide;
+    const seen = pts.slice(Math.max(0, pts.findIndex(pt => x(pt) >= 0) - 1));
+    keys.forEach((key, n) => {
+      const y = (pt) => chartY(pt[key] || 0, min, span), d = smoothPath(seen.map(pt => [plotX(x(pt)), y(pt) * CHART.H]));
+      lines[n].setAttribute('d', d); areas[n].setAttribute('d', areaPath(d, (y(end) * CHART.H).toFixed(1)));
+      ends[n].style.top = y(end) * 100 + '%';
+    });
+    if (plot.isConnected) requestAnimationFrame(step);
+  })(began);
+  return true;
+}
+
 /**
  * Le graphique : courbes lissées et remplies, point du moment qui pulse,
  * plus haut et plus bas de la période, révisions de cote. Le survol est
@@ -138,7 +172,7 @@ export function chartHtml({ id, pts, keys, defs, animate = false, markers = [] }
     // Le remplissage court jusqu'au bord, à plat depuis le dernier relevé :
     // sans ça, il s'arrêtait net sous le point du moment, en arête verticale.
     const lastY = (chartY(l.vals[l.vals.length - 1], m.min, m.span) * H).toFixed(1);
-    areas.push(`<path d="${d}L${W},${lastY}L${W},${H}L0,${H}Z" fill="url(#${gid})"/>`);
+    areas.push(`<path class="w-area" d="${areaPath(d, lastY)}" fill="url(#${gid})"/>`);
     lines.push(`<path class="w-line" d="${d}" fill="none" stroke="${def.color}" stroke-width="${n ? 1.7 : 2.3}"
       stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" style="filter:drop-shadow(0 0 5px ${def.color}55)"/>`);
     ends.push(`<i class="w-end" style="left:${plotPct(1)}%;top:${yPct(l.vals[l.vals.length - 1])}%;--c:${def.color}"></i>`);
@@ -204,6 +238,9 @@ export function mountChart({ id, pts, keys, defs, onScrub = null }) {
   const plot = document.getElementById(id);
   if (!plot || pts.length < 2) return;
   const m = chartModel(pts, keys, defs);
+  const now = { pts, keys: keys.join(), m };
+  if (plot.classList.contains('reveal') && zoom(plot, drawn.get(id), now)) plot.classList.replace('reveal', 'zooming');
+  drawn.set(id, now);
   const cursor = plot.querySelector('.w-cursor');
   const tip = plot.querySelector('.w-tip');
   const dots = [...plot.querySelectorAll('.w-cdot')];

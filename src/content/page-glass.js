@@ -193,7 +193,6 @@
       :is(.content,main) .input-dropdown-btn{${card};border-color:${edge}!important;border-radius:14px!important;box-shadow:${rim}}
       ${BTN}{border-radius:99px!important;box-shadow:${rim},0 2px 7px rgba(0,0,0,.15);transition:background .22s,filter .22s}
 
-      .gl-lens{position:fixed;z-index:99999;pointer-events:none;background:rgba(${shine},.12);backdrop-filter:saturate(1.7) brightness(1.12);box-shadow:${rim},0 6px 16px rgba(0,0,0,.22)}
       /* Rien à voir : ces animations préviennent qu'une vitre vient d'apparaître, sans surveiller la page entière. */
       ${OVER}{animation:rn-gl-lens 1ms}
       @keyframes rn-gl-lens{from{outline-color:transparent}}
@@ -308,12 +307,10 @@
       const r = brand.getBoundingClientRect(), dot = mark.querySelector('fePointLight');
       dot.setAttribute('x', Math.max(-60, Math.min(190, e.clientX - r.left))); dot.setAttribute('y', Math.min(-8, e.clientY - r.top - 34));
     }, { passive: true, signal: kill.signal });
-    // Le choix voyage : la goutte part de l'ancien onglet, de l'ancien filtre ou du trade ouvert.
+    // La pastille des onglets glisse de l'ancien au nouveau.
     document.addEventListener('click', (e) => {
-      const el = calm.matches ? null : e.target.closest?.('.nav-tabs > .rbx-tab, .trade-row, .content button[class*="radius-circle"]');
-      const row = el?.matches('.trade-row') ? el.closest('.trade-row-list') : el?.parentElement;
-      const old = el && row?.querySelector(el.matches('.rbx-tab') ? ':scope > :is(.active, :has(> .active))' : el.matches('.trade-row') ? '.selected' : ':scope > [class*="bg-inverse-surface"]');
-      if (old && old !== el) G.travel(old, el, el.matches('.trade-row') ? '16px' : '99px');
+      const on = '.nav-tabs > .rbx-tab:is(.active, :has(> .active))', el = calm.matches ? null : e.target.closest?.('.nav-tabs > .rbx-tab'), old = el?.parentElement.querySelector(on);
+      if (old && old !== el) G.slide(old, el, on);
     }, { passive: true, capture: true, signal: kill.signal });
     // Une racine fermée ne laisse rien voir de dehors : on écoute dedans, au premier passage de la souris.
     document.addEventListener('pointerover', (e) => {

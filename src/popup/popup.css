@@ -676,6 +676,9 @@ button.jr:active { transform: scale(.985); }
 .w-plot.reveal .w-mark { animation: w-pop .45s .8s cubic-bezier(.2, .9, .3, 1.4) both; }
 .w-plot.reveal .w-ext  { animation: w-fade .4s .85s both; }
 .w-plot.reveal + .w-leg { animation: w-fade .4s .5s both; }
+/* Changer de période : la courbe zoome (chart.js), les repères reviennent une fois posée. */
+.w-plot.zooming .w-chart { clip-path: inset(-12px 0); }
+.w-plot.zooming :is(.w-ext, .w-mark) { animation: w-fade .2s .32s both; }
 
 /* ------------------------------- le solde ------------------------------ */
 

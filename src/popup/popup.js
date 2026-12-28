@@ -3146,7 +3146,7 @@ function renderStats() {
       whenEl.textContent = fmtDate(pts[i].at);
     }
   });
-  if (mode === 'all' || mode === 'chart') countUp(amountEl, start, now, (x) => seriesText(pdef, x));
+  if (mode === 'all') countUp(amountEl, start, now, (x) => seriesText(pdef, x));
 
   if (caret) {
     const s = document.getElementById('w-search');

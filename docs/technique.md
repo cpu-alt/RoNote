@@ -1642,6 +1642,11 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
 - **Avant la première image** (28 déc.) : la feuille attendait la fin du HTML pour lire le thème, et le Roblox d'origine s'affichait 0,6 à 1 s.
   Les couleurs de la dernière visite (`robloxLook`, et `robloxVeil` pour une image importée) servent d'emblée, puis sont relues une fois la
   page prête. La feuille est le dernier enfant de `<html>` : les CSS de Roblox qui arrivent ensuite dans le `<head>` ne passent pas devant.
+- **Choisir une option** (`slide`, glass-core.js) : la pastille est le `::before` de l'option choisie, donc derrière le texte, et glisse depuis
+  l'ancienne. Plus de goutte posée par-dessus : la rangée est redessinée par le clic, on voyait les deux. Un écran entre d'un seul fondu.
+- **Changer de période** (`zoom`, popup/chart.js, tous les thèmes) : la courbe zoome dans le temps, de l'ancien cadre au nouveau, sur la plus
+  longue des deux séries ; en variation %, ou si les données ne sont pas les mêmes, l'entrée habituelle joue.
+- **Une fenêtre qui couvre du texte** a besoin d'un fond presque plein (.8 et plus) ET d'un flou ; les cartes, elles, restent presque transparentes.
 - **Le logo** : un filtre SVG (`#gl-logo`) éclaire le relief des lettres ; `fePointLight` suit la souris quand elle passe dans la barre du haut.
 - **Ce qui échappe aux jetons `surface`** : `bg-over-media-*` (bouton « … » d'une tuile, carte d'un ami) et les caches opaques des carrousels
   (`.scroller`, `.spacer`). Une surface sur fond uni ÉCLAIRCIT ; elle n'assombrit que sur une image importée.

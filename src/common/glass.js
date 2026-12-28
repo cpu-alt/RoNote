@@ -2,16 +2,15 @@
  * ==========================================================================
  *  LIQUID GLASS : CE QUE LE CSS NE SAIT PAS FAIRE
  * --------------------------------------------------------------------------
- *  1. La goutte : l'onglet actif du rail est une goutte qui s'étire vers le
- *     suivant puis se rassemble.
- *  2. Le choix voyage : dans une rangée d'options, une goutte va de l'ancienne
- *     à la nouvelle ; le bouton d'un interrupteur devient verre en traversant.
- *  3. Un écran qui arrive monte en douceur, carte après carte.
+ *  1. La goutte : la pastille de l'onglet actif du rail, qui glisse vers le suivant.
+ *  2. Dans une rangée d'options, la pastille glisse derrière le texte ; le
+ *     bouton d'un interrupteur devient verre en traversant.
+ *  3. Un écran qui arrive se fond, d'un seul bloc, du côté où l'on va.
  *  La lentille, le toucher, la lumière et les bruits : common/glass-core.js.
  * ==========================================================================
  */
 import './glass-core.js';
-const { touch, glow, travel, stretch, around, px, sound, lenses } = globalThis.rnGlass;
+const { touch, glow, slide, GLIDE, around, px, sound, lenses } = globalThis.rnGlass;
 const LENSES = '.me, .actions, #rail, .foot, .shell > .side, .saved';
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -30,21 +29,18 @@ function flow() {
   spot = to;
   Object.assign(drop.style, px(to), { opacity: 1 });
   if (!from || calm.matches) return;
-  drop.animate(stretch(from, to), { duration: 460 });
-  arrive();
+  drop.animate([px(from), px(to)], GLIDE);
+  arrive(Math.sign(to.top - from.top));
 }
 
-/** L'écran suivant monte en douceur (glass.css). Une classe le temps de l'entrée : une liste qui se rafraîchit ne la rejoue pas. */
-let entering = 0;
-function arrive() {
-  const list = document.getElementById('list');
-  if (!list) return;
-  list.classList.remove('gl-enter'); void list.offsetWidth; list.classList.add('gl-enter');
-  clearTimeout(entering); entering = setTimeout(() => list.classList.remove('gl-enter'), 900);
+/** L'écran suivant : un fondu court, quelques pixels depuis le côté d'où il vient. La liste entière : ses cartes ne bougent pas l'une après l'autre. */
+function arrive(way) {
+  document.getElementById('list')?.animate([{ opacity: .3, translate: `0 ${way * 7}px` }, {}], { duration: 240, easing: GLIDE.easing });
 }
 
 const TOUCH = 'button:not(.rail-toggle, :disabled), .btn, .join, .tab, .nav a, .seg label';
-const PICK = '.w-ranges button, .lchips button, .seg label, .tabs[role=tablist] button:not(.tab)';
+// Les options d'une rangée -> celle qui est choisie, là où est la pastille (glass.css).
+const PICK = { '.w-ranges button': '.w-ranges button.on', '.lchips button': '.lchips button.on', '.seg label': '.seg input:checked + span', '.seg button': '.seg button.on' };
 const SWITCH = '.row.switch > input[type=checkbox], .switch-only > input[type=checkbox]';
 
 /* ------------------------------ marche, arrêt ------------------------------ */
@@ -81,9 +77,11 @@ export function start() {
   // Le clic qu'une étiquette renvoie à son champ est ignoré : à ce moment-là, l'ancien choix est déjà éteint.
   on('click', (e) => {
     if (e.target.nodeName === 'INPUT') return;
-    const el = e.target.closest?.(PICK);
-    const old = el && !calm.matches && [...el.parentElement.children].find(n => n !== el && (n.matches('.on, [aria-selected=true]') || n.querySelector(':scope > input:checked')));
-    if (old) travel(old, el, getComputedStyle(el.querySelector('span') ?? el).borderRadius);
+    if (calm.matches) return;
+    for (const [option, on] of Object.entries(PICK)) {
+      const el = e.target.closest?.(option), old = el?.parentElement.querySelector(on);
+      if (old && !el.contains(old)) slide(old, el, on);
+    }
   });
   on('change', (e) => {
     if (!e.target.matches?.(SWITCH)) return;
