@@ -13,7 +13,7 @@
     "test": "node tools/test.mjs",
     "strat": "node tools/strat-test.mjs",
     "serve": "python tools/serve.py",
-    "icons": "powershell -ExecutionPolicy Bypass -File tools/make-icons.ps1",
+    "icons": "python tools/icones.py",
     "build:canvas": "vite build --config mass-canvas/vite.config.js",
     "demo:site": "node tools/demo-site.mjs",
     "mass-sim": "node tools/mass-sim.mjs",

@@ -125,7 +125,7 @@ def main():
 
     if not (SRC / "icons" / "icon128.png").exists():
         print("\n!  Icones manquantes : "
-              "powershell -ExecutionPolicy Bypass -File tools/make-icons.ps1")
+              "python tools/icones.py")
 
     print("""
 Le dossier dist/ n'a pas ete supprime : l'extension deja chargee reste valide.

@@ -51,7 +51,9 @@ for (const mf of ['manifest.json', 'manifest.firefox.json']) {
   ].filter(Boolean);
 
   for (const r of refs) {
-    if (!existsSync(join(src, r))) fail(`${mf} : fichier référencé introuvable -> ${r}`);
+    // « assets/neko/* » : le dossier doit exister et ne pas être vide.
+    const dir = r.endsWith('/*') && join(src, r.slice(0, -2));
+    if (dir ? !existsSync(dir) || !readdirSync(dir).length : !existsSync(join(src, r))) fail(`${mf} : fichier référencé introuvable -> ${r}`);
   }
   ok(`${mf} : ${refs.length} références vérifiées`);
 }

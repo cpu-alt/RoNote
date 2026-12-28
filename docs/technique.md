@@ -1627,10 +1627,10 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
 
 ## Une icône par thème (`tools/icones.py`, 28 déc.)
 
-- `src/icons/<thème>.svg` (pages) et `<thème>-16/32.png` (barre du navigateur) sortent de `python tools/icones.py` ; `FORME` choisit le dessin (`fleches`, `ruban`, `r`), `planche` les montre tous
-  (`archive/logo-idees/themes.html`). Un thème de plus : une ligne dans `THEMES` du script.
+- Tout sort de `python tools/icones.py` : `src/icons/<thème>.svg` (pages), `<thème>-16/32.png` (barre du navigateur), `icon16` à `icon128.png` (fixes, couleurs de Neuronal) et les images de
+  `store-assets/`. Un thème de plus : une ligne dans `THEMES` du script.
 - Barre du navigateur : `wearIcon()` (service-worker.js), au réveil et à chaque changement de réglages ; le navigateur oublie `setIcon` en se fermant. Pages : `<img data-logo>`, tenu par skin.js.
-- `icon16` à `icon128.png` (store, page des extensions, notifications) sont fixes : ces endroits lisent le manifeste.
+- Le store, la page des extensions et les notifications lisent des fichiers fixes : ces endroits ne peuvent pas suivre le thème.
 
 ## Les curseurs de thème (`rnCursor`, common/skin.js, 28 déc.)
 

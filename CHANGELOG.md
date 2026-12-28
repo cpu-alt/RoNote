@@ -5,7 +5,7 @@ l'utilisateur, pas la liste des commits.
 
 ## En préparation
 
-- **L’icône change avec le thème** : un nouveau logo, un R dont la boucle est une flèche qui revient, dessiné pour chacun des sept thèmes (tête de chat pour Neko, brique pour Roblox 2008, horizon pour Void…). Dans la barre du navigateur, le popup, les réglages et Mass send.
+- **L’icône change avec le thème** : un nouveau logo, simple et net, deux flèches (ce qui part, ce qui revient), dessiné pour chacun des sept thèmes (tête de chat pour Neko, brique pour Roblox 2008, horizon pour Void…). Dans la barre du navigateur, le popup, les réglages et Mass send.
 - **Ta souris suit le thème** : une patte de chat et une flèche à ruban pour Neko, une flèche noire et son anneau pour Void, du verre pour Liquid Glass, la flèche et la main en pixels pour Roblox 2008. Dans RoNote et sur Roblox ; se coupe dans Réglages › Apparence › Curseur du thème.
 - **Liquid Glass, la matière dans les boutons** : les lueurs de couleur derrière la page sont parties, et le choix du fond avec elles (ton image d’arrière-plan reste possible). Le fond est uni. Les boutons de Roblox sont du verre épais, avec un fil de lumière sur la tranche : Accept et Buy en vert, l’action principale en bleu, Decline et le reste en transparent. La barre du haut est une gélule qui flotte et tord la page quand elle défile dessous. Nouvelle tuile, en verre transparent. Sur un thème Roblox clair, le gain, la perte et le compteur de trades se lisent.
 - **Roblox 2008** : dans les réglages, le bas de la page et l’encart Premium se lisent enfin. Sur la page d’un item, le « R$ » ne recouvre plus le prix.

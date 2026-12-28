@@ -11,7 +11,7 @@
   }
   /* Le fond spatial : étoiles et nébuleuse aux couleurs de RoNote (vert, bleu), dessinés par le script. */
   #ciel { position:absolute; inset:0; }
-  /* Le logo, géant et penché, qui déborde du cadre ; un halo derrière lui. */
+  /* Le logo, un peu penché ; un halo derrière lui. */
   .halo { position:absolute; border-radius:50%; filter:blur(40px); opacity:.55;
     background:radial-gradient(circle, #1f8cff 0%, #1aa86a55 45%, transparent 70%); }
   .hero { position:absolute; transform-origin:center; filter:drop-shadow(0 24px 40px #000c) drop-shadow(0 0 30px #2f86ff33); }
@@ -39,7 +39,7 @@
 <body>
   <canvas id="ciel"></canvas>
   <div class="halo"></div>
-  <img class="hero" src="../../store-assets/logo-grimoire-1024.png" alt="">
+  <img class="hero" src="../../store-assets/logo-1024.png" alt="">
   <div class="shot flex"></div>
   <div class="shot pop"></div>
   <div class="wrap">
@@ -54,11 +54,11 @@
     </div>
   </div>
 <script>
-  // Une seule maquette, deux formats. hero : [taille, gauche, haut, rotation] ; le logo sort volontairement du cadre.
+  // Une seule maquette, deux formats. hero : [taille, gauche, haut, rotation].
   const SIZES = {
-    small:   { w:440,  h:280, hero:[360,-118,-30,-14], halo:[260,-40,40], wrap:[222,74], name:'46px', tag:'15px', sp:'10px', tagw:'210px',
+    small:   { w:440,  h:280, hero:[158,34,61,-8], halo:[260,-40,40], wrap:[222,74], name:'46px', tag:'15px', sp:'10px', tagw:'210px',
                text:'Know if it’s a <span class="w">W</span> or an <span class="l">L</span><br>before you hit Accept.' },
-    marquee: { w:1400, h:560, hero:[640,-150,-60,-12], halo:[520,-40,40], wrap:[445,150], name:'96px', tag:'21px', sp:'14px', tagw:'490px',
+    marquee: { w:1400, h:560, hero:[300,82,130,-8], halo:[520,-40,40], wrap:[445,150], name:'96px', tag:'21px', sp:'14px', tagw:'490px',
                text:'Every trade valued at <span class="accent">Rolimon’s value</span>, not RAP.<br>Know the <span class="w">W</span> or the <span class="l">L</span> before you hit Accept.' }
   };
   const key = new URLSearchParams(location.search).get('size') || 'small';

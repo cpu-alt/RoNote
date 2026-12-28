@@ -109,7 +109,7 @@ for (const t of targets) {
 }
 
 if (!existsSync(join(src, 'icons', 'icon128.png'))) {
-  console.warn('\n⚠  Icônes manquantes : powershell -ExecutionPolicy Bypass -File tools/make-icons.ps1');
+  console.warn('\n⚠  Icônes manquantes : python tools/icones.py');
 }
 
 console.log(`
