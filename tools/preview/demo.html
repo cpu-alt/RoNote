@@ -133,6 +133,7 @@
     async function openPage(path, hash, job) {
       const mock = globalThis.__ronoteMock, base = new URL('../../src/' + path, location.href).href;
       const html = await fetch(base).then(r => r.text());
+      if (job?.trade?.images) job = { ...job, trade: { ...job.trade, images: await (await import('./demo-image.js')).inlineImages(job.trade.images) } };
       closePage();
       mine = mock.demoListeners.length;
       const page = Object.assign(document.createElement('iframe'), { id: 'page', title: path.startsWith('flex') ? 'RoNote Studio' : 'RoNote settings' });
@@ -141,8 +142,8 @@
       page.contentWindow.chrome = mock;
       const d = page.contentDocument;
       d.open();
-      // Du Studio, ni les fonds vidéo ni les sons : ils pèsent trop pour une page web. Sa croix fermerait l'onglet : le retour est au-dessus.
-      d.write(html.replace('<head>', `<head><base href="${base}"><style>#close,#sound,.tile:has(.badge.video){display:none!important}</style>`));
+      // La croix du Studio fermerait l'onglet : le retour est au-dessus.
+      d.write(html.replace('<head>', `<head><base href="${base}"><style>#close{display:none!important}</style>`));
       d.close();
       if (hash) setTimeout(() => {   // le chemin d'un lien du menu
         const a = Object.assign(d.createElement('a'), { href: '#' + hash, hidden: true });

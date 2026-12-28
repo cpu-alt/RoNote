@@ -51,10 +51,11 @@
   .trade-buttons button { flex:1; height:38px; border-radius:8px; border:1px solid #4a4c4f; background:transparent; color:#fff; font:600 14px inherit; cursor:pointer; }
   .trade-buttons button:first-child { background:#fff; color:#191b1d; border-color:#fff; }
   #note { min-height:18px; margin:10px 0 0; color:#8f9296; font-size:12px; text-align:center; }
+  .seul .nav, .seul h1, .seul .trade-buttons, .seul #note { display:none; } .seul body { overflow:hidden; } .seul .trades-container { max-width:none; padding:14px; } .seul .trade-row-list { width:264px; } .seul .trade-row { position:relative; } .seul .trade-row-details { flex:1; } .seul .trade-sent-date { position:absolute; top:12px; right:12px; }
   @media (max-width:700px) {
     .trades-container { flex-direction:column; }
     .trade-row-list { width:100%; display:flex; overflow-x:auto; scrollbar-width:none; }
-    .trade-row { border-bottom:0; flex:none; }
+    .trade-row { border-bottom:0; flex:none; } .seul .trade-row-list { width:auto; } .seul .trade-row { width:240px; }
     .nav span:not(.sim) { display:none; }
   }
 </style>

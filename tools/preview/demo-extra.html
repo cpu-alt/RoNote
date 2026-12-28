@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoNote: live piece</title>
+<!-- Un morceau de RoNote, en vrai et tout seul, pour « Also in RoNote » (neuronal.live/ronote). Le vrai code, un faux service worker (demo-extra.js).
+     ?v=values | alerts | flex | year | look | sell ; ?bg=0f1012 : le fond de la page qui l'embarque.
+     http://127.0.0.1:8777/tools/preview/demo-extra.html?v=flex -->
+<style>
+  html { color-scheme:dark; }
+  html, body { margin:0; background:transparent; color:#fff; font:14px "Segoe UI",system-ui,Arial,sans-serif; }
+  iframe { display:block; width:100%; border:0; color-scheme:dark; }
+  .plein, .plein body { height:100%; overflow:hidden; } .plein iframe { height:100%; }
+  #trade { border-radius:12px; }
+  .look { display:grid; gap:14px; align-items:start; } @media (min-width:860px) { .look { grid-template-columns:300px minmax(0,1fr); } }
+  #item-details-limited-inventory-container { padding:2px; }
+</style>
+</head>
+<body><script type="module" src="./demo-extra.js"></script></body>
+</html>

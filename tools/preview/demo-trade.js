@@ -6,6 +6,9 @@
  * badges sont les vrais scripts de RoNote.
  */
 const ROOT = new URL('../../', location.href).href;   // lu avant que l'adresse ne devienne /trades
+// `?seul=1` (demo-extra.js) : ni barre ni boutons, la page dit sa hauteur, et la liste reçoit elle aussi sa colonne d'écarts. Réglages et
+// fond de page viennent du stockage du cadre parent : un thème choisi à côté s'applique ici.
+const ALONE = new URLSearchParams(location.search).has('seul') && parent !== window && parent.__ronoteMock;
 const roli = await import('../../src/common/roli.js');
 const { pageDetail, analyzePage, findByName } = await import('../../src/common/page-trade.js');
 const { resolveItem } = await import('../../src/common/analysis.js');
@@ -42,8 +45,8 @@ let cur = null;
 function show(t) {
   cur = t;
   if (!t) { rows.innerHTML = ''; stage.innerHTML = '<p class="text-label">No open trades left. Reload the page to start again.</p>'; return; }
-  rows.innerHTML = TRADES.map(x => `<div class="trade-row${x === t ? ' selected' : ''}" tradeid="${x.id}"><img alt="" src="${esc(thumbs['u' + x.who[0]] || '')}">
-    <div class="trade-row-details"><div class="text-lead">${x.who[1]}</div><span class="text-label">Open</span><span class="trade-sent-date">${x.ago}</span></div></div>`).join('');
+  rows.innerHTML = TRADES.map(x => `<div class="trade-row${x === t ? ' selected' : ''}" tradeid="${x.id}">${ALONE ? `<a href="/users/${x.who[0]}/profile">` : ''}<img alt="" src="${esc(thumbs['u' + x.who[0]] || '')}">${ALONE ? '</a>' : ''}
+    <div class="trade-row-details"><div class="text-lead">${x.who[1]}</div><span class="text-label">Open</span><span class="trade-sent-date">${ALONE ? new Date().toLocaleDateString('en-US') : x.ago}</span></div></div>`).join('');
   stage.innerHTML = `<div class="trades-header-nowrap"><h3 class="paired-name"><span>Trade with</span> <span>${t.who[1]}</span> <span>@${t.who[1].toLowerCase()}</span></h3></div>
     <div class="trade-offer-divider"></div>${offer('give-offer', 'Items you will give', t.give)}
     <div class="trade-offer-divider"></div>${offer('get-offer', 'Items you will receive', t.get, t.robux)}`;
@@ -66,8 +69,17 @@ addEventListener('click', (e) => {
     delta: rap(t.get) + Math.floor(t.robux * .7) - rap(t.give), unit: 'RAP' } } }, location.origin);
 }, true);
 
-globalThis.chrome = { runtime: { id: 'demo', getURL: path => ROOT + 'src/' + path, sendMessage: async (msg) => {
+/** Un trade de la liste, évalué comme le popup le ferait. */
+const evaluated = (t) => {
+  const side = (role, list, robux) => ({ role, robux, rapTotal: rap(list) + Math.floor(robux * .7), robuxNet: false, items: list.map(i => ({ assetId: Number(i.id), name: i.name, rap: i.rap })) });
+  const page = { sides: [side('give', t.give, 0), side('get', t.get, t.robux)] };
+  return { tradeId: t.id, analysis: analyzePage(page, pageDetail(page, null), catalog) };
+};
+globalThis.chrome = { ...(ALONE && { storage: { onChanged: ALONE.storage.onChanged, local: { set: async () => {}, get: async (k) => (k === 'state'
+  ? { state: { snapshot: { inbound: TRADES.map(t => ({ tradeId: t.id, partner: { name: t.who[1], displayName: t.who[1] } })) } } } : ALONE.storage.local.get(k)) } } }),
+  runtime: { id: 'demo', getURL: path => ROOT + 'src/' + path, sendMessage: async (msg) => {
   const { type, page, items } = msg || {};
+  if (type === 'ronote:hydrate') return { cards: TRADES.filter(t => msg.ids.includes(t.id)).map(evaluated) };
   if (type === 'ronote:item-values') {
     return { ready: true, items: items.map(i => {
       let ids = { assetId: i.assetId, bundleId: i.bundleId };
@@ -84,6 +96,10 @@ globalThis.chrome = { runtime: { id: 'demo', getURL: path => ROOT + 'src/' + pat
 
 show(TRADES[0]);
 history.replaceState(null, '', '/trades?demo');
-for (const file of ['tradedom.js', 'projected-badge.js', 'delta-banner.js', 'trade-delta.js']) {
+for (const file of [...(ALONE ? ['page-bg.js', 'list-look.js'] : []), 'tradedom.js', 'projected-badge.js', 'delta-banner.js', 'trade-delta.js', ...(ALONE ? ['trade-list.js'] : [])]) {
   await new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = ROOT + 'src/content/' + file; s.onload = resolve; s.onerror = reject; document.head.append(s); });
+}
+if (ALONE) {
+  document.documentElement.classList.add('seul');
+  new ResizeObserver(() => parent.postMessage({ hauteur: Math.ceil(document.querySelector('main').getBoundingClientRect().height) }, location.origin)).observe(document.querySelector('main'));
 }
