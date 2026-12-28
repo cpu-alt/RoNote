@@ -6,6 +6,7 @@ import { ic, fillIcons } from '../common/icons.js';
 import { RELEASES, isNewer } from '../common/changelog.js';
 import { $, send, ask, applyLang, onStoredChange } from '../common/ui.js';
 import { THEMES, THEME_KEYS, themeFromFile } from './themes.js';
+import { playScenes } from './scenes.js';
 import { fluidHover } from '../common/fluid.js';
 import { mountPremium, repaintPremium } from './premium.js';
 import { mountAutoCode, renderAutoCode } from './autocode.js';
@@ -294,22 +295,41 @@ function renderBg() {
   $('#bg-clear').hidden = !pageBgImage;
 }
 
+let shownThemes = '';
 /** Les tuiles des thèmes, avec celui qui correspond aux réglages actuels. */
 function renderThemes() {
   const box = $('#themes');
   if (!box) return;
   const active = settings.uiTheme || DEFAULTS.uiTheme;
-  box.innerHTML = THEMES.map(th => {
+  const html = THEMES.map(th => {
     const s = th.settings;
-    return `<button class="theme" type="button" role="listitem" data-theme="${th.id}" aria-pressed="${th.id === active}">
-      <span class="th-sw" style="background:${th.swatch}">
-        <span class="th-pill"><b style="color:${s.bannerGain}">+2 480</b><b style="color:${s.bannerLoss}">−310</b></span>
-        <i class="th-badge" style="background:${s.projectedColor};border-radius:${s.projectedShape === 'circle' ? '50%' : s.projectedShape === 'square' ? '2px' : '4px'}"></i>
+    const view = `${th.scene || ''}<span class="th-pill"><b style="color:${s.bannerGain}">+2 480</b><b style="color:${s.bannerLoss}">−310</b></span>`;
+    // La loupe montre une copie de la scène, agrandie : net partout, là où une vraie déviation hacherait les chiffres.
+    const copy = `<span class="sc-copy" style="background:${th.swatch}">${view}</span>`;
+    return `<button class="theme${th.scene ? ' live' : ''}" type="button" role="listitem" data-theme="${th.id}">
+      <span class="th-sw" style="background:${th.swatch}">${view}${th.id === 'glass' ? `<i class="sc-lens" aria-hidden="true">${copy}<span class="sc-rim">${copy}</span></i>` : ''}
+        ${th.scene ? '' : `<i class="th-badge" style="background:${s.projectedColor};border-radius:${s.projectedShape === 'circle' ? '50%' : s.projectedShape === 'square' ? '2px' : '4px'}"></i>`}
       </span>
-      <span class="th-name">${escapeHtml(t(th.name))}${th.id === active ? ic('check') : ''}</span>
+      <span class="th-name">${escapeHtml(t(th.name))}${ic('check')}</span>
       <small>${escapeHtml(t(th.desc))}</small>
     </button>`;
   }).join('');
+  // Reposées seulement si elles changent (la langue) : les scènes tournent, un redessin les ferait sauter.
+  if (html !== shownThemes) { shownThemes = html; box.innerHTML = html; playScenes(box); }
+  for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.theme === active);
+}
+
+/** Le thème s'ouvre en cercle depuis sa tuile et gagne toute la page. */
+function openTheme(tile) {
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { applyTheme(tile.dataset.theme); return; }
+  const r = tile.getBoundingClientRect(), root = document.documentElement;
+  root.style.setProperty('--open', `${Math.round(r.left + r.width / 2)}px ${Math.round(r.top + r.height / 2)}px`);
+  document.startViewTransition(async () => {
+    applyTheme(tile.dataset.theme);
+    // La feuille d'un thème choisi pour la première fois arrive : l'image d'arrivée l'attend, une demi-seconde au plus.
+    const late = [...document.querySelectorAll('link[rel=stylesheet]')].filter(l => !l.sheet && !l.disabled);
+    await Promise.race([Promise.all(late.map(l => new Promise(done => l.addEventListener('load', done, { once: true })))), new Promise(done => setTimeout(done, 500))]);
+  });
 }
 
 async function applyTheme(id) {
@@ -856,7 +876,7 @@ function wire() {
   });
   $('#themes').addEventListener('click', e => {
     const b = e.target.closest('button[data-theme]');
-    if (b) applyTheme(b.dataset.theme);
+    if (b) openTheme(b);
   });
   $('#theme-export').addEventListener('click', async () => {
     const got = await B.storage.local.get(['pageBgImage', 'projectedIcon']).catch(() => ({}));

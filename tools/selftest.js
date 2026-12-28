@@ -949,7 +949,13 @@ try {
   //     que l'apparence.
   {
     const themes = await import('../src/options/themes.js');
-    check('thèmes : chacun a son interface et rien que des réglages connus', themes.THEMES.map(th => [th.ui, Object.keys(th.settings).every(k => themes.THEME_KEYS.includes(k))]), [['neuronal', true], ['glass', true], ['void', true], ['classic', true]]);
+    check('thèmes : chacun a son interface et rien que des réglages connus', themes.THEMES.map(th => [th.ui, Object.keys(th.settings).every(k => themes.THEME_KEYS.includes(k))]), [['glass', true], ['void', true], ['neuronal', true], ['classic', true]]);
+    const scenes = await import('../src/options/scenes.js'), box = document.body.appendChild(document.createElement('div'));
+    box.innerHTML = '<button class="live" style="width:200px;height:100px"></button>'; scenes.playScenes(box);
+    const tile = box.firstChild, r = tile.getBoundingClientRect();
+    tile.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + 50, clientY: r.top + 20 }));
+    check('thèmes : la lumière d’une tuile vivante suit la souris', [tile.style.getPropertyValue('--px'), tile.style.getPropertyValue('--py')], ['50px', '20px']);
+    box.remove();
     const file = themes.themeFromFile({ kind: 'ronote-theme', name: 'Test', settings: { bannerGain: '#00ff00', enabled: false, bannerSize: 3 },
       pageBgImage: 'javascript:alert(1)' });
     check('thèmes : import limité à l\'apparence, image refusée', [file.settings, file.pageBgImage], [{ bannerGain: '#00ff00' }, '']);

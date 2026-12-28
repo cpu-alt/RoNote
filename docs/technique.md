@@ -1654,6 +1654,10 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
   couché en 3D dont seul le `transform` bouge ; le cœur passe devant lui, effacé vers le bas pour que le disque le croise. Absent en mode léger.
 - **Les bruits de Void** (`HOLLOW` et `outlet(ac, true)`, glass-core.js) : notes plus graves et attaque lente, dans un écho calculé (souffle qui s'éteint
   en 0,9 s). Même plafond de volume que le verre, vérifié par le selftest.
+- **Les tuiles vivantes des thèmes** (`options/scenes.js`, `scenes.css`, `scene` dans themes.js) : `--x`/`--y` suivent la souris ou dérivent, le CSS en fait
+  le mouvement ; à l'arrêt hors de l'écran. La loupe est une copie agrandie de la scène, pas un `feDisplacementMap` : sur de gros chiffres, il les hache.
+  Elles ne sont reposées que si leur HTML change (la langue). `openTheme` ouvre le thème par `startViewTransition`, en cercle depuis la tuile.
+- **Une seule `lenses()` par page** : deux instances donnent les mêmes identifiants de filtre, et une vitre prend la forme d'une autre.
 - **Une variable qui lit `--mx`** se déclare sur la pièce, jamais à la racine : elle y serait calculée une fois, et la lumière resterait figée.
 - **Une fenêtre qui couvre du texte** a besoin d'un fond presque plein (.8 et plus) ET d'un flou ; les cartes, elles, restent presque transparentes.
 - **Le logo** : un filtre SVG (`#gl-logo`) éclaire le relief des lettres ; `fePointLight` suit la souris quand elle passe dans la barre du haut.

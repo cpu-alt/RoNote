@@ -21,17 +21,17 @@ export const THEME_KEYS = ['bannerGain', 'bannerLoss', 'bannerStyle', 'bannerSiz
 
 const base = Object.fromEntries(THEME_KEYS.map(k => [k, DEFAULTS[k]]));
 
-/** `ui` : l'interface qui va avec. `swatch` : l'aperçu de la tuile. */
+/** `ui` : l'interface qui va avec. `swatch` : l'aperçu de la tuile. `scene` : une tuile vivante, qui porte déjà sa matière (scenes.css, scenes.js). */
 export const THEMES = [
-  { id: 'neuronal', name: 'Neuronal', desc: 'Le style du site neuronal.live : gris neutres, aplats.', ui: 'neuronal', swatch: '#141517', settings: { ...base } },
-  { id: 'glass', name: 'Liquid Glass', desc: 'Des vitres qui dévient la lumière, façon macOS, dans RoNote et sur Roblox.', ui: 'glass',
+  { id: 'glass', name: 'Liquid Glass', desc: 'Des vitres qui dévient la lumière, façon macOS, dans RoNote et sur Roblox.', ui: 'glass', scene: '<i class="sc-orb"></i><i class="sc-orb b"></i><i class="sc-orb c"></i>',
     swatch: globalThis.rnBackdrop?.paint(globalThis.rnBackdrop.FONDS.lac) || '#0f131f',
     settings: { ...base, bannerGain: '#5fe0a0', bannerLoss: '#ff8b92', bannerStyle: 'glass', bannerSize: 'm',
       listStyle: 'text', listGain: '', listLoss: '', projectedColor: '#ffd27a', projectedShape: 'circle' } },
-  { id: 'void', name: 'Void', desc: 'Le noir complet et un horizon. La lumière n’existe que sur les bords, là où passe ta souris.', ui: 'void',
+  { id: 'void', name: 'Void', desc: 'Le noir complet et un horizon. La lumière n’existe que sur les bords, là où passe ta souris.', ui: 'void', scene: '<i class="sc-disc"></i><i class="sc-core"></i>',
     swatch: globalThis.rnBackdrop?.VIDE || '#000',
     settings: { ...base, bannerGain: '#7fe3b4', bannerLoss: '#ff929f', bannerSize: 'm',
       listStyle: 'text', listGain: '', listLoss: '', projectedColor: '#f2cf8d', projectedShape: 'circle' } },
+  { id: 'neuronal', name: 'Neuronal', desc: 'Le style du site neuronal.live : gris neutres, aplats.', ui: 'neuronal', swatch: '#141517', settings: { ...base } },
   { id: 'classic', name: 'Classique', desc: 'Le style d’origine de RoNote.', ui: 'classic', swatch: 'linear-gradient(145deg,#1b2440,#0b1020)',
     settings: { ...base, bannerGain: '#22e57a', bannerLoss: '#ff4d5e', projectedColor: '#ffc400' } }
 ];

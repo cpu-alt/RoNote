@@ -1,0 +1,85 @@
+/* Les tuiles vivantes (scenes.js) : la carte entière est déjà dans son thème. Ses couleurs sont écrites ici et non lues des jetons :
+   elles sont celles du thème montré, pas de celui en place. `#themes` passe devant les cartes de chaque habillage. */
+.themes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+#themes .live {
+  position: relative; isolation: isolate; min-height: 236px; justify-content: flex-end; gap: 3px; padding: 16px 18px; border: 0; border-radius: 24px;
+  background: none; box-shadow: none; color: #fff; --x: 0; --y: 0; --px: 50%; --py: 0px;
+}
+#themes .live .th-sw { position: absolute; inset: 0; z-index: -1; height: auto; border-radius: inherit; box-shadow: none; container-type: size; }
+#themes .live .th-name { padding: 0; font-size: 19px; letter-spacing: -.01em; }
+#themes .live .th-name .ic { width: 17px; height: 17px; color: #fff; }
+#themes .live small { padding: 0; font-size: 12px; color: rgba(255, 255, 255, .78); }
+#themes .live .th-pill { position: absolute; left: 0; right: 0; top: 30%; translate: 0 -50%; justify-content: center; padding: 0; background: none; box-shadow: none; gap: 22px; }
+#themes .live .th-pill b { font-size: 46px; line-height: 1; font-weight: 800; letter-spacing: -.035em; }
+/* L'arête : un pixel de lumière tout autour, plus vif sous la souris. */
+#themes .live .th-sw::after {
+  content: ""; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(260px circle at var(--px) var(--py), var(--lit), transparent), var(--rim);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* Le halo : la matière déborde de la carte. */
+#themes .live::before {
+  content: ""; position: absolute; inset: 14px; z-index: -2; border-radius: 40px; background: var(--halo); filter: blur(30px); opacity: .55;
+  translate: calc(var(--x) * 12px) calc(var(--y) * 10px + 8px); transition: opacity .5s, scale .7s cubic-bezier(.2, .9, .25, 1);
+}
+#themes .live:hover::before, #themes .live[aria-pressed="true"]::before { opacity: 1; scale: 1.05; }
+#themes .live[aria-pressed="true"] { outline: 2px solid var(--ring); outline-offset: 3px; }
+#themes .live:focus-visible { outline: 2px solid var(--ring); outline-offset: 5px; }
+
+/* --- Liquid Glass : des sphères de couleur, et une vraie loupe de verre (glass-core.js) qui dévie tout ce qu'elle survole. */
+#themes [data-theme=glass] { --halo: conic-gradient(#2f7ef0, #7a5cff, #19c3c9, #2f7ef0); --rim: linear-gradient(rgba(255, 255, 255, .5), rgba(255, 255, 255, .12) 40%, rgba(255, 255, 255, .22)); --lit: #fff; --ring: #7db8ff; }
+.sc-orb { position: absolute; left: 6%; top: -26%; width: 62cqh; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #7fc0ff, #2468e8 46%, #10308c); translate: calc(var(--x) * -14px) calc(var(--y) * -10px); }
+.sc-orb.b { left: 56%; top: 22%; width: 74cqh; background: radial-gradient(circle at 34% 28%, #c3a6ff, #7448f0 46%, #321a94); translate: calc(var(--x) * -26px) calc(var(--y) * -18px); }
+.sc-orb.c { left: 34%; top: 48%; width: 34cqh; background: radial-gradient(circle at 34% 28%, #8ff3e6, #12a9b4 50%, #07525f); translate: calc(var(--x) * -40px) calc(var(--y) * -26px); }
+#themes [data-theme=glass] .th-pill { text-shadow: 0 1px 10px rgba(6, 14, 40, .5); }
+#themes [data-theme=glass] .th-pill b { color: #fff !important; }
+/* Le nom et la phrase restent lisibles quoi qu'il passe dessous. */
+#themes [data-theme=glass] .th-sw::before { content: ""; position: absolute; inset: 45% 0 0; z-index: 1; background: linear-gradient(transparent, rgba(8, 14, 32, .82) 62%); }
+.sc-lens {
+  --lx: calc(50cqw + var(--x) * (50cqw - 92px)); --ly: calc(31cqh + var(--y) * 34px);
+  position: absolute; z-index: 2; left: 0; top: 0; width: 164px; height: 82px; border-radius: 41px; overflow: hidden; font-style: normal;
+  translate: calc(var(--lx) - 82px) calc(var(--ly) - 41px); box-shadow: 0 14px 34px rgba(4, 10, 34, .5);
+}
+.sc-copy {
+  position: absolute; left: calc(82px - var(--lx)); top: calc(41px - var(--ly)); width: 100cqw; height: 100cqh;
+  transform-origin: var(--lx) var(--ly); transform: scale(1.32);
+}
+.sc-lens::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(rgba(255, 255, 255, .2), rgba(255, 255, 255, .03) 45%, rgba(255, 255, 255, .1));
+  box-shadow: inset 0 2px 2px rgba(255, 255, 255, .8), inset 0 -1.5px 2px rgba(255, 255, 255, .45), inset 0 0 0 1px rgba(255, 255, 255, .22), inset 0 0 18px rgba(255, 255, 255, .22);
+}
+/* Le bord courbe : la même scène, resserrée au lieu d'être grossie, dans un anneau de 9 px. */
+.sc-rim { position: absolute; inset: 0; padding: 9px; border-radius: inherit; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); overflow: hidden; }
+.sc-rim .sc-copy { transform: scale(.74); }
+
+/* --- Void : le trou noir du logo (content/page-glass.js), en grand, entre les deux chiffres. */
+#themes [data-theme=void] { --halo: radial-gradient(closest-side, #8a7dff, #4237a8 72%, transparent); --rim: rgba(222, 219, 255, .16); --lit: #fff; --ring: #cbc6ff; }
+#themes [data-theme=void] .th-sw { background: #000 !important; }
+#themes [data-theme=void] small { color: #b3b1c0; }
+#themes [data-theme=void] .th-pill { gap: 104px; top: 34%; text-shadow: 0 0 14px #000, 0 0 6px #000; }
+#themes [data-theme=void] .th-pill b { font-size: 26px; flex: 1; }
+#themes [data-theme=void] .th-pill b:first-of-type { text-align: right; }
+.sc-disc, .sc-core { position: absolute; left: 50%; top: 34%; border-radius: 50%; }
+.sc-disc {
+  width: max(112%, 380px); aspect-ratio: 1;
+  transform: translate(calc(-50% + var(--x) * 9px), calc(-50% + var(--y) * 7px)) rotate(calc(-7deg + var(--x) * 5deg)) rotateX(calc(75deg - var(--y) * 7deg));
+  mask: radial-gradient(closest-side, transparent 18%, #000 22%, rgba(0, 0, 0, .7) 29%, rgba(0, 0, 0, .95) 33%, rgba(0, 0, 0, .4) 44%, rgba(0, 0, 0, .6) 50%, rgba(0, 0, 0, .14) 72%, transparent);
+}
+.sc-disc::before {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(#fff, rgba(150, 138, 240, .5) 9%, rgba(225, 222, 255, .9) 17%, rgba(120, 108, 226, .25) 31%, rgba(203, 198, 255, .7) 39%, rgba(130, 118, 226, .2) 52%, rgba(240, 238, 255, .85) 61%, rgba(150, 138, 240, .35) 70%, rgba(203, 198, 255, .6) 78%, rgba(110, 98, 216, .2) 90%, #fff);
+}
+.sc-core {
+  width: 164px; aspect-ratio: 1; transform: translate(calc(-50% + var(--x) * 5px), calc(-50% + var(--y) * 4px)) rotate(-7deg);
+  background: radial-gradient(closest-side, #000 50%, #fff 52.5%, rgba(190, 182, 255, .5) 56%, rgba(130, 118, 230, .2) 72%, transparent); mask: linear-gradient(#000 53%, transparent 63%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .themes.playing .sc-disc::before { animation: sc-turn 16s linear infinite; }
+  @keyframes sc-turn { to { rotate: 360deg; } }
+
+  /* Le thème choisi s'ouvre en cercle depuis sa tuile (options.js, openTheme). */
+  ::view-transition-old(root) { animation: none; }
+  ::view-transition-new(root) { animation: sc-open .85s cubic-bezier(.5, .05, .15, 1); mix-blend-mode: normal; }
+  @keyframes sc-open { from { clip-path: circle(0 at var(--open)); } to { clip-path: circle(150vmax at var(--open)); } }
+}
+@media (max-width: 620px) { .themes { grid-template-columns: minmax(0, 1fr); } }
