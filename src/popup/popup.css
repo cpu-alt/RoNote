@@ -472,7 +472,7 @@ button.icon.spin span { animation: spin .8s linear infinite; }
   filter: drop-shadow(0 0 3px #ffb02e59);
 }
 .proj-ic svg, .w-tag.proj svg { display: block; width: 100%; height: 100%; }
-.tc-tw { position: relative; flex: none; display: block; }
+.tc-tw { position: relative; flex: none; display: flex; }   /* flex : en bloc, l'image laissait 6 px dessous et les deux totaux n'étaient plus à la même hauteur */
 .tc-tw .proj-ic {
   position: absolute; top: -4px; right: -4px; width: 15px; height: 15px; padding: 2px;
   border-radius: 50%; background: #241a08; border: 1px solid #ffb02e8c;
@@ -518,6 +518,7 @@ button.icon.spin span { animation: spin .8s linear infinite; }
 .flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
 .tc .flags { flex-wrap: nowrap; overflow: hidden; margin-top: 7px; }
 .tc .flags .chip { flex: none; white-space: nowrap; font-size: 9.5px; padding: 2px 7px; }
+.tc .flags .chip.moved { flex: 0 1 auto; min-width: 64px; overflow: hidden; text-overflow: ellipsis; }   /* le nom d'objet cède la place, pas l'étiquette d'après */
 .chip.more { color: var(--faint); }
 .chip {
   padding: 2px 8px; border-radius: 20px; cursor: var(--rn-help, help);

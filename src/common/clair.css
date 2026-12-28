@@ -21,5 +21,10 @@
 [data-ui][data-matter] :is(.mm-on, .w-thumb em, .w-cthumb em, .pf-pill, .ta-btn.primary, .tc-btn.ok.armed, .z-accept.armed), [data-matter] #autocode :is(.ac-step.done .n, .ac-badge) { color: #fff; }
 [data-matter] .ph-hero b { background: none; color: var(--fg); -webkit-text-fill-color: currentColor; }
 [data-matter] .ph-card.mix .jr-ic { color: var(--warn); }
+[data-matter] .field.check:has(input:checked) { background: var(--accent-soft); }
+[data-matter] .cf-picks { border-color: var(--line); background: var(--surface-2); }
+[data-matter] .cf-chip { color: var(--dim); } [data-matter] .cf-chip:not(.on) .cf-chipsvg { opacity: .8; }
+[data-matter] .cf-chip.on { border-color: var(--line-2); background: var(--surface); color: var(--fg); box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
+[data-matter] .tc-tw .proj-ic { background: #fff3d6; border-color: currentColor; }
 [data-matter] .ph-pin.on { color: var(--warn); }
 [data-ui][data-matter] button[data-series].on { color: color-mix(in srgb, var(--c) 45%, #000); }   /* Value, RAP… au-dessus de la courbe */

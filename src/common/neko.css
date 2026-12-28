@@ -128,6 +128,8 @@
   [data-matter=neko] #rail .rail-prem { border-color: rgba(255, 255, 255, .5); background: rgba(255, 255, 255, .16); }
   [data-matter=neko] #rail .rail-sep { background: rgba(255, 255, 255, .5); }
   [data-matter=neko] #rail .pill { background: #fff; color: #a8135a; } [data-matter=neko] #rail .pill.amber { background: #ffe9a8; color: #6b4600; }
+  [data-matter=neko] #rail { padding-top: 13px; }   /* sous la dentelle, avec la place des oreilles */
+  [data-matter=neko] #rail .tab.active .pill:not(.amber) { background: #d42873; color: #fff; }
   /* L'onglet ouvert : la tête du chat, qui saute d'un onglet à l'autre. */
   .gl-drop { position: absolute; z-index: 0; box-sizing: border-box; border-radius: 18px; pointer-events: none; opacity: 0; background: #fff; box-shadow: 0 3px 10px rgba(160, 25, 85, .26); }
   .gl-drop::before { content: ""; position: absolute; left: 5px; right: 5px; top: -8px; height: 13px; background: var(--ear-l) 0 0 / 16px 13px no-repeat, var(--ear-r) 100% 0 / 16px 13px no-repeat; }

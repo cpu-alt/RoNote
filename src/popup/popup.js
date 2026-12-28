@@ -707,7 +707,7 @@ function cardHtml(c, { outbound = false, enter = false } = {}) {
   const meta = [
     c.created ? agoHtml(c.created) : '',
     outbound && c.status && STATUS_LABEL[c.status] ? `<span class="tc-status">${t(STATUS_LABEL[c.status])}</span>` : '',
-    tracked ? `<span class="tc-status on">${ic('pin')} ${t('suivi')}</span>` : ''
+    tracked ? `<span class="tc-status on" title="${t('suivi')}">${ic('pin')}</span>` : ''
   ].filter(Boolean).join(' · ');
   const counter = link
     ? `<div class="tc-link">${ic('reply')} ${t('contre-offre sur le trade #{id}', { id: link.counterTo })}${link.round > 2 ? ' ' + t('· {n}ᵉ échange', { n: link.round }) : ''}</div>`

@@ -111,6 +111,7 @@
   [data-skin=glass] #rail .tab.active::before { display: none; }
   [data-skin=glass] #rail .rail-pins > * { width: 28px; border-radius: 10px; }
   [data-skin=glass] #rail .rail-prem { width: calc(var(--rail-w0) - 17px); border-radius: 19px; }
+  html[data-skin=glass]:is(.side-open, .in-panel) #rail :is(.qj-solo, .qj-folder) { width: 34px; height: 34px; padding: 0; border-radius: 12px; }
   [data-skin=glass] #rail .pill { color: #0a1222; }
   .gl-drop {
     position: absolute; z-index: 0; box-sizing: border-box; border-radius: 18px; pointer-events: none; opacity: 0;
@@ -131,11 +132,7 @@
   }
   [data-skin=glass] body::after { inset: auto 0 0 calc(var(--rail-x) + var(--rail-w)); height: calc(var(--foot-h) + 8px); background: linear-gradient(transparent, rgba(var(--gl-deep), .62)); mask: linear-gradient(transparent, #000 65%); }
   [data-skin=glass] .foot { position: relative; z-index: 5; box-sizing: border-box; height: 40px; margin: 4px 7px 8px; padding: 0 6px 0 11px; gap: 6px; font-size: 10.5px; border-radius: 99px; color: var(--dim); }
-  /* Ce qui colle en haut ou en bas de la liste s'arrête aux vitres. */
-  [data-skin=glass] .pf-head { top: calc(var(--band-h) - 12px); }
-  [data-skin=glass] .pf-pill { top: calc(var(--band-h) + 104px); }
-  [data-skin=glass] :is(.vc-day, .ctr-sim) { top: calc(var(--band-h) - 4px); }
-  [data-skin=glass] .ms-foot { bottom: calc(var(--foot-h) - 4px); }
+  /* Ce qui colle (.pf-head, .vc-day, .ms-foot…) compte déjà depuis la marge de la liste, donc depuis les vitres : rien à décaler. */
 }
 [data-skin=glass] :is(.pf-head, .vc-day, .ctr-sim, .ms-foot) { border: 1px solid var(--line); border-radius: var(--r-md); background: rgba(var(--gl-night), .72); backdrop-filter: blur(16px); }
 
@@ -149,6 +146,9 @@
 [data-skin=glass] :is(.ph-sec h3, section.card > h2, section.card > .lead, section.card h3), [data-skin=glass] .list > :is(.panel-h, .jr-dh) { color: var(--fg); text-shadow: 0 1px 8px rgba(var(--gl-deep), .6); }
 [data-skin=glass] .ph-hero { border: 1px solid color-mix(in srgb, var(--rk1) 60%, transparent); background: linear-gradient(115deg, color-mix(in srgb, var(--rk1) 26%, transparent), transparent 62%), var(--surface); }
 [data-skin=glass] :is(.ph-card.mix .jr-ic, .ph-key i.mix) { border-color: var(--rk1); background: rgba(255, 255, 255, .1); }
+html[data-ui][data-skin=glass] .ph-card.prem .jr-ic { background: linear-gradient(135deg, var(--rk1), var(--rk2)); color: #0b0b14; }   /* comme sa légende ; l'encre sombre se perdait sur le verre */
+html[data-ui][data-skin=glass] :is(.pf-send, .fp-tog i) { color: #0a1222; }
+html[data-ui][data-matter=void] .btn.pm-main { color: #0a0a14; }
 [data-skin=glass] :is(.rc-btn.main, .cf-go) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 4px 14px rgba(0, 0, 0, .25); }
 [data-skin=glass] :is(.pill, .w-series button.on) { color: #cfe4ff; }
 

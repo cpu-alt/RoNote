@@ -377,7 +377,7 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
   /* en icônes : fiche d'un joueur ouverte, ou barre latérale */
   html.side-open #rail .tab-l, html.in-panel #rail .tab-l { display: none; }
   html.side-open #rail :is(.tab, .rail-btn), html.in-panel #rail :is(.tab, .rail-btn) { padding: 10px 0; }
-  html.side-open #rail .pill, html.in-panel #rail .pill { top: 4px; right: 3px; }
+  html.side-open #rail .pill, html.in-panel #rail .pill { top: 1px; right: 0; min-width: 14px; padding: 0 3px; line-height: 14px; font-size: 9px; }
 
   /* Le bandeau (13 déc., maquette N1) et le rail ne font qu'un : un cadre en L, de la même couleur, autour de la
      page. Le trait qui le borde est continu, avec un coin arrondi à leur rencontre ; il est dessiné par le

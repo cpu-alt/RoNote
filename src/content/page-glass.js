@@ -151,7 +151,8 @@
       .trade-filter-chips-scroll{padding:4px 4px 14px!important;margin:-4px -4px -14px!important}
       .trade-buttons>button{flex:1;min-width:0;max-width:200px;height:46px!important;font-size:15px!important}
       ${all('button:is(.foundation-web-button,.foundation-web-icon-button,[class*="btn-"]):is(:disabled,[aria-disabled=true])')}{filter:saturate(.3) opacity(.5)}
-      .see-all-link-icon{border-radius:99px!important;${gel()};padding:5px 14px!important;color:inherit!important}
+      .see-all-link-icon{border-radius:99px!important;${gel()};padding:5px 30px 5px 14px!important;color:inherit!important}
+      .see-all-link-icon::after{right:11px!important}
       /* Le menu : ce qui est ouvert est une goutte ; sous la souris, une lumière. */
       .left-nav a[class*="bg-shift-"]{${gel()}!important}
       .left-nav a:hover:not([class*="bg-shift-"]){background:radial-gradient(90px circle at var(--mx,-200px) var(--my,-200px),rgba(${shine},.2),rgba(${shine},.05))!important}
@@ -310,7 +311,7 @@
       on('item-sell', '.box', `${card};border-radius:18px;box-shadow:${rim}`),
       on('item-sell', '.go,.s,.chip', `border-radius:99px;box-shadow:${rim},0 2px 7px rgba(0,0,0,.16)`),
       on('profile-card', '.pane', `${card};border-radius:18px;box-shadow:${rim}`),
-      on('profile-card', '.b', `box-shadow:${rim},0 2px 7px rgba(0,0,0,.14)`),
+      on('profile-card', '.b', `border-radius:99px;box-shadow:${rim},0 2px 7px rgba(0,0,0,.14)`),
       on('profile-card', '.rg button[aria-pressed=true]', `${drop(.24)};box-shadow:${rim}`)
     ].join('\n');
   }
@@ -527,7 +528,8 @@
       .trade-buttons{display:flex;gap:12px;padding-top:16px}
       .trade-buttons>button{flex:1;min-width:0;max-width:190px;height:44px!important;font-size:15px!important}
       :is(.content,main,.modal-content) :is([class*="btn-alert-"],.foundation-web-button[class*="bg-action-alert"]){border:1.5px solid #ffc0b4!important;border-radius:99px!important;background:#fff1ee!important;color:#b8301a!important;box-shadow:0 2px 0 #ffd6cc!important}
-      .see-all-link-icon{border:1.5px solid ${line}!important;border-radius:99px!important;background:#fff!important;color:#a8135a!important;padding:5px 14px!important;box-shadow:0 2px 0 #ffd0e1}
+      .see-all-link-icon{border:1.5px solid ${line}!important;border-radius:99px!important;background:#fff!important;color:#a8135a!important;padding:5px 30px 5px 14px!important;box-shadow:0 2px 0 #ffd0e1}
+      .see-all-link-icon::after{content:"→"!important;right:12px!important;width:auto!important;height:auto!important;transform:none!important;background:none!important;color:inherit;font-size:14px;line-height:1}
       /* Les deux offres : une boîte à dentelle, le total sur un pointillé. */
       .content .trade-list-detail-offer{position:relative;margin-bottom:18px;padding:22px 16px 14px!important;border:1.5px solid ${line}!important;background:linear-gradient(#fff5f9,#fff 90px)}
       .content .trade-list-detail-offer::before{content:"";position:absolute;inset:0 0 auto;height:14px;border-radius:16px 16px 0 0;background:${LACE} 0 -1px/24px 14px repeat-x;filter:drop-shadow(0 1.5px 1px rgba(214,50,120,.28));pointer-events:none}
@@ -810,7 +812,8 @@
     const now = JSON.stringify([p, who, settings.uiTheme, settings.robloxLight, settings.themeCursor]);
     if (now !== look) {
       look = now;
-      style.textContent = (neko ? nekoPage() : late ? page17() : old ? oldPage() : pageCss(p)) + (settings.themeCursor === false ? '' : rnCursor(settings.uiTheme, true));
+      // La flèche de « See All » est calée en haut par Roblox : ici le bouton a une hauteur à lui, elle se met au milieu.
+      style.textContent = '.see-all-link-icon::after{top:50%!important;translate:0 -50%}' + (neko ? nekoPage() : late ? page17() : old ? oldPage() : pageCss(p)) + (settings.themeCursor === false ? '' : rnCursor(settings.uiTheme, true));
       coat.replaceSync(neko ? NEKO_PANEL() : late ? PANEL17 : old ? OLD_PANEL : panelCss(p));
     }
     if (ready && !old && JSON.stringify(p) !== JSON.stringify(seen)) { seen = p; B.storage.local.set({ robloxLook: p }).catch(() => {}); }

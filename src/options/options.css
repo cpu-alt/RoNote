@@ -411,7 +411,7 @@ section.card h3 + p.hint.first { margin-top: 8px; }
 .search .ic { width: 15px; height: 15px; }
 .search input {
   flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; box-shadow: none;
-  color: var(--fg); font: inherit; font-size: 13px;
+  color: var(--fg); font: inherit; font-size: 13px; text-overflow: ellipsis;
 }
 .search input:focus { box-shadow: none; }
 .search input::-webkit-search-cancel-button { filter: invert(.6); cursor: var(--rn-hand, pointer); }
@@ -880,6 +880,7 @@ html { scrollbar-width: thin; scrollbar-color: #ffffff1c transparent; }
 section.card { padding: 0; border: 0; background: none; }
 section.card h2 { margin: 2px 2px 4px; font-size: 20px; font-weight: 750; letter-spacing: -.2px; text-transform: none; }
 .card > .lead { margin: 0 2px 16px; font-size: 13px; }
+.card > .lead a { color: var(--accent); }
 section.card h3, section.card h2 + h3 { margin: 22px 2px 8px; padding: 0; border: 0; }
 .group { margin-bottom: 14px; padding: 4px 20px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); }
 .group > .row:first-child { border-top-color: transparent; }
@@ -968,7 +969,7 @@ section.card > .lead + .gblock > h3:first-child, section.card > h2 + .gblock > h
   text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
 .num > input[type=number]:focus { outline: none; box-shadow: none; }
 .num > input::-webkit-inner-spin-button, .num > input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.num-u { padding-right: 4px; color: var(--faint); font-size: 12px; font-weight: 650; }
+.num-u { padding: 0 4px; color: var(--faint); font-size: 12px; font-weight: 650; }
 .num-b { display: grid; place-items: center; width: 30px; height: 100%; padding: 0; border: 0; background: none; color: var(--dim);
   font-size: 16px; line-height: 1; cursor: var(--rn-hand, pointer); user-select: none; touch-action: none; transition: color var(--d-fast), background var(--d-fast); }
 .num-b:first-child { border-radius: 10px 0 0 10px; }

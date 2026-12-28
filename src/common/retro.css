@@ -52,6 +52,12 @@
   margin: -9px -11px 9px; padding: 6px 8px; border-bottom: 1px solid #2c3138; border-radius: 3px 3px 0 0; background: var(--bar); box-shadow: inset 1px 1px 0 rgba(255, 255, 255, .4); color: #fff;
 }
 [data-matter=retro] .tc-head :is(.tc-btn, .tc-pill) { color: #14171b; }
+[data-ui][data-matter=retro] .tc-head .tc-btn.pin.on { background: #f5cd30; border: 1px solid #2c3138; }
+[data-matter=retro] #rail .qj-solo { border: 1px solid #2c3138; border-radius: 3px; background: #c3c7cc; color: #14171b; box-shadow: inset 1px 1px 0 #eceef0, inset -1px -2px 0 #7d848c; }
+[data-matter=retro] .ta-trade { background: var(--surface-2); }
+[data-matter=retro] .tc-head .tc-status.on { color: #ffd84a; }
+[data-matter=retro] :is(.cf-picks, .cf-chip, .field.check, .num) { border-radius: 3px; }
+[data-ui][data-matter=retro] .row { border-radius: 0; }
 [data-matter=retro] .tc-pill { border: 1px solid #2c3138; border-radius: 3px; background: #fff; }
 [data-matter=retro] .tc-pill.win { background: #d8f2d8; color: #115422; } [data-matter=retro] .tc-pill.loss { background: #fbdcd9; color: #96190f; } [data-matter=retro] .tc-pill.unknown { background: #e8dcf7; color: #55288c; }
 [data-matter=retro] .panel > .panel-h:first-child { margin: -12px -12px 10px; padding: 6px 12px; border-bottom: 1px solid #2c3138; border-radius: 3px 3px 0 0; background: var(--bar); color: #fff; }
@@ -82,7 +88,7 @@
 
 [data-matter=retro] .chip { --chip: var(--dim); border: 1px solid currentColor; border-radius: 2px; background: #fff; }
 /* Un titre posé à même la plaque : du blanc, comme le nom d'un joueur en jeu. */
-[data-matter=retro] :is(.h-segs-l, .ph-sec h3, .list > .h-link, .list > .panel-h, .list > .jr-dh, .list > .det-h) { color: #fff; font-weight: 700; text-shadow: 0 1px 0 #1d4a1d, 1px 0 0 #1d4a1d, 0 -1px 0 #1d4a1d, -1px 0 0 #1d4a1d; }
+[data-matter=retro] :is(.h-segs-l, .ph-sec h3, .list > .h-link, .list > .panel-h, .list > .jr-dh, .list > .det-h, .cf-label, .cf-sub, .cf-hint, .list .mi-foot) { color: #fff; font-weight: 700; text-shadow: 0 1px 0 #1d4a1d, 1px 0 0 #1d4a1d, 0 -1px 0 #1d4a1d, -1px 0 0 #1d4a1d; }
 [data-matter=retro] .tc-bal.win { background: #d8f2d8; } [data-matter=retro] .tc-bal.loss { background: #fbdcd9; } [data-matter=retro] .tc-bal.unknown { background: #e8dcf7; }
 [data-matter=retro] :is(.tc-side.get .tc-side-h, .tc-rbx) { color: var(--win); }
 [data-matter=retro] .tc-tile { border-radius: 2px; background: #cdd5dd; }

@@ -18,7 +18,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /* -------------------------------- la goutte ------------------------------- */
 
-let drop = null, spot = null;
+let drop = null, spot = null, trip = null;
 function flow() {
   const rail = drop?.parentElement, tab = rail?.querySelector('.tab.active:not([hidden])');
   // Un onglet de Premium replié n'a pas de place à lui : la goutte s'efface.
@@ -33,7 +33,9 @@ function flow() {
   if (!from || calm.matches) return;
   drop.classList.add('fly');
   const run = drop.animate([px(from), { scale: '1.16 1.1', offset: .45 }, px(to)], GLIDE), it = drop;
-  run.onfinish = () => { if (spot === to) it.classList.remove('fly'); };
+  // Arrivée ou coupée en route (rail replié, onglet caché) : seule la dernière course repose la goutte derrière les icônes.
+  trip = run;
+  run.onfinish = run.oncancel = () => { if (trip === run) it.classList.remove('fly'); };
   arrive(Math.sign(to.top - from.top));
 }
 

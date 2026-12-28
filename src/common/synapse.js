@@ -80,6 +80,7 @@ export function start() {
     const all = [], range = document.createRange();
     for (const root of el.tagName === 'H2' ? [el, el.nextElementSibling] : [el]) {
       if (!root) continue;
+      for (const b of root.querySelectorAll('button, .join')) { const q = b.getBoundingClientRect(); if (q.width) all.push([q.left - r.left, q.top - r.top, q.width, q.height]); }
       for (const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); walk.nextNode();) {
         if (!walk.currentNode.data.trim()) continue;
         range.selectNodeContents(walk.currentNode);
@@ -147,12 +148,16 @@ export function start() {
 
   function draw(now) {
     frame = 0;
-    const dt = Math.min(.05, (now - (last || now)) / 1000), list = document.getElementById('list'), s = stage(list ? list.getBoundingClientRect().top : 0, now), n = place();
+    const dt = Math.min(.05, (now - (last || now)) / 1000), top = document.getElementById('list')?.getBoundingClientRect().top || 0, s = stage(top, now), n = place();
     last = now;
     pen.clearRect(0, 0, W, H); pen.lineCap = 'round';
     let moving = !!s && !calm.matches;
     if (moving) { yaw += dt * .06; for (const k of ['x', 'y']) lean[k] += (lean['t' + k] - lean[k]) * Math.min(1, dt * 2.2); }
-    if (s) branches(s, dt); else flash = 0;
+    if (s) {                                                         // jamais par-dessus la barre du haut : le titre passe dessous en défilant
+      pen.save(); pen.beginPath(); pen.rect(0, top, W, H); pen.clip();
+      branches(s, dt);
+      pen.restore();
+    } else flash = 0;
     if (n) {
       const all = n.end - n.top - n.r;
       pen.strokeStyle = 'rgba(255,255,255,.09)'; pen.lineWidth = 1; nerve(n, n.r ? -(W - n.x - n.r) : 0, all);

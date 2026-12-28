@@ -1690,6 +1690,9 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
   page prête. La feuille est le dernier enfant de `<html>` : les CSS de Roblox qui arrivent ensuite dans le `<head>` ne passent pas devant.
 - **Choisir une option** (`slide`, glass-core.js) : la pastille est le `::before` de l'option choisie, donc derrière le texte, et glisse depuis
   l'ancienne. Plus de goutte posée par-dessus : la rangée est redessinée par le clic, on voyait les deux. Un écran entre d'un seul fondu.
+- **Revue des sept thèmes (28 déc.)** : une vitre de moins de 60 px dévie en proportion, sans séparer les couleurs (`lenses`, sinon un rond arc-en-ciel).
+  Dans une liste, `top` d'un élément collant compte depuis la marge intérieure : ne pas y rajouter `--band-h`. Le rail est observé par sa classe :
+  y retirer une classe déjà absente relance l'observateur sans fin.
 - **Changer de période** (`zoom`, popup/chart.js, tous les thèmes) : la courbe zoome dans le temps, de l'ancien cadre au nouveau, sur la plus
   longue des deux séries ; en variation %, ou si les données ne sont pas les mêmes, l'entrée habituelle joue.
 - **Void** (`uiTheme: 'void'`, `common/void.css`) : du verre d'une autre matière. `data-skin=glass` reste (formes, gestes, bruits), `data-matter=void`

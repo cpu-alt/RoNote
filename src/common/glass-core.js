@@ -238,7 +238,9 @@
 
     function filter(size, w, h, r, kind) {
       if (cut.has(size)) return cut.get(size).id;
-      const { bezel, pull, split, lift, gain, sat, rim } = GLASS[kind], f = document.createElementNS(NS, 'filter'), map = pieces(w, h, r, bezel);
+      // Une petite vitre n'a que des bords : à pleine courbure elle montrait un rond arc-en-ciel. Elle dévie en proportion, sans séparer les couleurs.
+      const { lift, gain, sat, rim, ...full } = GLASS[kind], k = Math.min(1, Math.min(w, h) / 60), bezel = Math.round(full.bezel * k), pull = full.pull * k ** 4, split = k < 1 ? 0 : full.split;
+      const f = document.createElementNS(NS, 'filter'), map = pieces(w, h, r, bezel);
       const bend = (by, out) => `<feDisplacementMap in="SourceGraphic" in2="m" scale="${pull * by}" xChannelSelector="R" yChannelSelector="G" result="${out}"/>`;
       // Une seule couleur gardée par passage : la matrice éteint les deux autres.
       const rays = !split ? bend(1, 'glass') : ['1 0 0 0 0 0 0 0 0 0 0 0 0 0 0', '0 0 0 0 0 0 1 0 0 0 0 0 0 0 0', '0 0 0 0 0 0 0 0 0 0 0 0 1 0 0'].map((only, i) =>
