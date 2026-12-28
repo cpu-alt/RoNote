@@ -592,6 +592,7 @@ const mockRuntime = {
       case 'ronote:decline': {
         // On simule ce que fait le service worker : le trade disparait des
         // listes et le compteur baisse. Aucun appel reseau, evidemment.
+        demoTell('decline', [...CARDS.inbound, ...CARDS.outbound].find(c => c.tradeId === msg.tradeId));
         for (const kind of ['inbound', 'outbound']) {
           STATE.snapshot[kind] = STATE.snapshot[kind].filter(x => x.tradeId !== msg.tradeId);
           CARDS[kind] = CARDS[kind].filter(c => c.tradeId !== msg.tradeId);
@@ -675,6 +676,7 @@ const mockRuntime = {
           log.textContent = '→ trade #' + msg.tradeId + ' : vérification demandée par Roblox (simulation)';
           return { twoStep: { key: 'demo', media: new URLSearchParams(location.search).get('challenge') === 'email' ? 'email' : 'authenticator' } };
         }
+        demoTell('accept', CARDS.inbound.find(c => c.tradeId === msg.tradeId));
         STATE.snapshot.inbound = STATE.snapshot.inbound.filter(x => x.tradeId !== msg.tradeId);
         CARDS.inbound = CARDS.inbound.filter(c => c.tradeId !== msg.tradeId);
         STATE.inboundCount = STATE.snapshot.inbound.length;
@@ -746,6 +748,22 @@ function shared(x) {
   const cut = (o, keys) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, keys.includes(k) && typeof v === 'number' ? Math.round(v * SHARE) : v]));
   return Array.isArray(x) ? x.map(p => cut(p, ['v', 'r'])) : cut(x, ['value', 'rap']);
 }
+// Ce qui arrive à un trade dans la démo est dit à la page qui l'embarque (demo.html pose `demoEvent`) : elle en fait la
+// notification que l'extension enverrait.
+function demoTell(type, card) {
+  if (card) mockChrome.demoEvent?.({ type, who: card.partner?.displayName || '', face: card.headshot || null, delta: card.analysis?.deltaValue ?? null });
+}
+// Un partenaire accepte un trade envoyé, sans que le visiteur ait rien fait : il quitte les envoyés et rejoint les terminés.
+mockChrome.demoAccepted = () => {
+  const c = CARDS.outbound[0];
+  if (!c) return false;
+  const done = { ...c, kind: 'completed', status: 'Completed', created: new Date().toISOString() };
+  CARDS.outbound = CARDS.outbound.slice(1);
+  CARDS.completed = [done, ...CARDS.completed];
+  Object.assign(STATE.snapshot, { at: Date.now(), outbound: CARDS.outbound.map(lite), completed: CARDS.completed.map(lite) });
+  demoTell('accepted', c);
+  return true;
+};
 mockChrome.demoSwitch = (id) => {
   const k = STATE.accounts.findIndex(a => a.id === Number(id));
   if (k < 0) return false;

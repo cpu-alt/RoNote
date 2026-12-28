@@ -41,7 +41,10 @@ const offer = (id, title, list, robux = 0) => `<div class="trade-list-detail-off
 
 const rows = document.getElementById('rows'), stage = document.getElementById('stage'), note = document.getElementById('note');
 document.getElementById('me-face').src = thumbs['u' + ME] || '';
+let cur = null;
 function show(t) {
+  cur = t;
+  if (!t) { rows.innerHTML = ''; stage.innerHTML = '<p class="text-label">No open trades left. Reload the page to start again.</p>'; return; }
   rows.innerHTML = TRADES.map(x => `<div class="trade-row${x === t ? ' selected' : ''}" tradeid="${x.id}"><img alt="" src="${esc(thumbs['u' + x.who[0]] || '')}">
     <div class="trade-row-details"><div class="text-lead">${x.who[1]}</div><span class="text-label">Open</span><span class="trade-sent-date">${x.ago}</span></div></div>`).join('');
   stage.innerHTML = `<div class="trades-header-nowrap"><h3 class="paired-name"><span>Trade with</span> <span>${t.who[1]}</span> <span>@${t.who[1].toLowerCase()}</span></h3></div>
@@ -53,7 +56,16 @@ rows.addEventListener('click', (e) => { const r = e.target.closest('.trade-row')
 // Page simulée : aucun lien ne quitte la démo, aucun bouton n'agit sur un vrai compte.
 addEventListener('click', (e) => {
   if (e.target.closest('a[href]')) e.preventDefault();
-  if (e.target.closest('.trade-buttons button')) note.textContent = 'Simulated page: on Roblox, this would answer the trade.';
+  const b = e.target.closest('.trade-buttons button');
+  if (!b || !cur) return;
+  const act = b.textContent.trim().toLowerCase(), t = cur;
+  if (act === 'counter') { note.textContent = 'Simulated page: on Roblox, this would open the counter-offer.'; return; }
+  // Accepter ou refuser : le trade quitte la liste, et la page qui embarque la démo en fait une notification.
+  TRADES.splice(TRADES.indexOf(t), 1);
+  show(TRADES[0] || null);
+  note.textContent = `Simulated: trade with ${t.who[1]} ${act === 'accept' ? 'accepted' : 'declined'}. Nothing was sent to Roblox.`;
+  if (parent !== window) parent.postMessage({ ronoteDemo: { event: { type: act, who: t.who[1], face: thumbs['u' + t.who[0]] || null,
+    delta: rap(t.get) + Math.floor(t.robux * .7) - rap(t.give), unit: 'RAP' } } }, location.origin);
 }, true);
 
 globalThis.chrome = { runtime: { id: 'demo', getURL: path => ROOT + 'src/' + path, sendMessage: async (msg) => {

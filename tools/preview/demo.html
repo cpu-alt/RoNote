@@ -57,12 +57,27 @@
       d.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));   // referme le menu du compte
       d.getElementById('btn-refresh')?.click();
     }, true));
+    // La démo et sa page se répondent. Vers la page : ce qui arrive à un trade (elle en fait une notification), et
+    // l'onglet que le visiteur ouvre lui-même (elle descend sur la fonction qui l'explique). Un clic du pilotage n'est
+    // pas « de confiance » : seul un vrai clic compte. Mass send s'ouvre dans sa propre page : la page y descend aussi.
+    const tell = (o) => parent !== window && parent.postMessage({ ronoteDemo: o }, location.origin);
+    ready.then((d) => { globalThis.__ronoteMock.demoEvent = (event) => tell({ event }); });   // le banc est chargé quand le popup est monté
+    ready.then((d) => d.addEventListener('click', (e) => {
+      if (!e.isTrusted) return;
+      const mass = e.target.closest?.('[data-mm="mass"]'), el = e.target.closest?.('.tab[data-tab], [data-go-tab]');
+      if (mass && parent !== window) { e.preventDefault(); e.stopPropagation(); tell({ nav: 'mass' }); }
+      else if (el) tell({ nav: el.dataset.tab || el.dataset.goTab });
+    }, true));
     // Le site pilote la démo au fil de sa page : {ronoteDemo: {tab, click: [sélecteurs]}} montre un onglet du popup, puis
-    // clique dans l'ordre (ouvrir une fiche, passer en vente groupée). Un sélecteur précédé de « ? » est facultatif : on
+    // clique dans l'ordre (ouvrir une fiche, passer en vente groupée ; un nombre = une pause en ms). Un sélecteur précédé de « ? » est facultatif : on
     // le clique s'il est là dans la seconde, sinon on passe. Une demande plus récente annule la précédente.
     let run = 0;
     addEventListener('message', async (e) => {
       const go = e.source === parent && e.origin === location.origin && e.data?.ronoteDemo;
+      if (go?.accepted) {   // « un partenaire vient d'accepter » : le banc déplace le trade, le popup relit son état
+        if (globalThis.__ronoteMock.demoAccepted?.()) document.getElementById('f').contentDocument.getElementById('btn-refresh')?.click();
+        return;
+      }
       if (!go || !/^[a-z]+$/.test(go.tab || '')) return;
       const mine = ++run, d = document.getElementById('f').contentDocument;
       const until = async (test, tries = 200) => { for (let i = 0; i < tries && mine === run && !test(); i++) await new Promise(r => setTimeout(r, 50)); return mine === run && test(); };
@@ -70,6 +85,8 @@
       if (d.getElementById('side')) d.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));   // la fiche d'un joueur restée ouverte
       d.querySelector(`.tab[data-tab="${go.tab}"]`)?.click();
       for (const item of Array.isArray(go.click) ? go.click : []) {
+        if (typeof item === 'number') { await new Promise(r => setTimeout(r, Math.min(item, 3000))); if (mine !== run) return; continue; }   // une pause, en ms
+        if (typeof item !== 'string') return;
         const opt = item.startsWith('?'), sel = opt ? item.slice(1) : item;
         if (await until(() => d.querySelector(sel), opt ? 20 : 200)) d.querySelector(sel).click();
         else if (!opt || mine !== run) return;
@@ -79,6 +96,7 @@
     const toast = document.getElementById('toast');
     let timer;
     new MutationObserver(() => {
+      if (!/ouvr|fenêtre/.test(document.getElementById('log').textContent)) return;   // un trade accepté ou refusé a sa notification
       toast.textContent = 'In the extension, this opens its own page. The demo stays in this window.';
       toast.classList.add('on'); clearTimeout(timer); timer = setTimeout(() => toast.classList.remove('on'), 3200);
     }).observe(document.getElementById('log'), { childList: true, characterData: true, subtree: true });
