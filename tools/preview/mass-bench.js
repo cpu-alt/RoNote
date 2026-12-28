@@ -212,9 +212,9 @@ mock.demoStep = () => {
 window.__ronoteMock = mock;
 const base = new URL('../../src/mass/', location.href).href;
 let html = await fetch('../../src/mass/mass.html').then(r => r.text());
-html = html.replace('<head>', `<head><base href="${base}"><script>globalThis.chrome = parent.__ronoteMock;</script>`);
+html = html.replace('<head>', `<head><base href="${base}"><script>globalThis.browser = globalThis.chrome = parent.__ronoteMock;</script>`);
 const frame = document.getElementById('f');
-frame.contentWindow.chrome = mock;
+frame.contentWindow.browser = frame.contentWindow.chrome = mock;
 if (q.get('tpl')) history.replaceState(null, '', location.pathname + location.search);
 const doc = frame.contentDocument;
 doc.open(); doc.write(html); doc.close();

@@ -14,7 +14,7 @@ globalThis.setTimeout = (fn, ms, ...a) => wait(fn, ms >= 100 && ms <= 300 ? 24 :
 const START = new URLSearchParams(location.search).get('start') || '';
 const tell = (o) => parent !== window && parent.postMessage({ ronoteDemo: o }, location.origin);
 // Le faux service worker, posé avant les modules de RoNote (shim.js le lit en se chargeant) ; ses réponses sont plus bas.
-const mock = globalThis.chrome = { storage: { local: { get: async () => ({}), set: async () => {} } }, runtime: { id: 'demo', getURL: path => ROOT + 'src/' + path } };
+const mock = globalThis.browser = globalThis.chrome = { storage: { local: { get: async () => ({}), set: async () => {} } }, runtime: { id: 'demo', getURL: path => ROOT + 'src/' + path } };
 const { resolveItem } = await import('../../src/common/analysis.js');
 const { pageDetail, analyzePage, findByName } = await import('../../src/common/page-trade.js');
 const { INBOUND, OUTBOUND, COMPLETED, PARTNERS } = await import('./demo-offers.js');

@@ -149,7 +149,7 @@
       const page = Object.assign(document.createElement('iframe'), { id: 'page', title: path.startsWith('flex') ? 'RoNote Studio' : 'RoNote settings' });
       over.append(page); over.hidden = false; size();
       page.contentWindow.__RONOTE_FLEX_JOB = job && { ...job, at: Date.now() };
-      page.contentWindow.chrome = mock;
+      page.contentWindow.browser = page.contentWindow.chrome = mock;
       const d = page.contentDocument;
       d.open();
       // La croix du Studio fermerait l'onglet : le retour est au-dessus. Liquid Glass : pas montré tant que les stores ne l'ont pas (aussi dans demo-extra.js).

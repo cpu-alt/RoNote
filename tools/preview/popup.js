@@ -7,7 +7,7 @@
  */
 
 const store = {};
-globalThis.chrome = {
+globalThis.browser = globalThis.chrome = {
   storage: { local: { get: async () => ({}), set: async () => {} } },
   runtime: { getURL: (p) => p }
 };
@@ -866,12 +866,12 @@ const base = new URL('../../src/popup/', location.href).href;
 let html = await fetch('../../src/popup/popup.html').then(r => r.text());
 html = html
   .replace('<head>', `<head><base href="${base}">
-    <script>globalThis.chrome = parent.__ronoteMock;<\/script>`);
+    <script>globalThis.browser = globalThis.chrome = parent.__ronoteMock;<\/script>`);
 
 // `about:blank` est de meme origine : on peut poser le faux `chrome` sur la
 // fenetre AVANT d'ecrire le document, donc avant que popup.js ne s'execute.
 const frame = document.getElementById('f');
-frame.contentWindow.chrome = mockChrome;
+frame.contentWindow.browser = frame.contentWindow.chrome = mockChrome;
 const doc = frame.contentDocument;
 doc.open();
 doc.write(html);

@@ -32,7 +32,7 @@ const mock = globalThis.__ronoteMock = {
   storage: { local: area, sync: area, session: area, onChanged: { addListener: fn => listeners.push(fn) } },
   tabs: { create: async () => {}, query: async () => [] }, permissions: { contains: async () => true, request: async () => true, remove: async () => true }
 };
-globalThis.chrome = mock;   // avant tout module de RoNote : shim.js le lit en se chargeant
+globalThis.browser = globalThis.chrome = mock;   // avant tout module de RoNote : shim.js le lit en se chargeant. `browser` aussi : Chrome le fournit sur neuronal.live, et RoNote le lit en premier
 const json = (p) => fetch(ROOT + 'tools/fixtures/' + p).then(r => r.json());
 
 /** Une page de l'extension dans son cadre, écrite comme le fait demo.html : même origine, `chrome` posé avant ses scripts. */
@@ -40,7 +40,7 @@ async function page(path, { css = '', before, wide } = {}) {
   const base = ROOT + 'src/' + path, html = await fetch(base).then(r => r.text());
   const f = Object.assign(document.createElement('iframe'), { id: path.split('/')[0], title: 'RoNote' });
   if (wide) fit(f, wide, 0); else document.body.append(f);
-  f.contentWindow.chrome = mock;
+  f.contentWindow.browser = f.contentWindow.chrome = mock;
   before?.(f.contentWindow);
   const d = f.contentDocument;
   d.open(); d.write(html.replace('<head>', `<head><base href="${base}"><style>${css}</style>`)); d.close();
@@ -91,7 +91,7 @@ function trade(start = '') {
 }
 async function studio(job, chrome = mock) {
   document.documentElement.classList.add('plein');
-  const f = await page('flex/flex.html', { wide: 1120, css: '#close,.keys{display:none!important}', before: w => { w.chrome = chrome; w.__RONOTE_FLEX_JOB = job; } });
+  const f = await page('flex/flex.html', { wide: 1120, css: '#close,.keys{display:none!important}', before: w => { w.browser = w.chrome = chrome; w.__RONOTE_FLEX_JOB = job; } });
   await until(() => f.contentDocument.querySelector('#tilt.ready'));
 }
 
