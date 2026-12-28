@@ -87,7 +87,7 @@ function trade(start = '') {
     if (e.source === f.contentWindow && e.data?.ronoteDemo) tell(e.data.ronoteDemo);
     else if (e.source === parent && e.origin === location.origin && e.data?.ronoteDemo?.show) f.contentWindow.postMessage(e.data, location.origin);
   });
-  return until(() => f.contentDocument?.querySelector('.ronote-lb'));
+  return until(() => f.contentDocument?.querySelector(start.startsWith('/catalog') ? '#item-details [data-rn], #item-details [data-ronote]' : '.ronote-lb'));
 }
 async function studio(job, chrome = mock) {
   document.documentElement.classList.add('plein');

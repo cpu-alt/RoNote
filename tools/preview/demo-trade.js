@@ -80,7 +80,7 @@ function open(name, t) {
 const app = document.getElementById('trades-web-app'), other = document.getElementById('autre'), search = document.getElementById('navbar-search-input'), drop = document.getElementById('choix');
 const SENT = Array.from({ length: 24 }, (_, i) => Date.now() - (i + 1) * 31e5), hear = [];
 const more = pages({ catalog, thumbs, item, card, line, tell, send: offerSent });
-function leave() { closeSearch(true); note.textContent = ''; other.innerHTML = ''; other.onclick = other.oninput = null; other.hidden = true; app.hidden = false; }
+function leave() { closeSearch(true); note.textContent = ''; other.innerHTML = ''; other.onclick = other.oninput = other.onkeydown = null; other.hidden = true; app.hidden = false; }
 /** Ouvre une adresse de Roblox dans la démo ; `false` si elle n'y existe pas. */
 function visit(url) {
   const [, user, page] = /\/users\/(\d+)\/(profile|trade)\b/.exec(url) || [], thing = /\/(?:catalog|item)\/(\d+)/.exec(url)?.[1];

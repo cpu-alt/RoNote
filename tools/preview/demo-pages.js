@@ -88,6 +88,7 @@ export function pages({ catalog, thumbs, item, card, line, tell, send }) {
         basket(side); }
       else if (e.target.closest('.faire')) send({ who: player(id), give: picked.give, get: picked.get, robux: robux('get'), robuxMine: robux('give') });
     };
+    root.onkeydown = (e) => { if (/^(Enter| )$/.test(e.key) && e.target.matches('.trade-request-item[data-n]')) { e.preventDefault(); e.target.click(); } };
     root.oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, ''); basket(e.target.closest('[data-side]').dataset.side); };
     basket('give'); basket('get');
   }
