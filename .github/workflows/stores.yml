@@ -18,13 +18,13 @@ jobs:
           AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
           AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
       - name: Clé d’Edge Add-ons
-        # Demande une opération qui n'existe pas : 401 ou 403 = clé refusée ou expirée, toute autre réponse = clé acceptée.
+        # Demande une opération qui n'existe pas : 401 ou 403 = clé refusée ou expirée, 400 « malformed » = mauvais collage.
         if: ${{ !cancelled() }}
         env:
           ID: ${{ secrets.EDGE_PRODUCT_ID }}
           CLIENT: ${{ secrets.EDGE_CLIENT_ID }}
           KEY: ${{ secrets.EDGE_API_KEY }}
         run: |
-          code=$(curl -s -m 30 -o /dev/null -w '%{http_code}' -H "Authorization: ApiKey $KEY" -H "X-ClientID: $CLIENT" "https://api.addons.microsoftedge.microsoft.com/v1/products/$ID/submissions/operations/00000000-0000-0000-0000-000000000000")
-          echo "Réponse de Microsoft : $code"
-          case $code in 401|403|000) echo '::error::Clé Edge refusée, ou Microsoft injoignable'; exit 1;; esac
+          code=$(curl -s -m 30 -o r.txt -w '%{http_code}' -H "Authorization: ApiKey $KEY" -H "X-ClientID: $CLIENT" "https://api.addons.microsoftedge.microsoft.com/v1/products/$ID/submissions/operations/00000000-0000-0000-0000-000000000000")
+          echo "Réponse de Microsoft : $code $(head -c 300 r.txt)"
+          if grep -q malformed r.txt || [[ $code =~ ^(401|403|000|5..)$ ]]; then echo '::error::Clé Edge refusée, mal collée, ou Microsoft injoignable'; exit 1; fi
