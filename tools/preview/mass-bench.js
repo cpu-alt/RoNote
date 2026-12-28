@@ -23,9 +23,9 @@ let thumbs = {};
 if (PROMO) {
   const [raw, th] = await Promise.all(['rolimons-itemdetails', 'thumbs'].map(f => fetch(`../fixtures/${f}.json`).then(r => r.json())));
   thumbs = th;
-  const byName = Object.fromEntries(Object.entries(raw.items).map(([id, e]) => [e[0], { assetId: Number(id), name: e[0], rap: e[2], value: e[3] > 0 ? e[3] : e[2], demand: e[5], trend: e[6] }]));
+  const byName = Object.fromEntries(Object.entries(raw.items).map(([id, e]) => [e[0].trim(), { assetId: Number(id), name: e[0].trim(), rap: e[2], value: e[3] > 0 ? e[3] : e[2], demand: e[5], trend: e[6] }]));
   globalThis.real = (name) => byName[name] || console.error('objet de démo absent :', name);
-  mine.splice(0, mine.length, ...['Supa Fly Cap', '8-Bit Royal Crown', 'Golden Crown', 'Bucket', 'Adurite Antlers', 'Rubber Duckie', '8-Bit HP Bar', 'Black Iron Horns']
+  mine.splice(0, mine.length, ...['Supa Fly Cap', '8-Bit Royal Crown', 'Golden Crown', 'Bucket', 'Adurite Antlers', 'Rubber Duckie', '8-Bit HP Bar', 'Pretty Pretty Princess']
     .map((n, k) => ({ uaid: 'u' + (k + 1), ...real(n), thumb: thumbs[real(n).assetId] || null })));
   localStorage.setItem('ronote.mass.guideSeen', '1');
 }
@@ -53,25 +53,37 @@ if (q.has('fb') || q.has('alt')) {
   }
   Object.assign(flow, f); flows = [flow];
 }
-// L'envoi des GIF : un upgrade de petits items, trois offres parties avec un gain, des joueurs écartés pour de vraies raisons.
+// L'envoi des GIF : un downgrade (un item contre plusieurs, avec 5 à 15 % d'overpay), des joueurs écartés pour de vraies raisons.
 const sent = (ago, uid, name, give, get, tradeId, extra = {}) => { const g = give.map(real), t = get.map(real), gv = g.reduce((s, i) => s + i.value, 0), tv = t.reduce((s, i) => s + i.value, 0);
   return { at: now - ago, kind: 'sent', uid, name, give, get, gi: g.map(i => ({ a: i.assetId })), ti: t.map(i => ({ a: i.assetId })), giveValue: gv, getValue: tv, margin: Math.round((tv - gv) / gv * 1000) / 10, tradeId, ...extra }; };
 if (PROMO) {
-  Object.assign(flow, M.ensureGraph({ id: 'fpromo', name: 'Upgrade my smalls', blocks: [['list', { users: [{ id: 55, name: 'k1ngcoby' }, { id: 58, name: 'yeahwayne' }, { id: 59, name: 'Zyphr' }] }], ['account'],
-    ['give', { mode: 'all' }], ['request'], ['margin'], ['pace']].map(([t, o]) => ({ ...M.newBlock(t), ...(o || {}) })) }));
+  const want = ['Green Queen of the Night', 'Super Super Happy Face', 'Beast Mode', 'Supa Dupa Fly Cap'].map(n => { const r = real(n); return { ...r, id: r.assetId, thumb: thumbs[r.assetId] || null }; });
+  Object.assign(flow, M.ensureGraph({ id: 'fpromo', name: 'Downgrade for overpay', blocks: [['rolimons', { items: want }], ['account'],
+    ['give', { mode: 'all', max: 1 }], ['strategy', { kind: 'downgrade' }], ['request', { max: 3, demand: 2 }], ['margin', { min: 5, max: 15 }], ['pace']].map(([t, o]) => ({ ...M.newBlock(t), ...(o || {}) })) }));
   flows = [flow];
 }
+// Des downgrades crédibles : ce que le compte donne, ce qu'un propriétaire de l'item visé peut rendre.
+const DEALS = [
+  [['Pretty Pretty Princess'], ['Green Queen of the Night', 'From the Vault: Kawaii Cat']],
+  [['Supa Fly Cap'], ['Supa Dupa Fly Cap', '8-Bit HP Bar']],
+  [['8-Bit Royal Crown'], ['ROBLOX Madness Face', 'Frosty Fedora']],
+  [['Adurite Antlers'], ['Heart Gaze - Zara Larsson', '8-Bit Roblox Coin']],
+  [['Pretty Pretty Princess'], ['Death Metal Headphones', 'Beast Mode']],
+  [['Golden Crown'], ['8-Bit Extra Life', 'Frosty Fedora']],
+  [['Supa Fly Cap'], ['Tentacles Junior', 'Miss Scarlet']],
+  [['8-Bit HP Bar'], ['Silverthorn Antlers', 'Green Wistful Wink']]
+];
 const promoJob = PROMO && {
   name: flow.name, flowId: flow.id, flow: structuredClone(flow), status: 'running', cfg: M.compileFlow(flow), nextAt: now + 41000, pauseUntil: 0,
-  stats: { sent: 7, skipped: 12, examined: 19, errors: 0, spared: 3, why: { 'no-match': 5, private: 4, recent: 2, 'cannot-trade': 1 } }, sentAt: [now - 300000, now - 85000, now - 20000],
+  stats: { sent: 7, skipped: 24, examined: 31, errors: 0, spared: 3, why: { 'no-match': 13, private: 6, recent: 2, 'cannot-trade': 3 } }, sentAt: [now - 412000, now - 268000, now - 20000],
   log: [
-    sent(20000, 55, 'k1ngcoby', ['Golden Crown', 'Bucket'], ['Adurite Fedora with Black Iron Accent'], 7123),
-    { at: now - 22000, kind: 'skip', uid: 56, name: 'Robotarsooooo', reason: 'private' },
-    { at: now - 25000, kind: 'skip', uid: 57, name: 'AgeOldSilence', reason: 'no-match', near: { m: 2, min: 5, max: 30, unit: 'pct' } },
+    sent(20000, 55, 'k1ngcoby', ...DEALS[0], 7123),
+    { at: now - 24000, kind: 'skip', uid: 56, name: 'Robotarsooooo', reason: 'private' },
+    { at: now - 31000, kind: 'skip', uid: 57, name: 'AgeOldSilence', reason: 'no-match', near: { m: 2.4, min: 5, max: 15, unit: 'pct' } },
     { at: now - 44000, kind: 'skip', uid: 60, name: 'vexxo_tr', reason: 'recent' },
-    sent(85000, 58, 'yeahwayne', ['8-Bit Royal Crown'], ['Supa Fly Cap'], 7122),
-    { at: now - 190000, kind: 'skip', uid: 61, name: 'noobmaster_tr', reason: 'cannot-trade' },
-    sent(300000, 59, 'Zyphr', ['Rubber Duckie', '8-Bit HP Bar'], ['Tentacles Junior'], 7121)
+    sent(268000, 58, 'yeahwayne', ...DEALS[1], 7122),
+    { at: now - 290000, kind: 'skip', uid: 61, name: 'noobmaster_tr', reason: 'cannot-trade' },
+    sent(412000, 59, 'Zyphr', ...DEALS[2], 7121)
   ]
 };
 let job = PROMO ? (q.get('run') ? promoJob : null) : q.get('run') ? {
@@ -188,11 +200,11 @@ let turn = 0;
 mock.demoStep = () => {
   if (!job || job.status !== 'running') return;
   const names = ['midnight_rap', 'QuietSwapper', 'northwind_7', 'lunaRoblox', 'pixel_hoarder', 'oldFriend', 'vintageval', 'dominoTheo', 'saltedRAP'], k = turn++;
-  const who = [100 + k, names[k % names.length]], at = Date.now(), st = job.stats, why = ['private', 'recent', 'cannot-trade', 'no-match'][k % 4];
-  const deal = [[['Golden Crown', 'Bucket'], ['Adurite Fedora with Black Iron Accent']], [['8-Bit Royal Crown'], ['Supa Fly Cap']], [['Rubber Duckie', '8-Bit HP Bar'], ['Tentacles Junior']]][Math.floor(k / 3) % 3];
+  const who = [100 + k, names[k % names.length]], at = Date.now(), st = job.stats, why = ['no-match', 'private', 'no-match', 'cannot-trade', 'recent'][k % 5];
+  const deal = DEALS[(3 + Math.floor(k / 3)) % DEALS.length];
   const go = k % 3 === 0;
   if (st.sent >= 25) st.sent = 0;
-  const line = go ? { ...sent(0, ...who, ...deal, 7124 + k), at } : { at, kind: 'skip', uid: who[0], name: who[1], reason: why, ...(why === 'no-match' ? { near: { m: 2, min: 5, max: 30, unit: 'pct' } } : {}) };
+  const line = go ? { ...sent(0, ...who, ...deal, 7124 + k), at } : { at, kind: 'skip', uid: who[0], name: who[1], reason: why, ...(why === 'no-match' ? { near: { m: [2.4, -1.8, 3.6, 0.9][k % 4], min: 5, max: 15, unit: 'pct' } } : {}) };
   job = { ...job, nextAt: at + 41000, sentAt: go ? [...job.sentAt, at] : job.sentAt, log: [line, ...job.log].slice(0, 7),
     stats: { ...st, examined: st.examined + 1, sent: st.sent + (go ? 1 : 0), skipped: st.skipped + (go ? 0 : 1), why: go ? st.why : { ...st.why, [why]: (st.why[why] || 0) + 1 } } };
   mock.storage.local.set({ massJob: job });

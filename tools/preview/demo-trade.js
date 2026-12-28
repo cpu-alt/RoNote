@@ -9,23 +9,20 @@ const ROOT = new URL('../../', location.href).href;   // lu avant que l'adresse 
 const roli = await import('../../src/common/roli.js');
 const { pageDetail, analyzePage, findByName } = await import('../../src/common/page-trade.js');
 const { resolveItem } = await import('../../src/common/analysis.js');
+const { INBOUND } = await import('./demo-offers.js');
 const json = (p) => fetch(ROOT + 'tools/fixtures/' + p).then(r => r.json());
 const [rawV3, rawV1, thumbs] = await Promise.all([
   json('rolimons-v3-itemdetails.json'), json('rolimons-itemdetails.json'), json('thumbs.json')]);
 const catalog = { ...roli.mergeSources(roli.parseItems(rawV3), roli.parseItems(rawV1)), ratio: 1.6, changes: {}, ready: true, ts: Date.now(), stale: false };
 
-const byName = new Map(Object.entries(catalog.assets).map(([id, e]) => [roli.readEntry(e).name, id]));
+const byName = new Map(Object.entries(catalog.assets).map(([id, e]) => [roli.readEntry(e).name.trim(), id]));
 const item = (name, id = byName.get(name)) => {
   const r = id && catalog.assets[id] ? roli.readEntry(catalog.assets[id]) : null;
   if (!r) throw new Error('demo item missing from the catalogue: ' + name);
   return { id, name, rap: r.rap };
 };
 const ME = 1234567890;
-const TRADES = [
-  { id: 9001, who: [26, 'ValkFlipper'], ago: '3 min ago', give: ['Supa Fly Cap', '8-Bit Royal Crown', 'Golden Crown'], get: ['Scissors'], robux: 0 },
-  { id: 9002, who: [24, 'midnight_rap'], ago: '42 min ago', give: ['Black Iron Horns'], get: ["Jester's Cap"], robux: 0 },
-  { id: 9003, who: [21, 'QuietSwapper'], ago: '2 h ago', give: ['Adurite Antlers'], get: ['Bucket'], robux: 5000 }
-].map(t => ({ ...t, give: t.give.map(n => item(n)), get: t.get.map(n => item(n)) }));
+const TRADES = INBOUND.map((t, k) => ({ ...t, id: 9001 + k, robux: t.robux || 0, ago: t.minutes < 60 ? t.minutes + ' min ago' : Math.floor(t.minutes / 60) + ' h ago', give: t.give.map(n => item(n)), get: t.get.map(n => item(n)) }));
 
 const fmt = n => n.toLocaleString('en-US');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

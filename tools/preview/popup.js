@@ -16,6 +16,7 @@ const roli = await import('../../src/common/roli.js');
 const apiMod = await import('../../src/common/api.js');
 const analysis = await import('../../src/common/analysis.js');
 const playerMod = await import('../../src/common/player.js');
+const offers = await import('./demo-offers.js');
 
 const json = (p) => fetch(p).then(r => r.json());
 const [rawV3, rawV1, thumbs, fxPortfolio] = await Promise.all([
@@ -55,7 +56,7 @@ const SETTINGS = {
 const ME = 1234567890;
 const PROMO = new URLSearchParams(location.search).get('promo') === '1';
 // Un objet de démo par son nom : vrai identifiant, vraies cotes et vraie vignette, sinon un trader voit tout de suite que c'est faux.
-const byName = new Map(Object.entries(cat.assets).map(([id, e]) => [roli.readEntry(e).name, id]));
+const byName = new Map(Object.entries(cat.assets).map(([id, e]) => [roli.readEntry(e).name.trim(), id]));
 const demo = (name, n = 1) => {
   const id = byName.get(name), r = roli.readEntry(cat.assets[id]);
   if (!r) throw new Error('objet de démo absent du catalogue : ' + name);
@@ -100,11 +101,14 @@ const bob   = PROMO ? { id: 26, name: 'ValkFlipper', displayName: 'ValkFlipper' 
 const alice = PROMO ? { id: 24, name: 'midnight_rap', displayName: 'midnight_rap' } : { id: 1, name: 'Roblox', displayName: 'Roblox' };
 const own = (name, serial = null) => { const d = demo(name); return asset(d.id, d.rap, name, serial); };
 
+const promoCard = (kind, { who: [id, name], give, get, robux = 0, minutes, status }) =>
+  makeCard(kind, { id, name, displayName: name }, give.map(n => own(n)), get.map(n => own(n)), { robuxTheirs: robux, minutes, status });
+const promoDone = (i) => { const [give, get] = offers.COMPLETED[i % offers.COMPLETED.length];
+  return promoCard('completed', { who: offers.PARTNERS[i % offers.PARTNERS.length], give, get, minutes: 190 + i * 1130 + (i * 397) % 600, status: 'Completed' }); };
+
 const CARDS = {
   inbound: PROMO ? [
-    makeCard('inbound', bob, [own('Supa Fly Cap'), own('8-Bit Royal Crown'), own('Golden Crown')], [own('Scissors', 1873)], { minutes: 3 }),
-    makeCard('counter', alice, [own('Black Iron Horns', 4412)], [asset(1037673, 24448, "Jester's Cap")], { minutes: 42 }),
-    makeCard('inbound', { id: 21, name: 'QuietSwapper', displayName: 'QuietSwapper' }, [own('Adurite Antlers')], [own('Bucket')], { robuxTheirs: 5000, minutes: 130 })
+    ...offers.INBOUND.map(o => promoCard(o.counter ? 'counter' : 'inbound', o))
   ] : [
     // Le cas qui ne s'affichait pas du tout avant : des visages des deux cotes.
     makeCard('inbound', bob,
@@ -123,14 +127,14 @@ const CARDS = {
       [asset(1048037, 3114, 'Bighead')],
       [asset(999999999, 0, 'UGC tout neuf')], { minutes: 130 })
   ],
-  outbound: [
+  outbound: PROMO ? offers.OUTBOUND.map(o => promoCard('outbound', o)) : [
     makeCard('outbound', alice,
       [bundle(141680612726107, 1940, 'Blue Goof')],
       [asset(1048037, 3114, 'Bighead')], { minutes: 900, status: 'Open' })
   ],
   // Une liste PLEINE : c'est le seul cas qui revele les problemes de hauteur,
   // de defilement et de charge (25 cartes, autant que le popup en remonte).
-  completed: Array.from({ length: 25 }, (_, i) => makeCard('completed', i % 2 ? bob : alice,
+  completed: Array.from({ length: 25 }, (_, i) => PROMO ? promoDone(i) : makeCard('completed', i % 2 ? bob : alice,
     [asset(1048037, 3114, 'Bighead')],
     i % 3 === 0
       ? [bundle(74870047635131, 13601, 'Snowman Face')]
@@ -142,10 +146,13 @@ const CARDS = {
 // se charger page par page en la faisant défiler.
 // Roblox met en hold ce qui vient d'être échangé : un trade terminé ne doit pas le marquer.
 CARDS.completed[0].analysis?.get?.items?.forEach(i => { i.onHold = true; });
-const OLDER_COMPLETED = Array.from({ length: 60 }, (_, i) => makeCard('completed', i % 2 ? alice : bob,
+const OLDER_COMPLETED = Array.from({ length: 60 }, (_, i) => PROMO ? promoDone(25 + i) : makeCard('completed', i % 2 ? alice : bob,
   [asset(1048037, 3114, 'Bighead')],
   i % 4 === 0 ? [bundle(74870047635131, 13601, 'Snowman Face')] : [asset(1037673, 24448, "Jester's Cap")],
   { minutes: 2600 + (25 + i) * 90, status: 'Completed' }));
+
+/** Ce que vaut l'inventaire d'un joueur de la démo : le même chiffre sur sa fiche et au bout de sa courbe. */
+const worth = (id) => (PROMO && { 24: 371500, 21: 684000, 5: 212400, 22: 158900 }[id]) || 1250400;
 
 const lite = (c) => ({ tradeId: c.tradeId, partner: c.partner, created: c.created, status: c.status });
 
@@ -201,7 +208,7 @@ const STATE = {
     [CARDS.outbound[0].tradeId]: { at: Date.now() },
     // Un suivi dont le trade n'est plus dans les 100 derniers envois : c'est
     // le cas que l'onglet Envoyes montre a part, avec de quoi le desepingler.
-    9876543210: { at: Date.now() - 3 * 864e5, partner: { displayName: 'DemoTrader2' }, auto: true }
+    9876543210: { at: Date.now() - 3 * 864e5, partner: { displayName: PROMO ? 'dominoTheo' : 'DemoTrader2' }, auto: true }
   },
   links: {},
   snapshot: {
@@ -216,7 +223,15 @@ const STATE = {
   portfolioLast: FRESH ? null : { v: report.value, r: report.rap, at: Date.now() }
 };
 
-const HISTORY = [
+/** promo : le journal raconte les trades qu'on voit dans les listes, avec leurs vrais chiffres. */
+const told = (c, kind, more = {}) => ({ at: Date.parse(c.created), kind, tradeId: c.tradeId, partner: c.partner.displayName,
+  pct: c.analysis.pctMain, give: c.analysis.give.value, get: c.analysis.get.value, notified: true, ...more });
+const HISTORY = PROMO ? [
+  { at: Date.now() - 20 * 60000, kind: 'revalued', name: 'Supa Fly Cap', key: 'a:7636350', from: 38000, to: 40000, pct: 5.3, count: 1, delta: 2000, notified: true },
+  { at: Date.now() - 20 * 60000, kind: 'revalued', name: '8-Bit Royal Crown', key: 'a:10159600649', from: 37000, to: 35000, pct: -5.4, count: 2, delta: -4000, notified: true },
+  told(CARDS.inbound[0], 'inbound'), told(CARDS.inbound[1], 'counter'), told(CARDS.inbound[2], 'inbound'),
+  ...CARDS.completed.slice(0, 8).map(c => told(c, 'completed'))
+] : [
   // Deux reevaluations d'objets possedes : une hausse, une baisse sur deux exemplaires.
   { at: Date.now() - 20 * 60000, kind: 'revalued', name: 'Domino Crown', key: 'a:1', from: 5000000, to: 5750000, pct: 15, count: 1, delta: 750000, notified: true },
   { at: Date.now() - 20 * 60000, kind: 'revalued', name: "Jester's Cap", key: 'a:2', from: 36000, to: 31500, pct: -12.5, count: 2, delta: -9000, notified: true },
@@ -238,7 +253,7 @@ function demoMonths() {
     const give = Math.round(2000 + rnd() * 60000);
     const pct = (rnd() - 0.38) * 40;
     const kind = rnd() < 0.3 ? 'inbound' : rnd() < 0.5 ? 'outbound_accepted' : 'completed';
-    out.push({ at, kind, tradeId: 9e15 + i, partner: 'Demo', give, get: Math.round(give * (1 + pct / 100)), pct, notified: true });
+    out.push({ at, kind, tradeId: 9e15 + i, partner: PROMO ? offers.PARTNERS[i % offers.PARTNERS.length][1] : 'Demo', give, get: Math.round(give * (1 + pct / 100)), pct, notified: true });
   }
   return out;
 }
@@ -303,7 +318,7 @@ const mockRuntime = {
       }
       // Démo : dans le premier trade reçu, le deuxième objet demandé n'est plus dans l'inventaire du partenaire.
       case 'ronote:trade-gone':
-        return { gone: msg.tradeId === CARDS.inbound[0].tradeId ? [[], [false, true]] : [[], []] };
+        return { gone: !PROMO && msg.tradeId === CARDS.inbound[0].tradeId ? [[], [false, true]] : [[], []] };
       case 'ronote:list-more': {
         // Pages de 50, la première recouvrant le relevé, comme l'API Roblox.
         await new Promise(r => setTimeout(r, 400));
@@ -399,11 +414,11 @@ const mockRuntime = {
         const it = demo;
         const last = (gave, got) => ({ id: 1, at: now - 240, gave_items: gave, got_items: got, gave_more: 0, got_more: 0, gave: sum(gave), got: sum(got), parts: 1 });
         const all = [
-          { id: 21, name: 'QuietSwapper', ads: 0, tier: 'ghost', at: now - 240, value: 684000, ronote: true, partner: { id: 22, name: 'Telamon' }, trade: 1,
+          { id: 21, name: 'QuietSwapper', ads: 0, tier: 'ghost', at: now - 240, value: 684000, ronote: true, partner: { id: 22, name: PROMO ? 'lunaRoblox' : 'Telamon' }, trade: 1,
             last: { ...last([it('Blue Clockwork Headphones'), it('Scissors')], [it('Valkyrie Helm'), { ...it('Bucket'), gone: !PROMO }]), got_robux: 1200, via_ronote: true } },
           { id: 23, name: 'FirstAdGuy', ads: 1, tier: 'rookie', at: now - 900, value: 232000, roli_verified: true, offering: [it('Supa Fly Cap'), { ...it('Bucket'), hold: '1d 4h' }, it('8-Bit Royal Crown'), it('Rubber Duckie')], wanting: [it('Scissors')] },
           { id: 28, name: 'Laterfdh', ads: 4, tier: 'novice', at: now - 60, value: 54000, roli_verified: false, storage: true, offering: [it('Black Iron Antlers'), { ...it('Adurite Antlers'), hold: true }] },
-          { id: 24, name: 'midnight_rap', ads: 4, tier: 'novice', at: now - 3600, value: 371500, partner: { id: 25, name: 'Builderman' }, trade: 2 },
+          { id: 24, name: 'midnight_rap', ads: 4, tier: 'novice', at: now - 3600, value: 371500, partner: { id: 25, name: PROMO ? 'vintageval' : 'Builderman' }, trade: 2 },
           { id: 26, name: 'ValkFlipper', ads: 22, tier: 'casual', at: now - 7200, value: 1240000, ronote: true },
           { id: 27, name: 'shadow_lim', ads: 0, tier: 'ghost', at: now - 10800, value: 98000 }
         ].map(p => ({ ...p, thumb: face(p.id) })).filter(p => tiers.includes(p.tier) && (!msg.tier || p.tier === msg.tier));
@@ -486,9 +501,9 @@ const mockRuntime = {
             reasons: [[true, `+${Math.round((tv - gv) / gv * 100)}% VALUE`], demand, [tr >= gr, 'RAP ' + k(tr - gr)]].filter(Boolean) };
         };
         const deals = [
-          deal(91, 120, { id: 31, name: 'ValkFlipper' }, 86, 'S', [it('Black Iron Horns')], [it('Pretty Pretty Princess'), it('Bucket')], [true, 'HIGH DEMAND']),
+          deal(91, 120, { id: 31, name: 'ValkFlipper' }, 86, 'S', [it('Black Iron Horns')], [it('Green Queen of the Night'), it('Playful Vampire'), it('Rubber Duckie')], [true, 'HIGH DEMAND']),
           deal(92, 400, { id: 32, name: 'midnight_rap' }, 68, 'A', [it('8-Bit Royal Crown')], [it('Supa Fly Cap')]),
-          deal(93, 1100, { id: 33, name: 'shadow_lim' }, 54, 'B', [it('Golden Crown')], [it('Adurite Antlers')], [false, 'LOW DEMAND'])
+          deal(93, 1100, { id: 33, name: 'shadow_lim' }, 54, 'B', [it('Golden Crown')], [it('Bucket'), it('Traffic Cone')], [false, 'LOW DEMAND'])
         ];
         const valk = it('Valkyrie Helm'), petits = [it('Bucket'), it('Rubber Duckie')];
         const robux = [
@@ -503,7 +518,8 @@ const mockRuntime = {
         const it = demo;
         const tr = (h, a, b, gave, got, more = 0) => ({ id: h, at: now - h * 3600, a, b, partner: b,
           gave_items: gave, got_items: got, gave_more: more, got_more: 0, gave: sum(gave), got: sum(got), parts: 1 });
-        const shed = { id: bob.id, name: bob.name }, x = { id: 11, name: 'Builderman' }, y = { id: 12, name: 'Telamon' };
+        const shed = { id: bob.id, name: bob.name }, x = { id: 11, name: PROMO ? 'vintageval' : 'Builderman' }, y = { id: 12, name: PROMO ? 'lunaRoblox' : 'Telamon' };
+        const mine = PROMO && roli.readEntry(cat.assets[msg.id]), self = mine ? it(mine.name.trim()) : { ...it('Supa Fly Cap'), id: Number(msg.id), name: 'Cet objet' };
         if (msg.kind === 'player') {
           if (Number(msg.id) !== bob.id) return { data: { v: 1, id: Number(msg.id), known: false } };
           return { data: { v: 1, id: bob.id, known: true, name: bob.name, bot: false, term: false, depth: 3,
@@ -517,10 +533,10 @@ const mockRuntime = {
         if (Number(msg.id) % 2) return { data: { v: 1, id: Number(msg.id), known: false } };
         return { data: { v: 1, id: Number(msg.id), known: true, name: 'Objet', value: 0, projected: false,
           trades: 14, holders: 9, copies: 12,
-          top_holders: [{ id: 11, name: 'Builderman', n: 3 }, { id: 12, name: 'Telamon', n: 2 }, { id: bob.id, name: bob.name, n: 1 }],
+          top_holders: [{ id: 11, name: x.name, n: 3 }, { id: 12, name: y.name, n: 2 }, { id: bob.id, name: bob.name, n: 1 }],
           recent: [
-            tr(5, x, y, [{ ...it('Supa Fly Cap'), id: Number(msg.id), name: 'Cet objet' }], [it('Beast Mode')]),
-            tr(49, y, shed, [it('Super Super Happy Face')], [{ ...it('Supa Fly Cap'), id: Number(msg.id), name: 'Cet objet', n: 2 }])
+            tr(5, x, y, [self], [it('Beast Mode')]),
+            tr(49, y, shed, [it('Super Super Happy Face')], [{ ...self, n: 2 }])
           ] } };
       }
       case 'ronote:item-history':
@@ -537,11 +553,11 @@ const mockRuntime = {
         await new Promise(r => setTimeout(r, 350));
         const id = Number(msg.userId);
         const who = [bob, alice].find(u => u.id === id) || { id, name: msg.name, displayName: msg.name };
-        const priv = id === alice.id;
+        const priv = !PROMO && id === alice.id, val = worth(id);
         return {
           events: playerMod.historyFor(HISTORY, who),
           profile: { id, name: who.name, displayName: who.displayName, created: priv || PROMO ? Date.parse('2016-02-27') : Date.now() - 12 * 864e5, banned: false, verified: priv },
-          roli: { value: priv ? 0 : 1250400, rap: priv ? 0 : 986200, rank: priv ? 0 : 8123, private: priv, terminated: false, lastOnline: Date.now() - 3 * 3600e3 },
+          roli: { value: priv ? 0 : val, rap: priv ? 0 : Math.round(val * .79), rank: priv ? 0 : 8123, private: priv, terminated: false, lastOnline: Date.now() - 3 * 3600e3 },
           ignored: SETTINGS.ignoredUsers.some(u => Number(u.id) === id),
           rolimons: true
         };
@@ -549,15 +565,15 @@ const mockRuntime = {
       case 'ronote:player-history': {
         // Roblox (inventaire privé) : pas d'historique, pour voir le message.
         await new Promise(r => setTimeout(r, 600));
-        if (Number(msg.userId) === alice.id) return { error: 'HTTP 403' };
-        const k = 1250400 / series[series.length - 1].v;
+        if (!PROMO && Number(msg.userId) === alice.id) return { error: 'HTTP 403' };
+        const k = worth(Number(msg.userId)) / series[series.length - 1].v;
         return { points: playerMod.thinSeries(series.map(p => ({ at: p.at, v: Math.round(p.v * k), r: Math.round(p.r * k * 0.8), n: Math.round(p.n * 0.3) }))) };
       }
       case 'ronote:player-faces': {
         // Shedletsky prend l'inventaire réel anonymisé de l'aperçu (fantômes
         // compris) ; Roblox, l'inventaire privé.
         await new Promise(r => setTimeout(r, 500));
-        if (Number(msg.userId) === alice.id) {
+        if (!PROMO && Number(msg.userId) === alice.id) {
           return { faces: playerMod.playerFaces({ ...portfolioMod.emptyReport(alice.id), ok: false, private: true, reason: "inventaire privé, Rolimon's ne publie rien" }) };
         }
         return { faces: playerMod.playerFaces(report) };
@@ -640,7 +656,7 @@ const mockRuntime = {
           blocked: new URLSearchParams(location.search).has('blocked') ? 'UserCannotTrade' : null,
           me: { items: [...fromTrade(card.analysis.give.items), ...extra(ids.slice(0, 24), 700000)] },
           // Le premier objet demandé manque (inventaire incomplet) : il s'affiche « non vérifié ».
-          them: { complete: false, partial: true, items: [...fromTrade(card.analysis.get.items.slice(1)), ...extra(ids.slice(24, 60), 800000)] }
+          them: { complete: PROMO, partial: !PROMO, items: [...fromTrade(card.analysis.get.items.slice(PROMO ? 0 : 1)), ...extra(ids.slice(24, 60), 800000)] }
         };
       }
       // ?challenge=1 : Roblox demande le code 2SV ; « 123456 » passe, tout autre code est refusé.
