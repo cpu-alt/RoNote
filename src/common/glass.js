@@ -9,10 +9,17 @@
  *     un filet de lumière suit l'arête.
  *  2. La goutte : l'onglet actif du rail est une goutte qui s'étire vers le
  *     suivant puis se rassemble.
- *  3. La lumière suit la souris sur la vitre survolée (`--mx`, `--my`).
+ *  3. La lumière suit la souris sur la vitre survolée (`--mx`, `--my`), et le
+ *     reflet des boutons tourne vers elle (`--lx`, `--ly`).
+ *  4. Le toucher : ce qui se clique gonfle sous la souris, s'écrase à l'appui
+ *     et se remet en tremblant. Largeur et hauteur ont chacune leur ressort,
+ *     réglés différemment : c'est ce décalage qui fait la goutte.
+ *  5. Le choix voyage : dans une rangée d'options, une goutte va de l'ancienne
+ *     à la nouvelle ; le bouton d'un interrupteur devient verre en traversant.
  *
  *  Technique de la carte de déplacement : shuding/liquid-glass et
- *  archisvaze/liquid-glass (MIT) ; réécrite ici, sans dépendance.
+ *  archisvaze/liquid-glass (MIT) ; ressorts du toucher : réglages de
+ *  bilalgursen/liquid-glass (MIT). Réécrits ici, sans dépendance.
  *  Chromium seul sait passer un filtre SVG à backdrop-filter : ailleurs la
  *  vitre garde son flou et ses reflets (glass.css).
  * ==========================================================================
@@ -81,17 +88,80 @@ function flow() {
   // Un onglet de Premium replié n'a pas de place à lui : la goutte s'efface.
   const box = tab?.offsetWidth ? tab.getBoundingClientRect() : null, base = rail?.getBoundingClientRect();
   if (!box?.width || !base.width) { if (drop) drop.style.opacity = 0; spot = null; return; }
-  const to = { left: box.left - base.left, top: box.top - base.top + rail.scrollTop, width: tab.offsetWidth, height: tab.offsetHeight };
+  // Par le centre : l'onglet touché est gonflé, son coin a bougé, pas son milieu.
+  const to = around(box, tab, base.left, base.top - rail.scrollTop);
   if (spot && Object.keys(to).every(k => Math.abs(to[k] - spot[k]) < .5)) return;
-  const px = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, `${v}px`]));
   const from = spot;
   spot = to;
   Object.assign(drop.style, px(to), { opacity: 1 });
   if (!from || calm.matches) return;
-  const top = Math.min(from.top, to.top), bottom = Math.max(from.top + from.height, to.top + to.height);
-  const thin = Math.min(8, (bottom - top) / 22);           // plus le chemin est long, plus la goutte s'amincit
-  const mid = { left: (from.left + to.left) / 2 + thin / 2, top, width: Math.max(18, (from.width + to.width) / 2 - thin), height: bottom - top };
-  drop.animate([{ ...px(from), easing: 'cubic-bezier(.4, 0, .7, .4)' }, { ...px(mid), offset: .38, easing: 'cubic-bezier(.2, 1.3, .4, 1)' }, px(to)], { duration: 460 });
+  drop.animate(stretch(from, to), { duration: 460 });
+}
+
+const px = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, `${v}px`]));
+const around = (box, el, x = 0, y = 0) => ({ left: box.left + (box.width - el.offsetWidth) / 2 - x, top: box.top + (box.height - el.offsetHeight) / 2 - y, width: el.offsetWidth, height: el.offsetHeight });
+
+/** D'une place à l'autre : la goutte couvre d'abord les deux, amincie, puis se rassemble à l'arrivée. */
+function stretch(from, to) {
+  const [at, len, side, wide] = Math.abs(to.top - from.top) > Math.abs(to.left - from.left) ? ['top', 'height', 'left', 'width'] : ['left', 'width', 'top', 'height'];
+  const a = Math.min(from[at], to[at]), b = Math.max(from[at] + from[len], to[at] + to[len]);
+  const thin = Math.min(8, (b - a) / 22);                  // plus le chemin est long, plus la goutte s'amincit
+  const mid = { [at]: a, [len]: b - a, [side]: (from[side] + to[side]) / 2 + thin / 2, [wide]: Math.max(18, (from[wide] + to[wide]) / 2 - thin) };
+  return [{ ...px(from), easing: 'cubic-bezier(.4, 0, .7, .4)' }, { ...px(mid), offset: .38, easing: 'cubic-bezier(.2, 1.3, .4, 1)' }, px(to)];
+}
+
+/** Une rangée où un seul choix est allumé : une goutte claire part de l'ancien et se pose sur `el`. */
+function travel(el) {
+  const old = [...el.parentElement.children].find(n => n !== el && (n.classList.contains('on') || n.querySelector(':scope > input:checked')));
+  if (!old) return;
+  const lens = Object.assign(document.createElement('span'), { className: 'gl-lens' });
+  lens.setAttribute('aria-hidden', 'true');
+  lens.style.borderRadius = getComputedStyle(el.querySelector('span') ?? el).borderRadius;
+  document.body.append(lens);              // sur la page : la rangée peut être redessinée par ce clic
+  const move = lens.animate(stretch(around(old.getBoundingClientRect(), old), around(el.getBoundingClientRect(), el)), { duration: 420, fill: 'forwards' });
+  move.onfinish = () => { lens.animate({ opacity: 0 }, { duration: 140, fill: 'forwards' }).onfinish = () => lens.remove(); };
+}
+
+/* -------------------------------- le toucher ------------------------------- */
+
+const TOUCH = 'button:not(.rail-toggle, :disabled), .btn, .join, .tab, .nav a, .seg label';
+const PICK = '.w-ranges button, .lchips button, .seg label';
+const SWELL = 5, PRESS = -.9;               // px gagnés au survol ; à l'appui, rétrécit d'autant ou presque
+
+/** Un pas de ressort amorti vers `target` (omega : vitesse ; zeta : 1 = sans rebond). Vrai tant qu'il bouge. */
+export function spring(s, target, omega, zeta, dt) {
+  const d = s.x - target, wd = omega * Math.sqrt(1 - zeta * zeta), b = (s.v + zeta * omega * d) / wd;
+  const e = Math.exp(-zeta * omega * dt), cos = Math.cos(wd * dt), sin = Math.sin(wd * dt), x = (d * cos + b * sin) * e;
+  s.x = target + x; s.v = e * wd * (b * cos - d * sin) - zeta * omega * x;
+  if (Math.abs(x) > .002 || Math.abs(s.v) > .02) return true;
+  s.x = target; s.v = 0;
+  return false;
+}
+
+const touched = new Map();                  // élément -> ses deux ressorts, sa taille, ce qu'on lui fait
+let frame = 0, last = 0;
+function wobble(now) {
+  const dt = Math.min(.032, (now - last) / 1000 || .016);
+  last = now; frame = 0;
+  for (const [el, s] of touched) {
+    const goal = s.down ? PRESS : s.over ? 1 : 0;
+    // L'appui est vif et franc, le reste ondule.
+    const x = spring(s.w, goal, s.down ? 30 : 17, s.down ? .7 : .42, dt), y = spring(s.h, goal, s.down ? 26 : 12, s.down ? .7 : .34, dt);
+    s.moving = x || y;
+    if ((!s.moving && !goal) || !el.isConnected) { el.style.removeProperty('scale'); touched.delete(el); continue; }
+    el.style.scale = `${(1 + s.w.x * s.kw).toFixed(4)} ${(1 + s.h.x * s.kh).toFixed(4)}`;
+  }
+  if ([...touched.values()].some(s => s.moving)) frame = requestAnimationFrame(wobble);
+}
+function touch(el, change) {
+  let s = touched.get(el);
+  if (!s) {
+    const w = el.offsetWidth, h = el.offsetHeight;
+    if (!w || !h) return;
+    touched.set(el, s = { w: { x: 0, v: 0 }, h: { x: 0, v: 0 }, kw: Math.min(.12, SWELL / w), kh: Math.min(.12, SWELL / h) });
+  }
+  Object.assign(s, change);
+  if (!frame) { last = performance.now(); frame = requestAnimationFrame(wobble); }
 }
 
 /* ------------------------------ marche, arrêt ------------------------------ */
@@ -123,9 +193,30 @@ export function start() {
   }
   if (document.body && document.readyState !== 'loading') begin(); else addEventListener('DOMContentLoaded', begin, { once: true, signal: kill.signal });
 
+  const on = (type, run) => document.addEventListener(type, run, { passive: true, capture: true, signal: kill.signal });
+  const hit = (e) => (calm.matches ? null : e.target.closest?.(TOUCH));
+  on('pointerover', (e) => { const el = hit(e); if (el && e.pointerType !== 'touch' && !el.contains(e.relatedTarget)) touch(el, { over: true }); });
+  on('pointerout', (e) => {
+    const el = hit(e);
+    if (!el || el.contains(e.relatedTarget)) return;
+    if (touched.has(el)) touch(el, { over: false, down: false });
+    el.style.removeProperty('--lx'); el.style.removeProperty('--ly');
+  });
+  on('pointerdown', (e) => { const el = hit(e); if (el && !e.button) touch(el, { down: true }); });
+  for (const type of ['pointerup', 'pointercancel', 'dragstart']) on(type, () => { for (const [el, s] of touched) if (s.down) touch(el, { down: false }); });
+  // Le clic qu'une étiquette renvoie à son champ est ignoré : à ce moment-là, l'ancien choix est déjà éteint.
+  on('click', (e) => { const el = e.target.nodeName === 'INPUT' || calm.matches ? null : e.target.closest?.(PICK); if (el) travel(el); });
+  on('change', (e) => { if (!calm.matches && e.target.matches?.('.row.switch > input[type=checkbox], .switch-only > input[type=checkbox]')) e.target.classList.add('gl-cross'); });
+  on('animationend', (e) => { if (e.animationName === 'gl-cross') e.target.classList.remove('gl-cross'); });
+
   let lit = null;
   document.addEventListener('pointermove', (e) => {
     if (calm.matches || e.pointerType === 'touch') return;
+    const bead = e.target.closest?.(TOUCH);
+    if (bead) {
+      const r = bead.getBoundingClientRect(), side = (v) => Math.max(-1.3, Math.min(1.3, v * 2.6)).toFixed(2);
+      bead.style.setProperty('--lx', side((r.left + r.width / 2 - e.clientX) / r.width)); bead.style.setProperty('--ly', side((r.top + r.height / 2 - e.clientY) / r.height));
+    }
     const el = e.target.closest?.('.gl-lit, .me, .actions, #rail, .foot, .tc, .panel, .w-hero, .h-news, .ph-card, .zoom-card, .hero, .group, .side, .theme');
     if (lit && lit !== el) { lit.style.removeProperty('--mx'); lit.style.removeProperty('--my'); }
     lit = el;
@@ -137,6 +228,8 @@ export function start() {
   off = () => {
     kill.abort(); resized.disconnect(); seen.disconnect();
     for (const el of lenses.keys()) el.style.removeProperty('--gl-lens');
+    for (const el of touched.keys()) el.style.removeProperty('scale');
+    cancelAnimationFrame(frame); frame = 0; touched.clear();
     lenses.clear(); svg.remove(); drop?.remove(); drop = spot = null;
   };
 }

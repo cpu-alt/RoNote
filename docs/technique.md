@@ -1623,6 +1623,12 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
   fondu sous les vitres repeint par `body::before/::after`, et les entrées animées coupées. `prefers-reduced-transparency` est ignoré
   exprès : Windows le met dès qu'on coupe ses effets de transparence, et le thème devenait opaque.
 - **Mesuré** : 60 images/s en défilant dans 25 trades, comme Neuronal ; contraste des textes relevé sur les quatre fonds.
+- **Le toucher** (`glass.js`, réglages de ressort de bilalgursen/liquid-glass, MIT) : un seul écouteur pour tout ce qui se clique ; largeur
+  et hauteur ont deux ressorts différents, écrits dans la propriété `scale` (jamais `transform`, déjà pris par chaque composant). La boucle
+  s'arrête quand tout est posé. Rien sous « animations réduites ». Une mesure de place faite pendant le survol passe par le centre de
+  l'élément (`around`) : son coin a bougé. `ic()` pose une classe `i-<nom>`, qui donne son geste à chaque icône.
+- **Sur Roblox** (`content/page-bg.js`, `glassCss`) : la ligne violette du trade ouvert était la couleur du thème Roblox du compte, opaque
+  par-dessus l'image. Les pièces sont nommées une à une ; flou réservé à ce qui est seul à l'écran, pas aux cartes (120 au catalogue).
 - Fonds : `python tools/glass-fonds.py` (peints par nous, 125 Ko). Mass send et l'assistant 2FA restent en Neuronal.
 
 ## Les joueurs des trade ads Rolimon's (`content/rolimons-ads.js`, 28 déc.)

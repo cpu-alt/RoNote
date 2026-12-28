@@ -106,7 +106,7 @@ export const ICONS = {
 export function ic(name, cls = '') {
   const body = ICONS[name];
   if (!body) return '';
-  return `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${body}</svg>`;
+  return `<svg class="ic i-${name}${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${body}</svg>`;
 }
 
 /** Les emplacements ecrits en dur dans une page : `<i data-ic="nom"></i>`. */
