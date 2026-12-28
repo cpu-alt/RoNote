@@ -31,7 +31,7 @@
     const f = document.getElementById('f');
     // `?hide=tracked,coin` : des onglets que la démo ne montre pas (le site y met ce qui n'est pas encore dans la version
     // publiée). L'onglet du rail et sa ligne dans le menu Premium disparaissent ; le reste du popup n'en sait rien.
-    // `?bg=0f1012` : le fond de la page qui embarque la démo, pour que le popup s'y fonde au lieu de s'y découper.
+    // `?bg=0f1012` : le fond de la page qui embarque la démo, pour que le popup s'y fonde au lieu de s'y découper (ni en-tête ni rail plus clairs, sans barre de défilement).
     // Le bandeau « Ton année » (le wrapped) n'est jamais montré : la fonction s'arrête avec l'année.
     const q = new URLSearchParams(location.search);
     const hide = (q.get('hide') || '').split(',').filter(x => /^[a-z]+$/.test(x));
@@ -43,7 +43,7 @@
         clearInterval(wait);
         const st = d.createElement('style');
         st.textContent = [...hide.map(x => `.tab[data-tab="${x}"],.ph-cell:has([data-go-tab="${x}"])`), '.h-year'].join(',') + '{display:none!important}'
-          + (bg ? `body{background:${bg}!important}` : '');
+          + (bg ? `body{background:${bg}!important}.top,.rail{background:none!important}*{scrollbar-width:none!important}` : '');
         d.head.append(st);
         ok(d);
       }, 50);
