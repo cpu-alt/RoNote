@@ -502,20 +502,6 @@ details.advanced > summary + .row { border-top-color: var(--line-soft); }
 }
 .proj-tile { position: absolute; inset: 20px; border-radius: 8px; background: #ffffff14; }
 .proj-badge { position: absolute; top: 7px; left: 7px; line-height: 0; }
-/* Aperçu du fond : l'image, son voile et son flou, sous trois lignes de « texte ». */
-.bg-stage {
-  position: relative; flex: none; width: 176px; height: 104px; border-radius: 12px; overflow: hidden;
-  background: linear-gradient(145deg, #3a2a5c, #22183a); border: 1px solid var(--line);
-}
-.bg-stage::before {
-  content: ""; position: absolute; inset: -16px; background: var(--bg-img, none) center / cover no-repeat;
-  filter: blur(var(--bg-blur, 0px));
-}
-.bg-stage::after { content: ""; position: absolute; inset: 0; background: rgba(25, 27, 29, var(--bg-dim, 0)); }
-.bg-lines { position: absolute; inset: 18px 16px; z-index: 1; display: flex; flex-direction: column; gap: 9px; }
-.bg-lines i { height: 9px; border-radius: 5px; background: #ffffffd9; }
-.bg-lines i:nth-child(1) { width: 70%; height: 12px; }
-.bg-lines i:nth-child(3) { width: 45%; }
 .proj-badge.right { left: auto; right: 7px; }
 
 .swatch-line { display: flex; align-items: center; gap: 12px; }
@@ -1006,3 +992,54 @@ section.card .gblock:nth-of-type(n+4) { animation-delay: 110ms; }
 .main.searching section.card .gblock { animation: none; }
 @media (prefers-reduced-motion: reduce) { section.card .gblock { animation: none !important; } }
 .row > span.num.num { flex: none; min-width: 0; }
+
+/* ============================ arrière-plan (fond.js) ===========================
+   L'aperçu est une petite fenêtre RoNote posée sur l'image ; on le tire pour cadrer. */
+.bg-stage {
+  position: relative; isolation: isolate; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; touch-action: none;
+  background: var(--gl-bg, var(--bg)); box-shadow: inset 0 0 0 1px var(--line);
+}
+.bg-stage.has { cursor: grab; } .bg-stage.grab { cursor: grabbing; }
+.bg-stage:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bg-mock { position: absolute; inset: 14% 16%; display: flex; gap: 3%; pointer-events: none; transition: opacity .25s; }
+.bg-stage.grab .bg-mock { opacity: .25; }
+.bg-mock i { border-radius: 10px; background: color-mix(in srgb, var(--panel) 72%, transparent); backdrop-filter: blur(6px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 16%, transparent); }
+.bg-mock > i { width: 13%; } .bg-mock > span { flex: 1; display: grid; grid-template-rows: 2fr 3fr; gap: 8%; }
+.bg-hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; opacity: 0; pointer-events: none; font-weight: 700; color: var(--fg); background: color-mix(in srgb, var(--bg) 70%, transparent); transition: opacity .2s; }
+.bg-hint .ic { width: 20px; height: 20px; }
+#bg-row.drop .bg-hint { opacity: 1; } #bg-row.drop .bg-stage { box-shadow: inset 0 0 0 2px var(--accent); }
+
+.bg-lib { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 9px; }
+.bg-tile { position: relative; aspect-ratio: 16 / 11; }
+.bg-tile > :is(button:not(.bg-del), label) {
+  display: grid; place-items: center; box-sizing: border-box; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 12px; cursor: pointer; color: var(--dim);
+  background: var(--surface-3) center / cover; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 14%, transparent); transition: scale .35s var(--spring), box-shadow .2s;
+}
+.bg-tile > :is(button:not(.bg-del), label):hover { scale: 1.05; }
+.bg-tile > button[aria-pressed="true"], .bg-tile > .bg-color.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+.bg-tile > :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bg-tile b { position: absolute; right: 5px; bottom: 5px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--accent-fill, var(--accent)); color: #fff; }
+.bg-tile b .ic { width: 11px; height: 11px; }
+.bg-lib .bg-tile > .bg-add { background: none; box-shadow: none; border: 1.5px dashed var(--line-2, var(--line)); }
+.bg-lib .bg-tile > .bg-color { background: conic-gradient(from 200deg, #ff5f6d, #ffc371, #7be495, #38b6ff, #a06bff, #ff5f6d); }
+.bg-color input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.bg-del { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: #d63c46; color: #fff; cursor: pointer; opacity: 0; transition: opacity .15s; }
+.bg-del .ic { width: 11px; height: 11px; }
+.bg-tile:hover .bg-del, .bg-del:focus-visible { opacity: 1; }
+@media (hover: none) { .bg-del { opacity: 1; } }
+
+.bg-tune { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px 22px; }
+.bg-slide { display: grid; grid-template-columns: 58px 1fr 42px; align-items: center; gap: 10px; color: var(--dim); font-size: 12.5px; }
+.bg-slide output { text-align: right; font-variant-numeric: tabular-nums; }
+.bg-slide:has(:disabled) { opacity: .45; }
+.bg-slide input { appearance: none; width: 100%; height: 5px; margin: 0; border-radius: 99px; cursor: pointer; background: linear-gradient(90deg, var(--accent) var(--v, 50%), color-mix(in srgb, var(--fg) 16%, transparent) var(--v, 50%)); }
+.bg-slide input::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 1px 5px rgba(0, 0, 0, .45); transition: scale .25s var(--spring); }
+.bg-slide input::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 1px 5px rgba(0, 0, 0, .45); }
+.bg-slide input:hover::-webkit-slider-thumb { scale: 1.12; }
+.bg-slide input:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+/* Sur une image, ce qui était écrit à même la page reçoit de quoi se lire. Le verre a déjà ses vitres. */
+[data-fond]:not([data-skin]) .shell > .side { box-sizing: border-box; padding: 16px 12px; border: 0; border-radius: 18px; background: color-mix(in srgb, var(--bg) 74%, transparent); backdrop-filter: blur(16px); }
+[data-fond]:not([data-skin], [data-matter=retro]) section.card :is(h2, h3, .lead) { color: var(--fg); text-shadow: 0 1px 6px var(--bg), 0 0 2px var(--bg); }
+[data-fond][data-matter=retro] .shell > .side { background: #f4f6f8; border: 1px solid #2c3138; border-radius: 4px; }
+[data-fond][data-matter=retro] section.card > :is(h2, .lead) { width: fit-content; padding: 4px 12px; border-radius: 4px; background: #f4f6f8; }

@@ -59,19 +59,30 @@
   const luckyTitle = (lucky) => {
     const copy = lucky?.name ? `${lucky.name}${lucky.serial ? ' #' + lucky.serial : ''}` : '';
     return fr
-      ? `Lucky Cat de Rolimon’s${copy ? ' : ' + copy : ''}. Cet exemplaire donne le RoliBadge Lucky Cat à qui le possède, jusqu’au prochain tirage.`
-      : `Rolimon’s Lucky Cat${copy ? ': ' + copy : ''}. This copy gives the Lucky Cat RoliBadge to whoever holds it, until the next draw.`;
+      ? `Lucky Cat de Rolimon’s${copy ? ' : ' + copy : ''}. Cet exemplaire donne le RoliBadge Lucky Cat à qui le possède, jusqu’au prochain tirage. Clique pour ouvrir sa page.`
+      : `Rolimon’s Lucky Cat${copy ? ': ' + copy : ''}. This copy gives the Lucky Cat RoliBadge to whoever holds it, until the next draw. Click to open its page.`;
   };
+
+  /** Le chat est un lien vers sa page Rolimon's. Il vit dans une carte ou une ligne cliquable : le clic s'arrête à lui. */
+  function visit(e) {
+    if (!e.target.closest?.('.rn-lucky,.lucky') || (e.type === 'keydown' && e.key !== 'Enter')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    window.open('https://www.rolimons.com/luckycat', '_blank', 'noopener');
+  }
+  const wired = new WeakSet();
+  const wire = (root) => { if (wired.has(root)) return; wired.add(root); for (const type of ['click', 'keydown']) root.addEventListener(type, visit, true); };
+  if (location.protocol?.endsWith('extension:')) wire(document);
 
   /** Petit repère en ligne, à la taille du texte (popup, listes). */
   const inline = {
     rare: () => `<i class="rn-mark rn-rare" title="${rareTitle()}">${DIAMOND}</i>`,
-    lucky: (lucky) => `<i class="rn-mark rn-lucky" title="${luckyTitle(lucky).replace(/"/g, '&quot;')}">${CAT}</i>`
+    lucky: (lucky) => `<i class="rn-mark rn-lucky" role="link" tabindex="0" title="${luckyTitle(lucky).replace(/"/g, '&quot;')}">${CAT}</i>`
   };
   const INLINE_CSS = `
     .rn-mark{display:inline-grid;place-items:center;flex:none;vertical-align:-.15em;font-style:normal;line-height:0}
     .rn-mark svg{display:block}
     .rn-rare svg{width:1em;height:1em;overflow:visible}
+    .rn-lucky{cursor:pointer}
     .rn-lucky svg{width:1.25em;height:1.25em;filter:drop-shadow(0 0 .7px rgba(0,0,0,.7))}
     ${WAVE}`;
 
@@ -80,8 +91,9 @@
    * @param {{rare?: boolean, lucky?: object|null}} marks
    */
   function fill(root, marks, px = 22) {
+    wire(root);
     const bits = [];
-    if (marks.lucky) bits.push(`<span class="m lucky" title="${luckyTitle(marks.lucky).replace(/"/g, '&quot;')}">${CAT}</span>`);
+    if (marks.lucky) bits.push(`<span class="m lucky" role="link" tabindex="0" title="${luckyTitle(marks.lucky).replace(/"/g, '&quot;')}">${CAT}</span>`);
     if (marks.rare) bits.push(`<span class="m rare" title="${rareTitle()}">${DIAMOND}</span>`);
     root.innerHTML = `<style>
       :host{all:initial}
@@ -90,7 +102,7 @@
         animation:pop .28s cubic-bezier(.3,1.6,.5,1) both}
       .m svg{width:${Math.round(px * 0.72)}px;height:${Math.round(px * 0.72)}px;display:block}
       .rare svg{width:${Math.round(px * 1.1)}px;height:${Math.round(px * 1.1)}px;overflow:visible}
-      .lucky{background:rgba(24,16,8,.86);box-shadow:0 0 0 1.5px #ffcf5a,0 0 ${Math.round(px * 0.5)}px rgba(255,190,60,.45),0 2px 6px rgba(0,0,0,.45)}
+      .lucky{cursor:pointer;background:rgba(24,16,8,.86);box-shadow:0 0 0 1.5px #ffcf5a,0 0 ${Math.round(px * 0.5)}px rgba(255,190,60,.45),0 2px 6px rgba(0,0,0,.45)}
       .lucky svg{width:${Math.round(px * 0.8)}px;height:${Math.round(px * 0.8)}px}
       ${WAVE}
       @keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}

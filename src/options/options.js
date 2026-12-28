@@ -12,6 +12,7 @@ import { mountPremium, repaintPremium } from './premium.js';
 import { mountAutoCode, renderAutoCode } from './autocode.js';
 import { listVaults, placeVaults } from '../common/totp.js';
 import { gradeTone } from '../common/tones.js';
+import { FOND_KEYS, mountFond } from './fond.js';
 
 /** Le bandeau de diagnostic sert aussi a annoncer qu'on n'a pas pu repondre. */
 function showUnreachable() {
@@ -30,10 +31,10 @@ const BOOLS = ['enabled', 'neuronalShareInv', 'watchInbound', 'watchCompleted', 
   'sound', 'glassSound', 'soundByQuality', 'useRolimons', 'rolimonsProfit', 'rolimonsAds', 'rolimonsAdFree', 'robloxPrefetch', 'robloxLazyRender', 'robloxLight', 'trackPortfolio', 'robuxTax', 'revalAlerts',
   'onlyWins', 'ignoreProjected', 'alwaysNotifyCounters', 'dealAlerts', 'dealSkipProjected', 'watchPriceAlerts', 'watchSaleAlerts',
   'showRare', 'showLuckyCat', 'pageDelta', 'pageItemValues', 'hideDoubles', 'itemPageValue', 'quickSell', 'dayTransactions', 'profileCard', 'profileHeader', 'profilePanel', 'profileChart', 'profileTrades', 'sentHistory', 'bannerPct', 'listBadges', 'gamePlayButton', 'composeInPopup', 'listLabels', 'sidePanel', 'syncDevices', 'syncSettings', 'syncLists', 'syncNotifs',
-  'anonShowValues', 'anonShowRobux'];
+  'anonShowValues', 'anonShowRobux', 'pageBgRoblox', 'pageBgApp'];
 const SELECTS = ['lang', 'bannerShow', 'bannerFormat', 'bannerStyle', 'bannerSize',
   'listShow', 'listFormat', 'listStyle', 'listSize', 'projectedSize', 'projectedShape', 'projectedCorner', 'demandIcon', 'proofMask', 'proofScope'];
-const NUM_SELECTS = ['pollSeconds', 'historyLimit', 'pageBgDim', 'pageBgBlur', 'projectedKeep'];
+const NUM_SELECTS = ['pollSeconds', 'historyLimit', 'projectedKeep'];
 // [min, max, décimales] : une saisie hors bornes est ramenée dedans.
 const NUMS = {
   maxNotificationsPerPoll: [1, 20, 0], counterWindowMinutes: [5, 1440, 0],
@@ -47,7 +48,7 @@ const RADIOS = ['valueSource', 'gradeSound', 'valueBasis', 'glassBg'];
 const OUTCOME_KEYS = ['accepted', 'declined', 'countered', 'expired', 'error'];
 // Ce qui redessine un aperçu dès que ça change, sans attendre la relecture.
 const LOOK_KEYS = new Set(['bannerShow', 'bannerFormat', 'bannerStyle', 'bannerSize', 'bannerPct',
-  'listShow', 'listFormat', 'listStyle', 'listSize', 'listLabels', 'projectedSize', 'projectedShape', 'projectedCorner', 'demandIcon', 'proofMask', 'proofScope', 'showLuckyCat', 'pageBgDim', 'pageBgBlur', ...THEME_KEYS]);
+  'listShow', 'listFormat', 'listStyle', 'listSize', 'listLabels', 'projectedSize', 'projectedShape', 'projectedCorner', 'demandIcon', 'proofMask', 'proofScope', 'showLuckyCat', 'pageBgName', 'pageBgRoblox', 'pageBgApp', ...THEME_KEYS]);
 
 let settings = null;
 let state = null;
@@ -90,7 +91,7 @@ const PROJ_PX = 96;                       // le reste est ramené à 96 px de c�
 let projectedIcon = '';
 let demandIconImage = '';
 let proofImage = '';
-// Ton image en fond de roblox.com (content/page-bg.js), à part des réglages : trop lourde pour eux.
+// L'image en fond (fond.js), à part des réglages : trop lourde pour eux.
 let pageBgImage = '';
 const BG_MAX_FILE = 20 * 1024 * 1024;    // au-delà, refusé avant même de le lire
 const BG_PX = 1920;                      // plus grand côté, assez pour un écran large
@@ -282,18 +283,8 @@ function renderMarks() {
   }
 }
 
-let shownBg = null;
-function renderBg() {
-  const box = $('#bg-preview');
-  if (!box) return;
-  // L'image fait des centaines de Ko : la reposer à chaque redessin des
-  // aperçus faisait réanalyser tout ce texte à chaque clic.
-  if (shownBg !== pageBgImage) { shownBg = pageBgImage; box.style.setProperty('--bg-img', pageBgImage ? `url("${pageBgImage}")` : 'none'); }
-  box.style.setProperty('--bg-dim', pageBgImage ? String((Number(settings.pageBgDim ?? DEFAULTS.pageBgDim) || 0) / 100) : '0');
-  // L'aperçu est ~8 fois plus petit que la page : son flou aussi.
-  box.style.setProperty('--bg-blur', `${(Number(settings.pageBgBlur ?? DEFAULTS.pageBgBlur) || 0) / 3}px`);
-  $('#bg-clear').hidden = !pageBgImage;
-}
+let fond = null;
+const renderBg = () => fond?.paint();
 
 let shownThemes = '';
 /** Les tuiles des thèmes, avec celui qui correspond aux réglages actuels. */
@@ -330,7 +321,6 @@ async function applyTheme(id) {
   const th = THEMES.find(x => x.id === id);
   if (!th) return;
   forgetPreview(THEME_KEYS);
-  if (pageBgImage) { pageBgImage = ''; await storeImage('pageBgImage', ''); }   // un thème repart d'une page propre
   await set({ ...th.settings, uiTheme: th.ui });
   renderLooks();
   message('#theme-msg', t('Thème « {name} » appliqué aux onglets Roblox ouverts.', { name: t(th.name) }));
@@ -827,10 +817,10 @@ function wire() {
   const defaultsOf = (keys) => Object.fromEntries(keys.map(k => [k, DEFAULTS[k]]));
   resetter('#banner-reset', defaultsOf(['bannerGain', 'bannerLoss', 'bannerStyle', 'bannerSize', 'bannerShow', 'bannerFormat', 'bannerPct']));
   resetter('#list-reset', defaultsOf(['listShow', 'listFormat', 'listStyle', 'listSize', 'listLabels', 'listGain', 'listLoss']));
-  resetter('#bg-reset', defaultsOf(['pageBgDim', 'pageBgBlur']));
+  resetter('#bg-reset', defaultsOf(FOND_KEYS));
   resetter('#proj-reset', defaultsOf(['projectedColor', 'projectedSize', 'projectedShape', 'projectedCorner']));
 
-  for (const id of ['proof-file', 'proj-file', 'bg-file', 'theme-file', 'settings-file', 'snd-file']) {
+  for (const id of ['proof-file', 'proj-file', 'theme-file', 'settings-file', 'snd-file']) {
     $(`label[for="${id}"]`).addEventListener('keydown', e => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#' + id).click(); }
     });
@@ -863,11 +853,8 @@ function wire() {
     storeImage('projectedIcon', icon);
     renderProjected();
   });
-  importImage('#bg-file', '#bg-msg', toPageBg, (image) => {
-    pageBgImage = image;
-    storeImage('pageBgImage', image);
-    renderBg();
-  });
+  fond = mountFond({ now: () => ({ settings, image: pageBgImage }), set, convert: toPageBg, store: B.storage.local, say: (text, err) => message('#bg-msg', text, err),
+    hang: (image) => { pageBgImage = image; return storeImage('pageBgImage', image); } });
   $('#themes').addEventListener('click', e => {
     const b = e.target.closest('button[data-theme]');
     if (b) openTheme(b);
@@ -897,13 +884,6 @@ function wire() {
     await set(theme.settings);
     renderLooks();
     message('#theme-msg', theme.name ? t('Thème « {name} » importé.', { name: theme.name }) : t('Thème importé.'));
-    flashSaved();
-  });
-  $('#bg-clear').addEventListener('click', async () => {
-    pageBgImage = '';
-    await storeImage('pageBgImage', '');
-    renderBg();
-    message('#bg-msg', t('Fond de Roblox rétabli.'));
     flashSaved();
   });
   // Partager un proof (Elite) : la capture de l'onglet sans clic préalable sur l'icône. Chrome ne la
@@ -1077,6 +1057,7 @@ function wire() {
     if (await replaceAll({}, ['lang', 'ignoredUsers'], '')) {
       pageBgImage = '';
       await storeImage('pageBgImage', '');
+      await fond.empty();
       renderBg();
       message('#backup-msg', t('Réglages remis par défaut.'));
     }

@@ -61,7 +61,7 @@
   box-shadow: var(--gl-rim), var(--gl-drop);
 }
 /* La vitre dépolie. */
-[data-skin=glass] :is(.panel, .jr-day, .tc, .w-hero, .z-hero, .p-hero, .ls, .cf-table, .rc-open, .w-sh-chart, .h-tiles, .w-tiles, .h-news, .ph-card, .group, .hero, .shell > .side) {
+[data-skin=glass] :is(.panel, .jr-day, .tc, .w-hero, .z-hero, .p-hero, .ls, .cf-table, .rc-open, .w-sh-chart, .h-tiles, .w-tiles, .h-news, .ph-card, .group, .hero, .shell > .side, .h-seg:not(.on), .h-join) {
   border: 0; background: var(--gl-plate, var(--gl-light), var(--gl-tint));
   backdrop-filter: blur(9px) var(--gl-lens, saturate(1.5));
   box-shadow: var(--gl-rim), var(--gl-drop);

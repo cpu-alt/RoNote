@@ -20,7 +20,17 @@
   const VIDE = 'linear-gradient(90deg,#000,transparent 38%,transparent 62%,#000),radial-gradient(90% 60% at 50% 154%,#000 98.6%,rgba(233,231,255,.5) 99.4%,rgba(130,118,226,.24) 100.8%,rgba(96,84,190,.09) 116%,transparent 150%),#000';
   // Un stud vu de dessus, éclairé d'en haut à gauche : en noir et blanc translucides, il prend la couleur de sa brique.
   const STUD = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26"><path d="M0 .5h26M.5 0v26" stroke="#000" stroke-opacity=".09"/><path d="M25.5 0v26M0 25.5h26" stroke="#fff" stroke-opacity=".07"/><circle cx="14.6" cy="15.2" r="8" opacity=".2"/><circle cx="13" cy="13.6" r="8" opacity=".2"/><circle cx="13" cy="12.6" r="7.8" fill="#fff" opacity=".13"/><path d="M5.6 13.4a7.5 7.5 0 0 1 12.6-6.2" fill="none" stroke="#fff" stroke-opacity=".5"/><path d="M20.4 11.8a7.5 7.5 0 0 1-12.6 6.2" fill="none" stroke="#000" stroke-opacity=".22"/></svg>')}")`;
-  globalThis.rnBackdrop = { FONDS, VIDE, STUD, paint };
+  // L'image choisie par l'utilisateur (options/fond.js), pour un calque : la même ici, sur Roblox et dans l'aperçu. `veil` : la couleur du voile.
+  const within = (v, lo, hi, or) => { const n = Number(v ?? or); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : or; };
+  function photo(image, s = {}, veil = '#000', fixed = true) {
+    const dim = within(s.pageBgDim, 0, 90, 60), blur = within(s.pageBgBlur, 0, 24, 0), sat = within(s.pageBgSat, 0, 200, 100), zoom = within(s.pageBgZoom, 100, 300, 100) / 100;
+    const at = `${within(s.pageBgX, 0, 100, 50)}% ${within(s.pageBgY, 0, 100, 50)}%`, tone = `color-mix(in srgb,${veil} ${dim}%,transparent)`;
+    // Un calque flou déborde de la fenêtre, sinon ses bords s'éclaircissent ; à part (will-change), il défile sans être repeint.
+    return `position:${fixed ? 'fixed' : 'absolute'};inset:${-blur * 2}px;z-index:-1;pointer-events:none;will-change:transform;contain:strict;background:linear-gradient(${tone},${tone}),url("${image}") ${at}/cover no-repeat;`
+      + `${blur || sat !== 100 ? `filter:${blur ? `blur(${blur}px)` : ''}${sat !== 100 ? ` saturate(${sat}%)` : ''};` : ''}${zoom > 1 ? `transform:scale(${zoom});transform-origin:${at};` : ''}`;
+  }
+  const picture = (v) => typeof v === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,/.test(v);
+  globalThis.rnBackdrop = { FONDS, VIDE, STUD, paint, photo, picture };
   if (!document.currentScript) return;
 
   // Chaque thème : ses feuilles, dans l'ordre, et le module qui le fait vivre (Classique n'en a pas : rien n'y bouge).
@@ -73,6 +83,24 @@
     if (!watching) { watching = true; store?.onChanged?.addListener((c) => wear(c.robloxBg?.newValue)); }
   }
   globalThis.rnSkin = skin;
+
+  /** L'image de fond, derrière n'importe quel thème. La feuille porte toute l'image : elle n'est réécrite que si elle change. */
+  const wall = document.createElement('style');
+  function fond(image, s = {}) {
+    const on = picture(image) && s.pageBgApp !== false;
+    root.toggleAttribute('data-fond', on);
+    const css = on ? `html[data-fond]{background:var(--bg)!important}html[data-fond] :is(body,.canvas,.canvas .react-flow){background:none!important;--xy-background-color:transparent}html[data-fond]::before{content:"";${photo(image, s, 'var(--bg)')}}` : '';
+    if (wall.textContent !== css) wall.textContent = css;
+    if (!wall.isConnected) document.head.append(wall);
+  }
+  globalThis.rnFond = fond;
+  const local = (globalThis.browser ?? globalThis.chrome)?.storage?.local, got = {};
+  const hear = (more) => { Object.assign(got, more); fond(got.pageBgImage, got.settings); };
+  local?.get(['pageBgImage', 'settings']).then(hear).catch(() => {});
+  (globalThis.browser ?? globalThis.chrome)?.storage?.onChanged?.addListener((c, area) => {
+    if (area === 'local' && (c.pageBgImage || c.settings)) hear({ ...(c.pageBgImage && { pageBgImage: c.pageBgImage.newValue }), ...(c.settings && { settings: c.settings.newValue }) });
+  });
+
   let last = ''; try { last = localStorage.rnSkin || ''; } catch { /* idem */ }
   if (last) skin(...last.split(' '));
 })();

@@ -16,11 +16,12 @@ import { DEFAULTS } from '../common/defaults.js';
 
 /** Ce qu'un thème décide. Tout le reste des réglages lui est étranger. */
 export const THEME_KEYS = ['bannerGain', 'bannerLoss', 'bannerStyle', 'bannerSize', 'listStyle', 'listGain', 'listLoss',
-  'projectedColor', 'projectedShape', 'pageBgDim', 'pageBgBlur'];
+  'projectedColor', 'projectedShape', 'pageBgDim', 'pageBgBlur', 'pageBgSat', 'pageBgZoom', 'pageBgX', 'pageBgY'];
 
 /* ------------------------------- les thèmes ------------------------------ */
 
-const base = Object.fromEntries(THEME_KEYS.map(k => [k, DEFAULTS[k]]));
+// L'arrière-plan est un choix à part (fond.js) : changer de thème n'y touche pas. Il part quand même dans un thème exporté.
+const base = Object.fromEntries(THEME_KEYS.filter(k => !k.startsWith('pageBg')).map(k => [k, DEFAULTS[k]]));
 
 // Le réseau de la tuile Neuronal : un cœur, quatre couronnes de cellules, et l'influx qui part du cœur vers le bord.
 const NET = (() => {

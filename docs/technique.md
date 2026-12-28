@@ -1611,6 +1611,15 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
 `chat.js` pose sur le panneau Chat. Les shadow roots sont fermés : pour le tester, utiliser
 `tools/preview/chat.html` (faux worker, vraies vignettes en `data:`).
 
+## L'arrière-plan (`options/fond.js`, `common/skin.js`, `content/page-bg.js`, 28 déc.)
+
+- **Une seule image en place**, `pageBgImage` (data: URL), qu'elle vienne de la galerie, de l'utilisateur ou d'une couleur : les pages ne lisent que ça. `bgLibrary` garde
+  les huit dernières importées ; `pageBgName` dit laquelle de la galerie est choisie. Aucune ne quitte l'appareil (la synchro n'emporte que les réglages).
+- **Un seul dessin** : `rnBackdrop.photo()` (skin.js) rend le calque pour RoNote, Roblox et l'aperçu. Voile, flou, saturation, zoom, cadrage. Dans RoNote, c'est
+  `html::before` et l'attribut `data-fond`, posé par skin.js qui lit le stockage lui-même ; sur Roblox, `body::before`.
+- **Lisible** : le voile prend la couleur de fond du thème. Thème Roblox clair : 72 % au moins, son texte est noir. Menu et titres posés à même la page reçoivent un fond.
+- **La galerie** : `python tools/fonds/faire.py` (numpy, tout est dessiné de zéro), 10 à 40 Ko par image.
+
 ## Liquid Glass (`common/skin.js`, `glass.css`, `glass.js`, `glass-core.js`, `content/page-glass.js`, 28 déc.)
 
 - **Posé par-dessus Neuronal** : `uiTheme: 'glass'` garde `data-ui=neuronal` et ajoute `data-skin=glass`. `skin.js` est un script classique du

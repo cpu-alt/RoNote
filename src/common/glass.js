@@ -13,7 +13,7 @@
 import './glass-core.js';
 const { touch, glow, slide, GLIDE, around, px, sound, lenses } = globalThis.rnGlass;
 // Ce qui flotte est clair, les cartes sont dépolies (glass.css) ; dans une carte, plus de verre : elle ne verrait que sa mère.
-const CLEAR = '.top .me, .actions, #rail, .foot, .saved:not(.bar .saved)', FROST = '.panel, .jr-day, .tc, .w-hero, .z-hero, .p-hero, .ls, .cf-table, .rc-open, .w-sh-chart, .h-tiles, .w-tiles, .h-news, .ph-card, .group, .hero, .shell > .side, .app > .side, .app .bar';
+const CLEAR = '.top .me, .actions, #rail, .foot, .saved:not(.bar .saved)', FROST = '.panel, .jr-day, .tc, .w-hero, .z-hero, .p-hero, .ls, .cf-table, .rc-open, .w-sh-chart, .h-tiles, .w-tiles, .h-news, .ph-card, .h-seg:not(.on), .h-join, .group, .hero, .shell > .side, .app > .side, .app .bar';
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /* -------------------------------- la goutte ------------------------------- */

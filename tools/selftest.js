@@ -959,6 +959,9 @@ try {
     const file = themes.themeFromFile({ kind: 'ronote-theme', name: 'Test', settings: { bannerGain: '#00ff00', enabled: false, bannerSize: 3 },
       pageBgImage: 'javascript:alert(1)' });
     check('thèmes : import limité à l\'apparence, image refusée', [file.settings, file.pageBgImage], [{ bannerGain: '#00ff00' }, '']);
+    const { FONDS, FOND_KEYS, shelve } = await import('../src/options/fond.js'), pics = Array.from({ length: 9 }, (_, i) => `data:image/png;base64,${i}`);
+    check('arrière-plan : la bibliothèque sans double, huit au plus, la dernière devant', [shelve(pics.slice(0, 8), pics[8]).length, shelve(pics.slice(0, 3), pics[2]), shelve(['javascript:1'], pics[0])], [8, [pics[2], pics[0], pics[1]], [pics[0]]]);
+    check('arrière-plan : changer de thème n’y touche pas, un thème exporté l’emporte', [themes.THEMES.some(th => Object.keys(th.settings).some(k => k.startsWith('pageBg'))), FOND_KEYS.every(k => themes.THEME_KEYS.includes(k)), FONDS.length], [false, true, 8]);
     check('thèmes : un autre fichier est refusé', themes.themeFromFile({ settings: {} }), null);
     await import('../src/common/glass-core.js');
     await import('../src/common/glass.js');

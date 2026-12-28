@@ -616,38 +616,6 @@
       <label class="row switch" data-keys="anonyme anonymous robux solde balance"><input type="checkbox" id="anonShowRobux">
         <span><b>Garder mon solde de Robux visible</b><small>Dans la barre du haut de Roblox, en mode anonyme.</small></span></label>
 
-      <h3>Fond des pages Roblox</h3>
-      <div class="row design" id="bg-row" data-keys="fond background image wallpaper voile flou blur">
-        <div class="design-head"><span><b>Ton image en fond</b><small>Derrière toutes les pages de roblox.com. Le voile, de la couleur de ton thème Roblox, garde le texte lisible.</small></span>
-          <button class="btn ghost" id="bg-reset" type="button"><i data-ic="undo"></i>Par défaut</button></div>
-        <div class="design-body">
-          <span class="bg-stage" id="bg-preview" aria-hidden="true"><span class="bg-lines"><i></i><i></i><i></i></span></span>
-          <div class="design-side">
-            <div class="fields">
-              <label class="field"><span>Voile</span>
-                <select id="pageBgDim">
-                  <option value="0">Aucun</option>
-                  <option value="30">Léger</option>
-                  <option value="60">Moyen</option>
-                  <option value="80">Fort</option>
-                </select></label>
-              <label class="field"><span>Flou</span>
-                <select id="pageBgBlur">
-                  <option value="0">Aucun</option>
-                  <option value="4">Léger</option>
-                  <option value="12">Fort</option>
-                </select></label>
-            </div>
-            <div class="btnrow">
-              <label class="btn" for="bg-file" tabindex="0"><i data-ic="upload"></i>Importer une image</label>
-              <input type="file" id="bg-file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
-              <button class="btn" id="bg-clear" type="button" hidden>Retirer l'image</button>
-            </div>
-            <small class="proj-msg" id="bg-msg"></small>
-          </div>
-        </div>
-      </div>
-
       <h3>Sur rolimons.com et routility.io</h3>
       <label class="row switch" data-needs="useRolimons"><input type="checkbox" id="rolimonsProfit">
         <span><b>Mon profit sur Rolimon's</b><small>Sur ta page joueur Rolimon's, sous chaque item : depuis quand tu l'as, et ce qu'il a pris ou perdu (value, sinon RAP) depuis.</small></span></label>
@@ -674,8 +642,25 @@
         </div>
         <small class="proj-msg" id="theme-msg"></small>
       </div>
-      <div class="row glass-only" id="glass-row" data-keys="liquid glass verre fond wallpaper mac apple" hidden>
-        <span><b>Fond du verre</b><small>Ce qu'on voit à travers les vitres. « Thème Roblox » prend les couleurs du thème choisi sur ton compte Roblox, et change avec lui.</small></span>
+      <label class="row switch glass-only" data-keys="liquid glass verre son bruit sound squishy clic" hidden><input type="checkbox" id="glassSound">
+        <span><b>Petits bruits</b><small>Une touche feutrée, à peine audible, quand tu appuies, dans RoNote et sur Roblox.</small></span></label>
+
+      <h3>Arrière-plan</h3>
+      <div class="row design" id="bg-row" data-keys="arrière-plan fond background image wallpaper photo voile flou blur zoom couleur color">
+        <div class="design-head"><span><b>Ton arrière-plan</b><small>Derrière RoNote et les pages de Roblox, avec n'importe quel thème. Choisis, importe, dépose ou colle une image, puis tire l'aperçu pour la cadrer.</small></span>
+          <button class="btn ghost" id="bg-reset" type="button"><i data-ic="undo"></i>Par défaut</button></div>
+        <div class="bg-stage" id="bg-preview" tabindex="0" role="group" aria-label="Aperçu de l'arrière-plan"></div>
+        <div class="bg-lib" id="bg-lib"></div>
+        <input type="file" id="bg-file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+        <div class="bg-tune" id="bg-tune"></div>
+        <small class="proj-msg" id="bg-msg"></small>
+      </div>
+      <label class="row switch" data-keys="arrière-plan fond background roblox"><input type="checkbox" id="pageBgRoblox">
+        <span><b>Sur roblox.com</b><small>Le voile y prend la couleur de ton thème Roblox, pour que le texte reste lisible.</small></span></label>
+      <label class="row switch" data-keys="arrière-plan fond background popup"><input type="checkbox" id="pageBgApp">
+        <span><b>Dans RoNote</b><small>Le popup, la barre latérale, cette page et le Mass send.</small></span></label>
+      <div class="row src-row glass-only" id="glass-row" data-keys="liquid glass verre fond wallpaper mac apple" hidden>
+        <span><b>Fond du verre</b><small>Sans image, ce qu'on voit à travers les vitres. « Thème Roblox » prend les couleurs du thème choisi sur ton compte Roblox, et change avec lui.</small></span>
         <div class="seg" role="radiogroup" aria-label="Fond du verre">
           <label><input type="radio" name="glassBg" value="lac"><span>Nuit</span></label>
           <label><input type="radio" name="glassBg" value="aube"><span>Prune</span></label>
@@ -684,8 +669,6 @@
           <label><input type="radio" name="glassBg" value="roblox"><span>Thème Roblox</span></label>
         </div>
       </div>
-      <label class="row switch glass-only" data-keys="liquid glass verre son bruit sound squishy clic" hidden><input type="checkbox" id="glassSound">
-        <span><b>Petits bruits</b><small>Une touche feutrée, à peine audible, quand tu appuies, dans RoNote et sur Roblox.</small></span></label>
 
       <h3>Repères sur les objets</h3>
       <label class="row switch" data-needs="useRolimons" data-keys="diamant diamond rare"><input type="checkbox" id="showRare">

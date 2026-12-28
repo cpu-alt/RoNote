@@ -73,6 +73,11 @@
   [data-matter=void] :is(.foot, #rail ~ .foot) { border-color: transparent; background: none; box-shadow: none; }
 }
 
+/* Une image choisie en fond (skin.js, `rnFond`) prend la place de la planète ; le pied redevient une barre. */
+[data-matter=void][data-fond] body::after { display: none; }
+[data-matter=void][data-fond] body::before { background: linear-gradient(rgba(0, 0, 0, .8), transparent); }
+[data-matter=void][data-fond] :is(.foot, #rail ~ .foot) { background: var(--gl-plate); }
+[data-matter=void] :is(.h-seg, .h-join) { border: 1px solid var(--line); background: var(--surface); backdrop-filter: none; box-shadow: none; }
 /* Ce qui est choisi : un petit horizon. */
 [data-matter=void] :is(.gl-drop, .nav-ind) { background: var(--gl-dawn); box-shadow: var(--gl-dawn-rim); }
 [data-matter=void] :is(.w-ranges button.on, .lchips button.on, .seg input:checked + span, .seg button.on)::before { background: var(--gl-dawn); box-shadow: var(--gl-dawn-rim); }

@@ -13,9 +13,8 @@
  *  La politique de sécurité de Roblox accepte les images `data:` (img-src),
  *  pas les `blob:` : l'image reste donc en data: URL.
  *
- *  Réglages lus :
- *    pageBgDim   force du voile, en %   (0 à 90)
- *    pageBgBlur  flou de l'image, en px (0 à 24)
+ *  Réglages lus : les `pageBg…` (common/defaults.js). Le calque est dessiné par
+ *  `rnBackdrop.photo` (common/skin.js), le même que dans RoNote.
  * ==========================================================================
  */
 (() => {
@@ -30,8 +29,6 @@
     dead = true; style?.remove(); delete document.documentElement.dataset.rnBg;
     return false;
   };
-  const valid = (v) => typeof v === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,/.test(v);
-  const clamp = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 
   /** La couleur de fond du thème, lue sans notre propre feuille. */
   function themeColor() {
@@ -46,7 +43,7 @@
   function apply() {
     if (!alive()) return;
     // `data-rn-bg` : le verre (content/page-glass.js) sait qu'une image est là, et retire son propre fond.
-    if (!valid(image)) { style?.remove(); delete document.documentElement.dataset.rnBg; return; }
+    if (settings.pageBgRoblox === false || !globalThis.rnBackdrop.picture(image)) { style?.remove(); delete document.documentElement.dataset.rnBg; return; }
     document.documentElement.dataset.rnBg = '';
     // Avant la fin du HTML, pas de couleur de thème à lire : celle de la dernière visite (`robloxVeil`), pour ne pas montrer
     // la page d'origine d'abord. Relue une fois la page prête, et gardée ensuite.
@@ -58,20 +55,11 @@
       } else { document.addEventListener('DOMContentLoaded', apply, { once: true }); if (!veil) return; }
     }
     const color = veil;
-    const dim = clamp(settings.pageBgDim, 0, 90, 60) / 100;
-    const blur = clamp(settings.pageBgBlur, 0, 24, 0);
     if (!style) { style = document.createElement('style'); style.dataset.rn = 'page-bg'; }
-    // Le calque déborde de la fenêtre quand il est flou : sans ça, le flou
-    // laisse un liseré clair sur les bords.
-    // Calque à part (will-change) : le défilement le déplace sans le repeindre,
-    // flou compris. La règle, qui porte toute l'image, n'est réécrite que si
-    // elle change : sinon le navigateur réanalyserait des centaines de Ko.
-    const css = `
-      html body{background:transparent!important}
-      html body::before{content:"";position:fixed;inset:${-blur * 2}px;z-index:-1;pointer-events:none;
-        will-change:transform;contain:strict;
-        background:linear-gradient(rgba(${color},${dim}),rgba(${color},${dim})),url("${image}") center/cover no-repeat;
-        ${blur ? `filter:blur(${blur}px);` : ''}}`;
+    // Un thème Roblox clair écrit en noir : sous une image sombre, il faut un voile franc pour lire.
+    const [r, g, b] = color.split(',').map(Number), look = r + g + b > 420 ? { ...settings, pageBgDim: Math.max(72, Number(settings.pageBgDim) || 0) } : settings;
+    // La règle, qui porte toute l'image, n'est réécrite que si elle change : sinon le navigateur réanalyserait des centaines de Ko.
+    const css = `html body{background:transparent!important}html body::before{content:"";${globalThis.rnBackdrop.photo(image, look, `rgb(${color})`)}}`;
     if (style.textContent !== css) style.textContent = css;
     if (!style.isConnected) (document.head || document.documentElement).append(style);
   }
@@ -88,7 +76,8 @@
     if (changes.pageBgImage) image = changes.pageBgImage.newValue || '';
     if (changes.settings) {
       const next = changes.settings.newValue || {};
-      if (next.pageBgDim === settings.pageBgDim && next.pageBgBlur === settings.pageBgBlur && !changes.pageBgImage) { settings = next; return; }
+      const same = Object.keys({ ...next, ...settings }).every(k => !k.startsWith('pageBg') || next[k] === settings[k]);
+      if (same && !changes.pageBgImage) { settings = next; return; }
       settings = next;
     }
     apply();

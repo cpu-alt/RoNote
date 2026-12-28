@@ -108,8 +108,10 @@ export const DEFAULTS = {
   pageDelta: true,            // ecarts RAP / Value et cote des objets sur la page des trades Roblox
   pageItemValues: true,       // cote Rolimon's sous chaque objet et total des deux offres
   hideDoubles: false,         // cacher les values de RoPro et RoValk là où la nôtre est affichée (page des trades)
-  pageBgDim: 60,              // ton image en fond de roblox.com (cle `pageBgImage`) : force du voile, en %
-  pageBgBlur: 0,              // ... et flou de l'image, en px
+  // Ton image en fond (cle `pageBgImage`, options/fond.js) : sur roblox.com, dans RoNote ; son voile en %, son flou en px, la force
+  // de ses couleurs et son zoom en %, le point qu'on garde au centre, et son nom si elle vient de la galerie.
+  pageBgRoblox: true, pageBgApp: true,
+  pageBgDim: 60, pageBgBlur: 0, pageBgSat: 100, pageBgZoom: 100, pageBgX: 50, pageBgY: 50, pageBgName: '',
   itemPageValue: true,        // value et lien Rolimon's sur la page d'un limited Roblox
   dayTransactions: true,      // le même item sur une ligne par jour, page Transactions de Roblox
   quickSell: true,            // vente rapide de mes copies sur la page d'un limited Roblox
