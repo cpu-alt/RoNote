@@ -131,6 +131,8 @@
     background: linear-gradient(rgba(var(--gl-deep), .62), transparent); backdrop-filter: blur(7px); mask: linear-gradient(#000 35%, transparent);
   }
   [data-skin=glass] body::after { inset: auto 0 0 calc(var(--rail-x) + var(--rail-w)); height: calc(var(--foot-h) + 8px); background: linear-gradient(transparent, rgba(var(--gl-deep), .62)); mask: linear-gradient(transparent, #000 65%); }
+  /* Sur une image, le bord du rail se voyait : l'ombre s'arrêtait net à côté de lui. */
+  [data-skin=glass][data-fond] body::before, [data-skin=glass][data-fond] body::after { left: 0; }
   [data-skin=glass] .foot { position: relative; z-index: 5; box-sizing: border-box; height: 40px; margin: 4px 7px 8px; padding: 0 6px 0 11px; gap: 6px; font-size: 10.5px; border-radius: 99px; color: var(--dim); }
   /* Ce qui colle (.pf-head, .vc-day, .ms-foot…) compte déjà depuis la marge de la liste, donc depuis les vitres : rien à décaler. */
 }

@@ -2589,6 +2589,7 @@
       @media(max-height:700px){${o}~.trade-buttons{bottom:0;padding-block:8px;background:var(--rn-bar,var(--color-surface-0))}}
       /* Page claire : ces boutons étaient pensés pour le noir (gris, bleu pâle). Les thèmes habillés gardent les leurs. */
       :where(.light-theme) [data-rn=trade-tools]>:where(*){background:rgba(30,40,70,.06)!important;border-color:rgba(30,40,70,.2)!important;color:#0b5cb8!important}
+      .light-theme [data-rn=delta][data-plain]{filter:brightness(.52) saturate(1.5)}
       :where(.light-theme) [data-rn=trade-tools]>:where([data-rn=trade-flex]){color:#8a5a00!important}`;
   })();
   function layoutFit(ru) {
@@ -2601,6 +2602,8 @@
   }
   function render(a, pending = false) {
     layoutFit(!!a?.showRu);
+    // Neuronal et Classique n'habillent pas Roblox : les pastilles sont à même la page (FIT, content/page-bg.js).
+    if (['neuronal', 'classic', undefined].includes(bannerSettings?.uiTheme)) host.dataset.plain = ''; else delete host.dataset.plain;
     shownAnalysis = a;
     learnProjected(a);
     if (shownPage) { renderItems(shownPage, a, pending); renderTotals(shownPage, a, pending); }

@@ -22,12 +22,18 @@
   function photo(image, s = {}, veil = '#000', fixed = true) {
     const dim = within(s.pageBgDim, 0, 90, 60), blur = within(s.pageBgBlur, 0, 24, 0), sat = within(s.pageBgSat, 0, 200, 100), zoom = within(s.pageBgZoom, 100, 300, 100) / 100;
     const at = `${within(s.pageBgX, 0, 100, 50)}% ${within(s.pageBgY, 0, 100, 50)}%`, tone = `color-mix(in srgb,${veil} ${dim}%,transparent)`;
+    // À côté de la barre latérale, le calque prend la taille des deux fenêtres réunies (`--rn-bw`, `--rn-bh`) et chacune n'en montre que son bout :
+    // `--rn-bl:auto` l'accroche à droite, à `--rn-bx` du bord. En bas, toujours : c'est par là que les deux s'alignent (content/page-bg.js, `frame`).
+    const out = -blur * 2, box = fixed ? `inset:auto calc(${out}px - var(--rn-bx,0px)) ${out}px var(--rn-bl,${out}px);width:calc(max(100%,var(--rn-bw,0px)) + ${-2 * out}px);height:calc(max(100%,var(--rn-bh,0px)) + ${-2 * out}px)` : `inset:${out}px`;
     // Un calque flou déborde de la fenêtre, sinon ses bords s'éclaircissent ; à part (will-change), il défile sans être repeint.
-    return `position:${fixed ? 'fixed' : 'absolute'};inset:${-blur * 2}px;z-index:-1;pointer-events:none;will-change:transform;contain:strict;background:linear-gradient(${tone},${tone}),url("${image}") ${at}/cover no-repeat;`
+    return `position:${fixed ? 'fixed' : 'absolute'};${box};z-index:-1;pointer-events:none;will-change:transform;contain:strict;background:linear-gradient(${tone},${tone}),url("${image}") ${at}/cover no-repeat;`
       + `${blur || sat !== 100 ? `filter:${blur ? `blur(${blur}px)` : ''}${sat !== 100 ? ` saturate(${sat}%)` : ''};` : ''}${zoom > 1 ? `transform:scale(${zoom});transform-origin:${at};` : ''}`;
   }
+  /** Un fond clair s'écrit en noir : sous une image sombre, il faut un voile franc pour lire. `color` : « r,g,b ». */
+  const pale = (color) => color.split(',').reduce((n, v) => n + Number(v), 0) > 420;
+  const legible = (s, color) => pale(color) ? { ...s, pageBgDim: Math.max(72, Number(s.pageBgDim) || 0) } : s;
   const picture = (v) => typeof v === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,/.test(v);
-  globalThis.rnBackdrop = { VIDE, STUD, photo, picture };
+  globalThis.rnBackdrop = { VIDE, STUD, photo, picture, legible };
   if (!document.currentScript) return;
 
   // Chaque thème : ses feuilles, dans l'ordre, et le module qui le fait vivre (Classique n'en a pas : rien n'y bouge).
@@ -71,27 +77,65 @@
   globalThis.rnSkin = skin;
 
   /** L'image de fond, derrière n'importe quel thème. La feuille porte toute l'image : elle n'est réécrite que si elle change. */
-  const wall = document.createElement('style');
+  const wall = document.createElement('style'), got = {};
+  let share = () => {};                                          // la barre latérale : dire sa taille aux pages Roblox (`beside`)
   function fond(image, s = {}) {
     const on = picture(image) && s.pageBgApp !== false;
+    // Le popup et la barre latérale sont posés contre Roblox : même voile que lui (`robloxVeil`), sauf s'il est clair et nous sombres, ou l'inverse.
+    const v = got.robloxVeil, same = root.dataset.page === 'popup' && /^\d+,\d+,\d+$/.test(v || '') && pale(v) === (LOOKS[s.uiTheme] || LOOKS.neuronal).sheets.includes('clair.css');
+    if (same) s = legible(s, v);
     root.toggleAttribute('data-fond', on);
-    const css = on ? `html[data-fond]{background:var(--bg)!important}html[data-fond] :is(body,.canvas,.canvas .react-flow){background:none!important;--xy-background-color:transparent}html[data-fond]::before{content:"";${photo(image, s, 'var(--bg)')}}` : '';
+    const css = on ? `html[data-fond]{background:var(--bg)!important}html[data-fond] :is(body,.canvas,.canvas .react-flow){background:none!important;--xy-background-color:transparent}html[data-fond][data-page=popup]:is([data-matter=neuronal],[data-matter=classic],[data-matter=void]){--dim:#dee0e7;--faint:#c8cbd4}html[data-fond]::before{content:"";${photo(image, s, same ? `rgb(${v})` : 'var(--bg)')}}` : '';
     if (wall.textContent !== css) wall.textContent = css;
     if (!wall.isConnected) document.head.append(wall);
+    share();
   }
   globalThis.rnFond = fond;
   const mouse = document.createElement('style');
-  const local = (globalThis.browser ?? globalThis.chrome)?.storage?.local, got = {};
+  const local = (globalThis.browser ?? globalThis.chrome)?.storage?.local;
   const hear = (more) => {
     Object.assign(got, more);
     fond(got.pageBgImage, got.settings);
     mouse.textContent = got.settings?.themeCursor === false ? '' : rnCursor(got.settings?.uiTheme);
     if (!mouse.isConnected) document.head.append(mouse);
   };
-  local?.get(['pageBgImage', 'settings']).then(hear).catch(() => {});
+  local?.get(['pageBgImage', 'settings', 'robloxVeil']).then(hear).catch(() => {});
   (globalThis.browser ?? globalThis.chrome)?.storage?.onChanged?.addListener((c, area) => {
-    if (area === 'local' && (c.pageBgImage || c.settings)) hear({ ...(c.pageBgImage && { pageBgImage: c.pageBgImage.newValue }), ...(c.settings && { settings: c.settings.newValue }) });
+    if (area === 'local' && (c.pageBgImage || c.settings || c.robloxVeil)) hear({ ...(c.robloxVeil && { robloxVeil: c.robloxVeil.newValue }), ...(c.pageBgImage && { pageBgImage: c.pageBgImage.newValue }), ...(c.settings && { settings: c.settings.newValue }) });
   });
+
+  /**
+   * Barre latérale : elle ouvre un fil vers chaque page Roblox de sa fenêtre et lui dit sa taille ; la page répond par celle de l'image
+   * à partager. La barre fermée, le fil casse et la page le sait. Un onglet qui se charge demande le sien (`ronote:beside`).
+   */
+  function beside() {
+    const B = globalThis.browser ?? globalThis.chrome, wires = new Map();
+    let win = null, left = false, whole = null;
+    const size = () => ({ w: root.hasAttribute('data-fond') ? innerWidth * devicePixelRatio : 0, h: innerHeight * devicePixelRatio, left });
+    const hang = () => {
+      for (const [k, v] of [['--rn-bw', whole?.w], ['--rn-bh', whole?.h], ['--rn-bx', !left && whole?.rest]]) v ? root.style.setProperty(k, `${v / devicePixelRatio}px`) : root.style.removeProperty(k);
+      whole && !left ? root.style.setProperty('--rn-bl', 'auto') : root.style.removeProperty('--rn-bl');
+    };
+    const join = (id, asked) => {
+      wires.get(id)?.disconnect();
+      const wire = B.tabs.connect(id, { name: 'ronote-beside', frameId: 0 });
+      wires.set(id, wire);
+      wire.onMessage.addListener(m => { whole = m?.w > 0 && m?.h > 0 ? m : null; hang(); });
+      wire.onDisconnect.addListener(() => { void B.runtime.lastError; if (wires.get(id) === wire) wires.delete(id); });
+      wire.postMessage({ ...size(), whole, asked });
+    };
+    let said = '';
+    share = () => { const s = size(), key = JSON.stringify(s); if (key === said) return; said = key; for (const w of wires.values()) w.postMessage({ ...s, whole }); };
+    addEventListener('resize', () => { hang(); share(); });
+    B.runtime.onMessage.addListener((m, from) => { if (m?.type === 'ronote:beside' && win != null && from.tab?.windowId === win) join(from.tab.id, true); });
+    (async () => {
+      const w = await B.windows.getCurrent();
+      left = globalThis.mozInnerScreenX != null ? mozInnerScreenX - screenX < outerWidth / 2 : (await chrome.sidePanel?.getLayout?.().catch(() => null))?.side === 'left';
+      win = w.id;
+      for (const t of await B.tabs.query({ windowId: win, url: 'https://www.roblox.com/*' })) join(t.id, false);
+    })().catch(() => {});
+  }
+  if (new URLSearchParams(location.search).has('panel')) beside();
 
   let last = ''; try { last = localStorage.rnSkin || ''; } catch { /* idem */ }
   if (last) skin(last.split(' ')[0]);

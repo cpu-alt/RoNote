@@ -156,7 +156,7 @@
       ${all('[class*="btn-alert-"],.foundation-web-button[class*="bg-action-alert"]')}{${dye(RED)};border-radius:99px!important}
       ${all('.foundation-web-button,.foundation-web-icon-button,[class*="btn-"],button.radius-circle')} *{color:inherit}
       ${all(BTN_ON)}{${pale ? dye(BLUE) : 'color:#10131a!important;background:linear-gradient(#fff,rgba(226,233,246,.86) 52%,rgba(240,245,255,.95))!important;box-shadow:inset 0 0 0 .75px rgba(255,255,255,.9),inset 0 -5px 8px -5px rgba(60,90,160,.3),0 6px 18px -4px rgba(190,210,255,.35)!important'}}
-      .trade-buttons{display:flex;gap:12px}
+      .trade-buttons{display:flex;gap:12px;max-width:604px}
       .trade-filter-chips-scroll{padding:4px 4px 14px!important;margin:-4px -4px -14px!important}
       .trade-buttons>button{flex:1;min-width:0;max-width:200px;height:46px!important;font-size:15px!important}
       ${all('button:is(.foundation-web-button,.foundation-web-icon-button,[class*="btn-"]):is(:disabled,[aria-disabled=true])')}{filter:saturate(.3) opacity(.5)}
@@ -195,7 +195,7 @@
       body :is([class*="bg-over-media-"],.scroller-new){${frost(.42, 12)};box-shadow:${rim},0 2px 8px rgba(0,0,0,.2)}
       ${OVER}{--color-surface-0:transparent!important;--color-surface-100:rgba(${shine},.06)!important;--color-surface-200:rgba(${shine},.03)!important;--color-surface-300:rgba(${shine},.12)!important}
 
-      html{scrollbar-color:rgba(${pale ? '20,24,40,.3' : `${shine},.26`}) transparent!important}
+      html{scrollbar-color:rgba(${pale ? '20,24,40,.3' : `${shine},.26`}) var(--rn-veil,transparent)!important}
       :is(html,.groups-list-items-container,.trade-row-list>div,.notification-stream-scroll){scrollbar-width:thin!important}
 
       .rbx-header.navbar-fixed-top{background:none!important;border-color:transparent!important;box-shadow:none!important}
@@ -218,10 +218,10 @@
       /* La marge du cadre s'ajoute aux 568 px de Roblox : prise dedans, la quatrième carte était coupée. */
       .trade-list-detail-offer{box-sizing:content-box;padding:14px 18px 12px!important;margin-bottom:12px}`}
       ${empty ? `.trade-list-detail-offer{box-sizing:content-box;padding:14px 18px 12px!important;margin-bottom:12px;${card};border:0!important;border-radius:20px;box-shadow:${rim}}` : ''}
+      ${empty ? 'html[data-rn-bg] [data-rn=delta]{background:rgba(7,7,10,.8);border-radius:14px}' : ''}
       :root{--rn-bar:rgb(${tint})}
       ${desk(empty ? `${card};border-radius:20px;box-shadow:${rim}` : '')}
       ${OVER}{${lens(.62, 15)};border-color:${edge}!important;border-radius:18px;box-shadow:${rim},0 18px 44px rgba(0,0,0,.34)}
-      section.react-chat-dialog-shell,section.react-chat-top-radius{border-radius:18px 0 0 18px}
       .notification-stream-base{overflow:hidden}
       .filters-modal-container{border-radius:20px!important}
       .filters-modal-container>*{background:none!important}
@@ -403,8 +403,8 @@
       :is([data-rn=trade-tools]>*,[data-rn=trade-proof-bottom]>button):hover{background:#f7f8fa!important}
       [data-rn=trade-tools]>[data-rn=trade-flex]{color:#8a5a00!important}
       [data-rn=trade-proof-bottom]>button>span:first-child{color:#17792c!important}
-      .react-chat-root section{border-radius:4px 0 0 4px!important}
-      :is(.react-chat-dialog-header,div.react-chat-top-radius){border-radius:3px 0 0 3px!important;background:#c3c7cc!important;color:#14171b!important;box-shadow:inset 1px 1px 0 #eceef0,inset -1px -2px 0 #7d848c}
+      :root{--rn-chat-r:4px}.react-chat-root section{border-radius:4px!important}
+      :is(.react-chat-dialog-header,div.react-chat-top-radius){border-radius:3px!important;background:#c3c7cc!important;color:#14171b!important;box-shadow:inset 1px 1px 0 #eceef0,inset -1px -2px 0 #7d848c}
       .container-footer .footer{box-sizing:border-box;padding:4px 18px 14px;${plate}}
       [class*="portal-zindex"][class*="bg-inverse-surface"]{border:1px solid ${line};border-radius:2px!important;background:#fffbd6!important;color:#14171b!important}
       [class*="portal-zindex"][class*="bg-inverse-surface"] *{color:inherit!important}
@@ -538,7 +538,7 @@
       /* Une touche moelleuse : elle a une épaisseur, et s'enfonce. */
       :is(.content,main,.modal-content,[role=dialog],#rn) :is([class*="btn-primary-"],[class*="btn-cta-"],[class*="btn-growth-"],.foundation-web-button[class*="bg-action-"],.shopping-cart-buy-button button,button.PurchaseButton):active{translate:0 3px;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.45)!important}
       :is(.content,main,.modal-content,[role=dialog]) :is(.foundation-web-button,button.radius-circle)>div.absolute{border-radius:inherit}
-      .trade-buttons{display:flex;gap:12px;padding-top:16px}
+      .trade-buttons{display:flex;gap:12px;padding-top:16px;max-width:604px}
       .trade-buttons>button{flex:1;min-width:0;max-width:190px;height:44px!important;font-size:15px!important}
       :is(.content,main,.modal-content) :is([class*="btn-alert-"],.foundation-web-button[class*="bg-action-alert"]){border:1.5px solid #ffc0b4!important;border-radius:99px!important;background:#fff1ee!important;color:#b8301a!important;box-shadow:0 2px 0 #ffd6cc!important}
       .see-all-link-icon{border:1.5px solid ${line}!important;border-radius:99px!important;background:#fff!important;color:#a8135a!important;padding:5px 30px 5px 14px!important;box-shadow:0 2px 0 #ffd0e1}
@@ -574,8 +574,8 @@
       :is(.content,main) :is(h1:not(:has([data-ronote])),.container-header h2,.container-header h3)::after{content:" ⋆˚౨ৎ";color:#ff9dc0;font-weight:400}
       .ronote-search-user:not([data-row]),.rn-dr-panel{${pad}}
       :is([data-rn=trade-tools]>*,[data-rn=trade-proof-bottom]>button){border:1.5px solid ${line}!important;border-radius:99px!important;background:#fff!important;color:#a8135a!important;box-shadow:0 2px 0 #ffd0e1!important}
-      .react-chat-root section{border-radius:18px 0 0 18px!important}
-      :is(.react-chat-dialog-header,div.react-chat-top-radius){border-radius:16px 0 0 16px!important;background:#ff9dc0!important;color:#5c0f36!important}
+      .react-chat-root section{border-radius:18px!important}
+      :is(.react-chat-dialog-header,div.react-chat-top-radius){border-radius:16px!important;background:#ff9dc0!important;color:#5c0f36!important}
       .container-footer .footer{box-sizing:border-box;padding:4px 18px 14px;${pad}}
       html{scrollbar-color:#f79fc0 #ffe3ee!important}
       .left-nav .scroll-y{overflow-x:hidden!important}

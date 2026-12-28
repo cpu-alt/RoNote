@@ -1612,6 +1612,9 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
 `chat.js` pose sur le panneau Chat. Les shadow roots sont fermés : pour le tester, utiliser
 `tools/preview/chat.html` (faux worker, vraies vignettes en `data:`).
 
+**Les bulles** (chat replié, 28 déc.) : 48 px, à 16 px du bord, forme `--rn-chat-r` (4 px pour 2008). Le compteur de non lus (`.react-chat-dialog-unread-badge`, et le deuxième enfant du titre
+« Chat »), le point de présence et la croix sont ceux de Roblox, remis en place en CSS : l'ancien habillage les cachait.
+
 ## Neko, et les thèmes clairs (`common/clair.css`, `neko.css`, `neko.js`, 28 déc.)
 
 - **`clair.css`** : le popup et les réglages sont écrits pour un fond sombre ; ce fichier reprend leurs couleurs écrites en dur, pour Roblox 2008, Roblox 2017 et Neko. Un thème clair
@@ -1649,6 +1652,11 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
   les huit dernières importées ; `pageBgName` dit laquelle de la galerie est choisie. Aucune ne quitte l'appareil (la synchro n'emporte que les réglages).
 - **Un seul dessin** : `rnBackdrop.photo()` (skin.js) rend le calque pour RoNote, Roblox et l'aperçu. Voile, flou, saturation, zoom, cadrage. Dans RoNote, c'est
   `html::before` et l'attribut `data-fond`, posé par skin.js qui lit le stockage lui-même ; sur Roblox, `body::before`.
+- **Une image pour deux fenêtres** (`frame()` dans page-bg.js, `beside()` dans skin.js) : la barre latérale ouvre un fil (`tabs.connect`, nom `ronote-beside`) vers chaque page Roblox
+  de sa fenêtre ; un onglet qui se charge le demande par `ronote:beside`. Elle dit sa taille, la page calcule celle de l'ensemble (`whole`, en pixels de l'écran : les deux n'ont pas le même zoom) et la lui rend.
+  Le calque fait cette taille des deux côtés (`--rn-bw`, `--rn-bh`), accroché à gauche dans la page, à droite dans la barre (`--rn-bl`, `--rn-bx`), toujours par le bas.
+  À l'ouverture et à la fermeture la page change de largeur avant ou après le fil : on attend 1,5 s avant de recalculer, et un écart de moins de 24 px est ignoré, donc l'image ne bouge pas.
+  Même voile des deux côtés : `robloxVeil`, sauf si l'un est clair et l'autre sombre. Vérifié sur une vraie fenêtre Chrome (capture entière), pas dans Firefox.
 - **Lisible** : le voile prend la couleur de fond du thème. Thème Roblox clair : 72 % au moins, son texte est noir. Menu et titres posés à même la page reçoivent un fond.
 - **La galerie** : `python tools/fonds/faire.py` (numpy, tout est dessiné de zéro), 10 à 40 Ko par image.
 

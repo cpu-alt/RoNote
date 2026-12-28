@@ -1887,6 +1887,8 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
   width: 44px; height: 44px; padding: 5px; cursor: var(--rn-hand, pointer);
   border: 1px solid var(--line-2); border-radius: 13px; background: var(--bg, #0a0d13); transition: border-color var(--d-fast);
 }
+html[data-skin=glass]:is(.side-open, .in-panel) #rail .qj-folder { grid-template-columns: 12px 12px; gap: 2px; padding: 3px; }   /* 34 px : à quatre logos de 15, les coins étaient rognés */
+html[data-skin=glass]:is(.side-open, .in-panel) #rail .qj-folder i { width: 12px; height: 12px; border-radius: 4px; }
 .qj-folder:hover, .qj-folder[aria-expanded="true"] { border-color: var(--accent); }
 .qj-folder i { display: grid; place-items: center; width: 15px; height: 15px; overflow: hidden; border-radius: 5px; background: var(--surface-3); color: var(--dim); font-size: 7px; font-weight: 700; font-style: normal; line-height: 1; }
 .qj-folder img, .qj-folder b { grid-area: 1 / 1; }

@@ -1331,7 +1331,7 @@ B.notifications.onClosed?.addListener(async (id, byUser) => {
 
 B.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (typeof msg?.type !== 'string' || !msg.type.startsWith('ronote:')) return;
-  if (msg.type === 'ronote:play-sound') return; // destine au document offscreen
+  if (msg.type === 'ronote:play-sound' || msg.type === 'ronote:beside') return; // destines au document offscreen, a la barre laterale
   (async () => {
     try { sendResponse(await handleMessage(msg, _sender)); }
     catch (e) { console.error('[RoNote]', msg.type, msg.op || '', e); sendResponse({ error: String(e?.message || e) }); }

@@ -8,11 +8,11 @@
  *  une carte de 300 px qui FLOTTE en bas à droite (560 px de haut au plus),
  *  sans pousser la page (7 déc. : poussée, la page perdait 300 px partout et
  *  les trades s'écrasaient) ; elle se replie toute seule au premier clic
- *  ailleurs, et la page s'ouvre chat replié ; replié, une pastille de
- *  44 × 56 px en bas du bord, l'icône seule (le mot « Chat » reste lu par
- *  les lecteurs d'écran), qui sort de quelques pixels au survol. Les
- *  conversations repliées deviennent des pastilles à la photo du joueur,
- *  empilées au-dessus (stack() leur donne leur hauteur). Les
+ *  ailleurs, et la page s'ouvre chat replié ; replié, une bulle ronde de
+ *  48 px en bas à droite, l'icône seule (le mot « Chat » reste lu par les
+ *  lecteurs d'écran). Les conversations repliées sont des bulles à la photo
+ *  du joueur, empilées au-dessus (stack() leur donne leur hauteur), avec
+ *  leurs non lus, la présence, le nom et la croix au survol. Les
  *  fenêtres de conversation de Roblox s'ouvrent à sa gauche. Rangées de 44 px, le point
  *  de présence devient un anneau autour de l'avatar (plus rien ne se
  *  chevauche), textes coupés proprement, rangées hors écran jamais peintes
@@ -53,29 +53,54 @@
     :is(#chat-container,body) .react-chat-root:has(>section[data-rn-wide]>[aria-expanded="true"])>div:first-child{right:440px!important}
     /* les conversations ouvertes : à gauche de la carte, ou à gauche des pastilles quand elle est repliée */
     :is(#chat-container,body) .react-chat-root>div:first-child{right:320px!important}
-    :is(#chat-container,body) .react-chat-root:has(>section>[aria-expanded="false"])>div:first-child{right:52px!important}
-    /* replié : des pastilles de 44 × 56 px sur le bord droit, le chat en bas, les conversations empilées au-dessus */
-    :is(#chat-container,body) .react-chat-root:has(>section>[aria-expanded="false"]){bottom:28px!important}
-    :is(#chat-container,body) .react-chat-root>section:has(>[aria-expanded="false"]),:is(#chat-container,body) section.react-chat-dialog-shell:has(>[aria-expanded="false"]){width:44px!important;height:56px!important;
-      border-radius:16px 0 0 16px!important;border-right:0!important;box-shadow:0 2px 12px rgba(0,0,0,.28)!important;
-      transform:translateX(4px);transition:transform .18s ease}
-    :is(#chat-container,body) .react-chat-root>section:has(>[aria-expanded="false"]):hover,:is(#chat-container,body) section.react-chat-dialog-shell:has(>[aria-expanded="false"]):hover{transform:none}
-    :is(#chat-container,body) section.react-chat-dialog-shell:has(>[aria-expanded="false"]){position:fixed!important;right:0;bottom:var(--rn-b,92px)}
-    /* replié, seul l'en-tête reste : sinon le focus que Roblox donne au champ de message fait défiler la
-       pastille jusqu'à lui, et la photo laisse place à un champ vide */
+    :is(#chat-container,body) .react-chat-root:has(>section>[aria-expanded="false"])>div:first-child{right:80px!important}
+    /* replié : des bulles rondes de 48 px à 16 px du bord (28 déc. ; avant, des onglets coupés par le bord), le chat en bas, les conversations
+       au-dessus. La photo remplit la bulle. Non lus, présence et fermer sont ceux de Roblox, remis en place : ils étaient cachés. */
+    :is(#chat-container,body) .react-chat-root:has(>section>[aria-expanded="false"]){right:16px!important;bottom:20px!important}
+    :is(#chat-container,body) .react-chat-root>section:has(>[aria-expanded="false"]),:is(#chat-container,body) section.react-chat-dialog-shell:has(>[aria-expanded="false"]){width:48px!important;height:48px!important;min-height:0!important;
+      overflow:visible!important;contain:none!important;border-radius:var(--rn-chat-r,50%)!important;box-shadow:0 6px 18px rgba(0,0,0,.34),0 1px 4px rgba(0,0,0,.25)!important;
+      transition:scale .28s cubic-bezier(.3,1.6,.5,1),box-shadow .2s;animation:rn-bubble .32s cubic-bezier(.3,1.5,.5,1) backwards}
+    :is(#chat-container,body) .react-chat-root>section:has(>[aria-expanded="false"]):hover,:is(#chat-container,body) section.react-chat-dialog-shell:has(>[aria-expanded="false"]):hover{scale:1.08;z-index:2}
+    :is(#chat-container,body) .react-chat-root>section:has(>[aria-expanded="false"]):active,:is(#chat-container,body) section.react-chat-dialog-shell:has(>[aria-expanded="false"]):active{scale:.95}
+    @keyframes rn-bubble{from{scale:.5;opacity:0}}
+    @media (prefers-reduced-motion:reduce){:is(#chat-container,body) .react-chat-root>section:has(>[aria-expanded="false"]),:is(#chat-container,body) section.react-chat-dialog-shell:has(>[aria-expanded="false"]){animation:none!important;transition:none}}
+    :is(#chat-container,body) section.react-chat-dialog-shell:has(>[aria-expanded="false"]){position:fixed!important;right:16px;bottom:var(--rn-b,84px)}
+    /* seul l'en-tête reste : sinon le focus que Roblox donne au champ de message fait défiler la bulle
+       jusqu'à lui, et la photo laisse place à un champ vide */
     :is(#chat-container,body) .react-chat-root>section:has(>[aria-expanded="false"])>:not(:first-child),:is(#chat-container,body) section.react-chat-dialog-shell:has(>[aria-expanded="false"])>:not(:first-child){display:none!important}
-    :is(#chat-container,body) .react-chat-root>section>[aria-expanded="false"],:is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"]{height:56px;min-height:0!important;padding:0 0 0 2px!important;
+    :is(#chat-container,body) .react-chat-root>section>[aria-expanded="false"],:is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"]{position:relative;width:100%!important;height:100%!important;min-height:0!important;padding:0!important;overflow:visible!important;
       align-items:center!important;justify-content:center!important;border-radius:inherit!important}
-    :is(#chat-container,body) .react-chat-root>section>[aria-expanded="false"]>*{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-    :is(#chat-container,body) .react-chat-root>section>[aria-expanded="false"]::before{content:"";width:18px;height:18px;background:currentColor;opacity:.85;
+    :is(#chat-container,body) .react-chat-root>section>[aria-expanded="false"]>*{position:absolute!important;inset:0;display:block!important;pointer-events:none}
+    :is(#chat-container,body) .react-chat-root>section>[aria-expanded="false"]>:not(:first-child),:is(#chat-container,body) .react-chat-root>section>[aria-expanded="false"]>:first-child>:first-child{width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    :is(#chat-container,body) .react-chat-root>section>[aria-expanded="false"]::before,:is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"]:not(:has(.react-chat-avatar-headshot img))::before{content:"";width:21px;height:21px;background:currentColor;opacity:.9;
       -webkit-mask:var(--rn-bubble) center/contain no-repeat;mask:var(--rn-bubble) center/contain no-repeat}
-    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"]>:not(.react-chat-dialog-header-main),
-    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-header-main>:not(.react-chat-dialog-avatar-wrap){display:none!important}
-    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-header-main{flex:none!important;justify-content:center}
-    :is(#chat-container,body) section.react-chat-dialog-shell:has(>[aria-expanded="false"]){border-color:color-mix(in srgb,currentColor 14%,transparent)!important;outline:0!important}
-    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"]:not(:has(.react-chat-avatar-headshot img))>*{display:none!important}
-    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"]:not(:has(.react-chat-avatar-headshot img))::before{content:"";width:18px;height:18px;background:currentColor;opacity:.85;
-      -webkit-mask:var(--rn-bubble) center/contain no-repeat;mask:var(--rn-bubble) center/contain no-repeat}
+    /* la conversation : photo pleine, point de présence, pas de titre */
+    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-header-main{position:absolute;inset:0;overflow:visible!important}
+    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-header-main>:not(.react-chat-dialog-avatar-wrap),:is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"]>:not(.react-chat-dialog-header-main,.react-chat-dialog-header-actions){display:none!important}
+    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-avatar-wrap,:is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-avatar-headshot{width:100%!important;height:100%!important;border-radius:inherit!important}
+    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-header-main,:is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-avatar-headshot :is(span,img){width:100%!important;height:100%!important;border-radius:inherit!important}
+    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-header-main{border-radius:inherit!important}
+    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-presence-dot{display:block!important;position:absolute!important;inset:auto 0 0 auto!important;width:13px!important;height:13px!important;box-sizing:border-box;
+      border:2px solid #17181b!important;border-radius:50%!important;background:#22c55e!important;box-shadow:none!important}
+    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-presence-dot[class*="game"]{background:#3b82f6!important}
+    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-presence-dot[class*="studio"]{background:#f97316!important}
+    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-avatar-wrap .react-chat-avatar-headshot{display:block!important;box-shadow:none!important}   /* le point dit déjà la présence */
+    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-presence-dot::before,:is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-presence-dot::after{content:none!important}
+    /* les non lus : le même rouge partout, en haut à droite */
+    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-header-actions{position:absolute!important;inset:0;display:block!important;pointer-events:none}
+    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-unread-badge,:is(#chat-container,body) .react-chat-root>section>[aria-expanded="false"]>:first-child>:nth-child(2){position:absolute!important;top:-4px;right:-4px;box-sizing:border-box;display:grid!important;place-items:center;
+      min-width:19px!important;width:auto!important;height:19px!important;padding:0 5px!important;border:2px solid #17181b!important;border-radius:99px!important;background:#f0384b!important;color:#fff!important;font:700 11px/1 system-ui,sans-serif!important}
+    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-unread-badge *,:is(#chat-container,body) .react-chat-root>section>[aria-expanded="false"]>:first-child>:nth-child(2) *{all:unset;color:#fff!important;font:inherit!important}
+    /* fermer : la croix de Roblox, au survol */
+    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-header-actions>button:not(:last-child){display:none!important}
+    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-header-actions>button:last-child{position:absolute!important;top:-5px;left:-5px;width:20px!important;height:20px!important;min-width:0!important;padding:0!important;border:0!important;border-radius:50%!important;
+      background:#2a2c31!important;color:#fff!important;box-shadow:0 1px 5px rgba(0,0,0,.45)!important;opacity:0;scale:.6;pointer-events:auto;transition:opacity .15s,scale .2s cubic-bezier(.3,1.6,.5,1)}
+    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-header-actions>button:last-child *{color:#fff!important;font-size:12px!important}
+    :is(#chat-container,body) section.react-chat-dialog-shell:has(>[aria-expanded="false"]):hover .react-chat-dialog-header-actions>button:last-child,:is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"] .react-chat-dialog-header-actions>button:last-child:focus-visible{opacity:1;scale:1}
+    /* le nom, à gauche de la bulle */
+    :is(#chat-container,body) section.react-chat-dialog-shell>[aria-expanded="false"]::after{content:attr(aria-label);position:absolute;right:calc(100% + 10px);top:50%;translate:6px -50%;max-width:200px;padding:6px 11px;border-radius:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+      background:#1b1c20;color:#fff;font:600 12.5px/1.3 "Builder Sans",system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .15s,translate .2s}
+    :is(#chat-container,body) section.react-chat-dialog-shell:has(>[aria-expanded="false"]):hover>[aria-expanded="false"]::after{opacity:1;translate:0 -50%}
     :is(#chat-container,body){--rn-bubble:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.9 20A9 9 0 1 0 4 16.1L2 22Z'/%3E%3C/svg%3E")}
     :is(#chat-container,body) .react-chat-thread-list{scrollbar-width:thin;scrollbar-gutter:stable;overscroll-behavior:contain}
     :is(#chat-container,body) .react-chat-row{min-height:44px;padding:6px 12px!important;gap:10px!important;
@@ -194,17 +219,16 @@
     }
   }
 
-  /** Les conversations repliées s'empilent au-dessus du chat, sur le bord droit (64 px chacune). */
+  /** Les conversations repliées s'empilent au-dessus du chat, à droite (64 px chacune : les oreilles de Neko débordent des 48). */
   function stack(root) {
     const main = root.querySelector('.react-chat-root>section');
     if (!main) return;
     const open = main.firstElementChild?.getAttribute('aria-expanded') === 'true';
-    let b = open ? innerHeight - main.getBoundingClientRect().top + 8 : 28 + 64;
+    let b = open ? innerHeight - main.getBoundingClientRect().top + 10 : 20 + 64;
     for (const d of root.querySelectorAll('section.react-chat-dialog-shell')) {
       if (d.firstElementChild?.getAttribute('aria-expanded') !== 'false') continue;
       const v = b + 'px';
       if (d.style.getPropertyValue('--rn-b') !== v) d.style.setProperty('--rn-b', v);
-      d.title = d.getAttribute('aria-label') || '';
       b += 64;
     }
   }

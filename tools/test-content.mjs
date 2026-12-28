@@ -35,7 +35,7 @@ function check(label, got, expected) {
 
 /** Un élément de page suffisamment complet pour survivre au chargement. */
 const node = () => ({
-  style: {}, dataset: {}, className: '', textContent: '', innerText: '',
+  style: { setProperty() {}, removeProperty() {} }, dataset: {}, className: '', textContent: '', innerText: '',
   children: [], childNodes: [], hidden: false,
   classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
   appendChild() {}, remove() {}, insertAdjacentElement() {},

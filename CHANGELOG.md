@@ -7,6 +7,9 @@ l'utilisateur, pas la liste des commits.
 
 - **Tout le trade à l’écran, sans défiler ni dézoomer** : les totaux d’un côté tiennent sur une seule ligne, les images des items s’ajustent à la hauteur de ta fenêtre, et Accept, Counter, Decline restent toujours visibles. Dans tous les thèmes.
 - **Chaque partie du trade dans son cadre** : ce que tu donnes, ce que tu reçois, et les écarts de RAP et de Value entre les deux, à la même largeur. Pareil quand tu composes un trade : les deux inventaires et les deux offres ont chacun leur cadre (thèmes Liquid Glass, Void, Neko, Roblox 2017 et 2008).
+- **Ton image de fond, une seule pour la page et la barre latérale** : elle traverse les deux sans coupure, avec la même teinte. Ouvre, ferme ou élargis la barre : l’image ne bouge pas.
+- **Bulles de chat refaites** : rondes, avec la photo en grand, le nombre de messages non lus (il était caché), la présence, et au survol le nom et une croix pour fermer. À la forme de chaque thème.
+- **Avec une image de fond**, les textes gris de RoNote et les écarts de RAP et de Value restent lisibles.
 - **Roblox en clair** : les petits boutons « # » et Rolimon’s en haut d’un trade étaient gris et peu lisibles.
 
 ## v2.22.0 : sept thèmes, un nouveau logo et quatre langues de plus
