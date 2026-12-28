@@ -2,9 +2,8 @@
  * ==========================================================================
  *  LES THÈMES RONOTE
  * --------------------------------------------------------------------------
- *  Cinq, chacun avec son idée : Liquid Glass, Void, Roblox 2008, Neuronal,
- *  Classique. Un thème
- *  choisit l'interface (popup, réglages, Mass send) et règle d'un coup ce que
+ *  Six, chacun avec son idée : Liquid Glass, Void, Neko, Neuronal, Classique,
+ *  Roblox 2008. Un thème choisit l'interface (popup, réglages, Mass send) et règle d'un coup ce que
  *  RoNote ajoute sur Roblox : bandeau des écarts, colonne des listes, badge
  *  « projected ». Les thèmes à image (Casino, Océan…) sont partis le 28 déc.
  *
@@ -50,13 +49,16 @@ export const THEMES = [
     swatch: globalThis.rnBackdrop?.VIDE || '#000',
     settings: { ...base, bannerGain: '#7fe3b4', bannerLoss: '#ff929f', bannerSize: 'm',
       listStyle: 'text', listGain: '', listLoss: '', projectedColor: '#f2cf8d', projectedShape: 'circle' } },
-  { id: 'retro', name: 'Roblox 2008', desc: 'Des studs, des briques et des fenêtres grises, comme à l’époque. Dans RoNote et sur Roblox.', ui: 'retro',
-    scene: FILM, swatch: 'linear-gradient(#a9d3f3,#c4e6fb 60%,#4b974b 60%)',
-    settings: { ...base, bannerGain: '#37c653', bannerLoss: '#f0483c', projectedColor: '#f5cd30' } },
+  { id: 'neko', name: 'Neko', desc: 'Tout rose, tout blanc. Des oreilles sur les cartes, des coussinets partout, et un chat qui te regarde.', ui: 'neko',
+    scene: FILM, swatch: 'linear-gradient(#ff9cc3,#ffd3e4)',
+    settings: { ...base, bannerGain: '#1f9d69', bannerLoss: '#e0562c', projectedColor: '#ffb93d', projectedShape: 'circle' } },
   { id: 'neuronal', name: 'Neuronal', desc: 'Un réseau de neurones derrière la page. Chaque clic envoie un signal, et les cartes s’allument à son passage.', ui: 'neuronal', scene: NET, swatch: '#0c0d10', settings: { ...base } },
   { id: 'classic', name: 'Classique', desc: 'Le RoNote d’origine : bleu nuit, simple, sans décor.', ui: 'classic',
     scene: '<span class="sc-card"><i><u class="me"></u><s></s></i><b>+94.4%</b><i><u></u><u></u></i><i><u></u><u></u><u></u></i></span>', swatch: 'radial-gradient(90% 60% at 100% 0,#1b2c5566,transparent 70%),radial-gradient(70% 50% at 0 100%,#2a1a4a44,transparent 70%),#0a0d13',
-    settings: { ...base, bannerGain: '#22e57a', bannerLoss: '#ff4d5e', projectedColor: '#ffc400' } }
+    settings: { ...base, bannerGain: '#22e57a', bannerLoss: '#ff4d5e', projectedColor: '#ffc400' } },
+  { id: 'retro', name: 'Roblox 2008', desc: 'Des studs, de grosses briques et des fenêtres grises, comme à l’époque.', ui: 'retro',
+    scene: FILM, swatch: 'linear-gradient(#a9d3f3,#c4e6fb 60%,#4b974b 60%)',
+    settings: { ...base, bannerGain: '#37c653', bannerLoss: '#f0483c', projectedColor: '#f5cd30' } }
 ];
 
 /** Ne garde d'un fichier importé que ce qu'un thème a le droit de régler. */

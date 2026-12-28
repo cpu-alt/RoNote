@@ -411,9 +411,79 @@
     :host([data-rn=profile-strip]) .p{height:28px;border-radius:3px;border:1px solid #2c3138;background-color:#e4e7eb;box-shadow:inset 1px 1px 0 #fff,inset -1px -2px 0 rgba(0,0,0,.2)}
     :host([data-rn=profile-strip]) .p .k{opacity:.8}`;
 
-  /** 2008 n'avait pas de thème sombre : la page passe en clair, et reprend le sien quand on quitte ce style. */
+  /* --------------------------------- Neko ---------------------------------- */
+
+  /** Rose et blanc (common/neko.css) : la page est une feuille blanche sur le papier à pattes, et les avatars portent des oreilles. */
+  function nekoPage() {
+    const url = (body, box) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}">${body}</svg>`)}")`;
+    const paw = (c, o = 1) => `<g fill="${c}" fill-opacity="${o}"><ellipse cx="12" cy="15.6" rx="5" ry="4.1"/><ellipse cx="5.2" cy="10.6" rx="1.9" ry="2.5" transform="rotate(-24 5.2 10.6)"/><ellipse cx="9.4" cy="6.9" rx="1.95" ry="2.7" transform="rotate(-8 9.4 6.9)"/><ellipse cx="14.6" cy="6.9" rx="1.95" ry="2.7" transform="rotate(8 14.6 6.9)"/><ellipse cx="18.8" cy="10.6" rx="1.9" ry="2.5" transform="rotate(24 18.8 10.6)"/></g>`;
+    const ear = (flip) => url(`<g${flip ? ' transform="matrix(-1 0 0 1 26 0)"' : ''}><path d="M2 22C1.5 12 3 4 5 1.8 6 .7 7.500.8 8.600 1.900 14 7 20 13 24.500 22z" fill="#e23580"/><path d="M6.200 19C6 13 6.600 8.500 7.400 6.600 11 10 14.500 14 17 19z" fill="#ffb3cd"/></g>`, '0 0 26 22');
+    const paper = url(`<g transform="translate(14 12) rotate(-18 12 12)">${paw('#fff', .62)}</g><g transform="translate(82 70) rotate(22 12 12) scale(1.15)">${paw('#fff', .62)}</g><path d="M96 22c-3-4-9-1-6 4l6 6 6-6c3-5-3-8-6-4zM30 84c-2-3-7-1-5 3l5 5 5-5c2-4-3-6-5-3z" fill="#ff9dc0" fill-opacity=".34"/>`, '0 0 128 112');
+    const line = '#ffc7db', pad = `background:#fff!important;border:1.5px solid ${line}!important;border-radius:18px!important;box-shadow:0 8px 24px rgba(214,50,120,.16)!important`, main = 'linear-gradient(#ea4a90,#d42873)', gloss = 'inset 0 1.5px 0 rgba(255,255,255,.45),0 3px 8px rgba(214,40,115,.3)';
+    const head = ':is(.rbx-header .avatar-headshot,.left-nav .avatar-headshot,.content .user-profile-header-details-avatar-container,.trade-row .avatar,.friends-carousel-tile .avatar,.avatar-card .avatar)';
+    return `html:not([data-rn-bg]) body{background:transparent!important}
+      html:not([data-rn-bg]) body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;contain:strict;background:${paper} 0 0/150px 131px,linear-gradient(#ffd0e2,#ffe3ee)}
+      :is(${PAGE}){--color-surface-0:#fff!important;--color-surface-100:#fff7fa!important;--color-surface-200:#fff0f6!important;--color-surface-300:#ffe0ec!important}
+      html:not([data-rn-bg]) :is(.content,#content):not(:is(.content,#content) *){background:rgba(255,255,255,.86)!important;box-shadow:0 0 0 14px rgba(255,255,255,.86);border-radius:6px}
+      .rbx-header.navbar-fixed-top{background:linear-gradient(#ff8db6,#ff7fac)!important;border-bottom:0!important;box-shadow:0 2px 12px rgba(214,50,120,.25)!important}
+      .rbx-header .navbar-brand>span{filter:url(#gl-logo)}
+      .rbx-header :is(ul.rbx-navbar,ul.navbar-right) :is(a,button,.text-header,[class*=icon-]){color:#5c0f36!important}
+      .rbx-header :is(.rbx-navbar-signup,.rbx-navbar-login){border:0!important;border-radius:99px!important;background:#fff!important;color:#a8135a!important}
+      .cart-number-container{background:#d42873!important}
+      #navbar-search-input{border:0!important;border-radius:99px!important;background:#fff!important;color:#4c1632!important}
+      :is(${PANE}){background:linear-gradient(#ffb3cf,#ffd0e2)!important;border-right:0!important;box-shadow:2px 0 14px rgba(214,50,120,.14)!important}
+      .left-nav :is(a,li>button){margin-block:2px;border-radius:99px!important;color:#6d1540!important}
+      .left-nav :is(a,li>button) *{color:inherit!important}
+      .left-nav :is(a,li>button):hover{background:rgba(255,255,255,.5)!important}
+      .left-nav a[class*="bg-shift-"]{background:#fff!important;color:#cf1f6e!important;box-shadow:0 3px 10px rgba(160,25,85,.2)}
+      ${OVER}{${pad};backdrop-filter:none!important}
+      ${THUMB}{border:1.5px solid ${line};border-radius:18px!important;overflow:hidden;background:linear-gradient(#fff5f9,#ffe3ee)!important;transition:translate .3s cubic-bezier(.3,1.6,.5,1),box-shadow .2s}
+      :is(.item-card-container,.game-card-container):hover ${THUMB.replace(':is(.content,main) ', '')}{translate:0 -3px;box-shadow:0 10px 22px rgba(214,50,120,.25)}
+      ${BTN}{border:1.5px solid ${line}!important;border-radius:99px!important;background:#fff!important;color:#a8135a!important;box-shadow:0 2px 0 #ffd0e1!important}
+      ${BTN} *{color:inherit!important}
+      :is(${BTN}):hover{background:#fff0f6!important;border-color:#f79fc0!important}
+      :is(.content,main) :is(.scroller,.spacer){background:none!important}
+      :is(.content,main,.modal-content,[role=dialog],#rn) :is([class*="btn-primary-"],[class*="btn-cta-"],[class*="btn-growth-"],.foundation-web-button[class*="bg-action-emphasis"],.foundation-web-button[class*="bg-action-success"],.shopping-cart-buy-button button,button.PurchaseButton){border-color:transparent!important;border-radius:99px!important;background:${main}!important;color:#fff!important;box-shadow:${gloss}!important}
+      :is(.content,main) :is(h1,h2,.container-header h3,.section-title){color:#6d1f45!important}
+      .content .rbx-tabs-horizontal>.nav-tabs{border:0!important;border-radius:99px;background:#ffe3ee!important;box-shadow:none!important}
+      .content .nav-tabs>.rbx-tab>.rbx-tab-heading{border:0!important;border-radius:99px!important;box-shadow:none!important}
+      .content .nav-tabs>.rbx-tab:is(.active,:has(>.active))>.rbx-tab-heading{background:${main}!important;box-shadow:${gloss}!important}
+      .content .nav-tabs>.rbx-tab:is(.active,:has(>.active))>.rbx-tab-heading *{color:#fff!important}
+      .content :is(ul.menu-vertical,.section-content,table.summary,.messages-list,.message-list,.group-list,.group-section-content,.stack-row,.avatar-card-container,.trade-row-list,.trade-list-detail-offer){border-color:${line}!important;border-radius:18px!important}
+      .trade-row-list .trade-row{border-radius:14px}
+      .trade-row-list .trade-row:hover{background:#fff0f6!important}
+      .trade-row-list .trade-row.selected{background:#ffe0ec!important;box-shadow:inset 4px 0 0 #e23580}
+      :is(.content,main) button[aria-pressed][aria-pressed="true"]:is(.foundation-web-button,[class*="bg-inverse-surface"]){background:${main}!important;color:#fff!important;box-shadow:${gloss}!important}
+      :is(.content,main) :is(input.form-control,textarea.form-control,.input-group,.input-dropdown-btn){border:1.5px solid ${line}!important;border-radius:14px!important;background:#fff!important}
+      :is(.content,main) a:is(.text-link,.text-name){color:#cf1f6e!important}
+      ::selection{background:#ff9dc0;color:#4c1632}
+      ${head}{position:relative;overflow:visible!important}
+      ${head}::before{content:"";position:absolute;z-index:2;left:-2%;right:-2%;top:-16%;height:34%;pointer-events:none;background:${ear(false)} 0 0/36% 100% no-repeat,${ear(true)} 100% 0/36% 100% no-repeat}
+      .ronote-search-user:not([data-row]),.rn-dr-panel{${pad}}
+      :is([data-rn=trade-tools]>*,[data-rn=trade-proof-bottom]>button){border:1.5px solid ${line}!important;border-radius:99px!important;background:#fff!important;color:#a8135a!important;box-shadow:0 2px 0 #ffd0e1!important}
+      .react-chat-root section{border-radius:18px 0 0 18px!important}
+      :is(.react-chat-dialog-header,div.react-chat-top-radius){border-radius:16px 0 0 16px!important;background:#ff9dc0!important;color:#5c0f36!important}
+      .container-footer .footer{box-sizing:border-box;padding:4px 18px 14px;${pad}}
+      html{scrollbar-color:#f79fc0 #ffe3ee!important}
+      .left-nav .scroll-y{overflow-x:hidden!important}`;
+  }
+  const NEKO_PANEL = `:host(:is([data-rn="item-sell"],[data-rn="profile-card"])) :is(.box,.pane){border:1.5px solid #ffc7db;border-radius:18px;background:#fff;box-shadow:0 6px 18px rgba(214,50,120,.14)}
+    :host(:is([data-rn="item-sell"],[data-rn="profile-card"],[data-rn="proof-panel"])) :is(.go,.s,.b,.send){border-radius:99px}
+    :host([data-rn=delta]) .cell{border-radius:99px;background:#ffe9f1;color:#84435f;box-shadow:inset 0 0 0 1.5px #ffc7db;text-shadow:none;backdrop-filter:none}
+    :host([data-rn=delta]) .cell[data-tone=up]{background:#d6f5e6;color:#0c5a3a;box-shadow:inset 0 0 0 1.5px #a5e3c6}:host([data-rn=delta]) .cell[data-tone=up] .arrow{background:#1f9d69}
+    :host([data-rn=delta]) .cell[data-tone=down]{background:#ffe2d6;color:#8f2606;box-shadow:inset 0 0 0 1.5px #f8bfa8}:host([data-rn=delta]) .cell[data-tone=down] .arrow{background:#d9501f}
+    :host(#ronote-nav-players){border-top-color:rgba(255,255,255,.6)}:host(#ronote-nav-players) :is(.h,.e,.who,.b,.av i){color:#6d1540}
+    :host(#ronote-nav-players) .u{border-radius:99px}:host(#ronote-nav-players) .u:hover{background:rgba(255,255,255,.5)}
+    :host([data-rn=profile-card]) .c{--ac:#cf1f6e;--good:#12744c;--bad:#b4320c;border-radius:20px;background:#fff;box-shadow:inset 0 0 0 1.5px #ffc7db}
+    :host([data-rn=profile-card]) .c.tier::after{display:none}
+    :host([data-rn=profile-card]) .b{border:1.5px solid #ffc7db;background:#fff;color:#a8135a}:host([data-rn=profile-card]) .b:hover{background:#fff0f6}
+    :host([data-rn=profile-strip]) .p{border-radius:99px}`;
+
+  /** 2008 et Neko n'ont pas de thème sombre : la page passe en clair, et reprend le sien quand on quitte ce style. */
   const NIGHT = [['dark-theme', 'light-theme'], ['color-mode-dark', 'color-mode-light']];
   let changed = [];
+  /** Les thèmes peints en CSS seul : clairs, sans verre. */
+  const plain = () => ['retro', 'neko'].includes(settings.uiTheme);
   function day(on) {
     const c = document.body?.classList; if (!c) return;
     if (on) { for (const pair of NIGHT) if (c.replace(...pair) && !changed.includes(pair)) changed.push(pair); }
@@ -426,12 +496,19 @@
   function last() {
     const root = document.documentElement;
     if (root.lastElementChild !== style) root.append(style);
-    if (!document.body) new MutationObserver((_, eye) => { if (document.body) { eye.disconnect(); if (settings.uiTheme === 'retro') day(true); if (style.isConnected) last(); } }).observe(root, { childList: true });
+    if (!document.body) new MutationObserver((_, eye) => { if (document.body) { eye.disconnect(); if (plain()) day(true); if (style.isConnected) last(); } }).observe(root, { childList: true });
   }
 
   let mark = null;
   /** Le logo en verre : un filtre éclaire le relief des lettres, et la lumière suit la souris dans la barre du haut. */
   function logo(p) {
+    if (settings.uiTheme === 'neko') {                              // des lettres blanches, cernées de rose
+      mark ??= document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      mark.setAttribute('aria-hidden', 'true'); mark.style.cssText = 'position:absolute;width:0;height:0;pointer-events:none';
+      mark.innerHTML = '<filter id="gl-logo" x="-10" y="-10" width="150" height="60" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="1.6" result="k"/><feOffset in="k" dy="1" result="k2"/><feFlood flood-color="#d42873"/><feComposite in2="k" operator="in" result="rose"/><feFlood flood-color="#d42873"/><feComposite in2="k2" operator="in" result="pied"/><feFlood flood-color="#fff"/><feComposite in2="SourceAlpha" operator="in" result="blanc"/><feMerge><feMergeNode in="pied"/><feMergeNode in="rose"/><feMergeNode in="blanc"/></feMerge></filter>';
+      if (!mark.isConnected) document.body.append(mark);
+      return;
+    }
     if (settings.uiTheme === 'retro') {                             // des lettres rouges, un filet blanc, un filet noir
       mark ??= document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       mark.setAttribute('aria-hidden', 'true'); mark.style.cssText = 'position:absolute;width:0;height:0;pointer-events:none';
@@ -461,19 +538,19 @@
 
   function apply() {
     if (!alive()) return;
-    const old = settings.uiTheme === 'retro';
+    const old = plain(), neko = settings.uiTheme === 'neko';
     if (!old && !['glass', 'void'].includes(settings.uiTheme)) { off(); return; }
     const ready = document.body && document.readyState !== 'loading';
     if (!ready) { document.addEventListener('DOMContentLoaded', apply, { once: true }); if (!seen && !old) return; }
     if (old) day(true);
-    const p = old ? { page: [255, 255, 255], high: [219, 225, 231], accent: [13, 105, 172] } : ready ? palette() : seen;
+    const p = neko ? { page: [255, 255, 255], high: [255, 224, 236], accent: [207, 31, 110] } : old ? { page: [255, 255, 255], high: [219, 225, 231], accent: [13, 105, 172] } : ready ? palette() : seen;
     if (!style) { style = document.createElement('style'); style.dataset.rn = 'page-glass'; }
     // La classe du body bouge aussi pour un menu ou une fenêtre : on ne repeint que si les couleurs ont changé.
     const now = JSON.stringify([p, settings.glassBg, settings.uiTheme, settings.robloxLight]);
     if (now !== look) {
       look = now;
-      style.textContent = old ? oldPage() : pageCss(p);
-      coat.replaceSync(old ? OLD_PANEL : panelCss(p));
+      style.textContent = neko ? nekoPage() : old ? oldPage() : pageCss(p);
+      coat.replaceSync(neko ? NEKO_PANEL : old ? OLD_PANEL : panelCss(p));
     }
     // Le popup prend les couleurs du compte (`robloxBg`) ; écrit seulement quand le thème Roblox change.
     if (ready && !old && JSON.stringify(p) !== JSON.stringify(seen)) { seen = p; B.storage.local.set({ robloxLook: p, robloxBg: duo(p, 'roblox', true).join(' ') }).catch(() => {}); }

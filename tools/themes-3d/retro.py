@@ -20,10 +20,10 @@ def studs(xs,zs,y,M=np.eye(4)):
         for z in zs: v,nn,f,uv,_=S0; o.append([(v+[x,y,z])@M[:3,:3].T+M[:3,3],nn@M[:3,:3].T,f,uv,None])
     return o
 def brique(x,z,l,p,y,ht=1.2,M=np.eye(4)): return [bloc(x,x+l,y,y+ht,z,z+p,M=M)]+studs(np.arange(l)+x+.5,np.arange(p)+z+.5,y+ht,M)
-V,J,B,G,R,K,W='4b974b','f5cd30','0d69ac','a4bd47','c4281c','16181c','f2f3f3'
+V2='2f9e44'; V,J,B,G,R,K,W='4b974b','f5cd30','0d69ac','a4bd47','c4281c','16181c','f2f3f3'
 def perso(u):
-    M=tr(5.2,0,1.6)@ry(-.42+u*.16); o={J:[],B:[],G:[],K:[]}
-    o[G]+=[bloc(-1,-.02,.0,2,-.5,.5,.05,M),bloc(.02,1,.0,2,-.5,.5,.05,M)]
+    M=tr(4.5,1.6,.9)@ry(-.2+u*.18); o={J:[],B:[],G:[],K:[]}
+    o[G]+=[bloc(-1,-.02,2.,3.,-.5,1.5,.05,M),bloc(.02,1,2.,3.,-.5,1.5,.05,M)]
     o[B]+=[bloc(-1,1,2,4,-.5,.5,.05,M)]
     o[J]+=[bloc(1.02,2,2,4,-.5,.5,.05,M)]
     # l'autre bras salue
@@ -39,11 +39,11 @@ def perso(u):
     return o
 def decor():
     o={V:[],J:[],B:[],R:[],W:[]}
-    o[V]+=[bloc(-26,22,-1.2,0,-20,14)]+studs(np.arange(-26,22)+.5,np.arange(-20,14)+.5,0)
-    o[R]+=brique(7.4,-4,6,2,0)+brique(9.4,-4,4,2,2.4); o[B]+=brique(8.4,-4,5,2,1.2)+brique(-15,-13,4,2,0); o[J]+=brique(10.4,-4,3,2,3.6)+brique(7.4,-1.6,2,2,0)
-    o[W]+=brique(11.4,-4,2,2,4.8)+brique(-14,-13,2,2,1.2)
+    o[V]+=[bloc(-34,56,-1.2,0,-46,14)]+studs(np.arange(-34,56)+.5,np.arange(-46,14)+.5,0)
+    # le mur : de grosses briques, une par couleur, montées en quinconce
+    for c,x,z,l,p,y in ((W,-1,-1,3,3,0),(J,2,-1,4,3,0),(B,6,-1,7,3,0),(R,1,-1,6,3,1.8),(V2,7,-1,5,3,1.8),(J,8.6,-1,3,3,3.6)): o.setdefault(c,[]).extend(b for b in brique(x,z,l,p,y,1.8) if not (c==R and np.ptp(b[0][:,0])<1 and 3<b[0][:,0].mean()<6))
     n=[]
-    for x,y,z,l,p,q in [(-27,5.2,-62,13,1.5,4),(-24,6.6,-62,7,1.4,4),(-8,7,-70,10,1.3,4),(-6,8.2,-70,5,1.2,4),(17,5.4,-66,10,1.5,4),(19,6.8,-66,5,1.4,4)]: n.append(bloc(x,x+l,y,y+p,z,z+q,.2))
+    for x,y,z,l,p,q in [(-12,6.6,-62,13,1.5,4),(-9,8.0,-62,7,1.4,4),(10,8.4,-70,9,1.3,4),(12,9.6,-70,5,1.2,4),(38,6.9,-64,13,1.6,4),(41,8.4,-64,6,1.4,4)]: n.append(bloc(x,x+l,y,y+p,z,z+q,.2))
     return o,n
 def obj(tag,L,b,D):
     f=f'{sys.argv[1]}/_{tag}.ply'; v,nn,fa,uv=cat(L); ecrire(f,v,nn,fa,uv); D[tag]={'type':'ply','filename':f,'bsdf':b}
@@ -54,14 +54,14 @@ fixe,nuages=decor(); im=[]
 for k in range(n):
     u=0 if n==1 else k/(n-1)*2-1
     D={'type':'scene','i':{'type':'path','max_depth':7},'ciel':{'type':'envmap','bitmap':mi.Bitmap(sky),'scale':1.},
-       'soleil':{'type':'directional','direction':[-.55,-1,-.62],'irradiance':{'type':'rgb','value':[3.5,3.25,2.8]}}}
+       'soleil':{'type':'directional','direction':[.5,-1,-.85],'irradiance':{'type':'rgb','value':[4.3,3.95,3.4]}}}
     P=perso(u)
     for i,c in enumerate({*fixe,*P}): 
         L=fixe.get(c,[])+P.get(c,[])
         if L: obj(f'm{i}',L,plast(c),D)
     obj('nu',nuages,{'type':'diffuse','reflectance':{'type':'rgb','value':.95}},D)
-    a=u*.13; cam=A([1.5+np.sin(a)*27,5.4,1+np.cos(a)*27]); 
-    D['c']={'type':'perspective','fov':38,'fov_axis':'x','to_world':T().look_at(origin=cam.tolist(),target=[1.5,3.2,0],up=[0,1,0]),'film':{'type':'hdrfilm','width':w,'height':h,'rfilter':{'type':'gaussian'}},'sampler':{'type':'independent'}}
+    a=-.34+u*.12; but=A([1.6,3.75,0]); cam=but+A([np.sin(a)*26,2.5,np.cos(a)*26]); 
+    D['c']={'type':'perspective','fov':40,'fov_axis':'x','to_world':T().look_at(origin=cam.tolist(),target=(but+A([.2,.55,0])).tolist(),up=[0,1,0]),'film':{'type':'hdrfilm','width':w,'height':h,'rfilter':{'type':'gaussian'}},'sampler':{'type':'independent'}}
     s=mi.load_dict(D); r=mi.render(s,spp=spp,seed=k)
     r=mi.OptixDenoiser([w,h])(r[...,:3])
     r=A(mi.Bitmap(r).convert(mi.Bitmap.PixelFormat.RGB,mi.Struct.Type.UInt8,True)); im.append(Image.fromarray(r))

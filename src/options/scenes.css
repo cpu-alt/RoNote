@@ -56,13 +56,22 @@
   width: 164px; aspect-ratio: 1; transform: translate(calc(-50% + var(--x) * 5px), calc(-50% + var(--y) * 4px)) rotate(-7deg);
   background: radial-gradient(closest-side, #000 50%, #fff 52.5%, rgba(190, 182, 255, .5) 56%, rgba(130, 118, 230, .2) 72%, transparent); mask: linear-gradient(#000 53%, transparent 63%);
 }
-/* --- Roblox 2008 : un vieux baseplate au soleil, et un bonhomme qui salue. Le nom et la phrase sont dans une fenêtre d'époque. */
-#themes [data-theme=retro] { grid-column: 1 / -1; min-height: clamp(236px, 30cqi, 390px); align-items: flex-start; gap: 0; --halo: linear-gradient(#6db1ea, #4b974b); --rim: rgba(20, 40, 20, .45); --lit: rgba(255, 255, 255, .9); --ring: #f5cd30; border-radius: 10px; }
+/* --- Roblox 2008 : un mur de grosses briques sur un vieux baseplate, un bonhomme assis dessus qui salue, et un grand titre dans le ciel. */
+#themes [data-theme=retro] { grid-column: 1 / -1; min-height: clamp(236px, 30cqi, 390px); align-items: flex-start; justify-content: flex-start; gap: 0; --halo: linear-gradient(#6db1ea, #4b974b); --rim: rgba(20, 40, 20, .45); --lit: rgba(255, 255, 255, .9); --ring: #f5cd30; border-radius: 10px; }
 [data-theme=retro] .sc-film { --film: url(../assets/theme-retro.webp); --wide: 1100 / 408; left: auto; right: 0; top: 50%; translate: 0 -50%; }
 #themes [data-theme=retro] .th-sw { overflow: clip; }
-#themes [data-theme=retro] :is(.th-name, small) { box-sizing: border-box; width: min(214px, 38cqi + 4px); min-width: 176px; border: 1px solid #2c3138; font-family: Verdana, sans-serif; }
-#themes [data-theme=retro] .th-name { padding: 6px 10px; border-radius: 4px 4px 0 0; background: #2f6094; box-shadow: inset 0 1px 0 #7ea3c9; font-size: 13px; font-weight: 700; letter-spacing: 0; }
-#themes [data-theme=retro] small { margin-top: -1px; padding: 8px 10px 10px; border-radius: 0 0 4px 4px; background: #dfe3e8; box-shadow: inset 0 1px 0 #fff, 0 3px 0 rgba(0, 0, 0, .22); color: #1d2126; font-size: 11px; line-height: 1.45; }
+#themes [data-theme=retro] :is(.th-name, small) { width: min(300px, 45cqi); color: #fff; text-shadow: 0 1px 0 #17324a, 1px 0 0 #17324a, 0 -1px 0 #17324a, -1px 0 0 #17324a, 1px 1px 0 #17324a, -1px -1px 0 #17324a, 0 3px 0 rgba(10, 30, 50, .45); }
+#themes [data-theme=retro] .th-name { margin-bottom: 4px; font: 700 clamp(26px, 5.6cqi, 46px)/1.05 "Comic Sans MS", "Comic Sans", "Comic Neue", Verdana, sans-serif; letter-spacing: -.02em; }
+#themes .live[data-theme=retro] small { width: min(230px, 40cqi); color: #0f2f4a; text-shadow: none; font: 700 11px/1.5 Verdana, sans-serif; }
+
+/* --- Neko : le chat salue, ses coussinets en avant. */
+#themes [data-theme=neko] { grid-column: 1 / -1; min-height: clamp(236px, 30cqi, 390px); justify-content: center; --halo: linear-gradient(#ff8fba, #ffd0e2); --rim: rgba(255, 255, 255, .6); --lit: #fff; --ring: #e23580; border-radius: 30px; }
+[data-theme=neko] .sc-film { --film: url(../assets/theme-neko.webp); --wide: 1100 / 408; left: auto; right: 0; top: 50%; translate: 0 -50%; }
+#themes [data-theme=neko] .th-sw { overflow: clip; }
+#themes [data-theme=neko] :is(.th-name, small) { width: min(290px, 44cqi); color: #5c0f36; }
+#themes [data-theme=neko] .th-name { font-size: clamp(26px, 5cqi, 44px); font-weight: 800; letter-spacing: -.03em; line-height: 1; margin-bottom: 6px; }
+#themes [data-theme=neko] .th-name .ic { color: #5c0f36; width: 24px; height: 24px; }
+#themes [data-theme=neko] small { font-weight: 600; font-size: 12.5px; }
 
 /* --- Neuronal : le réseau entier, vu du cœur. L'influx part du centre et allume les couronnes l'une après l'autre. */
 #themes [data-theme=neuronal] { --halo: radial-gradient(closest-side, #3d8eff, transparent); --rim: rgba(190, 205, 235, .16); --lit: #7db4ff; --ring: #3d8eff; }

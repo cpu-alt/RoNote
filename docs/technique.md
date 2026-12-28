@@ -1611,6 +1611,14 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
 `chat.js` pose sur le panneau Chat. Les shadow roots sont fermés : pour le tester, utiliser
 `tools/preview/chat.html` (faux worker, vraies vignettes en `data:`).
 
+## Neko, et les thèmes clairs (`common/clair.css`, `neko.css`, `neko.js`, 28 déc.)
+
+- **`clair.css`** : le popup et les réglages sont écrits pour un fond sombre ; ce fichier reprend leurs couleurs écrites en dur, pour Roblox 2008 et Neko. Un thème clair
+  de plus : ses jetons (`--on-accent`, `--win-soft`, `--loss-soft`…), sa feuille, et une ligne dans `LOOKS` (skin.js).
+- **Neko** : l'onglet ouvert est la goutte de glass.js avec des oreilles ; `neko.js` ne fait que la patte du clic. Sur Roblox, `nekoPage()` (page-glass.js), page claire
+  forcée comme en 2008. Le gain et la perte y sont vert et orangé : du rouge se perdrait dans le rose.
+- **La 3D** : `tools/themes-3d/neko.py` (surfaces lisses par distances signées) donne la tuile et `assets/neko.webp`, le chat détouré.
+
 ## L'arrière-plan (`options/fond.js`, `common/skin.js`, `content/page-bg.js`, 28 déc.)
 
 - **Une seule image en place**, `pageBgImage` (data: URL), qu'elle vienne de la galerie, de l'utilisateur ou d'une couleur : les pages ne lisent que ça. `bgLibrary` garde

@@ -1,0 +1,161 @@
+/* ==========================================================================
+   RoNote : « Neko »
+   --------------------------------------------------------------------------
+   Rose, blanc, et un chat : des oreilles sur l'onglet ouvert et sur la carte qu'on survole, des coussinets sur les interrupteurs, une patte
+   qui se pose où l'on clique (neko.js), et le chat de la tuile qui attend sur les écrans vides (assets/neko.webp, tools/themes-3d).
+   Les couleurs écrites pour un fond sombre sont reprises dans clair.css.
+   ========================================================================== */
+
+[data-matter=neko] {
+  --bg:        #ffdce9;
+  --panel:     #fff;
+  --surface:   #fff;
+  --surface-2: #fff0f6;
+  --surface-3: #ffe0ec;
+  --sel:       #ffd3e4;
+  --line:      #ffc7db;
+  --line-2:    #f79fc0;
+  --line-soft: #ffe0ec;
+
+  --fg:    #4c1632;
+  --dim:   #84435f;
+  --faint: #96506f;
+
+  --accent:      #cf1f6e;
+  --accent-fill: #e23580;
+  --accent-soft: #ffe0ec;
+  --win:  #12744c;
+  --loss: #b4320c;
+  --warn: #8a5a00;
+  --even: #84435f;
+  --face: #7a3fb0;
+  --spec: #96430b;
+  --r-sm: 10px; --r-md: 14px; --r-lg: 20px;
+  --on-accent: #a8135a; --win-soft: #d6f5e6; --loss-soft: #ffe2d6; --loss-ink: #8f2606; --warn-soft: #fff0c9; --face-soft: #eee0ff;   /* clair.css */
+  --puff: 0 1px 0 #fff inset, 0 6px 18px rgba(214, 50, 120, .14), 0 1px 3px rgba(214, 50, 120, .12);
+  --paw: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%23e23580' fill-opacity='1'%3E%3Cellipse cx='12' cy='15.6' rx='5' ry='4.1'/%3E%3Cellipse cx='5.2' cy='10.6' rx='1.9' ry='2.5' transform='rotate(-24 5.2 10.6)'/%3E%3Cellipse cx='9.4' cy='6.9' rx='1.95' ry='2.7' transform='rotate(-8 9.4 6.9)'/%3E%3Cellipse cx='14.6' cy='6.9' rx='1.95' ry='2.7' transform='rotate(8 14.6 6.9)'/%3E%3Cellipse cx='18.8' cy='10.6' rx='1.9' ry='2.5' transform='rotate(24 18.8 10.6)'/%3E%3C/g%3E%3C/svg%3E");
+  --paw-w: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%23fff' fill-opacity='1'%3E%3Cellipse cx='12' cy='15.6' rx='5' ry='4.1'/%3E%3Cellipse cx='5.2' cy='10.6' rx='1.9' ry='2.5' transform='rotate(-24 5.2 10.6)'/%3E%3Cellipse cx='9.4' cy='6.9' rx='1.95' ry='2.7' transform='rotate(-8 9.4 6.9)'/%3E%3Cellipse cx='14.6' cy='6.9' rx='1.95' ry='2.7' transform='rotate(8 14.6 6.9)'/%3E%3Cellipse cx='18.8' cy='10.6' rx='1.9' ry='2.5' transform='rotate(24 18.8 10.6)'/%3E%3C/g%3E%3C/svg%3E");
+  --paw-s: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%23ff9dc0' fill-opacity='1'%3E%3Cellipse cx='12' cy='15.6' rx='5' ry='4.1'/%3E%3Cellipse cx='5.2' cy='10.6' rx='1.9' ry='2.5' transform='rotate(-24 5.2 10.6)'/%3E%3Cellipse cx='9.4' cy='6.9' rx='1.95' ry='2.7' transform='rotate(-8 9.4 6.9)'/%3E%3Cellipse cx='14.6' cy='6.9' rx='1.95' ry='2.7' transform='rotate(8 14.6 6.9)'/%3E%3Cellipse cx='18.8' cy='10.6' rx='1.9' ry='2.5' transform='rotate(24 18.8 10.6)'/%3E%3C/g%3E%3C/svg%3E");
+  --paws: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 112'%3E%3Cg transform='translate(14 12) rotate(-18 12 12)'%3E%3Cg fill='%23fff' fill-opacity='0.62'%3E%3Cellipse cx='12' cy='15.6' rx='5' ry='4.1'/%3E%3Cellipse cx='5.2' cy='10.6' rx='1.9' ry='2.5' transform='rotate(-24 5.2 10.6)'/%3E%3Cellipse cx='9.4' cy='6.9' rx='1.95' ry='2.7' transform='rotate(-8 9.4 6.9)'/%3E%3Cellipse cx='14.6' cy='6.9' rx='1.95' ry='2.7' transform='rotate(8 14.6 6.9)'/%3E%3Cellipse cx='18.8' cy='10.6' rx='1.9' ry='2.5' transform='rotate(24 18.8 10.6)'/%3E%3C/g%3E%3C/g%3E%3Cg transform='translate(82 70) rotate(22 12 12) scale(1.15)'%3E%3Cg fill='%23fff' fill-opacity='0.62'%3E%3Cellipse cx='12' cy='15.6' rx='5' ry='4.1'/%3E%3Cellipse cx='5.2' cy='10.6' rx='1.9' ry='2.5' transform='rotate(-24 5.2 10.6)'/%3E%3Cellipse cx='9.4' cy='6.9' rx='1.95' ry='2.7' transform='rotate(-8 9.4 6.9)'/%3E%3Cellipse cx='14.6' cy='6.9' rx='1.95' ry='2.7' transform='rotate(8 14.6 6.9)'/%3E%3Cellipse cx='18.8' cy='10.6' rx='1.9' ry='2.5' transform='rotate(24 18.8 10.6)'/%3E%3C/g%3E%3C/g%3E%3Cpath d='M96 22c-3-4-9-1-6 4l6 6 6-6c3-5-3-8-6-4zM30 84c-2-3-7-1-5 3l5 5 5-5c2-4-3-6-5-3z' fill='%23ff9dc0' fill-opacity='.34'/%3E%3C/svg%3E");
+  --ear-l: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 22'%3E%3Cg%3E%3Cpath d='M2 22C1.500 12 3 4 5 1.800 6 .7 7.500.8 8.600 1.900 14 7 20 13 24.500 22z' fill='%23fff'/%3E%3Cpath d='M6.200 19C6 13 6.600 8.500 7.400 6.600 11 10 14.500 14 17 19z' fill='%23ff8fb4'/%3E%3C/g%3E%3C/svg%3E");
+  --ear-r: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 22'%3E%3Cg transform=%22matrix(-1 0 0 1 26 0)%22%3E%3Cpath d='M2 22C1.500 12 3 4 5 1.800 6 .7 7.500.8 8.600 1.900 14 7 20 13 24.500 22z' fill='%23fff'/%3E%3Cpath d='M6.200 19C6 13 6.600 8.500 7.400 6.600 11 10 14.500 14 17 19z' fill='%23ff8fb4'/%3E%3C/g%3E%3C/svg%3E");
+  --ear-pl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 22'%3E%3Cg%3E%3Cpath d='M2 22C1.500 12 3 4 5 1.800 6 .7 7.500.8 8.600 1.900 14 7 20 13 24.500 22z' fill='%23e23580'/%3E%3Cpath d='M6.200 19C6 13 6.600 8.500 7.400 6.600 11 10 14.500 14 17 19z' fill='%23ff8fb4'/%3E%3C/g%3E%3C/svg%3E");
+  --ear-pr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 22'%3E%3Cg transform=%22matrix(-1 0 0 1 26 0)%22%3E%3Cpath d='M2 22C1.500 12 3 4 5 1.800 6 .7 7.500.8 8.600 1.900 14 7 20 13 24.500 22z' fill='%23e23580'/%3E%3Cpath d='M6.200 19C6 13 6.600 8.500 7.400 6.600 11 10 14.500 14 17 19z' fill='%23ff8fb4'/%3E%3C/g%3E%3C/svg%3E");
+  color-scheme: light;
+}
+[data-matter=neko] body { background: var(--paws) 0 0 / 150px 131px, linear-gradient(#ffd0e2, #ffe3ee) fixed, var(--bg); }
+[data-matter=neko] ::selection { background: #ff9dc0; color: #4c1632; }
+
+/* Les cartes : des coussins blancs. */
+[data-matter=neko] :is(.panel, .jr-day, .tc, .w-hero, .z-hero, .p-hero, .ls, .cf-table, .rc-open, .w-sh-chart, .h-tiles, .w-tiles, .h-news, .ph-card, .ph-hero, .pf-card, .g-card, .zoom-card, .me-menu, .qj-box, .rn-toast, .fp, .if-sug, .group, .hero, .saved, .h-seg:not(.on), .h-join) {
+  border: 1.5px solid var(--line); background: var(--surface); box-shadow: var(--puff);
+}
+[data-matter=neko] :is(.panel, .tc, .w-hero, .z-hero, .p-hero, .h-news, .ph-card, .ph-hero, .pf-card, .g-card, .group, .hero, .jr-day, .h-tiles, .w-tiles, .h-join) { border-radius: 20px; }
+[data-matter=neko] :is(.tc, .h-news, .ph-card, .pf-card):hover { border-color: var(--line-2); box-shadow: 0 10px 26px rgba(214, 50, 120, .22); }
+/* La carte qu'on survole dresse l'oreille : deux, même. */
+[data-ui][data-matter=neko] .tc::before {
+  content: ""; display: block; position: absolute; inset: auto 16px 100%; height: 15px; margin-bottom: -1px; pointer-events: none; opacity: 0; scale: 1 .1; transform-origin: 50% 100%;
+  background: var(--ear-l) 0 100% / 18px 15px no-repeat, var(--ear-r) 100% 100% / 18px 15px no-repeat; filter: drop-shadow(0 -1px 0 var(--line-2)); transition: scale .35s cubic-bezier(.3, 1.8, .5, 1), opacity .1s;
+}
+[data-matter=neko] .tc:hover { overflow: visible; content-visibility: visible; z-index: 1; }
+[data-ui][data-matter=neko] .tc:hover::before { opacity: 1; scale: 1; }
+[data-matter=neko] .tc-head { border-radius: 18px 18px 0 0; }
+[data-matter=neko] .tc-tile { border-radius: 12px; background: var(--surface-2); }
+[data-matter=neko] .tc-bal.win { background: var(--win-soft); } [data-matter=neko] .tc-bal.loss { background: var(--loss-soft); } [data-matter=neko] .tc-bal.unknown { background: var(--face-soft); }
+[data-matter=neko] .tc-pill.win { background: var(--win-soft); color: #0c5a3a; } [data-matter=neko] .tc-pill.loss { background: var(--loss-soft); color: var(--loss-ink); } [data-matter=neko] .tc-pill.unknown { background: var(--face-soft); color: #55288c; }
+[data-matter=neko] :is(.tc-side.get .tc-side-h, .tc-rbx) { color: var(--win); }
+
+/* Les boutons : des bonbons. */
+[data-matter=neko] :is(.btn, .tc-btn, .w-btn, .w-flex, .w-eye, .rc-btn, .cf-go, .foot .join, .lchips button, .w-series button, .ta-btn, .ph-state, .z-open, .z-accept) { border-radius: 99px; }
+[data-matter=neko] :is(.btn:not(.ghost), .tc-btn, .w-btn, .w-flex, .w-eye, .rc-btn, .lchips button, .w-series button, .ta-btn, .ph-state) { border: 1.5px solid var(--line); background: #fff; color: var(--on-accent); box-shadow: 0 2px 0 #ffd0e1; }
+[data-matter=neko] :is(.btn:not(.ghost), .tc-btn, .w-btn, .w-flex, .w-eye, .rc-btn, .lchips button, .w-series button, .ta-btn, .ph-state):hover { background: #fff0f6; border-color: var(--line-2); }
+[data-ui][data-matter=neko] :is(.btn.primary, .btn.pm-main, .rc-btn.main, .cf-go, .ta-btn.primary, .foot .join, .lchips button.on, .z-foot .z-accept, .tc-btn.ok.armed, .w-ranges button.on) { border-color: transparent; background: linear-gradient(#ea4a90, #d42873); color: #fff; box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .45), 0 3px 8px rgba(214, 40, 115, .3); }
+[data-ui][data-matter=neko] :is(.btn.primary, .btn.pm-main, .rc-btn.main, .cf-go, .ta-btn.primary, .foot .join, .z-foot .z-accept):hover { background: linear-gradient(#e63f88, #c71f69); }
+[data-matter=neko] .h-join-a button { border-radius: 99px; } [data-ui][data-matter=neko] .h-join-yes { background: linear-gradient(#ea4a90, #d42873); } [data-matter=neko] .h-join-more { color: var(--accent); }
+[data-matter=neko] .btn.danger { background: var(--loss-soft); color: var(--loss-ink); border-color: #f5b9a2; }
+[data-matter=neko] .btn.ghost { color: var(--accent); }
+[data-matter=neko] .tc-btn.nix:hover { background: var(--loss-soft); color: var(--loss-ink); } [data-matter=neko] .tc-btn.nix.armed { background: #b4320c; color: #fff; }
+[data-matter=neko] .tc-btn.ok:hover { background: var(--win-soft); color: #0c5a3a; }
+[data-matter=neko] .w-series button.on { background: var(--sel); color: var(--on-accent); }
+[data-matter=neko] .z-foot button { border: 1.5px solid var(--line); border-radius: 99px; }
+[data-matter=neko] .z-foot .z-decline.armed { background: #b4320c; color: #fff; }
+[data-matter=neko] .z-tile-rbx .ph { background: #bfeed7; }
+[data-matter=neko] .w-chips button { border: 1.5px solid var(--line); border-radius: 99px; }
+[data-matter=neko] .chip { --chip: var(--dim); border: 1px solid var(--line); background: #fff; }
+[data-matter=neko] .fh { background: rgba(226, 53, 128, .09); }
+[data-matter=neko] .zoom { background: rgba(120, 30, 70, .45); }
+[data-matter=neko] :is(input, select, textarea):not([type=checkbox], [type=radio], [type=range], [type=color]) { border-color: var(--line) !important; background: #fff !important; color: var(--fg); }
+[data-matter=neko] .search input { border: 0 !important; background: none !important; }
+[data-matter=neko] .search { border: 1.5px solid var(--line); border-radius: 99px; background: #fff; }
+[data-matter=neko] :is(.w-skel, .p-cskel, .p-skel, .p-fskel, .tc-skel::after) { background: linear-gradient(90deg, #ffe3ee, #fff5f9, #ffe3ee); background-size: 200% 100%; }
+[data-matter=neko] .tc-skel i { background: #ffe3ee; }
+[data-matter=neko] .rel summary:hover .rel-t { color: var(--on-accent); }
+[data-matter=neko] :is(.h-segs-l, .ph-sec h3, .list > .h-link, .list > .panel-h, .list > .jr-dh, .list > .det-h) { color: #7d2f52; font-weight: 700; }
+
+/* L'interrupteur : son bouton est une patte. */
+[data-matter=neko] :is(.row.switch, .switch-only) > input[type=checkbox] { background: #f5c3d6; box-shadow: none; }
+[data-matter=neko] :is(.row.switch, .switch-only) > input[type=checkbox]::before { background: var(--paw-s) 50% 46% / 74% no-repeat, #fff; box-shadow: 0 1px 4px rgba(150, 30, 80, .35); }
+[data-matter=neko] :is(.row.switch, .switch-only) > input:checked { background: #e23580; }
+[data-matter=neko] :is(.row.switch, .switch-only) > input[type=checkbox]:checked::before { background-image: var(--paw); rotate: 14deg; }
+
+/* La patte laissée par un clic (neko.js). */
+.nk-paw { position: fixed; z-index: 2147483000; width: 30px; height: 30px; margin: -15px 0 0 -15px; pointer-events: none; background: var(--paw) 50% / contain no-repeat; }
+
+/* ================================= popup ================================= */
+
+[data-matter=neko] .top { background: linear-gradient(#ff8db6, #ff7fac); }
+[data-matter=neko] .top .me { height: 40px; border: 0; border-radius: 99px; background: #fff; box-shadow: 0 2px 8px rgba(160, 25, 85, .22); }
+[data-matter=neko] .top .me:is(:hover, [aria-expanded="true"]) { background: #fff5f9; }
+/* Ton avatar porte les oreilles. */
+[data-matter=neko] .me-av { position: relative; overflow: visible; }
+[data-matter=neko] .me-av::before { content: ""; position: absolute; z-index: 2; left: -2px; right: -2px; top: -7px; height: 13px; background: var(--ear-pl) 0 0 / 14px 12px no-repeat, var(--ear-pr) 100% 0 / 14px 12px no-repeat; pointer-events: none; }
+[data-matter=neko] .actions { border: 0; border-radius: 99px; background: #fff; box-shadow: 0 2px 8px rgba(160, 25, 85, .22); }
+[data-matter=neko] .actions button.icon { border-radius: 99px; color: var(--accent); }
+[data-matter=neko] .actions .fh { border-radius: 99px; background: var(--sel); }
+[data-matter=neko] .foot { border-top: 1.5px solid var(--line); background: #fff; color: var(--dim); }
+[data-matter=neko] .list { scrollbar-color: #f79fc0 transparent; }
+[data-matter=neko] .pf-head { border: 1.5px solid var(--line); border-radius: 20px; background: #fff; }
+/* Rien à montrer : le chat attend. */
+[data-ui][data-matter=neko] .empty-ic { width: 132px; height: 110px; border-radius: 0; background: url(../assets/neko.webp) 50% 100% / contain no-repeat !important; } [data-ui][data-matter=neko] .empty-ic .ic { display: none; }
+@media (max-width: 399.98px) { [data-matter=neko] .tabs { background: #ff8db6; } .gl-drop { display: none; } }
+@media (min-width: 400px) {
+  [data-matter=neko] .top::before { left: 0; background: none; } [data-matter=neko] .top::after { display: none; }
+  [data-matter=neko] #rail { background: linear-gradient(#ff7fac, #ff9dc0); }
+  [data-matter=neko] #rail :is(.tab, .rail-btn) { color: #6d1540; }
+  [data-matter=neko] #rail :is(.tab, .rail-btn):hover { background: rgba(255, 255, 255, .28); color: #4c1632; }
+  [data-matter=neko] #rail .tab.active { background: none; color: var(--accent); }
+  [data-matter=neko] #rail .tab.active::before { display: none; }
+  [data-matter=neko] #rail .rail-prem { border-color: rgba(255, 255, 255, .5); background: rgba(255, 255, 255, .16); }
+  [data-matter=neko] #rail .rail-sep { background: rgba(255, 255, 255, .5); }
+  [data-matter=neko] #rail .pill { background: #fff; color: #a8135a; } [data-matter=neko] #rail .pill.amber { background: #ffe9a8; color: #6b4600; }
+  /* L'onglet ouvert : la tête du chat, qui saute d'un onglet à l'autre. */
+  .gl-drop { position: absolute; z-index: 0; box-sizing: border-box; border-radius: 18px; pointer-events: none; opacity: 0; background: #fff; box-shadow: 0 3px 10px rgba(160, 25, 85, .26); }
+  .gl-drop::before { content: ""; position: absolute; left: 5px; right: 5px; top: -8px; height: 13px; background: var(--ear-l) 0 0 / 16px 13px no-repeat, var(--ear-r) 100% 0 / 16px 13px no-repeat; }
+}
+
+/* ================================ réglages ================================ */
+
+/* Tout en bas de la page, le chat attend. */
+[data-matter=neko][data-page=options] .main::after { content: ""; display: block; width: 190px; height: 158px; margin: 34px auto 0; background: url(../assets/neko.webp) 50% 100% / contain no-repeat; }
+[data-matter=neko] .shell > .side { box-sizing: border-box; padding: 16px 12px; border: 1.5px solid var(--line); border-radius: 24px; background: #fff; box-shadow: var(--puff); }
+[data-matter=neko] .nav a { color: var(--dim); border-radius: 99px; } [data-matter=neko] .nav a:hover { color: var(--on-accent); }
+[data-matter=neko] .nav a.on, [data-matter=neko] .nav a.on > i { color: #fff; }
+[data-matter=neko] .nav-ind { border: 0; border-radius: 16px; background: linear-gradient(#ea4a90, #d42873); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .45), 0 3px 8px rgba(214, 40, 115, .3); }
+[data-matter=neko] .nav-ind::after { content: ""; position: absolute; left: 12px; width: 40px; top: -9px; height: 12px; background: var(--ear-pl) 0 0 / 15px 12px no-repeat, var(--ear-pr) 100% 0 / 15px 12px no-repeat; }
+[data-matter=neko] section.card > :is(h2, .lead), [data-matter=neko] section.card h3 { color: #6d1f45; }
+[data-matter=neko] section.card h2 > i { border: 0; border-radius: 12px; background: linear-gradient(#ea4a90, #d42873); color: #fff; }
+[data-matter=neko] :is(.dg-tile, .diag-more, .theme) { border: 1.5px solid var(--line); background: #fff; }
+[data-matter=neko] .checks label { border: 1.5px solid var(--line); background: #fff; }
+[data-matter=neko] .checks label:has(input:checked) { border-color: #e23580; background: var(--accent-soft); color: var(--on-accent); }
+[data-matter=neko] .rel-tag { background: var(--accent-soft); color: var(--on-accent); }
+
+/* =============================== Mass send =============================== */
+
+[data-matter=neko][data-page=mass] body { --bg: #ffe6f0; background: var(--bg); }
+[data-matter=neko] :is(.elite-t, .cv-probs.ok.elite) { color: #6a34a0; }
+[data-matter=neko][data-page=mass] .bar input:not(:hover, :focus) { border-color: transparent !important; background: none !important; }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-matter=neko] .top .me:hover .me-av::before { animation: nk-ears .5s; }
+  @keyframes nk-ears { 30%, 70% { scale: 1 .7; } 50% { scale: 1 1.12; } }
+}

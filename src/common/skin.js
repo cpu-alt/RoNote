@@ -1,6 +1,6 @@
 /**
  * Le style d'interface (réglage `uiTheme`) du popup, des réglages et du Mass send : neuronal, classic, retro (Roblox 2008),
- * glass (Liquid Glass) ou void.
+ * neko, glass (Liquid Glass) ou void.
  *
  * Script classique dans le <head>, avant toute image : le dernier choix est relu de localStorage pour que la fenêtre
  * s'ouvre d'emblée dans son style. Un seul squelette pour tous, celui de Neuronal (`data-ui=neuronal`, écrit dans les pages) ;
@@ -35,7 +35,8 @@
 
   // Chaque thème : ses feuilles, dans l'ordre, et le module qui le fait vivre (Classique n'en a pas : rien n'y bouge).
   const LOOKS = {
-    neuronal: { sheets: ['synapse.css'], motor: 'synapse.js' }, classic: { sheets: ['classic.css'] }, retro: { sheets: ['retro.css'], motor: 'glass.js' },
+    neuronal: { sheets: ['synapse.css'], motor: 'synapse.js' }, classic: { sheets: ['classic.css'] }, retro: { sheets: ['clair.css', 'retro.css'], motor: 'glass.js' },
+    neko: { sheets: ['clair.css', 'neko.css'], motor: 'neko.js' },
     glass: { sheets: ['glass.css'], motor: 'glass.js' }, void: { sheets: ['glass.css', 'void.css'], motor: 'glass.js' }
   };
   const root = document.documentElement, me = document.currentScript, at = (f) => new URL(f, me.src).href, worn = {};
