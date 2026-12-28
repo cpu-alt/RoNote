@@ -12,7 +12,7 @@
 [data-matter] :is(.chip.tax, .z-tile-rbx b, .z-tile-rbx .ph, .pm-feats li.on svg), [data-matter] .z-side[data-side="get"] .z-side-h > span:first-child { color: var(--win); }
 [data-matter] :is(.w-tag.rare, .mi-listed.beaten small, .mi-listed.beaten .mi-edit, .pm-warn > svg, .pf-stk), [data-matter] .pf-row button.g-S[aria-checked="true"] { color: var(--warn); }
 [data-matter] :is(.z-decline, .err-retry, .mute-msg.err, .proj-msg.err) { color: var(--loss); }
-[data-matter] :is(.z-tile, .z-foot, .z-foot button:hover, .g-field input, .pm-lock, .ta-alea, .empty-ic, .qj-folder, .vc-day, .rel[open], .seg) { background: var(--surface-2); }
+[data-matter] :is(.z-tile, .z-foot, .z-foot button:hover, .g-field input, .pm-lock, .ta-alea, .empty-ic, .vc-day, .rel[open], .seg) { background: var(--surface-2); }
 [data-matter] :is(.z-tile-rbx, .nc-rbx, .ta-head.live, .z-foot .z-accept:hover, .rel-tag, .saved) { background: var(--win-soft); }
 [data-matter] :is(.err-box, .err-retry, .err-retry:hover, .z-msg.err, .p-flag.loss, .z-decline:hover, .btn.danger:hover, .chip button:hover) { background: var(--loss-soft); color: var(--loss-ink); }
 [data-matter] :is(.w-warn, .mk-proj, .p-flag.warn, .z-foot .p-list.on) { background: var(--warn-soft); }

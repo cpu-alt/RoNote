@@ -111,7 +111,7 @@
   [data-skin=glass] #rail .tab.active::before { display: none; }
   [data-skin=glass] #rail .rail-pins > * { width: 28px; border-radius: 10px; }
   [data-skin=glass] #rail .rail-prem { width: calc(var(--rail-w0) - 17px); border-radius: 19px; }
-  html[data-skin=glass]:is(.side-open, .in-panel) #rail :is(.qj-solo, .qj-folder) { width: 34px; height: 34px; padding: 0; border-radius: 12px; }
+  html[data-skin=glass]:is(.side-open, .in-panel) #rail .qj-solo { width: 34px; height: 34px; padding: 0; border-radius: 12px; }
   [data-skin=glass] #rail .pill { color: #0a1222; }
   .gl-drop {
     position: absolute; z-index: 0; box-sizing: border-box; border-radius: 18px; pointer-events: none; opacity: 0;

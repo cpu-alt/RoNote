@@ -1874,15 +1874,26 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 }
 .qj-more .ic { width: 9px; height: 9px; stroke-width: 3; }
 .qj-more:hover, .qj-more[aria-expanded="true"] { color: var(--fg); border-color: var(--accent); }
-.qj-folder {
-  display: grid; grid-template-columns: 15px 15px; gap: 3px; align-content: start; box-sizing: border-box;
-  width: 44px; height: 44px; padding: 5px; cursor: var(--rn-hand, pointer);
-  border: 1px solid var(--line-2); border-radius: min(13px, var(--qj-r)); background: var(--bg, #0a0d13); transition: border-color var(--d-fast);
+/* Plusieurs jeux : une pile. Le premier devant, lisible ; les deux suivants dépassent derrière et s'écartent au survol. */
+.qj-folder { --lean: 9deg; --out: 7px; position: relative; display: block; width: 42px; height: 40px; padding: 0; border: 0; background: none; cursor: var(--rn-hand, pointer); }
+:is([data-matter=retro], [data-matter=y2017]) .qj-folder { --lean: 0deg; }
+.qj-folder i {
+  position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 24px; height: 24px; margin: -13px 0 0 -12px; overflow: hidden; border-radius: min(7px, var(--qj-r));
+  background: var(--surface-3); color: var(--dim); font-size: 9px; font-weight: 700; font-style: normal; line-height: 1; box-shadow: 0 0 0 1px rgba(255, 255, 255, .6), 0 2px 5px rgba(0, 0, 0, .35);
+  filter: brightness(.9); transition: transform .32s cubic-bezier(.3, 1.6, .5, 1), filter var(--d-fast);
 }
-html[data-skin=glass]:is(.side-open, .in-panel) #rail .qj-folder { grid-template-columns: 12px 12px; gap: 2px; padding: 3px; }   /* 34 px : à quatre logos de 15, les coins étaient rognés */
-html[data-skin=glass]:is(.side-open, .in-panel) #rail .qj-folder i { width: 12px; height: 12px; border-radius: 4px; }
-.qj-folder:hover, .qj-folder[aria-expanded="true"] { border-color: var(--accent); }
-.qj-folder i { display: grid; place-items: center; width: 15px; height: 15px; overflow: hidden; border-radius: min(5px, var(--qj-r)); background: var(--surface-3); color: var(--dim); font-size: 7px; font-weight: 700; font-style: normal; line-height: 1; }
+.qj-folder i:nth-child(1) { z-index: 1; width: 30px; height: 30px; margin: -12px 0 0 -15px; border-radius: min(9px, var(--qj-r)); font-size: 11px; filter: none; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .85), 0 3px 8px rgba(0, 0, 0, .45); }
+.qj-folder i:nth-child(2) { transform: translate(var(--out), -6px) rotate(var(--lean)); }
+.qj-folder i:nth-child(3) { transform: translate(calc(-1 * var(--out)), -6px) rotate(calc(-1 * var(--lean))); }
+.qj-folder:is(:hover, :focus-visible, [aria-expanded="true"]) { --lean: 15deg; --out: 9px; }
+:is([data-matter=retro], [data-matter=y2017]) .qj-folder:is(:hover, :focus-visible, [aria-expanded="true"]) { --lean: 0deg; --out: 10px; }
+.qj-folder:is(:hover, :focus-visible, [aria-expanded="true"]) i { filter: none; }
+.qj-folder:is(:hover, :focus-visible) i:first-child { transform: translateY(1px) scale(1.05); }
+html[data-skin=glass]:is(.side-open, .in-panel) .qj-folder { --out: 5px; }   /* rail de 42 px : au-delà, il rogne les coins */
+html[data-skin=glass]:is(.side-open, .in-panel) .qj-folder:is(:hover, :focus-visible, [aria-expanded="true"]) { --lean: 14deg; --out: 5.5px; }
+.qj-folder:active i:first-child { transform: scale(.94); }
+.qj-folder[aria-expanded="true"] i:first-child { box-shadow: 0 0 0 2px var(--accent), 0 3px 8px rgba(0, 0, 0, .45); }
+@media (prefers-reduced-motion: reduce) { .qj-folder i { transition: none; } }
 
 .qj-box {
   position: fixed; z-index: 30; display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden;

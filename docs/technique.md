@@ -2669,7 +2669,7 @@ refaire. Tout tient dans le bloc « le rail » en fin de `neuronal.css` ; le HTM
   dessous (`top: var(--band-h)`). Le portrait n'est plus posé sur le rail en `position: fixed`. La ligne d'état
   reste sous le bandeau : à côté de la capsule, elle n'aurait pas tenu avec un long pseudo.
 - **Jeux favoris** (refaits le 29 déc.) : `#quick-rail` et le pied (`.foot .qj`, sous 400 px : les trois premiers), remplis par `quickjoin.js`.
-  Un jeu = sa vignette (`.qj-solo`) et un petit « + » (`.qj-more`) ; plusieurs = `.qj-folder`. Tout ouvre `.qj-box`, posée sur `<body>` et placée
+  Un jeu = sa vignette (`.qj-solo`) et un petit « + » (`.qj-more`) ; plusieurs = `.qj-folder`, une pile de trois, le premier devant. Tout ouvre `.qj-box`, posée sur `<body>` et placée
   par `place()` : dans le rail, son `backdrop-filter` en faisait le repère du `position: fixed` et la coupait (invisible en Glass).
   Un seul message, `ronote:games` : `list` = ces jeux relus, `q` = recherche, rien = les favoris Roblox du compte ; `games: null` = Roblox muet.
   Tout est public. `games.roblox.com/v1/games` **traduit** les noms dans la langue du navigateur : le nom d'origine vient de

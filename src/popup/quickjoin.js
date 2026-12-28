@@ -2,8 +2,8 @@
  * ==========================================================================
  *  JEUX FAVORIS (refaits le 29 déc.)
  * --------------------------------------------------------------------------
- *  Sur le rail : un jeu = sa vignette ; plusieurs = un carré de mini-vignettes. Sous 400 px, dans le pied : les trois
- *  premiers. Le carré (ou le « + ») ouvre la fenêtre : chercher un jeu par son nom ou coller son lien, ajouter celui de
+ *  Sur le rail : un jeu = sa vignette ; plusieurs = une pile, le premier devant. Sous 400 px, dans le pied : les trois
+ *  premiers. La pile (ou le « + ») ouvre la fenêtre : chercher un jeu par son nom ou coller son lien, ajouter celui de
  *  l'onglet ouvert ou un favori de Roblox, ranger en glissant, lancer, retirer.
  *  Un clic sur un jeu ouvre sa page et le lance une fois (content/hook.js, `?rnplay=`), comme son bouton Play.
  *
@@ -61,10 +61,9 @@ function drawHeads(list) {
   const plus = (cls) => opener(cls, ic('plus'), list.length ? '' : 'Ajouter un jeu à rejoindre en un clic');
   foot.innerHTML = list.slice(0, FOOT_MAX).map(g => slot(g)).join('') + plus('qj-slot add');
   if (!rail) return;
-  const minis = list.length > 4 ? 3 : 4;
   rail.innerHTML = !list.length ? plus('qj-slot add qj-solo')
     : list.length === 1 ? `<span class="qj-wrap">${slot(list[0], 'qj-solo')}${plus('qj-more')}</span>`
-      : opener('qj-folder', list.slice(0, minis).map(g => `<i>${art(g)}</i>`).join('') + (list.length > minis ? `<i>+${list.length - minis}</i>` : ''));
+      : opener('qj-folder', list.slice(0, 3).map(g => `<i>${art(g)}</i>`).join(''));
 }
 
 /** Redessine le rail et le pied si la liste a changé. `settingsOf()` rend les réglages à jour. */
