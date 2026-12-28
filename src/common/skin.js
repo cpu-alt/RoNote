@@ -21,9 +21,9 @@
   globalThis.rnBackdrop = { FONDS, VIDE, STUD, paint };
   if (!document.currentScript) return;
 
-  // Chaque thème : ses feuilles, dans l'ordre, et le module qui le fait vivre.
+  // Chaque thème : ses feuilles, dans l'ordre, et le module qui le fait vivre (Classique n'en a pas : rien n'y bouge).
   const LOOKS = {
-    neuronal: { sheets: ['synapse.css'], motor: 'synapse.js' }, classic: { sheets: ['classic.css'], motor: 'glass.js' }, retro: { sheets: ['retro.css'], motor: 'glass.js' },
+    neuronal: { sheets: ['synapse.css'], motor: 'synapse.js' }, classic: { sheets: ['classic.css'] }, retro: { sheets: ['retro.css'], motor: 'glass.js' },
     glass: { sheets: ['glass.css'], motor: 'glass.js' }, void: { sheets: ['glass.css', 'void.css'], motor: 'glass.js' }
   };
   const root = document.documentElement, me = document.currentScript, at = (f) => new URL(f, me.src).href, worn = {};
@@ -47,10 +47,10 @@
     worn[sheets.at(-1)].onload = () => dispatchEvent(new Event('resize'));   // les tailles viennent de changer : ce qui se place à la main se replace
     if (same) return;
     // Le moteur du thème précédent s'arrête avant que le suivant parte ; un choix plus récent annule celui-ci.
-    const mine = ++turn, next = import(at(motor));
-    engine?.then(m => m.stop()).catch(() => {});
+    const mine = ++turn, next = motor ? import(at(motor)) : Promise.resolve(null);
+    engine?.then(m => m?.stop()).catch(() => {});
     engine = next;
-    next.then(m => { if (mine === turn) m.start(); }).catch(() => {});       // sans lui, le thème est juste moins vivant
+    next.then(m => { if (mine === turn) m?.start(); }).catch(() => {});       // sans lui, le thème est juste moins vivant
   }
   function put(file) {
     const sheet = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: at(file) });

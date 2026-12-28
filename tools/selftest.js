@@ -991,8 +991,8 @@ try {
     check('thèmes : chacun a sa matière et ses feuilles, un inconnu donne Neuronal', looks, [[null, 'glass', 'glass.css'], ['void', 'glass', 'glass.css,void.css'], ['retro', null, 'retro.css'], ['classic', null, 'classic.css'], ['neuronal', null, 'synapse.css']]);
     // Cinq choix d'affilée : seul le moteur du dernier tourne.
     const net = await wait(() => d.querySelector('.syn')), left = !!d.querySelector('.gl-drop');
-    wear('classic'); const drop = await wait(() => d.querySelector('.gl-drop'));
-    check('thèmes : un moteur à la fois', [net, left, drop, !!d.querySelector('.syn')], [true, false, true, false]);
+    wear('retro'); const drop = await wait(() => d.querySelector('.gl-drop')); wear('classic'); const plain = await wait(() => !d.querySelector('.gl-drop'));
+    check('thèmes : un moteur à la fois', [net, left, drop, plain, !!d.querySelector('.syn')], [true, false, true, true, false]);
     const { weave, spread } = await import('../src/common/synapse.js'), web = weave(500, 400), reach = spread(web.cells, 0), first = web.cells[0].near[0];
     check('neuronal : le signal suit les liens et s’éteint', [reach[0], reach[first.to] <= first.len, web.links.every(l => Math.abs(reach[l.a] - reach[l.b]) <= l.len + .01 || !isFinite(reach[l.a] + reach[l.b])), reach.every(v => v < 460 || v === Infinity)], [0, true, true, true]);
     f.remove(); if (was === undefined) delete localStorage.rnSkin; else localStorage.rnSkin = was;

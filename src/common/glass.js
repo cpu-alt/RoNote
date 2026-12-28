@@ -7,7 +7,7 @@
  *     bouton d'un interrupteur devient verre en traversant.
  *  3. Un écran qui arrive se fond, d'un seul bloc, du côté où l'on va.
  *  La lentille, le toucher, la lumière et les bruits : common/glass-core.js.
- *  Classique et Roblox 2008 n'en prennent que le point 1 (et 3) : leur marque-page et leur brique sont la même goutte.
+ *  Roblox 2008 n'en prend que les points 1 et 3 : sa brique est la même goutte.
  * ==========================================================================
  */
 import './glass-core.js';
@@ -31,17 +31,12 @@ function flow() {
   Object.assign(drop.style, px(to), { opacity: 1 });
   if (!from || calm.matches) return;
   drop.animate([px(from), px(to)], GLIDE);
-  if (document.documentElement.dataset.matter === 'classic') turnPage(); else arrive(Math.sign(to.top - from.top));
+  arrive(Math.sign(to.top - from.top));
 }
 
 /** L'écran suivant : un fondu court, quelques pixels depuis le côté d'où il vient. La liste entière : ses cartes ne bougent pas l'une après l'autre. */
 function arrive(way) {
   document.getElementById('list')?.animate([{ opacity: .3, translate: `0 ${way * 7}px` }, {}], { duration: 240, easing: GLIDE.easing });
-}
-
-/** Le carnet : la page tourne autour du dos. */
-function turnPage() {
-  document.getElementById('list')?.animate([{ opacity: 0, transform: 'perspective(1100px) rotateY(-32deg)', transformOrigin: '0 50%' }, { transform: 'perspective(1100px) rotateY(0)', transformOrigin: '0 50%' }], { duration: 360, easing: 'cubic-bezier(.2, .85, .25, 1)' });
 }
 
 const TOUCH = 'button:not(.rail-toggle, :disabled), .btn, .join, .tab, .nav a, .seg label';

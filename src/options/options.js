@@ -302,14 +302,8 @@ function renderThemes() {
   if (!box) return;
   const active = settings.uiTheme || DEFAULTS.uiTheme;
   const html = THEMES.map(th => {
-    const s = th.settings;
-    const view = `${th.scene || ''}<span class="th-pill"><b style="color:${s.bannerGain}">+2 480</b><b style="color:${s.bannerLoss}">−310</b></span>`;
-    // La loupe montre une copie de la scène, agrandie : net partout, là où une vraie déviation hacherait les chiffres.
-    const copy = `<span class="sc-copy" style="background:${th.swatch}">${view}</span>`;
-    return `<button class="theme${th.scene ? ' live' : ''}" type="button" role="listitem" data-theme="${th.id}">
-      <span class="th-sw" style="background:${th.swatch}">${view}${th.id === 'glass' ? `<i class="sc-lens" aria-hidden="true">${copy}<span class="sc-rim">${copy}</span></i>` : ''}
-        ${th.scene ? '' : `<i class="th-badge" style="background:${s.projectedColor};border-radius:${s.projectedShape === 'circle' ? '50%' : s.projectedShape === 'square' ? '2px' : '4px'}"></i>`}
-      </span>
+    return `<button class="theme live" type="button" role="listitem" data-theme="${th.id}">
+      <span class="th-sw" style="background:${th.swatch}" aria-hidden="true">${th.scene}</span>
       <span class="th-name">${escapeHtml(t(th.name))}${ic('check')}</span>
       <small>${escapeHtml(t(th.desc))}</small>
     </button>`;

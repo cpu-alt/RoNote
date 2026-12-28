@@ -1,16 +1,19 @@
 /* Les tuiles vivantes (scenes.js) : la carte entière est déjà dans son thème. Ses couleurs sont écrites ici et non lues des jetons :
    elles sont celles du thème montré, pas de celui en place. `#themes` passe devant les cartes de chaque habillage. */
-.themes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.themes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; container-type: inline-size; }
 #themes .live {
-  position: relative; isolation: isolate; min-height: 236px; justify-content: flex-end; gap: 3px; padding: 16px 18px; border: 0; border-radius: 24px;
+  position: relative; isolation: isolate; min-height: clamp(236px, 27cqi, 350px); justify-content: flex-end; gap: 3px; padding: 16px 18px; border: 0; border-radius: 24px;
   background: none; box-shadow: none; color: #fff; font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; font-size-adjust: none; --x: 0; --y: 0; --px: 50%; --py: 0px;
 }
 #themes .live .th-sw { position: absolute; inset: 0; z-index: -1; height: auto; border-radius: inherit; box-shadow: none; container-type: size; }
 #themes .live .th-name { padding: 0; font-size: 19px; letter-spacing: -.01em; }
 #themes .live .th-name .ic { width: 17px; height: 17px; color: #fff; }
 #themes .live small { padding: 0; font-size: 12px; color: rgba(255, 255, 255, .78); }
-#themes .live .th-pill { position: absolute; left: 0; right: 0; top: 30%; translate: 0 -50%; justify-content: center; padding: 0; background: none; box-shadow: none; gap: min(22px, 6cqw); }
-#themes .live .th-pill b { white-space: nowrap; font-size: min(46px, 12.5cqw); line-height: 1; font-weight: 800; letter-spacing: -.035em; }
+/* Un film : la même scène en vraie 3D, calculée sous 21 angles rangés l'un sous l'autre (tools/themes-3d). --i : l'image, --f : où l'on en
+   est vraiment ; la suivante se fond par-dessus, le mouvement reste continu. */
+.sc-film { --i: 10; --f: 10; position: absolute; left: 50%; top: 0; width: max(100cqw, 100cqh * var(--wide)); aspect-ratio: var(--wide); translate: -50% 0; }
+.sc-film::before, .sc-film::after { content: ""; position: absolute; inset: 0; background: var(--film) 0 calc(var(--i) * 5%) / 100% 2100%; }
+.sc-film::after { background-position-y: calc((var(--i) + 1) * 5%); opacity: calc(var(--f) - var(--i)); }
 /* L'arête : un pixel de lumière tout autour, plus vif sous la souris. */
 #themes .live .th-sw::after {
   content: ""; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; pointer-events: none;
@@ -26,38 +29,18 @@
 #themes .live[aria-pressed="true"] { outline: 2px solid var(--ring); outline-offset: 3px; }
 #themes .live:focus-visible { outline: 2px solid var(--ring); outline-offset: 5px; }
 
-/* --- Liquid Glass : des sphères de couleur, et une vraie loupe de verre (glass-core.js) qui dévie tout ce qu'elle survole. */
+/* --- Liquid Glass : le R de RoNote, un vrai bloc de verre qui se tourne vers la souris. */
 #themes [data-theme=glass] { --halo: conic-gradient(#2f7ef0, #7a5cff, #19c3c9, #2f7ef0); --rim: linear-gradient(rgba(255, 255, 255, .5), rgba(255, 255, 255, .12) 40%, rgba(255, 255, 255, .22)); --lit: #fff; --ring: #7db8ff; }
-.sc-orb { position: absolute; left: 6%; top: -26%; width: 62cqh; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #7fc0ff, #2468e8 46%, #10308c); translate: calc(var(--x) * -14px) calc(var(--y) * -10px); }
-.sc-orb.b { left: 56%; top: 22%; width: 74cqh; background: radial-gradient(circle at 34% 28%, #c3a6ff, #7448f0 46%, #321a94); translate: calc(var(--x) * -26px) calc(var(--y) * -18px); }
-.sc-orb.c { left: 34%; top: 48%; width: 34cqh; background: radial-gradient(circle at 34% 28%, #8ff3e6, #12a9b4 50%, #07525f); translate: calc(var(--x) * -40px) calc(var(--y) * -26px); }
-#themes [data-theme=glass] .th-pill { text-shadow: 0 1px 10px rgba(6, 14, 40, .5); }
-#themes [data-theme=glass] .th-pill b { color: #fff !important; }
+[data-theme=glass] .sc-film { --film: url(../assets/theme-glass.webp); --wide: 800 / 442; }
 /* Le nom et la phrase restent lisibles quoi qu'il passe dessous. */
-#themes [data-theme=glass] .th-sw::before { content: ""; position: absolute; inset: 45% 0 0; z-index: 1; background: linear-gradient(transparent, rgba(8, 14, 32, .82) 62%); }
-.sc-lens {
-  --lx: calc(50cqw + var(--x) * (50cqw - 92px)); --ly: calc(31cqh + var(--y) * 34px);
-  position: absolute; z-index: 2; left: 0; top: 0; width: 164px; height: 82px; border-radius: 41px; overflow: hidden; font-style: normal;
-  translate: calc(var(--lx) - 82px) calc(var(--ly) - 41px); box-shadow: 0 14px 34px rgba(4, 10, 34, .5);
-}
-.sc-copy {
-  position: absolute; left: calc(82px - var(--lx)); top: calc(41px - var(--ly)); width: 100cqw; height: 100cqh;
-  transform-origin: var(--lx) var(--ly); transform: scale(1.32);
-}
-.sc-lens::after {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(rgba(255, 255, 255, .2), rgba(255, 255, 255, .03) 45%, rgba(255, 255, 255, .1));
-  box-shadow: inset 0 2px 2px rgba(255, 255, 255, .8), inset 0 -1.5px 2px rgba(255, 255, 255, .45), inset 0 0 0 1px rgba(255, 255, 255, .22), inset 0 0 18px rgba(255, 255, 255, .22);
-}
-/* Le bord courbe : la même scène, resserrée au lieu d'être grossie, dans un anneau de 9 px. */
-.sc-rim { position: absolute; inset: 0; padding: 9px; border-radius: inherit; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); overflow: hidden; }
-.sc-rim .sc-copy { transform: scale(.74); }
+#themes [data-theme=glass] .th-sw::before { content: ""; position: absolute; inset: 45% 0 0; z-index: 1; background: linear-gradient(transparent, rgba(8, 14, 32, .72) 60%); }
 
 /* --- Void : le trou noir du logo (content/page-glass.js), en grand, entre les deux chiffres. */
 #themes [data-theme=void] { --halo: radial-gradient(closest-side, #8a7dff, #4237a8 72%, transparent); --rim: rgba(222, 219, 255, .16); --lit: #fff; --ring: #cbc6ff; }
 #themes [data-theme=void] .th-sw { background: #000 !important; }
 #themes [data-theme=void] small { color: #b3b1c0; }
-#themes [data-theme=void] .th-pill { gap: 104px; top: 34%; text-shadow: 0 0 14px #000, 0 0 6px #000; }
-#themes [data-theme=void] .th-pill b { font-size: min(26px, 7.4cqw); flex: 1; }
+#themes [data-theme=void] .th-pill { position: absolute; left: 0; right: 0; top: 34%; translate: 0 -50%; justify-content: center; gap: 104px; padding: 0; background: none; box-shadow: none; text-shadow: 0 0 14px #000, 0 0 6px #000; }
+#themes [data-theme=void] .th-pill b { flex: 1; white-space: nowrap; font-size: min(26px, 7.4cqw); line-height: 1; font-weight: 800; letter-spacing: -.035em; }
 #themes [data-theme=void] .th-pill b:first-of-type { text-align: right; }
 .sc-disc, .sc-core { position: absolute; left: 50%; top: 34%; border-radius: 50%; }
 .sc-disc {
@@ -73,36 +56,16 @@
   width: 164px; aspect-ratio: 1; transform: translate(calc(-50% + var(--x) * 5px), calc(-50% + var(--y) * 4px)) rotate(-7deg);
   background: radial-gradient(closest-side, #000 50%, #fff 52.5%, rgba(190, 182, 255, .5) 56%, rgba(130, 118, 230, .2) 72%, transparent); mask: linear-gradient(#000 53%, transparent 63%);
 }
-/* --- Roblox 2008 : le ciel, la plaque à studs qui file vers l'horizon, et les deux chiffres sur des briques. */
-#themes [data-theme=retro] { grid-column: 1 / -1; --halo: linear-gradient(#6db1ea, #4b974b); --rim: rgba(20, 40, 20, .55); --lit: rgba(255, 255, 255, .9); --ring: #f5cd30; border-radius: 10px; overflow: clip; overflow-clip-margin: 60px; }
-.sc-plate { position: absolute; left: -30%; right: -30%; bottom: -34%; height: 100%; background: linear-gradient(transparent 60%, rgba(18, 60, 18, .5)), var(--stud) 50% 0 / 44px 44px, #4b974b; box-shadow: inset 0 5px 0 #8fd08b;
-  transform-origin: 50% 0; transform: perspective(420px) translate(calc(var(--x) * -14px), 0) rotateX(58deg); top: 58%; }
-.sc-cloud { position: absolute; left: 12%; top: 13%; width: 96px; height: 22px; background: #fff; box-shadow: 22px -14px 0 -2px #fff, 46px 8px 0 -4px #fff, -14px 8px 0 -4px #fff; opacity: .92; translate: calc(var(--x) * 10px); }
-.sc-cloud.b { left: 44%; top: 21%; scale: .62; translate: calc(var(--x) * 22px); opacity: .8; }
-/* Une brique : sa face, le dessus et le côté en biais, deux studs par dessus. */
-#themes [data-theme=retro] .th-pill b, .sc-brick { --c: #2f9b46; --hi: #56c26d; --lo: #1c6b2e; position: relative; box-sizing: border-box; background: var(--c); box-shadow: inset 2px 2px 0 rgba(255, 255, 255, .28), inset -2px -2px 0 rgba(0, 0, 0, .16); }
-#themes [data-theme=retro] .th-pill b::before, .sc-brick::before {
-  content: ""; position: absolute; left: 9px; right: -9px; top: -26px; height: 26px; transform: skewX(-45deg); transform-origin: 0 100%; left: 0; right: 0; height: 18px; top: -18px;
-  background: radial-gradient(ellipse 9px 5px at 50% 44%, var(--hi) 92%, transparent), radial-gradient(ellipse 9px 5px at 50% 70%, var(--lo) 92%, transparent), var(--c); background-size: 32px 100%; filter: brightness(1.12);
-}
-#themes [data-theme=retro] .th-pill b::after, .sc-brick::after { content: ""; position: absolute; left: 100%; top: 0; bottom: 0; width: 18px; background: var(--lo); transform: skewY(-45deg); transform-origin: 0 0; }
-#themes [data-theme=retro] .th-pill { z-index: 3; left: auto; right: 9%; top: 47%; gap: 0; align-items: flex-end; translate: calc(var(--x) * 7px) -50%; }
-#themes [data-theme=retro] .th-pill b { width: 192px; padding: 11px 0; text-align: center; font: 700 30px/1.1 Verdana, sans-serif; letter-spacing: 0; color: #fff !important; text-shadow: 0 2px 0 rgba(0, 0, 0, .35); transition: translate .5s cubic-bezier(.3, 1.7, .5, 1); }
-#themes [data-theme=retro] .th-pill b:nth-of-type(2) { --c: #c4281c; --hi: #ea5a4d; --lo: #821911; width: 160px; order: -1; z-index: 1; }
-#themes [data-theme=retro] .th-pill b:first-of-type { translate: 0 0; z-index: 2; }
-.sc-brick { position: absolute; height: 56px; translate: calc(var(--x) * 7px); }
-.sc-brick.y { --c: #f5cd30; --hi: #ffe67a; --lo: #b28d0c; width: 128px; right: calc(9% + 192px); top: calc(47% + 28px); z-index: 1; }
-.sc-brick.u { --c: #0d69ac; --hi: #3b9ae0; --lo: #084573; width: 224px; right: 9%; top: calc(47% + 28px); z-index: 2; }
-.sc-brick.w { --c: #e3e5e8; --hi: #fff; --lo: #9ba1a9; width: 64px; right: calc(9% + 320px); top: calc(47% + 28px); }
-#themes [data-theme=retro]:hover .th-pill b { translate: 0 -12px; }
-#themes [data-theme=retro]:hover .th-pill b:nth-of-type(2) { transition-delay: 70ms; }
-#themes [data-theme=retro] :is(.th-name, small) { width: 44%; text-shadow: 0 1px 0 #143f14, 1px 0 0 #143f14, -1px 0 0 #143f14, 0 -1px 0 #143f14; color: #fff; }
-#themes [data-theme=retro] small { font-family: Verdana, sans-serif; font-size: 11px; }
-#themes [data-theme=retro] .th-name { font: 700 22px/1.2 "Comic Sans MS", "Comic Sans", Verdana, sans-serif; }
+/* --- Roblox 2008 : un vieux baseplate au soleil, et un bonhomme qui salue. Le nom et la phrase sont dans une fenêtre d'époque. */
+#themes [data-theme=retro] { grid-column: 1 / -1; min-height: clamp(236px, 30cqi, 390px); align-items: flex-start; gap: 0; --halo: linear-gradient(#6db1ea, #4b974b); --rim: rgba(20, 40, 20, .45); --lit: rgba(255, 255, 255, .9); --ring: #f5cd30; border-radius: 10px; }
+[data-theme=retro] .sc-film { --film: url(../assets/theme-retro.webp); --wide: 1100 / 408; left: auto; right: 0; top: 50%; translate: 0 -50%; }
+#themes [data-theme=retro] .th-sw { overflow: clip; }
+#themes [data-theme=retro] :is(.th-name, small) { box-sizing: border-box; width: min(214px, 38cqi + 4px); min-width: 176px; border: 1px solid #2c3138; font-family: Verdana, sans-serif; }
+#themes [data-theme=retro] .th-name { padding: 6px 10px; border-radius: 4px 4px 0 0; background: #2f6094; box-shadow: inset 0 1px 0 #7ea3c9; font-size: 13px; font-weight: 700; letter-spacing: 0; }
+#themes [data-theme=retro] small { margin-top: -1px; padding: 8px 10px 10px; border-radius: 0 0 4px 4px; background: #dfe3e8; box-shadow: inset 0 1px 0 #fff, 0 3px 0 rgba(0, 0, 0, .22); color: #1d2126; font-size: 11px; line-height: 1.45; }
 
 /* --- Neuronal : le réseau entier, vu du cœur. L'influx part du centre et allume les couronnes l'une après l'autre. */
 #themes [data-theme=neuronal] { --halo: radial-gradient(closest-side, #3d8eff, transparent); --rim: rgba(190, 205, 235, .16); --lit: #7db4ff; --ring: #3d8eff; }
-#themes :is([data-theme=neuronal], [data-theme=classic]) .th-pill { display: none; }
 .sc-net { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; }
 .sc-net .w { stroke: rgba(150, 178, 230, .26); stroke-width: 1; }
 .sc-net .p { stroke: #8fc0ff; stroke-width: 2; stroke-linecap: round; stroke-dasharray: .3 1.7; stroke-dashoffset: .31; }
@@ -115,22 +78,17 @@
 #themes [data-theme=neuronal] .th-sw::before { content: ""; position: absolute; inset: 36% 0 0; z-index: 1; background: linear-gradient(transparent, rgba(12, 13, 16, .9) 48%, #0c0d10 72%); }
 #themes [data-theme=neuronal] small { color: #b4b8c4; }
 
-/* --- Classique : le carnet lui-même, en volume ; il s'entrouvre sous la souris. */
-#themes [data-theme=classic] { --halo: linear-gradient(#1d4fd7, #1d4fd7); --rim: rgba(120, 174, 255, .24); --lit: #fff; --ring: #78aeff; }
-#themes [data-theme=classic] .th-sw { background: radial-gradient(80% 70% at 50% 30%, #1f3780, #0d1428) !important; }
-#themes [data-theme=classic] small { color: #b6c4e6; }
-.sc-book { position: absolute; left: 50%; top: 14px; width: 88px; height: 114px; margin-left: -40px; transform-style: preserve-3d; transform: perspective(700px) rotateX(calc(12deg - var(--y) * 8deg)) rotateY(calc(-24deg + var(--x) * 12deg)) rotateZ(5deg); }
-.sc-book > i { position: absolute; inset: 0; border-radius: 4px 9px 9px 4px; }
-/* Le dos de la couverture, puis la tranche : des feuilles empilées, chacune un pixel plus loin. */
-.sc-page { background: #153a9f; transform: translateZ(-14px); box-shadow: 0 0 0 1px #0f2c7c; }
-.sc-page.b { inset: 4px 4px 4px 3px !important; background: repeating-linear-gradient(transparent 0 9px, #c5d3ee 9px 10px) 0 10px / 100% 100% no-repeat, #f5f7fc; box-shadow: 1px 1px 0 #d4dcec, 2px 2px 0 #fff, 3px 3px 0 #d4dcec, 4px 4px 0 #fff, 5px 5px 0 #c3cde2; transform: translateZ(-4px); }
-.sc-cover { z-index: 2; background: linear-gradient(90deg, #1743ba 10px, #123593 10px 13px, #2a62ee 13px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); transform-origin: 0 50%; transform: rotateY(-7deg); transition: transform .8s cubic-bezier(.3, 1.2, .4, 1); backface-visibility: visible; }
-/* Le R carré de l'icône, frappé dans la couverture. */
-.sc-cover i { position: absolute; left: 27px; top: 35px; width: 44px; height: 44px; background: #fff; clip-path: polygon(0 0, 100% 0, 100% 62%, 74% 62%, 100% 100%, 68% 100%, 44% 62%, 28% 62%, 28% 100%, 0 100%, 0 0, 28% 24%, 28% 40%, 72% 40%, 72% 24%, 28% 24%); }
-.sc-tape { inset: auto !important; right: 14px !important; bottom: -15px !important; width: 10px; height: 26px; border-radius: 0 !important; background: #ffc83a; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%); transform: translateZ(-6px); }
-#themes [data-theme=classic]:is(:hover, :focus-visible) .sc-cover { transform: rotateY(-46deg); }
+/* --- Classique : le RoNote d'origine, tel quel. Une carte de trade, rien d'autre. */
+#themes [data-theme=classic] { --halo: linear-gradient(#1b2c55, #1b2c55); --rim: #222b3c; --lit: #4d9fff; --ring: #4d9fff; border-radius: 14px; }
+#themes [data-theme=classic] small { color: #8e9cb3; }
+.sc-card { position: absolute; left: 50%; top: 9%; width: min(300px, 100% - 36px); padding: 14px; border: 1px solid #2a3448; border-radius: 12px; background: #141926; translate: -50% 0; display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; font-style: normal; }
+.sc-card i { display: flex; align-items: center; gap: 6px; }
+.sc-card i:nth-child(4) { justify-content: flex-end; }
+.sc-card u { width: min(34px, 9.5cqw); aspect-ratio: 1; border-radius: 8px; background: #263147; }
+.sc-card u.me { width: min(28px, 9.5cqw); border-radius: 50%; background: #4d9fff; }
+.sc-card s { width: min(74px, 18cqw); height: 8px; border-radius: 4px; background: #38445c; }
+.sc-card b { justify-self: end; padding: 3px 9px; border-radius: 7px; background: rgba(47, 208, 112, .14); color: #2fd070; font-size: 12px; font-weight: 700; }
 
-@media (max-width: 760px) { #themes [data-theme=retro] .th-pill, .sc-brick { scale: .62; transform-origin: 100% 50%; } .sc-brick { display: none; } }
 @media (prefers-reduced-motion: no-preference) {
   .themes.playing .sc-net .p { animation: sc-run 4.2s calc(var(--n) * .5s + .2s) infinite; }
   @keyframes sc-run { 0% { stroke-dashoffset: .31; } 16%, 100% { stroke-dashoffset: -1.02; } }

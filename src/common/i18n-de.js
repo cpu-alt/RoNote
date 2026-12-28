@@ -528,7 +528,7 @@ export const DE = {
   "Rejoindre le Discord Neuronal": "Dem Neuronal-Discord beitreten",
   "Des studs, des briques et des fenêtres grises, comme à l’époque. Dans RoNote et sur Roblox.": "Noppen, Steine und graue Fenster, wie damals. In RoNote und auf Roblox.",
   "Un réseau de neurones derrière la page. Chaque clic envoie un signal, et les cartes s’allument à son passage.": "Ein neuronales Netz hinter der Seite. Jeder Klick sendet ein Signal, und die Karten leuchten auf, wenn es vorbeikommt.",
-  "Le carnet RoNote : une couverture bleue, des pages bleu nuit, un marque-page qui glisse.": "Das RoNote-Notizbuch: blauer Einband, nachtblaue Seiten, ein gleitendes Lesezeichen.",
+  "Le RoNote d’origine : bleu nuit, simple, sans décor.": "Das ursprüngliche RoNote: nachtblau, schlicht, ohne Deko.",
   "Neuronal (par défaut)": "Neuronal (Standard)",
   "Classique": "Klassisch",
   "Ouvrir en barre latérale": "In der Seitenleiste öffnen",

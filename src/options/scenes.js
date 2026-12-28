@@ -1,13 +1,13 @@
 /**
  * Les tuiles vivantes des thèmes (themes.js, `scene`) : chacune porte déjà sa matière, quel que soit le thème en place.
  * Ici, seulement le mouvement : `--x` et `--y` (-1 à 1) suivent la souris, ou dérivent doucement sans elle ; scenes.css en fait
- * une loupe qui se déplace ou un disque qui s'incline. Rien ne tourne quand les tuiles sont hors de l'écran.
+ * un disque qui s'incline, ou l'angle d'une scène en vraie 3D (`.sc-film`). Rien ne tourne quand les tuiles sont hors de l'écran.
  */
 
 let stop = null;
 export function playScenes(box) {
   stop?.();
-  const tiles = [...box.querySelectorAll('.live')].map((el, n) => ({ el, n, x: 0, y: 0, to: null }));
+  const tiles = [...box.querySelectorAll('.live')].map((el, n) => ({ el, n, film: el.querySelector('.sc-film'), x: 0, y: 0, to: null }));
   const kill = new AbortController(), calm = matchMedia('(prefers-reduced-motion: reduce)');
   let frame = 0;
   function step(now) {
@@ -16,6 +16,10 @@ export function playScenes(box) {
       const to = s.to || [Math.sin(now / 2300 + s.n) * .62, Math.sin(now / 3100 + s.n * 2) * .4], pull = s.to ? .14 : .035;
       s.x += (to[0] - s.x) * pull; s.y += (to[1] - s.y) * pull;
       s.el.style.setProperty('--x', s.x.toFixed(4)); s.el.style.setProperty('--y', s.y.toFixed(4));
+      if (s.film) {
+        const at = Math.min(19.999, Math.max(0, (s.x + 1) * 10));   // 21 angles, de 0 à 20
+        s.film.style.setProperty('--f', at.toFixed(3)); s.film.style.setProperty('--i', Math.floor(at));
+      }
     }
   }
   for (const s of tiles) {

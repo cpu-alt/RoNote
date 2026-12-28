@@ -611,7 +611,7 @@ const EN = {
   'Rejoindre le Discord Neuronal': 'Join the Neuronal Discord',
   "Des studs, des briques et des fenêtres grises, comme à l’époque. Dans RoNote et sur Roblox.": "Studs, bricks and grey windows, like back then. In RoNote and on Roblox.",
   "Un réseau de neurones derrière la page. Chaque clic envoie un signal, et les cartes s’allument à son passage.": "A neural network behind the page. Every click sends a signal, and the cards light up as it passes.",
-  "Le carnet RoNote : une couverture bleue, des pages bleu nuit, un marque-page qui glisse.": "The RoNote notebook: a blue cover, midnight-blue pages, a bookmark that slides.",
+  "Le RoNote d’origine : bleu nuit, simple, sans décor.": "The original RoNote: midnight blue, simple, no decoration.",
   'Neuronal (par défaut)': 'Neuronal (default)',
   'Classique': 'Classic',
   'Ouvrir en barre latérale': 'Open in the sidebar',
