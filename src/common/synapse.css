@@ -1,12 +1,55 @@
 /* ==========================================================================
-   RoNote : « Neuronal »
+   RoNote : « Neuronal », comme neuronal.live
    --------------------------------------------------------------------------
-   Les couleurs et les formes sont celles de popup/neuronal.css et options/neuronal.css, le squelette de tous les thèmes. Ici, ce
-   que le réseau (synapse.js) demande : le cadre devient transparent pour qu'on le voie, et le trait est dessiné par lui.
+   Les formes de base sont celles de popup/neuronal.css et options/neuronal.css, le squelette de tous les thèmes. Ici, ce qui
+   vient du site et n'appartient qu'à ce thème : l'arbre (synapse.js), les gros titres serrés posés à même le fond, les cartes à
+   ombre, sans trait, et les boutons brillants (.cta du site).
    ========================================================================== */
 
 .syn { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
-[data-matter=neuronal] { --bg: #0c0d10; --surface: #15161a; --surface-2: #1c1d22; --line: #26282e; }
+[data-matter=neuronal] {
+  --bg: #0f1012; --panel: #141517; --surface: #17181b; --surface-2: #1f2024; --surface-3: #282a2f; --line: #25272b;
+  --r-lg: 14px;
+  --sh: inset 0 1px 0 rgb(255 255 255 / .045), inset 0 0 0 1px rgb(255 255 255 / .05), 0 0 0 1px rgb(0 0 0 / .25), 0 3px 3px -1.5px rgb(0 0 0 / .25), 0 12px 12px -6px rgb(0 0 0 / .25);
+  /* Le bouton du site, en bleu puis au bleu de Discord. */
+  --cta-light: #bcd6ff; --cta-2: #7fb2ff; --cta-start: #5a9dff; --cta-brand: #3d8eff; --cta-dark: #2a6fd6;
+}
+
+/* --------------------------------- cartes -------------------------------- */
+
+[data-matter=neuronal] :is(.panel, .jr-day, .tc, .zoom-card, .z-hero, .p-hero, .cf-table, .h-news, .h-tiles, .w-tiles, .group, .dg-tile, .diag-more, .rel, .pal-b) {
+  border-color: transparent; background: var(--surface); box-shadow: var(--sh);
+}
+[data-matter=neuronal] .tc { transition: background .2s, transform var(--d-mod) var(--spring); }
+[data-matter=neuronal] .tc:hover { border-color: transparent; background: #1a1b1f; box-shadow: var(--sh); }
+[data-matter=neuronal] :is(.group, .diag-more) { border-radius: 18px; }
+[data-matter=neuronal] .dg-tile { border-radius: 14px; }
+
+/* ------------------------- le titre, à même le fond ----------------------- */
+
+[data-matter=neuronal] :is(.ls, .w-hero, .w-hero[data-tone]), [data-matter=neuronal] .main > .hero { border-color: transparent; background: none; box-shadow: none; overflow: visible; }
+[data-ui][data-matter=neuronal] :is(.h-amount, .w-amount, .ls-n) { font-weight: 680; letter-spacing: -.045em; font-variant-numeric: normal; font-feature-settings: normal; }
+[data-matter=neuronal] .h-amount { flex: 1 0 100%; font-size: 42px; line-height: 1.1; }
+[data-matter=neuronal] :is(.w-amount, .ls-n) { font-size: 46px; line-height: 1.08; }
+[data-matter=neuronal] .h-hero .h-sub { margin-top: 5px; }
+
+/* -------------------------------- boutons --------------------------------- */
+
+[data-matter=neuronal] :is(.btn.pm-main, .btn.primary, .pm-btn.pm-main, .ta-btn.primary, .rc-btn.main, .cf-go, .h-join-yes, .pf-send, .tk-go, .upd-go, .hero-join, .foot .join) {
+  border: 0; color: #fff; text-shadow: none;
+  background:
+    radial-gradient(45% 70% at 18% -10%, color-mix(in srgb, var(--cta-light) 60%, transparent), transparent),
+    radial-gradient(50% 110% at 92% 100%, color-mix(in srgb, var(--cta-2) 45%, transparent), transparent),
+    linear-gradient(135deg, var(--cta-start), var(--cta-brand) 50%, var(--cta-dark));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), inset 0 0 8px rgb(255 255 255 / .4), 0 4px 8px color-mix(in srgb, var(--cta-brand) 10%, transparent), 0 8px 18px -2px color-mix(in srgb, var(--cta-brand) 22%, transparent);
+  transition: scale .45s cubic-bezier(.32, .72, 0, 1), filter .2s;
+}
+[data-matter=neuronal] :is(.btn.pm-main, .btn.primary, .pm-btn.pm-main, .ta-btn.primary, .rc-btn.main, .cf-go, .h-join-yes, .pf-send, .tk-go, .upd-go, .hero-join, .foot .join):hover { scale: .985; filter: brightness(1.07); }
+[data-matter=neuronal] :is(.btn.pm-main, .btn.primary, .pm-btn.pm-main, .ta-btn.primary, .rc-btn.main, .cf-go, .h-join-yes, .pf-send, .tk-go, .upd-go, .hero-join, .foot .join):active { scale: .96; }
+[data-matter=neuronal] :is(.hero-join, .foot .join) { --cta-light: #c3c8ff; --cta-2: #a48bff; --cta-start: #6d78f7; --cta-brand: #5865f2; --cta-dark: #4651d6; }
+[data-matter=neuronal] .foot .join { border-radius: 10px; }
+
+/* ----------------------------- le cadre du popup -------------------------- */
 
 @media (min-width: 400px) {
   [data-matter=neuronal] .top { background: none; }
@@ -15,15 +58,17 @@
   [data-matter=neuronal] #rail .tab.active { background: none; color: #fff; }
   [data-matter=neuronal] #rail .tab.active .ic { color: var(--accent); }
   [data-matter=neuronal] #rail .tab.active::before { display: none; }
-  [data-matter=neuronal] .top .me { background: var(--surface); border-color: var(--line); }
-  [data-matter=neuronal] .actions { background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+  [data-matter=neuronal] :is(.top .me, .actions) { border-color: transparent; background: var(--surface); box-shadow: var(--sh); }
 }
 [data-matter=neuronal] .foot { background: var(--bg); }
-/* Une carte touchée répond : son bord prend la couleur du signal, puis la rend. */
-[data-matter=neuronal] :is(.tc, .h-news, .ph-card, .group, .panel):active { border-color: var(--accent); }
-[data-matter=neuronal] :is(.tc, .h-news, .ph-card, .panel) { transition: border-color .5s, transform var(--d-mod) var(--spring); }
+
+/* ------------------------------- les réglages ----------------------------- */
 
 [data-matter=neuronal] .nav-ind { background: none; }
 [data-matter=neuronal] .nav a.on { color: #fff; }
 [data-matter=neuronal] .nav a.on > i { color: var(--accent); }
-[data-matter=neuronal] .hero { background: var(--surface); }
+[data-matter=neuronal] .hero h1 { font-size: 60px; line-height: 1.04; font-weight: 680; letter-spacing: -.045em; }
+[data-matter=neuronal] .hero p { max-width: 440px; font-size: 15px; }
+[data-matter=neuronal] section.card h2 { margin-top: 14px; font-size: 40px; line-height: 1.1; font-weight: 680; letter-spacing: -.045em; }
+[data-matter=neuronal] section.card h2 > i { display: none; }
+[data-matter=neuronal] .card > .lead { max-width: 520px; margin: 6px 2px 26px; font-size: 15px; }

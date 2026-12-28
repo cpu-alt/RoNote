@@ -1702,7 +1702,9 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
   en 0,9 s). Même plafond de volume que le verre, vérifié par le selftest.
 - **Un seul squelette, cinq matières** (`common/skin.js`, `LOOKS`) : `data-ui=neuronal` est écrit dans les pages et ne bouge plus ; un thème = `data-matter`, ses feuilles
   (`synapse.css`, `classic.css`, `retro.css`, `glass.css` + `void.css`) et un moteur. Avant, Classique avait le sien, et tout ce qu'on ajoutait à Neuronal (le rail) le cassait.
-- **Neuronal** (`common/synapse.js`) : un canvas derrière la page, redessiné seulement s'il se passe quelque chose (zéro image au repos, un battement toutes les 7 s).
+- **Neuronal** (`common/synapse.js`, `synapse.css`) : l'arbre de `neuronal.live/home` (`grow` : même graine, mêmes huit branches), dessiné en 2D sur un canvas derrière la page, à droite du titre (`HEROES`, `stage`). Il s'efface
+  autour de chaque texte (`texts`, relu toutes les 400 ms) et avant la première carte. Environ 1 ms par image ; hors de l'écran ou en `prefers-reduced-motion`, plus aucune boucle. Ce qui vient du site (cartes à ombre `--sh`,
+  boutons `--cta-*`, titres à -.045em) est dans `synapse.css` seulement : `popup/neuronal.css` et `options/neuronal.css` servent de squelette à tous les thèmes. Le même arbre dessine la tuile du thème (`themes.js`, `NET`).
 - **Roblox 2008** : les studs sont un SVG en noir et blanc translucides (`rnBackdrop.STUD`), teinté par la couleur dessous. Fond clair : toute couleur claire écrite en dur dans
   popup.css ou options.css doit avoir sa reprise dans `retro.css`. Sur Roblox (`oldPage`, page-glass.js), la page passe en `light-theme` et reprend sa classe en partant ; Verdana
   remplace la police de Roblox par des `@font-face` du même nom, une par graisse.

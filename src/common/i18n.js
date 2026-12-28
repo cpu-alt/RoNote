@@ -610,7 +610,7 @@ const EN = {
   "Des studs, de grosses briques et des fenêtres grises, comme à l’époque.": "Studs, big bricks and grey windows, like back then.",
   "Rose, dentelle et rubans. Des oreilles de chat sur toutes les photos de profil, et sur les boutons de Roblox.": "Pink, lace and bows. Cat ears on every profile picture, and on Roblox's buttons.",
   "La barre bleue, les cartes blanches et les textes fins, comme en 2017.": "The blue bar, white cards and thin text, just like in 2017.",
-  "Un réseau de neurones derrière la page. Chaque clic envoie un signal, et les cartes s’allument à son passage.": "A neural network behind the page. Every click sends a signal, and the cards light up as it passes.",
+  "L’arbre des trades de neuronal.live, derrière chaque titre. Un clic y lance des signaux.": "The trade tree from neuronal.live, behind every title. A click sends signals through it.",
   "Le RoNote d’origine : bleu nuit, simple, sans décor.": "The original RoNote: midnight blue, simple, no decoration.",
   'Neuronal (par défaut)': 'Neuronal (default)',
   'Classique': 'Classic',

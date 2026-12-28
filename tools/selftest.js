@@ -1023,8 +1023,8 @@ try {
     document.dispatchEvent(new PointerEvent('pointerdown', { clientX: 20, clientY: 20 }));
     const paws = document.querySelectorAll('.nk-paw:not(.nk-heart)').length; neko.stop();
     check('neko : une patte par clic, plus rien à l’arrêt', [paws, document.querySelectorAll('.nk-paw').length], [matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, 0]);
-    const { weave, spread } = await import('../src/common/synapse.js'), web = weave(500, 400), reach = spread(web.cells, 0), first = web.cells[0].near[0];
-    check('neuronal : le signal suit les liens et s’éteint', [reach[0], reach[first.to] <= first.len, web.links.every(l => Math.abs(reach[l.a] - reach[l.b]) <= l.len + .01 || !isFinite(reach[l.a] + reach[l.b])), reach.every(v => v < 460 || v === Infinity)], [0, true, true, true]);
+    const { grow, look } = await import('../src/common/synapse.js'), tree = grow(300), flat = look(tree, .3, .18);
+    check('neuronal : un seul arbre, huit branches, tout dans la boule', [tree.length, tree[0].kids.length, tree.every((n, i) => !i || n.up < i && tree[n.up].kids.includes(i)), tree.every(n => Math.hypot(n.x, n.y, n.z) <= 1.0001), flat.every(p => p.every(Number.isFinite))], [300, 8, true, true, true]);
     f.remove(); if (was === undefined) delete localStorage.rnSkin; else localStorage.rnSkin = was;
     await import('../src/popup/coinflip.js');
     await import('../src/popup/profiles.js');

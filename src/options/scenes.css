@@ -89,12 +89,12 @@
 /* --- Neuronal : le réseau entier, vu du cœur. L'influx part du centre et allume les couronnes l'une après l'autre. */
 #themes [data-theme=neuronal] { --halo: radial-gradient(closest-side, #3d8eff, transparent); --rim: rgba(190, 205, 235, .16); --lit: #7db4ff; --ring: #3d8eff; }
 .sc-net { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; }
-.sc-net .w { stroke: rgba(150, 178, 230, .26); stroke-width: 1; }
+.sc-net .w { stroke: rgba(134, 164, 222, .42); stroke-width: 1; }
 .sc-net .p { stroke: #8fc0ff; stroke-width: 2; stroke-linecap: round; stroke-dasharray: .3 1.7; stroke-dashoffset: .31; }
-.sc-net circle { fill: #3d8eff; }
+.sc-net circle { fill: #dee6f6; }
 .sc-net .r { translate: calc(var(--x) * (var(--n) * -5px - 3px)) calc(var(--y) * (var(--n) * -4px - 2px)); }
 .sc-net .w { translate: calc(var(--x) * -7px) calc(var(--y) * -5px); }
-.sc-net .r:nth-of-type(2) circle { fill: #5a78b8; } .sc-net .r:nth-of-type(3) circle { fill: #4a6096; } .sc-net .r:nth-of-type(4) circle { fill: #38486c; }
+.sc-net .r:nth-of-type(1) circle { fill: #3d8eff; } .sc-net .r:nth-of-type(3) circle { fill: #b4c0da; } .sc-net .r:nth-of-type(4) circle { fill: #8d9ab6; }
 .sc-net circle.k { fill: #e9f2ff; } .sc-net circle.o { fill: #3d8eff; fill-opacity: .28; stroke: #3d8eff; stroke-opacity: .55; }
 /* Le nom reste lisible quoi qu'il passe dessous. */
 #themes [data-theme=neuronal] .th-sw::before { content: ""; position: absolute; inset: 36% 0 0; z-index: 1; background: linear-gradient(transparent, rgba(12, 13, 16, .9) 48%, #0c0d10 72%); }

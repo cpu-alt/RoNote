@@ -1,90 +1,142 @@
 /**
  * ==========================================================================
- *  LE THÈME NEURONAL : UN RÉSEAU QUI RÉPOND
+ *  LE THÈME NEURONAL : L'ARBRE DE NEURONAL.LIVE
  * --------------------------------------------------------------------------
- *  Le trait qui borde la page est un nerf : l'onglet ouvert y est une cellule,
- *  chaque carte y est branchée. Derrière, un réseau de neurones à peine visible.
- *  Un clic part en signal : il court le long du nerf, allume les cartes au
- *  passage et se propage de cellule en cellule, comme l'arbre de neuronal.live.
+ *  L'arbre de l'accueil du site (même graine, mêmes huit branches) tourne doucement derrière le titre de chaque
+ *  écran ; des trades filent du centre vers les bords, et la souris le penche. Un clic en lance une poignée.
+ *  Le trait qui borde la page porte la cellule de l'onglet ouvert, et le signal qui en part.
  *
- *  Un seul canvas, derrière la page, redessiné seulement quand quelque chose
- *  bouge : au repos, rien ne tourne. `prefers-reduced-motion` : le dessin, sans signal.
+ *  Un seul canvas, derrière la page. Il ne tourne que si l'arbre est à l'écran ou si un signal court ;
+ *  `prefers-reduced-motion` : le dessin, sans mouvement.
  * ==========================================================================
  */
-const CARDS = '#list :is(.tc, .panel, .w-hero, .h-news, .h-tiles, .w-tiles, .g-card, .jr-day, .pf-card, .ph-hero, .ph-card, .p-hero, .ls), .main > .hero, .main section:not([hidden]) .group';
-const CELL = 86, SPEED = 640, REACH = 460, BLUE = '61,142,255', calm = matchMedia('(prefers-reduced-motion: reduce)');
+const HEROES = '#list > :is(.ls, .w-hero), .main > .hero, .main section.card:not([hidden]) > h2';
+const SPEED = 640, SHADES = 7, BLUE = '61,142,255', calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-/** Le réseau : une cellule par case d'une grille, décalée au hasard (toujours le même hasard), reliée à ses plus proches voisines. */
-export function weave(w, h) {
-  let seed = 7;
-  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647, cells = [], links = [];
-  for (let y = -CELL / 2; y < h + CELL; y += CELL) for (let x = -CELL / 2; x < w + CELL; x += CELL) cells.push({ x: x + rand() * CELL * .8, y: y + rand() * CELL * .8, r: 1 + rand() * 1.5, near: [] });
-  cells.forEach((c, i) => {
-    const by = cells.map((o, j) => [Math.hypot(o.x - c.x, o.y - c.y), j]).filter(([, j]) => j !== i).sort((a, b) => a[0] - b[0]).slice(0, 3);
-    for (const [len, j] of by) {
-      if (c.near.some(l => l.to === j)) continue;
-      const bend = (rand() - .5) * len * .35, o = cells[j], nx = (c.y - o.y) / len, ny = (o.x - c.x) / len;
-      const link = { a: i, b: j, len, cx: (c.x + o.x) / 2 + nx * bend, cy: (c.y + o.y) / 2 + ny * bend };
-      links.push(link); c.near.push({ to: j, len }); o.near.push({ to: i, len });
-    }
-  });
-  return { cells, links };
+/** L'arbre du site : un centre, huit branches à égale distance, puis chaque nœud s'accroche à un nœud déjà là. Tout tient dans une boule de rayon 1. */
+export function grow(count) {
+  let seed = 1814;
+  const rand = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const near = () => (rand() - .5) * 1.2, nodes = [{ x: 0, y: 0, z: 0, deep: 0, up: -1, kids: [] }];
+  while (nodes.length < count) {
+    const up = nodes.length < 9 ? 0 : Math.floor(rand() * nodes.length), p = nodes[up];
+    if (p.deep > 7 || !up && p.kids.length >= 8) continue;
+    const far = Math.hypot(p.x, p.y, p.z) || 1, k = p.kids.length, h = 1 - (k + .5) / 4, c = Math.sqrt(1 - h * h), turn = k * 2.399963;
+    const d = up ? [p.x / far + near(), p.y / far + near(), p.z / far + near()] : [Math.cos(turn) * c, h, Math.sin(turn) * c].map(v => v + (rand() - .5) * .35);
+    const len = .5 / (1 + p.deep * .45) * (up ? .6 + rand() * .7 : .8 + rand() * .3) / (Math.hypot(...d) || 1);
+    p.kids.push(nodes.length);
+    nodes.push({ x: p.x + d[0] * len, y: p.y + d[1] * len * (up ? .8 : 1), z: p.z + d[2] * len, deep: p.deep + 1, up, kids: [] });
+  }
+  const most = Math.max(...nodes.map(n => Math.hypot(n.x, n.y, n.z)));
+  for (const n of nodes) { n.x /= most; n.y /= most; n.z /= most; }
+  return nodes;
 }
 
-/** La distance de chaque cellule à celle d'où part le signal, en suivant les liens. */
-export function spread(cells, from) {
-  const far = cells.map(() => Infinity), todo = new Set([from]);
-  far[from] = 0;
-  while (todo.size) {
-    let at = -1; for (const i of todo) if (at < 0 || far[i] < far[at]) at = i;
-    todo.delete(at);
-    for (const { to, len } of cells[at].near) if (far[at] + len < far[to] && far[at] + len < REACH) { far[to] = far[at] + len; todo.add(to); }
-  }
-  return far;
+/** L'arbre vu de face, tourné de `yaw` et penché de `pitch` : [x, y] en rayons, et la proximité (0 au fond, 1 devant). */
+export function look(nodes, yaw, pitch) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  return nodes.map(({ x, y, z }) => {
+    const depth = cy * z - sy * x, far = sp * y + cp * depth + 2.6, f = 2.2 / far;
+    return [(cy * x + sy * z) * f, -(cp * y - sp * depth) * f, Math.min(1, Math.max(0, 1 - (far - 1.6) / 2)), f];
+  });
 }
 
 let off = null;
 export function start() {
-  if (off || document.documentElement.dataset.page === 'mass') return;   // le Mass send a déjà son propre réseau
+  if (off || document.documentElement.dataset.page === 'mass') return;   // le Mass send a son propre plan de travail
   const kill = new AbortController(), on = (target, type, run, more) => target.addEventListener(type, run, { passive: true, signal: kill.signal, ...more });
-  const canvas = Object.assign(document.createElement('canvas'), { className: 'syn' }), pen = canvas.getContext('2d'), base = document.createElement('canvas');
+  const canvas = Object.assign(document.createElement('canvas'), { className: 'syn' }), pen = canvas.getContext('2d'), wide = document.documentElement.dataset.page === 'options';
+  const tree = grow(wide ? 560 : 300), glow = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
-  let W = 0, H = 0, net = null, frame = 0, beat = 0, mouse = null, soma = null, signals = [];
+  glow.width = glow.height = 64;
+  { const ink = glow.getContext('2d'), g = ink.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [at, a] of [[0, 1], [.18, .8], [.45, .3], [1, 0]]) g.addColorStop(at, `rgba(158,204,255,${a})`); ink.fillStyle = g; ink.fillRect(0, 0, 64, 64); }
+  let W = 0, H = 0, frame = 0, beat = 0, last = 0, yaw = .3, soma = null, runs = [], sparks = [], flash = 0, words = {};
+  const lean = { x: 0, y: 0, tx: 0, ty: 0 };
   const watch = new MutationObserver(wake), size = new ResizeObserver(() => { fit(); wake(); });
 
   function fit() {
     const k = Math.min(2, devicePixelRatio || 1);
     if (W === innerWidth && H === innerHeight && canvas.width === Math.round(W * k)) return;
     W = innerWidth; H = innerHeight;
-    for (const c of [canvas, base]) { c.width = Math.round(W * k); c.height = Math.round(H * k); }
-    net = weave(W, H);
-    const ink = base.getContext('2d');
-    ink.scale(k, k); pen.setTransform(k, 0, 0, k, 0, 0);
-    ink.strokeStyle = 'rgba(190,205,235,.075)'; ink.lineWidth = 1;
-    ink.beginPath(); for (const l of net.links) curve(ink, l); ink.stroke();
-    ink.fillStyle = 'rgba(190,205,235,.17)';
-    for (const c of net.cells) { ink.beginPath(); ink.arc(c.x, c.y, c.r, 0, 7); ink.fill(); }
+    canvas.width = Math.round(W * k); canvas.height = Math.round(H * k);
+    pen.setTransform(k, 0, 0, k, 0, 0);
   }
-  function curve(ink, l) { const a = net.cells[l.a], b = net.cells[l.b]; ink.moveTo(a.x, a.y); ink.quadraticCurveTo(l.cx, l.cy, b.x, b.y); }
 
-  /** Le nerf : où il passe, la cellule de l'onglet ouvert, les cartes branchées. */
+  /** Où pousse l'arbre : à droite du titre de l'écran. Il s'efface vers la gauche, avant les cartes, et quand le titre sort en défilant. */
+  function stage(top, now) {
+    for (const el of document.querySelectorAll(HEROES)) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || r.bottom < top || r.top > H) continue;
+      const title = el.tagName === 'H2', box = title ? el.parentElement.getBoundingClientRect() : r, both = el.querySelector('.ls-aside'), R = wide ? Math.min(250, box.width * .3) : 118;
+      if (words.of !== el || now - words.at > 400) words = { of: el, at: now, all: texts(el, r) };
+      const card = title ? el.parentElement.querySelector('.group') : el.querySelector('.dg-tile');
+      return { x: both ? box.left + box.width * .52 : box.right - R * (wide ? 1.05 : .8), y: r.top + (title ? 40 : wide ? 100 : 62), R, left: box.left + box.width * .2, soft: box.width * .3,
+        floor: card ? card.getBoundingClientRect().top : r.bottom + 8, texts: words.all.map(([x, y, w, h]) => [r.left + x, r.top + y, w, h]), seen: Math.min(1, Math.max(0, (r.bottom - top) / Math.min(r.height, 120))) };
+    }
+    return null;
+  }
+  /** La place de chaque texte du titre, comptée depuis son coin : l'arbre s'ouvre autour. */
+  function texts(el, r) {
+    const all = [], range = document.createRange();
+    for (const root of el.tagName === 'H2' ? [el, el.nextElementSibling] : [el]) {
+      if (!root) continue;
+      for (const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); walk.nextNode();) {
+        if (!walk.currentNode.data.trim()) continue;
+        range.selectNodeContents(walk.currentNode);
+        for (const q of range.getClientRects()) if (q.width) all.push([q.left - r.left, q.top - r.top, q.width, q.height]);
+      }
+    }
+    return all;
+  }
+
+  function branches(s, dt) {
+    const seen = look(tree, yaw + lean.x * .55, .18 + lean.y * .35), clear = (x, y) => {
+      let a = Math.min(1, Math.max(0, (x - s.left) / s.soft), Math.max(0, (s.floor - y) / 34)) * s.seen;
+      for (const [l, t, w, h] of s.texts) if (a) a *= Math.min(1, Math.hypot(Math.max(l - x, 0, x - l - w), Math.max(t - y, 0, y - t - h)) / 16);
+      return a;
+    };
+    const lines = Array.from({ length: SHADES }, () => []), dots = Array.from({ length: SHADES * 2 }, () => []);
+    const open = [], shade = (a) => Math.min(SHADES - 1, Math.floor(a * SHADES));
+    for (const p of seen) { p[0] = s.x + p[0] * s.R; p[1] = s.y + p[1] * s.R; }
+    tree.forEach((n, i) => {
+      const [x, y, z, f] = seen[i], a = (.28 + .72 * z) * (open[i] = clear(x, y)), hub = n.kids.length >= 5;
+      if (a > .02) dots[shade(a) + (hub ? SHADES : 0)].push([x, y, (hub ? 2 : .75 + Math.min(n.kids.length, 4) * .16) * f * (wide ? 1.1 : .9)]);
+      if (i) { const [ux, uy, uz] = seen[n.up], l = (.55 + .45 / (1 + n.deep * .5)) * (.16 + .62 * (z + uz) / 2) * Math.min(open[i], open[n.up]); if (l > .02) lines[shade(l)].push([ux, uy, x, y]); }
+    });
+    pen.lineWidth = wide ? 1 : .8;
+    lines.forEach((set, k) => { if (!set.length) return; pen.strokeStyle = `rgba(134,164,222,${((k + .6) / SHADES).toFixed(3)})`; pen.beginPath(); for (const [a, b, c, d] of set) { pen.moveTo(a, b); pen.lineTo(c, d); } pen.stroke(); });
+    dots.forEach((set, k) => { if (!set.length) return; pen.fillStyle = `rgba(${k < SHADES ? '222,230,246' : BLUE},${((k % SHADES + 1) / SHADES).toFixed(3)})`; pen.beginPath(); for (const [x, y, r] of set) { pen.moveTo(x + r, y); pen.arc(x, y, r, 0, 7); } pen.fill(); });
+    // Les trades : ils filent de nœud en nœud, du centre vers les bords.
+    const some = (from, fast) => { const kids = tree[from].kids; if (kids.length) sparks.push({ a: from, b: kids[Math.floor(Math.random() * kids.length)], t: fast ? 0 : Math.random(), v: (fast ? 2.4 : .7) + Math.random() * .8, life: 4 + Math.random() * 4, big: fast ? 1.3 : 1 }); };
+    while (sparks.length < tree.length * .07) some(Math.floor(Math.random() * tree.length * .4));
+    if (flash === 1) for (let k = 0; k < 16; k++) some(0, true);
+    pen.globalCompositeOperation = 'lighter';
+    const light = (x, y, r, a) => { pen.globalAlpha = Math.min(1, a) * clear(x, y); if (pen.globalAlpha > .01) pen.drawImage(glow, x - r, y - r, r * 2, r * 2); };
+    sparks = sparks.filter(p => {
+      const a = tree[p.a], b = tree[p.b];
+      if (!calm.matches) p.t += dt * p.v / (Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) * 3 + .15);
+      if (p.t >= 1) { if (--p.life < 0 || !b.kids.length) return false; p.a = p.b; p.b = b.kids[Math.floor(Math.random() * b.kids.length)]; p.t = 0; }
+      const [ax, ay] = seen[p.a], [bx, by] = seen[p.b];
+      light(ax + (bx - ax) * p.t, ay + (by - ay) * p.t, (wide ? 9 : 6.5) * p.big, .25 + .75 * Math.sin(Math.PI * Math.min(1, p.t * 1.2 + .1)));
+      return true;
+    });
+    if (flash) light(seen[0][0], seen[0][1], s.R * .35 * flash, flash);
+    pen.globalAlpha = 1; pen.globalCompositeOperation = 'source-over';
+    flash = Math.max(0, flash - dt * 1.4);
+  }
+
+  /** Le trait qui borde la page : où il passe, et la hauteur de l'onglet ouvert. */
   function place() {
     const list = document.getElementById('list'), main = document.querySelector('.main'), side = document.querySelector('.shell > .side');
     const page = (list || main)?.getBoundingClientRect(); if (!page) return null;
     const rail = list ? document.getElementById('rail') : side, tab = rail?.querySelector(list ? '.tab.active:not([hidden])' : '.nav a.on');
     const s = rail?.getBoundingClientRect();
     if (!s?.width || s.right > page.left + 2 && !list || getComputedStyle(rail).display === 'contents') return null;
-    const x = Math.round(list ? page.left : (s.right + page.left) / 2) + .5, top = list ? Math.round(page.top) + .5 : -1, end = list ? page.bottom : H + 1;
-    if (list && x < 20) return null;                               // rail replié : plus de nerf
+    const x = Math.round(list ? page.left : (s.right + page.left) / 2) + .5;
+    if (list && x < 20) return null;                               // rail replié : plus de trait
     const t = tab?.offsetWidth ? tab.getBoundingClientRect() : null;
-    const cards = [];
-    for (const el of document.querySelectorAll(CARDS)) {
-      const r = el.getBoundingClientRect();
-      if (r.width && r.left - x > 1 && r.left - x < 46 && r.bottom > page.top && r.top < H) { const y = r.top + Math.min(r.height / 2, 34); if (y > top + 16 && y < end - 4) cards.push({ x: r.left, y }); }
-    }
-    return { x, top, end, r: list ? 14 : 0, tab: t && { x: t.right, y: t.top + t.height / 2 }, cards };
+    return { x, top: list ? Math.round(page.top) + .5 : -1, end: list ? page.bottom : H + 1, r: list ? 14 : 0, tab: t && t.top + t.height / 2 };
   }
-
   function nerve(n, from, to) {                                    // le trait, entre deux distances comptées depuis le coin (vers le bas : positif)
     pen.beginPath();
     if (from < 0) { pen.moveTo(n.x + n.r - from, n.top); pen.lineTo(n.x + n.r - Math.min(0, to), n.top); }
@@ -92,72 +144,36 @@ export function start() {
     if (to > 0) { if (from >= 0) pen.moveTo(n.x, n.top + n.r + from); pen.lineTo(n.x, n.top + n.r + to); }
     pen.stroke();
   }
-  function dot(x, y, r, fill) { pen.fillStyle = fill; pen.beginPath(); pen.arc(x, y, r, 0, 7); pen.fill(); }
 
   function draw(now) {
     frame = 0;
-    if (!net) return;
-    pen.clearRect(0, 0, W, H); pen.drawImage(base, 0, 0, W, H);
-    pen.lineCap = 'round';
-    // Autour de la souris, le réseau s'éveille.
-    if (mouse) for (const l of net.links) {
-      const a = net.cells[l.a], b = net.cells[l.b], d = Math.hypot((a.x + b.x) / 2 - mouse.x, (a.y + b.y) / 2 - mouse.y);
-      if (d > 130) continue;
-      pen.strokeStyle = `rgba(${BLUE},${(.34 * (1 - d / 130)).toFixed(3)})`; pen.lineWidth = 1; pen.beginPath(); curve(pen, l); pen.stroke();
-      dot(a.x, a.y, a.r + .4, pen.strokeStyle); dot(b.x, b.y, b.r + .4, pen.strokeStyle);
-    }
-    const n = place();
-    let moving = false;
-    signals = signals.filter(s => (now - s.at) / 1000 * SPEED < s.reach + 90);
-    for (const s of signals) {
-      const front = Math.max(0, (now - s.at) / 1000 * SPEED), fade = Math.max(0, 1 - front / (s.reach + 90));
-      if (s.far) {
-        for (const l of net.links) {
-          const da = s.far[l.a], db = s.far[l.b], d = Math.min(da, db);
-          if (front < d || front > d + l.len + 70) continue;
-          const back = da > db, a = net.cells[back ? l.b : l.a], b = net.cells[back ? l.a : l.b], p = Math.min(1, (front - d) / l.len), q = Math.max(0, (front - d - 70) / l.len);
-          pen.strokeStyle = `rgba(${BLUE},${(fade * .8).toFixed(3)})`; pen.lineWidth = 1.4; pen.beginPath();
-          for (let i = 0; i <= 8; i++) { const t = q + (p - q) * i / 8, u = 1 - t; pen[i ? 'lineTo' : 'moveTo'](u * u * a.x + 2 * u * t * l.cx + t * t * b.x, u * u * a.y + 2 * u * t * l.cy + t * t * b.y); }
-          pen.stroke();
-          if (p >= 1) dot(b.x, b.y, b.r + 1.6 * fade, `rgba(150,196,255,${fade.toFixed(3)})`);
-        }
-      }
-      moving = true;
-    }
+    const dt = Math.min(.05, (now - (last || now)) / 1000), list = document.getElementById('list'), s = stage(list ? list.getBoundingClientRect().top : 0, now), n = place();
+    last = now;
+    pen.clearRect(0, 0, W, H); pen.lineCap = 'round';
+    let moving = !!s && !calm.matches;
+    if (moving) { yaw += dt * .06; for (const k of ['x', 'y']) lean[k] += (lean['t' + k] - lean[k]) * Math.min(1, dt * 2.2); }
+    if (s) branches(s, dt); else flash = 0;
     if (n) {
-      const all = n.end - n.top - n.r, run = signals.filter(s => s.y !== undefined).map(s => ({ y: s.y - n.top - n.r, d: Math.max(0, (now - s.at) / 1000 * SPEED), k: Math.max(0, 1 - (now - s.at) / 1000 * SPEED / (s.reach + 90)) }));
-      pen.strokeStyle = 'rgba(190,205,235,.16)'; pen.lineWidth = 1; nerve(n, n.r ? -(W - n.x - n.r) : 0, all);
-      for (const c of n.cards) {
-        const lit = Math.max(0, ...run.map(s => { const gone = s.d - Math.abs(c.y - n.top - n.r - s.y); return gone > 0 ? Math.max(0, 1 - gone / 260) : 0; }));
-        const ink = lit ? `rgba(${[190, 205, 235].map((v, i) => Math.round(v + ([110, 175, 255][i] - v) * lit))},${(.26 + lit * .74).toFixed(3)})` : 'rgba(190,205,235,.26)';
-        pen.strokeStyle = ink; pen.lineWidth = 1 + lit * .6; pen.beginPath(); pen.moveTo(n.x, c.y - 9); pen.quadraticCurveTo(n.x, c.y, c.x, c.y); pen.stroke(); dot(c.x - .5, c.y, 2 + lit * 1.4, ink);
+      const all = n.end - n.top - n.r;
+      pen.strokeStyle = 'rgba(255,255,255,.09)'; pen.lineWidth = 1; nerve(n, n.r ? -(W - n.x - n.r) : 0, all);
+      runs = runs.filter(r => now - r.at < 1400);
+      for (const r of runs) for (const way of [-1, 1]) {
+        const y = r.y - n.top - n.r, d = Math.max(0, (now - r.at) / 1000 * SPEED), head = y + way * d, tail = y + way * Math.max(0, d - 80), lo = Math.max(Math.min(head, tail), n.r ? -(W - n.x) : 0), hi = Math.min(Math.max(head, tail), all);
+        if (hi > lo) { pen.strokeStyle = `rgba(${BLUE},${(1 - (now - r.at) / 1400).toFixed(3)})`; pen.lineWidth = 2; nerve(n, lo, hi); }
       }
-      for (const s of run) for (const way of [-1, 1]) {
-        const head = s.y + way * s.d, tail = s.y + way * Math.max(0, s.d - 80), [a, b] = way < 0 ? [head, tail] : [tail, head];
-        const lo = Math.max(a, n.r ? -(W - n.x) : 0), hi = Math.min(b, all);
-        if (hi > lo) { pen.strokeStyle = `rgba(${BLUE},${s.k.toFixed(3)})`; pen.lineWidth = 2; nerve(n, lo, hi); }
+      moving ||= runs.length > 0;
+      if (n.tab) {                                                  // la cellule de l'onglet ouvert : elle glisse le long du trait
+        soma ??= n.tab;
+        if (Math.abs(n.tab - soma) > .4 && !calm.matches) { soma += (n.tab - soma) * .2; moving = true; } else soma = n.tab;
+        pen.drawImage(glow, n.x - 13, soma - 13, 26, 26);
+        for (const [r, ink] of [[4.4, `rgb(${BLUE})`], [1.8, '#fff']]) { pen.fillStyle = ink; pen.beginPath(); pen.arc(n.x, soma, r, 0, 7); pen.fill(); }
       }
-      if (n.tab) {                                                  // la cellule de l'onglet ouvert : elle glisse le long du nerf
-        soma ??= { y: n.tab.y };
-        const gap = n.tab.y - soma.y;
-        if (Math.abs(gap) > .4 && !calm.matches) { soma.y += gap * .2; moving = true; } else soma.y = n.tab.y;
-        pen.strokeStyle = `rgba(${BLUE},.9)`; pen.lineWidth = 1.5;
-        for (const dy of [-13, 0, 13]) { pen.beginPath(); pen.moveTo(n.x, soma.y); pen.quadraticCurveTo(n.x - 4, soma.y + dy * .3, n.x - 7, soma.y + dy * .9); pen.stroke(); dot(n.x - 7, soma.y + dy * .9, 1.4, `rgb(${BLUE})`); }
-        dot(n.x, soma.y, 9, `rgba(${BLUE},.2)`); dot(n.x, soma.y, 4.6, `rgb(${BLUE})`); dot(n.x, soma.y, 1.8, '#fff');
-      }
-    }
-    if (moving) wake();
+    } else runs = [];
+    if (moving) wake(); else last = 0;
   }
   function wake() { frame ||= requestAnimationFrame(draw); }
-
-  /** Un signal : dans le réseau depuis la cellule la plus proche, sur le nerf depuis la hauteur `y`. */
-  function fire(x, y, reach = REACH, nerveOnly = false) {
-    if (calm.matches || !net) return;
-    let near = 0; net.cells.forEach((c, i) => { if (Math.hypot(c.x - x, c.y - y) < Math.hypot(net.cells[near].x - x, net.cells[near].y - y)) near = i; });
-    signals.push({ at: performance.now(), y, reach: nerveOnly ? 900 : reach, far: nerveOnly ? null : spread(net.cells, near) });
-    if (signals.length > 5) signals.shift();
-    wake();
-  }
+  /** Un signal sur le trait, depuis la hauteur `y`. */
+  function fire(y) { if (calm.matches) return; runs = [...runs.slice(-3), { at: performance.now(), y }]; wake(); }
 
   function begin() {
     document.body.prepend(canvas); fit(); wake();
@@ -168,15 +184,14 @@ export function start() {
   on(window, 'resize', () => { fit(); wake(); });
   document.fonts?.ready.then(() => { if (!kill.signal.aborted) wake(); });
   on(document, 'scroll', wake, { capture: true });
-  on(document, 'pointerdown', (e) => fire(e.clientX, e.clientY));
+  on(document, 'pointerdown', () => { if (!calm.matches) { flash = 1; wake(); } });
   on(document, 'click', (e) => {                                   // un onglet : le signal part de sa cellule, quand elle arrive
     const tab = e.target.closest?.('#rail .tab, .nav a'); if (!tab) return;
-    const r = tab.getBoundingClientRect(); setTimeout(() => { if (!kill.signal.aborted) fire(r.right, r.top + r.height / 2, 0, true); }, 170);
+    const r = tab.getBoundingClientRect(); setTimeout(() => { if (!kill.signal.aborted) fire(r.top + r.height / 2); }, 170);
   });
-  on(document, 'pointermove', (e) => { if (e.pointerType === 'touch' || calm.matches) return; mouse = { x: e.clientX, y: e.clientY }; wake(); });
-  on(document.documentElement, 'pointerleave', () => { mouse = null; wake(); });
-  // Au repos, le nerf bat de temps en temps.
-  beat = setInterval(() => { if (!document.hidden && soma && !signals.length) fire(0, soma.y, 0, true); }, 7000);
+  on(document, 'pointermove', (e) => { lean.tx = e.clientX / W - .5; lean.ty = e.clientY / H - .5; });
+  // Au repos, un signal part de temps en temps.
+  beat = setInterval(() => { if (!document.hidden && soma && !runs.length) fire(soma); }, 7000);
 
   off = () => { kill.abort(); clearInterval(beat); cancelAnimationFrame(frame); watch.disconnect(); size.disconnect(); canvas.remove(); };
 }
