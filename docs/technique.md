@@ -3131,6 +3131,9 @@ Mesuré sur la base de Neuronal avant de toucher au code :
   Rien à corriger ici, le serveur retrouve les copies par le contenu exact du trade.
 - **Toute la page des trades conclus** (`snapshot.completedIds`, 100) : Roblox la trie par date de création, un trade accepté tard
   était au-delà des 25 du popup. Détail manquant : 2 relectures par passage ; un 400 ou un 404 est noté, sinon il les prendrait toujours.
+- **Les trades avant la présence** (28 déc.) : Neuronal annule un trade trouvé par son bot quand le compte se montre ensuite sans l'avoir dit
+  (`ronote_silence`). La présence due attend donc une liste fraîche (`completedAt`) dont tous les trades sont partis, une demi-heure au plus.
+  L'envoi passe avant le portefeuille, et `stepCompleted` tourne pour un contributeur même sans alerte (ni notification ni journal).
 - **Les inventaires d'autres joueurs** (`noteInventory`, `shareInventories`) : notés par `collectiblesOf`, jamais lus pour ça.
   Case à part (`neuronalShareInv`), jamais allumée chez qui avait consenti à l'ancienne liste. Les écritures passent l'une après
   l'autre (`invChain`) : le Mass send en lit plusieurs à la fois, et `storage.session` n'a pas de transaction.

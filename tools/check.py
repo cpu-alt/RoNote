@@ -54,6 +54,15 @@ try:
 except Exception as exc:                                      # noqa: BLE001
     fail(f"versions illisibles : {exc}")
 
+# Un script ou une ressource ajoute a Chrome et oublie dans Firefox : le theme y perdait ses curseurs et sa police (28 dec.).
+_pages = [json.loads((SRC / n).read_text(encoding="utf-8")) for n in ("manifest.json", "manifest.firefox.json")]
+_parts = [{f for c in m["content_scripts"] for f in c.get("js", []) + c.get("css", [])}
+          | {r for w in m["web_accessible_resources"] for r in w["resources"]} for m in _pages]
+if _parts[0] == _parts[1]:
+    ok("memes scripts et ressources dans les deux manifestes")
+else:
+    fail("un seul des deux manifestes a : " + ", ".join(sorted(_parts[0] ^ _parts[1])))
+
 for name in ("manifest.json", "manifest.firefox.json"):
     path = SRC / name
     try:

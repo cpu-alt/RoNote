@@ -687,5 +687,35 @@ console.log('\nUn trade reçu n’attend pas le reste (28 déc.)');
   check('cadence : le 30 s d’office passe à 10 s, un choix reste', [withDefaults({ pollSeconds: 30 }), withDefaults({ pollSeconds: 60 }), withDefaults({ pollSeconds: 30, pollV: 2 })].map(s => s.pollSeconds).join() === '10,60,30');
 }
 
+console.log('\nUn contributeur sans alerte « trade terminé » (28 déc.)');
+{
+  preset();
+  store.set('settings', { ...store.get('settings'), desktopNotifications: true, watchCompleted: false, neuronalShare: true, useRolimons: true, trackPortfolio: true });
+  store.set('neuronalShare', { presence: { 1: Date.now() - 8 * 3600e3 } });
+  const shown = [], create = chrome.notifications.create;
+  chrome.notifications.create = async (id) => { shown.push(id); return id; };
+  calls = []; bodies = [];
+  const them = { id: 9, name: 'bob', displayName: 'bob' };
+  const row = { id: 888, user: them, status: 'Completed', isActive: false, created: new Date().toISOString() };
+  const item = (id) => [{ id, assetId: id, name: 'I' + id, recentAveragePrice: 100 }];
+  let slow = false;
+  route = async (url, json) => {
+    if (/\/trades\/Completed\?/.test(url)) return json({ data: [row] });
+    if (/v1\/trades\/888/.test(url)) return json({ ...row, offers: [{ user: { id: 1 }, robux: 0, userAssets: item(11) }, { user: them, robux: 50, userAssets: item(12) }] });
+    if (/rolimons\.com\/(player|playerapi|players)/.test(url) || url.includes('/assets/collectibles')) { slow = true; await sleep(6000); return json({}, 500); }
+    if (url.includes('/ext/v1/')) return json({ ok: true });
+    return null;
+  };
+  await import(SW + '?run=contrib');
+  const sent = () => bodies.filter(([u]) => /ext\/v1\/(trades|presence)$/.test(u));
+  check('le trade puis la présence partent', await waitFor(() => sent().length >= 2, 10000) && sent().map(([u]) => u.split('/').pop()).join(',') === 'trades,presence');
+  check('sans attendre Rolimon’s', !slow || calls.findIndex(c => c.includes('/ext/v1/trades')) < calls.findIndex(c => /rolimons\.com\/(player|playerapi|players)/.test(c) || c.includes('/assets/collectibles')));
+  const t = JSON.parse(sent()[0]?.[1] || '{}').trades?.[0];
+  check('exemplaires exacts (uaid) et Robux de chaque côté', t?.id === 888 && t.gave.items[0].uaid === 11 && t.got.items[0].uaid === 12 && t.got.robux === 50);
+  check('ni alerte ni journal', !shown.some(id => id.endsWith(':888')) && !(store.get('history') || []).some(h => h.tradeId === 888));
+  chrome.notifications.create = create;
+  route = null;
+}
+
 console.log(`\n${passed} réussis, ${failed} échoués.`);
 process.exit(failed ? 1 : 0);

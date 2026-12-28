@@ -82,6 +82,29 @@ console.log('\nUn passage avec l\'option active');
   check('un nouveau trade part seul, sans présence', posts.length === 1 && posts[0].body.trades.length === 1 && posts[0].body.trades[0].id === 503);
 }
 
+console.log('\nLes trades avant la présence (28 déc.)');
+{
+  store.clear(); posts = []; status = 200;
+  const H = 3600e3, t0 = Date.now(), names = () => posts.map(p => p.url.split('/').pop()).join(',');
+  await shareWithNeuronal({ settings, me, completed: [], detailOf: () => null, now: t0 });
+  check('toute première présence : tout de suite', names() === 'presence');
+  posts = [];
+  const nuit = { settings, me, completed: [700], detailOf: () => detail(700), now: t0 + 8 * H };
+  await shareWithNeuronal({ ...nuit, completed: [], completedAt: t0 });
+  check('liste pas relue depuis la veille : la présence attend', names() === '');
+  await shareWithNeuronal({ ...nuit, detailOf: () => null });
+  check('un trade pas encore lisible : la présence attend', names() === '');
+  await shareWithNeuronal(nuit);
+  check('au réveil : le trade de la nuit, puis la présence', names() === 'trades,presence');
+  posts = [];
+  await shareWithNeuronal({ ...nuit, now: t0 + 9 * H });
+  check('puis plus rien avant six heures', names() === '');
+  await shareWithNeuronal({ ...nuit, completed: [701], detailOf: () => null, now: t0 + 20 * H });
+  check('un trade illisible retient la présence', names() === '');
+  await shareWithNeuronal({ ...nuit, completed: [701], detailOf: () => null, now: t0 + 20 * H + 31 * 60e3 });
+  check('un trade illisible mais pas plus d\'une demi-heure', names() === 'presence');
+}
+
 console.log('\nLa fiche gardée en cache après un envoi');
 {
   store.clear(); posts = []; status = 200;

@@ -569,6 +569,7 @@ async function stepInbound(ctx) {
   }
 }
 
+let completedAt = 0;   // dernière lecture réussie de cette liste ; en mémoire : dans l'état, il serait réécrit à chaque passage
 /** 4) Onglet Completed. */
 async function stepCompleted(ctx) {
   // 1er déc. : Roblox trie cette liste par date de CRÉATION ; un trade créé il y a quelques jours et conclu
@@ -577,10 +578,12 @@ async function stepCompleted(ctx) {
   ctx.snapshot.completed = r.all.slice(0, SNAPSHOT_LIMIT).map(liteTrade);
   // La contribution prend toute la page : un trade créé il y a des jours et conclu aujourd'hui est au-delà des 25 premiers.
   ctx.snapshot.completedIds = r.all.map(t => Number(t.id)).filter(Boolean);
+  completedAt = Date.now();
   if (r.seeded) return;
   // Un trade conclu ailleurs (accepté sur roblox.com, ou par le partenaire) change les deux inventaires : sans
   // ça, l'éditeur et l'envoi rapide proposaient pendant 3 min des objets déjà partis (Roblox refuse tout le trade).
   if (r.fresh.length) dropCollectibles(ctx.me?.id, ...r.fresh.map(t => t.user?.id));
+  if (!ctx.settings.watchCompleted) return;   // lu pour la contribution seulement : ni alerte ni journal
 
   for (const t of r.fresh) {
     // Un trade que J'AI envoye et qui aboutit, c'est « ton trade a ete
@@ -945,7 +948,7 @@ async function tick(reason = 'manual') {
       [settings.watchOutbound || settings.watchRejectedError, stepInactive, 'inactive'],
       [settings.watchOutbound, stepOutbound, 'outbound'],
       [settings.watchInbound, stepInbound, 'inbound'],
-      [settings.watchCompleted, stepCompleted, 'completed']
+      [settings.watchCompleted || settings.neuronalShare, stepCompleted, 'completed']   // un contributeur dit tous ses trades, même sans alerte
     ];
     // À 5 s (« rapide »), les trades reçus à chaque passage, et avec eux les inactifs : c'est là qu'un trade contré
     // se voit, sans quoi la contre-offre était annoncée comme une offre ordinaire (28 déc.). Le reste toutes les 15 s.
@@ -1041,6 +1044,17 @@ async function chores({ settings, state, streams, me, cat }) {
   if (choresSince && Date.now() - choresSince < TICK_STALE_MS) return;
   const mine = choresSince = Date.now();
   try {
+    // Contribution au réseau Neuronal (option), en premier : un trade conclu doit arriver avant que le bot de Neuronal
+    // ne le cherche lui-même, donc sans attendre Rolimon's. Rien que du déjà lu, voir neuronal.js.
+    if (settings.neuronalShare) {
+      await safe(() => shareWithNeuronal({
+        // Inventaire prive : son total (calcule ici depuis l'inventaire Roblox) ne sort pas du navigateur.
+        settings, me, portfolio: state.portfolioPrivate ? null : state.portfolioLast, detailOf: cachedDetail,
+        fetchDetail: (id) => api.getTrade(id),   // 2 par passage au plus, une fois par trade
+        completed: state.snapshot?.completedIds || (state.snapshot?.completed || []).map(t => t.tradeId),
+        completedAt
+      }));
+    }
     // Portefeuille : chiffres du moment, liste des objets, historique Rolimon's.
     // Une autre verification a pu ecrire l'etat entre-temps : on n'y pose que les champs du portefeuille.
     if (settings.useRolimons && settings.trackPortfolio) {
@@ -1056,16 +1070,7 @@ async function chores({ settings, state, streams, me, cat }) {
       const past = await safe(() => readPastSends(streams.outbound), null);
       if (past) await editStore((s) => { if (Number(s.userId) === Number(me.id)) addPastSends(s, me.id, past); });
     }
-    // Contribution au réseau Neuronal (option) : rien que du déjà lu, voir neuronal.js.
-    if (settings.neuronalShare) {
-      await safe(() => shareWithNeuronal({
-        // Inventaire prive : son total (calcule ici depuis l'inventaire Roblox) ne sort pas du navigateur.
-        settings, me, portfolio: state.portfolioPrivate ? null : state.portfolioLast, detailOf: cachedDetail,
-        fetchDetail: (id) => api.getTrade(id),   // 2 par passage au plus, une fois par trade
-        completed: state.snapshot?.completedIds || (state.snapshot?.completed || []).map(t => t.tradeId)
-      }));
-      await safe(() => shareInventories({ settings, me }));   // inventaires d'autres joueurs déjà lus : toutes les 5 min au plus
-    }
+    if (settings.neuronalShare) await safe(() => shareInventories({ settings, me }));   // inventaires d'autres joueurs déjà lus : toutes les 5 min au plus
     await flushThumbs({ force: true });
     await refreshLuckyCat(settings);
     await safe(() => checkWatchlist(settings));     // watchlist : une requête catalogue toutes les 2 min au plus

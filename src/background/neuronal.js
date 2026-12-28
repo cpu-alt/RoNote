@@ -432,6 +432,8 @@ export async function neuronalDemand(settings) {
  */
 const SHARE_KEY = 'neuronalShare';
 const PRESENCE_EVERY = 6 * 60 * 60e3;
+const PRESENCE_LATE = 30 * 60e3;       // une présence due attend que tous les trades soient dits, pas plus
+const LIST_FRESH = 60e3;              // la liste des trades terminés vient d'être lue
 const SHARE_BATCH = 25;
 const SENT_CAP = 500;                 // ids déjà envoyés retenus par compte
 const HOLD_FAIL = 10 * 60e3;          // réseau en panne, débit dépassé
@@ -510,8 +512,14 @@ export function holdFor(r, fails) {
  * Appelé à la fin de chaque vérification. `completed` : les trades terminés
  * de la liste (ids), `detailOf(id)` : leur détail s'il est déjà en cache,
  * `fetchDetail(id)` (facultatif) : le relire chez Roblox, MAX_FETCH par passage au plus.
+ * `completedAt` : quand la liste a été lue.
+ *
+ * LES TRADES D'ABORD, LA PRÉSENCE ENSUITE (28 déc.). Pour Neuronal, un compte qui se montre sans avoir dit un trade
+ * dit « ce n'en était pas un » : le trade que le bot avait trouvé est annulé. Au réveil du navigateur, la présence
+ * partait avant les trades de la nuit. Elle attend maintenant une liste fraîche et plus rien à envoyer. Seule la
+ * toute première part devant : elle donne le pseudo du compte, et rien d'avant elle n'est jugé.
  */
-export async function shareWithNeuronal({ settings, me, completed = [], detailOf, fetchDetail = null, portfolio = null, now = Date.now() }) {
+export async function shareWithNeuronal({ settings, me, completed = [], detailOf, fetchDetail = null, portfolio = null, now = Date.now(), completedAt = now }) {
   if (!settings?.neuronalShare || !(Number(me?.id) > 0)) return { off: true };
   const granted = await B.permissions?.contains({ origins: NEURONAL.origins }).catch(() => false);
   if (!granted) return { off: true, permission: false };
@@ -531,7 +539,7 @@ export async function shareWithNeuronal({ settings, me, completed = [], detailOf
     return save({ ok: false, why: r.why, total: sent.size });
   };
 
-  if (!(meta.presence?.[uid] > now - PRESENCE_EVERY)) {
+  const presence = async () => {
     const r = await post('presence', {
       user: { id: Number(me.id), name: me.name || '', displayName: me.displayName || '' },
       version: B.runtime.getManifest?.().version || '',
@@ -539,7 +547,18 @@ export async function shareWithNeuronal({ settings, me, completed = [], detailOf
     });
     if (!r.ok && !r.rejected) { await fail(r); return r; }
     meta.presence = { [uid]: now };
-  }
+    delete meta.waiting;
+    return null;
+  };
+  const shown = meta.presence?.[uid] || 0;
+  if (!shown) { const down = await presence(); if (down) return down; }
+  // Due, et rien à taire : la liste vient d'être lue et tous ses trades sont dits (ou l'attente a assez duré).
+  const presenceDue = () => {
+    if (!shown || now - shown < PRESENCE_EVERY || now - completedAt >= LIST_FRESH) return false;
+    if (completed.every(id => !(Number(id) > 0) || sent.has(Number(id)))) return true;
+    meta.waiting ||= now;                              // compté d'ici, pas de la dernière présence : le navigateur a pu dormir
+    return now - meta.waiting >= PRESENCE_LATE;
+  };
 
   // Les trades à envoyer : d'abord ceux déjà en cache (aucune requête), puis
   // quelques-uns relus chez Roblox. Un trade sans rapport possible (partenaire
@@ -561,8 +580,9 @@ export async function shareWithNeuronal({ settings, me, completed = [], detailOf
     if (rep) reports.push(rep); else { sent.add(id); skipped++; }
   }
   if (!reports.length) {
+    if (presenceDue()) { const down = await presence(); if (down) return down; }
     // Rien de neuf : pas de réécriture (jusqu'à 500 ids, diffusés à chaque onglet) à chaque passage, au plus toutes les 10 min.
-    const same = !skipped && meta.last?.ok && meta.last.total === sent.size && meta.presence?.[uid] !== now && now - (meta.last.at || 0) < 10 * 60e3;
+    const same = !skipped && meta.last?.ok && meta.last.total === sent.size && meta.presence?.[uid] !== now && meta.waiting !== now && now - (meta.last.at || 0) < 10 * 60e3;
     if (!same) { meta.fails = 0; await save({ ok: true, n: 0, total: sent.size }); }
     return { ok: true, n: 0 };
   }
@@ -591,7 +611,10 @@ export async function shareWithNeuronal({ settings, me, completed = [], detailOf
   if (accepted) await forget(['player:' + me.id, ...done.map(rep => 'player:' + rep.partner.id)]);
   if (failure && !accepted && !dropped) { await fail(failure); return failure; }
   if (failure) { meta.fails = (meta.fails || 0) + 1; if (failure.hold) meta.holdUntil = now + holdFor(failure, meta.fails); }
-  else meta.fails = 0;
+  else {
+    meta.fails = 0;
+    if (presenceDue()) { const down = await presence(); if (down) return down; }
+  }
   await save({ ok: !dropped && !failure, n: accepted, dropped, total: sent.size, why: failure?.why || (dropped ? 'rejected' : undefined) });
   return { ok: !failure && !dropped, n: accepted, dropped };
 }
