@@ -1,0 +1,161 @@
+/* ==========================================================================
+   RoNote : « Liquid Glass »
+   --------------------------------------------------------------------------
+   Posé par-dessus neuronal.css (common/skin.js) : d'abord les jetons, qui font
+   l'essentiel, puis ce qui change de forme. Trois matières, pas une de plus :
+   - la VITRE : ce qui flotte au-dessus de la page (compte, boutons, rail, pied,
+     menus). Elle floute, dévie (common/glass.js) et porte un reflet ;
+   - la PLAQUE : les cartes. Teintée et dépolie, sans déviation : on lit dessus ;
+   - la GOUTTE : ce qui est choisi (onglet, interrupteur, puce).
+   `prefers-reduced-transparency` est ignoré exprès : beaucoup coupent la transparence de Windows pour gagner en
+   vitesse, et celui qui choisit ce thème la demande. Neuronal reste le style opaque.
+   ========================================================================== */
+
+[data-skin=glass] {
+  --bg:        #10172a;
+  --panel:     rgba(22, 27, 44, .78);
+  --surface:   rgba(13, 17, 30, .62);
+  --surface-2: rgba(255, 255, 255, .09);
+  --surface-3: rgba(255, 255, 255, .16);
+  --sel:       rgba(255, 255, 255, .22);
+  --line:      rgba(255, 255, 255, .13);
+  --line-2:    rgba(255, 255, 255, .24);
+  --line-soft: rgba(255, 255, 255, .09);
+
+  --fg:    #ffffff;
+  --dim:   #d3d9e6;
+  --faint: #b7bfd0;
+
+  --accent:      #7db8ff;
+  --accent-fill: #2f7ef0;
+  --accent-soft: rgba(125, 184, 255, .22);
+  --win:  #74e8ae;
+  --loss: #ff9ea4;
+  --warn: #ffd27a;
+  --even: #d3d9e6;
+  --face: #d3c2ff;
+  --spec: #ffb27a;
+
+  --r-sm: 10px;
+  --r-md: 13px;
+  --r-lg: 20px;
+
+  --gl-tint: rgba(16, 21, 37, .52);
+  --gl-rim: inset 0 0 0 1px rgba(255, 255, 255, .1), inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -8px 16px -10px rgba(255, 255, 255, .16);
+  --gl-drop: 0 8px 24px rgba(0, 0, 0, .28), 0 1px 3px rgba(0, 0, 0, .25);
+  --gl-light: radial-gradient(150px circle at var(--mx, -200px) var(--my, -200px), rgba(255, 255, 255, .15), transparent);
+}
+[data-skin=glass] body { background: var(--bg) var(--gl-bg) center / cover no-repeat fixed; }
+[data-skin=glass] ::selection { background: rgba(125, 184, 255, .45); }
+
+/* La vitre. `--gl-lens` : le filtre taillé à l'élément (glass.js) ; absent, il reste le flou. */
+[data-skin=glass] :is(.top .me, .actions, #rail, .foot, .shell > .side, .saved) {
+  border: 0; background: var(--gl-light), var(--gl-tint);
+  backdrop-filter: blur(5px) var(--gl-lens, ) saturate(1.35);
+  box-shadow: var(--gl-rim), var(--gl-drop);
+}
+/* Ce qui s'ouvre par-dessus tout : plus dense, on le lit. */
+[data-skin=glass] :is(.me-menu, .qj-box, .rn-toast) {
+  border: 0; background: rgba(24, 30, 50, .66); backdrop-filter: blur(22px) saturate(1.5);
+  box-shadow: var(--gl-rim), 0 18px 50px rgba(0, 0, 0, .45);
+}
+/* La plaque. */
+[data-skin=glass] :is(.panel, .jr-day, .tc, .w-hero, .z-hero, .p-hero, .ls, .w-flex, .cf-table, .rc-open, .w-sh-chart, .h-tiles, .w-tiles, .h-news, .ph-card,
+  .group, .hero, .theme, .dg-tile, .diag-more) {
+  border: 1px solid rgba(255, 255, 255, .1); background: var(--gl-light), var(--surface); backdrop-filter: blur(22px) saturate(1.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 6px 18px rgba(0, 0, 0, .16);
+}
+/* Une carte dans une carte : le dépoli est déjà fait. */
+[data-skin=glass] :is(.hero .dg-tile, .hero .diag-more, .group .theme, .panel .panel) { background: rgba(255, 255, 255, .07); backdrop-filter: none; }
+[data-skin=glass] :is(.tc, .h-news, .ph-card, .theme):hover { border-color: rgba(255, 255, 255, .26); }
+
+/* ================================= popup ================================= */
+
+[data-skin=glass] .rail-toggle::before { background: rgba(255, 255, 255, .42); }
+[data-skin=glass] :is(.rail-toggle:hover, .rail-toggle:focus-visible, .rail-folded .rail-toggle)::before { background: var(--surface-3); }
+[data-skin=glass] .actions { padding: 4px; border-radius: 99px; }
+[data-skin=glass] .actions button.icon { color: var(--fg); border-radius: 99px; }
+[data-skin=glass] .actions .fh { background: var(--surface-3); border-radius: 99px; }
+[data-skin=glass] .foot .status { font-size: 11px; }
+[data-skin=glass] .foot .join { padding: 0 9px 0 8px; font-size: 11px; border-radius: 99px; background: rgba(88, 101, 242, .85); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+
+/* Sous 400 px, pas de rail, donc pas de goutte. */
+@media (max-width: 399.98px) { .gl-drop { display: none; } }
+@media (min-width: 400px) {
+  html[data-skin=glass]:not(.side-open, .in-panel) { --rail-w0: 80px; }
+  html[data-skin=glass][data-page=popup] { --foot-h: 52px; }
+  /* Plus de cadre en L : chaque vitre flotte, et la liste passe dessous. */
+  [data-skin=glass] .top { background: none; }
+  [data-skin=glass] .top::before, [data-skin=glass] .top::after { display: none; }
+  [data-skin=glass] .top .me { height: 42px; border-radius: 99px; padding-right: 14px; }
+  [data-skin=glass] .top .me:is(:hover, [aria-expanded="true"]) { background: var(--gl-light), rgba(255, 255, 255, .16); }
+  [data-skin=glass] #rail {
+    left: calc(var(--rail-x) + 7px); bottom: 8px; width: calc(var(--rail-w0) - 11px); border-radius: 24px; padding: 6px 0;
+    clip-path: inset(-40px calc(var(--rail-w0) - var(--rail-w) - 40px) -40px -40px);
+  }
+  html[data-skin=glass].rail-folded #rail, html[data-skin=glass].rail-anim #rail { clip-path: inset(0 calc(var(--rail-w0) - var(--rail-w)) 0 0 round 24px); }
+  [data-skin=glass] #rail :is(.tab, .rail-btn) { width: calc(var(--rail-w0) - 19px); border-radius: 18px; color: var(--dim); }
+  [data-skin=glass] #rail :is(.tab, .rail-btn):hover { color: var(--fg); }
+  [data-skin=glass] #rail .tab.active { background: none; color: var(--fg); }
+  [data-skin=glass] #rail .tab.active::before { display: none; }
+  [data-skin=glass] #rail .rail-pins > * { width: 28px; border-radius: 10px; }
+  [data-skin=glass] #rail .rail-prem { width: calc(var(--rail-w0) - 17px); border-radius: 19px; }
+  [data-skin=glass] #rail .pill { color: #0a1222; }
+  .gl-drop {
+    position: absolute; z-index: 0; box-sizing: border-box; border-radius: 18px; pointer-events: none; opacity: 0;
+    background: linear-gradient(rgba(255, 255, 255, .26), rgba(255, 255, 255, .14));
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, .5), inset 0 -1px 1px rgba(255, 255, 255, .16), 0 3px 10px rgba(0, 0, 0, .2);
+  }
+
+  [data-skin=glass] .list {
+    margin: calc(-1 * var(--band-h)) 0 calc(-1 * var(--foot-h)); padding-top: calc(var(--band-h) + 4px); padding-bottom: calc(var(--foot-h) + 8px);
+    scroll-padding: var(--band-h) 0 var(--foot-h);
+  }
+  /* La page s'efface sous les vitres : le fond repeint par-dessus, en fondu. Un `mask` sur la liste ferait plus court,
+     mais il l'isole : ses cartes ne verraient plus le fond à dépolir. */
+  [data-skin=glass] body::before, [data-skin=glass] body::after {
+    content: ""; position: fixed; z-index: 4; inset: 0; left: calc(var(--rail-x) + var(--rail-w)); pointer-events: none; background: var(--gl-bg) center / cover no-repeat fixed;
+    clip-path: inset(0 0 calc(100% - var(--band-h) - 6px) 0); mask: linear-gradient(#000 calc(var(--band-h) * .45), transparent calc(var(--band-h) + 6px));
+  }
+  [data-skin=glass] body::after { clip-path: inset(calc(100% - var(--foot-h)) 0 0 0); mask: linear-gradient(transparent calc(100% - var(--foot-h)), #000 calc(100% - 6px)); }
+  [data-skin=glass] .foot { position: relative; z-index: 5; box-sizing: border-box; height: 40px; margin: 4px 7px 8px; padding: 0 6px 0 11px; gap: 6px; font-size: 10.5px; border-radius: 99px; color: var(--dim); }
+  /* Ce qui colle en haut ou en bas de la liste s'arrête aux vitres. */
+  [data-skin=glass] .pf-head { top: calc(var(--band-h) - 12px); }
+  [data-skin=glass] .pf-pill { top: calc(var(--band-h) + 104px); }
+  [data-skin=glass] :is(.vc-day, .ctr-sim) { top: calc(var(--band-h) - 4px); }
+  [data-skin=glass] .ms-foot { bottom: calc(var(--foot-h) - 4px); }
+}
+[data-skin=glass] :is(.pf-head, .vc-day, .ctr-sim, .ms-foot) { border: 1px solid var(--line); border-radius: var(--r-md); background: rgba(22, 28, 47, .72); backdrop-filter: blur(16px); }
+
+/* Les feuilles : le fond recule derrière un flou, la feuille est une grande vitre. */
+[data-skin=glass] .zoom { background: rgba(8, 12, 24, .34); backdrop-filter: blur(16px) saturate(1.2); }
+[data-skin=glass] .zoom-card { border: 0; border-radius: 26px; background: var(--gl-light), rgba(24, 30, 50, .62); box-shadow: var(--gl-rim), 0 24px 60px rgba(0, 0, 0, .4); }
+
+[data-skin=glass] .z-foot { background: rgba(10, 14, 26, .4); border-top: 1px solid var(--line); }
+/* Posé à même le fond, sans carte dessous : il faut sa propre teinte pour rester lisible sur un pli clair. */
+[data-skin=glass] .list > .lchips button:not(.on), [data-skin=glass] .list > * > .lchips button:not(.on) { background: rgba(13, 17, 30, .6); backdrop-filter: blur(14px); }
+[data-skin=glass] .list > .lchips button.on, [data-skin=glass] .list > * > .lchips button.on { background: rgba(38, 98, 188, .88); color: #fff; }
+[data-skin=glass] :is(.ph-sec h3, section.card > h2, section.card > .lead, section.card h3), [data-skin=glass] .list > :is(.panel-h, .jr-dh) { color: var(--fg); text-shadow: 0 1px 8px rgba(8, 12, 24, .6); }
+[data-skin=glass] .ph-hero { border: 1px solid color-mix(in srgb, var(--rk1) 60%, transparent); background: linear-gradient(115deg, color-mix(in srgb, var(--rk1) 26%, transparent), transparent 62%), var(--surface); }
+[data-skin=glass] :is(.ph-card.mix .jr-ic, .ph-key i.mix) { border-color: var(--rk1); background: rgba(255, 255, 255, .1); }
+[data-skin=glass] :is(.rc-btn.main, .cf-go) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 4px 14px rgba(0, 0, 0, .25); }
+[data-skin=glass] :is(.pill, .lchips button.on, .w-series button.on) { color: #cfe4ff; }
+
+/* ================================ réglages ================================ */
+
+[data-skin=glass] .shell > .side { padding: 16px 12px; border-radius: 28px; }
+[data-skin=glass] .brand-ic { background: rgba(255, 255, 255, .12); border-radius: 12px; }
+[data-skin=glass] .nav a { border-radius: 14px; color: var(--dim); }
+[data-skin=glass] .nav a.on { color: var(--fg); }
+[data-skin=glass] .side .nav { position: relative; }
+[data-skin=glass] .nav-ind { max-width: 100%; border-radius: 14px; background: linear-gradient(rgba(255, 255, 255, .26), rgba(255, 255, 255, .14)); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .5), 0 3px 10px rgba(0, 0, 0, .2); }
+[data-skin=glass] :is(.group, .hero) { border-radius: 24px; }
+[data-skin=glass] :is(section.card, .gblock) { animation: none !important; }   /* une entrée en fondu couperait le dépoli le temps qu'elle dure */
+[data-skin=glass] .search { border-radius: 99px; }
+[data-skin=glass] .search:focus-within { background: rgba(255, 255, 255, .16); color: var(--fg); }
+[data-skin=glass] .btn { border-radius: 99px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2); }
+[data-skin=glass] select option { background: #1b2238; color: #fff; }
+/* L'interrupteur : la pastille devient une goutte de verre tant qu'on appuie. */
+[data-skin=glass] :is(.row.switch, .switch-only) > input[type=checkbox]::before { background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); }
+[data-skin=glass] :is(.row.switch, .switch-only) > input:checked { background: #34c77b; }
+[data-skin=glass] :is(.row.switch, .switch-only):active > input[type=checkbox]::before { background: rgba(255, 255, 255, .55); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .8), 0 4px 12px rgba(0, 0, 0, .3); }

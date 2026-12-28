@@ -175,7 +175,7 @@ const untilHtml = (at) => `<span data-until="${msOf(at)}">${timeUntil(msOf(at))}
 
 function renderHeader() {
   const { settings, state } = data;
-  document.documentElement.dataset.ui = settings?.uiTheme || 'neuronal';
+  globalThis.rnSkin?.(settings?.uiTheme, settings?.glassBg);
   renderMe();
   paintQuickCode();
 

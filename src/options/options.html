@@ -5,6 +5,7 @@
   <title>RoNote : Réglages</title>
   <link rel="stylesheet" href="options.css">
   <link rel="stylesheet" href="neuronal.css">
+  <script src="../common/skin.js" data-page="options"></script>
 </head>
 <body>
 <div class="shell">
@@ -419,6 +420,7 @@
               <option value="vivid">Vif</option>
               <option value="neon">Néon</option>
               <option value="solid">Plein</option>
+              <option value="glass">Verre</option>
             </select></label>
           <label class="field"><span>Taille</span>
             <select id="bannerSize">
@@ -667,6 +669,16 @@
         <div class="seg" role="radiogroup" aria-label="Interface">
           <label><input type="radio" name="uiTheme" value="neuronal"><span>Neuronal</span></label>
           <label><input type="radio" name="uiTheme" value="classic"><span>Classique</span></label>
+          <label><input type="radio" name="uiTheme" value="glass"><span>Liquid Glass</span></label>
+        </div>
+      </div>
+      <div class="row" id="glass-row" data-keys="liquid glass verre fond wallpaper mac apple" hidden>
+        <span><b>Fond du verre</b><small>Ce qu'on voit à travers les vitres.</small></span>
+        <div class="seg" role="radiogroup" aria-label="Fond du verre">
+          <label><input type="radio" name="glassBg" value="lac"><span>Lac</span></label>
+          <label><input type="radio" name="glassBg" value="aube"><span>Aube</span></label>
+          <label><input type="radio" name="glassBg" value="sauge"><span>Sauge</span></label>
+          <label><input type="radio" name="glassBg" value="graphite"><span>Graphite</span></label>
         </div>
       </div>
 

@@ -511,7 +511,7 @@ try {
     'Value {v}', 'RAP {v}', 'Value {a} vs RAP {b}', 'Total value', 'proj',
     'Français', 'English', 'Deutsch', 'bundles', 'Volume', 'Notifications', 'Ping', 'Flex', 'Popup', 'Format', 'Style', 'Interface', 'Neuronal', 'Discord',
     'Deals', 'Premium', 'Pause', 'Trades', 'My items', 'Trade ads', 'Watchlist', "Rolimon's", 'Trading',
-    'Values', 'Values {ago}', 'Value changes', 'Style', 'Upgrade', 'Downgrade', 'vs RAP', 'vs value', 'Best price', 'RoUtility', 'Menu', 'Mass send']);
+    'Values', 'Values {ago}', 'Value changes', 'Style', 'Upgrade', 'Downgrade', 'vs RAP', 'vs value', 'Best price', 'RoUtility', 'Menu', 'Mass send', 'Liquid Glass', 'Graphite']);
   const reallyMissing = [...missingT].filter(x => !SAME.has(x));
   check(`${calls} appels a t() : tous traduits en anglais`, reallyMissing, []);
 
@@ -955,7 +955,26 @@ try {
       pageBgImage: 'javascript:alert(1)' });
     check('thèmes : import limité à l\'apparence, image refusée', [file.settings, file.pageBgImage], [{ bannerGain: '#00ff00' }, '']);
     check('thèmes : un autre fichier est refusé', themes.themeFromFile({ settings: {} }), null);
-    check('thèmes : les fonds sont peints en JPEG', /^data:image\/jpeg;base64,/.test(themes.paintBackground('ocean')), true);
+    check('thèmes : les fonds sont peints en JPEG', /^data:image\/jpeg;base64,/.test(await themes.paintBackground('ocean')), true);
+    check('thèmes : le fond du Liquid Glass aussi', /^data:image\/jpeg;base64,.{9999}/.test(await themes.paintBackground('glass', 'aube')), true);
+    const glass = await import('../src/common/glass.js');
+    check('verre : distance et direction du bord (côté, coin arrondi, dehors)', [glass.edge(3, 50, 200, 100, 20), glass.edge(20, 0, 200, 100, 20), glass.edge(1, 1, 200, 100, 20)[0] < 0],
+      [[3, -1, 0], [0, 0, -1], true]);
+    // src/common/skin.js : script classique, dans sa propre page.
+    const f = document.createElement('iframe');
+    document.body.append(f);
+    const d = f.contentDocument, was = localStorage.rnSkin, seen = () => [d.documentElement.dataset.ui, d.documentElement.dataset.skin ?? null, d.querySelectorAll('link').length];
+    d.body.innerHTML = '<div id="rail"><button class="tab active" style="width:40px;height:30px"></button></div>';
+    const sk = d.createElement('script'); sk.src = new URL('../src/common/skin.js', import.meta.url).href; sk.dataset.page = 'popup';
+    await new Promise(r => { sk.onload = r; d.head.append(sk); });
+    f.contentWindow.rnSkin('neuronal', 'lac'); const plain = seen();
+    f.contentWindow.rnSkin('glass', 'nimporte'); const on = [...seen(), d.documentElement.style.getPropertyValue('--gl-bg').includes('glass/lac.webp')];
+    for (let i = 0; i < 40 && !d.querySelector('.gl-drop'); i++) await new Promise(r => setTimeout(r, 50));
+    const lively = !!d.querySelector('.gl-drop');
+    f.contentWindow.rnSkin('classic', 'lac'); await new Promise(r => setTimeout(r, 50));
+    check('verre : rien de chargé sans lui, tout retiré après lui', [plain, on, lively, seen().slice(0, 2), !!d.querySelector('.gl-drop')],
+      [['neuronal', null, 0], ['neuronal', 'glass', 1, true], true, ['classic', null], false]);
+    f.remove(); if (was === undefined) delete localStorage.rnSkin; else localStorage.rnSkin = was;
     await import('../src/popup/coinflip.js');
     await import('../src/popup/profiles.js');
     await import('../src/popup/deals.js');

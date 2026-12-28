@@ -9,7 +9,7 @@
  *  Réglages lus :
  *    bannerGain   couleur d'un gain (#rrggbb)
  *    bannerLoss   couleur d'une perte
- *    bannerStyle  soft | vivid | neon | solid
+ *    bannerStyle  soft | vivid | neon | solid | glass
  *    bannerSize   s | m | l
  *    bannerShow   both | value | rap
  *    bannerFormat full (+2,345) | short (+2.3K)
@@ -21,7 +21,7 @@
 
   const DEFAULTS = { gain: '#3fbf7f', loss: '#f0565e', style: 'soft', size: 'm', show: 'both', format: 'full', pct: true };
   const SHOWS = ['both', 'value', 'rap'];
-  const STYLES = ['soft', 'vivid', 'neon', 'solid'];
+  const STYLES = ['soft', 'vivid', 'neon', 'solid', 'glass'];
   const SIZES = { s: { font: 12, h: 30, arrow: 11 }, m: { font: 14, h: 38, arrow: 14 }, l: { font: 16, h: 46, arrow: 16 } };
 
   const hex = (c, fallback) => /^#[0-9a-f]{6}$/i.test(c || '') ? c.toLowerCase() : fallback;
@@ -64,6 +64,10 @@
       case 'soft': return {
         bg: `linear-gradient(180deg,${alpha(color, .16)},${alpha(color, .07)})`,
         border: alpha(color, .38), text: bright, arrow: color, glow: 'none', shadow: 'none' };
+      case 'glass': return {                             // une vitre : la couleur ne teinte que le bas et le texte
+        bg: `linear-gradient(180deg,rgba(255,255,255,.14),${alpha(color, .16)})`,
+        border: 'rgba(255,255,255,.2)', text: bright, arrow: color,
+        glow: 'inset 0 1px 0 rgba(255,255,255,.4),inset 0 -8px 16px -10px rgba(255,255,255,.22),0 6px 18px rgba(0,0,0,.18)', shadow: '0 1px 2px rgba(0,0,0,.35)' };
       case 'neon': return {
         bg: `linear-gradient(180deg,${alpha(color, .3)},${alpha(color, .12)})`,
         border: bright, text: bright, arrow: bright,
@@ -102,6 +106,7 @@
       .cell[data-ico]::before{padding-left:14px;background:var(--rn-ico) no-repeat 0 50%/10px 10px;opacity:.8}
       .cell[data-tone="neutral"]{color:#c7cbd8}
       ${o.show === 'both' ? '' : `.cell[data-metric="${o.show === 'value' ? 'RAP' : 'Value'}"]{display:none}`}
+      ${o.style === 'glass' ? '.cell{border-radius:18px;background:rgba(255,255,255,.1);backdrop-filter:blur(10px) saturate(1.4)}' : ''}
       ${cell('up', up)}
       ${cell('down', down)}
       .arrow{width:${z.arrow}px;height:${Math.round(z.arrow * 1.15)}px;flex:none;background:#8a91a0;

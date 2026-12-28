@@ -1611,6 +1611,20 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
 `chat.js` pose sur le panneau Chat. Les shadow roots sont fermés : pour le tester, utiliser
 `tools/preview/chat.html` (faux worker, vraies vignettes en `data:`).
 
+## Liquid Glass (`common/skin.js`, `glass.css`, `glass.js`, 28 déc.)
+
+- **Posé par-dessus Neuronal** : `uiTheme: 'glass'` garde `data-ui=neuronal` et ajoute `data-skin=glass`. `skin.js` est un script classique du
+  `<head>` : il relit le dernier style de localStorage, donc la fenêtre s'ouvre sans éclair ; feuille, script et fond ne sont chargés que
+  sous ce style. La tuile « Liquid Glass » (options/themes.js) règle Roblox ET l'interface ; une autre tuile rend Neuronal.
+- **La déviation** : `backdrop-filter: url(#filtre)`, une image de déplacement calculée à la taille de l'élément (bord courbe de 16 px),
+  trois passages décalés pour les couleurs, un filet de lumière. Chromium seul ; Firefox garde le flou. Technique vue chez
+  shuding/liquid-glass et archisvaze/liquid-glass (MIT), code réécrit. Un filtre redessiné doit changer d'identifiant.
+- **Pièges** : `mask`, `opacity` ou `filter` sur un parent isolent ses enfants, leur `backdrop-filter` ne voit plus le fond ; d'où le
+  fondu sous les vitres repeint par `body::before/::after`, et les entrées animées coupées. `prefers-reduced-transparency` est ignoré
+  exprès : Windows le met dès qu'on coupe ses effets de transparence, et le thème devenait opaque.
+- **Mesuré** : 60 images/s en défilant dans 25 trades, comme Neuronal ; contraste des textes relevé sur les quatre fonds.
+- Fonds : `python tools/glass-fonds.py` (peints par nous, 125 Ko). Mass send et l'assistant 2FA restent en Neuronal.
+
 ## Les joueurs des trade ads Rolimon's (`content/rolimons-ads.js`, 28 déc.)
 
 Sur `rolimons.com/trades` et `/itemtrades/<item>` : trade ads publiées (`num_trade_ads`), value et RAP de chaque auteur, à côté du

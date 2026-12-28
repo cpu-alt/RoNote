@@ -103,9 +103,14 @@ const PAINT = {
   }
 };
 
-/** Le fond d'un thème en data: URL JPEG, prêt à ranger sous `pageBgImage`. */
-export function paintBackground(kind) {
-  const paint = PAINT[kind];
+/** Le fond d'un thème en data: URL JPEG, prêt à ranger sous `pageBgImage`. `glass` : le fond de verre choisi, un fichier. */
+export async function paintBackground(kind, glassBg = DEFAULTS.glassBg) {
+  let paint = PAINT[kind];
+  if (kind === 'glass') {
+    const img = Object.assign(new Image(), { src: new URL(`../assets/glass/${glassBg}.webp`, import.meta.url).href });
+    await img.decode();
+    paint = (g) => g.drawImage(img, 0, 0, BG_W, BG_W * img.height / img.width);
+  }
   if (!paint) return '';
   const c = Object.assign(document.createElement('canvas'), { width: BG_W, height: BG_H });
   paint(c.getContext('2d'));
@@ -123,6 +128,10 @@ const base = Object.fromEntries(THEME_KEYS.map(k => [k, DEFAULTS[k]]));
 export const THEMES = [
   { id: 'neuronal', name: 'Neuronal', desc: 'Le style du site neuronal.live : gris neutres, aplats.', bg: null,
     swatch: '#141517', settings: { ...base } },
+  { id: 'glass', name: 'Liquid Glass', desc: 'Des vitres qui dévient la lumière, façon macOS. Change aussi le popup et cette page.', bg: 'glass', ui: 'glass',
+    swatch: 'url(../assets/glass/lac.webp) center/cover',
+    settings: { ...base, bannerGain: '#5fe0a0', bannerLoss: '#ff8b92', bannerStyle: 'glass', bannerSize: 'm',
+      listStyle: 'text', listGain: '', listLoss: '', projectedColor: '#ffd27a', projectedShape: 'circle', pageBgDim: 30, pageBgBlur: 0 } },
   { id: 'ronote', name: 'RoNote', desc: 'Le style d’origine.', bg: null,
     swatch: 'linear-gradient(145deg,#1b2440,#0b1020)',
     settings: { ...base, bannerGain: '#22e57a', bannerLoss: '#ff4d5e', projectedColor: '#ffc400' } },
