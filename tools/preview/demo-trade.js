@@ -56,6 +56,7 @@ addEventListener('click', (e) => {
   const b = e.target.closest('.trade-buttons button');
   if (!b || !cur) return;
   const act = b.textContent.trim().toLowerCase(), t = cur;
+  if (act === 'counter' && parent !== window) { parent.postMessage({ ronoteDemo: { nav: 'counter', who: t.who[0] } }, location.origin); return; }   // l'éditeur de RoNote, dans le popup
   if (act === 'counter') { note.textContent = 'Simulated page: on Roblox, this would open the counter-offer.'; return; }
   // Accepter ou refuser : le trade quitte la liste, et la page qui embarque la démo en fait une notification.
   TRADES.splice(TRADES.indexOf(t), 1);

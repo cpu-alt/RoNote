@@ -44,12 +44,14 @@ cat.changes['a:1029025'] = { from: 340000, to: 400000, pct: 17.6, at: Date.now()
 
 // `?lang=en` pour voir l'interface traduite sans toucher aux reglages.
 const SETTINGS = {
+  ...(new URLSearchParams(location.search).get('promo') === '1' ? structuredClone((await import('../../src/common/defaults.js')).DEFAULTS) : {}),   // la démo ouvre la page des réglages : il les lui faut tous
   enabled: true, pollSeconds: 30, valueBasis: 'value', robuxTax: true,
   useRolimons: true, trackPortfolio: true,
   neuronalLookup: true,   // les fiches montrent la section Neuronal (réponses factices plus bas)
   // La question « Rejoindre la carte Neuronal ? » : seulement avec ?join=1 (sinon elle encombre chaque capture).
   neuronalAsked: !new URLSearchParams(location.search).has('join'),
   ignoredUsers: [],
+  quickJoins: [],   // sans leurs vignettes, les jeux d'office ne seraient que des initiales dans le rail
   lang: new URLSearchParams(location.search).get('lang') || 'fr'
 };
 
@@ -64,8 +66,9 @@ const demo = (name, n = 1) => {
 };
 const sum = (list, k = 'value') => list.reduce((s, i) => s + i[k] * i.n, 0);
 const face = (id) => thumbs['u' + id] || '';
-// Chaque exemplaire a son userAssetId : la contre-offre les retrouve dans les inventaires.
 let nextUaid = 900000;
+// Un identifiant d'exemplaire v2, comme ceux de Roblox : la contre-offre retrouve l'objet dans les inventaires, et peut partir.
+const uuid = (n) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`;
 const asset = (id, rap, name, serial = null) =>
   ({ userAssetId: ++nextUaid, assetId: id, name, recentAveragePrice: rap, serialNumber: serial });
 const bundle = (id, rap, name, serial = null) =>
@@ -89,7 +92,7 @@ function makeCard(kind, partner, mine, theirs, { robuxMine = 0, robuxTheirs = 0,
   }, { created: new Date(Date.now() - minutes * 60000).toISOString() });
 
   const a = analysis.analyze(detail, ME, cat, null, null, SETTINGS);
-  for (const it of [...a.give.items, ...a.get.items]) it.thumb = thumbFor(it);
+  for (const it of [...a.give.items, ...a.get.items]) { it.thumb = thumbFor(it); it.uaid = uuid(it.uaid); }
   return {
     tradeId: id, kind, partner, headshot: thumbs['u' + partner.id] || null,
     created: detail.created, status, analysis: a, verdict: analysis.verdict(a),
@@ -152,7 +155,7 @@ const OLDER_COMPLETED = Array.from({ length: 60 }, (_, i) => PROMO ? promoDone(2
   { minutes: 2600 + (25 + i) * 90, status: 'Completed' }));
 
 /** Ce que vaut l'inventaire d'un joueur de la démo : le même chiffre sur sa fiche et au bout de sa courbe. */
-const worth = (id) => (PROMO && { 24: 371500, 21: 684000, 5: 212400, 22: 158900 }[id]) || 1250400;
+const worth = (id) => (PROMO && { 24: 371500, 21: 684000, 28: 212400, 22: 158900 }[id]) || 1250400;
 
 const lite = (c) => ({ tradeId: c.tradeId, partner: c.partner, created: c.created, status: c.status });
 
@@ -295,7 +298,7 @@ const SLOW = Number(new URLSearchParams(location.search).get('slow')) || 0;
 const mockRuntime = {
   getURL: (p) => p,
   getManifest: () => ({ version: PROMO_VERSION || '2.10.0' }),   // l'accueil propose les nouveautés d'une version pas encore vue
-  openOptionsPage: () => { log.textContent = '→ ouverture des réglages'; },
+  openOptionsPage: () => { if (mockChrome.demoOpen?.('options/options.html')) return; log.textContent = '→ ouverture des réglages'; },
   async sendMessage(msg) {
     switch (msg.type) {
       // ?update=ready (store, prête) ou ?update=github (zip) : la bannière « mise à jour disponible ».
@@ -308,7 +311,8 @@ const mockRuntime = {
       case 'ronote:refresh':
         // ?slow=1500 : un service worker endormi, qui met son temps à répondre.
         if (SLOW) await new Promise(r => setTimeout(r, SLOW));
-        return { settings: SETTINGS, state: STATE, history: HISTORY, portfolio: FRESH ? [] : shared(series), report: FRESH ? null : shared(report) };
+        return { settings: SETTINGS, state: STATE, history: HISTORY, belowMark: {}, newest: { inbound: Date.parse(CARDS.inbound[0]?.created) || 0 },
+          counts: { inbound: CARDS.inbound.length, outbound: CARDS.outbound.length, completed: CARDS.completed.length + OLDER_COMPLETED.length, inactive: 458 }, portfolio: FRESH ? [] : shared(series), report: FRESH ? null : shared(report) };
       case 'ronote:hydrate': {
         const all = [...CARDS.inbound, ...CARDS.outbound, ...CARDS.completed, ...OLDER_COMPLETED];
         await new Promise(r => setTimeout(r, 300));
@@ -544,7 +548,8 @@ const mockRuntime = {
         return { history: demoItemHistory(Number(msg.itemId)) };
       case 'ronote:find-user': {   // « Envoyer un trade » : les deux joueurs de l'aperçu, par pseudo ou ID
         const q = String(msg.query || '').trim().toLowerCase();
-        const u = [bob, alice].find(x => x.name.toLowerCase() === q || String(x.id) === q);
+        const u = [bob, alice, ...(PROMO ? offers.PARTNERS.map(([id, name]) => ({ id, name, thumb: face(id) })) : [])].find(x => x.name.toLowerCase() === q || String(x.id) === q)
+          || (PROMO && /^[a-z0-9_]{3,20}$/.test(q) ? { id: 700, name: String(msg.query).trim() } : null);   // n'importe quel pseudo du visiteur : rien ne part
         return u ? { id: u.id, name: u.name, thumb: u.thumb || '' } : { error: 'unknown' };
       }
       case 'ronote:player': {
@@ -582,15 +587,22 @@ const mockRuntime = {
       case 'ronote:lucky-cat':
         return { luckyCat: { uaid: 987654321, assetId: 1029025, serial: 4412, name: 'The Classic ROBLOX Fedora', since: Date.now() - 2 * 3600e3 } };
       case 'ronote:mute':
+        if (msg.query) Object.assign(msg, { userId: 1000 + SETTINGS.ignoredUsers.length, name: String(msg.query) });   // la page des réglages, par pseudo
         if (!SETTINGS.ignoredUsers.some(u => Number(u.id) === Number(msg.userId))) {
           SETTINGS.ignoredUsers.push({ id: Number(msg.userId), name: msg.name || '' });
         }
         return { settings: SETTINGS };
+      case 'ronote:settings-replace': {
+        const keep = Object.fromEntries((msg.keep || []).map(k => [k, SETTINGS[k]]));
+        Object.assign(SETTINGS, msg.settings || {}, keep);
+        storeListeners.forEach(fn => fn({ settings: { oldValue: SETTINGS, newValue: SETTINGS } }, 'local'));
+        return { settings: SETTINGS };
+      }
       case 'ronote:unmute':
         SETTINGS.ignoredUsers = SETTINGS.ignoredUsers.filter(u => Number(u.id) !== Number(msg.userId));
         return { settings: SETTINGS };
       case 'ronote:settings':
-        Object.assign(SETTINGS, msg.patch || {});
+        for (const [k, v] of Object.entries(msg.patch || {})) SETTINGS[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...SETTINGS[k], ...v } : v;
         // Comme le vrai worker, qui écrit les réglages : le popup se redessine.
         storeListeners.forEach(fn => fn({ settings: { oldValue: SETTINGS, newValue: SETTINGS } }, 'local'));
         return { settings: SETTINGS };
@@ -638,14 +650,13 @@ const mockRuntime = {
       case 'ronote:place-info': return { placeId: msg.placeId, name: 'Jeu #' + msg.placeId, thumb: '' };
       case 'ronote:counter-load': {
         await new Promise(r => setTimeout(r, 500));
-        const card = CARDS.inbound.find(c => c.partner.id === Number(msg.partnerId)) || CARDS.inbound[0];
+        const card = CARDS.inbound.find(c => c.tradeId === msg.tradeId) || CARDS.inbound.find(c => c.partner.id === Number(msg.partnerId));
         const fromTrade = (items) => items.map(i => ({ uaid: i.uaid, assetId: i.assetId, bundleId: i.bundleId,
           name: i.name, acronym: i.acronym, serial: i.serial, value: i.value, rap: i.rap, prudent: i.prudent,
           unknown: i.unknown, noValue: i.noValue, onHold: false, projected: i.projected, thumb: i.thumb }));
         const extra = (ids, base) => ids.map((id, n) => {
           const r = analysis.resolveItem({ assetId: Number(id), recentAveragePrice: 0 }, cat);
-          // un identifiant d'exemplaire v2 (UUID), comme Roblox : sans lui l'envoi resterait grisé
-          return { uaid: `${String(base + n).padStart(8, '0')}-0000-4000-8000-000000000000`, assetId: r.assetId, bundleId: r.bundleId, name: r.name, acronym: r.acronym, serial: null,
+          return { uaid: uuid(base + n), assetId: r.assetId, bundleId: r.bundleId, name: r.name, acronym: r.acronym, serial: null,
             value: r.value, rap: r.rap, prudent: r.prudent, unknown: r.unknown, noValue: r.noValue,
             onHold: n === 2, projected: r.projected, thumb: thumbFor(r) };
         }).filter(i => !i.unknown);
@@ -654,9 +665,9 @@ const mockRuntime = {
           myId: ME,
           // ?blocked=1 : Roblox refuse un trade avec ce joueur (can-trade-with)
           blocked: new URLSearchParams(location.search).has('blocked') ? 'UserCannotTrade' : null,
-          me: { items: [...fromTrade(card.analysis.give.items), ...extra(ids.slice(0, 24), 700000)] },
+          me: { items: [...fromTrade(card?.analysis.give.items || []), ...extra(ids.slice(0, 24), 700000)] },
           // Le premier objet demandé manque (inventaire incomplet) : il s'affiche « non vérifié ».
-          them: { complete: PROMO, partial: !PROMO, items: [...fromTrade(card.analysis.get.items.slice(PROMO ? 0 : 1)), ...extra(ids.slice(24, 60), 800000)] }
+          them: { complete: PROMO, partial: !PROMO, items: [...fromTrade(card?.analysis.get.items.slice(PROMO ? 0 : 1) || []), ...extra(ids.slice(24, 60), 800000)] }
         };
       }
       // ?challenge=1 : Roblox demande le code 2SV ; « 123456 » passe, tout autre code est refusé.
@@ -672,18 +683,21 @@ const mockRuntime = {
           PENDING_COUNTER = msg;
           return { twoStep: { key: 'demo', media: new URLSearchParams(location.search).get('challenge') === 'email' ? 'email' : 'authenticator' } };
         }
-        STATE.snapshot.inbound = STATE.snapshot.inbound.filter(x => x.tradeId !== msg.tradeId);
-        CARDS.inbound = CARDS.inbound.filter(c => c.tradeId !== msg.tradeId);
-        STATE.inboundCount = STATE.snapshot.inbound.length;
+        const from = CARDS.inbound.find(c => c.tradeId === msg.tradeId);
+        CARDS.inbound = CARDS.inbound.filter(c => c !== from);
+        const card = sentCard(msg, from?.partner);
+        HISTORY.unshift(told(card, 'countered_by_me'));
         log.textContent = '→ contre-offre #' + msg.tradeId + ' : donne ' + msg.give.join(',') + ' + ' + msg.giveRobux
           + ' R$ · demande ' + msg.get.join(',') + ' + ' + msg.getRobux + ' R$ (simulation)';
-        return { ok: true, via: 'test', state: STATE };
+        return { ok: true, via: 'test', state: STATE, card };
       }
       case 'ronote:send-trade': {
         await new Promise(r => setTimeout(r, 400));
+        const card = sentCard(msg);
+        HISTORY.unshift(told(card, 'sent_by_me'));
         log.textContent = '→ nouveau trade à ' + msg.partnerId + ' : donne ' + msg.give.join(',') + ' + ' + msg.giveRobux
           + ' R$ · demande ' + msg.get.join(',') + ' + ' + msg.getRobux + ' R$ (simulation)';
-        return { ok: true, via: 'test', tradeId: 990 };
+        return { ok: true, via: 'test', tradeId: card.tradeId, state: STATE, card };
       }
       case 'ronote:accept': {
         // ?challenge=1 : Roblox exige une vérification en deux étapes, pour voir ce cas.
@@ -692,13 +706,18 @@ const mockRuntime = {
           log.textContent = '→ trade #' + msg.tradeId + ' : vérification demandée par Roblox (simulation)';
           return { twoStep: { key: 'demo', media: new URLSearchParams(location.search).get('challenge') === 'email' ? 'email' : 'authenticator' } };
         }
-        demoTell('accept', CARDS.inbound.find(c => c.tradeId === msg.tradeId));
-        STATE.snapshot.inbound = STATE.snapshot.inbound.filter(x => x.tradeId !== msg.tradeId);
-        CARDS.inbound = CARDS.inbound.filter(c => c.tradeId !== msg.tradeId);
-        STATE.inboundCount = STATE.snapshot.inbound.length;
+        const taken = CARDS.inbound.find(c => c.tradeId === msg.tradeId);
+        demoTell('accept', taken);
+        CARDS.inbound = CARDS.inbound.filter(c => c !== taken);
+        if (taken) CARDS.completed = [{ ...taken, kind: 'completed', status: 'Completed', created: new Date().toISOString() }, ...CARDS.completed];
+        relist();
         log.textContent = '→ trade #' + msg.tradeId + ' accepté (simulation)';
         return { ok: true, via: 'test', state: STATE };
       }
+      case 'ronote:flex-open':
+        mockChrome.demoOpen?.('flex/flex.html', msg.job);
+        return { ok: true };
+      case 'ronote:premium-status': return { signedIn: false, permission: true, roblox: { id: STATE.userId, name: STATE.userLogin } };
       default:
         return {};
     }
@@ -716,6 +735,7 @@ if (new URLSearchParams(location.search).has('vault')) {
   memory['autoCode:' + STATE.userId] = { box: await seal('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', 'motdepasse-demo'), name: STATE.userLogin, at: Date.now() };
 }
 const mockChrome = {
+  demoListeners: storeListeners,
   runtime: mockRuntime,
   storage: {
     local: {
@@ -743,11 +763,12 @@ const mockChrome = {
     },
     onChanged: { addListener: (fn) => storeListeners.push(fn) }
   },
-  tabs: { create: ({ url }) => { log.textContent = '→ ouvrirait ' + url; }, query: async () => [] },
+  tabs: { create: ({ url }) => { if (mockChrome.demoOpen?.(url)) return; log.textContent = '→ ouvrirait ' + url; }, query: async () => [] },
   windows: { getCurrent: async () => ({ id: 1 }), create: ({ url }) => { log.textContent = '→ fenêtre ' + url; } },
   sidePanel: { open: async () => { log.textContent += ' + barre latérale'; } },
   // ?deny=1 : la boîte de permission refusée.
   permissions: {
+    remove: async () => true,
     request: async () => !new URLSearchParams(location.search).has('deny'),
     contains: async () => true
   }
@@ -764,22 +785,43 @@ function shared(x) {
   const cut = (o, keys) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, keys.includes(k) && typeof v === 'number' ? Math.round(v * SHARE) : v]));
   return Array.isArray(x) ? x.map(p => cut(p, ['v', 'r'])) : cut(x, ['value', 'rap']);
 }
+/** Le relevé et les compteurs, après un trade qui change de liste. */
+function relist() {
+  Object.assign(STATE.snapshot, { at: Date.now(), ...Object.fromEntries(['inbound', 'outbound', 'completed'].map(k => [k, CARDS[k].map(lite)])) });
+  STATE.inboundCount = CARDS.inbound.length;
+}
+/**
+ * Le trade que le visiteur vient d'envoyer : sa carte rejoint les envoyés. Dans la démo du site, le partenaire répond quelques
+ * secondes plus tard, comme un vrai : il refuse ce qui lui coûte plus de 10 %, il prend le reste.
+ */
+function sentCard(msg, partner) {
+  const name = msg.partner || 'Player', who = partner || { id: Number(msg.partnerId), name, displayName: name };
+  const items = (list) => (list || []).map(i => {
+    const rap = analysis.resolveItem({ assetId: i.assetId, bundleId: i.bundleId, recentAveragePrice: 0 }, cat).rap;
+    return i.bundleId ? bundle(i.bundleId, rap, i.name, i.serial) : asset(i.assetId, rap, i.name, i.serial);
+  });
+  const card = makeCard('outbound', who, items(msg.giveItems), items(msg.getItems), { robuxMine: msg.giveRobux, robuxTheirs: msg.getRobux, minutes: 0 });
+  CARDS.outbound = [card, ...CARDS.outbound];
+  relist();
+  if (mockChrome.demoEvent) setTimeout(() => settle(card, !(card.analysis.pctMain > 10)), 6500);
+  return card;
+}
+function settle(c, yes) {
+  if (!c || !CARDS.outbound.includes(c)) return false;   // annulé entre-temps
+  CARDS.outbound = CARDS.outbound.filter(x => x !== c);
+  if (yes) CARDS.completed = [{ ...c, kind: 'completed', status: 'Completed', created: new Date().toISOString() }, ...CARDS.completed];
+  relist();
+  HISTORY.unshift({ ...told(c, yes ? 'outbound_accepted' : 'outbound_declined'), at: Date.now() });
+  demoTell(yes ? 'accepted' : 'declined', c);
+  return true;
+}
 // Ce qui arrive à un trade dans la démo est dit à la page qui l'embarque (demo.html pose `demoEvent`) : elle en fait la
 // notification que l'extension enverrait.
 function demoTell(type, card) {
   if (card) mockChrome.demoEvent?.({ type, who: card.partner?.displayName || '', face: card.headshot || null, delta: card.analysis?.deltaValue ?? null });
 }
 // Un partenaire accepte un trade envoyé, sans que le visiteur ait rien fait : il quitte les envoyés et rejoint les terminés.
-mockChrome.demoAccepted = () => {
-  const c = CARDS.outbound[0];
-  if (!c) return false;
-  const done = { ...c, kind: 'completed', status: 'Completed', created: new Date().toISOString() };
-  CARDS.outbound = CARDS.outbound.slice(1);
-  CARDS.completed = [done, ...CARDS.completed];
-  Object.assign(STATE.snapshot, { at: Date.now(), outbound: CARDS.outbound.map(lite), completed: CARDS.completed.map(lite) });
-  demoTell('accepted', c);
-  return true;
-};
+mockChrome.demoAccepted = () => settle(CARDS.outbound[0], true);
 mockChrome.demoSwitch = (id) => {
   const k = STATE.accounts.findIndex(a => a.id === Number(id));
   if (k < 0) return false;

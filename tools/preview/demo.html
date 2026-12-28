@@ -11,6 +11,15 @@
   html, body { margin:0; height:100%; background:transparent; overflow:hidden; color-scheme:dark; }
   .frame, iframe { display:block; width:494px; height:600px; border:0; }
   #log { display:none; }
+  /* Une page de l'extension (les réglages, le Studio Flex) ouverte par-dessus le popup, avec de quoi en revenir. */
+  #over { position:absolute; inset:0 auto auto 0; width:800px; height:600px; display:flex; flex-direction:column; background:#0b0d12; animation:over .22s cubic-bezier(.2,.8,.2,1); }
+  #over[hidden] { display:none; }
+  #over iframe { width:100%; height:auto; flex:1; min-height:0; }
+  #over div { flex:none; display:flex; align-items:center; height:44px; padding:0 8px; }
+  #back { display:flex; align-items:center; gap:8px; padding:8px 12px; border:0; border-radius:9px; background:none; color:#e9eef8; font:600 13px/1 system-ui,sans-serif; cursor:pointer; }
+  #back:hover { background:#ffffff12; } #back:focus-visible { outline:2px solid #3d8eff; }
+  @keyframes over { from { opacity:0; transform:translateY(8px); } }
+  @media (prefers-reduced-motion:reduce) { #over { animation:none; } }
   #toast { position:fixed; left:50%; bottom:46px; transform:translateX(-50%); max-width:360px; margin:0; padding:9px 14px; border-radius:10px;
     background:#e9eef8; color:#0b0d12; font:600 12.5px/1.35 system-ui,sans-serif; text-align:center; box-shadow:0 8px 24px #000a;
     opacity:0; pointer-events:none; transition:opacity .18s; }
@@ -23,6 +32,7 @@
     addEventListener('unhandledrejection', e => console.error('demo', e.reason?.message || e.reason));
   </script>
   <div class="frame"><iframe id="f" title="RoNote"></iframe></div>
+  <div id="over" hidden><div><button id="back" type="button"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Back to RoNote</button></div></div>
   <p id="log"></p>
   <p id="toast" role="status"></p>
   <script type="module" src="./popup.js"></script>
@@ -32,7 +42,7 @@
     // `?hide=tracked,coin` : des onglets que la démo ne montre pas (le site y met ce qui n'est pas encore dans la version
     // publiée). L'onglet du rail et sa ligne dans le menu Premium disparaissent ; le reste du popup n'en sait rien.
     // `?bg=0f1012` : le fond de la page qui embarque la démo, pour que le popup s'y fonde au lieu de s'y découper (ni en-tête ni rail plus clairs, sans barre de défilement).
-    // Le bandeau « Ton année » (le wrapped) n'est jamais montré : la fonction s'arrête avec l'année.
+    // Le bandeau « Ton année » (le wrapped) et sa ligne du journal ne sont jamais montrés : la fonction s'arrête avec l'année.
     const q = new URLSearchParams(location.search);
     const hide = (q.get('hide') || '').split(',').filter(x => /^[a-z]+$/.test(x));
     const bg = /^[0-9a-f]{6}$/.test(q.get('bg') || '') ? '#' + q.get('bg') : '';
@@ -42,7 +52,7 @@
         if (!d?.getElementById('acct')) return;
         clearInterval(wait);
         const st = d.createElement('style');
-        st.textContent = [...hide.map(x => `.tab[data-tab="${x}"],.ph-cell:has([data-go-tab="${x}"])`), '.h-year'].join(',') + '{display:none!important}'
+        st.textContent = [...hide.map(x => `.tab[data-tab="${x}"],.ph-cell:has([data-go-tab="${x}"])`), '.h-year', '.rc-open[data-year]'].join(',') + '{display:none!important}'
           + (bg ? `body{background:${bg}!important}.top,.rail{background:none!important}*{scrollbar-width:none!important}` : '');
         d.head.append(st);
         ok(d);
@@ -61,7 +71,10 @@
     // l'onglet que le visiteur ouvre lui-même (elle descend sur la fonction qui l'explique). Un clic du pilotage n'est
     // pas « de confiance » : seul un vrai clic compte. Mass send s'ouvre dans sa propre page : la page y descend aussi.
     const tell = (o) => parent !== window && parent.postMessage({ ronoteDemo: o }, location.origin);
-    ready.then((d) => { globalThis.__ronoteMock.demoEvent = (event) => tell({ event }); });   // le banc est chargé quand le popup est monté
+    ready.then((d) => { Object.assign(globalThis.__ronoteMock, { demoOpen, demoEvent: (event) => {
+      tell({ event });
+      if (/^(accepted|declined)$/.test(event.type)) d.getElementById('btn-refresh')?.click();   // le partenaire a répondu : le popup relit son état
+    } }); });   // le banc est chargé quand le popup est monté
     ready.then((d) => d.addEventListener('click', (e) => {
       if (!e.isTrusted) return;
       const mass = e.target.closest?.('[data-mm="mass"]'), el = e.target.closest?.('.tab[data-tab], [data-go-tab]');
@@ -75,10 +88,11 @@
     addEventListener('message', async (e) => {
       const go = e.source === parent && e.origin === location.origin && e.data?.ronoteDemo;
       if (go?.accepted) {   // « un partenaire vient d'accepter » : le banc déplace le trade, le popup relit son état
-        if (globalThis.__ronoteMock.demoAccepted?.()) document.getElementById('f').contentDocument.getElementById('btn-refresh')?.click();
+        globalThis.__ronoteMock.demoAccepted?.();
         return;
       }
       if (!go || !/^[a-z]+$/.test(go.tab || '')) return;
+      closePage();
       const mine = ++run, d = document.getElementById('f').contentDocument;
       const until = async (test, tries = 200) => { for (let i = 0; i < tries && mine === run && !test(); i++) await new Promise(r => setTimeout(r, 50)); return mine === run && test(); };
       if (!await until(() => d.getElementById('acct')?.textContent.startsWith('@'))) return;
@@ -97,10 +111,50 @@
     let timer;
     new MutationObserver(() => {
       if (!/ouvr|fenêtre/.test(document.getElementById('log').textContent)) return;   // un trade accepté ou refusé a sa notification
-      toast.textContent = 'In the extension, this opens its own page. The demo stays in this window.';
+      toast.textContent = /roblox\.com|rolimons\.com/.test(document.getElementById('log').textContent) ? "In the extension, this opens the player's page. The players here are made up."
+        : 'In the extension, this opens next to the page. The demo stays in this window.';
       toast.classList.add('on'); clearTimeout(timer); timer = setTimeout(() => toast.classList.remove('on'), 3200);
     }).observe(document.getElementById('log'), { childList: true, characterData: true, subtree: true });
-    new ResizeObserver(() => parent !== window && parent.postMessage({ ronoteDemo: { width: f.offsetWidth, height: f.offsetHeight } }, location.origin)).observe(f);
+    const over = document.getElementById('over');
+    const size = () => tell({ width: over.hidden ? f.offsetWidth : over.offsetWidth, height: f.offsetHeight, page: !over.hidden });
+    new ResizeObserver(size).observe(f);
+
+    // Ce que l'extension ouvre dans un onglet. Ses propres pages s'ouvrent ici, par-dessus le popup, avec le même faux worker : un
+    // réglage changé change le popup. Un objet s'ouvre pour de vrai (il existe) ; un joueur, non (il est inventé) : `false`, et on le dit.
+    function demoOpen(url, job) {
+      const [path, hash] = String(url).split('#');
+      if (/^(options\/options|flex\/flex)\.html$/.test(path)) { openPage(path, hash, job); return true; }
+      if (parent !== window && path === 'mass/mass.html') { tell({ nav: 'mass' }); return true; }
+      if (parent !== window && /^https:\/\/www\.roblox\.com\/trades\b/.test(path)) { tell({ nav: 'page' }); return true; }
+      if (/^https:\/\/(www\.roblox\.com\/(catalog|bundles)|www\.rolimons\.com\/item|discord\.(gg|com\/invite))\//.test(path)) { open(url, '_blank', 'noopener'); return true; }
+      return false;
+    }
+    let mine = 0;   // les écouteurs du popup seul : ceux d'une page refermée s'en vont avec elle
+    async function openPage(path, hash, job) {
+      const mock = globalThis.__ronoteMock, base = new URL('../../src/' + path, location.href).href;
+      const html = await fetch(base).then(r => r.text());
+      closePage();
+      mine = mock.demoListeners.length;
+      const page = Object.assign(document.createElement('iframe'), { id: 'page', title: path.startsWith('flex') ? 'RoNote Studio' : 'RoNote settings' });
+      over.append(page); over.hidden = false; size();
+      page.contentWindow.__RONOTE_FLEX_JOB = job && { ...job, at: Date.now() };
+      page.contentWindow.chrome = mock;
+      const d = page.contentDocument;
+      d.open();
+      // Du Studio, ni les fonds vidéo ni les sons : ils pèsent trop pour une page web. Sa croix fermerait l'onglet : le retour est au-dessus.
+      d.write(html.replace('<head>', `<head><base href="${base}"><style>#close,#sound,.tile:has(.badge.video){display:none!important}</style>`));
+      d.close();
+      if (hash) setTimeout(() => {   // le chemin d'un lien du menu
+        const a = Object.assign(d.createElement('a'), { href: '#' + hash, hidden: true });
+        d.body.append(a); a.click(); a.remove();
+      }, 500);
+    }
+    function closePage() {
+      if (over.hidden) return;
+      document.getElementById('page').remove(); over.hidden = true; size();
+      globalThis.__ronoteMock.demoListeners.length = mine;
+    }
+    document.getElementById('back').addEventListener('click', closePage);
   </script>
 </body>
 </html>

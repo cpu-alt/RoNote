@@ -11,7 +11,7 @@ export const INBOUND = [
 ];
 /** Envoyés, en attente : le premier est celui que le partenaire finit par accepter dans la démo. */
 export const OUTBOUND = [
-  { who: [5, 'yeahwayne'], minutes: 74, give: ['8-Bit Royal Crown'], get: ['Supa Dupa Fly Cap', 'Bighead'] },
+  { who: [28, 'yeahwayne'], minutes: 74, give: ['8-Bit Royal Crown'], get: ['Supa Dupa Fly Cap', 'Bighead'] },
   { who: [22, 'lunaRoblox'], minutes: 260, give: ['Adurite Antlers', 'Golden Crown'], get: ['Playful Vampire'] }
 ];
 /** Terminés, du plus récent au plus ancien ; la liste se répète au-delà, avec d'autres partenaires. */
@@ -28,4 +28,4 @@ export const COMPLETED = [
   [['8-Bit Tabby Cat'], ['Perfectly Legitimate Business Hat', 'Frosty Fedora']],
   [['Adurite Antlers', 'Rubber Duckie'], ['Evil Skeptic']]
 ];
-export const PARTNERS = [[26, 'ValkFlipper'], [22, 'lunaRoblox'], [27, 'shadow_lim'], [24, 'midnight_rap'], [25, 'vintageval'], [5, 'yeahwayne'], [21, 'QuietSwapper']];
+export const PARTNERS = [[26, 'ValkFlipper'], [22, 'lunaRoblox'], [27, 'shadow_lim'], [24, 'midnight_rap'], [25, 'vintageval'], [28, 'yeahwayne'], [21, 'QuietSwapper']];
