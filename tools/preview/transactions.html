@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><meta charset="utf-8"><meta name="user-data" data-userid="1"><meta name="csrf-token" data-token="t"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RoNote : page Transactions</title>
 <style>
 body{margin:0;background:#300363;color:#f6f6f8;font:16px "Builder Sans",Arial,sans-serif}#container-main{max-width:990px;margin:0 auto;padding:24px 16px}
@@ -25,19 +25,36 @@ const DATA = {
   'Earnings from Trades': [[D(1), '11:01 PM', 'cursed', 'Earning from Trade', '', '', '-67', 0], [D(1), '2:24 PM', 'Fin', 'Earning from Trade', '', '', '155', 0]]
 };
 const SUM = [['Robux Stipends', '0'], ['Sales of Goods', '9,021'], ['Earnings from Trades', '14,890'], ['Robux Transfers Received', '4,745', 1], ['Total', '28,656'], ['Purchases', '-3,340']];
+// L'API du Creator Hub : `year[i]` = [ventes, Robux] il y a i jours. Peu de jours pleins : l'aperçu reste sous 45 lectures.
+const year = Array.from({ length: 365 }, (_, i) => { const n = i < 24 ? Math.round(240 * Math.exp(-((i - 3) ** 2) / 40) + 20 + 25 * Math.abs(Math.sin(i * 7))) : i === 200 ? 9 : 0; return [n, n * 2]; });
+const nativeFetch = window.fetch.bind(window); globalThis.asked = []; globalThis.year = year;
+window.fetch = async (url, o) => {
+  const json = (j) => new Response(JSON.stringify(j), { headers: { 'content-type': 'application/json' } });
+  if (/thumbnails/.test(url)) return json({ data: [] });
+  if (!/transaction-history-api/.test(url)) return nativeFetch(url, o);
+  const b = JSON.parse(o.body), day = new Date(); day.setHours(0, 0, 0, 0);
+  const ago = (s) => Math.round((day - new Date(s)) / 864e5), old = ago(b.query.filter.startUtc), near = Math.max(0, ago(b.query.filter.endUtc) + 1), list = year.slice(near, old + 1);
+  asked.push(url.split(':').pop());
+  await new Promise(r => setTimeout(r, q.has('slow') ? 200 : 1));
+  if (url.endsWith('totals')) return json({ transactionCount: list.reduce((s, x) => s + x[0], 0), revenueRobux: String(list.reduce((s, x) => s + x[1], 0)), pendingRobux: '0' });
+  const from = Number(b.page.cursor || 0), n = year[old][0], at = new Date(b.query.filter.startUtc).getTime() + 12 * 36e5;
+  if (from && !b.asOfTime) return new Response('{}', { status: 400 });
+  return json({ asOfTime: 'x', pageInfo: { hasMore: from + 100 < n, nextCursor: String(from + 100) }, transactions: Array.from({ length: Math.min(100, n - from) }, (_, i) => ({ status: i % 2 ? 'PENDING' : 'CLEARED', originalRobuxAmount: '2', issuedAt: new Date(at - (from + i) * 6e4).toISOString(), counterparty: { type: 'USER', id: String(i + 1), displayName: 'buyer' + i }, product: { displayName: i % 3 ? 'MEXICO Jersey' : '<b>Cake</b> Topper' }, thumbnail: { type: 'ASSET', targetId: i % 3 ? '11' : '12' } })) });
+};
 let type = 'Summary', size = 10; globalThis.reads = 0;
 function render() {
   $('.transaction-type-dropdown ul').innerHTML = ['Summary', ...Object.keys(DATA)].map(t => `<li class="${t === type ? 'active' : ''}"><a>${t}</a></li>`).join('');
   $('.transaction-num-items-dropdown ul').innerHTML = type === 'Summary' ? '' : [10, 25, 50, 100].map(n => `<li class="${n === size ? 'active' : ''}"><a>${n} per page</a></li>`).join('');
-  if (type !== 'Summary') reads++;
+  if (type !== 'Summary') { reads++; const t = type.startsWith('Sales') ? 'Sale' : 'Purchase'; setTimeout(() => nativeFetch(`/tools/preview/transactions.html?/transactions?x=1&transactionType=${t}`).then(r => r.text())); }
   $('#body').innerHTML = type === 'Summary' ? `<div class="summary"><table class="table"><tbody>${SUM.map(([l, v, b]) => `<tr><td class="summary-transaction-label">${l}${b ? '<button class="btn-link summary-view-details">View all</button>' : ''}</td>${amount(v)}</tr>`).join('')}</tbody></table></div>`
     : `<div class="section"><div class="transactions-container"><table class="table table-striped transactions"><tbody><tr><th class="date">Date</th><th class="user">Source</th><th class="item">Description</th><th class="amount">Amount</th></tr>${DATA[type].map(row).join('')}</tbody></table><div class="pager-holder"><button class="btn-generic-left-sm" disabled>‹</button>1<button class="btn-generic-right-sm">›</button></div></div></div>`;
 }
 document.addEventListener('click', (e) => { const li = e.target.closest('li'); if (!li) return; if (li.closest('.transaction-type-dropdown')) type = li.textContent; else size = parseInt(li.textContent, 10); render(); });
 render();
-globalThis.chrome = { runtime: { id: 'preview' }, storage: { local: { get: async () => ({ settings: { dayTransactions: !q.has('off') } }) }, onChanged: { addListener(f) { globalThis.change = (v) => f({ settings: { newValue: { dayTransactions: v } } }, 'local'); } } } };
+globalThis.chrome = { runtime: { id: 'preview' }, storage: { local: { set: async (o) => { globalThis.saved = o; }, get: async () => ({ settings: { dayTransactions: !q.has('off') } }) }, onChanged: { addListener(f) { globalThis.change = (v) => f({ settings: { newValue: { dayTransactions: v } } }, 'local'); } } } };
 </script>
 <script src="/src/content/lang-de.js"></script>
 <script src="/src/content/tradedom.js"></script>
+<script src="/src/content/sales-calendar.js"></script>
 <script src="/src/content/transactions.js"></script>
 </html>

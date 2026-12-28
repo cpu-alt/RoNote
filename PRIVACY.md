@@ -23,6 +23,7 @@ From your browser, while you are signed in to Roblox:
 - **your inventory**: for the portfolio, the trade editor and the alerts about your items;
 - **your Robux purchases of the year**, only for "My year": they stay in your browser;
 - **your latest sales**: to tell you when an item sells. Can be turned off;
+- **your sales day by day**: when you open your sales on Roblox's Transactions page, the count and total of each day of the year, for the calendar. Kept on your computer, without the item or the buyer. Can be turned off;
 - **your latest private messages on Roblox**: the sender and the start of the text, only to show the notification. RoNote keeps the message's ID so it doesn't ring twice, never its text. Can be turned off;
 - **your Robux balance**: only when the Wardrobe shows what a purchase would leave you. It isn't kept;
 - **your Robux transaction summary**: your totals spent and received over twelve months, by category, for "My year". Kept on your computer;

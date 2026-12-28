@@ -2923,12 +2923,19 @@ Si Roblox ne rend pas les copies, sa liste reste telle quelle. Réglage `quickSe
 
 ### La page Transactions, plus courte (28 déc.)
 
-`content/transactions.js` ne remplace rien : il marque les lignes du tableau de Roblox (`table.transactions`, tenu par React), sans
-requête ni stockage. Même jour, même item, même sens, même état « en attente » = une ligne, montant additionné ; `×N` rouvre.
-Un titre par jour (nombre, total) dès trois lignes par jour en moyenne ; « + » quand les flèches de page disent que le jour continue.
+`content/transactions.js` ne remplace rien : il marque les lignes du tableau de Roblox (`table.transactions`, tenu par React). Même jour, même item, même sens, même état « en attente » = une ligne, montant additionné ; `×N` rouvre.
+Un titre par jour (nombre, total) dès trois lignes par jour en moyenne ; quand les flèches de page disent que le jour continue, le vrai
+total vient du calendrier, sinon « + ».
 Une ligne sans lien d'item (trade, transfert) ou au montant abrégé ne se regroupe pas. Les bandes de couleur sont reposées, car celles
 de Roblox comptent aussi les lignes cachées. La page passe de 10 à 100 lignes une fois par visite (une lecture de plus).
-Quota de Roblox : quelques listes d'affilée rendent « Unknown Error » pendant quelques minutes, RoNote n'y ajoute donc aucune lecture.
+Quota de cette liste : la cinquième lecture d'affilée est refusée (« Unknown Error » une minute ou plus), RoNote n'y ajoute donc rien.
+**Calendrier des ventes** (`content/sales-calendar.js`) : il passe par l'API du Creator Hub, bien plus large (60 lectures par minute) :
+`POST apis.roblox.com/transaction-history-api/v1/holders/USER/{id}/virtual-transactions:totals`, corps `{query:{filter:{startUtc,endUtc,
+currency:'Robux'},virtualTransactionTypes:['ITEM_SALE'],sort}}` → `transactionCount`, `revenueRobux`, `pendingRobux` ; `:search` rend les
+lignes, 100 par page, et la suite exige `page.cursor` **et** `asOfTime`. Un filtre inconnu est ignoré sans erreur. Une année pleine :
+365 lectures, à 45 par minute, une seule fois ; ensuite deux lectures si rien n'a bougé, puis une dichotomie du côté qui diffère. Gardé : `salesDays` = `{uid, days:{jour:[nombre,
+somme]}}`. La liste affichée est reconnue à `transactionType=Sale` dans les requêtes de la page, ses libellés étant traduits. Couleur : en
+racine de la part du plus gros jour.
 Le même jour, une page redessinée (jour par jour, lecture et historique à nous) a été codée puis rejetée par MYd : commit 95559c1.
 Réglage `dayTransactions`. Aperçu : `tools/preview/transactions.html`.
 

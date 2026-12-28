@@ -1,11 +1,12 @@
 /**
  * LA PAGE « TRANSACTIONS » DE ROBLOX, EN PLUS COURT (28 déc.)
  *
- * C'est la page de Roblox, avec son tableau et ses menus. RoNote y ajoute peu, sans rien demander ni garder :
+ * C'est la page de Roblox, avec son tableau et ses menus. RoNote y ajoute peu :
  *  - le même item vendu ou acheté plusieurs fois dans la journée tient sur une ligne, « ×76 », le montant additionné ;
  *    un clic sur ×76 rouvre les lignes ;
  *  - une ligne de titre par jour (« Aujourd'hui », le nombre, le total), et l'heure seule dessous. Pas dans une liste où
  *    chaque jour n'a qu'une ou deux lignes : il y aurait plus de titres que de lignes ;
+ *  - au-dessus des ventes, le calendrier de l'année (`sales-calendar.js`) ;
  *  - 100 lignes par page d'office, puisque Roblox les a déjà ;
  *  - dans le sommaire, les lignes à zéro s'effacent un peu et un clic sur une ligne ouvre son détail.
  * MYd a rejeté le même jour une page redessinée par RoNote : ne pas remplacer la sienne.
@@ -47,41 +48,48 @@
   }
 
   const lang = document.documentElement.lang || undefined;
-  /** « 12/28/26 » dans l'ordre de la langue de la page → « Aujourd'hui », « vendredi 25 décembre ». Illisible : tel quel. */
-  function dayName(text) {
+  /** « 12/28/26 » dans l'ordre de la langue de la page → une date ; null si c'est illisible. */
+  function parseDay(text) {
     const nums = text.match(/\d+/g)?.map(Number) || [], now = new Date();
     const order = new Intl.DateTimeFormat(lang, { year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(now).map(p => p.type).filter(t => t !== 'literal');
-    if (nums.length !== 3 || order.length !== 3) return text;
+    if (nums.length !== 3 || order.length !== 3) return null;
     const p = Object.fromEntries(order.map((t, i) => [t, nums[i]])), y = p.year < 100 ? 2000 + p.year : p.year, at = new Date(y, p.month - 1, p.day);
-    if (at.getMonth() !== p.month - 1 || at.getDate() !== p.day || at - now > 2 * 864e5) return text;
+    if (at.getMonth() !== p.month - 1 || at.getDate() !== p.day || at - now > 2 * 864e5) return null;
+    return at;
+  }
+  /** « Aujourd'hui », « vendredi 25 décembre ». */
+  function dayName(text) {
+    const at = parseDay(text), now = new Date();
+    if (!at) return text;
     const ago = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - at) / 864e5);
     if (ago === 0) return L('Aujourd’hui', 'Today', 'Heute');
     if (ago === 1) return L('Hier', 'Yesterday', 'Gestern');
-    const name = new Intl.DateTimeFormat(lang, { weekday: 'long', day: 'numeric', month: 'long', ...(y !== now.getFullYear() && { year: 'numeric' }) }).format(at);
+    const name = new Intl.DateTimeFormat(lang, { weekday: 'long', day: 'numeric', month: 'long', ...(at.getFullYear() !== now.getFullYear() && { year: 'numeric' }) }).format(at);
     return name[0].toUpperCase() + name.slice(1);
   }
   const dayOf = (tr) => tr.cells[0].firstElementChild?.textContent.trim() || '';
-  /** Les titres de jour. Un jour coupé par le changement de page a un « + » : son vrai total est plus grand. */
-  function days(table, rows, [before, after]) {
+  /** Les titres de jour. Un jour coupé par le changement de page prend son vrai total au calendrier ; sinon il a un « + ». */
+  function days(table, rows, [before, after], always) {
     const byDay = new Map();
     for (const r of rows) { const d = dayOf(r); if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(r); }
-    const on = rows.length >= 3 * byDay.size && !byDay.has('');
+    const on = always || (rows.length >= 3 * byDay.size && !byDay.has(''));
     table.toggleAttribute('data-rn-days', on);
     if (!on) return;
     [...byDay].forEach(([text, list], i, all) => {
-      const more = (i === 0 && before) || (i === all.length - 1 && after) ? '+' : '', amounts = list.map(r => amountOf(r.cells[3]));
-      const tr = document.createElement('tr'), n = `${list.length.toLocaleString(lang)}${more}`;
+      const cut = (i === 0 && before) || (i === all.length - 1 && after), at = cut && parseDay(text), full = at && globalThis.RoNoteSales?.known(at);
+      const more = cut && !full ? '+' : '', amounts = full ? [full[1]] : list.map(r => amountOf(r.cells[3])), count = full ? full[0] : list.length;
+      const tr = document.createElement('tr'), n = `${count.toLocaleString(lang)}${more}`;
       tr.className = 'rn-day'; tr.dataset.rn = '';
       const td = add(tr, 'td', '', dayName(text) + ' '), sum = add(tr, 'td', 'amount icon-robux-container', '');
       td.colSpan = 3;
-      add(td, 'small', '', list.length === 1 && !more ? L('1 transaction', '1 transaction', '1 Transaktion') : L(`${n} transactions`, `${n} transactions`, `${n} Transaktionen`));
+      add(td, 'small', '', count === 1 && !more ? L('1 transaction', '1 transaction', '1 Transaktion') : L(`${n} transactions`, `${n} transactions`, `${n} Transaktionen`));
       if (!amounts.includes(null)) {
         const v = amounts.reduce((a, b) => a + b, 0), el = list[0].cells[3].querySelector('.amount-display').cloneNode(true);
         el.firstElementChild.textContent = v < 0 ? '-' : '';
         el.lastElementChild.textContent = Math.abs(v).toLocaleString(lang) + more;
         sum.append(el);
       }
-      if (more) tr.title = L('Ce jour continue sur une autre page', 'This day continues on another page', 'Dieser Tag geht auf einer anderen Seite weiter');
+      if (cut) tr.title = L('Ce jour continue sur une autre page', 'This day continues on another page', 'Dieser Tag geht auf einer anderen Seite weiter');
       list[0].before(tr);
     });
   }
@@ -93,10 +101,12 @@
   }
   const add = (parent, tag, cls, text) => { const el = document.createElement(tag); el.dataset.rn = ''; el.className = cls; el.textContent = text; parent.append(el); return el; };
 
-  function regroup(table) {
+  /** `day` : le tableau d'un jour ouvert dans le calendrier ; il n'a pas de flèches de page, seulement une fin peut-être coupée. */
+  function regroup(table, day) {
     const rows = [...table.tBodies].flatMap(b => [...b.rows]).filter(r => !('rn' in r.dataset) && r.querySelector('td')), keys = rows.map(keyOf);
-    const cut = [...document.querySelectorAll(`${BOX} .pager-holder button`)].map(b => !b.disabled);
-    const sig = [cut, rows.map(r => dayOf(r) + amountOf(r.cells[3])).join('\n'), keys.join('\n'), [...open].join('\n')].join('\n\n');
+    const cut = day ? [false, day.more] : [...document.querySelectorAll(`${BOX} .pager-holder button`)].map(b => !b.disabled);
+    const end = rows.length ? parseDay(dayOf(rows[rows.length - 1])) : null;
+    const sig = [cut, !!day, end && globalThis.RoNoteSales?.known(end), rows.map(r => dayOf(r) + amountOf(r.cells[3])).join('\n'), keys.join('\n'), [...open].join('\n')].join('\n\n');
     // Rien de neuf, et nos marques sont encore là : ce sont nos propres ajouts qui ont réveillé l'observateur.
     if (sig === seen && rows.every(r => r.dataset.rnBand)) return;
     seen = sig;
@@ -120,12 +130,12 @@
       first.dataset.rnRow = on ? 'open' : 'sum';
       if (!on) for (const r of list.slice(1)) r.dataset.rnRow = 'hide';
     }
-    days(table, rows, cut);
+    days(table, rows, cut, !!day);
     // Les bandes repartent à chaque titre de jour.
-    let i = 0, day = '';
+    let i = 0, last = '';
     for (const r of rows) {
       if (r.dataset.rnRow === 'hide') continue;
-      if (table.hasAttribute('data-rn-days') && dayOf(r) !== day) { day = dayOf(r); i = 0; }
+      if (table.hasAttribute('data-rn-days') && dayOf(r) !== last) { last = dayOf(r); i = 0; }
       r.dataset.rnBand = String(++i % 2);
     }
     rows.filter(r => r.dataset.rnRow === 'hide').forEach((r) => { r.dataset.rnBand = '-'; });
@@ -146,6 +156,7 @@
   const pick = (li) => (li?.querySelector('a, button') || li)?.click();
 
   function undo() {
+    globalThis.RoNoteSales?.hide();
     style.remove(); seen = '';
     for (const t of document.querySelectorAll(`${BOX} table`)) clean(t);
     for (const td of document.querySelectorAll('[data-rn-go]')) { delete td.dataset.rnGo; td.removeAttribute('tabindex'); td.removeAttribute('role'); }
@@ -156,10 +167,12 @@
     const box = enabled && onPage() && document.querySelector(BOX);
     if (!box) { if (style.isConnected) undo(); return; }
     if (!style.isConnected) document.head.append(style);
-    const sum = box.querySelector('.summary'), table = box.querySelector('table.transactions');
+    const sum = box.querySelector('.summary'), table = box.querySelector('.section table.transactions');
     if (sum) summary(sum);
-    if (!table) return;
-    regroup(table);
+    // Pendant que Roblox charge une liste, le tableau disparaît un instant : le calendrier l'attend.
+    if (!table) { if (sum) globalThis.RoNoteSales?.hide(); return; }
+    const day = globalThis.RoNoteSales?.show(table.closest('.section'), schedule);
+    regroup(day?.table || table, day);
     // Une seule fois par visite, et seulement si le choix est resté au plus petit.
     const sizes = [...box.querySelectorAll(SIZES)];
     if (!sized && sizes.length > 1) { sized = true; if (sizes[0].classList.contains('active')) pick(sizes[sizes.length - 1]); }
