@@ -283,6 +283,19 @@ console.log('\nNotifications refaites (12 déc.) : filtres, ventes, deals');
   check('ventes : mode « toutes » garde l’UGC', newSales([sale('x1', 999, 2)], [], cat, 'all').length === 1);
   check('ventes : une vente déjà vue ne revient pas', newSales([sale('x3', 100, 3500)], ['x3'], cat, 'limited').length === 0);
 
+  // La page Transactions (28 déc.) : une absence laisse un trou, que la suite referme sans rien perdre ni compter deux fois.
+  const { addPage, txDays } = await import(new URL('../src/background/transactions.js', import.meta.url).href);
+  const at = (h) => new Date(2026, 11, 28, 12 - h).toISOString();
+  const pg = (hs, next, id = 999) => ({ data: hs.map(h => ({ ...sale('h' + h, h === 13 ? 100 : id, 10), created: at(h) })), nextPageCursor: next });
+  const log = addPage(addPage({}, pg([10, 11], 'c1')), pg([13, 14], 'c2'), true);
+  check('transactions : un jour lu en entier a son total, le plus vieux jour lu non', (() => { const d = txDays(log, cat); return d.length === 2 && d[0].sum === 20 && !d[0].partial && d[1].partial; })());
+  check('transactions : le limited passe devant et se reconnaît', txDays(log, cat)[1].items[0].limited && txDays(log, cat)[1].items[0].id === 100);
+  addPage(log, pg([1, 2], 'c3'));
+  check('transactions : après une absence, le trou ne s’affiche pas comme si tout y était', log.segs.length === 2 && txDays(log, cat).length === 1 && txDays(log, cat)[0].partial);
+  addPage(log, pg([5, 10], 'c4'), true);
+  check('transactions : la suite rejoint l’ancienne lecture, sans doublon', log.segs.length === 1 && log.segs[0].next === 'c2' && log.segs[0].rows.map(r => r[0]).join() === 'h1,h2,h5,h10,h11,h13,h14');
+  check('transactions : rien ne garde le nom de l’acheteur', !JSON.stringify(log).includes('buyer'));
+
   // Le quota des ventes est à part (12 déc. : cinq appels d'affilée suffisent au 429, les trades passent encore).
   const api = await import(new URL('../src/common/api.js', import.meta.url).href);
   const rateBefore = api.rateLimits()['roblox.com'];

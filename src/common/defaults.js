@@ -107,6 +107,7 @@ export const DEFAULTS = {
   pageBgDim: 60,              // ton image en fond de roblox.com (cle `pageBgImage`) : force du voile, en %
   pageBgBlur: 0,              // ... et flou de l'image, en px
   itemPageValue: true,        // value et lien Rolimon's sur la page d'un limited Roblox
+  dayTransactions: true,      // ventes et achats jour par jour sur la page Transactions de Roblox
   quickSell: true,            // vente rapide de mes copies sur la page d'un limited Roblox
   profileCard: true,          // value, RAP, aperçu d'inventaire et Discord sur le profil Roblox d'un joueur
   profileHeader: true,        // pastilles value / RAP / rang à côté de « Friends » et dernière connexion sous le pseudo

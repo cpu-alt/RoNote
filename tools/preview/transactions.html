@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoNote : page Transactions</title>
+<style>body{margin:0;background:#121215;color:#f7f7f8;font:16px "Builder Sans",Arial,sans-serif}#container-main{max-width:1338px;margin:0 auto;padding:24px 16px}h1{font-size:32px;margin:0 0 12px}.native{padding:40px;border:1px dashed #666}</style>
+<main id="container-main"><div id="transactions-web-app"></div></main>
+<script>
+// Seule l'extension est simulée : le vrai script tourne ici. ?lang=en|de, ?wait, ?fail, ?empty, ?light, ?theme
+const q = new URLSearchParams(location.search);
+document.documentElement.lang = q.get('lang') || 'fr';
+if (q.has('light')) Object.assign(document.body.style, { background: '#fff', color: '#191b1d' });
+if (q.has('theme')) document.body.style.background = '#300363';
+history.replaceState(null, '', '/transactions?' + q);
+setTimeout(() => { document.getElementById('transactions-web-app').innerHTML = '<div class="user-transactions-container"><div class="container-header"><h1>My Transactions</h1></div><div class="dropdown-container native">Roblox : menus</div><div class="summary native">Roblox : tableau</div></div>'; }, 150);
+const it = (key, name, n, sum, limited = false) => ({ key, name, type: key.split(':')[0], id: Number(key.split(':')[1]) || 0, n, sum, limited });
+const day = (ago) => { const d = new Date(); d.setDate(d.getDate() - ago); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+const DAY = (ago, items) => ({ day: day(ago), items, sum: items.reduce((s, i) => s + i.sum, 0) });
+const small = (k) => [it('Asset:11', 'Panda Plush Backpack', 19 + k, 798 + 42 * k), it('Asset:12', 'Pink Honey Bear Backpack', 11, 462), it('Asset:13', 'Star :)', 6, 18)];
+const sales = (p) => Array.from({ length: p * 3 }, (_, k) => DAY(k, k === 1 ? [it('Asset:21', '8-Bit Tabby Cat', 1, 5590, true), ...small(k), ...Array.from({ length: 12 }, (_, x) => it('Asset:' + (30 + x), 'T-shirt ' + x, 1, 2))] : small(k)));
+const buys = [DAY(0, [it('Bundle:5', 'Rthro Knight', 1, -250), it('GamePass:6', 'VIP', 1, -99), it('DeveloperProduct:7', 'Un très long nom de produit de développeur qui passe à la ligne', 3, -75)])];
+let pages = 1; globalThis.sent = [];
+async function answer(m) {
+  sent.push(m); await new Promise(r => setTimeout(r, 150));
+  if (m.type === 'ronote:tx-thumbs') return {};
+  if (q.has('fail') && !m.peek) return { days: m.kind === 'Sale' ? sales(1) : [], error: true };
+  if (q.has('empty')) return { days: [], totals: { sum: 0 }, read: true, end: !m.peek };
+  if (m.kind === 'Purchase') return { days: buys, totals: { sum: -4120, pending: 0 }, read: true, end: true };
+  if (m.peek) return { days: [], read: false };
+  if (m.more) pages++;
+  const days = sales(pages), end = pages >= 5; if (!end) days[days.length - 1].partial = true;
+  return { days, totals: { sum: 82455, pending: 47581 }, read: true, end, wait: q.has('wait') ? 170 : 0 };
+}
+globalThis.chrome = { runtime: { id: 'preview', sendMessage: answer }, storage: { local: { get: async () => ({ settings: {} }) }, onChanged: { addListener() {} } } };
+</script>
+<script src="/src/content/lang-de.js"></script>
+<script src="/src/content/tradedom.js"></script>
+<script src="/src/content/transactions.js"></script>
+</html>

@@ -391,7 +391,9 @@ try {
 
   group('Notifications : ventes et jugement');
   const sales = await import('../src/background/sales.js');
+  const tx = await import('../src/background/transactions.js');
   check('ventes : une vente neuve d’un item hors catalogue, mode « toutes »', sales.newSales([{ idHash: 'h', details: { id: 9, name: 'U', type: 'Asset' }, currency: { amount: 5 } }], [], null, 'all').length, 1);
+  check('transactions : deux ventes du même item, une ligne', tx.txDays(tx.addPage({}, { data: ['a', 'b'].map(idHash => ({ idHash, created: '2026-12-28T12:00:00Z', details: { id: 9, name: 'U', type: 'Asset' }, currency: { amount: 5 } })) }), null)[0].items.map(i => [i.n, i.sum]), [[2, 10]]);
   const ns = await import('../src/common/notif-score.js');
   check('jugement : petit gain', ns.tradeScore({ pctMain: 40, mainGet: 1400, mainGive: 1000, deltaMain: 400, get: { items: [] } }, { smallWin: 1000 }).small, true);
   const rdPop = await import('../src/popup/roli-deals.js');

@@ -1017,6 +1017,7 @@ src/
     trade-list.js          écarts sur les listes Reçus / Envoyés / Terminés
     item-page.js           rangée Value / RAP sur la page d'un limited
     item-sell.js           vente rapide de mes copies sur cette page
+    transactions.js        ventes et achats jour par jour sur la page Transactions
     page-bg.js             ton image en fond de roblox.com
     smooth.js              préchargement au survol, catalogue allégé, mode léger
   popup/                   tableau de bord : onglets, pile ou face (coinflip.js),
@@ -2919,6 +2920,17 @@ par le worker. La vente (`content/item-sell.js`) se pose avant
 sans la retirer. Copies par `ronote:sale-copies`, envois par `ronote:sell-many` avec `only`, cinq copies par message ;
 code 2FA tapé dans le panneau (`ronote:2sv`). Ombre fermée et `isTrusted` : la page ne peut pas déclencher une vente.
 Si Roblox ne rend pas les copies, sa liste reste telle quelle. Réglage `quickSell`.
+
+### La page Transactions, jour par jour (28 déc.)
+
+`content/transactions.js` se pose sous le titre de Roblox, dans `#transactions-web-app .user-transactions-container`, et cache
+le reste (dropdowns, tableau) sans le retirer. Un jour par bloc, une ligne par item, limiteds d'abord ; Ventes, Achats, ou la
+page de Roblox pour tout le reste. `background/transactions.js` lit et garde (`tx:<compte>:<Sale|Purchase>`) :
+- **Quota** : cinq lectures d'affilée donnent un 429. Quatre par minute au plus, 3 min de repos après un refus ; la page demande
+  la suite seulement quand le bas de la liste approche et que l'onglet est regardé. 100 ventes peuvent tenir en quinze heures.
+- **Suites sans trou** (`segs`) : seule la première s'affiche, et elle s'allonge jusqu'à rejoindre la précédente. 20 000 lignes au plus.
+- Le plus vieux jour lu n'a pas de total tant qu'il n'est pas complet. Les totaux sur 30 jours viennent de `transaction-totals`.
+- Le nom des acheteurs n'est jamais gardé. Réglage `dayTransactions`. Aperçu : `tools/preview/transactions.html`.
 
 ### Values affichées sans attendre (25 déc.)
 

@@ -548,9 +548,9 @@ export async function getTradeFast(id) {
   }
 }
 
-/** Les Robux entrés et sortis sur les douze derniers mois (page « Transactions », résumé). Quota serré : 5 par minute. */
-export function robuxTotals(userId) {
-  return apiGet(`https://apis.roblox.com/transaction-records/v1/users/${Number(userId)}/transaction-totals?timeFrame=Year&transactionType=summary`,
+/** Les Robux entrés et sortis sur les douze derniers mois, ou sur `Month` (page « Transactions », résumé). Quota serré : 5 par minute. */
+export function robuxTotals(userId, timeFrame = 'Year') {
+  return apiGet(`https://apis.roblox.com/transaction-records/v1/users/${Number(userId)}/transaction-totals?timeFrame=${timeFrame}&transactionType=summary`,
     { allowRelay: false, retryOn429: false, ownQuota: true });
 }
 
@@ -1510,9 +1510,10 @@ export async function getSales(userId) {
   return Array.isArray(j?.data) ? j.data : [];
 }
 
-/** Une page de mes achats en Robux (même route et même quota serré que les ventes). */
-export const getPurchases = (userId, cursor = '') => apiGet(`https://apis.roblox.com/transaction-records/v1/users/${Number(userId)}/transactions?limit=100&transactionType=Purchase&itemPricingType=PaidAndLimited&cursor=${encodeURIComponent(cursor)}`,
+/** Une page de mes ventes (`Sale`) ou de mes achats (`Purchase`) en Robux : même route et même quota serré que `getSales`. */
+export const getTransactions = (userId, type, cursor = '') => apiGet(`https://apis.roblox.com/transaction-records/v1/users/${Number(userId)}/transactions?limit=100&transactionType=${type}&itemPricingType=PaidAndLimited&cursor=${encodeURIComponent(cursor)}`,
   { allowRelay: false, retryOn429: false, ownQuota: true });
+export const getPurchases = (userId, cursor = '') => getTransactions(userId, 'Purchase', cursor);
 
 export async function getChatConversations() {
   const j = await apiGet('https://apis.roblox.com/platform-chat-api/v1/get-user-conversations?cursor=&pageSize=30', { allowRelay: false });

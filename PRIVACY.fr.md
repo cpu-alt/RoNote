@@ -23,9 +23,10 @@ Depuis ton navigateur, quand tu es connecté à Roblox :
 - **ton inventaire** : pour le portefeuille, l'éditeur de trade et les alertes sur tes items ;
 - **tes achats en Robux de l'année**, seulement pour « Mon année » : ils restent dans ton navigateur ;
 - **tes dernières ventes** : pour te prévenir quand un item se vend. Se coupe dans les réglages ;
+- **tes ventes et tes achats en Robux** : quand tu ouvres la page Transactions de Roblox, pour les montrer jour par jour : l'item, la date et le montant, jamais le nom de l'acheteur. Gardés sur ton ordinateur. Se coupe dans les réglages ;
 - **tes derniers messages privés sur Roblox** : l'expéditeur et le début du texte, seulement pour afficher la notification. RoNote garde l'identifiant du message pour ne pas sonner deux fois, jamais son texte. Se coupe dans les réglages ;
 - **ton solde de Robux** : seulement quand la garde-robe affiche ce qu'il te resterait après un achat. Il n'est pas gardé ;
-- **le résumé de tes transactions Robux** : tes totaux dépensés et reçus sur douze mois, par catégorie, pour « Mon année ». Gardé sur ton ordinateur ;
+- **le résumé de tes transactions Robux** : tes totaux dépensés et reçus sur douze mois, par catégorie, pour « Mon année », et sur 30 jours sur la page Transactions. Gardé sur ton ordinateur ;
 - **les informations publiques des autres joueurs** : profil, présence en ligne, items échangeables, quand tu ouvres leur fiche ou prépares un trade.
 
 ## Où c'est rangé
