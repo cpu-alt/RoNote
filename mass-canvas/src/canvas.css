@@ -56,6 +56,7 @@
 .flow-host .mode-select .react-flow__pane:not(.draggable) { cursor: default; }
 .flow-host .react-flow__pane.dragging { cursor: grabbing; }
 .flow-host .react-flow__node { cursor: default; }
+.flow-host :is(.react-flow__edge.selectable, .react-flow__controls-button, .react-flow__pane.selection) { cursor: var(--rn-hand, pointer); }
 .flow-host .react-flow__node.dragging { cursor: grabbing; }
 .flow-host .react-flow__node.dragging .mass-card { border-color: color-mix(in srgb, var(--sc) 60%, var(--line-2)); }
 
@@ -70,7 +71,7 @@
 .mass-ico { width: 32px; height: 32px; border-radius: 8px; flex: none; display: grid; place-items: center;
   background: color-mix(in srgb, var(--sc) 16%, transparent); color: var(--sc); }
 .mass-x { width: 22px; height: 22px; flex: none; display: grid; place-items: center; border: 0; border-radius: 6px; padding: 0;
-  background: none; color: var(--dim); cursor: pointer; opacity: 0; transition: opacity .15s, background .15s; }
+  background: none; color: var(--dim); cursor: var(--rn-hand, pointer); opacity: 0; transition: opacity .15s, background .15s; }
 .mass-node:hover .mass-x, .react-flow__node.selected .mass-x { opacity: .85; }
 .mass-x:hover { background: var(--surface-3); color: var(--fg); }
 .flow-host .react-flow__handle.mass-port { transition: transform .12s, background .12s; }
@@ -86,7 +87,7 @@
 .flow-host .react-flow__edge-path.wire.deny { stroke: color-mix(in srgb, var(--loss) 70%, var(--line-2)); stroke-dasharray: 5 4; }
 /* « Relier », sur le bloc resté sans attache : un clic et il trouve sa place. */
 .flow-host .mass-fix { display: inline-block; margin-left: 6px; padding: 1px 8px; border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); border-radius: 999px;
-  background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); font: inherit; font-weight: 700; cursor: pointer; }
+  background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); font: inherit; font-weight: 700; cursor: var(--rn-hand, pointer); }
 .flow-host .mass-fix:hover { background: color-mix(in srgb, var(--warn) 24%, transparent); }
 .flow-host .react-flow__edge-path.wire.off { stroke-dasharray: 5 6; opacity: .55; }
 .flow-host .react-flow__edge-path.wire.bad { stroke: var(--loss); stroke-dasharray: 6 5; }
@@ -119,7 +120,7 @@
 .mass-tray .tr-p { font-size: 15px; font-weight: 600; color: var(--dim); }
 .mass-tray .tr-gl { margin-left: 2px; font-size: 11.5px; color: var(--dim); }
 .mass-else { display: inline-flex; align-items: center; height: 20px; padding: 0 9px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel);
-  font: inherit; font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted, var(--dim)); cursor: pointer; }
+  font: inherit; font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted, var(--dim)); cursor: var(--rn-hand, pointer); }
 .mass-else:hover { border-color: var(--accent); color: var(--fg); }
 
 /* Le × d'une liaison passe au-dessus des poignées de ses bouts. */
@@ -154,7 +155,7 @@
 .mass-multi { display: flex; align-items: center; gap: 2px; padding: 4px; background: var(--panel); border: 1px solid var(--line-2);
   border-radius: 12px; box-shadow: 0 12px 30px rgba(0, 0, 0, .45); animation: mass-pop .16s ease-out; color: var(--fg); }
 .mass-multi button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 0; border-radius: 8px;
-  background: none; color: var(--fg); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  background: none; color: var(--fg); font: inherit; font-size: 12.5px; font-weight: 600; cursor: var(--rn-hand, pointer); white-space: nowrap; }
 .mass-multi button:hover { background: var(--surface-3); }
 .mass-multi button.go { color: var(--accent); }
 .mass-multi button.go:hover { background: var(--accent-soft); }

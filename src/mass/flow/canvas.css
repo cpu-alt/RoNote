@@ -164,7 +164,7 @@
     }
 
     .react-flow__pane.selection, .react-flow__pane.selection:before {
-      cursor: var(--rn-hand, pointer);
+      cursor: pointer;
     }
 
     .react-flow__viewport {
@@ -212,7 +212,7 @@
     }
 
     .react-flow__edge.selectable {
-      cursor: var(--rn-hand, pointer);
+      cursor: pointer;
     }
 
     .react-flow__edge.animated path {
@@ -286,7 +286,7 @@
     }
 
     .react-flow__node.selectable {
-      cursor: var(--rn-hand, pointer);
+      cursor: pointer;
     }
 
     .react-flow__node.draggable {
@@ -485,7 +485,7 @@
       width: 26px;
       height: 26px;
       color: var(--xy-controls-button-color-props, var(--xy-controls-button-color, var(--xy-controls-button-color-default)));
-      cursor: var(--rn-hand, pointer);
+      cursor: pointer;
       -webkit-user-select: none;
       user-select: none;
       justify-content: center;
@@ -850,7 +850,7 @@
     transform: var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, );
   }
 
-  .cursor-pointer {
+  .cursor-\[var\(--rn-hand\,pointer\)\] {
     cursor: var(--rn-hand, pointer);
   }
 
@@ -1440,6 +1440,10 @@
 
 .flow-host .react-flow__node {
   cursor: default;
+}
+
+.flow-host :is(.react-flow__edge.selectable, .react-flow__controls-button, .react-flow__pane.selection) {
+  cursor: var(--rn-hand, pointer);
 }
 
 .flow-host .react-flow__node.dragging {
