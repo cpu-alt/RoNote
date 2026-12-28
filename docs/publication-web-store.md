@@ -57,12 +57,16 @@ WHAT YOU GET
 • Player cards: click an avatar to see that player's inventory value, account age, last time online and your trades together
 • Revaluation alerts when Rolimon's revises the value of an item you own
 • Filters: value threshold, ignored players, quiet hours
-• English and French, detected automatically
+• English, French, German, Spanish, Italian, Portuguese and Indonesian, detected automatically
 
 OPTIONAL EXTRAS (off by default)
 • Automatic trade ads: compose one ad (up to 4 items you own, up to 4 items or tags you want) and RoNote posts it for you on Rolimon's and RoUtility, with the session you opened on those sites yourself, within each site's limits. No password is ever asked.
 • Neuronal (neuronal.live): look up what the Neuronal trade network knows about a player or an item, and optionally contribute your own completed trades to make values more accurate.
 • Share a proof (Neuronal Elite): send a screenshot of a completed trade to yourself as a Discord DM.
+• Mass send: build an offer and a list of players, try it in test mode, then start it yourself. It is paced, limited per day, and can be stopped at any time.
+
+PAID FEATURES
+RoNote is free. Some extras need a paid membership of the Neuronal Discord server (Insider or Elite), which is not sold inside the extension: Neuronal lookups, Profiles and Deals, live Rolimon's deals, listing items in bulk, trade proofs, and Mass send beyond the free daily limit.
 
 WHAT RONOTE WILL NOT DO
 RoNote never sends a trade or lists an item unless you start it yourself, from a screen that shows exactly what will happen, and you can stop at any time. Accepting an inbound trade takes two deliberate clicks (the second within 5 seconds), because accepting transfers items and cannot be undone. If Roblox asks for two-step verification, RoNote asks you for the code; it never gets around it.

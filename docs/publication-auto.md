@@ -1,6 +1,6 @@
 # Publier une version, automatiquement
 
-Retour au [README](../README.md) · Publication manuelle : [Chrome Web Store](publication-web-store.md), [Firefox](publication-firefox.md).
+Retour au [README](../README.md) · Publication manuelle : [Chrome Web Store](publication-web-store.md), [Firefox](publication-firefox.md), [Edge](publication-edge.md).
 
 Deux workflows GitHub Actions font le travail :
 
@@ -114,6 +114,21 @@ heures à quelques jours). La fiche garde sa visibilité (non répertoriée ou p
 À chaque tag, `web-ext sign --channel listed` envoie `dist/firefox` pour review sur la
 fiche publique. L'extension, signée par Mozilla, s'installe alors normalement et se
 met à jour toute seule, fini le module temporaire.
+
+---
+
+## 4. Edge Add-ons (une fois)
+
+Premier envoi à la main, avec [publication-edge.md](publication-edge.md). Ensuite, dans Partner Center › *Publish API* :
+activer la nouvelle expérience, *Create API credentials*, puis trois secrets GitHub :
+
+| Secret | Valeur |
+|---|---|
+| `EDGE_PRODUCT_ID` | « Product ID », sur la page *Extension overview* |
+| `EDGE_CLIENT_ID` | « Client ID » |
+| `EDGE_API_KEY` | la clé d'API ; **elle expire** (date affichée à côté), en créer une nouvelle et remplacer le secret |
+
+À chaque tag, `tools/edge-publish.mjs` envoie le zip Chrome et le soumet à la review de Microsoft (jusqu'à 7 jours ouvrés).
 
 ---
 

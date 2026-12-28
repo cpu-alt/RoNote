@@ -5,8 +5,8 @@
 # 1. vérifie que le tag est bien la version du manifeste, puis vérifications et tests ;
 # 2. construit les zips Chrome et Firefox et crée la Release GitHub, avec les notes
 #    tirées de CHANGELOG.md (une Release déjà créée est laissée telle quelle) ;
-# 3. publie sur le Chrome Web Store et sur addons.mozilla.org, SI les secrets
-#    correspondants existent (voir docs/publication-auto.md). Sans eux, ces deux
+# 3. publie sur le Chrome Web Store, addons.mozilla.org et Edge Add-ons, SI les secrets
+#    correspondants existent (voir docs/publication-auto.md). Sans eux, ces
 #    étapes sont simplement sautées.
 #
 # Lancement à la main (onglet Actions > Release > Run workflow, ou
@@ -41,6 +41,7 @@ jobs:
       TAG: ${{ inputs.tag || github.ref_name }}
       CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
       AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+      EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
       # Mass send publié depuis la v2.20.2 (MYd, 21 déc.). Pour un paquet sans lui : RONOTE_SANS_MASS: '1' ici.
     steps:
       - uses: actions/checkout@v5
@@ -141,3 +142,11 @@ jobs:
             --amo-metadata amo.json \
             --api-key "$AMO_JWT_ISSUER" \
             --api-secret "$AMO_JWT_SECRET"
+
+      - name: Edge Add-ons
+        # Le même zip que Chrome. Indépendant des deux autres stores.
+        if: ${{ !cancelled() && steps.release.outcome == 'success' && env.EDGE_PRODUCT_ID != '' }}
+        env:
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+        run: node tools/edge-publish.mjs "dist/ronote-chrome-$TAG.zip"
