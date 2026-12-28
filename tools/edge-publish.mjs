@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 const { EDGE_PRODUCT_ID: product, EDGE_CLIENT_ID: client, EDGE_API_KEY: key } = process.env;
 const root = `${process.env.EDGE_API || 'https://api.addons.microsoftedge.microsoft.com'}/v1/products/${product}/submissions`;
 const pause = Number(process.env.EDGE_PAUSE_MS || 5000);
+// Microsoft veut des notes à chaque envoi, 2 000 caractères au plus.
+const notes = readFileSync(new URL('../docs/notes-reviewer-edge.txt', import.meta.url), 'utf8').trim();
 const headers = { Authorization: `ApiKey ${key}`, 'X-ClientID': client };
 
 async function call(what, url, init = {}) {
@@ -32,7 +34,7 @@ try {
   await run('Envoi du paquet', `${root}/draft/package`, `${root}/draft/package/operations`,
     { body: readFileSync(process.argv[2]), headers: { 'Content-Type': 'application/zip' } });
   await run('Soumission', root, `${root}/operations`,
-    { body: JSON.stringify({ notes: 'Source and tests: https://github.com/cpu-alt/RoNote' }), headers: { 'Content-Type': 'application/json' } });
+    { body: JSON.stringify({ notes }), headers: { 'Content-Type': 'application/json' } });
 } catch (e) {
   console.error(`::error::Edge Add-ons, ${e.message}`);
   process.exitCode = 1;

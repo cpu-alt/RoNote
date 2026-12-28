@@ -1,0 +1,9 @@
+HOW TO TEST: sign in to any Roblox account at www.roblox.com, then open RoNote. RoNote needs no account. Popup, side panel, settings, themes, Wardrobe (/my/avatar) and Portfolio work with any account; trades need one that Roblox allows to trade. Mass send has a test mode that sends nothing. Paid features are optional and use a Discord sign-in; review access on request.
+
+CODE: plain unminified JavaScript, no remote code. Only src/mass/flow/canvas.js is bundled (Vite, unminified). Source: https://github.com/cpu-alt/RoNote
+
+1. content/hook.js runs in the MAIN world on www.roblox.com. It wraps fetch/XHR to read trade details, the id of a trade just sent and the x-csrf-token, and changes no request. On /my/avatar it also allows 10 accessories.
+2. declarativeNetRequest sets Origin/Referer on the extension's own requests only (tabIds [-1]) to roblox.com and routility.io. With the optional cookies permission, a temporary rule can attach the user's own session to retry a refused trade ad.
+3. Account actions: decline, cancel, accept, counter or send a trade after a two-click confirmation. Mass send only runs once the user builds, launches and confirms it; paced, capped, stoppable. Optional 2FA autofill, off by default: key stored encrypted with the user's password.
+4. Network: roblox.com and rolimons.com. Anything else is off until the user turns it on: neuronal.live (our service), routility.io, discord.com (user's webhook).
+5. Data: nothing is sent to us by default. Opt-in only: Neuronal contribution (Roblox id and name, inventory value, completed trades with the partner's id and name, prices); premium sign-in, trade ads and proofs send what they need. "Continue on server" sends the user's Rolimon's/RoUtility session cookies, never a Roblox cookie, after a click and the optional permission. Policy: https://cpu-alt.github.io/RoNote/privacy.html

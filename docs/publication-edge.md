@@ -15,7 +15,7 @@ Le paquet est **celui de Chrome**, sans changement : essayé dans Edge 159 (popu
 |---|---|
 | Paquet | `ronote-chrome-vX.Y.Z.zip` de la Release GitHub (pas celui de `dist/`, qui peut contenir du travail en cours) |
 | Visibility / Markets | Public / tous |
-| Category | celle qui se rapproche le plus de *Tools* / *Productivity* |
+| Category | *Productivity* |
 | Website / Support | `https://neuronal.live/ronote` / `https://github.com/cpu-alt/RoNote/issues` |
 | Privacy policy | `https://cpu-alt.github.io/RoNote/privacy.html` |
 | Single purpose, permissions, données | [publication-web-store.md](publication-web-store.md), §2 à §4 ; pour `offscreen`, le texte ci-dessous |
@@ -24,7 +24,7 @@ Le paquet est **celui de Chrome**, sans changement : essayé dans Edge 159 (popu
 | Logo | `store-assets/logo-300x300.png` |
 | Captures (6 au plus) | `ronote-trades`, `ronote-flex`, `ronote-inbound`, `ronote-stats`, `ronote-player`, `ronote-home` (1280 × 800) |
 | Vignettes | `promo-small-440x280.png`, `promo-marquee-1400x560.png` |
-| Search terms (7 au plus, 21 mots au total) | `roblox trade`, `roblox limiteds`, `rolimons`, `trade alerts`, `trade value`, `rap value`, `roblox trading` |
+| Search terms (7 au plus, 21 mots au total) | `roblox trade`, `roblox limiteds`, `trade value`, `trade alerts`, `rap value`, `trade ads`, `roblox trading` |
 
 `offscreen` :
 
@@ -32,15 +32,14 @@ Le paquet est **celui de Chrome**, sans changement : essayé dans Edge 159 (popu
 Play the alert sound. An extension service worker cannot produce audio; the offscreen document is the API the browser provides for exactly this.
 ```
 
-**Notes for certification** : le texte de [notes-reviewer-firefox.txt](notes-reviewer-firefox.txt) à partir du point 1, précédé de :
+**Notes for certification** (obligatoires à chaque envoi, moins de 2 000 caractères) : [notes-reviewer-edge.txt](notes-reviewer-edge.txt), repris tel quel par l'envoi automatique.
 
-```
-The package is plain, unminified JavaScript; only src/mass/flow/canvas.js is bundled (Vite, unminified) from mass-canvas/ in the public repository. No remote code.
-To test: sign in to any Roblox account at www.roblox.com, then open the extension. Trading needs an account Roblox allows to trade, but the popup, side panel, settings, themes, Wardrobe (/my/avatar) and Portfolio work with any account. Mass send has a test mode that sends nothing. RoNote itself needs no account. The paid features are optional and use a Discord sign-in; access for review can be provided on request.
-```
+Pièges du formulaire : une seule justification pour tous les sites (1 000 caractères) ; une langue sans fiche bloque l'envoi, la retirer (elle se rajoute) ;
+l'étape *Store listings* ne passe au vert qu'après un nouvel enregistrement de la fiche anglaise ; captures à déposer une par une ; zip de plus de 10 Mo à glisser à la main.
 
 ## 3. Après la première publication
 
+- 2.22.0 envoyée le 29 décembre 2026, en vérification (7 jours ouvrés annoncés). Identifiant Edge : `jnjijpociihicbjbjgobkhbglkfiokpn`, Product ID : `fa5ed242-dab7-4459-a935-4bb8fcd83eb3`.
 - Secrets de l'envoi automatique : [publication-auto.md](publication-auto.md), §4.
 - L'identifiant de l'extension n'est pas celui de Chrome. À reprendre côté Neuronal : `RONOTE_CHROME_ID` (la page /ronote ne reconnaît que lui),
   un bouton Edge, et `ronote_ext_redirects` s'il est rempli (il est vide : toute adresse d'extension est acceptée).

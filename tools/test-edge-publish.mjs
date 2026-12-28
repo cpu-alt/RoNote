@@ -2,9 +2,11 @@
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert';
 
 const zip = fileURLToPath(new URL('../package.json', import.meta.url));   // n'importe quel fichier : le faux serveur ne l'ouvre pas
+assert.ok(readFileSync(new URL('../docs/notes-reviewer-edge.txt', import.meta.url), 'utf8').length < 2000, 'notes trop longues pour Microsoft');
 let seen, mode, polls;
 const server = createServer((q, r) => {
   let size = 0;
