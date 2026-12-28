@@ -3,7 +3,6 @@ export const DEFAULTS = {
   lang: 'auto',               // auto (langue du navigateur) | fr | en
   sidePanel: false,           // l'icone ouvre une barre laterale au lieu du popup
   uiTheme: 'neuronal',        // style du popup et des reglages : neuronal | classic | retro | y2017 | neko | glass | void (common/skin.js)
-  glassBg: 'lac',             // fond du Liquid Glass : lac | aube | sauge | graphite | roblox (les couleurs du thème Roblox du compte, content/page-glass.js)
   glassSound: true,           // Liquid Glass : les petits bruits au clic (common/glass-core.js)
   syncSettings: true,         // synchro : les réglages (propre à chaque appareil, common/sync.js)
   syncLists: true,            // synchro : joueurs favoris, ignorés, plus tard, et la watchlist

@@ -1,7 +1,7 @@
 /* ==========================================================================
    RoNote : « Neko »
    --------------------------------------------------------------------------
-   Rose, blanc, et un chat : chaque photo de profil porte de vraies oreilles en fourrure, qui vivent (assets/neko/, tools/themes-3d/oreille.py) ;
+   Rose, blanc, et un chat : chaque photo de profil porte des oreilles dessinées, comme une décoration d'avatar Discord (assets/neko/oreille-*.svg) ;
    de la dentelle, des rubans, des cartes façon profil Discord ; des coussinets sur les interrupteurs, une patte et des cœurs où l'on clique
    (neko.js), et le chat de la tuile qui attend sur les écrans vides (assets/neko.webp).
    Les couleurs écrites pour un fond sombre sont reprises dans clair.css.
@@ -157,24 +157,25 @@
 
 /* ============================== les oreilles ============================== */
 
-/* Deux images par photo, la droite est le miroir de la gauche. Tailles en % : elles vont à tout avatar. Seul `transform` bouge. */
+/* Deux dessins par photo, le droit est le miroir du gauche, glissés DERRIÈRE elle : la base se cache, aucune couture. Ils tournent
+   autour du centre de la photo (170 % de leur hauteur) ; tailles en % : ils vont à tout avatar. Seul `transform` bouge. */
 [data-matter=neko] {
-  --ear: url(../assets/neko/oreille-blanc.webp); --bow: url(../assets/neko/noeud.webp);
+  --ear: url(../assets/neko/oreille-blanc.svg); --bow: url(../assets/neko/noeud.webp);
   --lace: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 14'%3E%3Cpath fill='%23fff' fill-rule='evenodd' d='M0 0h24v3a12 10.500 0 0 1-24 0zM12 7.200a1.700 1.700 0 1 0 0 3.400 1.700 1.700 0 0 0 0-3.400zM5.600 4.800a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600zM18.400 4.800a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600z'/%3E%3C/svg%3E");
 }
 /* Trois robes : blanche, rose, noire, d'une personne à la suivante. */
-[data-matter=neko] :is(.tc, .h-user, .pf-card, .fd, .mm-acct):nth-child(3n+2) { --ear: url(../assets/neko/oreille-rose.webp); --beat: -2.3s; }
-[data-matter=neko] :is(.tc, .h-user, .pf-card, .fd, .mm-acct):nth-child(3n) { --ear: url(../assets/neko/oreille-noir.webp); --beat: -4.1s; }
-[data-ui][data-matter=neko] :is(.me-av, .av-ring, .h-user-av, .pf-avw, .fd-av) { position: relative; overflow: visible; }
+[data-matter=neko] :is(.tc, .h-user, .pf-card, .fd, .mm-acct):nth-child(3n+2) { --ear: url(../assets/neko/oreille-rose.svg); --beat: -2.3s; }
+[data-matter=neko] :is(.tc, .h-user, .pf-card, .fd, .mm-acct):nth-child(3n) { --ear: url(../assets/neko/oreille-noir.svg); --beat: -4.1s; }
+[data-ui][data-matter=neko] :is(.me-av, .av-ring, .h-user-av, .pf-avw, .fd-av) { position: relative; overflow: visible; isolation: isolate; }
 [data-matter=neko] :is(.me-av, .h-user-av, .fd-av) img { border-radius: 50%; }
 [data-ui][data-matter=neko] :is(.me-av, .av-ring, .h-user-av, .pf-avw, .fd-av):is(*, .on, .game)::before,
 [data-ui][data-matter=neko] :is(.me-av, .av-ring, .h-user-av, .pf-avw, .fd-av):is(*, .on, .game)::after {
-  content: ""; position: absolute; z-index: 3; inset: -31% auto auto -8%; width: 50%; height: 57%; border: 0; border-radius: 0; box-shadow: none; pointer-events: none;
-  background: var(--ear) 50% / contain no-repeat; rotate: -20deg; transform-origin: 50% 86%;
+  content: ""; position: absolute; z-index: -1; inset: -35% auto auto 26%; width: 48%; height: 50%; border: 0; border-radius: 0; box-shadow: none; pointer-events: none;
+  background: var(--ear) 50% / 100% 100% no-repeat; rotate: -35deg; transform-origin: 50% 170%;
 }
-[data-ui][data-matter=neko] :is(.me-av, .av-ring, .h-user-av, .pf-avw, .fd-av):is(*, .on, .game)::after { left: 58%; rotate: 20deg; scale: -1 1; }
+[data-ui][data-matter=neko] :is(.me-av, .av-ring, .h-user-av, .pf-avw, .fd-av):is(*, .on, .game)::after { rotate: 35deg; scale: -1 1; }
 /* Toi, tu as le ruban. */
-[data-ui][data-matter=neko] .me-av:is(*, .on)::after { background: var(--bow) 50% 96% / 86% no-repeat, var(--ear) 50% / contain no-repeat; }
+[data-ui][data-matter=neko] .me-av:is(*, .on)::after { background: var(--bow) 40% 62% / 78% no-repeat, var(--ear) 50% / 100% 100% no-repeat; }
 /* L'ancien point de présence était leur ::after : c'est l'initiale, cachée derrière la photo, qui le remplace. */
 [data-matter=neko] .h-user-av:is(.on, .game):has(img) i { position: absolute; z-index: 4; right: -1px; bottom: -1px; width: 12px; height: 12px; border: 2.5px solid #fff; border-radius: 50%; background: #23b26d; font-size: 0; }
 [data-matter=neko] .h-user-av.game:has(img) i { background: #3b9bff; }
@@ -186,8 +187,9 @@
   [data-ui][data-matter=neko] :is(.me, .mm-me, .mm-row, .tc-head, .h-user, .pf-top, .p-hero, .z-head, .fd-who):hover :is(.me-av, .av-ring, .h-user-av, .pf-avw, .fd-av):is(*, .on, .game)::before { animation: nk-perk .7s cubic-bezier(.3, 1.6, .5, 1); }
   [data-ui][data-matter=neko] :is(.me, .mm-me, .mm-row, .tc-head, .h-user, .pf-top, .p-hero, .z-head, .fd-who):hover :is(.me-av, .av-ring, .h-user-av, .pf-avw, .fd-av):is(*, .on, .game)::after { animation: nk-perk .7s .07s cubic-bezier(.3, 1.6, .5, 1); }
 }
-@keyframes nk-ear { 0%, 58%, 100% { transform: none; } 14% { transform: rotate(4deg); } 34% { transform: rotate(-4deg); } 63% { transform: perspective(160px) rotateY(-48deg) rotate(-9deg); } 67% { transform: rotate(6deg); } 71% { transform: perspective(160px) rotateY(-34deg) rotate(-7deg); } 78% { transform: none; } }
-@keyframes nk-perk { 0%, 100% { transform: none; } 30% { transform: rotate(9deg) scale(1.02, 1.17); } 52% { transform: perspective(160px) rotateY(-40deg) rotate(-7deg) scaleY(.95); } 72% { transform: rotate(4deg) scale(1, 1.05); } }
+/* Au repos, elles ne font que frémir, deux fois, de temps en temps ; sous la souris, elles se dressent. */
+@keyframes nk-ear { 0%, 62%, 82%, 100% { transform: none; } 66% { transform: translateY(-80%) rotate(-11deg) translateY(80%); } 70% { transform: translateY(-80%) rotate(5deg) translateY(80%); } 74% { transform: translateY(-80%) rotate(-8deg) translateY(80%); } }
+@keyframes nk-perk { 0%, 100% { transform: none; } 32% { transform: scale(1.05, 1.12); } 58% { transform: scale(.99, .965); } 80% { transform: scale(1.01, 1.02); } }
 
 /* ============================ profil Discord ============================= */
 

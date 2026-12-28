@@ -24,9 +24,8 @@
  *  montrait le Roblox d'origine pendant une seconde (28 déc.). Les couleurs lues
  *  à la dernière visite (`robloxLook`) servent d'emblée, puis on vérifie.
  *
- *  Le fond : deux couleurs (common/skin.js), ou celles du thème du compte
- *  (`glassBg: 'roblox'`), rangées dans `robloxBg` pour que le popup ait les
- *  mêmes. Une image importée (content/page-bg.js) passe devant.
+ *  Le fond reste celui de Roblox, uni : la matière est dans ce qu'on touche
+ *  (`gel`), pas derrière. Une image importée (content/page-bg.js) passe devant.
  * ==========================================================================
  */
 (() => {
@@ -70,20 +69,12 @@
     return { page, high: get('--color-surface-300', '--color-surface-200') || page, accent: get('--color-action-emphasis-background', '--color-system-emphasis') || [51, 95, 255] };
   }
 
-  /** Le fond en couleurs « r,g,b » : la page et ses lueurs (une ou trois). Un thème clair reste clair, sauf `dark` : le popup écrit en blanc. */
-  function duo({ page, high, accent }, bg, dark) {
-    const night = [8, 9, 13], picked = sky.FONDS[bg]?.map(c => c.split(',').map(Number)), clear = light(page), white = [255, 255, 255];
-    if (clear && !dark) return [mix(white, picked?.[1] ?? accent, .05), ...(picked?.slice(1) ?? [accent]).map(c => mix(white, c, .3))].map(String);
-    return (picked ?? (clear ? [mix(night, accent, .1), mix(night, accent, .38)] : [mix(page, night, .45), mix(high, accent, .22)])).map(String);
-  }
-
   /* --------------------------------- feuille ------------------------------- */
 
   function sheet(p) {
-    const own = settings.glassBg === 'roblox', pale = light(p.page);
-    // Le verre prend la teinte du thème : franchement sur son propre fond, à peine sur une autre image.
-    const tint = pale ? mix([255, 255, 255], p.high, .3) : mix([14, 15, 20], mix(p.page, [0, 0, 0], .25), own ? .75 : .1);
-    const shine = pale ? '255,255,255' : String(mix([240, 244, 255], p.accent, own ? .12 : .04));
+    const pale = light(p.page);                                  // le verre prend la teinte du thème du compte
+    const tint = pale ? mix([255, 255, 255], p.high, .3) : mix([14, 15, 20], mix(p.page, [0, 0, 0], .25), .75);
+    const shine = pale ? '255,255,255' : String(mix([240, 244, 255], p.accent, .08));
     if (settings.uiTheme === 'void' && !pale) return hollow();
     const v = { tint, shine, pale,
       rim: `inset .4px 1px 1px rgba(255,255,255,${pale ? .95 : .48}),inset -.4px -1px 1px rgba(255,255,255,${pale ? .6 : .16})${pale ? ',inset 0 0 0 1px rgba(20,24,40,.07)' : ''}`,
@@ -95,6 +86,13 @@
     v.glow = (size) => `radial-gradient(${size}px circle at var(--mx,-400px) var(--my,-400px),rgba(255,255,255,${pale ? .5 : .16}),transparent)`;
     v.drop = (a) => `background:linear-gradient(rgba(${shine},${pale ? .8 : a}),rgba(${shine},${pale ? .5 : (a * .45).toFixed(2)}))!important`;
     v.card = `background:rgba(${shine},${pale ? .42 : .09})!important`;
+    /** Un bouton : du verre clair et épais. Tout est sur la tranche : un fil de lumière en haut à gauche, qui ressort en bas à droite, et l'épaisseur qui luit en dedans. `c` teinte la masse. */
+    const w = (a) => `rgba(255,255,255,${a})`, dark = (a) => `rgba(${pale ? '30,40,70' : '0,0,0'},${a})`;
+    v.gel = (c, a = .8) => `background:radial-gradient(80px circle at var(--mx,-200px) var(--my,-200px),${w(c || !pale ? .26 : .8)},transparent),linear-gradient(${w(c ? .16 : pale ? .5 : .07)},${w(0)} 55%,${w(c ? .12 : pale ? .4 : .05)}),rgba(${c || (pale ? '110,122,146' : '255,255,255')},${c ? a : pale ? .13 : .1})!important;
+      border-color:transparent!important;box-shadow:inset 1px 1px .6px -.3px ${w(pale && !c ? 1 : .85)},inset -1px -1px .6px -.3px ${w(pale && !c ? 1 : .55)},inset 0 0 0 .75px ${pale && !c ? dark(.12) : w(.15)},
+        inset 3px 4px 7px -5px ${w(.75)},inset -3px -4px 7px -5px ${w(.5)},inset 0 0 9px ${w(c ? .2 : .1)},0 8px 18px -8px ${c ? `rgba(${c},.55)` : dark(pale ? .35 : .7)},0 1px 3px ${dark(pale ? .12 : .3)}`;
+    // Creusé : là où l'on écrit.
+    v.well = `background:rgba(${pale ? '30,40,70,.06' : '0,0,0,.26'})!important;box-shadow:inset 0 2px 5px rgba(0,0,0,${pale ? .12 : .4}),inset 0 0 0 .75px ${pale ? 'rgba(30,40,70,.1)' : w(.08)},inset 0 -1px 0 ${w(pale ? .9 : .2)}`;
     return v;
   }
 
@@ -104,7 +102,7 @@
     return { tint, shine, pale: false, void: true, rim: `inset 0 0 0 1px rgba(${shine},.13)`, edge: `rgba(${shine},.13)`,
       frost: () => full, lens: () => full, pane: `background:rgba(${tint},.96)`, glow: (size) => `radial-gradient(${size}px circle at var(--mx,-400px) var(--my,-400px),rgba(${shine},.2),transparent)`,
       drop: () => `background:radial-gradient(70% 62% at 50% 112%,rgba(${shine},.55),rgba(150,138,240,.2) 58%,transparent),#0b0b10!important`,
-      card: 'background:#08080b!important' };
+      card: 'background:#08080b!important', gel: () => `box-shadow:inset 0 0 0 1px rgba(${shine},.13),0 2px 7px rgba(0,0,0,.15)` };
   }
 
   // Le contenu : l'ancien conteneur de Roblox, et celui de ses pages refaites (Messages).
@@ -119,6 +117,9 @@
   const BTN = `:is(.content,main) :is(button.foundation-web-button,a.foundation-web-button[class*="bg-action-"],.foundation-web-icon-button[class*="bg-action-"],button.MuiButton-root,button[class*="bg-shift-"],button[class*="bg-inverse-surface"],.topic,[class*="btn-secondary-"]:not(.btn-more),[class*="btn-control-"],[class*="btn-primary-"],[class*="btn-cta-"],[class*="btn-growth-"]),
     .modal-content [class*="btn-"],[role=dialog] button.foundation-web-button`;
 
+  // Une puce choisie (Received, Sent…).
+  const BTN_ON = 'button[class*="bg-inverse-surface"]';
+
   /** Void : un trou noir derrière le logo. Le disque de matière, couché, tourne ; le cœur le cache, sauf en bas, où le disque passe devant. Seul un `transform` bouge : la page n'est pas repeinte. */
   const SPIN = 'translate(-50%,-50%) rotate(-5deg) rotateX(76deg)';
   const HOLE = `.rbx-header .navbar-brand{position:relative;isolation:isolate;overflow:visible!important}
@@ -131,12 +132,51 @@
       @media (prefers-reduced-motion:no-preference){.rbx-header .navbar-brand::before{animation:rn-hole 14s linear infinite}}
       @keyframes rn-hole{from{transform:${SPIN} rotate(0deg)}to{transform:${SPIN} rotate(360deg)}}`;
 
-  function pageCss(p) {
-    const { tint, shine, rim, edge, frost, lens, pane, glow, drop, card, pale, void: empty } = sheet(p);
-    const back = empty ? sky.VIDE : sky.paint(duo(p, settings.glassBg)), mine = 'html[data-rn-bg]';
+  /** Les boutons de Roblox en verre, un par rôle : teinté là où Roblox met une couleur, neutre ailleurs. */
+  function jellies({ gel, well, rim, pale, shine }) {
+    const all = (sel) => `:is(.content,main,.modal-content,[role=dialog]) :is(${sel})`, ink = 'color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.28)';
+    const BLUE = '20,110,255', GREEN = '14,170,98', RED = '236,60,72',
+      dye = (c) => `${gel(c, pale ? .88 : .76)};${ink}`;
     return `
-      html:not([data-rn-bg]) body{background:transparent!important}
-      html:not([data-rn-bg]) body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;will-change:transform;contain:strict;background:${back}}
+      ${all('.foundation-web-button,.foundation-web-icon-button,[class*="btn-"]')}{position:relative}
+      /* Le voile de survol de Roblox : la lumière qui suit la souris le remplace. */
+      ${all('.foundation-web-button,.foundation-web-icon-button,button.radius-circle')}>div.absolute{background:none!important}
+      ${all('.foundation-web-button.bg-action-emphasis,.foundation-web-icon-button.bg-action-emphasis,[class*="btn-primary-"],[class*="btn-cta-"]')}{${dye(BLUE)}}
+      ${all('[class*="btn-growth-"],.PurchaseButton,.reseller-purchase-button,[class*="btn-buy-"],.trade-buttons>.bg-action-emphasis')}{${dye(GREEN)};border-radius:99px!important}
+      ${all('[class*="btn-alert-"],.foundation-web-button[class*="bg-action-alert"]')}{${dye(RED)};border-radius:99px!important}
+      ${all('.foundation-web-button,.foundation-web-icon-button,[class*="btn-"],button.radius-circle')} *{color:inherit}
+      ${all(BTN_ON)}{${pale ? dye(BLUE) : 'color:#10131a!important;background:linear-gradient(#fff,rgba(226,233,246,.86) 52%,rgba(240,245,255,.95))!important;box-shadow:inset 0 0 0 .75px rgba(255,255,255,.9),inset 0 -5px 8px -5px rgba(60,90,160,.3),0 6px 18px -4px rgba(190,210,255,.35)!important'}}
+      .trade-buttons{display:flex;gap:12px}
+      .trade-filter-chips-scroll{padding:4px 4px 14px!important;margin:-4px -4px -14px!important}
+      .trade-buttons>button{flex:1;min-width:0;max-width:200px;height:46px!important;font-size:15px!important}
+      ${all('button:is(.foundation-web-button,.foundation-web-icon-button,[class*="btn-"]):is(:disabled,[aria-disabled=true])')}{filter:saturate(.3) opacity(.5)}
+      .see-all-link-icon{border-radius:99px!important;${gel()};padding:5px 14px!important;color:inherit!important}
+      /* Le menu : ce qui est ouvert est une goutte ; sous la souris, une lumière. */
+      .left-nav a[class*="bg-shift-"]{${gel()}!important}
+      .left-nav a:hover:not([class*="bg-shift-"]){background:radial-gradient(90px circle at var(--mx,-200px) var(--my,-200px),rgba(${shine},.2),rgba(${shine},.05))!important}
+      .left-nav a>div.absolute{background:none!important}
+      #navbar-search-input,.content :is(input.form-control,textarea.form-control,.form-control.input-field){${well}!important;border-color:transparent!important}
+      .rbx-header .navbar-right button,.rbx-header .nav-menu-title{border-radius:99px;transition:background .22s}
+      .rbx-header :is(.navbar-right button,.nav-menu-title):hover{background:rgba(${shine},${pale ? .7 : .12})!important;box-shadow:${rim}}
+      /* Les photos rondes : sous une loupe. */
+      :is(.content,main,.left-nav,.rbx-header) :is(.avatar-headshot,.avatar-card-fullbody,.radius-circle.clip){position:relative;border-radius:50%}
+      :is(.content,main,.left-nav,.rbx-header) :is(.avatar-headshot,.avatar-card-fullbody,span.radius-circle.clip.size-1800)::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;box-shadow:inset 1px 1.5px 2px rgba(255,255,255,.7),inset -1px -2px 3px rgba(255,255,255,.3),inset 0 -8px 12px -8px rgba(255,255,255,.4),inset 0 0 0 .75px rgba(255,255,255,.2)}`;
+  }
+
+  function pageCss(p) {
+    const { tint, shine, rim, edge, frost, lens, pane, glow, drop, card, gel, well, pale, void: empty } = sheet(p);
+    const mine = 'html[data-rn-bg]';
+    return `
+      ${empty ? `html:not([data-rn-bg]) body{background:transparent!important}
+      html:not([data-rn-bg]) body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;will-change:transform;contain:strict;background:${sky.VIDE}}
+      /* La barre du haut n'a plus de bord : la page s'y dissipe en défilant. */
+      .rbx-header.navbar-fixed-top::before{content:""!important;display:block!important;position:absolute;inset:0 0 -14px;z-index:-1;pointer-events:none;background:${sky.VIDE};background-size:100vw 100vh;mask:linear-gradient(#000 66%,transparent)}
+      ${mine} .rbx-header.navbar-fixed-top::before{background:rgba(${tint},.86)}` : `
+      /* La barre du haut : une gélule qui flotte. La page passe dessous, et son bord la dévie. */
+      .rbx-header.navbar-fixed-top{top:5px!important;left:8px!important;right:8px!important;width:auto!important}
+      .rbx-header.navbar-fixed-top::before{content:""!important;display:block!important;position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:99px;${lens(pale ? .62 : .58, 5)};box-shadow:${rim},0 8px 24px rgba(0,0,0,${pale ? .1 : .35})}
+      .rbx-header.navbar-fixed-top::after{content:""!important;display:block!important;position:absolute;inset:-5px -8px -16px;z-index:-2;pointer-events:none;background:linear-gradient(rgb(${p.page}),transparent)}
+      ${mine} .rbx-header.navbar-fixed-top::after{opacity:.5}`}
       ${PAGE}{--color-surface-0:rgba(${pale ? tint : shine},${pale ? .4 : .045})!important;--color-surface-100:rgba(${pale ? tint : shine},${pale ? .42 : .06})!important;--color-surface-200:rgba(${pale ? tint : shine},${pale ? .5 : .08})!important;--color-surface-300:rgba(${shine},${pale ? .5 : .11})!important}
       /* Sur une image importée, les surfaces assombrissent : le texte doit rester lisible quoi qu'il y ait derrière. */
       ${mine} :is(${PAGE}){--color-surface-0:rgba(${tint},.4)!important;--color-surface-100:rgba(${tint},.42)!important;--color-surface-200:rgba(${tint},.5)!important}
@@ -147,9 +187,6 @@
       html{scrollbar-color:rgba(${pale ? '20,24,40,.3' : `${shine},.26`}) transparent!important}
       :is(html,.groups-list-items-container,.trade-row-list>div,.notification-stream-scroll){scrollbar-width:thin!important}
 
-      /* La barre du haut n'a plus de bord : la page s'y dissipe en défilant. Sans flou, il coûtait à chaque image défilée. */
-      .rbx-header.navbar-fixed-top::before{content:""!important;display:block!important;position:absolute;inset:0 0 -14px;z-index:-1;pointer-events:none;background:${back};background-size:100vw 100vh;mask:linear-gradient(#000 66%,transparent)}
-      ${mine} .rbx-header.navbar-fixed-top::before{background:rgba(${tint},.86)}
       .rbx-header.navbar-fixed-top{background:none!important;border-color:transparent!important;box-shadow:none!important}
       /* Un message de Roblox au repos dépasse de 10 px sous la barre, qui n'est plus opaque. */
       .alert-system-feedback .alert:not(.on){translate:0 -12px}
@@ -163,9 +200,10 @@
       .left-nav a{border-radius:14px!important;transition:background .22s}
       .left-nav a[class*="bg-shift-"]{${drop(.24)};box-shadow:${rim},0 3px 10px rgba(0,0,0,.16)}
 
-      ${empty ? '' : `${SLAB}{${lens(pale ? .4 : .5, 9)};border:0!important;border-radius:22px!important;box-shadow:${rim},0 10px 28px rgba(0,0,0,${pale ? .08 : .24})}
+      ${empty ? '' : `${mine} :is(${SLAB}){${lens(pale ? .4 : .5, 9)}}
+      ${SLAB}{${card};border:0!important;border-radius:22px!important;box-shadow:${rim},0 10px 28px rgba(0,0,0,${pale ? .08 : .24})}
       /* La lentille porte déjà le ton et l'arête (common/glass-core.js). */
-      [data-lens]:is(${SLAB}),:is(${PANE})[data-lens]::before{background:rgba(${tint},${pale ? 0 : .12})!important;box-shadow:0 10px 28px rgba(0,0,0,${pale ? .08 : .24})!important}
+      ${mine} [data-lens]:is(${SLAB}),:is(${PANE})[data-lens]::before{background:rgba(${tint},${pale ? 0 : .12})!important;box-shadow:0 10px 28px rgba(0,0,0,${pale ? .08 : .24})!important}
       .trade-list-detail-offer{padding:16px 18px!important;margin-bottom:16px}`}
       ${OVER}{${lens(.62, 15)};border-color:${edge}!important;border-radius:18px;box-shadow:${rim},0 18px 44px rgba(0,0,0,.34)}
       section.react-chat-dialog-shell,section.react-chat-top-radius{border-radius:18px 0 0 18px}
@@ -220,7 +258,8 @@
       .content :is(input.form-control,textarea.form-control,.form-control.input-field,.input-group,.rbx-select-group .input-dropdown-btn){border-radius:14px!important}
 
       :is(.content,main) .input-dropdown-btn{${card};border-color:${edge}!important;border-radius:14px!important;box-shadow:${rim}}
-      ${BTN}{border-radius:99px!important;box-shadow:${rim},0 2px 7px rgba(0,0,0,.15);transition:background .22s,filter .22s}
+      :where(${BTN}){border-radius:99px!important;${gel()};transition:filter .22s}
+      ${empty ? '' : jellies(sheet(p))}
 
       /* Rien à voir : ces animations préviennent qu'une vitre vient d'apparaître, sans surveiller la page entière. */
       ${OVER},${SLAB},${PANE}{animation:rn-gl-lens 1ms}
@@ -251,10 +290,15 @@
 
   /** Dans une racine fermée : les fenêtres de RoNote qui ont un fond à elles. Repérées par leur hôte, pour ne rien toucher d'autre. */
   function panelCss(p) {
-    const { tint, shine, rim, edge, frost, drop, card } = sheet(p), soft = `background:rgba(${shine},.08)!important;border-color:${edge}!important`;
+    const { tint, shine, rim, edge, frost, drop, card, pale } = sheet(p), soft = `background:rgba(${shine},.08)!important;border-color:${edge}!important`;
     const on = (rn, sel, rule) => `${sel.split(',').map(s => `:host([data-rn="${rn}"]) ${s}`).join(',')}{${rule}}`;
     return [
       on('projected-tip', '.t', `${frost(.66, 24)};border-radius:18px;border-color:transparent;box-shadow:${rim},0 16px 40px rgba(0,0,0,.4)`),
+      pale ? ':host([data-ronote="send-quota"]) span{color:#20242e!important;background:rgba(110,122,146,.16)!important}' : '',
+      // Page claire : le gain et la perte sont écrits plus foncés, l'encre pensée pour le noir s'y perdait.
+      ...(pale ? [['up', settings.bannerGain || '#2dd47e'], ['down', settings.bannerLoss || '#f85d68']].flatMap(([k, c]) => [
+        on('delta', `.cell[data-tone="${k}"]`, `color:color-mix(in srgb,${c} 48%,#000)!important;text-shadow:none!important;border-color:rgba(30,40,70,.12)!important`),
+        on('delta', `.cell[data-tone="${k}"] .arrow`, `background:color-mix(in srgb,${c} 62%,#000)!important`)]) : []),
       on('proof-panel', 'aside', `${frost(.68, 30)};border-left-color:${edge};box-shadow:${rim},-24px 0 60px rgba(0,0,0,.4)`),
       on('proof-panel', 'section,.seg,.lot li,pre,.lock,.f input,.row button,.mini,.swap', soft),
       on('proof-panel', 'footer', `background:none!important;border-color:${edge}!important`),
@@ -328,7 +372,7 @@
       ${badge}:has(span){min-width:22px;height:18px!important;${count}}
       ${badge} span{color:#fff!important;font:700 11px/16px Verdana,sans-serif!important}
       .cart-number-container{${count}}.cart-number-container *{color:#fff!important}
-      .content [class*="icon-robux"]:not([class*="white"]),:is(.content,.rbx-header,main,[role=dialog],.modal-content) :is(.icon-regular-robux,.icon-filled-robux){background:${robux} 50%/contain no-repeat!important;-webkit-mask:none!important;mask:none!important}
+      .content [class*="icon-robux"]:not([class*="white"],[class*="container"]),:is(.content,.rbx-header,main,[role=dialog],.modal-content) :is(.icon-regular-robux,.icon-filled-robux){background:${robux} 50%/contain no-repeat!important;-webkit-mask:none!important;mask:none!important}
       :is(.content,.rbx-header,main,[role=dialog],.modal-content) :is(.icon-regular-robux,.icon-filled-robux)::before{content:none!important}
       :is(.content,main) button[aria-pressed][aria-pressed="true"]:is(.foundation-web-button,[class*="bg-inverse-surface"]){background:#0d69ac!important;color:#fff!important;box-shadow:inset 1px 2px 0 #073f69!important}
       .trade-row-list .trade-row.selected{background:#fdf0b8!important;box-shadow:inset 5px 0 0 #f5cd30}
@@ -414,16 +458,16 @@
   /* --------------------------------- Neko ---------------------------------- */
 
   /** Rose et blanc (common/neko.css) : la page est une feuille blanche sur le papier à pattes, et les avatars portent des oreilles. */
-  const kit = (name) => { try { return `url("${B.runtime.getURL(`assets/neko/${name}.webp`)}")`; } catch { return 'none'; } };
-  /** Les oreilles de Neko, sur tout avatar : deux images, chacune vit de son côté (mêmes réglages que common/neko.css). `mine` : ton avatar, avec le ruban. */
-  const ears = (heads, mine, warm) => `${heads}{position:relative!important;overflow:visible!important}
-      ${heads}::before,${heads}::after{content:""!important;display:block!important;position:absolute!important;z-index:3;inset:-31% auto auto -8%!important;width:50%!important;height:57%!important;margin:0;border:0!important;border-radius:0!important;box-shadow:none!important;pointer-events:none;background:var(--nk-ear,${kit('oreille-blanc')}) 50%/contain no-repeat!important;opacity:1;rotate:-20deg;transform-origin:50% 86%}
-      ${heads}::after{left:58%!important;rotate:20deg;scale:-1 1}
-      ${mine ? `${mine}::after{background:${kit('noeud')} 50% 96%/86% no-repeat,${kit('oreille-blanc')} 50%/contain no-repeat!important}` : ''}
+  const kit = (name) => { try { return `url("${B.runtime.getURL(`assets/neko/${name}.${name.startsWith('oreille') ? 'svg' : 'webp'}`)}")`; } catch { return 'none'; } };
+  /** Les oreilles de Neko, sur tout avatar : deux dessins glissés derrière la photo (mêmes réglages que common/neko.css). `mine` : ton avatar, avec le ruban. */
+  const ears = (heads, mine, warm) => `${heads}{position:relative!important;overflow:visible!important;isolation:isolate}
+      ${heads}::before,${heads}::after{content:""!important;display:block!important;position:absolute!important;z-index:-1!important;inset:-35% auto auto 26%!important;width:48%!important;height:50%!important;margin:0;border:0!important;border-radius:0!important;box-shadow:none!important;pointer-events:none;background:var(--nk-ear,${kit('oreille-blanc')}) 50%/100% 100% no-repeat!important;opacity:1;rotate:-35deg;transform-origin:50% 170%}
+      ${heads}::after{rotate:35deg;scale:-1 1}
+      ${mine ? `${mine}::after{background:${kit('noeud')} 40% 62%/78% no-repeat,${kit('oreille-blanc')} 50%/100% 100% no-repeat!important}` : ''}
       @media (prefers-reduced-motion:no-preference){${heads}::before{animation:nk-ear 6.4s var(--nk-beat,0s) ease-in-out infinite}${heads}::after{animation:nk-ear 7.9s var(--nk-beat,0s) ease-in-out infinite}
       ${warm}:hover ${heads}::before,${heads}:hover::before{animation:nk-perk .7s cubic-bezier(.3,1.6,.5,1)}${warm}:hover ${heads}::after,${heads}:hover::after{animation:nk-perk .7s .07s cubic-bezier(.3,1.6,.5,1)}}
-      @keyframes nk-ear{0%,58%,100%{transform:none}14%{transform:rotate(4deg)}34%{transform:rotate(-4deg)}63%{transform:perspective(160px) rotateY(-48deg) rotate(-9deg)}67%{transform:rotate(6deg)}71%{transform:perspective(160px) rotateY(-34deg) rotate(-7deg)}78%{transform:none}}
-      @keyframes nk-perk{0%,100%{transform:none}30%{transform:rotate(9deg) scale(1.02,1.17)}52%{transform:perspective(160px) rotateY(-40deg) rotate(-7deg) scaleY(.95)}72%{transform:rotate(4deg) scale(1,1.05)}}`;
+      @keyframes nk-ear{0%,62%,82%,100%{transform:none}66%{transform:translateY(-80%) rotate(-11deg) translateY(80%)}70%{transform:translateY(-80%) rotate(5deg) translateY(80%)}74%{transform:translateY(-80%) rotate(-8deg) translateY(80%)}}
+      @keyframes nk-perk{0%,100%{transform:none}32%{transform:scale(1.05,1.12)}58%{transform:scale(.99,.965)}80%{transform:scale(1.01,1.02)}}`;
   const LACE = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 14"><path fill="#fff" fill-rule="evenodd" d="M0 0h24v3a12 10.500 0 0 1-24 0zM12 7.200a1.700 1.700 0 1 0 0 3.400 1.700 1.700 0 0 0 0-3.400zM5.600 4.800a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600zM18.400 4.800a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600z"/></svg>')}")`;
   function nekoPage() {
     const url = (body, box) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}">${body}</svg>`)}")`;
@@ -433,7 +477,23 @@
     const self = ':is(.rbx-header .avatar,.left-nav a>span:has(>.thumbnail-2d-container))';
     const head = ':is(.rbx-header .avatar,.left-nav a>span:has(>.thumbnail-2d-container),:is(.content,main) .avatar:has(img):not(.avatar *),.react-chat-dialog-avatar-wrap)';
     const row = ':is(.friends-carousel-list-container>*,.trade-row-list .trade-row,.trade-row-list div:has(>.trade-row),.avatar-card)';
+    // Les pièces de Roblox ont des oreilles, elles aussi : posées sur leur arête du haut, de leur couleur. Le bouton qui compte et ce qui est ouvert les gardent, une carte les dresse sous la souris.
+    const tip = (c, inside, edge) => url(`<path d="M1.500 18C2 11 3.500 5 6.500 2.200 8 .8 10 .8 11.500 2 17.500 6 22.500 12 25 18" fill="${c}" stroke="${edge}" stroke-width="1.500"/><path d="M6.500 18C7 12.500 8 8.500 9.300 6.500 13.500 9 17.500 13 19.500 18Z" fill="${inside}"/>`, '0 0 26 18');
+    const cat = (sel, ink, [w, side], more = '') => { const both = sel.map(q => `${q}::before,${q}::after`).join(','); return `${sel.join(',')}{position:relative;overflow:visible!important}
+      ${both}{content:""!important;display:block!important;position:absolute!important;z-index:1;inset:auto auto calc(100% - 1.5px) ${side}px!important;width:${w}px!important;height:${Math.round(w * .69)}px!important;margin:0;border:0!important;border-radius:0!important;opacity:1!important;pointer-events:none;background:${ink} 50% 100%/100% 100% no-repeat!important;box-shadow:none!important;transform-origin:50% 100%;transition:scale .32s cubic-bezier(.3,1.7,.5,1),translate .3s cubic-bezier(.3,1.6,.5,1);${more}}
+      ${sel.map(q => `${q}::after`).join(',')}{left:auto!important;right:${side}px!important;transform:scaleX(-1)}`; };
+    const PINK = tip('#ea4a90', '#ffb0cf', '#ea4a90'), MILK = tip('#fff', '#ffb0cf', '#fff'), EDGED = tip('#fff5f9', '#ffb0cf', line);
+    const beans = url(paw('#fff', .3), '0 0 24 24'), all = (q) => q.split('|').map(x => `:is(.content,main,[role=dialog],.modal-content) ${x}`);
+    const BIG = all('[class*="btn-growth-"]|.shopping-cart-buy-button button|button.PurchaseButton|.trade-buttons>button.bg-action-emphasis|.foundation-web-button.bg-action-emphasis.height-1200');
     return `html:not([data-rn-bg]) body{background:transparent!important}
+      ${cat(BIG, PINK, [24, 22])}
+      :is(.content,main) :is([class*="btn-growth-"],.shopping-cart-buy-button button,button.PurchaseButton){margin-top:13px!important}
+      ${BIG.map(q => `${q}:hover::before,${q}:hover::after`).join(',')}{scale:1.06 1.3}
+      ${cat(['.left-nav a[class*="bg-shift-"]'], MILK, [18, 18])}
+      ${cat(['.trade-filter-chips-scroll button[class*="bg-inverse-surface"]'], PINK, [13, 12])}
+      .trade-filter-chips-scroll{padding:12px 3px 5px!important;margin:-12px -3px -5px!important}
+      ${cat([':is(.content,main) :is(.item-card-container,.game-card-container)'], EDGED, [32, 16], 'scale:1 0;')}
+      :is(.content,main) :is(.item-card-container,.game-card-container):hover::before,:is(.content,main) :is(.item-card-container,.game-card-container):hover::after{scale:1 1;translate:0 -3px}
       html:not([data-rn-bg]) body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;contain:strict;background:${[['fraise', '97.5% 24%', 74], ['noeud', '95.5% 58%', 92], ['cupcake', '98% 88%', 70]].map(([n, at, w]) => `${kit(n)} ${at}/${w}px no-repeat`)},${paper} 0 0/150px 131px,linear-gradient(#ffd0e2,#ffe3ee)}
       :is(${PAGE}){--color-surface-0:#fff!important;--color-surface-100:#fff7fa!important;--color-surface-200:#fff0f6!important;--color-surface-300:#ffe0ec!important}
       html:not([data-rn-bg]) :is(.content,#content):not(:is(.content,#content) *){background:rgba(255,255,255,.95)!important;box-shadow:0 0 0 14px rgba(255,255,255,.95);border-radius:6px}
@@ -455,7 +515,23 @@
       ${BTN} *{color:inherit!important}
       :is(${BTN}):hover{background:#fff0f6!important;border-color:#f79fc0!important}
       :is(.content,main) :is(.scroller,.spacer){background:none!important}
-      :is(.content,main,.modal-content,[role=dialog],#rn) :is([class*="btn-primary-"],[class*="btn-cta-"],[class*="btn-growth-"],.foundation-web-button[class*="bg-action-emphasis"],.foundation-web-button[class*="bg-action-success"],.shopping-cart-buy-button button,button.PurchaseButton){border-color:transparent!important;border-radius:99px!important;background:${main}!important;color:#fff!important;box-shadow:${gloss}!important}
+      :is(.content,main,.modal-content,[role=dialog],#rn) :is([class*="btn-primary-"],[class*="btn-cta-"],[class*="btn-growth-"],.foundation-web-button[class*="bg-action-emphasis"],.foundation-web-button[class*="bg-action-success"],.shopping-cart-buy-button button,button.PurchaseButton){border-color:transparent!important;border-radius:99px!important;background:${main}!important;color:#fff!important;box-shadow:${gloss},0 3px 0 #b01c5c!important;transition:translate .15s,box-shadow .15s!important}
+      ${BIG.map(q => `${q}:not(#a)`).join(',')}{background:${beans} right 12px top 50%/20px no-repeat,${main}!important}
+      /* Une touche moelleuse : elle a une épaisseur, et s'enfonce. */
+      :is(.content,main,.modal-content,[role=dialog],#rn) :is([class*="btn-primary-"],[class*="btn-cta-"],[class*="btn-growth-"],.foundation-web-button[class*="bg-action-"],.shopping-cart-buy-button button,button.PurchaseButton):active{translate:0 3px;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.45)!important}
+      :is(.content,main,.modal-content,[role=dialog]) :is(.foundation-web-button,button.radius-circle)>div.absolute{border-radius:inherit}
+      .trade-buttons{display:flex;gap:12px;padding-top:16px}
+      .trade-buttons>button{flex:1;min-width:0;max-width:190px;height:44px!important;font-size:15px!important}
+      :is(.content,main,.modal-content) :is([class*="btn-alert-"],.foundation-web-button[class*="bg-action-alert"]){border:1.5px solid #ffc0b4!important;border-radius:99px!important;background:#fff1ee!important;color:#b8301a!important;box-shadow:0 2px 0 #ffd6cc!important}
+      .see-all-link-icon{border:1.5px solid ${line}!important;border-radius:99px!important;background:#fff!important;color:#a8135a!important;padding:5px 14px!important;box-shadow:0 2px 0 #ffd0e1}
+      /* Les deux offres : une boîte à dentelle, le total sur un pointillé. */
+      .content .trade-list-detail-offer{position:relative;margin-bottom:18px;padding:22px 16px 14px!important;border:1.5px solid ${line}!important;background:linear-gradient(#fff5f9,#fff 90px)}
+      .content .trade-list-detail-offer::before{content:"";position:absolute;inset:0 0 auto;height:14px;border-radius:16px 16px 0 0;background:${LACE} 0 -1px/24px 14px repeat-x;filter:drop-shadow(0 1.5px 1px rgba(214,50,120,.28));pointer-events:none}
+      .trade-list-detail-offer .robux-line{border-top:2px dotted ${line};padding-top:8px}
+      .limited-icon-container{border-radius:99px!important;background:rgba(255,255,255,.92)!important;color:#a8135a!important}
+      .limited-icon-container *{color:#a8135a!important}
+      .left-nav .foundation-web-status-indicator,.notification-red,.rbx-header .notification-blue{border-radius:99px!important;background:#d42873!important;color:#fff!important}
+      .trade-row .text-date-hint{color:#a3617f!important}
       :is(.content,main) :is(h1,h2,.container-header h3,.section-title){color:#6d1f45!important}
       .content .rbx-tabs-horizontal>.nav-tabs{border:0!important;border-radius:99px;background:#ffe3ee!important;box-shadow:none!important}
       .content .nav-tabs>.rbx-tab>.rbx-tab-heading{border:0!important;border-radius:99px!important;box-shadow:none!important}
@@ -472,19 +548,22 @@
       ${ears(head, self, ':is(.avatar-card,.trade-row,.friends-carousel-tile,.left-nav a,.age-bracket-label)')}
       ${row}:nth-child(3n+2){--nk-ear:${kit('oreille-rose')};--nk-beat:-2.3s}${row}:nth-child(3n){--nk-ear:${kit('oreille-noir')};--nk-beat:-4.1s}
       /* Les oreilles dépassent : la rangée d'amis les coupait. */
-      :is(.friends-carousel-container,.friends-carousel-list-container){height:auto!important;margin:-26px -10px 0!important;padding:26px 10px 0!important}
+      :is(.friends-carousel-container,.friends-carousel-list-container){height:auto!important;margin:-26px 0 0 -10px!important;padding:26px 0 0 10px!important}
       .rbx-header.navbar-fixed-top::after{content:""!important;display:block!important;position:absolute;inset:100% 0 auto;z-index:-1;height:14px;pointer-events:none;background:${LACE} 0 0/24px 14px repeat-x;filter:drop-shadow(0 2px 2px rgba(190,40,105,.22))}
-      :is(.content,main) :is(h1,.container-header h2,.container-header h3)::after{content:" ⋆˚౨ৎ";color:#ff9dc0;font-weight:400}
+      :is(.content,main) :is(h1:not(:has([data-ronote])),.container-header h2,.container-header h3)::after{content:" ⋆˚౨ৎ";color:#ff9dc0;font-weight:400}
       .ronote-search-user:not([data-row]),.rn-dr-panel{${pad}}
       :is([data-rn=trade-tools]>*,[data-rn=trade-proof-bottom]>button){border:1.5px solid ${line}!important;border-radius:99px!important;background:#fff!important;color:#a8135a!important;box-shadow:0 2px 0 #ffd0e1!important}
       .react-chat-root section{border-radius:18px 0 0 18px!important}
       :is(.react-chat-dialog-header,div.react-chat-top-radius){border-radius:16px 0 0 16px!important;background:#ff9dc0!important;color:#5c0f36!important}
       .container-footer .footer{box-sizing:border-box;padding:4px 18px 14px;${pad}}
       html{scrollbar-color:#f79fc0 #ffe3ee!important}
-      .left-nav .scroll-y{overflow-x:hidden!important}`;
+      .left-nav .scroll-y{overflow-x:hidden!important}
+      /* De la place au-dessus des têtes : la barre et le menu coupaient les oreilles. */
+      .left-nav .scroll-y>div{padding-top:20px}.rbx-header .avatar-headshot-xs{scale:.86;translate:0 4px}`;
   }
   const NEKO_HEAD = ':is(.pic,.rn-dr-av,.av:not(img,.pic *):has(img))';
-  const NEKO_PANEL = () => `${ears(NEKO_HEAD, '', ':is(.u,.c,.r,button)')}
+  const NEKO_PANEL = () => `:host([data-ronote="send-quota"]) span{color:#a8135a!important;background:#ffe0ec!important}
+    ${ears(NEKO_HEAD, '', ':is(.u,.c,.r,button)')}
     .av:has(>img) img{border-radius:50%}.u:nth-child(3n+2){--nk-ear:${kit('oreille-rose')};--nk-beat:-2.3s}.u:nth-child(3n){--nk-ear:${kit('oreille-noir')};--nk-beat:-4.1s}
     :host(:is([data-rn="item-sell"],[data-rn="profile-card"])) :is(.box,.pane){border:1.5px solid #ffc7db;border-radius:18px;background:#fff;box-shadow:0 6px 18px rgba(214,50,120,.14)}
     :host(:is([data-rn="item-sell"],[data-rn="profile-card"],[data-rn="proof-panel"])) :is(.go,.s,.b,.send){border-radius:99px}
@@ -650,14 +729,13 @@
     // La classe du body bouge aussi pour un menu ou une fenêtre : on ne repeint que si les couleurs ont changé.
     const who = late ? me17() : [];
     if (ready && who[0] && !who[1] && waits++ < 12) setTimeout(apply, 500);   // le menu de gauche, et ta photo, arrivent après la page
-    const now = JSON.stringify([p, who, settings.glassBg, settings.uiTheme, settings.robloxLight]);
+    const now = JSON.stringify([p, who, settings.uiTheme, settings.robloxLight]);
     if (now !== look) {
       look = now;
       style.textContent = neko ? nekoPage() : late ? page17() : old ? oldPage() : pageCss(p);
       coat.replaceSync(neko ? NEKO_PANEL() : late ? PANEL17 : old ? OLD_PANEL : panelCss(p));
     }
-    // Le popup prend les couleurs du compte (`robloxBg`) ; écrit seulement quand le thème Roblox change.
-    if (ready && !old && JSON.stringify(p) !== JSON.stringify(seen)) { seen = p; B.storage.local.set({ robloxLook: p, robloxBg: duo(p, 'roblox', true).join(' ') }).catch(() => {}); }
+    if (ready && !old && JSON.stringify(p) !== JSON.stringify(seen)) { seen = p; B.storage.local.set({ robloxLook: p }).catch(() => {}); }
     if (!glass && !settings.robloxLight && settings.uiTheme === 'glass') {   // Void est plein : rien à dévier
       style.remove();                                             // reposée juste après : ce qui est déjà là se signale aussi
       glass = G.lenses();
@@ -672,7 +750,7 @@
     const feel = { play: (kind) => { if (settings.glassSound !== false) G.sound(kind, settings.uiTheme === 'void'); }, signal: kill.signal }, wired = new WeakSet();
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
     G.touch({ ...feel, selector: 'button:not([class*="scroll"], [class*="carousel"]), a[class*="btn-"], .left-nav a, .trade-row, [role=menuitem], [role=tab], .topic' });
-    G.glow({ selector: '.item-card-thumb-container, .game-card-thumb-container, .featured-game-icon-container', signal: kill.signal });
+    G.glow({ selector: `${THUMB}, ${BTN}, .left-nav a`, signal: kill.signal });
     document.addEventListener('pointermove', (e) => {
       const brand = e.clientY < 90 && !calm.matches && mark?.querySelector('fePointLight') && document.querySelector('.rbx-header .navbar-brand');
       if (!brand) return;
@@ -700,7 +778,7 @@
     if (area !== 'local' || dead) return;
     if (changes.anon) { anon = !!changes.anon.newValue; if (settings.uiTheme === 'y2017') apply(); }
     if (!changes.settings) return;
-    const next = changes.settings.newValue || {}, same = ['uiTheme', 'glassBg', 'robloxLight'].every(k => next[k] === settings[k]);
+    const next = changes.settings.newValue || {}, same = ['uiTheme', 'robloxLight'].every(k => next[k] === settings[k]);
     if (next.robloxLight && kill) { kill.abort(); kill = null; }
     if (next.uiTheme !== settings.uiTheme) off();                 // du verre au vide : on repart de rien
     settings = next;

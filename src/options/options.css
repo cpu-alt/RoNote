@@ -60,12 +60,8 @@ body {
 /* Le menu suit la page ; plus haut que la fenêtre (gros zoom, petit écran), il défile lui-même. */
 .side { position: sticky; top: 28px; align-self: start; max-height: calc(100vh - 40px); overflow-y: auto; scrollbar-width: none; }
 .brand { display: flex; align-items: center; gap: 11px; padding: 4px 8px 18px; }
-.brand-ic {
-  display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px;
-  background: linear-gradient(145deg, #202c48, #121829); border: 1px solid #2c3a5c;
-  box-shadow: 0 0 22px #4d9fff2e, inset 0 1px 0 #ffffff14;
-}
-.brand-ic img { display: block; border-radius: 7px; }
+.brand-ic { flex: none; width: 40px; height: 40px; }
+.brand-ic img { display: block; }
 .brand .name { font-size: 16px; font-weight: 800; letter-spacing: .2px; }
 .brand .sub { font-size: 12px; color: var(--dim); }
 
@@ -189,7 +185,7 @@ section.card h2 .hint {
 .src-opt:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-2)); }
 .src-opt:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 640px) { .src-pick { grid-template-columns: 1fr; } }
-h2 + .row, h3 + .row, .hint.top + .row { border-top-color: transparent; }
+h2 + .row, h3 + .row, .hint.first + .row { border-top-color: transparent; }
 .row > span:not(.btnrow) { flex: 1; min-width: 0; }
 .row b { display: block; font-size: 13.5px; font-weight: 650; }
 .row small { display: block; margin-top: 2px; color: var(--dim); font-size: 12px; line-height: 1.5; }
@@ -296,7 +292,7 @@ p.hint {
   margin: 10px 0 6px; padding: 10px 12px; border-radius: 12px;
   background: #ffffff05; border: 1px solid var(--line-soft);
 }
-p.hint.top { margin: 0 0 6px; }
+p.hint.first { margin: 0 0 6px; }
 .chips > .hint { padding: 4px 0; }
 
 #diag-out {
@@ -402,7 +398,7 @@ section.card h3 {
 section.card h2 + h3 { margin-top: 4px; padding-top: 0; border-top: 0; }
 /* Atteints par le menu : le focus y est posé pour le clavier, sans cadre. */
 section.card:focus, section.card h3:focus { outline: none; }
-section.card h3 + p.hint.top { margin-top: 8px; }
+section.card h3 + p.hint.first { margin-top: 8px; }
 
 /* ------------------------------- recherche ------------------------------- */
 
@@ -930,7 +926,7 @@ section.card > .lead + .gblock > h3:first-child, section.card > h2 + .gblock > h
 /* ============ code 2FA activé, refait (15 déc.) ============
    Une carte en trois parties : l'état (avec une pastille Verrouillé / Ouvert jusqu'à…), le mot de passe,
    puis le remplissage tout seul et ses options. L'explication du haut ne sert qu'avant l'activation. */
-.group:has(#autocode .ac-card) > p.hint.top { display: none; }
+.group:has(#autocode .ac-card) > p.hint.first { display: none; }
 #autocode .ac-card { margin-top: 12px; }
 #autocode .ac-on small { display: flex; align-items: center; gap: 6px; }
 #autocode .ac-on small svg { width: 12px; height: 12px; flex: none; }

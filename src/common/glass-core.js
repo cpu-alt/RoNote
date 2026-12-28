@@ -176,7 +176,7 @@
   // reste lisible sur n'importe quel fond). `rim` : la saturation et la force des couleurs que le bord concentre, et son blanc à lui.
   const GLASS = {
     clear: { bezel: 22, pull: 62, split: .13, lift: .035, gain: .72, sat: 1.15, rim: [1.7, 1.5, .2] },
-    frost: { bezel: 18, pull: 54, split: 0, lift: .062, gain: .38, sat: 1.2, rim: [2, 1.6, .17] },
+    frost: { bezel: 18, pull: 54, split: 0, lift: .098, gain: .38, sat: 1.2, rim: [2, 1.6, .17] },
     milk: { bezel: 16, pull: 44, split: 0, lift: .52, gain: .44, sat: .8, rim: [1.5, .5, .55] }
   };
   const NS = 'http://www.w3.org/2000/svg';

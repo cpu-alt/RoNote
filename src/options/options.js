@@ -44,7 +44,7 @@ const NUMS = {
   // En dessous de 3 %, roli.js ne retient meme pas la revision.
   revalMinPercent: [3, 100, 0]
 };
-const RADIOS = ['valueSource', 'gradeSound', 'valueBasis', 'glassBg'];
+const RADIOS = ['valueSource', 'gradeSound', 'valueBasis'];
 const OUTCOME_KEYS = ['accepted', 'declined', 'countered', 'expired', 'error'];
 // Ce qui redessine un aperçu dès que ça change, sans attendre la relecture.
 const LOOK_KEYS = new Set(['bannerShow', 'bannerFormat', 'bannerStyle', 'bannerSize', 'bannerPct',
@@ -446,8 +446,8 @@ function render() {
 
 /** Le style de cette page (common/skin.js), et le choix du fond, qui n'a de sens que sous le verre. */
 function dress() {
-  globalThis.rnSkin?.(settings.uiTheme, settings.glassBg);
-  for (const row of document.querySelectorAll('.glass-only')) row.hidden = settings.uiTheme !== 'glass' && !(settings.uiTheme === 'void' && row.id !== 'glass-row');
+  globalThis.rnSkin?.(settings.uiTheme);
+  for (const row of document.querySelectorAll('.glass-only')) row.hidden = !['glass', 'void'].includes(settings.uiTheme);
 }
 
 function fill() {
@@ -697,7 +697,7 @@ async function save(patch) {
 /** Un changement local : l'aperçu et les dépendances suivent tout de suite. */
 function set(patch) {
   settings = { ...settings, ...patch };
-  if (patch.uiTheme || patch.glassBg) { dress(); requestAnimationFrame(placeNavInd); }   // l'interface change à l'instant
+  if (patch.uiTheme) { dress(); requestAnimationFrame(placeNavInd); }   // l'interface change à l'instant
   applyNeeds();
   if (Object.keys(patch).some(k => LOOK_KEYS.has(k))) renderLooks();
   return save(patch);

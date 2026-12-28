@@ -36,22 +36,22 @@ const NET = (() => {
   return `<svg class="sc-net" viewBox="-213 -80 426 236" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path class="w" d="${links.map(l => l[0]).join('')}"/>${[0, 1, 2, 3].map(k =>
     `<g class="r" style="--n:${k}">${links.filter(l => l[1] === k).map(l => `<path class="p" pathLength="1" d="${l[0]}"/>`).join('')}${rings[k].map(([x, y]) => `<circle cx="${at(x)}" cy="${at(y)}" r="${[4.4, 3.4, 2.6, 2][k]}"/>`).join('')}</g>`).join('')}<circle class="o" r="20"/><circle class="k" r="10.5"/></svg>`;
 })();
-// Roblox 2017 en petit : sa barre, et cinq amis dans leur rond blanc.
-const SITE = '<span class="sc-17"><i class="bar"><u></u><s></s><b>Games</b><b>Catalog</b><b>Develop</b><b>ROBUX</b><em></em></i><span class="fr"><i class="g"><svg viewBox="0 0 40 40"><path d="M8 40V32c0-4 5-6 12-6s12 2 12 6v8z" fill="#0d69ac"/><rect x="12.500" y="10" width="15" height="15.500" rx="4.500" fill="#f5cd30"/><circle cx="17.200" cy="16.500" r="1.300"/><circle cx="22.800" cy="16.500" r="1.300"/><path d="M16.500 20.300c2 2 5 2 7 0" fill="none" stroke="#191919" stroke-width="1.100" stroke-linecap="round"/></svg></i><i class="g"><svg viewBox="0 0 40 40"><path d="M8 40V32c0-4 5-6 12-6s12 2 12 6v8z" fill="#e2231a"/><rect x="12.500" y="10" width="15" height="15.500" rx="4.500" fill="#f1c9a5"/><circle cx="17.200" cy="16.500" r="1.300"/><circle cx="22.800" cy="16.500" r="1.300"/><path d="M16.500 20.300c2 2 5 2 7 0" fill="none" stroke="#191919" stroke-width="1.100" stroke-linecap="round"/><path d="M11.500 13c0-6 4-8 8.500-8s8.500 2 8.500 8l4 1.500H11.500z" fill="#e2231a"/></svg></i><i class="b"><svg viewBox="0 0 40 40"><path d="M8 40V32c0-4 5-6 12-6s12 2 12 6v8z" fill="#02a94f"/><rect x="12.500" y="10" width="15" height="15.500" rx="4.500" fill="#d9a066"/><circle cx="17.200" cy="16.500" r="1.300"/><circle cx="22.800" cy="16.500" r="1.300"/><path d="M16.500 20.300c2 2 5 2 7 0" fill="none" stroke="#191919" stroke-width="1.100" stroke-linecap="round"/><path d="M11.500 17c-1-9 3-12 8.500-12s9.500 3 8.500 12c-2-5-4-6-8.500-6s-6.500 1-8.500 6z" fill="#5a3419"/></svg></i><i class="g"><svg viewBox="0 0 40 40"><path d="M8 40V32c0-4 5-6 12-6s12 2 12 6v8z" fill="#6b3fa8"/><rect x="12.500" y="10" width="15" height="15.500" rx="4.500" fill="#eadfd6"/><circle cx="17.200" cy="16.500" r="1.300"/><circle cx="22.800" cy="16.500" r="1.300"/><path d="M16.500 20.300c2 2 5 2 7 0" fill="none" stroke="#191919" stroke-width="1.100" stroke-linecap="round"/><path d="M11 22C9 9 14 5 20 5s11 4 9 17c-2-1-2-8-3-10-4 1-8 1-12-1-1 3-1 10-3 11z" fill="#e8c04a"/></svg></i><i class="b"><svg viewBox="0 0 40 40"><path d="M8 40V32c0-4 5-6 12-6s12 2 12 6v8z" fill="#191919"/><rect x="12.500" y="10" width="15" height="15.500" rx="4.500" fill="#f1c9a5"/><circle cx="17.200" cy="16.500" r="1.300"/><circle cx="22.800" cy="16.500" r="1.300"/><path d="M16.500 20.300c2 2 5 2 7 0" fill="none" stroke="#191919" stroke-width="1.100" stroke-linecap="round"/><path d="M11.500 11h17l-2-6.500h-13zM9 11h22v2H9z" fill="#2b2b2b"/></svg></i></span></span>';
 // Une scène en vraie 3D (scenes.css, `.sc-film`).
 const FILM = '<i class="sc-film"></i>';
+// Roblox 2017 : la même chose, sous la barre du site d'alors.
+const SITE = `${FILM}<span class="sc-17"><u></u><s></s><b>Games</b><b>Catalog</b><b>Develop</b><b>ROBUX</b><em></em></span>`;
 
 /** `ui` : l'interface qui va avec. `swatch` : l'aperçu de la tuile. `scene` : une tuile vivante, qui porte déjà sa matière (scenes.css, scenes.js). */
 export const THEMES = [
   { id: 'glass', name: 'Liquid Glass', desc: 'Des vitres qui dévient la lumière, façon macOS, dans RoNote et sur Roblox.', ui: 'glass', scene: FILM,
-    swatch: globalThis.rnBackdrop?.paint(globalThis.rnBackdrop.FONDS.lac) || '#0f131f',
+    swatch: '#0c0d10',
     settings: { ...base, bannerGain: '#5fe0a0', bannerLoss: '#ff8b92', bannerStyle: 'glass', bannerSize: 'm',
       listStyle: 'text', listGain: '', listLoss: '', projectedColor: '#ffd27a', projectedShape: 'circle' } },
   { id: 'void', name: 'Void', desc: 'Le noir complet et un horizon. La lumière n’existe que sur les bords, là où passe ta souris.', ui: 'void', scene: '<i class="sc-disc"></i><i class="sc-core"></i><span class="th-pill"><b style="color:#7fe3b4">+2 480</b><b style="color:#ff929f">−310</b></span>',
     swatch: globalThis.rnBackdrop?.VIDE || '#000',
     settings: { ...base, bannerGain: '#7fe3b4', bannerLoss: '#ff929f', bannerSize: 'm',
       listStyle: 'text', listGain: '', listLoss: '', projectedColor: '#f2cf8d', projectedShape: 'circle' } },
-  { id: 'neko', name: 'Neko', desc: 'Rose, dentelle et rubans. De grosses oreilles de chat en 3D sur toutes les photos de profil, et elles bougent.', ui: 'neko',
+  { id: 'neko', name: 'Neko', desc: 'Rose, dentelle et rubans. Des oreilles de chat sur toutes les photos de profil, et sur les boutons de Roblox.', ui: 'neko',
     scene: FILM, swatch: 'linear-gradient(#ff9cc3,#ffd3e4)',
     settings: { ...base, bannerGain: '#1f9d69', bannerLoss: '#e0562c', projectedColor: '#ffb93d', projectedShape: 'circle' } },
   { id: 'neuronal', name: 'Neuronal', desc: 'Un réseau de neurones derrière la page. Chaque clic envoie un signal, et les cartes s’allument à son passage.', ui: 'neuronal', scene: NET, swatch: '#0c0d10', settings: { ...base } },

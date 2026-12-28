@@ -155,7 +155,6 @@
 /* ================================ réglages ================================ */
 
 [data-skin=glass] .shell > .side { padding: 16px 12px; border-radius: 28px; }
-[data-skin=glass] .brand-ic { background: rgba(255, 255, 255, .12); border-radius: 12px; }
 [data-skin=glass] .nav a { border-radius: 14px; color: var(--dim); }
 [data-skin=glass] .nav a.on { color: var(--fg); }
 [data-skin=glass] .side .nav { position: relative; }
@@ -174,16 +173,27 @@
 /* ================================ la perle ================================
    Ce qui se touche et ce qui porte une icône : un volume de verre. Le reflet vient d'en haut ; sous la souris il tourne vers
    elle (`--lx`, `--ly`, glass.js). `--tone` teinte le verre. Pas de `backdrop-filter` ici : il y en a trop, et la plaque dépolit déjà. */
-[data-skin=glass] :is(.actions button.icon, .tc-btn, .z-close, .w-eye, .jr-ic, .h-news-ic, .brand-ic, .nav a > i, section.card h2 > i, .rail-pins > *,
+[data-skin=glass] :is(.actions button.icon, .tc-btn, .z-close, .w-eye, .jr-ic, .h-news-ic, .nav a > i, section.card h2 > i, .rail-pins > *,
   .btn:not(.ghost), .w-btn, .w-flex, .lchips button, .w-series button, .foot .join, .rc-btn, .cf-go) {
   border: 0;
   box-shadow: inset calc(var(--lx, .4) * 1px) calc(var(--ly, 1) * 1px) 1px rgba(255, 255, 255, .5),
     inset calc(var(--lx, .4) * -1px) calc(var(--ly, 1) * -1px) 1px rgba(255, 255, 255, .17), 0 2px 6px rgba(0, 0, 0, .2);
 }
-[data-skin=glass] :is(.actions button.icon, .tc-btn, .z-close, .w-eye, .w-flex, .w-btn, .jr-ic, .h-news-ic, .brand-ic, .nav a > i, section.card h2 > i, .rail-pins > *, .btn:not(.ghost, .danger, .pm-main)) {
+[data-skin=glass] :is(.actions button.icon, .tc-btn, .z-close, .w-eye, .w-flex, .w-btn, .jr-ic, .h-news-ic, .nav a > i, section.card h2 > i, .rail-pins > *, .btn:not(.ghost, .danger, .pm-main)) {
   background: linear-gradient(color-mix(in srgb, var(--tone, #fff) var(--tk, 20%), transparent), color-mix(in srgb, var(--tone, #fff) calc(var(--tk, 20%) * .4), transparent));
 }
 [data-skin=glass] :is(.actions button.icon, .tc-btn, .z-close, .w-eye):hover { --tk: 34%; color: var(--fg); }
+/* Du verre épais : un fil de lumière en haut à gauche qui ressort en bas à droite, et la tranche qui luit en dedans (le même que sur Roblox, `gel`). */
+[data-skin=glass]:not([data-matter]) :is(.actions button.icon, .tc-btn, .z-close, .w-eye, .jr-ic, .h-news-ic, .nav a > i, section.card h2 > i, .rail-pins > *,
+  .btn:not(.ghost), .w-btn, .w-flex, .lchips button, .foot .join, .rc-btn, .cf-go) {
+  box-shadow: inset calc(var(--lx, .8) * 1px) calc(var(--ly, 1) * 1px) .6px -.3px rgba(255, 255, 255, .85), inset calc(var(--lx, .8) * -1px) calc(var(--ly, 1) * -1px) .6px -.3px rgba(255, 255, 255, .55),
+    inset 0 0 0 .75px rgba(255, 255, 255, .15), inset 3px 4px 7px -5px rgba(255, 255, 255, .7), inset -3px -4px 7px -5px rgba(255, 255, 255, .45), inset 0 0 9px rgba(255, 255, 255, .1),
+    0 7px 15px -7px rgba(0, 0, 0, .7), 0 1px 3px rgba(0, 0, 0, .3);
+}
+[data-skin=glass]:not([data-matter]) :is(.actions button.icon, .tc-btn, .z-close, .w-eye, .w-flex, .w-btn, .btn:not(.ghost, .danger, .pm-main, .primary)) { --tk: 13%; }
+[data-skin=glass]:not([data-matter]) :is(.tc-btn, .actions button.icon, .z-close, .w-eye):hover { --tk: 26%; }
+[data-skin=glass]:not([data-matter]) .tc-btn.ok { --tone: var(--win); --tk: 42%; color: #eafff4; }
+[data-skin=glass]:not([data-matter]) .tc-btn.ok:hover { --tk: 70%; }
 [data-skin=glass] :is(.jr-ic, .h-news-ic) { --tone: var(--c, var(--face)); --tk: 46%; color: color-mix(in srgb, var(--tone) 45%, #fff); }
 [data-skin=glass] .nav a.on > i { background: linear-gradient(color-mix(in srgb, var(--accent) 85%, transparent), color-mix(in srgb, var(--accent-fill) 75%, transparent)); color: #fff; }
 [data-skin=glass] :is(.tc-btn, .z-close, .w-eye) { border-radius: 99px; }

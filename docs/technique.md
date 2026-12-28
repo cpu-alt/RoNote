@@ -1617,12 +1617,12 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
 - **`clair.css`** : le popup et les réglages sont écrits pour un fond sombre ; ce fichier reprend leurs couleurs écrites en dur, pour Roblox 2008, Roblox 2017 et Neko. Un thème clair
   de plus : ses jetons (`--on-accent`, `--win-soft`, `--loss-soft`…), sa feuille, et une ligne dans `LOOKS` (skin.js).
 - **Neko** : l'onglet ouvert est la goutte de glass.js avec des oreilles ; `neko.js` ne fait que la patte du clic et ses trois cœurs. Les oreilles des
-  photos de profil sont des images (`assets/neko/oreille-*.webp`, la droite est le miroir de la gauche) posées en `::before`/`::after`, dans le popup (neko.css) comme sur
+  photos de profil sont trois SVG (`assets/neko/oreille-*.svg`, la droite est le miroir de la gauche) posés en `::before`/`::after` DERRIÈRE la photo (`isolation` et `z-index: -1` : pas de couture), dans le popup (neko.css) comme sur
   Roblox (`ears()` et les listes `self`, `head`, `row` de `nekoPage()` : y ajouter le sélecteur d'un avatar oublié). Sur Roblox, `nekoPage()` (page-glass.js), page claire
-  forcée comme en 2008. Le gain et la perte y sont vert et orangé : du rouge se perdrait dans le rose.
-- **Roblox 2017** (`y2017.css`, `page17()`) : pas de moteur ni d'image. « Hello » remplace le titre de l'accueil par du CSS (`me17()` : ton nom et ta photo, déjà dans la
+  forcée comme en 2008. `cat()` y donne des oreilles à un bouton, une puce ou une carte : deux pseudo-éléments de sa couleur sur son arête du haut (il faut `overflow: visible`). Le gain et la perte y sont vert et orangé : du rouge se perdrait dans le rose.
+- **Roblox 2017** (`y2017.css`, `page17()`) : pas de moteur ; une seule image, le film de sa tuile (`tools/themes-3d/2017.py`). « Hello » remplace le titre de l'accueil par du CSS (`me17()` : ton nom et ta photo, déjà dans la
   page ; rien en mode anonyme). Titres en Source Sans Pro si elle est installée, sinon Segoe UI.
-- **La 3D** : `tools/themes-3d/neko.py` (surfaces lisses par distances signées) donne la tuile et `assets/neko.webp`, le chat détouré ; `oreille.py` et `stickers.py`, les pièces d'`assets/neko/`. Tout se refait avec `faire.py`.
+- **La 3D** : `tools/themes-3d/neko.py` (surfaces lisses par distances signées) donne la tuile et `assets/neko.webp`, le chat détouré ; `stickers.py`, les autocollants d'`assets/neko/`. Tout se refait avec `faire.py`.
 
 ## L'arrière-plan (`options/fond.js`, `common/skin.js`, `content/page-bg.js`, 28 déc.)
 
@@ -1648,23 +1648,24 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
 - **Pièges** : `mask`, `opacity` ou `filter` sur un parent isolent ses enfants, leur `backdrop-filter` ne voit plus le fond ; d'où les
   entrées animées coupées ; sous les vitres du haut et du bas, la liste se trouble par `body::before/::after` (un flou masqué). `prefers-reduced-transparency` est ignoré
   exprès : Windows le met dès qu'on coupe ses effets de transparence, et le thème devenait opaque.
-- **Mesuré** : 60 images/s en défilant dans 25 trades, comme Neuronal ; contraste des textes relevé sur les quatre fonds.
+- **Mesuré** : 60 images/s en défilant dans 25 trades, comme Neuronal ; contraste des textes relevé.
 - **Le toucher** (`common/glass-core.js`, partagé par le popup et Roblox, réglages de ressort de bilalgursen/liquid-glass, MIT) : un seul écouteur pour tout ce qui se clique ; largeur
   et hauteur ont deux ressorts différents, écrits dans la propriété `scale` (jamais `transform`, déjà pris par chaque composant). La boucle
   s'arrête quand tout est posé. Rien sous « animations réduites ». Une mesure de place faite pendant le survol passe par le centre de
   l'élément (`around`) : son coin a bougé. `ic()` pose une classe `i-<nom>`, qui donne son geste à chaque icône.
 - **Le coût** : un flou (`backdrop-filter`) se recalcule à chaque image. Mesuré le 28 déc. sur une fausse page d'item (RTX 3060, sans plafond) :
   2 400 images/s sans verre, 130 avec un flou sur la barre, le menu, les tableaux et le trade ouvert, 1 380 une fois réservé à ce qui s'ouvre
-  par-dessus. Les grands tableaux flous montraient aussi des coutures. Depuis, seuls les grands
-  panneaux (`SLAB`, page-glass.js : trois sur la page des trades) ont leur vitre ; jamais une vignette ni une ligne. 60 images/s mesurées sur un profil, le catalogue et les trades. Les lentilles sont partagées par taille, et seul leur tour est calculé.
-- **Le fond** (`common/skin.js`, `rnBackdrop`) : un fond presque noir et trois lueurs, en dégradé CSS ; aucune image. Elles donnent au verre des couleurs à rassembler sur ses bords. Les plis de matière
-  en `.webp` sont partis le même jour (« pas super propre »). La barre du haut de Roblox repeint le même fond et se dissipe par un masque.
+  par-dessus. Les grands tableaux flous montraient aussi des coutures. Jamais de flou sur une vignette ni une ligne. 60 images/s mesurées sur un profil, le catalogue et les trades. Les lentilles sont partagées par taille, et seul leur tour est calculé.
+- **Le fond** : uni. Dans RoNote, un presque-noir à peine éclairé d'en haut (`CALME`, skin.js) ; sur Roblox, celui de la page, qu'on ne repeint pas. Les trois lueurs et le
+  réglage `glassBg` ont été retirés le 28 déc. au soir (MYd n'en voyait pas l'intérêt).
+- **Les boutons** (`gel` et `jellies()`, page-glass.js ; « du verre épais » dans glass.css) : tout est en `box-shadow` intérieures, un fil de lumière en haut à gauche qui ressort en bas à droite,
+  plus une lumière qui suit la souris (`--mx`, `--my`). Aucun flou : il peut y en avoir cent. Une teinte par rôle, lue dans les classes de Roblox (`bg-action-emphasis`, `btn-growth-`…).
+- **La barre du haut** est la seule vitre qui voit défiler la page. En échange, les grands panneaux n'ont leur lentille que sur une image importée (`data-rn-bg`) : avec les deux, la page des trades tombait à 30 images/s ; sans, 55 à 61.
 - **Les bruits** (`glass-core.js`, réglage `glassSound`) : une seule note par geste, à l'appui et sur un interrupteur, faite à la volée en WebAudio.
   Vers −32 dB de crête, 30 à 40 ms. La première version (cinq bulles, −20 dB, relâche et glissement compris) était « abusée » pour MYd.
 - **Sur Roblox** (`content/page-glass.js`) : le verre suit le thème officiel, ceux de Roblox Plus compris. On lit les jetons `--color-surface-*`
   du `body` (pas de liste de thèmes) et on les rend translucides dans le contenu. Un observateur sur la classe du `body` suit un changement de
-  thème sans recharger. Fond « Thème Roblox » (`glassBg: 'roblox'`) : les deux couleurs tirées de ces jetons, rangées dans `robloxBg` (sur
-  l'appareil) pour que le popup ait les mêmes. Une image importée (`page-bg.js`) pose `data-rn-bg` et passe devant.
+  thème sans recharger. Une image importée (`page-bg.js`) pose `data-rn-bg` et passe devant.
 - **Avant la première image** (28 déc.) : la feuille attendait la fin du HTML pour lire le thème, et le Roblox d'origine s'affichait 0,6 à 1 s.
   Les couleurs de la dernière visite (`robloxLook`, et `robloxVeil` pour une image importée) servent d'emblée, puis sont relues une fois la
   page prête. La feuille est le dernier enfant de `<html>` : les CSS de Roblox qui arrivent ensuite dans le `<head>` ne passent pas devant.

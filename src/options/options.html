@@ -12,7 +12,7 @@
 <div class="shell">
   <aside class="side">
     <div class="brand">
-      <span class="brand-ic"><img src="../icons/icon32.png" alt="" width="26" height="26"></span>
+      <span class="brand-ic"><img src="../icons/logo.svg" alt="" width="40" height="40"></span>
       <div>
         <div class="name">RoNote</div>
         <div class="sub">Réglages</div>
@@ -280,7 +280,7 @@
         <span><b>Les contre-offres passent outre les filtres</b><small>Une réponse à ton propre trade t'est toujours notifiée.</small></span></label>
 
       <h3 id="s-judge" data-keys="projected petit gain small win ratio juger qualité">Fausses joies</h3>
-      <p class="hint top">Le verdict et le son d'une notification disent si le trade est bon. Deux corrections évitent de s'emballer pour rien ; les filtres ci-dessus en tiennent compte.</p>
+      <p class="hint first">Le verdict et le son d'une notification disent si le trade est bon. Deux corrections évitent de s'emballer pour rien ; les filtres ci-dessus en tiennent compte.</p>
       <label class="row" data-keys="projected rap gonflé piège trap"><span><b>Projected reçu</b><small>Un objet projected sans value Rolimon's est compté à son RAP, gonflé. Dans la notification, il ne compte que pour cette part : un trade qui n'est gagnant que grâce à lui devient « Piège projected ».</small></span>
         <select id="projectedKeep">
           <option value="0">Compté à 0 %</option>
@@ -332,7 +332,7 @@
         <span><b>Envoi rapide : mes objets récents</b><small>RoNote premium Insider ou Elite : sous « Trade with … », les objets que tu as mis récemment de ton côté ; un clic les remet dans ton offre. Gardé seulement sur cet ordinateur ; le couper efface l'historique.</small></span></label>
 
       <h3 id="s-outbound">Suivi de mes envois</h3>
-      <p class="hint top">Un trade suivi te prévient dès qu'il change d'état. Épingle-le depuis l'onglet Envoyés du popup, ou laisse RoNote le faire.</p>
+      <p class="hint first">Un trade suivi te prévient dès qu'il change d'état. Épingle-le depuis l'onglet Envoyés du popup, ou laisse RoNote le faire.</p>
       <label class="row switch" data-needs="watchOutbound"><input type="checkbox" id="autoTrackCounters">
         <span><b>Suivre mes contre-offres</b><small>Quand tu contres un trade, ta proposition est suivie : tu es averti s'il la re-contre.</small></span></label>
       <label class="row switch" data-needs="watchOutbound"><input type="checkbox" id="autoTrackOutbound">
@@ -344,7 +344,7 @@
       <p class="hint">Grisé ? Le suivi demande l'alerte « On répond à un de mes envois ». <a href="#s-events">Alertes</a></p>
 
       <h3 id="s-autocode" data-keys="2fa 2sv authentificateur authenticator code totp mot de passe password verification">Code 2FA automatique</h3>
-      <p class="hint top">Quand Roblox demande le code 2FA dans RoNote, tu tapes ton mot de passe RoNote au lieu de sortir ton téléphone. La clé reste chiffrée sur tes PC, n'est envoyée nulle part, et ton mot de passe n'est gardé nulle part.</p>
+      <p class="hint first">Quand Roblox demande le code 2FA dans RoNote, tu tapes ton mot de passe RoNote au lieu de sortir ton téléphone. La clé reste chiffrée sur tes PC, n'est envoyée nulle part, et ton mot de passe n'est gardé nulle part.</p>
       <div id="autocode"></div>
     </section>
 
@@ -663,16 +663,6 @@
         <span><b>Sur roblox.com</b><small>Le voile y prend la couleur de ton thème Roblox, pour que le texte reste lisible.</small></span></label>
       <label class="row switch" data-keys="arrière-plan fond background popup"><input type="checkbox" id="pageBgApp">
         <span><b>Dans RoNote</b><small>Le popup, la barre latérale, cette page et le Mass send.</small></span></label>
-      <div class="row src-row glass-only" id="glass-row" data-keys="liquid glass verre fond wallpaper mac apple" hidden>
-        <span><b>Fond du verre</b><small>Sans image, ce qu'on voit à travers les vitres. « Thème Roblox » prend les couleurs du thème choisi sur ton compte Roblox, et change avec lui.</small></span>
-        <div class="seg" role="radiogroup" aria-label="Fond du verre">
-          <label><input type="radio" name="glassBg" value="lac"><span>Nuit</span></label>
-          <label><input type="radio" name="glassBg" value="aube"><span>Prune</span></label>
-          <label><input type="radio" name="glassBg" value="sauge"><span>Sauge</span></label>
-          <label><input type="radio" name="glassBg" value="graphite"><span>Graphite</span></label>
-          <label><input type="radio" name="glassBg" value="roblox"><span>Thème Roblox</span></label>
-        </div>
-      </div>
 
       <h3>Repères sur les objets</h3>
       <label class="row switch" data-needs="useRolimons" data-keys="diamant diamond rare"><input type="checkbox" id="showRare">
@@ -699,7 +689,7 @@
         <span><b>Signaler les inventaires qui ont bougé</b><small>Quand tu ouvres l'éditeur de trade ou lances un Mass send, RoNote lit l'inventaire des autres joueurs. Il l'envoie aussi à neuronal.live, qui voit plus vite s'ils ont tradé. Ni ton compte ni ton inventaire n'y sont, et Neuronal ne garde pas ces listes.</small></span></label>
 
       <h3>Premium</h3>
-      <p class="hint top" data-keys="premium abonnement subscription discord clé key deals profils profiles">Les fiches Neuronal, les Profils et les Deals sont réservés aux abonnés du Discord Neuronal. Tout le reste de RoNote reste gratuit, et la contribution au réseau reste un choix à part.</p>
+      <p class="hint first" data-keys="premium abonnement subscription discord clé key deals profils profiles">Les fiches Neuronal, les Profils et les Deals sont réservés aux abonnés du Discord Neuronal. Tout le reste de RoNote reste gratuit, et la contribution au réseau reste un choix à part.</p>
       <div id="premium" class="premium" aria-live="polite"></div>
     </section>
 
@@ -744,7 +734,7 @@
     <!-- ============================ Quoi de neuf =========================== -->
     <section class="card" id="s-news">
       <h2><i data-ic="sparkle"></i>Quoi de neuf</h2>
-      <p class="hint top">Chaque mise à jour de RoNote, de la plus récente à la plus ancienne.</p>
+      <p class="hint first">Chaque mise à jour de RoNote, de la plus récente à la plus ancienne.</p>
       <div class="news" id="news"></div>
     </section>
 
