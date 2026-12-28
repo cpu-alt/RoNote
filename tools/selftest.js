@@ -1207,6 +1207,25 @@ try {
     check('tracker : une heure et demie de décalage en Inde', tk.localSpan(20, 4, -330), ['1:30', '5:30']);
   }
 
+  group("Trade ads de Rolimon's : le joueur à côté du pseudo");
+  {
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;top:0;left:0;width:1000px;height:600px';   // à l'écran : le script ne demande rien ailleurs
+    f.src = 'preview/rolimons-ads.html';
+    document.body.append(f);
+    await new Promise(r => { f.onload = r; });
+    const w = f.contentWindow, d = f.contentDocument, read = () => [...d.querySelectorAll('.rn-ad')].map(x => x.textContent.trim());
+    const wait = (n) => new Promise((r) => { const t0 = Date.now(), i = setInterval(() => { if (read().length >= n || Date.now() - t0 > 6000) { clearInterval(i); r(); } }, 50); });
+    await wait(3);
+    check('trade ads et value de chaque joueur à l’écran', read(), ['Trade Ads 1,284 Value 412,500', 'Trade Ads 612 Value 95,000', 'Trade Ads 37 Value 7,300,000']);
+    check('rien de demandé hors de l’écran, ni pour un joueur déjà connu', w.asked, [1, 2]);
+    w.page2();
+    await wait(3);
+    check('nouvelle page d’annonces : inventaire privé marqué, joueur déjà lu pas redemandé', [read(), w.asked],
+      [['Trade Ads 20,417 Value 128,450,000', 'Trade Ads 5 Value -', 'Trade Ads 1,284 Value 412,500'], [1, 2, 4, 3]]);
+    f.remove();
+  }
+
   group('Page Transactions : le même item sur une ligne');
   {
     const f = document.createElement('iframe');

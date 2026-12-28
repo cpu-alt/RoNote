@@ -50,7 +50,7 @@ réglages ou le suivi des trades. Pour ce qu'une option a envoyé ailleurs, voir
 | Site | Pourquoi | Ce qu'il reçoit |
 |---|---|---|
 | Roblox (`roblox.com` et ses serveurs d'images) | Trades, items, profils, prix, ventes, messages, avatar | La demande, avec la session Roblox de ton navigateur, comme quand tu visites le site |
-| Rolimon's (`rolimons.com`) | Values des items, historiques de prix, deals, profils publics des joueurs | La page demandée. Pour un profil, l'identifiant Roblox public du joueur : le tien pour le portefeuille et « Mon année », le sien pour une fiche |
+| Rolimon's (`rolimons.com`) | Values des items, historiques de prix, deals, profils publics des joueurs | La page demandée. Pour un profil, l'identifiant Roblox public du joueur : le tien pour le portefeuille et « Mon année », le sien pour une fiche ou pour une trade ad affichée sur rolimons.com |
 
 Rolimon's **se coupe** dans les réglages : RoNote utilise alors le RAP donné par Roblox.
 

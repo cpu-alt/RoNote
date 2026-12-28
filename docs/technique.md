@@ -1611,6 +1611,15 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
 `chat.js` pose sur le panneau Chat. Les shadow roots sont fermés : pour le tester, utiliser
 `tools/preview/chat.html` (faux worker, vraies vignettes en `data:`).
 
+## Les joueurs des trade ads Rolimon's (`content/rolimons-ads.js`, 28 déc.)
+
+Sur `rolimons.com/trades` et `/itemtrades/<item>` : trade ads publiées (`num_trade_ads`) et value de chaque auteur, à côté du
+pseudo. Les deux viennent de `playerinfo`, un appel par joueur ; la page n'a pas ces chiffres et son API lui est fermée (CORS),
+donc tout passe par le worker (`ronote:ad-player`). Une page montre 40 annonces de 40 joueurs, et l'API Rolimon's est tenue à
+12 appels par minute pour tout RoNote (bannissement d'IP du 29 nov.) : on ne demande que les annonces à l'écran depuis 0,4 s,
+une à la fois, de haut en bas. Les 12 premières arrivent d'un coup, les suivantes toutes les 5 s environ. Gardé 6 h (`adPlayers`,
+500 joueurs). Un refus : 20 s de pause, doublées jusqu'à 5 min.
+
 ## Le compteur des trades envoyés (`noteSent`, 7 déc.)
 
 Roblox bloque l'envoi à 100 trades par **fenêtre de 24 h**, sans compteur sur le site ni en-tête dans l'API (aucune source

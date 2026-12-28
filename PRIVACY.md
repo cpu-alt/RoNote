@@ -49,7 +49,7 @@ trade tracking. For data an option sent elsewhere, see [Deleting your data](#del
 | Site | Why | What it receives |
 |---|---|---|
 | Roblox (`roblox.com` and its image servers) | Trades, items, profiles, prices, sales, messages, avatar | The request, with the Roblox session of your browser, as when you browse the site |
-| Rolimon's (`rolimons.com`) | Item values, price histories, deals, public player profiles | The page requested. For a profile, the player's public Roblox ID: yours for the portfolio and "My year", theirs for a card |
+| Rolimon's (`rolimons.com`) | Item values, price histories, deals, public player profiles | The page requested. For a profile, the player's public Roblox ID: yours for the portfolio and "My year", theirs for a card or for a trade ad shown on rolimons.com |
 
 Rolimon's can be **turned off** in the settings: RoNote then uses the RAP given by Roblox.
 

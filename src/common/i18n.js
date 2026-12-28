@@ -431,6 +431,8 @@ const EN = {
   "Rolimon's est injoignable.": "Rolimon's is unreachable.",
   "Données de rolimons.com/deals, en direct. Un clic ouvre l'item sur Roblox.": "Data from rolimons.com/deals, live. A click opens the item on Roblox.",
   "Mon profit sur Rolimon's": "My profit on Rolimon's",
+  "Les joueurs des trade ads": "The players behind trade ads",
+  "Sur rolimons.com, à côté du pseudo de chaque trade ad : combien le joueur en a publié, et sa value.": "On rolimons.com, next to the name on each trade ad: how many the player has posted, and their value.",
   "Sur ta page joueur Rolimon's, sous chaque item : depuis quand tu l'as, et ce qu'il a pris ou perdu (value, sinon RAP) depuis.": "On your Rolimon's player page, under each item: how long you have had it, and what it gained or lost (value, or RAP) since.",
   "Roblox plus fluide": "Smoother Roblox",
   "Pages prêtes au survol": "Pages ready on hover",

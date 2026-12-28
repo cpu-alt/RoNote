@@ -78,6 +78,7 @@ export const DEFAULTS = {
   // --- Valeurs / analyse -------------------------------------------------
   useRolimons: true,          // cotes Rolimon's (repli RAP si indispo)
   rolimonsProfit: true,       // ma page joueur Rolimon's : profit de chaque item depuis que je l'ai (content/rolimons-profit.js)
+  rolimonsAds: true,          // trade ads de rolimons.com : trade ads publiées et value de chaque joueur (content/rolimons-ads.js)
   robloxPrefetch: true,       // roblox.com plus fluide (content/smooth.js) : la page d'un lien survolé se télécharge d'avance
   robloxLazyRender: true,     // … les cartes du catalogue hors de l'écran ne sont pas dessinées
   robloxLight: false,         // … ni animations, ni flous, ni vidéos qui démarrent seules

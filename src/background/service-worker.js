@@ -592,6 +592,8 @@ const HISTORY_TTL = 3 * 60 * 60 * 1000; // la serie Rolimon's ne bouge qu'une fo
 const ITEM_HISTORY_TTL = 6 * 60 * 60 * 1000;   // historique d'un objet (page de 1,7 Mo)
 const ITEM_HISTORY_CAP = 20;                   // objets dont l'historique reste en cache
 const PLAYER_TTL = 30 * 60 * 1000;             // profil d'un joueur ouvert depuis sa fiche
+const AD_PLAYER_TTL = 6 * 3600 * 1000;          // auteurs des trade ads Rolimon's (content/rolimons-ads.js)
+const AD_PLAYER_CAP = 500;
 const PLAYER_CAP = 30;                         // joueurs dont le profil reste en cache
 const PROFILE_ITEMS = 60;                      // objets gardés pour l'aperçu d'inventaire d'un profil
 const PLAYER_HISTORY_TTL = 6 * 60 * 60 * 1000; // courbe d'inventaire d'un joueur (page Rolimon's)
@@ -2221,6 +2223,16 @@ async function handleMessage(msg, sender = null) {
       if (!await rolimonsOn()) return { error: t("Rolimon's est désactivé dans les réglages") };
       return readThrough({ key: 'itemHistory', id, field: 'data', as: 'history', ttl: ITEM_HISTORY_TTL, cap: ITEM_HISTORY_CAP },
         () => api.getItemHistory(id));
+    }
+
+    // L'auteur d'une trade ad sur rolimons.com : combien il en a publié, et sa value (content/rolimons-ads.js).
+    case 'ronote:ad-player': {
+      const id = Number(msg.userId);
+      if (!id || !await rolimonsOn()) return { off: true };
+      return readThrough({ key: 'adPlayers', id, field: 'player', ttl: AD_PLAYER_TTL, cap: AD_PLAYER_CAP }, async () => {
+        const p = await api.getPlayerInfo(id);
+        return { ads: p.ads, value: p.value, rap: p.rap, private: p.private };
+      });
     }
 
     // Le profit par item de ma page Rolimon's (content/rolimons-profit.js, background/profit.js).

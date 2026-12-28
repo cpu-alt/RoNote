@@ -137,6 +137,17 @@
       ],
       "run_at": "document_idle",
       "all_frames": false
+    },
+    {
+      "matches": [
+        "https://www.rolimons.com/trades*",
+        "https://www.rolimons.com/itemtrades/*"
+      ],
+      "js": [
+        "content/rolimons-ads.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
     }
   ]
 }
