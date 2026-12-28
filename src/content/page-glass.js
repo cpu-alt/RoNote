@@ -70,10 +70,10 @@
     return { page, high: get('--color-surface-300', '--color-surface-200') || page, accent: get('--color-action-emphasis-background', '--color-system-emphasis') || [51, 95, 255] };
   }
 
-  /** Le fond en deux couleurs, « r,g,b » : la page et sa lueur. Un thème clair reste clair, sauf `dark` : le popup écrit en blanc. */
+  /** Le fond en couleurs « r,g,b » : la page et ses lueurs (une ou trois). Un thème clair reste clair, sauf `dark` : le popup écrit en blanc. */
   function duo({ page, high, accent }, bg, dark) {
-    const night = [10, 12, 20], picked = sky.FONDS[bg]?.map(c => c.split(',').map(Number)), clear = light(page);
-    if (clear && !dark) return [.05, .24].map(k => String(mix([255, 255, 255], picked?.[1] ?? accent, k)));
+    const night = [8, 9, 13], picked = sky.FONDS[bg]?.map(c => c.split(',').map(Number)), clear = light(page), white = [255, 255, 255];
+    if (clear && !dark) return [mix(white, picked?.[1] ?? accent, .05), ...(picked?.slice(1) ?? [accent]).map(c => mix(white, c, .3))].map(String);
     return (picked ?? (clear ? [mix(night, accent, .1), mix(night, accent, .38)] : [mix(page, night, .45), mix(high, accent, .22)])).map(String);
   }
 
@@ -82,7 +82,7 @@
   function sheet(p) {
     const own = settings.glassBg === 'roblox', pale = light(p.page);
     // Le verre prend la teinte du thème : franchement sur son propre fond, à peine sur une autre image.
-    const tint = pale ? mix([255, 255, 255], p.high, .3) : mix([11, 15, 28], mix(p.page, [0, 0, 0], .25), own ? .75 : .15);
+    const tint = pale ? mix([255, 255, 255], p.high, .3) : mix([14, 15, 20], mix(p.page, [0, 0, 0], .25), own ? .75 : .1);
     const shine = pale ? '255,255,255' : String(mix([240, 244, 255], p.accent, own ? .12 : .04));
     if (settings.uiTheme === 'void' && !pale) return hollow();
     const v = { tint, shine, pale,
@@ -90,7 +90,8 @@
       edge: pale ? 'rgba(0,0,0,.08)' : 'rgba(255,255,255,.12)' };
     v.frost = (a, blur) => `background:rgba(${tint},${a})!important;backdrop-filter:blur(${blur}px) saturate(1.4)`;
     // La lentille (common/glass-core.js) veut un flou court : plus fort, il efface la déviation du bord.
-    v.lens = (a, blur) => `background:rgba(${tint},${a})!important;backdrop-filter:blur(${blur}px) var(--gl-lens, ) saturate(1.45)`;
+    v.lens = (a, blur) => `background:rgba(${tint},${a})!important;backdrop-filter:blur(${blur}px) var(--gl-lens,saturate(1.5))`;
+    v.pane = `background:rgba(${tint},${pale ? .4 : .5});backdrop-filter:blur(9px) var(--gl-under,saturate(1.5))`;
     v.glow = (size) => `radial-gradient(${size}px circle at var(--mx,-400px) var(--my,-400px),rgba(255,255,255,${pale ? .5 : .16}),transparent)`;
     v.drop = (a) => `background:linear-gradient(rgba(${shine},${pale ? .8 : a}),rgba(${shine},${pale ? .5 : (a * .45).toFixed(2)}))!important`;
     v.card = `background:rgba(${shine},${pale ? .42 : .09})!important`;
@@ -101,7 +102,7 @@
   function hollow() {
     const tint = '7,7,10', shine = '222,219,255', full = `background:rgba(${tint},.96)!important;backdrop-filter:none`;
     return { tint, shine, pale: false, void: true, rim: `inset 0 0 0 1px rgba(${shine},.13)`, edge: `rgba(${shine},.13)`,
-      frost: () => full, lens: () => full, glow: (size) => `radial-gradient(${size}px circle at var(--mx,-400px) var(--my,-400px),rgba(${shine},.2),transparent)`,
+      frost: () => full, lens: () => full, pane: `background:rgba(${tint},.96)`, glow: (size) => `radial-gradient(${size}px circle at var(--mx,-400px) var(--my,-400px),rgba(${shine},.2),transparent)`,
       drop: () => `background:radial-gradient(70% 62% at 50% 112%,rgba(${shine},.55),rgba(150,138,240,.2) 58%,transparent),#0b0b10!important`,
       card: 'background:#08080b!important' };
   }
@@ -113,6 +114,8 @@
   // Ce qui s'ouvre par-dessus la page. Le flou d'abord : ces pièces sont seules à l'écran.
   const OVER = `.foundation-web-menu,.filters-modal-container,.tab-horizontal-submenu,.notification-stream-base,.modal-content,.popover:not(:has(>.popover-content:only-child)),.popover>.popover-content:only-child,.dropdown-menu,
     [class*="shadow-transient"][class*="bg-surface-"],:is([role=dialog],[role=alertdialog],[role=menu],[role=listbox])[class*="bg-surface-"],section.react-chat-dialog-shell,section.react-chat-top-radius,[class*="friend-tile-dropdown"]>div`;
+  // Les grands panneaux du contenu : peu nombreux, et rien ne s'y déroule par-dessus le voisin.
+  const SLAB = `.content :is(.trade-row-list,.trade-list-detail-offer,.section-content:not(:has(.input-dropdown-btn,.dropdown-menu,.section-content)),.group-section-content,.stack-row,.messages-list)`;
   const BTN = `:is(.content,main) :is(button.foundation-web-button,a.foundation-web-button[class*="bg-action-"],.foundation-web-icon-button[class*="bg-action-"],button.MuiButton-root,button[class*="bg-shift-"],button[class*="bg-inverse-surface"],.topic,[class*="btn-secondary-"]:not(.btn-more),[class*="btn-control-"],[class*="btn-primary-"],[class*="btn-cta-"],[class*="btn-growth-"]),
     .modal-content [class*="btn-"],[role=dialog] button.foundation-web-button`;
 
@@ -129,7 +132,7 @@
       @keyframes rn-hole{from{transform:${SPIN} rotate(0deg)}to{transform:${SPIN} rotate(360deg)}}`;
 
   function pageCss(p) {
-    const { tint, shine, rim, edge, frost, lens, glow, drop, card, pale, void: empty } = sheet(p);
+    const { tint, shine, rim, edge, frost, lens, pane, glow, drop, card, pale, void: empty } = sheet(p);
     const back = empty ? sky.VIDE : sky.paint(duo(p, settings.glassBg)), mine = 'html[data-rn-bg]';
     return `
       html:not([data-rn-bg]) body{background:transparent!important}
@@ -154,13 +157,16 @@
       .rbx-header .navbar-search{background:none!important}
       #navbar-search-input{border-radius:99px!important;box-shadow:${rim}}
       :is(${PANE}){background:none!important;border-color:transparent!important;box-shadow:none!important}
-      :is(${PANE})::before{content:"";position:absolute;inset:8px 0 8px 8px;z-index:-1;pointer-events:none;border-radius:24px;background:rgba(${pale ? '255,255,255,.55' : empty ? tint : `${shine},.055`});box-shadow:${rim}}
-      ${mine} :is(${PANE})::before{background:rgba(${tint},.6)}
+      :is(${PANE})::before{content:"";position:absolute;inset:8px 0 8px 8px;z-index:-1;pointer-events:none;border-radius:24px;${pane};box-shadow:${rim}}
       .left-nav>div{padding-top:8px;clip-path:inset(8px 0 8px 8px round 24px)}
       .left-nav>div{scrollbar-width:none!important}
       .left-nav a{border-radius:14px!important;transition:background .22s}
       .left-nav a[class*="bg-shift-"]{${drop(.24)};box-shadow:${rim},0 3px 10px rgba(0,0,0,.16)}
 
+      ${empty ? '' : `${SLAB}{${lens(pale ? .4 : .5, 9)};border:0!important;border-radius:22px!important;box-shadow:${rim},0 10px 28px rgba(0,0,0,${pale ? .08 : .24})}
+      /* La lentille porte déjà le ton et l'arête (common/glass-core.js). */
+      [data-lens]:is(${SLAB}),:is(${PANE})[data-lens]::before{background:rgba(${tint},${pale ? 0 : .12})!important;box-shadow:0 10px 28px rgba(0,0,0,${pale ? .08 : .24})!important}
+      .trade-list-detail-offer{padding:16px 18px!important;margin-bottom:16px}`}
       ${OVER}{${lens(.62, 15)};border-color:${edge}!important;border-radius:18px;box-shadow:${rim},0 18px 44px rgba(0,0,0,.34)}
       section.react-chat-dialog-shell,section.react-chat-top-radius{border-radius:18px 0 0 18px}
       .notification-stream-base{overflow:hidden}
@@ -217,7 +223,8 @@
       ${BTN}{border-radius:99px!important;box-shadow:${rim},0 2px 7px rgba(0,0,0,.15);transition:background .22s,filter .22s}
 
       /* Rien à voir : ces animations préviennent qu'une vitre vient d'apparaître, sans surveiller la page entière. */
-      ${OVER}{animation:rn-gl-lens 1ms}
+      ${OVER},${SLAB},${PANE}{animation:rn-gl-lens 1ms}
+      [data-lens]:is(${OVER}){background:rgba(${tint},${pale ? .3 : .34})!important}
       @keyframes rn-gl-lens{from{outline-color:transparent}}
 
       ::view-transition-group(*){animation-duration:.25s}
@@ -504,7 +511,7 @@
       G.touch({ ...feel, root, selector: 'button, a.b' });
     }, { passive: true, capture: true, signal: kill.signal });
   }
-  const worn = (e) => { if (e.animationName === 'rn-gl-lens' && !e.pseudoElement) glass?.add(e.target); };
+  const worn = (e) => { if (e.animationName === 'rn-gl-lens' && !e.pseudoElement) glass?.add(e.target, light((seen || palette()).page) ? 'milk' : 'frost', e.target.matches(PANE) ? { w: 8, h: 16, r: 24 } : null); };
   function off() { look = ''; day(false); glass?.stop(); glass = null; mark?.remove(); document.removeEventListener('animationstart', worn, { capture: true }); coat.replaceSync(''); style?.remove(); themes?.disconnect(); themes = null; kill?.abort(); kill = null; }
 
   B.storage.local.get(['settings', 'robloxLook']).then(got => { settings = got?.settings || {}; seen = got?.robloxLook || null; apply(); }).catch(() => {});

@@ -52,7 +52,7 @@
 
 [data-matter=void] :is(.top .me, .actions, #rail, .foot, .shell > .side, .saved) { border: 1px solid transparent; backdrop-filter: none; box-shadow: var(--gl-drop); }
 [data-matter=void] .top .me:is(:hover, [aria-expanded="true"]) { background: var(--gl-plate); }
-[data-matter=void] :is(.panel, .jr-day, .tc, .w-hero, .z-hero, .p-hero, .ls, .cf-table, .rc-open, .w-sh-chart, .h-tiles, .w-tiles, .h-news, .ph-card, .group, .hero, .theme, .dg-tile, .diag-more) { border-color: var(--line); box-shadow: none; }
+[data-matter=void] :is(.panel, .jr-day, .tc, .w-hero, .z-hero, .p-hero, .ls, .cf-table, .rc-open, .w-sh-chart, .h-tiles, .w-tiles, .h-news, .ph-card, .group, .hero, .theme, .dg-tile, .diag-more, .shell > .side) { border: 1px solid var(--line); backdrop-filter: none; box-shadow: none; }
 [data-matter=void] :is(.tc, .panel, .w-hero, .h-news, .ph-card, .group, .hero, .theme), [data-matter=void] :is(.tc, .h-news, .ph-card, .theme):hover { border-color: transparent; }
 [data-matter=void] :is(.hero .dg-tile, .hero .diag-more, .group .theme, .panel .panel) { background: var(--surface-2); border-color: var(--line); }
 [data-matter=void] .theme[aria-pressed=true] { border-color: var(--accent); }
@@ -65,11 +65,11 @@
 [data-matter=void][data-page=popup] body { --gl-bg: #000; }
 @media (min-width: 400px) {
   [data-matter=void][data-page=popup] body::after {
-    inset: auto 0 -1px calc(var(--rail-x) + var(--rail-w)); height: calc(var(--foot-h) + 21px); clip-path: none; mask: none;
+    inset: auto 0 -1px calc(var(--rail-x) + var(--rail-w)); height: calc(var(--foot-h) + 21px); mask: none; backdrop-filter: none;
     background: radial-gradient(46% 5px at 50% 20px, rgba(255, 255, 255, .8), transparent),
       radial-gradient(160% 170px at 50% 190px, #000 99.2%, rgba(203, 198, 255, .5) 100%, rgba(150, 138, 240, .2) 101.4%, transparent 111%);
   }
-  [data-matter=void] body::before { mask: linear-gradient(#000 calc(var(--band-h) * .8), transparent calc(var(--band-h) + 6px)); }
+  [data-matter=void] body::before { background: #000; backdrop-filter: none; mask: linear-gradient(#000 calc(var(--band-h) * .8), transparent calc(var(--band-h) + 6px)); }
   [data-matter=void] :is(.foot, #rail ~ .foot) { border-color: transparent; background: none; box-shadow: none; }
 }
 

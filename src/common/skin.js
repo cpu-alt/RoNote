@@ -11,9 +11,11 @@
  * passe comme script de contenu (sans <script>, il ne fait que les publier).
  */
 (() => {
-  // [le fond, la lumière] : une couleur profonde et une lueur en haut, rien d'autre.
-  const FONDS = { lac: ['15,19,31', '40,62,104'], graphite: ['17,18,21', '54,57,66'], aube: ['23,16,29', '82,50,88'], sauge: ['13,21,20', '36,74,68'] };
-  const paint = ([deep, soft]) => `radial-gradient(110% 80% at 72% -10%,rgb(${soft}),rgba(${soft},0) 72%),radial-gradient(80% 60% at 4% 108%,rgba(${soft},.42),rgba(${soft},0) 72%),rgb(${deep})`;
+  // [le fond, trois lueurs] : presque noir, et de quoi donner au verre des couleurs à rassembler sur ses bords.
+  const FONDS = { lac: ['7,8,12', '43,98,255', '136,58,255', '0,178,214'], graphite: ['8,9,11', '112,120,138', '74,80,94', '150,158,174'],
+    aube: ['11,7,13', '226,58,150', '124,66,255', '255,112,84'], sauge: ['6,10,10', '16,178,132', '28,110,230', '130,200,96'] };
+  const orb = (at, size, c, a) => `radial-gradient(circle ${size}vmax at ${at},rgba(${c},${a}),rgba(${c},${(a * .55).toFixed(2)}) 38%,rgba(${c},0))`;
+  const paint = ([deep, one, two = one, three = one]) => `${orb('88% 4%', 42, one, .78)},${orb('8% 58%', 40, two, .66)},${orb('80% 104%', 38, three, .56)},rgb(${deep})`;
   // Void : du noir, et l'horizon d'une planète qu'un astre éclaire par-derrière, éteint vers les côtés.
   const VIDE = 'linear-gradient(90deg,#000,transparent 38%,transparent 62%,#000),radial-gradient(90% 60% at 50% 154%,#000 98.6%,rgba(233,231,255,.5) 99.4%,rgba(130,118,226,.24) 100.8%,rgba(96,84,190,.09) 116%,transparent 150%),#000';
   // Un stud vu de dessus, éclairé d'en haut à gauche : en noir et blanc translucides, il prend la couleur de sa brique.

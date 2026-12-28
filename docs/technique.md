@@ -1616,11 +1616,15 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
 - **Posé par-dessus Neuronal** : `uiTheme: 'glass'` garde `data-ui=neuronal` et ajoute `data-skin=glass`. `skin.js` est un script classique du
   `<head>` : il relit le dernier style de localStorage, donc la fenêtre s'ouvre sans éclair ; feuille et script ne sont chargés que
   sous ce style. Trois thèmes seulement (options/themes.js) : Neuronal, Liquid Glass, Classique ; chacun règle Roblox ET l'interface.
-- **La déviation** (`glass-core.js`, `lenses()`) : `backdrop-filter: url(#filtre)`, une image de déplacement calculée à la taille de l'élément (bord courbe de 20 px),
-  trois passages décalés pour les couleurs, un filet de lumière. Chromium seul ; Firefox garde le flou. Technique vue chez
-  shuding/liquid-glass et archisvaze/liquid-glass (MIT), code réécrit. Un filtre redessiné doit changer d'identifiant.
-- **Pièges** : `mask`, `opacity` ou `filter` sur un parent isolent ses enfants, leur `backdrop-filter` ne voit plus le fond ; d'où le
-  fondu sous les vitres repeint par `body::before/::after`, et les entrées animées coupées. `prefers-reduced-transparency` est ignoré
+- **La lentille** (`glass-core.js`, `lenses()`, refaite le 28 déc. au soir) : `backdrop-filter: blur() url(#filtre)`. Le filtre dévie (carte de déplacement, rouge et
+  vert), ramène le milieu vers le sombre (`tone`), et repose sur l'arête les couleurs de derrière, saturées (canal bleu de la carte). Rendu, ton et ressorts d'après
+  bilalgursen/liquid-glass (MIT), qui le dessine en WebGL sur une copie de la page ; idée de la carte : shuding, archisvaze (MIT). Trois verres (`GLASS`) :
+  `clear` flotte, `frost` porte du texte, `milk` va sur une page claire. La carte est en neuf morceaux : coins fixes, côtés étirés, milieu uni ; les mêmes images
+  servent à toutes les tailles d'un même arrondi, une carte qui change de hauteur ne recalcule rien. Chromium seul ; Firefox garde un flou et une teinte.
+- **Une vitre dans une vitre ne voit rien** : un élément à `backdrop-filter` isole ses enfants. Une seule épaisseur, donc (`FROST` sans parent `FROST`, glass.js), et
+  `--gl-lens` est déclarée non héritée. Même raison : l'écran qui arrive glisse sans se fondre (une opacité sur la liste éteindrait toutes ses vitres).
+- **Pièges** : `mask`, `opacity` ou `filter` sur un parent isolent ses enfants, leur `backdrop-filter` ne voit plus le fond ; d'où les
+  entrées animées coupées ; sous les vitres du haut et du bas, la liste se trouble par `body::before/::after` (un flou masqué). `prefers-reduced-transparency` est ignoré
   exprès : Windows le met dès qu'on coupe ses effets de transparence, et le thème devenait opaque.
 - **Mesuré** : 60 images/s en défilant dans 25 trades, comme Neuronal ; contraste des textes relevé sur les quatre fonds.
 - **Le toucher** (`common/glass-core.js`, partagé par le popup et Roblox, réglages de ressort de bilalgursen/liquid-glass, MIT) : un seul écouteur pour tout ce qui se clique ; largeur
@@ -1629,9 +1633,9 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
   l'élément (`around`) : son coin a bougé. `ic()` pose une classe `i-<nom>`, qui donne son geste à chaque icône.
 - **Le coût** : un flou (`backdrop-filter`) se recalcule à chaque image. Mesuré le 28 déc. sur une fausse page d'item (RTX 3060, sans plafond) :
   2 400 images/s sans verre, 130 avec un flou sur la barre, le menu, les tableaux et le trade ouvert, 1 380 une fois réservé à ce qui s'ouvre
-  par-dessus. Les grands tableaux flous montraient aussi des coutures. Donc : **jamais de flou sur une pièce posée dans la page**, une teinte et
-  une arête. Les lentilles sont partagées par taille, et seul leur tour est calculé.
-- **Le fond** (`common/skin.js`, `rnBackdrop`) : deux couleurs, une lueur en haut et une en bas, en dégradé CSS ; aucune image. Les plis de matière
+  par-dessus. Les grands tableaux flous montraient aussi des coutures. Depuis, seuls les grands
+  panneaux (`SLAB`, page-glass.js : trois sur la page des trades) ont leur vitre ; jamais une vignette ni une ligne. 60 images/s mesurées sur un profil, le catalogue et les trades. Les lentilles sont partagées par taille, et seul leur tour est calculé.
+- **Le fond** (`common/skin.js`, `rnBackdrop`) : un fond presque noir et trois lueurs, en dégradé CSS ; aucune image. Elles donnent au verre des couleurs à rassembler sur ses bords. Les plis de matière
   en `.webp` sont partis le même jour (« pas super propre »). La barre du haut de Roblox repeint le même fond et se dissipe par un masque.
 - **Les bruits** (`glass-core.js`, réglage `glassSound`) : une seule note par geste, à l'appui et sur un interrupteur, faite à la volée en WebAudio.
   Vers −32 dB de crête, 30 à 40 ms. La première version (cinq bulles, −20 dB, relâche et glissement compris) était « abusée » pour MYd.

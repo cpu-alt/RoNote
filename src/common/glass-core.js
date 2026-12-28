@@ -17,14 +17,17 @@
  *  Rien au survol ni à la relâche. Le moteur audio s'endort après quelques secondes.
  *
  *  La lentille. Le bord d'une vitre dévie ce qui passe derrière : une image de
- *  déplacement (de combien et vers où, pixel par pixel), calculée à la taille de
- *  l'élément, est donnée à `backdrop-filter: url(#…)`. Les trois couleurs sont
- *  déviées un peu différemment, comme dans un vrai verre, et un filet de lumière
- *  suit l'arête. Un filtre par TAILLE, pas par élément : les lignes d'une liste
- *  partagent le même. Chromium seul le sait ; ailleurs la vitre garde son flou.
- *  D'après shuding/liquid-glass et archisvaze/liquid-glass (MIT), réécrit ici.
+ *  déplacement (de combien et vers où, pixel par pixel) est donnée à
+ *  `backdrop-filter: url(#…)`. Puis le ton : le milieu s'assombrit pour qu'on
+ *  lise dessus, et les couleurs de derrière se concentrent, vives, sur l'arête.
+ *  C'est ce liseré coloré, plus que le flou, qui fait le verre. Un filtre par
+ *  TAILLE, pas par élément. Chromium seul le sait ; ailleurs reste le flou.
  *
- *  Ressorts : formule et point de départ de bilalgursen/liquid-glass (MIT).
+ *  D'après bilalgursen/liquid-glass (MIT, © 2026 Bilal Abdullah Gürşen), pour
+ *  le rendu, le ton et les ressorts ; son verre dépoli vient de
+ *  unzoid/liquid-glass (MIT, © 2026 Glass HQ, unzoid, ktiays). Le leur est dessiné
+ *  en WebGL sur une copie de la page ; ici c'est la vraie page qui est déviée.
+ *  La carte de déplacement : idée de shuding et archisvaze/liquid-glass (MIT).
  * ==========================================================================
  */
 (() => {
@@ -168,8 +171,17 @@
 
   /* ------------------------------- la lentille ------------------------------ */
 
-  const BEZEL = 20, PULL = 42;            // largeur du bord courbe, déviation au plus fort (px)
+  // `bezel` : largeur du bord courbe ; `pull` : déviation au plus fort (px) ; `split` : ce qui sépare les trois couleurs.
+  // `lift`, `gain`, `sat` : le ton du verre dépoli (ce qui est derrière est ramené vers le sombre, ou vers le clair : le texte
+  // reste lisible sur n'importe quel fond). `rim` : la saturation et la force des couleurs que le bord concentre, et son blanc à lui.
+  const GLASS = {
+    clear: { bezel: 22, pull: 62, split: .13, lift: .035, gain: .72, sat: 1.15, rim: [1.7, 1.5, .2] },
+    frost: { bezel: 18, pull: 54, split: 0, lift: .062, gain: .38, sat: 1.2, rim: [2, 1.6, .17] },
+    milk: { bezel: 16, pull: 44, split: 0, lift: .52, gain: .44, sat: .8, rim: [1.5, .5, .55] }
+  };
   const NS = 'http://www.w3.org/2000/svg';
+  // Sans ça, une vitre posée dans une autre hériterait de sa lentille, taillée à la mauvaise taille.
+  try { CSS.registerProperty({ name: '--gl-lens', syntax: '*', inherits: false }); } catch { /* déjà fait, ou trop ancien */ }
 
   /** Distance au bord (positive dedans) et direction du bord le plus proche, pour un rectangle arrondi. */
   function edge(x, y, w, h, r) {
@@ -179,67 +191,94 @@
     return qx > qy ? [r - qx, sx, 0] : [r - qy, 0, sy];
   }
 
-  /** Les deux images du filtre : le déplacement (rouge = x, vert = y, 128 = rien) et le filet de lumière. */
-  function maps(w, h, r) {
-    const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d');
-    const move = g.createImageData(w, h), shine = g.createImageData(w, h), b = Math.min(BEZEL, w / 2, h / 2);
-    new Uint32Array(move.data.buffer).fill(0xff808080);           // le milieu ne dévie rien
-    const rim = Math.ceil(Math.max(b, r));                        // seul le tour se calcule : le milieu est plat
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      if (x === rim && y >= rim && y < h - rim && w > 2 * rim) x = w - rim;
-      const [d, nx, ny] = edge(x + .5, y + .5, w, h, r), i = (y * w + x) * 4;
-      const k = d >= b ? 0 : (1 - Math.max(0, d) / b) ** 2.2;
-      move.data[i] = 128 - 127 * nx * k; move.data[i + 1] = 128 - 127 * ny * k;
-      // La lumière vient d'en haut à gauche et ressort en bas à droite.
-      const lit = Math.abs(nx * -.5 + ny * -.866) ** 1.6, line = Math.exp(-((d - .6) ** 2) / .5) + .13 * k;
-      shine.data[i] = shine.data[i + 1] = shine.data[i + 2] = 255; shine.data[i + 3] = d < 0 ? 0 : 205 * line * (.08 + .92 * lit);
+  /**
+   * La carte d'une vitre, en morceaux : [adresse, x, y, largeur, hauteur]. Rouge et vert : la déviation (128 = rien) ; bleu :
+   * l'arête, là où la lumière s'accroche. Seul le tour compte. Une grande vitre est donc une petite dont on étire les côtés :
+   * les mêmes images servent à toutes les tailles d'un même arrondi, et rien n'est calculé quand une carte change de hauteur.
+   */
+  const baked = new Map();
+  function pieces(w, h, r, bezel) {
+    const m = Math.ceil(Math.max(r, bezel)) + 1, bw = Math.min(w, 2 * m + 2), bh = Math.min(h, 2 * m + 2), key = `${bw} ${bh} ${r} ${bezel}`, D = 2;
+    if (!baked.has(key)) {
+      const c = Object.assign(document.createElement('canvas'), { width: bw * D, height: bh * D }), g = c.getContext('2d');
+      const im = g.createImageData(bw * D, bh * D), b = Math.min(bezel, bw / 2, bh / 2);
+      for (let y = 0, i = 0; y < bh * D; y++) for (let x = 0; x < bw * D; x++, i += 4) {
+        const [d, nx, ny] = edge((x + .5) / D, (y + .5) / D, bw, bh, r), k = d >= b ? 0 : (1 - Math.max(0, d) / b) ** 2.6;
+        im.data[i] = 128 - 127 * nx * k; im.data[i + 1] = 128 - 127 * ny * k; im.data[i + 3] = 255;
+        // La lumière vient d'en haut à gauche et ressort en bas à droite ; entre les deux il en reste un peu : le bord se lit partout.
+        const lit = Math.abs(nx * -.5 + ny * -.866) ** 1.5;
+        im.data[i + 2] = 255 * Math.min(1, Math.exp(-((d - .7) ** 2) / .5) * (.34 + .66 * lit) + .2 * k * (.35 + .65 * lit));
+      }
+      g.putImageData(im, 0, 0);
+      const cut = Object.assign(document.createElement('canvas'), {}), pen = cut.getContext('2d');
+      const spans = (size, whole) => (whole ? [[0, size]] : [[0, m], [m, 1], [size - m, m]]);
+      baked.set(key, spans(bh, bh < 2 * m + 2).flatMap(([y, ch], j, rows) => spans(bw, bw < 2 * m + 2).flatMap(([x, cw], i, cols) => {
+        const midX = cols.length > 1 && i === 1, midY = rows.length > 1 && j === 1;
+        if (midX && midY) return [];                              // le milieu ne dévie rien
+        cut.width = cw * D; cut.height = ch * D;
+        pen.drawImage(c, x * D, y * D, cw * D, ch * D, 0, 0, cw * D, ch * D);
+        return [[cut.toDataURL(), i, j, midX, midY]];
+      })).sort((p, q) => (q[3] || q[4]) - (p[3] || p[4])));       // les côtés d'abord : les coins recouvrent leur raccord
     }
-    return [move, shine].map(im => { g.putImageData(im, 0, 0); return c.toDataURL(); });
+    return baked.get(key).map(([href, i, j, midX, midY]) => [href, midX ? m - 1 : i ? w - m : 0, midY ? m - 1 : j ? h - m : 0,
+      midX ? w - 2 * m + 2 : bw < 2 * m + 2 ? w : m, midY ? h - 2 * m + 2 : bh < 2 * m + 2 ? h : m]);
   }
+
+  /** Une matrice : la clarté ramenée à `lift + gain × clarté`, les couleurs gardées à `sat`. */
+  const tone = (lift, gain, sat) => [0, 1, 2].map(c => [.2126, .7152, .0722].map((l, k) => ((gain - sat) * l + (c === k ? sat : 0)).toFixed(4)).join(' ') + ` 0 ${lift}`).join(' ') + ' 0 0 0 1 0';
 
   /** Un atelier de lentilles. */
   function lenses() {
-    const worn = new Map(), cut = new Map();                      // élément -> sa taille ; taille -> filtre
+    const worn = new Map(), cut = new Map(), under = new WeakMap();   // élément -> sa taille ; taille -> filtre ; élément -> son `::before`
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('aria-hidden', 'true');
     svg.style.cssText = 'position:absolute;width:0;height:0;pointer-events:none';
     const resized = new ResizeObserver((all) => { for (const e of all) if (worn.has(e.target)) fit(e.target); });
-    let count = 0;
+    let count = 0, room = 40;
 
-    function filter(size, w, h, r) {
+    function filter(size, w, h, r, kind) {
       if (cut.has(size)) return cut.get(size).id;
-      const [move, shine] = maps(w, h, r), box = `x="0" y="0" width="${w}" height="${h}"`, f = document.createElementNS(NS, 'filter');
+      const { bezel, pull, split, lift, gain, sat, rim } = GLASS[kind], f = document.createElementNS(NS, 'filter'), map = pieces(w, h, r, bezel);
+      const bend = (by, out) => `<feDisplacementMap in="SourceGraphic" in2="m" scale="${pull * by}" xChannelSelector="R" yChannelSelector="G" result="${out}"/>`;
       // Une seule couleur gardée par passage : la matrice éteint les deux autres.
-      const pass = ['1 0 0 0 0 0 0 0 0 0 0 0 0 0 0', '0 0 0 0 0 0 1 0 0 0 0 0 0 0 0', '0 0 0 0 0 0 0 0 0 0 0 0 1 0 0'].map((m, i) =>
-        `<feDisplacementMap in="SourceGraphic" in2="m" scale="${PULL * [1.12, 1, .88][i]}" xChannelSelector="R" yChannelSelector="G"/>
-         <feColorMatrix values="${m} 0 0 0 1 0" result="c${i}"/>`).join('');
+      const rays = !split ? bend(1, 'glass') : ['1 0 0 0 0 0 0 0 0 0 0 0 0 0 0', '0 0 0 0 0 0 1 0 0 0 0 0 0 0 0', '0 0 0 0 0 0 0 0 0 0 0 0 1 0 0'].map((only, i) =>
+        `${bend(1 + split * (1 - i), 'd')}<feColorMatrix in="d" values="${only} 0 0 0 1 0" result="c${i}"/>`).join('')
+        + '<feBlend in="c0" in2="c1" mode="screen" result="rg"/><feBlend in="rg" in2="c2" mode="screen" result="glass"/>';
       // Un identifiant neuf à chaque taille : Chromium garde sinon l'ancien rendu.
       for (const [k, v] of Object.entries({ id: `gl-lens-${++count}`, x: 0, y: 0, width: w, height: h, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })) f.setAttribute(k, v);
-      f.innerHTML = `<feImage href="${move}" ${box} preserveAspectRatio="none" result="m"/>${pass}
-        <feBlend in="c0" in2="c1" mode="screen" result="rg"/><feBlend in="rg" in2="c2" mode="screen" result="glass"/>
-        <feImage href="${shine}" ${box} preserveAspectRatio="none" result="s"/><feComposite in="s" in2="glass" operator="over"/>`;
+      f.innerHTML = `<feFlood flood-color="rgb(128,128,0)" result="flat"/>${map.map(([href, x, y, pw, ph], i) => `<feImage href="${href}" x="${x}" y="${y}" width="${pw}" height="${ph}" preserveAspectRatio="none" result="p${i}"/>`).join('')}
+        <feMerge result="m"><feMergeNode in="flat"/>${map.map((_, i) => `<feMergeNode in="p${i}"/>`).join('')}</feMerge>${rays}
+        <feColorMatrix in="glass" values="${tone(rim[2], rim[1], rim[0] * rim[1])}" result="vivid"/>
+        <feColorMatrix in="m" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0" result="line"/><feComposite in="vivid" in2="line" operator="in" result="rim"/>
+        <feColorMatrix in="glass" values="${tone(lift, gain, sat)}" result="body"/><feComposite in="rim" in2="body" operator="over"/>`;
       svg.append(f); cut.set(size, f);
       return f.id;
     }
     function fit(el) {
-      const w = el.offsetWidth, h = el.offsetHeight;
+      const pane = under.get(el), w = el.offsetWidth - (pane?.w || 0), h = el.offsetHeight - (pane?.h || 0), kind = el.dataset.lens;
       if (w < 24 || h < 24) return;                               // caché, ou replié
-      const r = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, h / 2), size = `${w} ${h} ${r}`;
+      const r = Math.min(pane ? pane.r : parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, h / 2), size = `${w} ${h} ${r} ${kind}`;
       if (worn.get(el) === size) return;
       worn.set(el, size);
-      el.style.setProperty('--gl-lens', `url(#${filter(size, w, h, r)})`);
-      if (cut.size < 12) return;                                  // un panneau qu'on élargit à la souris laisse une taille par image
+      el.style.setProperty(pane ? '--gl-under' : '--gl-lens', `url(#${filter(size, w, h, r, kind)})`);
+      if (cut.size < room) return;                                // un panneau qu'on élargit à la souris laisse une taille par image
       for (const e of worn.keys()) if (!e.isConnected) { resized.unobserve(e); worn.delete(e); }
       const used = new Set(worn.values());
       for (const [k, f] of cut) if (!used.has(k)) { f.remove(); cut.delete(k); }
+      room = Math.max(40, cut.size * 2);                          // tout sert encore : inutile de recompter à chaque carte
     }
     return {
-      add(el) {
+      /**
+       * `kind` : clear (ce qui flotte), frost (les cartes), milk (sur une page claire). `data-lens` le dit aux feuilles.
+       * `pane` : la vitre est le `::before` de l'élément, plus petit que lui de `w` et `h`, arrondi à `r` (il lit `--gl-under`).
+       */
+      add(el, kind = 'clear', pane = null) {
         if (!navigator.userAgentData || worn.has(el)) return;
         if (!svg.isConnected) document.body.append(svg);
-        worn.set(el, ''); fit(el); resized.observe(el, { box: 'border-box' });
+        if (pane) under.set(el, pane);
+        el.dataset.lens = kind; worn.set(el, ''); fit(el); resized.observe(el, { box: 'border-box' });
       },
-      stop() { resized.disconnect(); for (const el of worn.keys()) el.style.removeProperty('--gl-lens'); worn.clear(); cut.clear(); svg.remove(); }
+      stop() { resized.disconnect(); for (const el of worn.keys()) { el.style.removeProperty('--gl-lens'); el.style.removeProperty('--gl-under'); delete el.dataset.lens; } worn.clear(); cut.clear(); svg.remove(); }
     };
   }
 

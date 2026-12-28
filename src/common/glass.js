@@ -12,7 +12,8 @@
  */
 import './glass-core.js';
 const { touch, glow, slide, GLIDE, around, px, sound, lenses } = globalThis.rnGlass;
-const LENSES = '.me, .actions, #rail, .foot, .shell > .side, .saved';
+// Ce qui flotte est clair, les cartes sont dépolies (glass.css) ; dans une carte, plus de verre : elle ne verrait que sa mère.
+const CLEAR = '.top .me, .actions, #rail, .foot, .saved:not(.bar .saved)', FROST = '.panel, .jr-day, .tc, .w-hero, .z-hero, .p-hero, .ls, .cf-table, .rc-open, .w-sh-chart, .h-tiles, .w-tiles, .h-news, .ph-card, .group, .hero, .shell > .side, .app > .side, .app .bar';
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /* -------------------------------- la goutte ------------------------------- */
@@ -30,13 +31,17 @@ function flow() {
   spot = to;
   Object.assign(drop.style, px(to), { opacity: 1 });
   if (!from || calm.matches) return;
-  drop.animate([px(from), px(to)], GLIDE);
+  drop.classList.add('fly');
+  const run = drop.animate([px(from), { scale: '1.16 1.1', offset: .45 }, px(to)], GLIDE), it = drop;
+  run.onfinish = () => { if (spot === to) it.classList.remove('fly'); };
   arrive(Math.sign(to.top - from.top));
 }
 
 /** L'écran suivant : un fondu court, quelques pixels depuis le côté d'où il vient. La liste entière : ses cartes ne bougent pas l'une après l'autre. */
 function arrive(way) {
-  document.getElementById('list')?.animate([{ opacity: .3, translate: `0 ${way * 7}px` }, {}], { duration: 240, easing: GLIDE.easing });
+  const list = document.getElementById('list'), glassy = document.documentElement.dataset.skin === 'glass' && !document.documentElement.dataset.matter;
+  // Une liste à demi transparente couperait ses vitres de ce qu'il y a derrière : en verre, elle glisse sans se fondre.
+  list?.animate([{ ...(!glassy && { opacity: .3 }), translate: `0 ${way * (glassy ? 14 : 7)}px` }, {}], { duration: glassy ? 320 : 240, easing: GLIDE.easing });
 }
 
 const TOUCH = 'button:not(.rail-toggle, :disabled), .btn, .join, .tab, .nav a, .seg label';
@@ -51,7 +56,12 @@ export function start() {
   if (off) return;
   const kill = new AbortController(), resized = new ResizeObserver(() => flow()), glass = lenses();
   const seen = new MutationObserver(() => { fit(); flow(); });
-  const fit = () => { if (document.documentElement.dataset.matter) return; /* plein : rien à dévier */ for (const el of document.querySelectorAll(LENSES)) glass.add(el); };
+  const fit = () => {
+    if (document.documentElement.dataset.matter) return;          // plein : rien à dévier
+    if (drop?.offsetWidth) glass.add(drop);
+    for (const el of document.querySelectorAll(CLEAR)) glass.add(el);
+    for (const el of document.querySelectorAll(FROST)) if (!el.parentElement.closest(FROST)) glass.add(el, 'frost');
+  };
   function begin() {
     const rail = document.getElementById('rail');
     if (rail) {
@@ -62,6 +72,8 @@ export function start() {
       seen.observe(rail, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
     }
     fit(); flow();
+    // Les cartes arrivent et repartent : chacune reçoit sa lentille avant d'être peinte.
+    for (const el of document.querySelectorAll('#list, main')) seen.observe(el, { childList: true, subtree: true });
   }
   if (document.body && document.readyState !== 'loading') begin(); else addEventListener('DOMContentLoaded', begin, { once: true, signal: kill.signal });
 
