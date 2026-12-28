@@ -965,6 +965,10 @@ try {
     globalThis.rnGlass.bubble(off, globalThis.rnGlass.outlet(off), 'down', .5);
     (await off.startRendering()).getChannelData(0).forEach((v, i) => { loud = Math.max(loud, Math.abs(v)); if (Math.abs(v) > .001) end = i / 48; });
     check('verre : le bruit de l’appui reste à peine audible et très court', [loud > .005 && loud < .05, end < 90], [true, true]);
+    const far = new OfflineAudioContext(1, 57600, 48000); let peak = 0, tail = 0;
+    globalThis.rnGlass.bubble(far, globalThis.rnGlass.outlet(far, true), 'down', .5, true);
+    (await far.startRendering()).getChannelData(0).forEach((v, i) => { peak = Math.max(peak, Math.abs(v)); if (i > 14400) tail = Math.max(tail, Math.abs(v)); });
+    check('void : le bruit reste aussi bas, et laisse un écho plus faible encore', [peak > .005 && peak < .05, tail > 0 && tail < peak / 4], [true, true]);
     const lens = globalThis.rnGlass.lenses(), pair = [0, 1].map(() => { const e = document.body.appendChild(document.createElement('i')); e.style.cssText = 'display:block;width:90px;height:40px;border-radius:12px'; lens.add(e); return e; });
     check('verre : deux vitres de même taille partagent la même lentille, tout part à l’arrêt', [new Set(pair.map(e => e.style.getPropertyValue('--gl-lens'))).size, (lens.stop(), pair.map(e => e.style.getPropertyValue('--gl-lens')).join(''))], [1, '']);
     pair.forEach(e => e.remove());

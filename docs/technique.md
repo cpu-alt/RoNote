@@ -1650,6 +1650,10 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
   s'ajoute, et sa feuille passe après glass.css. Surfaces pleines, donc ni flou ni lentille. Le bord éclairé (`--gl-plate`) : un dégradé rond en
   `border-box` sous un aplat en `padding-box`. Le fond est `rnBackdrop.VIDE` (skin.js), sauf dans le popup, où l'horizon passe DEVANT la liste.
   Sur Roblox, `hollow()` (page-glass.js) rend les mêmes pièces que `sheet()`. Thème Roblox clair : son texte est noir, il garde le verre clair.
+- **Le trou noir du logo** (`HOLE`, page-glass.js) : deux pseudo-éléments de `.navbar-brand`, tailles en % du logo. Le disque est un dégradé conique
+  couché en 3D dont seul le `transform` bouge ; le cœur passe devant lui, effacé vers le bas pour que le disque le croise. Absent en mode léger.
+- **Les bruits de Void** (`HOLLOW` et `outlet(ac, true)`, glass-core.js) : notes plus graves et attaque lente, dans un écho calculé (souffle qui s'éteint
+  en 0,9 s). Même plafond de volume que le verre, vérifié par le selftest.
 - **Une variable qui lit `--mx`** se déclare sur la pièce, jamais à la racine : elle y serait calculée une fois, et la lumière resterait figée.
 - **Une fenêtre qui couvre du texte** a besoin d'un fond presque plein (.8 et plus) ET d'un flou ; les cartes, elles, restent presque transparentes.
 - **Le logo** : un filtre SVG (`#gl-logo`) éclaire le relief des lettres ; `fePointLight` suit la souris quand elle passe dans la barre du haut.

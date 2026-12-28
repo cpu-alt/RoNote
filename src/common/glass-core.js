@@ -247,29 +247,39 @@
 
   /** [note de départ, d'arrivée, durée, force] : une seule note, très courte. */
   const BUBBLES = { down: [310, 220, .055, .5], on: [330, 415, .08, .42], off: [330, 262, .08, .42] };
-  function bubble(ac, out, kind, wild = Math.random()) {
-    const [from, to, dur, force] = BUBBLES[kind], tune = 1 + (wild - .5) * .08, at = ac.currentTime + .004;
+  /** En Void : plus grave, plus lent à venir, et de l'espace autour (`outlet`). */
+  const HOLLOW = { down: [208, 118, .17, .62], on: [156, 234, .22, .56], off: [234, 156, .22, .56] };
+  function bubble(ac, out, kind, wild = Math.random(), hollow = false) {
+    const [from, to, dur, force] = (hollow ? HOLLOW : BUBBLES)[kind], tune = 1 + (wild - .5) * .08, at = ac.currentTime + .004;
     const o = ac.createOscillator(), g = ac.createGain();
     o.frequency.setValueAtTime(from * tune, at); o.frequency.exponentialRampToValueAtTime(to * tune, at + dur * .8);
-    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(force, at + .01); g.gain.exponentialRampToValueAtTime(.0008, at + dur);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(force, at + (hollow ? .03 : .01)); g.gain.exponentialRampToValueAtTime(.0008, at + dur);
     o.connect(g).connect(out); o.start(at); o.stop(at + dur + .02);
   }
   /** La sortie : assourdie et très basse, un bruit de doigt et non une alerte. */
-  function outlet(ac) {
+  function outlet(ac, hollow = false) {
     const soft = ac.createBiquadFilter(), g = ac.createGain();
     soft.type = 'lowpass'; soft.frequency.value = 900; g.gain.value = .05;
     soft.connect(g).connect(ac.destination);
+    if (hollow) {
+      // L'écho d'une salle immense et vide : du souffle qui s'éteint, passé sur la note.
+      const hall = ac.createConvolver(), wet = ac.createGain(), air = ac.createBuffer(1, ac.sampleRate * .9, ac.sampleRate);
+      air.getChannelData(0).forEach((_, i, d) => { d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3; });
+      hall.buffer = air; soft.frequency.value = 620; wet.gain.value = .8;
+      soft.connect(hall).connect(wet).connect(g);
+    }
     return soft;
   }
-  let ac = null, out = null, sleep = 0;
+  let ac = null, sleep = 0;
+  const outs = {};
   const heard = {};
-  function sound(kind) {
+  function sound(kind, hollow = false) {
     const now = performance.now();
     if (now - (heard[kind] ?? -99) < 90) return;                  // deux collés feraient un clic sec
     heard[kind] = now;
     try {
-      ac ||= new AudioContext({ latencyHint: 'interactive' }); out ||= outlet(ac);
-      if (ac.state === 'suspended') ac.resume().then(() => bubble(ac, out, kind)).catch(() => {}); else bubble(ac, out, kind);
+      ac ||= new AudioContext({ latencyHint: 'interactive' }); const out = outs[hollow] ||= outlet(ac, hollow), play = () => bubble(ac, out, kind, undefined, hollow);
+      if (ac.state === 'suspended') ac.resume().then(play).catch(() => {}); else play();
       clearTimeout(sleep); sleep = setTimeout(() => ac.suspend().catch(() => {}), 5000);
     } catch { /* pas de sortie audio : le toucher suffit */ }
   }

@@ -70,7 +70,7 @@ export function start() {
   const heard = (changes) => { if (changes.settings) listen(changes.settings.newValue); };
   B?.storage?.local?.get('settings').then(got => listen(got?.settings)).catch(() => {});
   B?.storage?.onChanged?.addListener(heard);
-  const play = (kind) => { if (loud) sound(kind); };
+  const play = (kind) => { if (loud) sound(kind, document.documentElement.dataset.matter === 'void'); };
 
   touch({ selector: TOUCH, still: '#rail', play, signal: kill.signal });
   const on = (type, run) => document.addEventListener(type, run, { passive: true, capture: true, signal: kill.signal });

@@ -115,6 +115,18 @@
   const BTN = `:is(.content,main) :is(button.foundation-web-button,a.foundation-web-button[class*="bg-action-"],.foundation-web-icon-button[class*="bg-action-"],button.MuiButton-root,button[class*="bg-shift-"],button[class*="bg-inverse-surface"],.topic,[class*="btn-secondary-"]:not(.btn-more),[class*="btn-control-"],[class*="btn-primary-"],[class*="btn-cta-"],[class*="btn-growth-"]),
     .modal-content [class*="btn-"],[role=dialog] button.foundation-web-button`;
 
+  /** Void : un trou noir derrière le logo. Le disque de matière, couché, tourne ; le cœur le cache, sauf en bas, où le disque passe devant. Seul un `transform` bouge : la page n'est pas repeinte. */
+  const SPIN = 'translate(-50%,-50%) rotate(-5deg) rotateX(76deg)';
+  const HOLE = `.rbx-header .navbar-brand{position:relative;isolation:isolate;overflow:visible!important}
+      .rbx-header .navbar-brand::before,.rbx-header .navbar-brand::after{content:""!important;display:block!important;position:absolute;left:50%;top:50%;border-radius:50%;pointer-events:none}
+      .rbx-header .navbar-brand::before{z-index:-2;width:150%;aspect-ratio:1;transform:${SPIN};
+        background:conic-gradient(#fff,rgba(150,138,240,.5) 9%,rgba(225,222,255,.9) 17%,rgba(120,108,226,.25) 31%,rgba(203,198,255,.7) 39%,rgba(130,118,226,.2) 52%,rgba(240,238,255,.85) 61%,rgba(150,138,240,.35) 70%,rgba(203,198,255,.6) 78%,rgba(110,98,216,.2) 90%,#fff);
+        mask:radial-gradient(closest-side,transparent 19%,#000 23%,rgba(0,0,0,.75) 33%,rgba(0,0,0,.95) 37%,rgba(0,0,0,.45) 50%,rgba(0,0,0,.6) 55%,rgba(0,0,0,.16) 74%,transparent)}
+      .rbx-header .navbar-brand::after{z-index:-1;width:54%;aspect-ratio:1;transform:translate(-50%,-50%) rotate(-5deg);
+        background:radial-gradient(closest-side,#000 50%,rgba(244,242,255,.95) 53%,rgba(170,160,255,.42) 58%,rgba(120,108,226,.14) 76%,transparent);mask:linear-gradient(#000 54%,transparent 64%)}
+      @media (prefers-reduced-motion:no-preference){.rbx-header .navbar-brand::before{animation:rn-hole 14s linear infinite}}
+      @keyframes rn-hole{from{transform:${SPIN} rotate(0deg)}to{transform:${SPIN} rotate(360deg)}}`;
+
   function pageCss(p) {
     const { tint, shine, rim, edge, frost, lens, glow, drop, card, pale, void: empty } = sheet(p);
     const back = empty ? sky.VIDE : sky.paint(duo(p, settings.glassBg)), mine = 'html[data-rn-bg]';
@@ -217,6 +229,7 @@
         :is(.foundation-web-menu,.filters-modal-container,.dropdown-menu,.modal-content){animation:rn-gl-open .34s cubic-bezier(.2,1.15,.35,1),rn-gl-lens 1ms}
         @keyframes rn-gl-open{from{scale:.94;translate:0 -6px}}
       }
+      ${empty && !settings.robloxLight ? HOLE : ''}
       ${hosts(p)}`;
   }
 
@@ -275,7 +288,7 @@
       <feOffset in="SourceAlpha" dy="-.7" result="up"/><feComposite in="SourceAlpha" in2="up" operator="out" result="low"/>
       <feFlood flood-color="#fff" flood-opacity="${glint}"/><feComposite in2="top" operator="in" result="top"/>
       <feFlood flood-color="#fff" flood-opacity="${glint * .5}"/><feComposite in2="low" operator="in" result="low"/>
-      <feDropShadow in="SourceAlpha" dx="0" dy="${empty ? 0 : 1.6}" stdDeviation="${empty ? 2.6 : 1.4}" flood-color="${empty ? '#b9b1ff' : '#000'}" flood-opacity="${pale ? .16 : empty ? .95 : .4}" result="cast"/>
+      <feDropShadow in="SourceAlpha" dx="0" dy="${empty ? 0 : 1.6}" stdDeviation="${empty ? 1.8 : 1.4}" flood-color="${empty ? '#b9b1ff' : '#000'}" flood-opacity="${pale ? .16 : .4}" result="cast"/>
       <feComposite in="cast" in2="SourceAlpha" operator="out" result="cast"/>
       <feMerge><feMergeNode in="cast"/><feMergeNode in="body"/><feMergeNode in="shine"/><feMergeNode in="low"/><feMergeNode in="top"/></feMerge></filter>`;
     if (!mark.isConnected) document.body.append(mark);
@@ -289,7 +302,7 @@
     const p = ready ? palette() : seen;
     if (!style) { style = document.createElement('style'); style.dataset.rn = 'page-glass'; }
     // La classe du body bouge aussi pour un menu ou une fenêtre : on ne repeint que si les couleurs ont changé.
-    const now = JSON.stringify([p, settings.glassBg, settings.uiTheme]);
+    const now = JSON.stringify([p, settings.glassBg, settings.uiTheme, settings.robloxLight]);
     if (now !== look) {
       look = now;
       style.textContent = pageCss(p);
@@ -308,7 +321,7 @@
     if (!themes) { themes = new MutationObserver(apply); themes.observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
     if (kill || settings.robloxLight) return;
     kill = new AbortController();
-    const feel = { play: (kind) => { if (settings.glassSound !== false) G.sound(kind); }, signal: kill.signal }, wired = new WeakSet();
+    const feel = { play: (kind) => { if (settings.glassSound !== false) G.sound(kind, settings.uiTheme === 'void'); }, signal: kill.signal }, wired = new WeakSet();
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
     G.touch({ ...feel, selector: 'button:not([class*="scroll"], [class*="carousel"]), a[class*="btn-"], .left-nav a, .trade-row, [role=menuitem], [role=tab], .topic' });
     G.glow({ selector: '.item-card-thumb-container, .game-card-thumb-container, .featured-game-icon-container', signal: kill.signal });
