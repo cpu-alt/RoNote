@@ -9,25 +9,18 @@ const ROOT = new URL('../../', location.href).href;   // lu avant que l'adresse 
 // Dans un morceau du site (demo-extra.js), réglages et fond de page viennent du stockage du cadre parent : un thème choisi à côté s'applique ici.
 const SHARED = parent !== window && parent.__ronoteMock?.storage;
 const tell = (o) => parent !== window && parent.postMessage({ ronoteDemo: o }, location.origin);
-const roli = await import('../../src/common/roli.js');
-const { pageDetail, analyzePage, findByName } = await import('../../src/common/page-trade.js');
+// Le faux service worker, posé avant les modules de RoNote (shim.js le lit en se chargeant) ; ses réponses sont plus bas.
+const mock = globalThis.chrome = { storage: { local: { get: async () => ({}), set: async () => {} } }, runtime: { id: 'demo', getURL: path => ROOT + 'src/' + path } };
 const { resolveItem } = await import('../../src/common/analysis.js');
+const { pageDetail, analyzePage, findByName } = await import('../../src/common/page-trade.js');
 const { INBOUND, OUTBOUND, COMPLETED, PARTNERS } = await import('./demo-offers.js');
-const json = (p) => fetch(ROOT + 'tools/fixtures/' + p).then(r => r.json());
-const [rawV3, rawV1, thumbs] = await Promise.all([
-  json('rolimons-v3-itemdetails.json'), json('rolimons-itemdetails.json'), json('thumbs.json')]);
-const catalog = { ...roli.mergeSources(roli.parseItems(rawV3), roli.parseItems(rawV1)), ratio: 1.6, changes: {}, ready: true, ts: Date.now(), stale: false };
+const { catalogue, judge, weigh, notice: written, rap } = await import('./demo-notice.js');
+const { catalog, thumbs, trade: read } = await catalogue(p => fetch(ROOT + 'tools/fixtures/' + p).then(r => r.json()));
 
-const byName = new Map(Object.entries(catalog.assets).map(([id, e]) => [roli.readEntry(e).name.trim(), id]));
-const item = (name, id = byName.get(name)) => {
-  const r = id && catalog.assets[id] ? roli.readEntry(catalog.assets[id]) : null;
-  if (!r) throw new Error('demo item missing from the catalogue: ' + name);
-  return { id, name, rap: r.rap };
-};
 const ME = 1234567890;
 const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-US');
 let nextId = 9001;
-const trade = ({ who, give, get, robux = 0 }, date, status) => ({ id: nextId++, who, robux, date, status, give: give.map(n => item(n)), get: get.map(n => item(n)) });
+const trade = (t, date, status) => ({ id: nextId++, date, status, ...read(t) });
 const done = ([give, get], i) => ({ who: PARTNERS[i % PARTNERS.length], give, get });
 /** Les listes de Roblox, par le nom que RoNote leur donne ; accepter ou refuser fait passer un trade de l'une à l'autre. */
 const LISTS = {
@@ -43,7 +36,6 @@ const card = (i) => `<li class="list-item item-card trade-item-card"><div class=
   <div class="item-card-caption"><div class="item-card-name">${esc(i.name)}</div>
   <div class="item-card-price"><span class="icon-robux-16x16"></span><span class="text-robux">${fmt(i.rap)}</span></div></div></a></div></li>`;
 const line = (label, n) => `<div class="robux-line"><span class="text-lead">${label}</span><span class="robux-line-amount"><span class="icon-robux-16x16"></span><span class="text-robux-lg robux-line-value">${fmt(n)}</span></span></div>`;
-const rap = list => list.reduce((s, i) => s + i.rap, 0);
 const offer = (id, title, list, robux = 0) => `<div class="trade-list-detail-offer" id="${id}">
   <h3 class="trade-list-detail-offer-header">${title}</h3><ul class="hlist item-cards">${list.map(card).join('')}</ul>
   <div class="robux-lines">${robux ? line('Robux Offered (After 30% fee):', Math.floor(robux * .7)) : ''}${line('Total Value:', rap(list) + robux)}</div></div>`;
@@ -51,7 +43,8 @@ const offer = (id, title, list, robux = 0) => `<div class="trade-list-detail-off
 const rows = document.getElementById('rows'), stage = document.getElementById('stage'), note = document.getElementById('note'), chips = document.getElementById('chips');
 document.getElementById('me-face').src = thumbs['u' + ME] || '';
 const TITLES = { completed: ['Items you gave', 'Items you received'], inactive: ['Items you would have given', 'Items you would have received'] };
-let tab = 'Inbound', cur = null;
+let tab = 'Inbound', cur = null, fades = 0;
+const say = (text) => { note.textContent = text; clearTimeout(fades); fades = setTimeout(() => { note.textContent = ''; }, 4500); };
 const row = (t) => `<div class="trade-row" tradeid="${t.id}" tabindex="0" role="button"><div class="trade-row-divider"></div><div class="trade-row-container"><div class="trade-row-details"><div>
   <div class="avatar avatar-headshot avatar-headshot-sm"><a class="avatar-card-link" href="/users/${t.who[0]}/profile" tabindex="-1"><span class="thumbnail-2d-container avatar-card-image"><img alt="" src="${esc(thumbs['u' + t.who[0]] || '')}"></span></a></div>
   <div class="text-lead"><span class="element">${t.who[1]}</span></div><div class="text-date-hint">${t.status}</div>
@@ -60,7 +53,6 @@ const row = (t) => `<div class="trade-row" tradeid="${t.id}" tabindex="0" role="
 function show(t) {
   cur = t || null;
   rows.querySelectorAll('.trade-row').forEach(r => r.classList.toggle('selected', r.getAttribute('tradeid') === String(t?.id)));
-  note.textContent = '';
   if (!t) { stage.innerHTML = '<p class="text-label" style="padding-top:28px">No trades here. Reload the page to start again.</p>'; return; }
   const kind = TABS[tab], [give, get] = TITLES[kind] || ['Items you will give', 'Items you will receive'];
   const buttons = { inbound: ['Accept', 'Counter', 'Decline'], outbound: ['Counter', 'Decline'] }[kind] || [];
@@ -87,36 +79,62 @@ addEventListener('click', (e) => {
   if (e.target.closest('a[href]')) e.preventDefault();
   const b = e.target.closest('.trade-buttons button');
   if (!b || !cur) return;
-  const act = b.textContent.trim().toLowerCase(), t = cur, list = LISTS[TABS[tab]];
-  if (act !== 'accept' && act !== 'decline') {   // « Counter » : l'éditeur de RoNote, dans le popup ; « Send again » (RoNote) ouvrirait une fenêtre de Roblox
-    e.stopImmediatePropagation();
-    if (act === 'counter' && tab === 'Inbound' && parent !== window) tell({ nav: 'counter', who: t.who[0] });
-    else note.textContent = `Simulated page: on Roblox, this opens a new trade with ${t.who[1]}.`;
-    return;
-  }
-  // Accepté ou refusé : le trade change de liste, et la page qui embarque la démo en fait une notification.
-  list.splice(list.indexOf(t), 1);
-  (act === 'accept' ? LISTS.completed : LISTS.inactive).unshift({ ...t, date: day(0), status: act === 'accept' ? 'Completed' : 'Declined' });
-  rows.querySelector(`[tradeid="${t.id}"]`)?.remove();
-  show(list[0]);
-  note.textContent = `Simulated: trade with ${t.who[1]} ${act === 'accept' ? 'accepted, it is now in Completed' : 'declined'}. Nothing was sent to Roblox.`;
-  tell({ event: { type: act, who: t.who[1], face: thumbs['u' + t.who[0]] || null, delta: rap(t.get) + Math.floor(t.robux * .7) - rap(t.give), unit: 'RAP' } });
+  const act = b.textContent.trim().toLowerCase(), t = cur;
+  if (act === 'accept' || act === 'decline') { ask(act, t); return; }
+  // « Counter » : l'éditeur de RoNote, dans le popup ; « Send again » (RoNote) ouvrirait une fenêtre de Roblox
+  e.stopImmediatePropagation();
+  if (act === 'counter' && tab === 'Inbound' && parent !== window) tell({ nav: 'counter', who: t.who[0] });
+  else say(`Simulated page: on Roblox, this opens a new trade with ${t.who[1]}.`);
 }, true);
 
-/** Un trade de la liste, évalué comme le popup le ferait. */
-const evaluated = (t) => {
-  const side = (role, list, robux) => ({ role, robux, rapTotal: rap(list) + Math.floor(robux * .7), robuxNet: false, items: list.map(i => ({ assetId: Number(i.id), name: i.name, rap: i.rap })) });
-  const page = { sides: [side('give', t.give, 0), side('get', t.get, t.robux)] };
-  return { tradeId: t.id, analysis: analyzePage(page, pageDetail(page, null), catalog) };
-};
+/** La question de Roblox avant d'accepter ou de refuser. Échap, la croix et « Cancel » ne font rien. */
+const box = document.getElementById('ask');
+const ASK = { accept: ['Accept Request', 'Are you sure you want to accept this trade?', 'Accept', 'Items may be held for up to 2 days after trading.'],
+  decline: ['Decline Request', 'Are you sure you want to decline this trade?', 'Decline', ''] };
+function ask(act, t) {
+  const [title, body, yes, foot] = ASK[act];
+  box.innerHTML = `<button type="button" class="x" data-no aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <h2 id="ask-t">${title}</h2><p>${body}</p><div class="duo"><button type="button" class="primary" data-yes>${yes}</button><button type="button" data-no>Cancel</button></div>${foot ? `<small>${foot}</small>` : ''}`;
+  box.onclick = (e) => {
+    if (e.target === box || e.target.closest('[data-no]')) box.close();   // le fond compte comme la croix
+    else if (e.target.closest('[data-yes]')) { box.close(); settle(act, t); }
+  };
+  box.showModal(); box.focus();   // pas d'anneau sur la croix à l'ouverture
+}
+const move = (t, from, to, status) => { LISTS[from].splice(LISTS[from].indexOf(t), 1); const moved = { ...t, date: day(0), status }; LISTS[to].unshift(moved); return moved; };
+/** Accepté ou refusé : le trade change de liste ; accepté, RoNote en fait une notification, que la page qui embarque la démo affiche. */
+async function settle(act, t) {
+  const yes = act === 'accept', from = TABS[tab];
+  if (!LISTS[from].includes(t)) return;
+  const moved = move(t, from, yes ? 'completed' : 'inactive', yes ? 'Completed' : 'Declined');
+  rows.querySelector(`[tradeid="${t.id}"]`)?.remove();
+  show(LISTS[from][0]);
+  say(yes ? 'Successfully accepted. The trade is now being processed by our system.' : 'Successfully declined trade.');
+  if (yes) tell({ event: { type: act, who: t.who[1], face: thumbs['u' + t.who[0]] || null, notice: await written({ kind: 'completed', tradeId: t.id, who: t.who[1], analysis: weigh(moved, catalog) }) } });
+}
+/** Une notification cliquée ailleurs dans la page : le trade dont elle parle, dans la liste où il est arrivé. */
+const WAY = { accept: ['inbound', 'Completed'], accepted: ['outbound', 'Completed'], declined: ['outbound', 'Inactive'], received: [null, 'Inbound'] };
+addEventListener('message', (e) => {
+  const s = e.source === parent && e.origin === location.origin && e.data?.ronoteDemo?.show;
+  if (!s || !Object.hasOwn(WAY, s.type)) return;
+  const [from, to] = WAY[s.type], same = t => t.who[1] === s.who, t = from && LISTS[from].find(same);
+  if (t) move(t, from, TABS[to], to === 'Completed' ? 'Completed' : 'Declined');
+  // Une offre annoncée (demo-extra.js, alerts) qui n'est pas dans la liste y arrive, comme sur Roblox.
+  const names = (l) => l.map(i => i.name || i).join(), o = s.type === 'received' && s.offer;
+  const there = (x) => same(x) && (!o || (names(x.give) === names(o.give) && names(x.get) === names(o.get)));
+  if (o && !LISTS.inbound.some(there)) LISTS.inbound.unshift(trade(o, day(0), 'Open'));
+  box.close();
+  open(to, LISTS[TABS[to]].find(there));
+});
+
 const snapshot = () => ({ userId: ME, sentAt: { [ME]: Object.fromEntries(Array.from({ length: 24 }, (_, i) => [i, Date.now() - (i + 1) * 31e5])) },
   snapshot: Object.fromEntries(Object.entries(LISTS).map(([k, l]) => [k, l.map(t => ({ tradeId: t.id, partner: { name: t.who[1], displayName: t.who[1] } }))])) });
-globalThis.chrome = { storage: { onChanged: SHARED ? SHARED.onChanged : { addListener() {} }, local: { set: async () => {}, get: async (k) => (k === 'state' ? { state: snapshot() } : SHARED ? SHARED.local.get(k) : {}) } },
+Object.assign(mock, { storage: { onChanged: SHARED ? SHARED.onChanged : { addListener() {} }, local: { set: async () => {}, get: async (k) => (k === 'state' ? { state: snapshot() } : SHARED ? SHARED.local.get(k) : {}) } },
   runtime: { id: 'demo', getURL: path => ROOT + 'src/' + path, sendMessage: async (msg) => {
   const { type, page, items } = msg || {};
-  if (type === 'ronote:hydrate') return { cards: Object.values(LISTS).flat().filter(t => msg.ids.includes(t.id)).map(evaluated) };
+  if (type === 'ronote:hydrate') return { cards: Object.values(LISTS).flat().filter(t => msg.ids.includes(t.id)).map(t => ({ tradeId: t.id, analysis: judge(t, catalog) })) };
   if (type === 'ronote:flex-open') {   // le trophée d'un trade terminé : le Studio s'ouvre dans la page qui embarque la démo
-    if (parent !== window) tell({ nav: 'flex', job: msg.job }); else note.textContent = 'In the extension, this opens the Trade Flex studio.';
+    if (parent !== window) tell({ nav: 'flex', job: msg.job }); else say('In the extension, this opens the Trade Flex studio.');
     return { ok: true };
   }
   if (type === 'ronote:item-values') {
@@ -131,7 +149,7 @@ globalThis.chrome = { storage: { onChanged: SHARED ? SHARED.onChanged : { addLis
   if (!page) return {};   // réglages, premium, proof, chat chanceux : le visiteur n'est connecté à rien
   const detail = pageDetail(page, null);
   return { analysis: detail ? analyzePage(page, detail, catalog) : null };
-} } };
+} } });
 
 open('Inbound');
 for (const file of ['page-bg.js', 'list-look.js', 'tradedom.js', 'projected-badge.js', 'delta-banner.js', 'trade-flex.js', 'trade-delta.js', 'trade-list.js', 'send-quota.js']) {

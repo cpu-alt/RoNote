@@ -56,7 +56,28 @@
   .trade-buttons button { height:40px; padding:0 12px; border:0; border-radius:8px; background:var(--voile); font-size:14px; font-weight:600; cursor:pointer; } .trade-buttons button:hover { background:rgb(208 217 251 / .2); }
   .trade-buttons button.primary { background:var(--bleu); color:#fff; } .trade-buttons button.primary:hover { background:#4a72ff; }
   :is(button, .trade-row):focus-visible { outline:2px solid #fff; outline-offset:2px; }
-  #note { min-height:20px; margin-top:14px; color:var(--mute); font-size:14px; }
+  /* Ce que Roblox répond : un bandeau sous la barre du haut, le temps de le lire. */
+  #note { position:fixed; z-index:4; top:54px; left:50%; width:max-content; max-width:calc(100vw - 32px); padding:10px 18px; border:1px solid var(--voile); border-radius:8px; background:var(--choisi); box-shadow:0 8px 24px rgb(4 4 8 / .4); font-size:14px; font-weight:500; translate:-50% 0; animation:note 240ms cubic-bezier(.2,.8,.2,1); }
+  #note:empty { display:none; } @keyframes note { from { opacity:0; translate:-50% -10px; } }
+  /* La question avant d'accepter ou de refuser : la fenêtre de Roblox. */
+  #ask { width:min(400px, calc(100vw - 32px)); padding:24px; border:1px solid var(--voile); border-radius:16px; background:var(--choisi); color:var(--txt); box-shadow:0 16px 32px rgb(4 4 8 / .4); }
+  #ask:focus { outline:none; } #ask::backdrop { background:rgb(0 0 0 / .6); } #ask[open] { animation:ask 200ms cubic-bezier(.2,.8,.2,1); } #ask[open]::backdrop { animation:fond 160ms ease-out; }
+  @keyframes ask { from { opacity:0; transform:scale(.95); } } @keyframes fond { from { opacity:0; } }
+  #ask h2 { padding-right:36px; font-size:20px; font-weight:700; line-height:28px; } #ask p { margin:8px 0 24px; line-height:22px; }
+  #ask button { border:0; border-radius:8px; background:var(--voile); font-weight:600; cursor:pointer; } #ask button:hover { background:rgb(208 217 251 / .2); }
+  #ask .x { position:absolute; top:18px; right:16px; display:grid; place-items:center; width:36px; height:36px; border-radius:50%; background:none; }
+  #ask .duo { display:flex; gap:8px; } .duo button { flex:1 1 0; height:40px; font-size:16px; } #ask .primary { background:var(--bleu); } #ask .primary:hover { background:#4a72ff; }
+  #ask small { display:block; margin-top:16px; color:var(--mute); font-size:12px; text-align:center; }
+  /* Assez large : chaque offre tient en une bande, ses totaux à droite des objets, et le trade entier se lit sans défiler. */
+  @media (min-width:768px) {
+    main { height:calc(100% - 44px); } .trades-container { height:100%; min-height:0; max-width:1500px; } .trade-row-list { display:flex; flex-direction:column; } #rows { flex:1; min-height:0; max-height:none; }
+    .trades-list-detail { padding:0 24px 0 32px; } .trades-list-detail > div { max-width:760px; } .trades-header-nowrap { margin-top:12px; padding:0; }
+    .trade-list-detail-offer { display:grid; grid-template-columns:minmax(0,1fr) 236px; column-gap:12px; align-items:center; max-width:none; margin-top:4px; padding-bottom:0; } .trade-list-detail-offer-header { grid-column:1/-1; padding:0; }
+    .hlist { margin-left:-8px; } .trade-item-card { width:114px; padding:4px 5px 2px 8px; } .item-card-container { width:100px; }
+    .item-card-thumb-container, .item-card-thumb-container img { width:100px; height:100px; } .item-card-caption { padding-top:3px; } .item-card-name { font-size:14.5px; } .item-card-price { margin-top:1px; }
+    .robux-line { padding:4px 0; } .robux-line .text-lead { font-size:14px; } .text-robux-lg { font-size:18px; } .robux-line-amount { white-space:nowrap; } .trade-buttons { margin-top:12px; }
+  }
+  @media (prefers-reduced-motion:reduce) { #ask[open], #ask[open]::backdrop { animation:none; } }
   /* Étroit : la liste passe au-dessus du trade, comme sur Roblox. */
   @media (max-width:767px) {
     #header .nav, #header .me span, #header .gear { display:none; }
@@ -85,6 +106,7 @@
   </div>
   <div class="trades-list-detail"><div id="stage"></div><p id="note" role="status"></p></div>
 </div></div></main>
+<dialog id="ask" tabindex="-1" aria-labelledby="ask-t"></dialog>
 <script>
   // L'icône Robux : un hexagone arrondi, un second dedans, percé d'un carré.
   document.documentElement.style.setProperty('--robux', `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2.3 20.4 7.100v9.800L12 21.7 3.6 16.900V7.100z" fill="none" stroke="#000" stroke-width="2.2" stroke-linejoin="round"/><path fill-rule="evenodd" d="M12 5.9 17.3 8.950v6.100L12 18.1 6.7 15.050v-6.100zM9.9 9.900v4.200h4.200V9.900z"/></svg>')}")`);

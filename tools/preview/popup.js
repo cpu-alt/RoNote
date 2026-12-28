@@ -820,8 +820,12 @@ function settle(c, yes) {
 }
 // Ce qui arrive à un trade dans la démo est dit à la page qui l'embarque (demo.html pose `demoEvent`) : elle en fait la
 // notification que l'extension enverrait.
-function demoTell(type, card) {
-  if (card) mockChrome.demoEvent?.({ type, who: card.partner?.displayName || '', face: card.headshot || null, delta: card.analysis?.deltaValue ?? null });
+const SAID = { accept: 'completed', accepted: 'outbound_accepted', declined: 'outbound_declined' };   // un trade qu'on refuse soi-même ne notifie rien
+async function demoTell(type, card) {
+  if (!card || !mockChrome.demoEvent) return;
+  const who = card.partner?.displayName || '';
+  const notice = SAID[type] ? await (await import('./demo-notice.js')).notice({ kind: SAID[type], tradeId: card.tradeId, who, analysis: card.analysis }) : null;
+  mockChrome.demoEvent({ type, who, face: card.headshot || null, notice });
 }
 // Un partenaire accepte un trade envoyé, sans que le visiteur ait rien fait : il quitte les envoyés et rejoint les terminés.
 mockChrome.demoAccepted = () => settle(CARDS.outbound[0], true);

@@ -8,14 +8,31 @@
      ?v=values | alerts | flex | year | look | sell ; ?bg=0f1012 : le fond de la page qui l'embarque.
      http://127.0.0.1:8777/tools/preview/demo-extra.html?v=flex -->
 <style>
+  @font-face { font-family:Onest; src:url(../../src/assets/onest.woff2) format("woff2"); font-weight:100 900; }
   html { color-scheme:dark; }
-  html, body { margin:0; background:transparent; color:#fff; font:14px "Segoe UI",system-ui,Arial,sans-serif; }
+  html, body { margin:0; background:transparent; color:#fff; font:14px Onest,"Segoe UI",system-ui,Arial,sans-serif; }
   iframe { display:block; width:100%; border:0; color-scheme:dark; }
   .plein, .plein body { height:100%; overflow:hidden; } .plein body > iframe:not(#options) { height:100%; }
   /* La page de trade garde ses vraies proportions : dessinée large, réduite à la place offerte (trade()). */
   #page { position:relative; flex:1; min-height:0; height:100%; overflow:hidden; border-radius:12px; } #page iframe { transform-origin:0 0; border-radius:12px; }
   .look { display:flex; flex-direction:column; gap:14px; }
   #item-details-limited-inventory-container { padding:2px; }
+  /* Un thème appliqué se répand sur la page depuis sa pastille (--x, --y), jusqu'à son coin le plus loin (--far). */
+  @property --r { syntax:"<length>"; inherits:false; initial-value:0px; }
+  #page { view-transition-name:page; } ::view-transition-group(root) { animation:none; } ::view-transition-old(root) { display:none; } ::view-transition-new(root) { animation:none; }
+  ::view-transition-old(page) { animation:none; mix-blend-mode:normal; }
+  ::view-transition-new(page) { mix-blend-mode:normal; animation:repand 760ms cubic-bezier(.3,.1,.2,1) both; -webkit-mask:radial-gradient(circle at var(--x) var(--y), #000 calc(var(--r) - 150px), transparent var(--r)); mask:radial-gradient(circle at var(--x) var(--y), #000 calc(var(--r) - 150px), transparent var(--r)); }
+  @keyframes repand { from { --r:0px; } to { --r:var(--far); } }
+  .os { display:flex; align-items:center; justify-content:space-between; gap:14px 24px; max-width:760px; margin:0 0 20px; padding:2px; }
+  .os b { display:block; font-size:17px; font-weight:600; } .os small { display:block; margin-top:3px; color:#9a9da6; font-size:13px; line-height:1.4; }
+  .sys { display:flex; gap:6px; } .sys button, .aussi button { font:inherit; color:inherit; cursor:pointer; }
+  .sys button { display:flex; align-items:center; gap:8px; height:38px; padding:0 14px; border:0; border-radius:10px; background:rgb(255 255 255 / .07); font-weight:600; transition:background 140ms, transform 140ms; } .sys button:hover { background:rgb(255 255 255 / .13); } .sys button:active { transform:scale(.97); } .sys svg { width:16px; height:16px; }
+  :is(.sys, .aussi) button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+  @media (max-width:620px) { .os { flex-wrap:wrap; } } .item { color:#f7f7f8; } .fiche { display:flex; align-items:center; gap:24px; padding:2px 2px 26px; } .fiche img { flex:none; width:168px; height:168px; border-radius:8px; background:rgb(208 217 251 / .12); }
+  .fiche h1 { margin:0; font-size:30px; font-weight:800; line-height:1.15; letter-spacing:-.02em; text-wrap:balance; } .fiche p { margin:6px 0 16px; color:#bcbec8; font-size:15px; } .fiche p b { color:#f7f7f8; font-weight:500; }
+  .fiche dl { display:grid; grid-template-columns:auto 1fr; gap:4px 24px; margin:0; font-size:15px; } .fiche dt { color:#bcbec8; } .fiche dd { margin:0; font-weight:600; }
+  .aussi { margin:18px 2px 2px; color:#9a9da6; font-size:14px; } .aussi button { padding:0; border:0; background:none; color:#fff; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+  @media (max-width:620px) { .fiche { gap:14px; padding-bottom:18px; } .fiche img { width:96px; height:96px; } .fiche h1 { font-size:20px; } .sys button { padding:0 11px; } }
 </style>
 </head>
 <body><script type="module" src="./demo-extra.js"></script></body>
