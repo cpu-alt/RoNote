@@ -3,7 +3,7 @@
  *
  * Roblox rend 100 lignes par requête, une par vente, et refuse après cinq lectures d'affilée. Un créateur en remplit
  * 100 en quinze heures. Ce qui est lu est donc gardé sur le PC : une visite ne redemande que le nouveau, puis la suite au
- * fil du défilement. Jamais le nom de l'acheteur : rien n'en a besoin ici.
+ * fil du défilement. Un achat ou une vente garde l'item, jamais le nom de l'autre ; un trade ou un transfert n'a que lui.
  *
  * `segs` : des suites sans trou, la plus récente d'abord. Après une absence, la première page peut ne pas rejoindre ce qui
  * est gardé : elle ouvre une nouvelle suite, qu'on prolonge jusqu'à retrouver l'ancienne. Seule la première s'affiche.
@@ -17,15 +17,16 @@ import { serialQueue } from '../common/utils.js';
 const CAP = 20000;                                        // shortcut: ~1,5 Mo par compte, au-delà les plus vieilles lignes partent ; à relire par mois si quelqu'un remonte plus loin
 const BURST = 4, WINDOW = 60e3, REST = 3 * 60e3;          // 4 lectures par minute, 3 min de repos après un refus
 const HEAD_TTL = 60e3, TOTALS_TTL = 10 * 60e3;
-const KINDS = ['Sale', 'Purchase'];
+const KINDS = ['Sale', 'Purchase', 'TradeRobux', 'CurrencyTransfer', 'GroupPayout', 'CreatorRewardsPayout', 'PremiumStipend', 'CurrencyPurchase', 'PublishingAdvanceRebates', 'CsAdjustment'];
+const FRAMES = { Day: 1, Week: 7, Month: 30, Year: 365 };
 
 /** Range une page de Roblox dans l'historique. `more` : la suite de la première suite ; sinon, les plus récentes. */
 export function addPage(log, page, more = false) {
   log.segs ||= []; log.names ||= {};
   const rows = [];
-  for (const { idHash, created, details: d, currency } of page?.data || []) {
-    const at = Date.parse(created);
-    if (!idHash || !at || !d) continue;
+  for (const { idHash, created, details, agent, currency } of page?.data || []) {
+    const at = Date.parse(created), d = details?.name ? details : agent || {};
+    if (!idHash || !at) continue;
     const key = `${d.type}:${d.id || d.name}`;
     log.names[key] = [d.name || '', d.type || '', Number(d.id) || 0, Number(d.imageAssetId) || 0];
     rows.push([idHash, at, key, Number(currency?.amount) || 0]);
@@ -57,10 +58,11 @@ function join(a, b) {
 const dayOf = (at) => { const d = new Date(at); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 const idsOf = ([, type, id]) => type === 'Bundle' ? { bundleId: id } : type === 'Asset' ? { assetId: id } : null;
 
-/** L'historique, un jour après l'autre, une ligne par item : les limiteds d'abord, puis ce qui pèse le plus. */
-export function txDays(log, cat) {
+/** L'historique depuis `from`, un jour après l'autre, une ligne par item : les limiteds d'abord, puis ce qui pèse le plus. */
+export function txDays(log, cat, from = 0) {
   const seg = log?.segs?.[0], days = new Map(), limited = {};
   for (const [, at, key, amount] of seg?.rows || []) {
+    if (at < from) break;
     const d = dayOf(at);
     if (!days.has(d)) days.set(d, { day: d, sum: 0, items: new Map() });
     const day = days.get(d), it = day.items.get(key);
@@ -72,7 +74,7 @@ export function txDays(log, cat) {
   }
   const out = [...days.values()].map(d => ({ ...d, items: [...d.items.values()].sort((a, b) => b.limited - a.limited || Math.abs(b.sum) - Math.abs(a.sum)) }));
   // Le plus vieux jour n'est peut-être lu qu'à moitié : son total serait faux.
-  if (seg?.next && out.length) out[out.length - 1].partial = true;
+  if (seg?.next && out.length && seg.rows[seg.rows.length - 1][1] >= from) out[out.length - 1].partial = true;
   return out;
 }
 
@@ -85,9 +87,25 @@ function wait() {
   return Math.ceil(Math.max(0, restUntil - now, calls.length >= BURST ? calls[0] + WINDOW - now : 0) / 1000);
 }
 
+/** Minuit, il y a tant de jours : le premier jour d'une période est montré en entier. */
+const since = (frame) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - FRAMES[frame]); return d.getTime(); };
+
+const totalsQueue = serialQueue();
+/** Les totaux d'une période, toutes les lignes du sommaire de Roblox. Gardés dix minutes ; un refus rend les derniers connus. */
+export const txTotals = (me, frame, peek) => totalsQueue(async () => {
+  if (!(frame in FRAMES)) return { error: true };
+  const key = `tx:${me}:totals`, all = (await B.storage.local.get(key))[key] || {}, had = all[frame];
+  if (peek || Date.now() - had?.at < TOTALS_TTL) return { totals: had?.v || null };
+  const v = await safe(() => api.robuxTotals(me, frame), null);
+  if (!v) return { totals: had?.v || null, error: true };
+  all[frame] = { at: Date.now(), v };
+  await B.storage.local.set({ [key]: all });
+  return { totals: v };
+});
+
 /** Un pas : `peek` rend ce qui est gardé sans rien demander, `more` lit la suite, sinon les dernières lignes. */
-export const transactions = (me, { kind, more, peek }, cat) => queue(async () => {
-  if (!KINDS.includes(kind)) return { error: 'kind' };
+export const transactions = (me, { kind, frame, more, peek }, cat) => queue(async () => {
+  if (!KINDS.includes(kind) || !(frame in FRAMES)) return { error: 'kind' };
   const key = `tx:${me}:${kind}`, log = (await B.storage.local.get(key))[key] || {};
   let error = false, changed = false;
   if (!peek && (more ? log.segs?.[0]?.next : !(Date.now() - log.at < HEAD_TTL)) && !wait()) {
@@ -103,14 +121,11 @@ export const transactions = (me, { kind, more, peek }, cat) => queue(async () =>
       else error = true;
     }
   }
-  if (!peek && !(Date.now() - log.totals?.at < TOTALS_TTL)) {
-    const s = await safe(() => api.robuxTotals(me, 'Month'), null);
-    if (s) { log.totals = { at: Date.now(), sum: Number(kind === 'Sale' ? s.salesTotal : s.purchasesTotal) || 0, pending: kind === 'Sale' ? Number(s.pendingRobuxTotal) || 0 : 0 }; changed = true; }
-  }
   if (changed) await B.storage.local.set({ [key]: log });
   // `read` : les dernières lignes sont bien là ; retenues par le quota, la page les redemandera avant la suite.
   const read = !!log.at && (!!more || Date.now() - log.at < HEAD_TTL);
-  return { days: txDays(log, cat), totals: log.totals || null, read, end: read && !log.segs?.[0]?.next, wait: wait(), error };
+  const from = since(frame), seg = log.segs?.[0], last = seg?.rows[seg.rows.length - 1];
+  return { days: txDays(log, cat, from), read, end: read && (!seg?.next || last?.[1] < from), wait: wait(), error };
 });
 
 /** Les images des items d'une liste de clés : { clé: adresse }. */
@@ -118,6 +133,10 @@ export async function txThumbs(me, kind, keys) {
   if (!KINDS.includes(kind) || !Array.isArray(keys)) return {};
   const store = `tx:${me}:${kind}`, names = (await B.storage.local.get(store))[store]?.names || {};
   const list = keys.slice(0, 300).filter(k => names[k]);
-  const urls = await resolveThumbs(list.map(k => { const n = names[k], ids = idsOf(n); return thumbKeysFor(ids || { assetId: n[3] }); }));
-  return Object.fromEntries(list.map((k, i) => [k, urls[i] || '']));
+  const people = list.filter(k => names[k][1] === 'User');
+  const [urls, heads] = await Promise.all([
+    resolveThumbs(list.map(k => thumbKeysFor(idsOf(names[k]) || { assetId: names[k][3] }))),
+    people.length ? api.getUserHeadshots(people.map(k => names[k][2])) : {}
+  ]);
+  return Object.fromEntries(list.map((k, i) => [k, heads[names[k][2]] && names[k][1] === 'User' ? heads[names[k][2]] : urls[i] || '']));
 }

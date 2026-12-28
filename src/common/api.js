@@ -1510,8 +1510,8 @@ export async function getSales(userId) {
   return Array.isArray(j?.data) ? j.data : [];
 }
 
-/** Une page de mes ventes (`Sale`) ou de mes achats (`Purchase`) en Robux : même route et même quota serré que `getSales`. */
-export const getTransactions = (userId, type, cursor = '') => apiGet(`https://apis.roblox.com/transaction-records/v1/users/${Number(userId)}/transactions?limit=100&transactionType=${type}&itemPricingType=PaidAndLimited&cursor=${encodeURIComponent(cursor)}`,
+/** Une page de mes transactions d'un type (`Sale`, `Purchase`, `TradeRobux`…) : même route et même quota serré que `getSales`. */
+export const getTransactions = (userId, type, cursor = '') => apiGet(`https://apis.roblox.com/transaction-records/v1/users/${Number(userId)}/transactions?limit=100&transactionType=${type}${type === 'Sale' || type === 'Purchase' ? '&itemPricingType=PaidAndLimited' : ''}&cursor=${encodeURIComponent(cursor)}`,
   { allowRelay: false, retryOn429: false, ownQuota: true });
 export const getPurchases = (userId, cursor = '') => getTransactions(userId, 'Purchase', cursor);
 

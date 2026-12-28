@@ -21,13 +21,15 @@ let pages = 1; globalThis.sent = [];
 async function answer(m) {
   sent.push(m); await new Promise(r => setTimeout(r, 150));
   if (m.type === 'ronote:tx-thumbs') return {};
-  if (q.has('fail') && !m.peek) return { days: m.kind === 'Sale' ? sales(1) : [], error: true };
-  if (q.has('empty')) return { days: [], totals: { sum: 0 }, read: true, end: !m.peek };
-  if (m.kind === 'Purchase') return { days: buys, totals: { sum: -4120, pending: 0 }, read: true, end: true };
+  if (m.type === 'ronote:tx-totals') return m.peek ? {} : q.has('fail') ? { error: true } : { totals: q.has('empty') ? { incomingRobuxTotal: 0 } : { salesTotal: 9120, tradeSystemEarningsTotal: 14900, incomingRobuxTransferTotal: 4700, groupPayoutsTotal: 230, subscriptionsRevshareTotal: 50, incomingRobuxTotal: 29000, pendingRobuxTotal: 23200, purchasesTotal: -3350, tradeSystemCostsTotal: -38600, outgoingRobuxTransferTotal: -4700, outgoingRobuxTotal: -46650 } };
+  if (q.has('fail') && !m.peek) return { days: sales(1), error: true };
+  if (q.has('empty')) return { days: [], read: true, end: !m.peek };
+  if (m.kind === 'Purchase') return { days: buys, read: true, end: true };
+  if (m.kind !== 'Sale') return { days: [DAY(0, [it('User:7', 'KeroKero_7', 2, 1500), it('User:8', 'bread_lord', 1, -8000), it('Group:9', 'Studio Panda', 1, 230)])], read: true, end: true };
   if (m.peek) return { days: [], read: false };
   if (m.more) pages++;
   const days = sales(pages), end = pages >= 5; if (!end) days[days.length - 1].partial = true;
-  return { days, totals: { sum: 82455, pending: 47581 }, read: true, end, wait: q.has('wait') ? 170 : 0 };
+  return { days, read: true, end, wait: q.has('wait') ? 170 : 0 };
 }
 globalThis.chrome = { runtime: { id: 'preview', sendMessage: answer }, storage: { local: { get: async () => ({ settings: {} }) }, onChanged: { addListener() {} } } };
 </script>

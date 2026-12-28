@@ -2924,13 +2924,15 @@ Si Roblox ne rend pas les copies, sa liste reste telle quelle. Réglage `quickSe
 ### La page Transactions, jour par jour (28 déc.)
 
 `content/transactions.js` se pose sous le titre de Roblox, dans `#transactions-web-app .user-transactions-container`, et cache
-le reste (dropdowns, tableau) sans le retirer. Un jour par bloc, une ligne par item, limiteds d'abord ; Ventes, Achats, ou la
-page de Roblox pour tout le reste. `background/transactions.js` lit et garde (`tx:<compte>:<Sale|Purchase>`) :
+le reste (dropdowns, tableau) sans le retirer. Le sommaire d'abord, chaque ligne ouvrant son type ; puis un jour par bloc, une ligne
+par item (ou par joueur), limiteds d'abord. Une ligne de total que RoNote ne connaît pas tombe dans « Autres ». La page de Roblox
+reste pour les achats en argent et les signalements. `background/transactions.js` lit et garde (`tx:<compte>:<type>`) :
 - **Quota** : cinq lectures d'affilée donnent un 429. Quatre par minute au plus, 3 min de repos après un refus ; la page demande
   la suite seulement quand le bas de la liste approche et que l'onglet est regardé. 100 ventes peuvent tenir en quinze heures.
 - **Suites sans trou** (`segs`) : seule la première s'affiche, et elle s'allonge jusqu'à rejoindre la précédente. 20 000 lignes au plus.
-- Le plus vieux jour lu n'a pas de total tant qu'il n'est pas complet. Les totaux sur 30 jours viennent de `transaction-totals`.
-- Le nom des acheteurs n'est jamais gardé. Réglage `dayTransactions`. Aperçu : `tools/preview/transactions.html`.
+- Le plus vieux jour lu n'a pas de total tant qu'il n'est pas complet. Les totaux viennent de `transaction-totals`, 10 min par période.
+- Ce quota est commun avec la page de Roblox : pendant que RoNote lit, ses propres listes peuvent rendre « Unknown Error ».
+- Le nom des acheteurs n'est jamais gardé ; celui du joueur l'est pour un trade ou un transfert, c'est la ligne. Réglage `dayTransactions`. Aperçu : `tools/preview/transactions.html`.
 
 ### Values affichées sans attendre (25 déc.)
 

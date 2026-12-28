@@ -294,6 +294,9 @@ console.log('\nNotifications refaites (12 déc.) : filtres, ventes, deals');
   check('transactions : après une absence, le trou ne s’affiche pas comme si tout y était', log.segs.length === 2 && txDays(log, cat).length === 1 && txDays(log, cat)[0].partial);
   addPage(log, pg([5, 10], 'c4'), true);
   check('transactions : la suite rejoint l’ancienne lecture, sans doublon', log.segs.length === 1 && log.segs[0].next === 'c2' && log.segs[0].rows.map(r => r[0]).join() === 'h1,h2,h5,h10,h11,h13,h14');
+  check('transactions : la période coupe la liste sans dire que son dernier jour est à moitié lu', (() => { const d = txDays(log, cat, new Date(2026, 11, 28).getTime()); return d.length === 1 && !d[0].partial; })());
+  const trade = txDays(addPage({}, { data: [5, -20].map((amount, i) => ({ idHash: 't' + i, created: at(1), agent: { id: 7, type: 'User', name: 'Ami' }, details: {}, currency: { amount } })) }), cat);
+  check('transactions : un trade porte le nom du joueur, entrées et sorties comptées', trade[0].items[0].name === 'Ami' && trade[0].items[0].n === 2 && trade[0].sum === -15);
   check('transactions : rien ne garde le nom de l’acheteur', !JSON.stringify(log).includes('buyer'));
 
   // Le quota des ventes est à part (12 déc. : cinq appels d'affilée suffisent au 429, les trades passent encore).
