@@ -23,7 +23,7 @@
   if (!B || globalThis.__rnPageBg) return;
   globalThis.__rnPageBg = true;
 
-  let dead = false, image = '', settings = {}, style = null, veil = null;
+  let dead = false, image = '', settings = {}, style = null, veil = null, read = false;
   const alive = () => {
     if (dead) return false;
     try { if (B?.runtime?.id) return true; } catch { /* invalidated */ }
@@ -33,12 +33,13 @@
   const valid = (v) => typeof v === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,/.test(v);
   const clamp = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 
-  /** La couleur de fond du thème, lue avant qu'on la retire. */
+  /** La couleur de fond du thème, lue sans notre propre feuille. */
   function themeColor() {
-    if (veil) return veil;
+    if (style) style.disabled = true;
     const c = getComputedStyle(document.body).backgroundColor;
+    if (style) style.disabled = false;
     const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/.exec(c || '');
-    if (m && (m[4] === undefined || Number(m[4]) > 0.5)) return (veil = `${m[1]},${m[2]},${m[3]}`);
+    if (m && (m[4] === undefined || Number(m[4]) > 0.5)) return `${m[1]},${m[2]},${m[3]}`;
     return document.body.classList.contains('light-theme') ? '255,255,255' : '25,27,29';
   }
 
@@ -47,9 +48,16 @@
     // `data-rn-bg` : le verre (content/page-glass.js) sait qu'une image est là, et retire son propre fond.
     if (!valid(image)) { style?.remove(); delete document.documentElement.dataset.rnBg; return; }
     document.documentElement.dataset.rnBg = '';
-    // Les feuilles de style de Roblox d'abord : sans elles, pas de couleur de thème à lire.
-    if (!document.body || document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', apply, { once: true }); return; }
-    const color = themeColor();
+    // Avant la fin du HTML, pas de couleur de thème à lire : celle de la dernière visite (`robloxVeil`), pour ne pas montrer
+    // la page d'origine d'abord. Relue une fois la page prête, et gardée ensuite.
+    if (!read) {
+      if (document.body && document.readyState !== 'loading') {
+        const color = themeColor();
+        read = true;
+        if (color !== veil) { veil = color; B.storage.local.set({ robloxVeil: color }).catch(() => {}); }
+      } else { document.addEventListener('DOMContentLoaded', apply, { once: true }); if (!veil) return; }
+    }
+    const color = veil;
     const dim = clamp(settings.pageBgDim, 0, 90, 60) / 100;
     const blur = clamp(settings.pageBgBlur, 0, 24, 0);
     if (!style) { style = document.createElement('style'); style.dataset.rn = 'page-bg'; }
@@ -68,9 +76,10 @@
     if (!style.isConnected) (document.head || document.documentElement).append(style);
   }
 
-  if (alive()) B.storage?.local?.get(['pageBgImage', 'settings']).then(got => {
+  if (alive()) B.storage?.local?.get(['pageBgImage', 'settings', 'robloxVeil']).then(got => {
     image = got?.pageBgImage || '';
     settings = got?.settings || {};
+    if (/^\d+,\d+,\d+$/.test(got?.robloxVeil || '')) veil = got.robloxVeil;
     apply();
   }).catch(() => {});
   if (alive()) B.storage?.onChanged?.addListener((changes, area) => {

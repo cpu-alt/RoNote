@@ -19,6 +19,10 @@
  *  teinte et une arête suffisent. Le menu et la liste des communautés flottent,
  *  peints par un `::before` en retrait, sans bouger la mise en page de Roblox.
  *
+ *  Posé avant la première image : attendre la fin du HTML pour lire le thème
+ *  montrait le Roblox d'origine pendant une seconde (28 déc.). Les couleurs lues
+ *  à la dernière visite (`robloxLook`) servent d'emblée, puis on vérifie.
+ *
  *  Le fond : deux couleurs (common/skin.js), ou celles du thème du compte
  *  (`glassBg: 'roblox'`), rangées dans `robloxBg` pour que le popup ait les
  *  mêmes. Une image importée (content/page-bg.js) passe devant.
@@ -40,7 +44,7 @@
     return root;
   };
 
-  let settings = {}, style = null, kill = null, themes = null, saved = null, look = '', glass = null, dead = false;
+  let settings = {}, style = null, kill = null, themes = null, seen = null, look = '', glass = null, dead = false;
   const alive = () => { try { if (!dead && B.runtime?.id) return true; } catch { /* extension rechargée */ } if (!dead) { dead = true; off(); } return false; };
 
   /* -------------------------------- couleurs ------------------------------- */
@@ -97,8 +101,8 @@
   const THUMB = ':is(.content,main) :is(.item-card-thumb-container,.game-card-thumb-container,.featured-game-icon-container)';
   // Ce qui s'ouvre par-dessus la page. Le flou d'abord : ces pièces sont seules à l'écran.
   const OVER = `.foundation-web-menu,.filters-modal-container,.tab-horizontal-submenu,.notification-stream-base,.modal-content,.popover:not(:has(>.popover-content:only-child)),.popover>.popover-content:only-child,.dropdown-menu,
-    [class*="shadow-transient"][class*="bg-surface-"],:is([role=dialog],[role=alertdialog],[role=menu],[role=listbox])[class*="bg-surface-"],section.react-chat-dialog-shell,section.react-chat-top-radius`;
-  const BTN = `:is(.content,main) :is(button.foundation-web-button,button[class*="bg-shift-"],button[class*="bg-inverse-surface"],.topic,[class*="btn-secondary-"],[class*="btn-control-"],[class*="btn-primary-"],[class*="btn-cta-"],[class*="btn-growth-"]),
+    [class*="shadow-transient"][class*="bg-surface-"],:is([role=dialog],[role=alertdialog],[role=menu],[role=listbox])[class*="bg-surface-"],section.react-chat-dialog-shell,section.react-chat-top-radius,[class*="friend-tile-dropdown"]>div`;
+  const BTN = `:is(.content,main) :is(button.foundation-web-button,a.foundation-web-button[class*="bg-action-"],.foundation-web-icon-button[class*="bg-action-"],button.MuiButton-root,button[class*="bg-shift-"],button[class*="bg-inverse-surface"],.topic,[class*="btn-secondary-"]:not(.btn-more),[class*="btn-control-"],[class*="btn-primary-"],[class*="btn-cta-"],[class*="btn-growth-"]),
     .modal-content [class*="btn-"],[role=dialog] button.foundation-web-button`;
 
   function pageCss(p) {
@@ -107,11 +111,15 @@
     return `
       html:not([data-rn-bg]) body{background:transparent!important}
       html:not([data-rn-bg]) body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;will-change:transform;contain:strict;background:${back}}
-      ${PAGE}{--color-surface-0:rgba(${tint},.4)!important;--color-surface-100:rgba(${tint},.42)!important;--color-surface-200:rgba(${tint},.5)!important;--color-surface-300:rgba(${shine},${pale ? .5 : .11})!important}
+      ${PAGE}{--color-surface-0:rgba(${pale ? tint : shine},${pale ? .4 : .045})!important;--color-surface-100:rgba(${pale ? tint : shine},${pale ? .42 : .06})!important;--color-surface-200:rgba(${pale ? tint : shine},${pale ? .5 : .08})!important;--color-surface-300:rgba(${shine},${pale ? .5 : .11})!important}
+      /* Sur une image importée, les surfaces assombrissent : le texte doit rester lisible quoi qu'il y ait derrière. */
+      ${mine} :is(${PAGE}){--color-surface-0:rgba(${tint},.4)!important;--color-surface-100:rgba(${tint},.42)!important;--color-surface-200:rgba(${tint},.5)!important}
+      /* Ce que Roblox pose sur une image (bouton « … » d'une tuile, étiquettes) : il a ses propres jetons, presque opaques. */
+      body :is([class*="bg-over-media-"],.scroller-new){${frost(.42, 12)};box-shadow:${rim},0 2px 8px rgba(0,0,0,.2)}
       ${OVER}{--color-surface-0:transparent!important;--color-surface-100:rgba(${shine},.06)!important;--color-surface-200:rgba(${shine},.03)!important;--color-surface-300:rgba(${shine},.12)!important}
 
       html{scrollbar-color:rgba(${pale ? '20,24,40,.3' : `${shine},.26`}) transparent!important}
-      :is(html,.left-nav>div,.groups-list-items-container,.trade-row-list>div,.notification-stream-scroll){scrollbar-width:thin!important}
+      :is(html,.groups-list-items-container,.trade-row-list>div,.notification-stream-scroll){scrollbar-width:thin!important}
 
       /* La barre du haut n'a plus de bord : la page s'y dissipe en défilant. Sans flou, il coûtait à chaque image défilée. */
       .rbx-header.navbar-fixed-top::before{content:""!important;display:block!important;position:absolute;inset:0 0 -14px;z-index:-1;pointer-events:none;background:${back};background-size:100vw 100vh;mask:linear-gradient(#000 66%,transparent)}
@@ -119,12 +127,14 @@
       .rbx-header.navbar-fixed-top{background:none!important;border-color:transparent!important;box-shadow:none!important}
       /* Un message de Roblox au repos dépasse de 10 px sous la barre, qui n'est plus opaque. */
       .alert-system-feedback .alert:not(.on){translate:0 -12px}
+      .rbx-header .navbar-brand>span{filter:url(#gl-logo)}
       .rbx-header .navbar-search{background:none!important}
       #navbar-search-input{border-radius:99px!important;box-shadow:${rim}}
       :is(${PANE}){background:none!important;border-color:transparent!important;box-shadow:none!important}
       :is(${PANE})::before{content:"";position:absolute;inset:8px 0 8px 8px;z-index:-1;pointer-events:none;border-radius:24px;background:rgba(${pale ? '255,255,255,.55' : `${shine},.055`});box-shadow:${rim}}
       ${mine} :is(${PANE})::before{background:rgba(${tint},.6)}
       .left-nav>div{padding-top:8px;clip-path:inset(8px 0 8px 8px round 24px)}
+      .left-nav>div{scrollbar-width:none!important}
       .left-nav a{border-radius:14px!important;transition:background .22s}
       .left-nav a[class*="bg-shift-"]{${drop(.24)};box-shadow:${rim},0 3px 10px rgba(0,0,0,.16)}
 
@@ -146,8 +156,15 @@
       /* Une tuile de verre : l'arête et la lumière passent PAR-DESSUS l'image. */
       ${THUMB}::after{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;pointer-events:none;box-shadow:${rim},inset 0 -14px 22px -16px rgba(255,255,255,.28)}
       ${THUMB}:hover::after{background:${glow(130)}}
+      /* La tuile survolée : un seul cadre, au même arrondi que l'image, au lieu de deux l'un dans l'autre. */
+      .hover-game-tile .game-card-container{background:none!important}
+      .hover-game-tile:is(:hover,.focused){background:rgba(${shine},${pale ? .5 : .09})!important;border-radius:26px!important}
       .item-card-thumb-container>.thumbnail-2d-container{background:none!important;border-radius:18px!important}
       .item-card-container .item-card-link,.game-card-link{transition:translate .45s cubic-bezier(.2,.9,.25,1)}
+      /* Les bouts des carrousels et la rangée sponsorisée : des caches opaques chez Roblox, des bandes sombres ici. */
+      :is(.content,main) :is(.scroller,.spacer,.sponsored-catalog-items-row){background:none!important}
+      :is(.content,main) .scroller:not(.disabled)::before{content:"";position:absolute;left:50%;top:50%;width:34px;height:34px;translate:-50% -50%;z-index:-1;border-radius:50%;${frost(.5, 10)};box-shadow:${rim},0 3px 10px rgba(0,0,0,.25)}
+      :is(.content,main) .shimmer{border-radius:12px}
       .catalog-header{background:none!important}
       .catalog-header :is(.search-bars,.topic-container){background:none!important}
 
@@ -173,6 +190,7 @@
       .content .menu-option-content{transition:background .22s}
       .content :is(input.form-control,textarea.form-control,.form-control.input-field,.input-group,.rbx-select-group .input-dropdown-btn){border-radius:14px!important}
 
+      :is(.content,main) .input-dropdown-btn{${card};border-color:${edge}!important;border-radius:14px!important;box-shadow:${rim}}
       ${BTN}{border-radius:99px!important;box-shadow:${rim},0 2px 7px rgba(0,0,0,.15);transition:background .22s,filter .22s}
 
       .gl-lens{position:fixed;z-index:99999;pointer-events:none;background:rgba(${shine},.12);backdrop-filter:saturate(1.7) brightness(1.12);box-shadow:${rim},0 6px 16px rgba(0,0,0,.22)}
@@ -183,6 +201,8 @@
       ::view-transition-group(*){animation-duration:.25s}
       @media (prefers-reduced-motion:no-preference){
         .item-card-container:hover .item-card-link,.game-card-container:hover .game-card-link{translate:0 -3px}
+        .rbx-header .navbar-brand{transition:scale .5s cubic-bezier(.2,1.4,.35,1)}
+        .rbx-header .navbar-brand:hover{scale:1.05}
         .left-nav a .icon{transition:scale .4s cubic-bezier(.2,.9,.25,1)}
         .left-nav a:hover .icon{scale:1.12}
         :is(.foundation-web-menu,.filters-modal-container,.dropdown-menu,.modal-content){animation:rn-gl-open .34s cubic-bezier(.2,1.15,.35,1),rn-gl-lens 1ms}
@@ -222,11 +242,41 @@
 
   /* ------------------------------- marche, arrêt ---------------------------- */
 
+  /** La feuille ferme <html> : à force égale, elle passe après celles de Roblox, qui arrivent encore. */
+  function last() {
+    const root = document.documentElement;
+    if (root.lastElementChild !== style) root.append(style);
+    if (!document.body) new MutationObserver((_, eye) => { if (document.body) { eye.disconnect(); if (style.isConnected) last(); } }).observe(root, { childList: true });
+  }
+
+  let mark = null;
+  /** Le logo en verre : un filtre éclaire le relief des lettres, et la lumière suit la souris dans la barre du haut. */
+  function logo(p) {
+    const pale = light(p.page), glint = pale ? .7 : 1, ice = mix(pale ? [40, 48, 72] : [226, 236, 255], p.accent, pale ? .3 : .16).map(v => (v / 255).toFixed(2));
+    mark ??= document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    mark.setAttribute('aria-hidden', 'true');
+    mark.style.cssText = 'position:absolute;width:0;height:0;pointer-events:none';
+    mark.innerHTML = `<filter id="gl-logo" x="-10" y="-10" width="150" height="60" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feColorMatrix in="SourceAlpha" values="0 0 0 0 ${ice[0]} 0 0 0 0 ${ice[1]} 0 0 0 0 ${ice[2]} 0 0 0 .6 0" result="body"/>
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6" result="bump"/>
+      <feSpecularLighting in="bump" surfaceScale="4.5" specularConstant="${pale ? 1.3 : 1.7}" specularExponent="18" lighting-color="#fff" result="shine"><fePointLight x="34" y="-24" z="52"/></feSpecularLighting>
+      <feComposite in="shine" in2="SourceAlpha" operator="in" result="shine"/>
+      <feOffset in="SourceAlpha" dy=".9" dx=".3" result="down"/><feComposite in="SourceAlpha" in2="down" operator="out" result="top"/>
+      <feOffset in="SourceAlpha" dy="-.7" result="up"/><feComposite in="SourceAlpha" in2="up" operator="out" result="low"/>
+      <feFlood flood-color="#fff" flood-opacity="${glint}"/><feComposite in2="top" operator="in" result="top"/>
+      <feFlood flood-color="#fff" flood-opacity="${glint * .5}"/><feComposite in2="low" operator="in" result="low"/>
+      <feDropShadow in="SourceAlpha" dx="0" dy="1.6" stdDeviation="1.4" flood-color="#000" flood-opacity="${pale ? .16 : .4}" result="cast"/>
+      <feComposite in="cast" in2="SourceAlpha" operator="out" result="cast"/>
+      <feMerge><feMergeNode in="cast"/><feMergeNode in="body"/><feMergeNode in="shine"/><feMergeNode in="low"/><feMergeNode in="top"/></feMerge></filter>`;
+    if (!mark.isConnected) document.body.append(mark);
+  }
+
   function apply() {
     if (!alive()) return;
     if (settings.uiTheme !== 'glass') { off(); return; }
-    if (!document.body || document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', apply, { once: true }); return; }
-    const p = palette();
+    const ready = document.body && document.readyState !== 'loading';
+    if (!ready) { document.addEventListener('DOMContentLoaded', apply, { once: true }); if (!seen) return; }
+    const p = ready ? palette() : seen;
     if (!style) { style = document.createElement('style'); style.dataset.rn = 'page-glass'; }
     // La classe du body bouge aussi pour un menu ou une fenêtre : on ne repeint que si les couleurs ont changé.
     const now = JSON.stringify([p, settings.glassBg]);
@@ -234,16 +284,17 @@
       look = now;
       style.textContent = pageCss(p);
       coat.replaceSync(panelCss(p));
-      // Le popup prend les couleurs du compte ; écrit seulement quand le thème Roblox change.
-      const dark = duo(p, 'roblox', true).join(' ');
-      if (dark !== saved) { saved = dark; B.storage.local.set({ robloxBg: dark }).catch(() => {}); }
     }
+    // Le popup prend les couleurs du compte (`robloxBg`) ; écrit seulement quand le thème Roblox change.
+    if (ready && JSON.stringify(p) !== JSON.stringify(seen)) { seen = p; B.storage.local.set({ robloxLook: p, robloxBg: duo(p, 'roblox', true).join(' ') }).catch(() => {}); }
     if (!glass && !settings.robloxLight) {
       style.remove();                                             // reposée juste après : ce qui est déjà là se signale aussi
       glass = G.lenses();
       document.addEventListener('animationstart', worn, { passive: true, capture: true });
     }
-    if (!style.isConnected) (document.head || document.documentElement).append(style);
+    last();
+    if (!ready) return;
+    if (!settings.robloxLight) logo(p);
     if (!themes) { themes = new MutationObserver(apply); themes.observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
     if (kill || settings.robloxLight) return;
     kill = new AbortController();
@@ -251,6 +302,12 @@
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
     G.touch({ ...feel, selector: 'button:not([class*="scroll"], [class*="carousel"]), a[class*="btn-"], .left-nav a, .trade-row, [role=menuitem], [role=tab], .topic' });
     G.glow({ selector: '.item-card-thumb-container, .game-card-thumb-container, .featured-game-icon-container', signal: kill.signal });
+    document.addEventListener('pointermove', (e) => {
+      const brand = e.clientY < 90 && !calm.matches && mark?.querySelector('fePointLight') && document.querySelector('.rbx-header .navbar-brand');
+      if (!brand) return;
+      const r = brand.getBoundingClientRect(), dot = mark.querySelector('fePointLight');
+      dot.setAttribute('x', Math.max(-60, Math.min(190, e.clientX - r.left))); dot.setAttribute('y', Math.min(-8, e.clientY - r.top - 34));
+    }, { passive: true, signal: kill.signal });
     // Le choix voyage : la goutte part de l'ancien onglet, de l'ancien filtre ou du trade ouvert.
     document.addEventListener('click', (e) => {
       const el = calm.matches ? null : e.target.closest?.('.nav-tabs > .rbx-tab, .trade-row, .content button[class*="radius-circle"]');
@@ -267,9 +324,9 @@
     }, { passive: true, capture: true, signal: kill.signal });
   }
   const worn = (e) => { if (e.animationName === 'rn-gl-lens' && !e.pseudoElement) glass?.add(e.target); };
-  function off() { look = ''; glass?.stop(); glass = null; document.removeEventListener('animationstart', worn, { capture: true }); coat.replaceSync(''); style?.remove(); themes?.disconnect(); themes = null; kill?.abort(); kill = null; }
+  function off() { look = ''; glass?.stop(); glass = null; mark?.remove(); document.removeEventListener('animationstart', worn, { capture: true }); coat.replaceSync(''); style?.remove(); themes?.disconnect(); themes = null; kill?.abort(); kill = null; }
 
-  B.storage.local.get(['settings', 'robloxBg']).then(got => { settings = got?.settings || {}; saved = got?.robloxBg || null; apply(); }).catch(() => {});
+  B.storage.local.get(['settings', 'robloxLook']).then(got => { settings = got?.settings || {}; seen = got?.robloxLook || null; apply(); }).catch(() => {});
   B.storage.onChanged?.addListener((changes, area) => {
     if (area !== 'local' || dead || !changes.settings) return;
     const next = changes.settings.newValue || {}, same = ['uiTheme', 'glassBg', 'robloxLight'].every(k => next[k] === settings[k]);

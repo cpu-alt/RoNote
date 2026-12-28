@@ -1639,6 +1639,12 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
   du `body` (pas de liste de thèmes) et on les rend translucides dans le contenu. Un observateur sur la classe du `body` suit un changement de
   thème sans recharger. Fond « Thème Roblox » (`glassBg: 'roblox'`) : les deux couleurs tirées de ces jetons, rangées dans `robloxBg` (sur
   l'appareil) pour que le popup ait les mêmes. Une image importée (`page-bg.js`) pose `data-rn-bg` et passe devant.
+- **Avant la première image** (28 déc.) : la feuille attendait la fin du HTML pour lire le thème, et le Roblox d'origine s'affichait 0,6 à 1 s.
+  Les couleurs de la dernière visite (`robloxLook`, et `robloxVeil` pour une image importée) servent d'emblée, puis sont relues une fois la
+  page prête. La feuille est le dernier enfant de `<html>` : les CSS de Roblox qui arrivent ensuite dans le `<head>` ne passent pas devant.
+- **Le logo** : un filtre SVG (`#gl-logo`) éclaire le relief des lettres ; `fePointLight` suit la souris quand elle passe dans la barre du haut.
+- **Ce qui échappe aux jetons `surface`** : `bg-over-media-*` (bouton « … » d'une tuile, carte d'un ami) et les caches opaques des carrousels
+  (`.scroller`, `.spacer`). Une surface sur fond uni ÉCLAIRCIT ; elle n'assombrit que sur une image importée.
 - **La lentille sur Roblox** : posée sur tout ce qui s'ouvre (`OVER`). Aucune surveillance
   de la page : ces pièces portent une animation vide (`rn-gl-lens`), et son `animationstart` prévient qu'une vitre vient d'apparaître. Le menu et
   la liste des communautés sont peints par un `::before` en retrait de 8 px : ils flottent sans bouger la mise en page.
