@@ -318,4 +318,12 @@ assert.equal(host(), undefined, 'navigation removes the bars');
 assert.equal(left.children.length,1,'navigation removes item values');
 assert.equal(divider.style.getPropertyValue('display'), 'block', 'original separator restored on navigation');
 assert.equal(residualLine.style.getPropertyValue('display'), '', 'extra separator restored on navigation');
+// Le numéro de série tel que Roblox l'écrit : « # » et « 2128 » dans deux éléments, le bloc qui les réunit au-dessus.
+const { serialOf, isLucky } = context.RoNoteMarks ?? (vm.runInContext(readFileSync(new URL('../src/content/item-marks.js', import.meta.url), 'utf8'), context), context.RoNoteMarks);
+const cardOf = (...texts) => ({ querySelectorAll: () => texts.map(textContent => ({ textContent })) });
+assert.equal(serialOf(cardOf('#2128 Crimson Bloom 1,240', '#2128', '#', '2128')), '2128', 'serial split over two spans');
+assert.equal(serialOf(cardOf('Gucci 351', '#', '', '351')), '', 'a price is never a serial');
+const draw = { uaid: 34394841923, assetId: 2830411358, serial: 2128 };
+assert.equal(isLucky(draw, { uaid: '0e07e2fe-1919-4200-a856-7b85e5591d35', assetId: 2830411358, serial: '2128' }), true, 'v2 copy id falls back to asset + serial');
+assert.equal(isLucky(draw, { assetId: 2830411358, serial: '2129' }), false, 'another copy is not lucky');
 console.log('Page trade: headings, site totals, net Robux, stable middle placement, stale responses and navigation passed.');

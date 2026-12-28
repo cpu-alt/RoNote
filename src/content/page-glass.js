@@ -274,6 +274,10 @@
     const robux = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><text x="10" y="14.8" text-anchor="middle" textLength="19" lengthAdjust="spacingAndGlyphs" font-family="Verdana,Arial,sans-serif" font-weight="900" font-size="13.5" fill="#17792c">R$</text></svg>')}")`;
     // Une règle par graisse : Roblox déclare les siennes une à une, et la plus précise gagne.
     const fonts = ['Builder Sans', 'HCo Gotham SSm'].flatMap(n => [300, 400, 500, 600, 700, 800].map(w => `@font-face{font-family:"${n}";src:local("${w > 500 ? 'Verdana Bold' : 'Verdana'}"),local("${w > 500 ? 'Verdana-Bold' : 'Verdana'}");font-weight:${w};size-adjust:86%}`)).join('');
+    // Le ruban posé au pied des vignettes : LIMITED, et son U jaune quand l'exemplaire est numéroté.
+    const ribbon = (u) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${u ? 74 : 60} 15"><path d="M0 0h${u ? 56 : 60}v15H0z" fill="#1c7a30"/><path d="M0 0h${u ? 56 : 60}v5H0z" fill="#fff" fill-opacity=".22"/>${u ? '<path d="M56 0h18v15H56z" fill="#f5cd30"/><text x="65" y="11.6" text-anchor="middle" font-family="Verdana,Arial" font-weight="900" font-size="11" fill="#14171b">U</text>' : ''}<text x="28.5" y="11" text-anchor="middle" textLength="49" lengthAdjust="spacingAndGlyphs" font-family="Verdana,Arial" font-weight="900" font-style="italic" font-size="9.5" fill="#fff">LIMITED</text></svg>`)}")`;
+    const lang = (document.documentElement.lang || navigator.language || '').slice(0, 2).toLowerCase(), say = (fr, en, de) => (lang === 'fr' ? fr : lang === 'de' ? de : en);
+    const list = '.content .trade-row-list', label = 'font:700 11px/14px Verdana,sans-serif;color:#1d2a38';
     return `${fonts}
       html:not([data-rn-bg]) body{background:transparent!important}
       html:not([data-rn-bg]) body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;contain:strict;background:linear-gradient(rgba(75,151,75,.4) 0 0),${sky.STUD} 0 0/26px 26px,#4b974b}
@@ -320,7 +324,6 @@
       .content [class*="icon-robux"]:not([class*="white"]),:is(.content,.rbx-header,main,[role=dialog],.modal-content) :is(.icon-regular-robux,.icon-filled-robux){background:${robux} 50%/contain no-repeat!important;-webkit-mask:none!important;mask:none!important}
       :is(.content,.rbx-header,main,[role=dialog],.modal-content) :is(.icon-regular-robux,.icon-filled-robux)::before{content:none!important}
       :is(.content,main) button[aria-pressed][aria-pressed="true"]:is(.foundation-web-button,[class*="bg-inverse-surface"]){background:#0d69ac!important;color:#fff!important;box-shadow:inset 1px 2px 0 #073f69!important}
-      .content .trade-row-list{background:#f4f6f8}
       .trade-row-list .trade-row.selected{background:#fdf0b8!important;box-shadow:inset 5px 0 0 #f5cd30}
       .trade-row :is(.avatar,.avatar-card-link,.thumbnail-2d-container){border-radius:3px!important}
       .trade-row .thumbnail-2d-container{outline:1px solid #6d7783;background:#d5e6f5!important}
@@ -338,7 +341,45 @@
       :is(.react-chat-dialog-header,div.react-chat-top-radius){border-radius:3px 0 0 3px!important;background:#c3c7cc!important;color:#14171b!important;box-shadow:inset 1px 1px 0 #eceef0,inset -1px -2px 0 #7d848c}
       .container-footer .footer{box-sizing:border-box;padding:4px 18px 14px;${plate}}
       [class*="portal-zindex"][class*="bg-inverse-surface"]{border:1px solid ${line};border-radius:2px!important;background:#fffbd6!important;color:#14171b!important}
-      [class*="portal-zindex"][class*="bg-inverse-surface"] *{color:inherit!important}`;
+      [class*="portal-zindex"][class*="bg-inverse-surface"] *{color:inherit!important}
+      ${list}{padding:0!important;background:#fff}
+      ${list} .trades-header{margin:0!important;padding:4px 10px 4px 14px;background:#2f6094;border-bottom:1px solid ${line};box-shadow:inset 0 1px 0 #7ea3c9}
+      ${list} .trades-header h1{font:700 15px/36px Verdana,sans-serif!important;color:#fff!important}
+      ${list} .trades-header-actions button{scale:.8}
+      ${list} .trade-filter-chips{position:relative;margin:0!important;padding:10px 0 0;background:#e4e7eb}
+      ${list} .trade-filter-chips-scroll{padding:0 10px;gap:3px!important}
+      ${list} .trade-filter-chips button[aria-pressed]{height:28px;border-bottom:0!important;border-radius:4px 4px 0 0!important;background:#cfd6de!important;box-shadow:inset 1px 1px 0 #fff!important;font-size:11px!important;translate:none!important}
+      ${list} .trade-filter-chips button[aria-pressed][aria-pressed="true"]{background:#fff!important;color:#14171b!important;box-shadow:inset 0 3px 0 #0d69ac!important}
+      ${list} .trade-filter-chips::after{content:"${say('Partenaire', 'Trade Partner', 'Handelspartner')}";display:block;padding:6px 14px;border-block:1px solid ${line};background:#c9d3de;box-shadow:inset 0 1px 0 #fff;${label}}
+      ${list}:has(.ronote-lb) .trade-filter-chips::before{content:"RAP / Value";position:absolute;right:16px;bottom:7px;z-index:1;${label}}
+      ${list} .trade-filter-chips+div{margin-top:0!important}
+      ${list} .trade-row{border-bottom:1px solid #c5ccd4}
+      ${list} .trade-row:nth-child(even):not(.selected,:hover){background:#eef1f5}
+      ${list} .trade-row-divider{display:none!important}
+      ${list} .trade-row-details{height:auto!important;padding:10px 14px!important}
+      ${list} .trade-row .text-lead{color:#0a5594!important;font-weight:700!important;font-size:13px!important}
+      ${list} .trade-row:hover .text-lead{text-decoration:underline}
+      .content .limited-icon-container{left:0!important;bottom:0!important;height:15px!important;padding:0!important;gap:0;background:none!important}
+      .limited-icon-container>.icon-shop-limited{width:60px!important;height:15px!important;margin:0!important;background:${ribbon(false)} 0 0/100% 100% no-repeat!important;-webkit-mask:none!important;mask:none!important}
+      .limited-icon-container:has(>.limited-number-container .limited-number:not(:empty))>.icon-shop-limited{width:74px!important;background-image:${ribbon(true)}!important}
+      .limited-icon-container>.limited-number-container{height:15px;margin:0!important;padding:0 4px;background:#fff;color:#14171b!important;font:700 10px/15px Verdana,sans-serif}
+      .limited-icon-container>.limited-number-container *{font:inherit!important;color:inherit!important}
+      .trade-list-detail-offer .item-card-container{box-sizing:border-box;border:1px solid #a7b0ba;background:#fff}
+      .content .trade-list-detail-offer .item-card-thumb-container{border:0!important;border-bottom:1px solid #a7b0ba!important;background:#fff!important}
+      .trade-list-detail-offer .thumbnail-2d-container{background:none!important}
+      .content .trade-list-detail-offer .item-card-caption{box-sizing:border-box;padding:5px 5px 0!important}
+      .trade-list-detail-offer .item-card-name{color:#0a5594!important;font-weight:700!important;font-size:11px!important}
+      .trade-list-detail-offer .item-card-price{font-size:12px!important}
+      .trade-list-detail-offer .item-card-price::before{content:"${say('Prix moy.', 'Avg. Price:', 'Ø-Preis:')} ";font:400 10px Verdana,sans-serif;color:#515a64}
+      .trades-header-nowrap .element{color:#0a5594!important}
+      .trades-list-detail>.col-xs-12{display:flow-root;position:relative}
+      [data-rn=trade-partner]{position:absolute;top:12px;left:614px;width:138px;overflow:clip;text-align:center;text-decoration:none!important;${plate}}
+      [data-rn=trade-partner] b{display:block;padding:7px 8px;border-bottom:1px solid ${line};background:#2f6094;box-shadow:inset 0 1px 0 #7ea3c9;font:700 11px/18px Verdana,sans-serif;color:#fff}
+      [data-rn=trade-partner] img{display:block;width:100%;height:150px;object-fit:contain;background:#fff}
+      [data-rn=trade-partner] img:not([src]){visibility:hidden}
+      [data-rn=trade-partner] span{display:block;overflow:hidden;padding:6px 8px 8px;border-top:1px solid #c5ccd4;text-overflow:ellipsis;white-space:nowrap;font:700 11px/16px Verdana,sans-serif;color:#0a5594}
+      [data-rn=trade-partner]:hover span{text-decoration:underline}
+      html[data-rn-proof] [data-rn=trade-partner]{display:none!important}`;
   }
   /** Les panneaux de RoNote en racine fermée : mêmes briques, sans toucher à leur mise en page. */
   const OLD_PANEL = `:host{font-family:Verdana,Geneva,sans-serif}

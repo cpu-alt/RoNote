@@ -22,9 +22,20 @@ export const THEME_KEYS = ['bannerGain', 'bannerLoss', 'bannerStyle', 'bannerSiz
 
 const base = Object.fromEntries(THEME_KEYS.map(k => [k, DEFAULTS[k]]));
 
-// Le réseau de la tuile Neuronal : les liens, un signal qui court dessus, les cellules.
-const LINKS = ['M-10 128C50 128 40 71 92 71', 'M196 71H252', 'M336 71C390 71 380 20 440 20', 'M224 71C224 118 262 112 268 150', 'M224 71C224 28 190 30 184 -8', 'M40 104C70 150 110 128 140 168', 'M268 150C300 176 350 140 440 160', 'M368 52C380 96 410 90 440 98'];
-const NET = `<svg class="sc-net" viewBox="0 0 426 236" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path class="w" d="${LINKS.join('')}"/>${LINKS.map((d, n) => `<path class="p" pathLength="1" d="${d}" style="--n:${[0, 1, 2, 1.5, 1.5, .5, 2.3, 2.4][n]}"/>`).join('')}${[[224, 71, 5], [40, 104, 3.5], [268, 150, 4.5], [140, 168, 3], [368, 52, 3.5], [184, 10, 3], [334, 159, 3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</svg>`;
+// Le réseau de la tuile Neuronal : un cœur, quatre couronnes de cellules, et l'influx qui part du cœur vers le bord.
+const NET = (() => {
+  const wave = (n) => Math.sin(n * 12.9898) * .5, rings = [[6, 40], [12, 76], [19, 116], [26, 160]].map(([count, far], k) => Array.from({ length: count }, (_, n) => {
+    const turn = (n + wave(n + k * 31) * .55) / count * Math.PI * 2 + k * .4, d = far * (1 + wave(n * 3 + k) * .2);
+    return [Math.cos(turn) * d * 1.32, Math.sin(turn) * d];
+  }));
+  const at = (v) => v.toFixed(1), near = ([x, y], cells) => cells.reduce((a, b) => (Math.hypot(b[0] - x, b[1] - y) < Math.hypot(a[0] - x, a[1] - y) ? b : a));
+  const links = rings.flatMap((cells, k) => cells.map((c, n) => {
+    const [x, y] = k ? near(c, rings[k - 1]) : [0, 0], bend = wave(n + k * 7) * .3;
+    return [`M${at(x)} ${at(y)}Q${at((x + c[0]) / 2 - (c[1] - y) * bend)} ${at((y + c[1]) / 2 + (c[0] - x) * bend)} ${at(c[0])} ${at(c[1])}`, k];
+  }));
+  return `<svg class="sc-net" viewBox="-213 -80 426 236" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path class="w" d="${links.map(l => l[0]).join('')}"/>${[0, 1, 2, 3].map(k =>
+    `<g class="r" style="--n:${k}">${links.filter(l => l[1] === k).map(l => `<path class="p" pathLength="1" d="${l[0]}"/>`).join('')}${rings[k].map(([x, y]) => `<circle cx="${at(x)}" cy="${at(y)}" r="${[4.4, 3.4, 2.6, 2][k]}"/>`).join('')}</g>`).join('')}<circle class="o" r="20"/><circle class="k" r="10.5"/></svg>`;
+})();
 
 /** `ui` : l'interface qui va avec. `swatch` : l'aperçu de la tuile. `scene` : une tuile vivante, qui porte déjà sa matière (scenes.css, scenes.js). */
 export const THEMES = [
@@ -41,7 +52,7 @@ export const THEMES = [
     settings: { ...base, bannerGain: '#37c653', bannerLoss: '#f0483c', projectedColor: '#f5cd30' } },
   { id: 'neuronal', name: 'Neuronal', desc: 'Un réseau de neurones derrière la page. Chaque clic envoie un signal, et les cartes s’allument à son passage.', ui: 'neuronal', scene: NET, swatch: '#0c0d10', settings: { ...base } },
   { id: 'classic', name: 'Classique', desc: 'Le carnet RoNote : une couverture bleue, des pages bleu nuit, un marque-page qui glisse.', ui: 'classic',
-    scene: '<i class="sc-leaf"></i><i class="sc-leaf b"></i><i class="sc-mark"></i><i class="sc-mark on"></i><i class="sc-mark c"></i>', swatch: '#1d4fd7',
+    scene: '<i class="sc-book"><i class="sc-page"></i><i class="sc-page b"></i><i class="sc-cover"><i></i></i><i class="sc-tape"></i></i>', swatch: '#1d4fd7',
     settings: { ...base, bannerGain: '#22e57a', bannerLoss: '#ff4d5e', projectedColor: '#ffc400' } }
 ];
 

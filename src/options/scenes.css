@@ -3,14 +3,14 @@
 .themes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 #themes .live {
   position: relative; isolation: isolate; min-height: 236px; justify-content: flex-end; gap: 3px; padding: 16px 18px; border: 0; border-radius: 24px;
-  background: none; box-shadow: none; color: #fff; --x: 0; --y: 0; --px: 50%; --py: 0px;
+  background: none; box-shadow: none; color: #fff; font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; font-size-adjust: none; --x: 0; --y: 0; --px: 50%; --py: 0px;
 }
 #themes .live .th-sw { position: absolute; inset: 0; z-index: -1; height: auto; border-radius: inherit; box-shadow: none; container-type: size; }
 #themes .live .th-name { padding: 0; font-size: 19px; letter-spacing: -.01em; }
 #themes .live .th-name .ic { width: 17px; height: 17px; color: #fff; }
 #themes .live small { padding: 0; font-size: 12px; color: rgba(255, 255, 255, .78); }
-#themes .live .th-pill { position: absolute; left: 0; right: 0; top: 30%; translate: 0 -50%; justify-content: center; padding: 0; background: none; box-shadow: none; gap: 22px; }
-#themes .live .th-pill b { font-size: 46px; line-height: 1; font-weight: 800; letter-spacing: -.035em; }
+#themes .live .th-pill { position: absolute; left: 0; right: 0; top: 30%; translate: 0 -50%; justify-content: center; padding: 0; background: none; box-shadow: none; gap: min(22px, 6cqw); }
+#themes .live .th-pill b { white-space: nowrap; font-size: min(46px, 12.5cqw); line-height: 1; font-weight: 800; letter-spacing: -.035em; }
 /* L'arête : un pixel de lumière tout autour, plus vif sous la souris. */
 #themes .live .th-sw::after {
   content: ""; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; pointer-events: none;
@@ -57,7 +57,7 @@
 #themes [data-theme=void] .th-sw { background: #000 !important; }
 #themes [data-theme=void] small { color: #b3b1c0; }
 #themes [data-theme=void] .th-pill { gap: 104px; top: 34%; text-shadow: 0 0 14px #000, 0 0 6px #000; }
-#themes [data-theme=void] .th-pill b { font-size: 26px; flex: 1; }
+#themes [data-theme=void] .th-pill b { font-size: min(26px, 7.4cqw); flex: 1; }
 #themes [data-theme=void] .th-pill b:first-of-type { text-align: right; }
 .sc-disc, .sc-core { position: absolute; left: 50%; top: 34%; border-radius: 50%; }
 .sc-disc {
@@ -97,35 +97,47 @@
 #themes [data-theme=retro]:hover .th-pill b { translate: 0 -12px; }
 #themes [data-theme=retro]:hover .th-pill b:nth-of-type(2) { transition-delay: 70ms; }
 #themes [data-theme=retro] :is(.th-name, small) { width: 44%; text-shadow: 0 1px 0 #143f14, 1px 0 0 #143f14, -1px 0 0 #143f14, 0 -1px 0 #143f14; color: #fff; }
+#themes [data-theme=retro] small { font-family: Verdana, sans-serif; font-size: 11px; }
 #themes [data-theme=retro] .th-name { font: 700 22px/1.2 "Comic Sans MS", "Comic Sans", Verdana, sans-serif; }
 
-/* --- Neuronal : deux cellules reliées, le signal passe de l'une à l'autre. */
+/* --- Neuronal : le réseau entier, vu du cœur. L'influx part du centre et allume les couronnes l'une après l'autre. */
 #themes [data-theme=neuronal] { --halo: radial-gradient(closest-side, #3d8eff, transparent); --rim: rgba(190, 205, 235, .16); --lit: #7db4ff; --ring: #3d8eff; }
-.sc-net { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; translate: calc(var(--x) * -5px) calc(var(--y) * -4px); }
-.sc-net .w { stroke: rgba(190, 205, 235, .24); stroke-width: 1.2; }
-.sc-net .p { stroke: #5ba0ff; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: .3 1.7; stroke-dashoffset: .31; }
-.sc-net circle { fill: #3d8eff; stroke: rgba(61, 142, 255, .22); stroke-width: 7; }
-#themes [data-theme=neuronal] .th-pill { gap: 56px; translate: calc(var(--x) * -5px) calc(-50% + var(--y) * -4px); }
-#themes [data-theme=neuronal] .th-pill b { padding: 9px 15px; border-radius: 99px; background: #15161a; box-shadow: 0 0 0 1px rgba(190, 205, 235, .2); font-size: 24px; font-weight: 650; }
-#themes [data-theme=neuronal] small { color: #a3a6b0; }
+#themes :is([data-theme=neuronal], [data-theme=classic]) .th-pill { display: none; }
+.sc-net { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; }
+.sc-net .w { stroke: rgba(150, 178, 230, .26); stroke-width: 1; }
+.sc-net .p { stroke: #8fc0ff; stroke-width: 2; stroke-linecap: round; stroke-dasharray: .3 1.7; stroke-dashoffset: .31; }
+.sc-net circle { fill: #3d8eff; }
+.sc-net .r { translate: calc(var(--x) * (var(--n) * -5px - 3px)) calc(var(--y) * (var(--n) * -4px - 2px)); }
+.sc-net .w { translate: calc(var(--x) * -7px) calc(var(--y) * -5px); }
+.sc-net .r:nth-of-type(2) circle { fill: #5a78b8; } .sc-net .r:nth-of-type(3) circle { fill: #4a6096; } .sc-net .r:nth-of-type(4) circle { fill: #38486c; }
+.sc-net circle.k { fill: #e9f2ff; } .sc-net circle.o { fill: #3d8eff; fill-opacity: .28; stroke: #3d8eff; stroke-opacity: .55; }
+/* Le nom reste lisible quoi qu'il passe dessous. */
+#themes [data-theme=neuronal] .th-sw::before { content: ""; position: absolute; inset: 36% 0 0; z-index: 1; background: linear-gradient(transparent, rgba(12, 13, 16, .9) 48%, #0c0d10 72%); }
+#themes [data-theme=neuronal] small { color: #b4b8c4; }
 
-/* --- Classique : la couverture, ses marque-pages, et la page qui se soulève. */
-#themes [data-theme=classic] { --halo: linear-gradient(#1d4fd7, #1d4fd7); --rim: rgba(255, 255, 255, .22); --lit: #fff; --ring: #78aeff; padding-left: 96px; }
-.sc-leaf { position: absolute; inset: 20px -8px -30px 74px; border-radius: 18px 0 0 0; background: #16213f; transform-origin: 0 50%; transform: perspective(900px) rotateY(calc(-13deg + var(--x) * -9deg)); z-index: 1; opacity: .96; }
-.sc-leaf:first-child { background: #0d1428; z-index: 0; transform: none; }
-.sc-leaf.b { box-shadow: 0 0 0 1px rgba(120, 174, 255, .12); }
-.sc-mark { position: absolute; left: 24px; top: 34px; width: 30px; height: 26px; border-radius: 8px; background: rgba(8, 24, 84, .34); }
-.sc-mark.c { top: 128px; }
-.sc-mark.on { left: 14px; top: calc(77px + var(--y) * 5px); width: 66px; height: 34px; border-radius: 12px 0 0 12px; background: #0d1428; }
-#themes [data-theme=classic] .th-sw::before { content: ""; position: absolute; left: 7px; top: 0; bottom: 0; width: 3px; background: rgba(6, 20, 78, .42); }
-#themes [data-theme=classic] .th-pill { left: 74px; z-index: 2; gap: 20px; translate: calc(var(--x) * -4px) -50%; }
-#themes [data-theme=classic] .th-pill b { font-size: 32px; }
-#themes [data-theme=classic] small { color: #a9b7da; }
+/* --- Classique : le carnet lui-même, en volume ; il s'entrouvre sous la souris. */
+#themes [data-theme=classic] { --halo: linear-gradient(#1d4fd7, #1d4fd7); --rim: rgba(120, 174, 255, .24); --lit: #fff; --ring: #78aeff; }
+#themes [data-theme=classic] .th-sw { background: radial-gradient(80% 70% at 50% 30%, #1f3780, #0d1428) !important; }
+#themes [data-theme=classic] small { color: #b6c4e6; }
+.sc-book { position: absolute; left: 50%; top: 14px; width: 88px; height: 114px; margin-left: -40px; transform-style: preserve-3d; transform: perspective(700px) rotateX(calc(12deg - var(--y) * 8deg)) rotateY(calc(-24deg + var(--x) * 12deg)) rotateZ(5deg); }
+.sc-book > i { position: absolute; inset: 0; border-radius: 4px 9px 9px 4px; }
+/* Le dos de la couverture, puis la tranche : des feuilles empilées, chacune un pixel plus loin. */
+.sc-page { background: #153a9f; transform: translateZ(-14px); box-shadow: 0 0 0 1px #0f2c7c; }
+.sc-page.b { inset: 4px 4px 4px 3px !important; background: repeating-linear-gradient(transparent 0 9px, #c5d3ee 9px 10px) 0 10px / 100% 100% no-repeat, #f5f7fc; box-shadow: 1px 1px 0 #d4dcec, 2px 2px 0 #fff, 3px 3px 0 #d4dcec, 4px 4px 0 #fff, 5px 5px 0 #c3cde2; transform: translateZ(-4px); }
+.sc-cover { z-index: 2; background: linear-gradient(90deg, #1743ba 10px, #123593 10px 13px, #2a62ee 13px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); transform-origin: 0 50%; transform: rotateY(-7deg); transition: transform .8s cubic-bezier(.3, 1.2, .4, 1); backface-visibility: visible; }
+/* Le R carré de l'icône, frappé dans la couverture. */
+.sc-cover i { position: absolute; left: 27px; top: 35px; width: 44px; height: 44px; background: #fff; clip-path: polygon(0 0, 100% 0, 100% 62%, 74% 62%, 100% 100%, 68% 100%, 44% 62%, 28% 62%, 28% 100%, 0 100%, 0 0, 28% 24%, 28% 40%, 72% 40%, 72% 24%, 28% 24%); }
+.sc-tape { inset: auto !important; right: 14px !important; bottom: -15px !important; width: 10px; height: 26px; border-radius: 0 !important; background: #ffc83a; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%); transform: translateZ(-6px); }
+#themes [data-theme=classic]:is(:hover, :focus-visible) .sc-cover { transform: rotateY(-46deg); }
 
 @media (max-width: 760px) { #themes [data-theme=retro] .th-pill, .sc-brick { scale: .62; transform-origin: 100% 50%; } .sc-brick { display: none; } }
 @media (prefers-reduced-motion: no-preference) {
-  .themes.playing .sc-net .p { animation: sc-run 3.6s calc(var(--n) * .42s) infinite; }
-  @keyframes sc-run { 0% { stroke-dashoffset: .31; } 26%, 100% { stroke-dashoffset: -1.02; } }
+  .themes.playing .sc-net .p { animation: sc-run 4.2s calc(var(--n) * .5s + .2s) infinite; }
+  @keyframes sc-run { 0% { stroke-dashoffset: .31; } 16%, 100% { stroke-dashoffset: -1.02; } }
+  .themes.playing .sc-net .r circle { animation: sc-fire 4.2s calc(var(--n) * .5s + .72s) infinite; }
+  @keyframes sc-fire { 5% { fill: #dcebff; } }
+  .themes.playing .sc-net .o { animation: sc-beat 4.2s infinite; }
+  @keyframes sc-beat { 0%, 22%, 100% { scale: 1; } 5% { scale: 1.3; } }
   .themes.playing .sc-disc::before { animation: sc-turn 16s linear infinite; }
   @keyframes sc-turn { to { rotate: 360deg; } }
 

@@ -482,14 +482,7 @@
     dropDemandChip(badge);
   }
   // Le numéro de série que Roblox écrit sur une carte (« #1371 »), pour reconnaître l'exemplaire Lucky Cat.
-  function serialOf(card) {
-    for (const leaf of card.querySelectorAll('*')) {
-      if (leaf.childElementCount || others.alien(leaf)) continue;
-      const text = (leaf.textContent || '').trim();
-      if (/^#\s*\d+$/.test(text)) return text.replace(/\D/g, '');
-    }
-    return '';
-  }
+  const serialOf = (card) => globalThis.RoNoteMarks?.serialOf(card, others.alien) || '';
   const marksCorner = () => (look.corner === 'right' ? 'left' : 'right');
   /**
    * Un coin de la carte pour nos repères, posé d'un coup et jamais déplacé :
@@ -1190,7 +1183,7 @@
         showFlag(badge, card, matched && typeof info.projected === 'boolean'
           ? info.projected : !!projectedKnown.get(itemKey(item)), Number(item.assetId || (matched && info.assetId)) || 0);
         showMarks(badge, card, matched && !!info.rare, !!globalThis.RoNoteMarks?.isLucky(lucky,
-          { uaid: matched ? info.matchedUaid : null, assetId: item.assetId || info?.assetId, serial: serialOf(card) }));
+          { uaid: matched ? info.matchedUaid : null, assetId: item.assetId || info?.assetId, serial: serialOf(card) || (matched && info.serial) }));
         if (chipped) showDemandChip(badge, card, demandHere);
       }
     }
@@ -2136,6 +2129,27 @@
     proofBottom.firstElementChild?.setAttribute('aria-pressed', String(proofOn));
     if (last.nextElementSibling !== proofBottom) last.after(proofBottom);
   }
+  /** Roblox 2008 : le partenaire en pied à côté de l'échange, comme sur l'ancienne page (habillé par content/page-glass.js). */
+  let partner = null;
+  function mountPartner(page) {
+    const col = bannerSettings.uiTheme === 'retro' && page?.partnerId > 0 && !page.composer ? page.sides?.[0]?.root?.parentElement : null;
+    if (!col?.isConnected || col.clientWidth < 750) { partner?.remove(); return; }   // pas la place : la fiche passe avant
+    if (!partner) {
+      partner = document.createElement('a');
+      partner.dataset.rn = 'trade-partner';
+      partner.innerHTML = '<b></b><img alt=""><span></span>';
+      partner.firstElementChild.textContent = fr ? 'Partenaire' : de ? 'Handelspartner' : 'Trade Partner';
+    }
+    const id = String(page.partnerId);
+    if (partner.dataset.id !== id) {
+      const img = partner.children[1];
+      partner.dataset.id = id; partner.href = `/users/${id}/profile`; img.removeAttribute('src');
+      partner.lastElementChild.textContent = page.handle ? '@' + String(page.handle).replace(/^@/, '') : '';
+      B.runtime.sendMessage({ type: 'ronote:avatar', op: 'thumb', kind: 'avatar', userId: page.partnerId })
+        .then(r => { if (partner?.dataset.id === id && r?.thumb?.imageUrl) img.src = r.thumb.imageUrl; }).catch(() => {});
+    }
+    if (partner.parentElement !== col) col.append(partner);
+  }
   function mountProfileLink(page) {
     const heading = page?.partnerId > 0 && page.tradeHeading?.isConnected ? page.tradeHeading : null;
     if (!heading) { flexControl?.remove(); proofControl?.remove(); autoProofOff(); serialControl?.remove(); profileLink?.remove(); profileLink = null; tools?.remove(); releaseHeading(); return; }
@@ -2194,7 +2208,7 @@
     clearNearbyLines();
     restore(); host?.remove(); host = null; signature = ''; generation++;
     profileLink?.remove(); profileLink = null; tools?.remove();
-    resendButton?.remove();
+    resendButton?.remove(); partner?.remove();
     releaseHeading();
     for (const badge of badges.values()) { dropBadge(badge); }
     badges.clear();
@@ -2604,6 +2618,7 @@
     mountProfileLink(page);
     mountResend(page);
     mountProofButton(page);
+    mountPartner(page);
     updateInventories(page.ok ? page : null);
     if (!page.ok) { clear(); return; }
     const sig = location.href + '|' + dom.signatureOf(page);
