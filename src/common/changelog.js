@@ -21,6 +21,14 @@ export { isNewer } from './utils.js';
 
 const ALL_RELEASES = [
   {
+    version: null,
+    title: item('Tout le trade à l’écran', 'The whole trade on screen'),
+    items: [
+      item('Plus besoin de défiler ni de dézoomer pour décider : les deux côtés, les écarts et les boutons Accept, Counter, Decline tiennent sur ton écran, dans tous les thèmes.', 'No more scrolling or zooming out to decide: both sides, the difference and the Accept, Counter, Decline buttons fit on your screen, in every theme.'),
+      item('Chaque côté du trade a son cadre, avec les écarts de RAP et de Value entre les deux. Pareil quand tu composes un trade.', 'Each side of the trade has its own frame, with the RAP and Value difference in between. Same when you build a trade.'),
+    ],
+  },
+  {
     version: '2.22.0',
     title: item('Sept thèmes, un nouveau logo et quatre langues de plus', 'Seven themes, a new logo and four more languages'),
     items: [

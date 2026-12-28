@@ -114,7 +114,16 @@
   const OVER = `.foundation-web-menu,.filters-modal-container,.tab-horizontal-submenu,.notification-stream-base,.modal-content,.popover:not(:has(>.popover-content:only-child)),.popover>.popover-content:only-child,.dropdown-menu,
     [class*="shadow-transient"][class*="bg-surface-"],:is([role=dialog],[role=alertdialog],[role=menu],[role=listbox])[class*="bg-surface-"],section.react-chat-dialog-shell,section.react-chat-top-radius,[class*="friend-tile-dropdown"]>div`;
   // Les grands panneaux du contenu : peu nombreux, et rien ne s'y déroule par-dessus le voisin.
-  const SLAB = `.content :is(.trade-row-list,.trade-list-detail-offer,.section-content:not(:has(.input-dropdown-btn,.dropdown-menu,.section-content)),.group-section-content,.stack-row,.messages-list)`;
+  const SLAB = `.content :is(.trade-row-list,.trade-list-detail-offer,.section-content:not(:has(.input-dropdown-btn,.dropdown-menu,.section-content)),.group-section-content,.stack-row,.messages-list,.trade-inventory-panel,.trade-request-window-offers)`;
+  // L'éditeur de trade : chaque inventaire et chaque panier dans son cadre, le bandeau des écarts entre les deux (28 déc.).
+  // Les cadres débordent dans la gouttière : la grille d'items garde ses 680 px, donc ses cinq colonnes.
+  const DESK = '.trade-request-window-body :is(.trade-inventory-panel,.trade-request-window-offers)';
+  const desk = (skin) => `.trade-request-window-body .trade-inventory-panel{box-sizing:content-box!important;margin:8px -14px 12px!important;padding:14px 14px 0!important}
+      .trade-request-window-body{position:relative;left:14px}
+      .trade-request-window-body .trade-request-window-offers-parent{align-self:start}
+      .trade-request-window-body .trade-request-window-offers{box-sizing:border-box;height:auto!important;margin:8px -14px 0 10px!important;padding:14px 12px 16px!important}
+      .trade-request-window-body .inventory-panel-holder>[data-rn=delta]{width:calc(100% + 28px)!important;max-width:none!important;margin-inline:-14px!important}
+      ${DESK}{border:0!important;${skin}}`;
   const BTN = `:is(.content,main) :is(button.foundation-web-button,a.foundation-web-button[class*="bg-action-"],.foundation-web-icon-button[class*="bg-action-"],button.MuiButton-root,button[class*="bg-shift-"],button[class*="bg-inverse-surface"],.topic,[class*="btn-secondary-"]:not(.btn-more),[class*="btn-control-"],[class*="btn-primary-"],[class*="btn-cta-"],[class*="btn-growth-"]),
     .modal-content [class*="btn-"],[role=dialog] button.foundation-web-button`;
 
@@ -206,7 +215,11 @@
       ${SLAB}{${card};border:0!important;border-radius:22px!important;box-shadow:${rim},0 10px 28px rgba(0,0,0,${pale ? .08 : .24})}
       /* La lentille porte déjà le ton et l'arête (common/glass-core.js). */
       ${mine} [data-lens]:is(${SLAB}),:is(${PANE})[data-lens]::before{background:rgba(${tint},${pale ? 0 : .12})!important;box-shadow:0 10px 28px rgba(0,0,0,${pale ? .08 : .24})!important}
-      .trade-list-detail-offer{padding:16px 18px!important;margin-bottom:16px}`}
+      /* La marge du cadre s'ajoute aux 568 px de Roblox : prise dedans, la quatrième carte était coupée. */
+      .trade-list-detail-offer{box-sizing:content-box;padding:14px 18px 12px!important;margin-bottom:12px}`}
+      ${empty ? `.trade-list-detail-offer{box-sizing:content-box;padding:14px 18px 12px!important;margin-bottom:12px;${card};border:0!important;border-radius:20px;box-shadow:${rim}}` : ''}
+      :root{--rn-bar:rgb(${tint})}
+      ${desk(empty ? `${card};border-radius:20px;box-shadow:${rim}` : '')}
       ${OVER}{${lens(.62, 15)};border-color:${edge}!important;border-radius:18px;box-shadow:${rim},0 18px 44px rgba(0,0,0,.34)}
       section.react-chat-dialog-shell,section.react-chat-top-radius{border-radius:18px 0 0 18px}
       .notification-stream-base{overflow:hidden}
@@ -382,10 +395,10 @@
       .trade-row .thumbnail-2d-container{outline:1px solid #6d7783;background:#d5e6f5!important}
       .ronote-lb .ronote-lb-val[data-n]{color:#17692b!important;background:none!important;border-color:transparent!important;box-shadow:none!important;text-shadow:none!important}
       .ronote-lb .ronote-lb-val[data-n^="-"]{color:#b3201a!important}
-      ${offer}{display:flow-root;box-sizing:border-box;width:600px;max-width:100%;margin:12px 0 0!important;padding:0 14px 14px!important;background:#f4f6f8;border:1px solid ${line}!important;border-radius:4px 4px 0 0!important;box-shadow:0 3px 0 rgba(0,0,0,.25)}
-      ${offer}+.trade-list-detail-offer{margin-top:0!important;border-top:0!important;border-radius:0 0 4px 4px!important}
+      ${offer}{display:flow-root;box-sizing:border-box;width:600px;max-width:100%;margin:12px 0 0!important;padding:0 14px 14px!important;background:#f4f6f8;border:1px solid ${line}!important;border-radius:4px!important;box-shadow:0 3px 0 rgba(0,0,0,.25)}
       .content h3.trade-list-detail-offer-header{display:block;float:none;width:auto;margin:0 -14px 10px;padding:7px 14px;background:#2f6094;box-shadow:inset 0 1px 0 #7ea3c9,0 1px 0 ${line},0 -1px 0 ${line};font:700 13px/18px Verdana,sans-serif!important;color:#fff!important}
-      .trade-list-detail-offer .robux-line{border-top:1px solid #c5ccd4}
+      :root{--rn-rest:716px}html[data-rn-ru]{--rn-rest:752px}
+      ${desk(plate)}
       :is([data-rn=trade-tools]>*,[data-rn=trade-proof-bottom]>button){${key}}
       :is([data-rn=trade-tools]>*,[data-rn=trade-proof-bottom]>button):hover{background:#f7f8fa!important}
       [data-rn=trade-tools]>[data-rn=trade-flex]{color:#8a5a00!important}
@@ -531,9 +544,11 @@
       .see-all-link-icon{border:1.5px solid ${line}!important;border-radius:99px!important;background:#fff!important;color:#a8135a!important;padding:5px 30px 5px 14px!important;box-shadow:0 2px 0 #ffd0e1}
       .see-all-link-icon::after{content:"→"!important;right:12px!important;width:auto!important;height:auto!important;transform:none!important;background:none!important;color:inherit;font-size:14px;line-height:1}
       /* Les deux offres : une boîte à dentelle, le total sur un pointillé. */
-      .content .trade-list-detail-offer{position:relative;margin-bottom:18px;padding:22px 16px 14px!important;border:1.5px solid ${line}!important;background:linear-gradient(#fff5f9,#fff 90px)}
+      .content .trade-list-detail-offer{position:relative;box-sizing:content-box;margin-bottom:12px;padding:22px 16px 14px!important;border:1.5px solid ${line}!important;background:linear-gradient(#fff5f9,#fff 90px)}
       .content .trade-list-detail-offer::before{content:"";position:absolute;inset:0 0 auto;height:14px;border-radius:16px 16px 0 0;background:${LACE} 0 -1px/24px 14px repeat-x;filter:drop-shadow(0 1.5px 1px rgba(214,50,120,.28));pointer-events:none}
-      .trade-list-detail-offer .robux-line{border-top:2px dotted ${line};padding-top:8px}
+      :root{--rn-rest:726px}html[data-rn-ru]{--rn-rest:762px}
+      @media(max-height:830px){.content .trade-list-detail-offer{padding:15px 16px 6px!important}.content .trade-list-detail-offer::before{height:9px;background-size:16px 9px}.trade-buttons{padding-top:8px}}
+      ${desk(pad)}
       .limited-icon-container{border-radius:99px!important;background:rgba(255,255,255,.92)!important;color:#a8135a!important}
       .limited-icon-container *{color:#a8135a!important}
       .left-nav .foundation-web-status-indicator,.notification-red,.rbx-header .notification-blue{border-radius:99px!important;background:#d42873!important;color:#fff!important}
@@ -613,7 +628,7 @@
       :is(.home-container,#HomeContainer) .container-header>h1{font-size:0!important}
       :is(.home-container,#HomeContainer) .container-header>h1::after{content:"${say('Bonjour, {0} !', 'Hello, {0}!', 'Hallo, {0}!').replace('{0}', name)}";font:300 40px/1.2 ${thin},sans-serif;color:#191919}` : '';
     return `${fonts}
-      html:not([data-rn-bg]) body{background:#e3e3e3!important}
+      html:not([data-rn-bg]) body{background:#e3e3e3!important}:root{--rn-bar:#e3e3e3}
       :is(${PAGE}){--color-surface-0:#fff!important;--color-surface-100:#fff!important;--color-surface-200:#f2f2f2!important;--color-surface-300:#e3e3e3!important}
       html:not([data-rn-bg]) :is(.content,#content,.container-main):not([class*="modal"]){background:none!important}
 
@@ -697,11 +712,12 @@
       .content .nav-tabs>.rbx-tab:is(:hover,.active,:has(>.active))>.rbx-tab-heading{box-shadow:inset 0 -4px 0 ${sky}!important}
       .content :is(ul.menu-vertical,.section-content,table.summary,.messages-list,.message-list,.group-list,.group-section-content,.stack-row,.avatar-card-container,.trade-row-list,.trade-list-detail-offer){${card}}
       .content .section-content :is(.section-content,.stack-row){box-shadow:none!important}
+      ${desk(card)}
       ${main} :is(.trade-filter-chips,.trade-filter-chips-scroll){padding:0!important}${main} .trade-filter-chips{margin:0 0 6px!important;border-bottom:1px solid #e3e3e3}
       ${main} .trade-filter-chips-scroll{display:flex!important;gap:0!important}
       ${tabs}{flex:1 1 auto;height:44px!important;border:0!important;border-radius:0!important;background:#fff!important;color:#191919!important;${flat};font-size:16px!important}${tabs} *{font-size:16px!important}
       ${tabs}:is(:hover,[aria-pressed="true"],[class*="bg-inverse-surface"]){box-shadow:inset 0 -4px 0 ${sky}!important}
-      .trade-list-detail-offer{box-sizing:border-box;margin-bottom:16px!important;padding:12px 16px!important}.trade-list-detail-offer .robux-line{border-top:1px solid #e3e3e3}.trade-list-detail-offer [data-rn]:not([data-rn=delta]),[data-rn=total-value] span{color:#191919!important}
+      .trade-list-detail-offer{box-sizing:content-box;margin-bottom:12px!important;padding:12px 16px!important}.trade-list-detail-offer [data-rn]:not([data-rn=delta]),[data-rn=total-value] span{color:#191919!important}
       .trade-row-list .trade-row:hover{background:#f2f2f2!important}
       .trade-row-list .trade-row.selected{background:#f2f2f2!important;box-shadow:inset 4px 0 0 ${sky}}
       .trade-row .text-lead{font-weight:400!important}
@@ -731,6 +747,7 @@
   const PANEL17 = `:host{font-family:"RoNote 17","Segoe UI",sans-serif}
     :host(:is([data-rn="item-sell"],[data-rn="profile-card"])) :is(.box,.pane){border:0;border-radius:3px;background:#fff;box-shadow:0 1px 4px rgba(25,25,25,.3)}
     :host(:is([data-rn="item-sell"],[data-rn="profile-card"],[data-rn="proof-panel"])) :is(.go,.s,.b,.send){border-radius:3px}
+    :host([data-ronote=send-quota]) span{background:#fff!important;color:#191919!important;border-radius:3px;box-shadow:inset 0 0 0 1px #e3e3e3}
     :host([data-rn=delta]) .cell{border-radius:3px;background:#fff;color:#565656;box-shadow:inset 0 0 0 1px #e3e3e3,inset 0 -4px 0 #b8b8b8;text-shadow:none;backdrop-filter:none}
     :host([data-rn=delta]) .cell[data-tone=up]{color:#007a39;box-shadow:inset 0 0 0 1px #e3e3e3,inset 0 -4px 0 #02b757}:host([data-rn=delta]) .cell[data-tone=up] .arrow{background:#02b757}
     :host([data-rn=delta]) .cell[data-tone=down]{color:#b3201a;box-shadow:inset 0 0 0 1px #e3e3e3,inset 0 -4px 0 #d86868}:host([data-rn=delta]) .cell[data-tone=down] .arrow{background:#d86868}

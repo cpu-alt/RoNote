@@ -2207,7 +2207,7 @@
     proofControl?.remove(); proofBottom?.remove(); autoProofOff();   // le « Proof » du bas aussi : sinon il survit à l'option coupée
     resetSerials(); serialControl?.remove();
     clearNearbyLines();
-    restore(); host?.remove(); host = null; signature = ''; generation++;
+    restore(); host?.remove(); host = null; followed = null; signature = ''; generation++;
     profileLink?.remove(); profileLink = null; tools?.remove();
     resendButton?.remove(); partner?.remove();
     releaseHeading();
@@ -2384,9 +2384,11 @@
     } catch { /* diagnostic only */ }
   }
   const box = (el) => el.getBoundingClientRect();
+  let followed = null, ruler = null;   // l'offre dont le bandeau prend la largeur (follow)
   function fitHost() {
     const parent = host?.parentElement;
     if (!parent) return;
+    if (followed?.offsetWidth) { host.style.maxWidth = followed.offsetWidth + 'px'; return; }
     const css = getComputedStyle(parent);
     const width = box(parent).width - (parseFloat(css.paddingLeft) || 0) - (parseFloat(css.paddingRight) || 0)
       - (parseFloat(css.borderLeftWidth) || 0) - (parseFloat(css.borderRightWidth) || 0);
@@ -2466,11 +2468,21 @@
     return true;
   }
 
+  // Aussi large que les offres : leur conteneur les dépasse, et un thème change leur largeur après coup.
+  function follow(el) {
+    if (el === followed || typeof ResizeObserver !== 'function') return;
+    followed = el;
+    ruler?.disconnect();
+    if (!el) { if (host) host.style.maxWidth = '100%'; return; }
+    ruler ||= new ResizeObserver(() => fitHost());
+    ruler.observe(el);
+  }
+
   function mount(page) {
     clearNearbyLines();
     restore();
     const [first, second] = page.sides.map(s => s.root);
-    if (page.composer) return mountComposer(page);
+    if (page.composer) { follow(null); return mountComposer(page); }
     let parent = first.parentElement;
     while (parent && !parent.contains(second)) parent = parent.parentElement;
     if (!parent || parent === document.body || parent === document.documentElement) return false;
@@ -2478,15 +2490,15 @@
     const lines = boundary(first, second, parent);
     let anchor = second;
     while (anchor.parentElement !== parent) anchor = anchor.parentElement;
-    const heading = page.sides[1].heading;
-    // Une autre extension écrit au-dessus de ce titre : on se met avant toute l'offre, pas entre les deux.
-    if (heading && second.contains(heading) && !others.added(heading.parentElement).length) { parent = heading.parentElement; anchor = heading; }
-    if (lines.length) { anchor = lines[0]; parent = anchor.parentElement; }
+    // Entre les deux offres, jamais dans la seconde : Roblox range son filet DANS elle, et un thème l'encadre (28 déc.).
+    const own = lines.find(l => l.parentElement === parent);
+    if (own) anchor = own;
     // Même prudence sur un trade existant : dans l'offre reçue, plutôt.
     if (sideBySide(parent)) { parent = second; anchor = second.firstChild; lines.length = 0; }
     replaceLine(first, second, lines);
     if (!host?.isConnected) createHost();
     place(parent, anchor);
+    follow(parent === second ? null : second);
     // RoPro écrit son gain/perte juste au-dessus de l'offre reçue, par-dessus tout : on lui laisse sa ligne.
     host.style.marginBottom = !others.solo() && document.querySelector('.ropro-trade-detail-winloss') ? '26px' : '12px';
     return true;
@@ -2545,23 +2557,50 @@
     return TEXT.insufficient;
   }
 
-  /* Roblox fige la rangée d'objets (ul.item-cards : 240 px, overflow:hidden) : la ligne RoUtility y
-     était coupée. En mode « les deux », la rangée et ses cartes prennent la hauteur de leur contenu. */
-  function layoutRu(on) {
-    let st = document.querySelector('style[data-rn="ru-layout"]');
-    if (!on && !st) return;
+  /* TOUT LE TRADE À L'ÉCRAN (28 déc., MYd) : il fallait dézoomer ou défiler pour décider. Les totaux d'un côté tiennent
+     sur une ligne, les images rendent la hauteur qui manque (126 px, celle de Roblox, dès que la fenêtre la donne), et sur un
+     écran bas les boutons restent collés en bas. Commun à tous les thèmes ; l'éditeur de trade n'est pas concerné.
+     Roblox figeait aussi la rangée d'objets (240 px, overflow:hidden) : la ligne RoUtility y était coupée. */
+  const FIT = (() => {
+    const o = '.trade-list-detail-offer', sums = `${o}>div:has(>.robux-line)`;
+    return `:root{--rn-shot:clamp(64px,calc((100vh - var(--rn-rest,var(--rn-rest0,690px)) + var(--rn-tight,0px))/2),126px)}html[data-rn-ru]{--rn-rest0:726px}
+      ${o} .item-cards{height:auto!important;overflow:visible!important}
+      ${o} .item-cards>li,${o} .item-cards .item-card,${o} .item-card-container{height:auto!important;vertical-align:top}
+      ${o} .item-card-thumb-container{height:var(--rn-shot)!important}
+      ${o} .item-card-thumb-container-inner{height:100%!important;padding:0!important}
+      ${o} .item-card-thumb-container-inner .thumbnail-2d-container{height:100%!important}
+      ${o} .item-card-thumb-container-inner img{width:100%!important;height:100%!important;object-fit:contain}
+      ${sums}{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin-top:4px}
+      ${sums}>:not([data-ropro-trade-total-line]){display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;gap:1px!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;border:0!important}
+      ${sums} :is(.text-label,.text-lead):not(.robux-line-value){font-size:11px!important;line-height:14px!important;white-space:nowrap}
+      ${sums} :is([data-rn=total-value],[data-rn=total-demand]){font-variant-numeric:normal!important}
+      ${sums} .robux-line-amount{float:none!important;display:flex!important;align-items:center;height:20px!important}
+      ${sums} .robux-line-value{font-size:16px!important;line-height:20px!important}
+      ${sums}>[data-rn-robux]{order:1}html[data-rn-norobux] ${sums}>[data-rn-robux]{display:none!important}html[data-rn-norobux] ${sums} [data-rn-alt]{font-size:0!important}
+      ${o}~.trade-buttons{margin-top:12px!important;position:sticky;bottom:10px;z-index:3}
+      @media(max-height:830px){:root{--rn-tight:66px}
+        .trades-list-detail .trades-header-nowrap{padding-block:0!important}
+        ${o}.trade-list-detail-offer{padding-block:8px!important}
+        ${o} .trade-list-detail-offer-header{line-height:24px!important;padding-block:0!important}
+        ${o} .item-cards>li,${o} .item-cards .item-card{padding-block:2px!important}
+        ${o} .item-card-container{padding-bottom:0!important}
+        ${o} .item-card-caption{padding-top:2px!important}${o} .item-card-name{margin-bottom:0!important}
+        ${sums}{margin-top:0}${o}~.trade-buttons{margin-top:8px!important}}
+      @media(max-height:700px){${o}~.trade-buttons{bottom:0;padding-block:8px;background:var(--rn-bar,var(--color-surface-0))}}
+      /* Page claire : ces boutons étaient pensés pour le noir (gris, bleu pâle). Les thèmes habillés gardent les leurs. */
+      :where(.light-theme) [data-rn=trade-tools]>:where(*){background:rgba(30,40,70,.06)!important;border-color:rgba(30,40,70,.2)!important;color:#0b5cb8!important}
+      :where(.light-theme) [data-rn=trade-tools]>:where([data-rn=trade-flex]){color:#8a5a00!important}`;
+  })();
+  function layoutFit(ru) {
+    let st = document.querySelector('style[data-rn="fit"]');
     if (!st) {
-      st = document.createElement('style'); st.dataset.rn = 'ru-layout';
-      const o = 'html[data-rn-ru] .trade-list-detail-offer';
-      st.textContent = `${o} .item-cards{height:auto!important;overflow:visible!important}
-        ${o} .item-cards>li,${o} .item-cards .item-card,${o} .item-card-container{height:auto!important;vertical-align:top}
-        ${o} .item-cards .item-card-container{padding-bottom:8px}`;
+      st = document.createElement('style'); st.dataset.rn = 'fit'; st.textContent = FIT;
       (document.head || document.documentElement).append(st);
     }
-    if (document.documentElement.hasAttribute?.('data-rn-ru') !== on) document.documentElement.toggleAttribute?.('data-rn-ru', on);
+    if (document.documentElement.hasAttribute?.('data-rn-ru') !== ru) document.documentElement.toggleAttribute?.('data-rn-ru', ru);
   }
   function render(a, pending = false) {
-    layoutRu(!!a?.showRu);
+    layoutFit(!!a?.showRu);
     shownAnalysis = a;
     learnProjected(a);
     if (shownPage) { renderItems(shownPage, a, pending); renderTotals(shownPage, a, pending); }

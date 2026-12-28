@@ -3,6 +3,12 @@
 Toutes les versions notables de RoNote : ce qui change du point de vue de
 l'utilisateur, pas la liste des commits.
 
+## En préparation
+
+- **Tout le trade à l’écran, sans défiler ni dézoomer** : les totaux d’un côté tiennent sur une seule ligne, les images des items s’ajustent à la hauteur de ta fenêtre, et Accept, Counter, Decline restent toujours visibles. Dans tous les thèmes.
+- **Chaque partie du trade dans son cadre** : ce que tu donnes, ce que tu reçois, et les écarts de RAP et de Value entre les deux, à la même largeur. Pareil quand tu composes un trade : les deux inventaires et les deux offres ont chacun leur cadre (thèmes Liquid Glass, Void, Neko, Roblox 2017 et 2008).
+- **Roblox en clair** : les petits boutons « # » et Rolimon’s en haut d’un trade étaient gris et peu lisibles.
+
 ## v2.22.0 : sept thèmes, un nouveau logo et quatre langues de plus
 
 - **L’icône change avec le thème** : un nouveau logo, simple et net, deux flèches (ce qui part, ce qui revient), dessiné pour chacun des sept thèmes (tête de chat pour Neko, brique pour Roblox 2008, horizon pour Void…). Dans la barre du navigateur, le popup, les réglages et Mass send.

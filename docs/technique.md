@@ -1652,6 +1652,15 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
 - **Lisible** : le voile prend la couleur de fond du thème. Thème Roblox clair : 72 % au moins, son texte est noir. Menu et titres posés à même la page reçoivent un fond.
 - **La galerie** : `python tools/fonds/faire.py` (numpy, tout est dessiné de zéro), 10 à 40 Ko par image.
 
+## Tout le trade à l'écran (`FIT`, content/trade-delta.js, 28 déc.)
+
+MYd devait dézoomer pour voir un trade entier. Feuille commune à **tous** les thèmes, Neuronal et Classique compris, posée au premier rendu du bandeau ; l'éditeur n'est pas concerné.
+- Hauteur des images : `--rn-shot` = (fenêtre − `--rn-rest`) / 2, entre 64 et 126 px. `--rn-rest` est tout le reste de la page (690 px) ; un thème plus haut le relève (Neko 726, 2008 716), le mode RoUtility aussi (`html[data-rn-ru]`). Changer une marge d'offre = revoir ce nombre.
+- Sous 830 px de haut les marges se resserrent, sous 700 px les boutons collés prennent un fond (`--rn-bar`, sinon le fond de Roblox).
+- Mesuré : les deux offres, le bandeau et les boutons tiennent dès 720 px de haut avec 4 items de chaque côté au plus.
+- Le bandeau est posé **entre** les deux offres (Roblox range son filet dans la seconde) et suit la largeur de la seconde (`follow`, ResizeObserver).
+- Les cadres : `SLAB` et `desk()` (page-glass.js). Dans l'éditeur ils débordent de 14 px dans la gouttière, pour garder les 680 px de la grille.
+
 ## Liquid Glass (`common/skin.js`, `glass.css`, `glass.js`, `glass-core.js`, `content/page-glass.js`, 28 déc.)
 
 - **Posé par-dessus Neuronal** : `uiTheme: 'glass'` garde `data-ui=neuronal` et ajoute `data-skin=glass`. `skin.js` est un script classique du
