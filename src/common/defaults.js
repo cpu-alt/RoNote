@@ -1,3 +1,6 @@
+/** Jeux favoris du popup, au plus. */
+export const QUICK_MAX = 12;
+
 export const DEFAULTS = {
   enabled: true,
   lang: 'auto',               // auto (langue du navigateur) | fr | en
@@ -158,7 +161,7 @@ export const DEFAULTS = {
   favUsers: [],               // joueurs favoris [{id, name, at}]
   laterUsers: [],             // joueurs à qui envoyer un trade plus tard [{id, name, at}]
   pinnedTools: [],            // outils du sommaire Premium épinglés sur le rail du popup (4 au plus, popup.js renderPins)
-  // Jeux à rejoindre d'un clic, pied du popup [{placeId, name, thumb}] (3 au plus, popup/quickjoin.js). D'office, les trois
+  // Jeux à rejoindre d'un clic, pied du popup [{placeId, name, thumb}] (QUICK_MAX au plus, popup/quickjoin.js). D'office, les trois
   // de MYd (21 déc.) ; leur image est lue au premier affichage (les liens rbxcdn expirent, pas de lien figé ici).
   quickJoins: [
     { placeId: 70501379, name: 'Trade Hangout', thumb: '' },

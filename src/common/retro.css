@@ -40,7 +40,7 @@
 [data-matter=retro] ::selection { background: #f5cd30; color: #14171b; }
 
 /* La brique : une arête claire en haut à gauche, une sombre en bas, son épaisseur dessous. */
-[data-matter=retro] :is(.panel, .jr-day, .tc, .w-hero, .z-hero, .p-hero, .ls, .cf-table, .rc-open, .w-sh-chart, .h-tiles, .w-tiles, .h-news, .ph-card, .ph-hero, .pf-card, .g-card, .zoom-card, .me-menu, .qj-box, .rn-toast, .fp, .if-sug, .group, .hero, .saved) {
+[data-matter=retro] :is(.panel, .jr-day, .tc, .w-hero, .z-hero, .p-hero, .ls, .cf-table, .rc-open, .w-sh-chart, .h-tiles, .w-tiles, .h-news, .ph-card, .ph-hero, .pf-card, .g-card, .zoom-card, .me-menu, .qj-box, .rn-toast, .fp, .if-sug, .group, .hero, .saved, .h-join) {
   border: 1px solid #2c3138; border-radius: 4px; background: var(--surface); box-shadow: inset 1px 1px 0 #fff, 0 3px 0 rgba(10, 30, 10, .38);
 }
 [data-matter=retro] :is(.tc, .h-news, .ph-card, .pf-card):hover { border-color: #000; box-shadow: inset 1px 1px 0 #fff, 0 4px 0 rgba(10, 30, 10, .45); translate: 0 -1px; transform: none; }
@@ -96,7 +96,7 @@
 [data-matter=retro] .zoom { background: rgba(20, 40, 60, .6); }
 [data-matter=retro] .h-news-ic, [data-matter=retro] .jr-ic { border-radius: 3px; }
 [data-matter=retro] :is(input, select, textarea):not([type=checkbox], [type=radio], [type=range]) { border: 1px solid #6d7783 !important; border-radius: 2px !important; background: #fff !important; color: #14171b; }
-[data-matter=retro] .search input { border: 0 !important; background: none !important; }
+[data-matter=retro] :is(.search, .qj-find) input { border: 0 !important; background: none !important; }
 [data-matter=retro] .search { border: 1px solid #6d7783; border-radius: 2px; background: #fff; }
 [data-matter=retro] select option { background: #fff; }
 

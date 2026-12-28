@@ -6,9 +6,9 @@
    ========================================================================== */
 /* Les couleurs écrites pour un fond sombre, reprises une à une sur du clair : mêmes sens, en plus foncé. */
 [data-matter] :is(.ls-l, .w-label, .w-ext, .hero-l, .mk-h span, .mk-k, .nav a > i) { color: var(--dim); }
-[data-matter] :is(.tc-link, .chip.moved, .z-foot .z-open, .p-flag.accent, .qj-pop button, .pm-lock > .ic, .empty-ic .ic, .ta-srv, .ta-alea .ic, .ta-head.server .ta-state .ic, .if-sync.on, .pill, .p-faces .rec-row:hover .rec-n, .hero-join),
+[data-matter] :is(.tc-link, .chip.moved, .z-foot .z-open, .p-flag.accent, .pm-lock > .ic, .empty-ic .ic, .ta-srv, .ta-alea .ic, .ta-head.server .ta-state .ic, .if-sync.on, .pill, .p-faces .rec-row:hover .rec-n, .hero-join),
 [data-matter] .ta-mode button[data-ta-mode="server"][aria-checked="true"] { color: var(--on-accent); }
-[data-matter] :is(.tc-link, .z-foot .z-open, .p-flag.accent, .qj-pop button, .ta-item.on, .mi-all[aria-checked="true"]), [data-matter] :is(.pf-row, .fp .pf-row, .ta-tags, .w-chips) button:is([aria-checked="true"], .on) { background: var(--accent-soft); color: var(--on-accent); }
+[data-matter] :is(.tc-link, .z-foot .z-open, .p-flag.accent, .ta-item.on, .mi-all[aria-checked="true"]), [data-matter] :is(.pf-row, .fp .pf-row, .ta-tags, .w-chips) button:is([aria-checked="true"], .on) { background: var(--accent-soft); color: var(--on-accent); }
 [data-matter] :is(.chip.tax, .z-tile-rbx b, .z-tile-rbx .ph, .pm-feats li.on svg), [data-matter] .z-side[data-side="get"] .z-side-h > span:first-child { color: var(--win); }
 [data-matter] :is(.w-tag.rare, .mi-listed.beaten small, .mi-listed.beaten .mi-edit, .pm-warn > svg, .pf-stk), [data-matter] .pf-row button.g-S[aria-checked="true"] { color: var(--warn); }
 [data-matter] :is(.z-decline, .err-retry, .mute-msg.err, .proj-msg.err) { color: var(--loss); }

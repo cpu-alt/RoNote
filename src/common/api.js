@@ -1150,14 +1150,50 @@ export async function hasPremium(userId) {
   } catch { return null; }
 }
 
-/** 1er déc. : le nom et l'icône d'un jeu (pied du popup, « jeux rapides »). Lus une fois, à l'ajout. */
-export async function getPlaceInfo(placeId) {
-  const id = Number(placeId);
-  const [d, th] = await Promise.all([
-    apiGet(`https://games.roblox.com/v1/games/multiget-place-details?placeIds=${id}`, { allowRelay: false }).catch(() => null),
-    apiGet(`${THUMBS}/places/gameicons?placeIds=${id}&returnPolicy=PlaceHolder&size=150x150&format=Png&isCircular=false`, { allowRelay: false }).catch(() => null)
-  ]);
-  return { placeId: id, name: String(d?.[0]?.name || ''), thumb: String(th?.data?.[0]?.imageUrl || '') };
+/* 29 déc. : les jeux favoris (popup/quickjoin.js). Tout est public, rien ne demande d'être connecté. */
+const GAMES = 'https://games.roblox.com';
+const pubGet = (url) => apiGet(url, { allowRelay: false });
+const gameId = (x) => (Number.isSafeInteger(Number(x)) && Number(x) > 0 ? Number(x) : 0);
+
+/** Les icônes des jeux, en un appel : universe → adresse. */
+async function gameIcons(universeIds) {
+  if (!universeIds.length) return new Map();
+  const j = await pubGet(`${THUMBS}/games/icons?universeIds=${universeIds.join(',')}&returnPolicy=PlaceHolder&size=150x150&format=Webp&isCircular=false`).catch(() => null);
+  return new Map((j?.data || []).filter(d => d.state === 'Completed').map(d => [Number(d.targetId), String(d.imageUrl || '')]));
+}
+
+/** Nom, icône et joueurs en jeu, à jour, de quelques jeux `[{placeId, universeId?}]`. Un jeu introuvable n'est pas rendu. */
+export async function getGames(list) {
+  const want = (await Promise.all((list || []).slice(0, 20).map(async (g) => {
+    const placeId = gameId(g?.placeId);
+    if (!placeId) return null;
+    const universeId = gameId(g.universeId) || gameId((await pubGet(`https://apis.roblox.com/universes/v1/places/${placeId}/universe`).catch(() => null))?.universeId);
+    return universeId ? { placeId, universeId } : null;
+  }))).filter(Boolean);
+  if (!want.length) return [];
+  const ids = [...new Set(want.map(g => g.universeId))];
+  // Le nom d'origine vient de `develop` : `games` le traduit dans la langue du navigateur (« Échange Hangout » pour Trade Hangout).
+  const [j, own, icons] = await Promise.all([pubGet(`${GAMES}/v1/games?universeIds=${ids.join(',')}`),
+    pubGet(`https://develop.roblox.com/v1/universes/multiget?ids=${ids.join('&ids=')}`).catch(() => null), gameIcons(ids)]);
+  const names = new Map((own?.data || []).map(d => [Number(d.id), String(d.name || '')]));
+  const by = new Map((j?.data || []).map(d => [Number(d.id), d]));
+  return want.filter(g => by.has(g.universeId)).map(g => ({ ...g, name: names.get(g.universeId) || String(by.get(g.universeId).name || ''),
+    playing: Number(by.get(g.universeId).playing) || 0, thumb: icons.get(g.universeId) || '' }));
+}
+
+/** Chercher un jeu par son nom, dans l'ordre de la recherche de Roblox, sans les annonces. */
+export async function searchGames(text) {
+  const q = new URLSearchParams({ searchQuery: String(text).slice(0, 80), pageToken: '', sessionId: crypto.randomUUID(), pageType: 'all' });
+  const j = await pubGet(`https://apis.roblox.com/search-api/omni-search?${q}`);
+  const found = (j?.searchResults || []).filter(r => r.contentGroupType === 'Game').map(r => r.contents?.[0])
+    .filter(c => gameId(c?.rootPlaceId) && gameId(c.universeId) && !c.isSponsored).slice(0, 12);
+  return getGames(found.map(c => ({ placeId: c.rootPlaceId, universeId: c.universeId })));
+}
+
+/** Les derniers jeux mis en favoris sur Roblox. */
+export async function favoriteGames(userId) {
+  const j = await pubGet(`${GAMES}/v2/users/${Number(userId)}/favorite/games?limit=10&sortOrder=Desc`);
+  return getGames((j?.data || []).map(g => ({ placeId: g.rootPlace?.id, universeId: g.id })));
 }
 
 /**

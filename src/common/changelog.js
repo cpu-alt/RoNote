@@ -27,6 +27,7 @@ const ALL_RELEASES = [
       item('Plus besoin de défiler ni de dézoomer pour décider : les deux côtés, les écarts et les boutons Accept, Counter, Decline tiennent sur ton écran, dans tous les thèmes.', 'No more scrolling or zooming out to decide: both sides, the difference and the Accept, Counter, Decline buttons fit on your screen, in every theme.'),
       item('Chaque côté du trade a son cadre, avec les écarts de RAP et de Value entre les deux. Pareil quand tu composes un trade.', 'Each side of the trade has its own frame, with the RAP and Value difference in between. Same when you build a trade.'),
       item('Ton image de fond est maintenant une seule grande image, partagée entre Roblox et la barre latérale : même cadrage, même teinte, et elle ne bouge pas quand tu ouvres ou fermes la barre.', 'Your background image is now one big picture shared between Roblox and the side panel: same framing, same tint, and it stays still when you open or close the panel.'),
+      item('Jeux favoris refaits : cherche un jeu par son nom, ajoute-le d’un clic, jusqu’à 12. Grandes icônes, joueurs en ce moment, et tu les ranges en les glissant.', 'Favorite games redone: search a game by name, add it in one click, up to 12. Big icons, live player counts, and you sort them by dragging.'),
       item('Nouvelles bulles de chat : rondes, avec la photo, les messages non lus, la présence, et une croix pour fermer au survol.', 'New chat bubbles: round, with the photo, unread messages, presence, and a cross to close on hover.'),
     ],
   },

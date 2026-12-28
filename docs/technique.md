@@ -2668,10 +2668,13 @@ refaire. Tout tient dans le bloc « le rail » en fin de `neuronal.css` ; le HTM
   `--band-h`), et `#btn-me` y devient une capsule (portrait, pseudo, chevron `.me-chev`). Le rail commence
   dessous (`top: var(--band-h)`). Le portrait n'est plus posé sur le rail en `position: fixed`. La ligne d'état
   reste sous le bandeau : à côté de la capsule, elle n'aurait pas tenu avec un long pseudo.
-- **Jeux favoris** (maquette N4) : `#quick-rail`, rempli par `quickjoin.js` en plus du pied (`renderRail`). Un jeu =
-  sa vignette (`.qj-solo`) et un petit « + » (`.qj-more`) ; plusieurs = `.qj-folder`. Les deux ouvrent `.qj-box`,
-  en `position: fixed` à côté du rail (le rail défile, il la couperait sinon). Le champ « lien ou ID » s'y loge.
-  Le pied (`.foot .qj`) est masqué tant que le rail est là, et revient sous 400 px.
+- **Jeux favoris** (refaits le 29 déc.) : `#quick-rail` et le pied (`.foot .qj`, sous 400 px : les trois premiers), remplis par `quickjoin.js`.
+  Un jeu = sa vignette (`.qj-solo`) et un petit « + » (`.qj-more`) ; plusieurs = `.qj-folder`. Tout ouvre `.qj-box`, posée sur `<body>` et placée
+  par `place()` : dans le rail, son `backdrop-filter` en faisait le repère du `position: fixed` et la coupait (invisible en Glass).
+  Un seul message, `ronote:games` : `list` = ces jeux relus, `q` = recherche, rien = les favoris Roblox du compte ; `games: null` = Roblox muet.
+  Tout est public. `games.roblox.com/v1/games` **traduit** les noms dans la langue du navigateur : le nom d'origine vient de
+  `develop.roblox.com/v1/universes/multiget`. Une icône morte laisse voir les initiales et déclenche une relecture (une par minute au plus).
+  Formes par thème : la seule variable `--qj-r`. 12 jeux au plus (`QUICK_MAX`, defaults.js). Test : `tools/test-games.mjs`.
 - Le menu « Plus » masque en CSS les lignes déjà sur le rail (Journal, Réglages).
 - **Mass send** n'est plus sur le rail ni dans le menu : c'est la septième carte du sommaire Premium, sur toute
   la largeur. Dans le paquet publié sans lui (`flags.js`), elle reste visible, barrée, en bouton `disabled`.

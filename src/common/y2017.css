@@ -81,7 +81,7 @@
 [data-matter=y2017] .zoom { background: rgba(25, 25, 25, .55); }
 [data-matter=y2017] :is(input, select, textarea):not([type=checkbox], [type=radio], [type=range], [type=color]) { border: 1px solid var(--line-2) !important; border-radius: 3px !important; background: #fff !important; color: var(--fg); }
 [data-matter=y2017] :is(input, select, textarea):focus { border-color: var(--sky) !important; }
-[data-matter=y2017] .search input { border: 0 !important; background: none !important; }
+[data-matter=y2017] :is(.search, .qj-find) input { border: 0 !important; background: none !important; }
 [data-matter=y2017] .search { border: 1px solid var(--line-2); border-radius: 3px; background: #fff; }
 [data-matter=y2017] :is(.w-skel, .p-cskel, .p-skel, .p-fskel, .tc-skel::after) { background: linear-gradient(90deg, #ececec, #fafafa, #ececec); background-size: 200% 100%; }
 [data-matter=y2017] .tc-skel i { background: #ececec; }

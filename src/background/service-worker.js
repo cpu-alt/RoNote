@@ -2459,9 +2459,12 @@ async function handleMessage(msg, sender = null) {
         mass: live.length ? { running: live.some(j => j.status === 'running'), sent: live.reduce((s, j) => s + (Number(j.stats?.sent) || 0), 0) } : null
       };
     }
-    case 'ronote:place-info': {
-      const id = Number(msg.placeId);
-      return id > 0 ? safe(() => api.getPlaceInfo(id), { placeId: id }) : { error: 'jeu inconnu' };
+    // Les jeux favoris (popup/quickjoin.js) : `list` = ceux-là relus, `q` = chercher, ni l'un ni l'autre = les favoris Roblox du compte.
+    // `games: null` = Roblox n'a pas répondu, à ne pas confondre avec une liste vide.
+    case 'ronote:games': {
+      const uid = Number((await getState()).userId) || 0;
+      const games = await safe(() => (Array.isArray(msg.list) ? api.getGames(msg.list) : msg.q ? api.searchGames(msg.q) : uid ? api.favoriteGames(uid) : []), null);
+      return { games };
     }
     case 'ronote:partners': {
       const by = new Map();

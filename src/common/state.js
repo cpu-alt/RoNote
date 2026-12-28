@@ -1,5 +1,5 @@
 import { B } from './shim.js';
-import { DEFAULTS } from './defaults.js';
+import { DEFAULTS, QUICK_MAX } from './defaults.js';
 import { schedulePush, settingsLock, stampChanges, LEAVE_KEYS } from './sync.js';
 import { serialQueue, stableJson } from './utils.js';
 import { openWindow, pruneSends } from './send-window.js';
@@ -69,7 +69,7 @@ export function sanitizeSettings(raw) {
       if (Array.isArray(v)) out[k] = v.filter(x => typeof x === 'string' && /^[a-z]{2,12}$/.test(x)).slice(0, 4);
     } else if (k === 'quickJoins') {
       if (Array.isArray(v)) {
-        out[k] = v.filter(g => Number(g?.placeId) > 0).slice(0, 3).map(g => ({ placeId: Number(g.placeId), name: String(g.name || '').slice(0, 60),
+        out[k] = v.filter(g => Number(g?.placeId) > 0).slice(0, QUICK_MAX).map(g => ({ placeId: Number(g.placeId), ...(Number(g.universeId) > 0 ? { universeId: Number(g.universeId) } : {}), name: String(g.name || '').slice(0, 60),
           thumb: /^https:\/\/[\w.-]+\.rbxcdn\.com\//.test(g.thumb || '') ? String(g.thumb).slice(0, 300) : '' }));
       }
     } else if (k === 'ignoredUsers' || k === 'favUsers' || k === 'laterUsers') {
