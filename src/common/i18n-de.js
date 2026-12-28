@@ -1173,6 +1173,7 @@ export const DE = {
   "D'après ton journal RoNote. Aucun pseudo n'apparaît sur la carte.": "Basiert auf deinem RoNote-Journal. Kein Benutzername erscheint auf der Karte.",
   "Copiée !": "Kopiert!",
   "Thème": "Theme",
+  "Le noir complet et un horizon. La lumière n’existe que sur les bords, là où passe ta souris.": "Reines Schwarz und ein Horizont. Licht gibt es nur an den Kanten, dort, wo deine Maus ist.",
   "Des vitres qui dévient la lumière, façon macOS, dans RoNote et sur Roblox.": "Glas, das Licht bricht, im Stil von macOS, in RoNote und auf Roblox.",
   "Le style d’origine de RoNote.": "Der ursprüngliche Look von RoNote.",
   "Le style du popup, de la barre latérale, de cette page et de ce que RoNote ajoute sur Roblox. Chaque réglage reste modifiable ensuite.": "Der Stil des Popups, der Seitenleiste, dieser Seite und dessen, was RoNote auf Roblox ergänzt. Jede Einstellung bleibt danach änderbar.",

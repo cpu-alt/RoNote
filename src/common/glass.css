@@ -43,6 +43,12 @@
   --gl-tint: rgba(16, 21, 37, .52);
   --gl-rim: inset 0 0 0 1px rgba(255, 255, 255, .1), inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -8px 16px -10px rgba(255, 255, 255, .16);
   --gl-drop: 0 8px 24px rgba(0, 0, 0, .28), 0 1px 3px rgba(0, 0, 0, .25);
+  --gl-light: linear-gradient(transparent, transparent);
+  --gl-night: 24, 30, 50;   /* une fenêtre dense */
+  --gl-deep: 8, 12, 24;     /* le voile derrière elle */
+}
+/* Déclarée sur la pièce elle-même : à la racine, `--mx` y serait résolu une fois pour toutes, et la lumière ne suivrait rien. */
+[data-skin=glass] :is(.gl-lit, .me, .actions, #rail, .foot, .tc, .panel, .w-hero, .h-news, .ph-card, .zoom-card, .hero, .group, .side, .theme) {
   --gl-light: radial-gradient(150px circle at var(--mx, -200px) var(--my, -200px), rgba(255, 255, 255, .15), transparent);
 }
 [data-skin=glass] body { background: var(--gl-bg, var(--bg)); background-attachment: fixed; }
@@ -50,19 +56,19 @@
 
 /* La vitre. `--gl-lens` : le filtre taillé à l'élément (glass.js) ; absent, il reste le flou. */
 [data-skin=glass] :is(.top .me, .actions, #rail, .foot, .shell > .side, .saved) {
-  border: 0; background: var(--gl-light), var(--gl-tint);
+  border: 0; background: var(--gl-plate, var(--gl-light), var(--gl-tint));
   backdrop-filter: blur(5px) var(--gl-lens, ) saturate(1.35);
   box-shadow: var(--gl-rim), var(--gl-drop);
 }
 /* Ce qui s'ouvre par-dessus tout : plus dense, on le lit. */
 [data-skin=glass] :is(.me-menu, .qj-box, .rn-toast, .fp, .if-sug) {
-  border: 0; background: rgba(24, 30, 50, .78); backdrop-filter: blur(22px) saturate(1.5);
+  border: 0; background: rgba(var(--gl-night), .78); backdrop-filter: blur(22px) saturate(1.5);
   box-shadow: var(--gl-rim), 0 18px 50px rgba(0, 0, 0, .45);
 }
 /* La plaque. */
 [data-skin=glass] :is(.panel, .jr-day, .tc, .w-hero, .z-hero, .p-hero, .ls, .cf-table, .rc-open, .w-sh-chart, .h-tiles, .w-tiles, .h-news, .ph-card,
   .group, .hero, .theme, .dg-tile, .diag-more) {
-  border: 1px solid rgba(255, 255, 255, .1); background: var(--gl-light), var(--surface);
+  border: 1px solid rgba(255, 255, 255, .1); background: var(--gl-plate, var(--gl-light), var(--surface));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 6px 18px rgba(0, 0, 0, .16);
 }
 [data-skin=glass] :is(.hero .dg-tile, .hero .diag-more, .group .theme, .panel .panel) { background: rgba(255, 255, 255, .05); }
@@ -124,16 +130,16 @@
   [data-skin=glass] :is(.vc-day, .ctr-sim) { top: calc(var(--band-h) - 4px); }
   [data-skin=glass] .ms-foot { bottom: calc(var(--foot-h) - 4px); }
 }
-[data-skin=glass] :is(.pf-head, .vc-day, .ctr-sim, .ms-foot) { border: 1px solid var(--line); border-radius: var(--r-md); background: rgba(22, 28, 47, .72); backdrop-filter: blur(16px); }
+[data-skin=glass] :is(.pf-head, .vc-day, .ctr-sim, .ms-foot) { border: 1px solid var(--line); border-radius: var(--r-md); background: rgba(var(--gl-night), .72); backdrop-filter: blur(16px); }
 
 /* Les feuilles : le fond recule derrière un flou, la feuille est une grande vitre. */
-[data-skin=glass] .zoom { background: rgba(8, 12, 24, .34); backdrop-filter: blur(16px) saturate(1.2); }
-[data-skin=glass] .zoom-card { border: 0; border-radius: 26px; background: var(--gl-light), rgba(24, 30, 50, .62); box-shadow: var(--gl-rim), 0 24px 60px rgba(0, 0, 0, .4); }
+[data-skin=glass] .zoom { background: rgba(var(--gl-deep), .34); backdrop-filter: blur(16px) saturate(1.2); }
+[data-skin=glass] .zoom-card { border: 0; border-radius: 26px; background: var(--gl-light), rgba(var(--gl-night), .62); box-shadow: var(--gl-rim), 0 24px 60px rgba(0, 0, 0, .4); }
 /* La fiche d'un joueur : dans la barre latérale elle couvre la liste, sans voile derrière. Presque pleine, et bien floutée. */
-[data-skin=glass] .side .zoom-card { background: var(--gl-light), rgba(20, 26, 44, .86); backdrop-filter: blur(30px) saturate(1.3); }
+[data-skin=glass] .side .zoom-card { background: var(--gl-light), rgba(var(--gl-night), .86); backdrop-filter: blur(30px) saturate(1.3); }
 
-[data-skin=glass] .z-foot { background: rgba(10, 14, 26, .4); border-top: 1px solid var(--line); }
-[data-skin=glass] :is(.ph-sec h3, section.card > h2, section.card > .lead, section.card h3), [data-skin=glass] .list > :is(.panel-h, .jr-dh) { color: var(--fg); text-shadow: 0 1px 8px rgba(8, 12, 24, .6); }
+[data-skin=glass] .z-foot { background: rgba(var(--gl-deep), .4); border-top: 1px solid var(--line); }
+[data-skin=glass] :is(.ph-sec h3, section.card > h2, section.card > .lead, section.card h3), [data-skin=glass] .list > :is(.panel-h, .jr-dh) { color: var(--fg); text-shadow: 0 1px 8px rgba(var(--gl-deep), .6); }
 [data-skin=glass] .ph-hero { border: 1px solid color-mix(in srgb, var(--rk1) 60%, transparent); background: linear-gradient(115deg, color-mix(in srgb, var(--rk1) 26%, transparent), transparent 62%), var(--surface); }
 [data-skin=glass] :is(.ph-card.mix .jr-ic, .ph-key i.mix) { border-color: var(--rk1); background: rgba(255, 255, 255, .1); }
 [data-skin=glass] :is(.rc-btn.main, .cf-go) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 4px 14px rgba(0, 0, 0, .25); }
@@ -196,7 +202,7 @@
 
 /* ================================ Mass send ===============================
    mass.css lit les mêmes jetons : le gros est déjà fait. Reste ce qui flotte (la colonne, la barre) et ce qui s'ouvre. */
-[data-skin=glass][data-page=mass] body { --bg: rgba(8, 12, 24, .34); }
+[data-skin=glass][data-page=mass] body { --bg: rgba(var(--gl-deep), .34); }
 [data-skin=glass][data-page=mass] { background: var(--gl-bg, #10172a); background-attachment: fixed; }
 [data-page=mass][data-skin=glass] body { background: none; }
 [data-page=mass][data-skin=glass] .app { grid-template-columns: 262px minmax(0, 1fr); }
@@ -209,17 +215,17 @@
 [data-page=mass][data-skin=glass] .tabs { border-radius: 0; }
 [data-page=mass][data-skin=glass] :is(.pal-b, .tpl, .tile) { border-radius: 16px; }
 [data-page=mass][data-skin=glass] .pal-q { background: none; box-shadow: none; backdrop-filter: blur(14px); border-radius: 99px; }
-[data-page=mass][data-skin=glass] :is(.inspector, .sheet) { background: rgba(8, 12, 24, .4); backdrop-filter: blur(12px) saturate(1.2); }
+[data-page=mass][data-skin=glass] :is(.inspector, .sheet) { background: rgba(var(--gl-deep), .4); backdrop-filter: blur(12px) saturate(1.2); }
 [data-page=mass][data-skin=glass] :is(.insp-card, .sheet-card) { border: 0; border-radius: 26px; box-shadow: var(--gl-rim), 0 24px 60px rgba(0, 0, 0, .4); }
-[data-page=mass][data-skin=glass] .picker { background: rgba(14, 19, 34, .72); backdrop-filter: blur(26px) saturate(1.3); }
-[data-page=mass][data-skin=glass] :is(.qadd, .apply-bar, .toast, .inv-hits) { border: 0; border-radius: 18px; background: rgba(24, 30, 50, .72); backdrop-filter: blur(22px) saturate(1.4); box-shadow: var(--gl-rim), 0 18px 44px rgba(0, 0, 0, .4); }
-[data-page=mass][data-skin=glass] :is(.log th, .pv th, .qadd-q) { background: rgba(24, 30, 50, .9); }
+[data-page=mass][data-skin=glass] .picker { background: rgba(var(--gl-night), .72); backdrop-filter: blur(26px) saturate(1.3); }
+[data-page=mass][data-skin=glass] :is(.qadd, .apply-bar, .toast, .inv-hits) { border: 0; border-radius: 18px; background: rgba(var(--gl-night), .72); backdrop-filter: blur(22px) saturate(1.4); box-shadow: var(--gl-rim), 0 18px 44px rgba(0, 0, 0, .4); }
+[data-page=mass][data-skin=glass] :is(.log th, .pv th, .qadd-q) { background: rgba(var(--gl-night), .9); }
 [data-page=mass][data-skin=glass] .btn.primary { background: linear-gradient(rgba(96, 164, 255, .95), rgba(47, 126, 240, .95)); }
 
 /* Les petites fenêtres du code 2FA. */
-[data-skin=glass] .tsv-modal { background: rgba(8, 12, 24, .4); backdrop-filter: blur(12px); }
+[data-skin=glass] .tsv-modal { background: rgba(var(--gl-deep), .4); backdrop-filter: blur(12px); }
 [data-skin=glass][data-page=code] .tsv-modal { background: none; backdrop-filter: none; }
-[data-skin=glass] .tsv-box { border: 0; border-radius: 24px; background: rgba(24, 30, 50, .62); backdrop-filter: blur(24px) saturate(1.4); box-shadow: var(--gl-rim), 0 24px 60px rgba(0, 0, 0, .4); }
+[data-skin=glass] .tsv-box { border: 0; border-radius: 24px; background: rgba(var(--gl-night), .62); backdrop-filter: blur(24px) saturate(1.4); box-shadow: var(--gl-rim), 0 24px 60px rgba(0, 0, 0, .4); }
 [data-skin=glass] :is(.tsv-code, .tsv-ok) { border-radius: 14px; }
 [data-skin=glass] .ac-panel .card { padding: 18px; border-radius: 24px; background: var(--surface); box-shadow: var(--gl-rim), var(--gl-drop); }
 

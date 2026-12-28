@@ -949,7 +949,7 @@ try {
   //     que l'apparence.
   {
     const themes = await import('../src/options/themes.js');
-    check('thèmes : chacun a son interface et rien que des réglages connus', themes.THEMES.map(th => [th.ui, Object.keys(th.settings).every(k => themes.THEME_KEYS.includes(k))]), [['neuronal', true], ['glass', true], ['classic', true]]);
+    check('thèmes : chacun a son interface et rien que des réglages connus', themes.THEMES.map(th => [th.ui, Object.keys(th.settings).every(k => themes.THEME_KEYS.includes(k))]), [['neuronal', true], ['glass', true], ['void', true], ['classic', true]]);
     const file = themes.themeFromFile({ kind: 'ronote-theme', name: 'Test', settings: { bannerGain: '#00ff00', enabled: false, bannerSize: 3 },
       pageBgImage: 'javascript:alert(1)' });
     check('thèmes : import limité à l\'apparence, image refusée', [file.settings, file.pageBgImage], [{ bannerGain: '#00ff00' }, '']);
@@ -979,6 +979,9 @@ try {
     f.contentWindow.rnSkin('glass', 'nimporte'); const on = [...seen(), d.documentElement.style.getPropertyValue('--gl-bg').startsWith('radial-gradient')];
     for (let i = 0; i < 40 && !d.querySelector('.gl-drop'); i++) await new Promise(r => setTimeout(r, 50));
     const lively = !!d.querySelector('.gl-drop');
+    f.contentWindow.rnSkin('void', 'lac');
+    check('void : du verre d’une autre matière, qui repart avec lui', [seen(), d.documentElement.dataset.matter, (f.contentWindow.rnSkin('glass', 'lac'), d.documentElement.dataset.matter ?? null), [...d.querySelectorAll('link')].map(l => l.disabled)],
+      [['neuronal', 'glass', 2], 'void', null, [false, true]]);
     f.contentWindow.rnSkin('classic', 'lac'); await new Promise(r => setTimeout(r, 50));
     check('verre : rien de chargé sans lui, tout retiré après lui', [plain, on, lively, seen().slice(0, 2), !!d.querySelector('.gl-drop')],
       [['neuronal', null, 0], ['neuronal', 'glass', 1, true], true, ['classic', null], false]);

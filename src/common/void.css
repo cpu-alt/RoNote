@@ -1,0 +1,106 @@
+/* ==========================================================================
+   RoNote : « Void »
+   --------------------------------------------------------------------------
+   Posé par-dessus glass.css, dont il garde les formes et les gestes ; seule la matière change. Une seule image : une planète
+   noire dont on ne voit que l'horizon (`rnBackdrop.VIDE`, skin.js). Trois règles :
+   - les surfaces sont pleines et noires : rien à flouter, rien ne se lit au travers ;
+   - la lumière n'existe que sur les arêtes, là où passe la souris (`--gl-plate`) ;
+   - ce qui est choisi est un petit horizon (`--gl-dawn`).
+   ========================================================================== */
+
+[data-matter=void] {
+  --bg:        #000;
+  --panel:     #08080b;
+  --surface:   #08080b;
+  --surface-2: rgba(222, 219, 255, .055);
+  --surface-3: rgba(222, 219, 255, .12);
+  --sel:       rgba(222, 219, 255, .16);
+  --line:      rgba(222, 219, 255, .1);
+  --line-2:    rgba(222, 219, 255, .2);
+  --line-soft: rgba(222, 219, 255, .07);
+
+  --fg:    #f6f5fb;
+  --dim:   #b3b1c0;
+  --faint: #8d8b9b;
+
+  --accent:      #cbc6ff;
+  --accent-fill: #e9e7ff;
+  --accent-soft: rgba(203, 198, 255, .14);
+  --win:  #7fe3b4;
+  --loss: #ff929f;
+  --warn: #f2cf8d;
+  --even: #b3b1c0;
+  --face: #cbc6ff;
+  --spec: #f0b48a;
+
+  --gl-tint: #060608;
+  --gl-night: 9, 9, 13;
+  --gl-deep: 0, 0, 0;
+  --gl-rim: inset 0 0 0 1px rgba(222, 219, 255, .11);
+  --gl-drop: 0 10px 30px #000;
+  --gl-dawn: radial-gradient(70% 62% at 50% 112%, rgba(222, 219, 255, .62), rgba(150, 138, 240, .22) 58%, transparent), #0b0b10;
+  --gl-dawn-rim: inset 0 0 0 1px rgba(222, 219, 255, .2), inset 0 -1px 0 rgba(255, 255, 255, .55);
+}
+/* Le bord s'éclaire sous la souris : un cercle de lumière que le plein recouvre, sauf dans le pixel de la bordure. */
+[data-matter=void] :is(.gl-lit, .me, .actions, #rail, .foot, .tc, .panel, .w-hero, .h-news, .ph-card, .zoom-card, .hero, .group, .side, .theme) {
+  --gl-light: linear-gradient(transparent, transparent);
+  --gl-plate: linear-gradient(var(--surface), var(--surface)) padding-box,
+    radial-gradient(230px circle at var(--mx, -400px) var(--my, -400px), #fff, rgba(170, 160, 255, .5) 45%, transparent) border-box,
+    linear-gradient(var(--line), var(--line)) border-box;
+}
+[data-matter=void] ::selection { background: rgba(150, 138, 240, .5); }
+
+[data-matter=void] :is(.top .me, .actions, #rail, .foot, .shell > .side, .saved) { border: 1px solid transparent; backdrop-filter: none; box-shadow: var(--gl-drop); }
+[data-matter=void] .top .me:is(:hover, [aria-expanded="true"]) { background: var(--gl-plate); }
+[data-matter=void] :is(.panel, .jr-day, .tc, .w-hero, .z-hero, .p-hero, .ls, .cf-table, .rc-open, .w-sh-chart, .h-tiles, .w-tiles, .h-news, .ph-card, .group, .hero, .theme, .dg-tile, .diag-more) { border-color: var(--line); box-shadow: none; }
+[data-matter=void] :is(.tc, .panel, .w-hero, .h-news, .ph-card, .group, .hero, .theme), [data-matter=void] :is(.tc, .h-news, .ph-card, .theme):hover { border-color: transparent; }
+[data-matter=void] :is(.hero .dg-tile, .hero .diag-more, .group .theme, .panel .panel) { background: var(--surface-2); border-color: var(--line); }
+[data-matter=void] .theme[aria-pressed=true] { border-color: var(--accent); }
+[data-matter=void] :is(.me-menu, .qj-box, .rn-toast, .fp, .if-sug) { background: rgba(var(--gl-night), .93); box-shadow: var(--gl-rim), 0 24px 60px #000; }
+[data-matter=void] .zoom-card, [data-matter=void] .side .zoom-card { border: 1px solid transparent; background: var(--gl-plate); backdrop-filter: none; box-shadow: 0 30px 80px #000; }
+[data-matter=void] .zoom { background: rgba(0, 0, 0, .66); }
+
+/* Le popup est trop plein pour un horizon au fond : on n'en verrait que des bouts entre les cartes. Il passe devant : la liste
+   se couche derrière la planète, et le pied est posé dessus. */
+[data-matter=void][data-page=popup] body { --gl-bg: #000; }
+@media (min-width: 400px) {
+  [data-matter=void][data-page=popup] body::after {
+    inset: auto 0 -1px calc(var(--rail-x) + var(--rail-w)); height: calc(var(--foot-h) + 21px); clip-path: none; mask: none;
+    background: radial-gradient(46% 5px at 50% 20px, rgba(255, 255, 255, .8), transparent),
+      radial-gradient(160% 170px at 50% 190px, #000 99.2%, rgba(203, 198, 255, .5) 100%, rgba(150, 138, 240, .2) 101.4%, transparent 111%);
+  }
+  [data-matter=void] body::before { mask: linear-gradient(#000 calc(var(--band-h) * .8), transparent calc(var(--band-h) + 6px)); }
+  [data-matter=void] :is(.foot, #rail ~ .foot) { border-color: transparent; background: none; box-shadow: none; }
+}
+
+/* Ce qui est choisi : un petit horizon. */
+[data-matter=void] :is(.gl-drop, .nav-ind) { background: var(--gl-dawn); box-shadow: var(--gl-dawn-rim); }
+[data-matter=void] :is(.w-ranges button.on, .lchips button.on, .seg input:checked + span, .seg button.on)::before { background: var(--gl-dawn); box-shadow: var(--gl-dawn-rim); }
+[data-matter=void] :is(.w-ranges button.on, .lchips button.on, .seg input:checked + span, .seg button.on) { color: #fff; }
+[data-matter=void] .w-chips button.on { border-color: transparent; background: var(--gl-dawn); box-shadow: var(--gl-dawn-rim); }
+[data-matter=void] #rail .pill { color: #0a0a10; }
+
+/* Les boutons : des disques noirs, une seule arête, tournée vers la souris. */
+[data-matter=void] :is(.actions button.icon, .tc-btn, .z-close, .w-eye, .jr-ic, .h-news-ic, .brand-ic, .nav a > i, section.card h2 > i, .rail-pins > *,
+  .btn:not(.ghost), .w-btn, .w-flex, .lchips button, .w-series button, .foot .join, .rc-btn, .cf-go) {
+  box-shadow: inset 0 0 0 1px rgba(222, 219, 255, .12), inset calc(var(--lx, 0) * 1px) calc(var(--ly, 1) * 1px) 1px rgba(233, 231, 255, .42);
+}
+[data-matter=void] :is(.actions button.icon, .tc-btn, .z-close, .w-eye, .w-flex, .w-btn, .jr-ic, .h-news-ic, .brand-ic, .nav a > i, section.card h2 > i, .rail-pins > *, .btn:not(.ghost, .danger, .pm-main)) { --tk: 7%; }
+[data-matter=void] :is(.actions button.icon, .tc-btn, .z-close, .w-eye):hover { --tk: 20%; }
+[data-matter=void] :is(.jr-ic, .h-news-ic) { --tk: 22%; }
+[data-matter=void] .nav a.on > i { background: #000; color: var(--accent); }
+[data-matter=void] :is(.pill, .w-series button.on) { color: var(--fg); }
+[data-matter=void] .foot .join { background: #0d0d13; color: var(--accent); }
+/* L'action principale : la seule surface claire de l'écran. */
+[data-matter=void] :is(.btn.primary, .rc-btn.main, .cf-go, .ta-btn.primary), [data-page=mass][data-matter=void] .btn.primary { background: var(--accent-fill); color: #0a0a10; }
+[data-matter=void] :is(.btn.primary, .rc-btn.main, .cf-go, .ta-btn.primary):hover, [data-page=mass][data-matter=void] .btn.primary:hover { background: #fff; }
+
+[data-matter=void] .z-foot .z-open { border-color: var(--line-2); background: var(--surface-2); color: var(--accent); }
+
+/* L'interrupteur allumé : un disque noir devant la lumière. */
+[data-matter=void] :is(.row.switch, .switch-only) > input:checked { background: var(--accent-fill); }
+[data-matter=void] :is(.row.switch, .switch-only) > input[type=checkbox]:checked::before { background: #000; box-shadow: 0 0 6px rgba(120, 108, 230, .8); }
+[data-matter=void] select option { background: #0b0b10; }
+
+[data-matter=void][data-page=mass] body { --bg: #08080b; }
+[data-matter=void][data-page=mass] { background: var(--gl-bg, #000); }

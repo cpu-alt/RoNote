@@ -2,7 +2,7 @@
  * ==========================================================================
  *  LIQUID GLASS SUR ROBLOX
  * --------------------------------------------------------------------------
- *  Quand le style « Liquid Glass » est choisi (réglage `uiTheme`), les pages
+ *  Quand le style « Liquid Glass » ou « Void » est choisi (réglage `uiTheme`), les pages
  *  Roblox et les panneaux que RoNote y pose passent en verre.
  *
  *  Il suit le thème officiel. Roblox peint tout avec ses jetons de couleur
@@ -83,6 +83,7 @@
     // Le verre prend la teinte du thème : franchement sur son propre fond, à peine sur une autre image.
     const tint = pale ? mix([255, 255, 255], p.high, .3) : mix([11, 15, 28], mix(p.page, [0, 0, 0], .25), own ? .75 : .15);
     const shine = pale ? '255,255,255' : String(mix([240, 244, 255], p.accent, own ? .12 : .04));
+    if (settings.uiTheme === 'void' && !pale) return hollow();
     const v = { tint, shine, pale,
       rim: `inset .4px 1px 1px rgba(255,255,255,${pale ? .95 : .48}),inset -.4px -1px 1px rgba(255,255,255,${pale ? .6 : .16})${pale ? ',inset 0 0 0 1px rgba(20,24,40,.07)' : ''}`,
       edge: pale ? 'rgba(0,0,0,.08)' : 'rgba(255,255,255,.12)' };
@@ -93,6 +94,15 @@
     v.drop = (a) => `background:linear-gradient(rgba(${shine},${pale ? .8 : a}),rgba(${shine},${pale ? .5 : (a * .45).toFixed(2)}))!important`;
     v.card = `background:rgba(${shine},${pale ? .42 : .09})!important`;
     return v;
+  }
+
+  /** Les mêmes pièces en Void : pleines, noires, une arête ; ce qui est choisi est un petit horizon (common/void.css). */
+  function hollow() {
+    const tint = '7,7,10', shine = '222,219,255', full = `background:rgba(${tint},.96)!important;backdrop-filter:none`;
+    return { tint, shine, pale: false, void: true, rim: `inset 0 0 0 1px rgba(${shine},.13)`, edge: `rgba(${shine},.13)`,
+      frost: () => full, lens: () => full, glow: (size) => `radial-gradient(${size}px circle at var(--mx,-400px) var(--my,-400px),rgba(${shine},.2),transparent)`,
+      drop: () => `background:radial-gradient(70% 62% at 50% 112%,rgba(${shine},.55),rgba(150,138,240,.2) 58%,transparent),#0b0b10!important`,
+      card: 'background:#08080b!important' };
   }
 
   // Le contenu : l'ancien conteneur de Roblox, et celui de ses pages refaites (Messages).
@@ -106,8 +116,8 @@
     .modal-content [class*="btn-"],[role=dialog] button.foundation-web-button`;
 
   function pageCss(p) {
-    const { tint, shine, rim, edge, frost, lens, glow, drop, card, pale } = sheet(p);
-    const back = sky.paint(duo(p, settings.glassBg)), mine = 'html[data-rn-bg]';
+    const { tint, shine, rim, edge, frost, lens, glow, drop, card, pale, void: empty } = sheet(p);
+    const back = empty ? sky.VIDE : sky.paint(duo(p, settings.glassBg)), mine = 'html[data-rn-bg]';
     return `
       html:not([data-rn-bg]) body{background:transparent!important}
       html:not([data-rn-bg]) body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;will-change:transform;contain:strict;background:${back}}
@@ -131,7 +141,7 @@
       .rbx-header .navbar-search{background:none!important}
       #navbar-search-input{border-radius:99px!important;box-shadow:${rim}}
       :is(${PANE}){background:none!important;border-color:transparent!important;box-shadow:none!important}
-      :is(${PANE})::before{content:"";position:absolute;inset:8px 0 8px 8px;z-index:-1;pointer-events:none;border-radius:24px;background:rgba(${pale ? '255,255,255,.55' : `${shine},.055`});box-shadow:${rim}}
+      :is(${PANE})::before{content:"";position:absolute;inset:8px 0 8px 8px;z-index:-1;pointer-events:none;border-radius:24px;background:rgba(${pale ? '255,255,255,.55' : empty ? tint : `${shine},.055`});box-shadow:${rim}}
       ${mine} :is(${PANE})::before{background:rgba(${tint},.6)}
       .left-nav>div{padding-top:8px;clip-path:inset(8px 0 8px 8px round 24px)}
       .left-nav>div{scrollbar-width:none!important}
@@ -251,20 +261,21 @@
   let mark = null;
   /** Le logo en verre : un filtre éclaire le relief des lettres, et la lumière suit la souris dans la barre du haut. */
   function logo(p) {
-    const pale = light(p.page), glint = pale ? .7 : 1, ice = mix(pale ? [40, 48, 72] : [226, 236, 255], p.accent, pale ? .3 : .16).map(v => (v / 255).toFixed(2));
+    // En Void : des lettres noires, éclairées par-derrière.
+    const pale = light(p.page), empty = settings.uiTheme === 'void' && !pale, glint = pale ? .7 : empty ? .85 : 1, ice = empty ? ['0', '0', '0'] : mix(pale ? [40, 48, 72] : [226, 236, 255], p.accent, pale ? .3 : .16).map(v => (v / 255).toFixed(2));
     mark ??= document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     mark.setAttribute('aria-hidden', 'true');
     mark.style.cssText = 'position:absolute;width:0;height:0;pointer-events:none';
     mark.innerHTML = `<filter id="gl-logo" x="-10" y="-10" width="150" height="60" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-      <feColorMatrix in="SourceAlpha" values="0 0 0 0 ${ice[0]} 0 0 0 0 ${ice[1]} 0 0 0 0 ${ice[2]} 0 0 0 .6 0" result="body"/>
+      <feColorMatrix in="SourceAlpha" values="0 0 0 0 ${ice[0]} 0 0 0 0 ${ice[1]} 0 0 0 0 ${ice[2]} 0 0 0 ${empty ? 1 : .6} 0" result="body"/>
       <feGaussianBlur in="SourceAlpha" stdDeviation="1.6" result="bump"/>
-      <feSpecularLighting in="bump" surfaceScale="4.5" specularConstant="${pale ? 1.3 : 1.7}" specularExponent="18" lighting-color="#fff" result="shine"><fePointLight x="34" y="-24" z="52"/></feSpecularLighting>
+      <feSpecularLighting in="bump" surfaceScale="4.5" specularConstant="${pale ? 1.3 : empty ? .7 : 1.7}" specularExponent="18" lighting-color="#fff" result="shine"><fePointLight x="34" y="-24" z="52"/></feSpecularLighting>
       <feComposite in="shine" in2="SourceAlpha" operator="in" result="shine"/>
       <feOffset in="SourceAlpha" dy=".9" dx=".3" result="down"/><feComposite in="SourceAlpha" in2="down" operator="out" result="top"/>
       <feOffset in="SourceAlpha" dy="-.7" result="up"/><feComposite in="SourceAlpha" in2="up" operator="out" result="low"/>
       <feFlood flood-color="#fff" flood-opacity="${glint}"/><feComposite in2="top" operator="in" result="top"/>
       <feFlood flood-color="#fff" flood-opacity="${glint * .5}"/><feComposite in2="low" operator="in" result="low"/>
-      <feDropShadow in="SourceAlpha" dx="0" dy="1.6" stdDeviation="1.4" flood-color="#000" flood-opacity="${pale ? .16 : .4}" result="cast"/>
+      <feDropShadow in="SourceAlpha" dx="0" dy="${empty ? 0 : 1.6}" stdDeviation="${empty ? 2.6 : 1.4}" flood-color="${empty ? '#b9b1ff' : '#000'}" flood-opacity="${pale ? .16 : empty ? .95 : .4}" result="cast"/>
       <feComposite in="cast" in2="SourceAlpha" operator="out" result="cast"/>
       <feMerge><feMergeNode in="cast"/><feMergeNode in="body"/><feMergeNode in="shine"/><feMergeNode in="low"/><feMergeNode in="top"/></feMerge></filter>`;
     if (!mark.isConnected) document.body.append(mark);
@@ -272,13 +283,13 @@
 
   function apply() {
     if (!alive()) return;
-    if (settings.uiTheme !== 'glass') { off(); return; }
+    if (!['glass', 'void'].includes(settings.uiTheme)) { off(); return; }
     const ready = document.body && document.readyState !== 'loading';
     if (!ready) { document.addEventListener('DOMContentLoaded', apply, { once: true }); if (!seen) return; }
     const p = ready ? palette() : seen;
     if (!style) { style = document.createElement('style'); style.dataset.rn = 'page-glass'; }
     // La classe du body bouge aussi pour un menu ou une fenêtre : on ne repeint que si les couleurs ont changé.
-    const now = JSON.stringify([p, settings.glassBg]);
+    const now = JSON.stringify([p, settings.glassBg, settings.uiTheme]);
     if (now !== look) {
       look = now;
       style.textContent = pageCss(p);
@@ -286,7 +297,7 @@
     }
     // Le popup prend les couleurs du compte (`robloxBg`) ; écrit seulement quand le thème Roblox change.
     if (ready && JSON.stringify(p) !== JSON.stringify(seen)) { seen = p; B.storage.local.set({ robloxLook: p, robloxBg: duo(p, 'roblox', true).join(' ') }).catch(() => {}); }
-    if (!glass && !settings.robloxLight) {
+    if (!glass && !settings.robloxLight && settings.uiTheme === 'glass') {   // Void est plein : rien à dévier
       style.remove();                                             // reposée juste après : ce qui est déjà là se signale aussi
       glass = G.lenses();
       document.addEventListener('animationstart', worn, { passive: true, capture: true });
@@ -328,6 +339,7 @@
     if (area !== 'local' || dead || !changes.settings) return;
     const next = changes.settings.newValue || {}, same = ['uiTheme', 'glassBg', 'robloxLight'].every(k => next[k] === settings[k]);
     if (next.robloxLight && kill) { kill.abort(); kill = null; }
+    if (next.uiTheme !== settings.uiTheme) off();                 // du verre au vide : on repart de rien
     settings = next;
     if (!same) apply();
   });

@@ -50,7 +50,7 @@ export function start() {
   if (off) return;
   const kill = new AbortController(), resized = new ResizeObserver(() => flow()), glass = lenses();
   const seen = new MutationObserver(() => { fit(); flow(); });
-  const fit = () => { for (const el of document.querySelectorAll(LENSES)) glass.add(el); };
+  const fit = () => { if (document.documentElement.dataset.matter === 'void') return; /* plein : rien à dévier */ for (const el of document.querySelectorAll(LENSES)) glass.add(el); };
   function begin() {
     const rail = document.getElementById('rail');
     if (rail) {

@@ -443,7 +443,7 @@ function render() {
 /** Le style de cette page (common/skin.js), et le choix du fond, qui n'a de sens que sous le verre. */
 function dress() {
   globalThis.rnSkin?.(settings.uiTheme, settings.glassBg);
-  for (const row of document.querySelectorAll('.glass-only')) row.hidden = settings.uiTheme !== 'glass';
+  for (const row of document.querySelectorAll('.glass-only')) row.hidden = settings.uiTheme !== 'glass' && !(settings.uiTheme === 'void' && row.id !== 'glass-row');
 }
 
 function fill() {

@@ -1646,6 +1646,11 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
   l'ancienne. Plus de goutte posée par-dessus : la rangée est redessinée par le clic, on voyait les deux. Un écran entre d'un seul fondu.
 - **Changer de période** (`zoom`, popup/chart.js, tous les thèmes) : la courbe zoome dans le temps, de l'ancien cadre au nouveau, sur la plus
   longue des deux séries ; en variation %, ou si les données ne sont pas les mêmes, l'entrée habituelle joue.
+- **Void** (`uiTheme: 'void'`, `common/void.css`) : du verre d'une autre matière. `data-skin=glass` reste (formes, gestes, bruits), `data-matter=void`
+  s'ajoute, et sa feuille passe après glass.css. Surfaces pleines, donc ni flou ni lentille. Le bord éclairé (`--gl-plate`) : un dégradé rond en
+  `border-box` sous un aplat en `padding-box`. Le fond est `rnBackdrop.VIDE` (skin.js), sauf dans le popup, où l'horizon passe DEVANT la liste.
+  Sur Roblox, `hollow()` (page-glass.js) rend les mêmes pièces que `sheet()`. Thème Roblox clair : son texte est noir, il garde le verre clair.
+- **Une variable qui lit `--mx`** se déclare sur la pièce, jamais à la racine : elle y serait calculée une fois, et la lumière resterait figée.
 - **Une fenêtre qui couvre du texte** a besoin d'un fond presque plein (.8 et plus) ET d'un flou ; les cartes, elles, restent presque transparentes.
 - **Le logo** : un filtre SVG (`#gl-logo`) éclaire le relief des lettres ; `fePointLight` suit la souris quand elle passe dans la barre du haut.
 - **Ce qui échappe aux jetons `surface`** : `bg-over-media-*` (bouton « … » d'une tuile, carte d'un ami) et les caches opaques des carrousels

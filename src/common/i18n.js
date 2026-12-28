@@ -1284,6 +1284,7 @@ const EN = {
   "D'après ton journal RoNote. Aucun pseudo n'apparaît sur la carte.": "Based on your RoNote journal. No username appears on the card.",
   "Copiée !": "Copied!",
   "Thème": "Theme",
+  "Le noir complet et un horizon. La lumière n’existe que sur les bords, là où passe ta souris.": "Pure black and a horizon. Light only exists on the edges, wherever your mouse goes.",
   "Des vitres qui dévient la lumière, façon macOS, dans RoNote et sur Roblox.": "Glass that bends light, macOS style, in RoNote and on Roblox.",
   "Le style d’origine de RoNote.": "RoNote's original look.",
   "Le style du popup, de la barre latérale, de cette page et de ce que RoNote ajoute sur Roblox. Chaque réglage reste modifiable ensuite.": "The style of the popup, the sidebar, this page and what RoNote adds on Roblox. Every setting can still be changed afterwards.",
