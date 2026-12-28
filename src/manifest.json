@@ -93,7 +93,7 @@
         "content/lang-de.js",
         "content/relay.js",
         "content/page-bg.js",
-        "common/glass-core.js", "content/page-glass.js",
+        "common/skin.js", "common/glass-core.js", "content/page-glass.js",
         "content/smooth.js",
         "content/anon.js"
       ],

@@ -27,7 +27,7 @@
   const alive = () => {
     if (dead) return false;
     try { if (B?.runtime?.id) return true; } catch { /* invalidated */ }
-    dead = true; style?.remove();
+    dead = true; style?.remove(); delete document.documentElement.dataset.rnBg;
     return false;
   };
   const valid = (v) => typeof v === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,/.test(v);
@@ -44,7 +44,9 @@
 
   function apply() {
     if (!alive()) return;
-    if (!valid(image)) { style?.remove(); return; }
+    // `data-rn-bg` : le verre (content/page-glass.js) sait qu'une image est là, et retire son propre fond.
+    if (!valid(image)) { style?.remove(); delete document.documentElement.dataset.rnBg; return; }
+    document.documentElement.dataset.rnBg = '';
     // Les feuilles de style de Roblox d'abord : sans elles, pas de couleur de thème à lire.
     if (!document.body || document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', apply, { once: true }); return; }
     const color = themeColor();

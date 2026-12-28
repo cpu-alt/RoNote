@@ -1614,8 +1614,8 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
 ## Liquid Glass (`common/skin.js`, `glass.css`, `glass.js`, `glass-core.js`, `content/page-glass.js`, 28 déc.)
 
 - **Posé par-dessus Neuronal** : `uiTheme: 'glass'` garde `data-ui=neuronal` et ajoute `data-skin=glass`. `skin.js` est un script classique du
-  `<head>` : il relit le dernier style de localStorage, donc la fenêtre s'ouvre sans éclair ; feuille, script et fond ne sont chargés que
-  sous ce style. La tuile « Liquid Glass » (options/themes.js) règle Roblox ET l'interface ; une autre tuile rend Neuronal.
+  `<head>` : il relit le dernier style de localStorage, donc la fenêtre s'ouvre sans éclair ; feuille et script ne sont chargés que
+  sous ce style. Trois thèmes seulement (options/themes.js) : Neuronal, Liquid Glass, Classique ; chacun règle Roblox ET l'interface.
 - **La déviation** (`glass-core.js`, `lenses()`) : `backdrop-filter: url(#filtre)`, une image de déplacement calculée à la taille de l'élément (bord courbe de 20 px),
   trois passages décalés pour les couleurs, un filet de lumière. Chromium seul ; Firefox garde le flou. Technique vue chez
   shuding/liquid-glass et archisvaze/liquid-glass (MIT), code réécrit. Un filtre redessiné doit changer d'identifiant.
@@ -1627,22 +1627,26 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
   et hauteur ont deux ressorts différents, écrits dans la propriété `scale` (jamais `transform`, déjà pris par chaque composant). La boucle
   s'arrête quand tout est posé. Rien sous « animations réduites ». Une mesure de place faite pendant le survol passe par le centre de
   l'élément (`around`) : son coin a bougé. `ic()` pose une classe `i-<nom>`, qui donne son geste à chaque icône.
-- **Le coût d'une lentille** : un filtre par taille, partagé (toutes les lignes de trade ont le même), et seul le tour est calculé. Pas de vitre sur
-  les cartes : elles ont une arête peinte par `::after`, par-dessus l'image, et une lumière qui suit la souris (`glow`).
+- **Le coût** : un flou (`backdrop-filter`) se recalcule à chaque image. Mesuré le 28 déc. sur une fausse page d'item (RTX 3060, sans plafond) :
+  2 400 images/s sans verre, 130 avec un flou sur la barre, le menu, les tableaux et le trade ouvert, 1 380 une fois réservé à ce qui s'ouvre
+  par-dessus. Les grands tableaux flous montraient aussi des coutures. Donc : **jamais de flou sur une pièce posée dans la page**, une teinte et
+  une arête. Les lentilles sont partagées par taille, et seul leur tour est calculé.
+- **Le fond** (`common/skin.js`, `rnBackdrop`) : deux couleurs, une lueur en haut et une en bas, en dégradé CSS ; aucune image. Les plis de matière
+  en `.webp` sont partis le même jour (« pas super propre »). La barre du haut de Roblox repeint le même fond et se dissipe par un masque.
 - **Les bruits** (`glass-core.js`, réglage `glassSound`) : une seule note par geste, à l'appui et sur un interrupteur, faite à la volée en WebAudio.
   Vers −32 dB de crête, 30 à 40 ms. La première version (cinq bulles, −20 dB, relâche et glissement compris) était « abusée » pour MYd.
 - **Sur Roblox** (`content/page-glass.js`) : le verre suit le thème officiel, ceux de Roblox Plus compris. On lit les jetons `--color-surface-*`
-  du `body` (pas de liste de thèmes) et on les rend translucides dans le contenu ; les pièces qui flottent sont nommées, avec un vrai flou.
-  Un observateur sur la classe du `body` suit un changement de thème sans recharger. Fond « Thème Roblox » (`glassBg: 'roblox'`) : des
-  vagues SVG de ces couleurs, rangées dans `robloxBg` (sur l'appareil) pour que le popup ait les mêmes. Flou jamais sur les cartes (120 au catalogue).
-- **La lentille sur Roblox** : posée sur le menu, la liste des communautés, le trade ouvert et tout ce qui s'ouvre (`OVER`). Aucune surveillance
+  du `body` (pas de liste de thèmes) et on les rend translucides dans le contenu. Un observateur sur la classe du `body` suit un changement de
+  thème sans recharger. Fond « Thème Roblox » (`glassBg: 'roblox'`) : les deux couleurs tirées de ces jetons, rangées dans `robloxBg` (sur
+  l'appareil) pour que le popup ait les mêmes. Une image importée (`page-bg.js`) pose `data-rn-bg` et passe devant.
+- **La lentille sur Roblox** : posée sur tout ce qui s'ouvre (`OVER`). Aucune surveillance
   de la page : ces pièces portent une animation vide (`rn-gl-lens`), et son `animationstart` prévient qu'une vitre vient d'apparaître. Le menu et
   la liste des communautés sont peints par un `::before` en retrait de 8 px : ils flottent sans bouger la mise en page.
 - **Piège** : les jetons rendus translucides touchent aussi un menu ouvert DANS le contenu, qui devient illisible s'il n'est pas dans `OVER`
   (filtres des Charts et du Marketplace, sous-menus de l'avatar). Un nouveau menu Roblox transparent : ajouter sa classe là.
 - **Les panneaux de RoNote sur Roblox** sont des racines fermées : `page-glass.js` passe le premier, note chaque racine à sa naissance et
   lui donne une feuille commune. Firefox refuse cette feuille depuis une extension : ses panneaux gardent leur fond.
-- Fonds : `python tools/glass-fonds.py` (peints par nous, 125 Ko). Flex, « Mon année » et la cabine d'essayage gardent leur propre style.
+- Flex, « Mon année » et la cabine d'essayage gardent leur propre style.
 
 ## Les joueurs des trade ads Rolimon's (`content/rolimons-ads.js`, 28 déc.)
 

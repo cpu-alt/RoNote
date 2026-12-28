@@ -949,14 +949,11 @@ try {
   //     que l'apparence.
   {
     const themes = await import('../src/options/themes.js');
-    check('thèmes : chacun est reconnu d\'après ses réglages',
-      themes.THEMES.map(th => themes.matchTheme(th.settings)?.id), themes.THEMES.map(th => th.id));
+    check('thèmes : chacun a son interface et rien que des réglages connus', themes.THEMES.map(th => [th.ui, Object.keys(th.settings).every(k => themes.THEME_KEYS.includes(k))]), [['neuronal', true], ['glass', true], ['classic', true]]);
     const file = themes.themeFromFile({ kind: 'ronote-theme', name: 'Test', settings: { bannerGain: '#00ff00', enabled: false, bannerSize: 3 },
       pageBgImage: 'javascript:alert(1)' });
     check('thèmes : import limité à l\'apparence, image refusée', [file.settings, file.pageBgImage], [{ bannerGain: '#00ff00' }, '']);
     check('thèmes : un autre fichier est refusé', themes.themeFromFile({ settings: {} }), null);
-    check('thèmes : les fonds sont peints en JPEG', /^data:image\/jpeg;base64,/.test(await themes.paintBackground('ocean')), true);
-    check('thèmes : le fond du Liquid Glass aussi', /^data:image\/jpeg;base64,.{9999}/.test(await themes.paintBackground('glass', 'aube')), true);
     await import('../src/common/glass-core.js');
     await import('../src/common/glass.js');
     check('verre : distance et direction du bord (côté, coin arrondi, dehors)', [globalThis.rnGlass.edge(3, 50, 200, 100, 20), globalThis.rnGlass.edge(20, 0, 200, 100, 20), globalThis.rnGlass.edge(1, 1, 200, 100, 20)[0] < 0],
@@ -964,7 +961,6 @@ try {
     const s = { x: 0, v: 0 }; let top = 0, n = 0;
     while (globalThis.rnGlass.spring(s, 1, 17, .42, .016) && n++ < 500) top = Math.max(top, s.x);
     check('verre : le ressort dépasse sa cible, puis s’y pose pour de bon', [top > 1.1 && top < 1.4, s.x, s.v, n < 90], [true, 1, 0, true]);
-    check('thèmes : « Thème Roblox » ne pose pas d’image, la page la peint', await themes.paintBackground('glass', 'roblox'), '');
     const off = new OfflineAudioContext(1, 9600, 48000); let loud = 0, end = 0;
     globalThis.rnGlass.bubble(off, globalThis.rnGlass.outlet(off), 'down', .5);
     (await off.startRendering()).getChannelData(0).forEach((v, i) => { loud = Math.max(loud, Math.abs(v)); if (Math.abs(v) > .001) end = i / 48; });
@@ -980,7 +976,7 @@ try {
     const sk = d.createElement('script'); sk.src = new URL('../src/common/skin.js', import.meta.url).href; sk.dataset.page = 'popup';
     await new Promise(r => { sk.onload = r; d.head.append(sk); });
     f.contentWindow.rnSkin('neuronal', 'lac'); const plain = seen();
-    f.contentWindow.rnSkin('glass', 'nimporte'); const on = [...seen(), d.documentElement.style.getPropertyValue('--gl-bg').includes('glass/lac.webp')];
+    f.contentWindow.rnSkin('glass', 'nimporte'); const on = [...seen(), d.documentElement.style.getPropertyValue('--gl-bg').startsWith('radial-gradient')];
     for (let i = 0; i < 40 && !d.querySelector('.gl-drop'); i++) await new Promise(r => setTimeout(r, 50));
     const lively = !!d.querySelector('.gl-drop');
     f.contentWindow.rnSkin('classic', 'lac'); await new Promise(r => setTimeout(r, 50));

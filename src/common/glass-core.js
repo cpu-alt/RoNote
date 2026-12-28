@@ -197,9 +197,9 @@
     return [move, shine].map(im => { g.putImageData(im, 0, 0); return c.toDataURL(); });
   }
 
-  /** Un atelier de lentilles. `add(el, '::before')` : la vitre est peinte par ce pseudo-élément. */
+  /** Un atelier de lentilles. */
   function lenses() {
-    const worn = new Map(), cut = new Map();                      // élément -> { part, size } ; taille -> filtre
+    const worn = new Map(), cut = new Map();                      // élément -> sa taille ; taille -> filtre
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('aria-hidden', 'true');
     svg.style.cssText = 'position:absolute;width:0;height:0;pointer-events:none';
@@ -222,23 +222,22 @@
       return f.id;
     }
     function fit(el) {
-      const lens = worn.get(el), s = getComputedStyle(el, lens.part);
-      const w = Math.round(lens.part ? parseFloat(s.width) : el.offsetWidth), h = Math.round(lens.part ? parseFloat(s.height) : el.offsetHeight);
-      if (!(w >= 24 && h >= 24)) return;                          // caché, ou replié
-      const r = Math.min(parseFloat(s.borderTopLeftRadius) || 0, w / 2, h / 2), size = `${w} ${h} ${r}`;
-      if (lens.size === size) return;
-      lens.size = size;
+      const w = el.offsetWidth, h = el.offsetHeight;
+      if (w < 24 || h < 24) return;                               // caché, ou replié
+      const r = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, h / 2), size = `${w} ${h} ${r}`;
+      if (worn.get(el) === size) return;
+      worn.set(el, size);
       el.style.setProperty('--gl-lens', `url(#${filter(size, w, h, r)})`);
       if (cut.size < 12) return;                                  // un panneau qu'on élargit à la souris laisse une taille par image
       for (const e of worn.keys()) if (!e.isConnected) { resized.unobserve(e); worn.delete(e); }
-      const used = new Set([...worn.values()].map(l => l.size));
+      const used = new Set(worn.values());
       for (const [k, f] of cut) if (!used.has(k)) { f.remove(); cut.delete(k); }
     }
     return {
-      add(el, part = null) {
+      add(el) {
         if (!navigator.userAgentData || worn.has(el)) return;
         if (!svg.isConnected) document.body.append(svg);
-        worn.set(el, { part, size: '' }); fit(el); resized.observe(el, { box: 'border-box' });
+        worn.set(el, ''); fit(el); resized.observe(el, { box: 'border-box' });
       },
       stop() { resized.disconnect(); for (const el of worn.keys()) el.style.removeProperty('--gl-lens'); worn.clear(); cut.clear(); svg.remove(); }
     };

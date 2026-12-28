@@ -4,15 +4,23 @@
  * Script classique dans le <head>, avant toute image : le dernier choix est relu de localStorage pour que la fenêtre
  * s'ouvre d'emblée dans son style. Le verre se pose PAR-DESSUS Neuronal (`data-ui=neuronal` reste, `data-skin=glass`
  * s'ajoute) ; sa feuille et son script ne sont chargés que si on l'a choisi.
+ *
+ * Les fonds du verre sont ici, en deux couleurs chacun : content/page-glass.js peint les mêmes sur Roblox, où ce fichier
+ * passe comme script de contenu (sans <script>, il ne fait que les publier).
  */
 (() => {
+  // [le fond, la lumière] : une couleur profonde et une lueur en haut, rien d'autre.
+  const FONDS = { lac: ['15,19,31', '40,62,104'], graphite: ['17,18,21', '54,57,66'], aube: ['23,16,29', '82,50,88'], sauge: ['13,21,20', '36,74,68'] };
+  const paint = ([deep, soft]) => `radial-gradient(110% 80% at 72% -10%,rgb(${soft}),rgba(${soft},0) 72%),radial-gradient(80% 60% at 4% 108%,rgba(${soft},.42),rgba(${soft},0) 72%),rgb(${deep})`;
+  globalThis.rnBackdrop = { FONDS, paint };
+  if (!document.currentScript) return;
+
   const root = document.documentElement, me = document.currentScript, at = (f) => new URL(f, me.src).href;
-  const FONDS = ['lac', 'aube', 'sauge', 'graphite', 'roblox'];
   root.dataset.page = me.dataset.page;
   let link = null, glass = null, now = '', watching = false;
 
   function skin(ui = 'neuronal', bg = 'lac') {
-    if (!FONDS.includes(bg)) bg = 'lac';
+    if (!FONDS[bg] && bg !== 'roblox') bg = 'lac';
     if (now === ui + bg) return;
     now = ui + bg;
     const on = ui === 'glass';
@@ -32,13 +40,13 @@
     glass ||= import(at('glass.js'));
     glass.then(m => { if (root.dataset.skin === 'glass') m.start(); }).catch(() => {});   // sans lui, le verre est juste moins vivant
   }
-  /** Le fond. « Thème Roblox » : celui que content/page-glass.js a peint ; pas encore passé sur Roblox : graphite en attendant. */
+  /** Le fond. « Thème Roblox » : les deux couleurs que content/page-glass.js a lues ; pas encore passé sur Roblox : graphite en attendant. */
   function backdrop(bg) {
-    const put = (url) => root.style.setProperty('--gl-bg', `url("${url}")`);
-    if (bg !== 'roblox') { put(at(`../assets/glass/${bg}.webp`)); return; }
-    let mine = ''; try { mine = localStorage.rnRobloxBg || ''; } catch { /* idem */ }
-    put(mine || at('../assets/glass/graphite.webp'));
-    const wear = (url) => { if (!/^data:image\/svg\+xml,[\w%.!~*'()-]+$/.test(url || '') || !now.endsWith('roblox')) return; put(url.replaceAll("'", '%27')); try { localStorage.rnRobloxBg = url; } catch { /* idem */ } };
+    const put = (two) => root.style.setProperty('--gl-bg', paint(two));
+    if (bg !== 'roblox') { put(FONDS[bg]); return; }
+    const wear = (text) => { if (!/^\d+,\d+,\d+ \d+,\d+,\d+$/.test(text || '') || !now.endsWith('roblox')) return; put(text.split(' ')); try { localStorage.rnRobloxBg = text; } catch { /* idem */ } };
+    put(FONDS.graphite);
+    try { wear(localStorage.rnRobloxBg); } catch { /* idem */ }
     const store = (globalThis.browser ?? globalThis.chrome)?.storage;
     store?.local?.get('robloxBg').then(got => wear(got?.robloxBg)).catch(() => {});
     if (!watching) { watching = true; store?.onChanged?.addListener((c) => wear(c.robloxBg?.newValue)); }

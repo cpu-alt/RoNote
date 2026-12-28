@@ -662,32 +662,9 @@
     <section class="card" id="s-look">
       <h2><i data-ic="palette"></i>Apparence</h2>
       <p class="lead">Le style du popup, de cette page, et ton thème.</p>
-      <h3>Style</h3>
-
-      <div class="row" data-keys="interface ui style neuronal classique classic popup réglages look">
-        <span><b>Interface</b><small>Le style du popup, de la barre latérale et de cette page. Neuronal reprend celui du site neuronal.live.</small></span>
-        <div class="seg" role="radiogroup" aria-label="Interface">
-          <label><input type="radio" name="uiTheme" value="neuronal"><span>Neuronal</span></label>
-          <label><input type="radio" name="uiTheme" value="classic"><span>Classique</span></label>
-          <label><input type="radio" name="uiTheme" value="glass"><span>Liquid Glass</span></label>
-        </div>
-      </div>
-      <div class="row glass-only" id="glass-row" data-keys="liquid glass verre fond wallpaper mac apple" hidden>
-        <span><b>Fond du verre</b><small>Ce qu'on voit à travers les vitres. « Thème Roblox » prend les couleurs du thème choisi sur ton compte Roblox, et change avec lui.</small></span>
-        <div class="seg" role="radiogroup" aria-label="Fond du verre">
-          <label><input type="radio" name="glassBg" value="lac"><span>Lac</span></label>
-          <label><input type="radio" name="glassBg" value="aube"><span>Aube</span></label>
-          <label><input type="radio" name="glassBg" value="sauge"><span>Sauge</span></label>
-          <label><input type="radio" name="glassBg" value="graphite"><span>Graphite</span></label>
-          <label><input type="radio" name="glassBg" value="roblox"><span>Thème Roblox</span></label>
-        </div>
-      </div>
-      <label class="row switch glass-only" data-keys="liquid glass verre son bruit sound squishy clic" hidden><input type="checkbox" id="glassSound">
-        <span><b>Petits bruits</b><small>Une touche feutrée, à peine audible, quand tu appuies, dans RoNote et sur Roblox.</small></span></label>
-
       <h3>Thème</h3>
-      <div class="row design" id="theme-row" data-keys="theme thème neon néon sunset ocean océan casino minimal partager share">
-        <div class="design-head"><span><b>Thème RoNote</b><small>Règle d'un coup le bandeau, la colonne des listes, le badge « projected » et le fond de Roblox. Chaque réglage reste modifiable ensuite.</small></span></div>
+      <div class="row design" id="theme-row" data-keys="theme thème interface ui style neuronal classique classic liquid glass verre popup look partager share">
+        <div class="design-head"><span><b>Thème RoNote</b><small>Le style du popup, de la barre latérale, de cette page et de ce que RoNote ajoute sur Roblox. Chaque réglage reste modifiable ensuite.</small></span></div>
         <div class="themes" id="themes" role="list"></div>
         <div class="btnrow">
           <button class="btn" id="theme-export" type="button"><i data-ic="download"></i>Exporter mon thème</button>
@@ -696,6 +673,18 @@
         </div>
         <small class="proj-msg" id="theme-msg"></small>
       </div>
+      <div class="row glass-only" id="glass-row" data-keys="liquid glass verre fond wallpaper mac apple" hidden>
+        <span><b>Fond du verre</b><small>Ce qu'on voit à travers les vitres. « Thème Roblox » prend les couleurs du thème choisi sur ton compte Roblox, et change avec lui.</small></span>
+        <div class="seg" role="radiogroup" aria-label="Fond du verre">
+          <label><input type="radio" name="glassBg" value="lac"><span>Nuit</span></label>
+          <label><input type="radio" name="glassBg" value="aube"><span>Prune</span></label>
+          <label><input type="radio" name="glassBg" value="sauge"><span>Sauge</span></label>
+          <label><input type="radio" name="glassBg" value="graphite"><span>Graphite</span></label>
+          <label><input type="radio" name="glassBg" value="roblox"><span>Thème Roblox</span></label>
+        </div>
+      </div>
+      <label class="row switch glass-only" data-keys="liquid glass verre son bruit sound squishy clic" hidden><input type="checkbox" id="glassSound">
+        <span><b>Petits bruits</b><small>Une touche feutrée, à peine audible, quand tu appuies, dans RoNote et sur Roblox.</small></span></label>
 
       <h3>Repères sur les objets</h3>
       <label class="row switch" data-needs="useRolimons" data-keys="diamant diamond rare"><input type="checkbox" id="showRare">

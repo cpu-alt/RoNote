@@ -5,7 +5,7 @@ import { t, currentLang, locale } from '../common/i18n.js';
 import { ic, fillIcons } from '../common/icons.js';
 import { RELEASES, isNewer } from '../common/changelog.js';
 import { $, send, ask, applyLang, onStoredChange } from '../common/ui.js';
-import { THEMES, THEME_KEYS, matchTheme, paintBackground, themeFromFile } from './themes.js';
+import { THEMES, THEME_KEYS, themeFromFile } from './themes.js';
 import { fluidHover } from '../common/fluid.js';
 import { mountPremium, repaintPremium } from './premium.js';
 import { mountAutoCode, renderAutoCode } from './autocode.js';
@@ -42,7 +42,7 @@ const NUMS = {
   // En dessous de 3 %, roli.js ne retient meme pas la revision.
   revalMinPercent: [3, 100, 0]
 };
-const RADIOS = ['valueSource', 'gradeSound', 'valueBasis', 'uiTheme', 'glassBg'];
+const RADIOS = ['valueSource', 'gradeSound', 'valueBasis', 'glassBg'];
 const OUTCOME_KEYS = ['accepted', 'declined', 'countered', 'expired', 'error'];
 // Ce qui redessine un aperçu dès que ça change, sans attendre la relecture.
 const LOOK_KEYS = new Set(['bannerShow', 'bannerFormat', 'bannerStyle', 'bannerSize', 'bannerPct',
@@ -298,7 +298,7 @@ function renderBg() {
 function renderThemes() {
   const box = $('#themes');
   if (!box) return;
-  const active = matchTheme(settings)?.id || '';
+  const active = settings.uiTheme || DEFAULTS.uiTheme;
   box.innerHTML = THEMES.map(th => {
     const s = th.settings;
     return `<button class="theme" type="button" role="listitem" data-theme="${th.id}" aria-pressed="${th.id === active}">
@@ -309,29 +309,15 @@ function renderThemes() {
       <span class="th-name">${escapeHtml(t(th.name))}${th.id === active ? ic('check') : ''}</span>
       <small>${escapeHtml(t(th.desc))}</small>
     </button>`;
-  }).join('') + (active ? '' : `<span class="th-custom">${ic('palette')}${t('Thème perso : tes propres réglages.')}</span>`);
+  }).join('');
 }
 
-let applyingTheme = false;
 async function applyTheme(id) {
   const th = THEMES.find(x => x.id === id);
-  // Un double clic peindrait deux fonds et enverrait deux fois les réglages.
-  if (!th || applyingTheme) return;
-  applyingTheme = true;
-  try { await applyThemeNow(th); } finally { applyingTheme = false; }
-}
-async function applyThemeNow(th) {
-  message('#theme-msg', t('Application du thème…'));
-  // Laisse le message s'afficher avant de peindre le fond (≈ 100 ms de calcul).
-  await new Promise(r => setTimeout(r, 30));
+  if (!th) return;
   forgetPreview(THEME_KEYS);
-  // Le fond fait partie du thème : peint à la volée, ou retiré pour un thème sans fond.
-  pageBgImage = th.bg ? await paintBackground(th.bg, settings.glassBg) : '';
-  await storeImage('pageBgImage', pageBgImage);
-  // Liquid Glass habille aussi RoNote ; en choisir un autre rend l'interface d'origine.
-  const ui = th.ui || (settings.uiTheme === 'glass' ? DEFAULTS.uiTheme : settings.uiTheme);
-  await set({ ...th.settings, uiTheme: ui });
-  for (const r of document.querySelectorAll('input[name=uiTheme]')) r.checked = r.value === ui;
+  if (pageBgImage) { pageBgImage = ''; await storeImage('pageBgImage', ''); }   // un thème repart d'une page propre
+  await set({ ...th.settings, uiTheme: th.ui });
   renderLooks();
   message('#theme-msg', t('Thème « {name} » appliqué aux onglets Roblox ouverts.', { name: t(th.name) }));
   flashSaved();
@@ -706,11 +692,8 @@ async function save(patch) {
 
 /** Un changement local : l'aperçu et les dépendances suivent tout de suite. */
 function set(patch) {
-  const mine = pageBgImage || settings.glassBg === 'roblox';   // ce fond-là n'a pas d'image à lui
   settings = { ...settings, ...patch };
   if (patch.uiTheme || patch.glassBg) { dress(); requestAnimationFrame(placeNavInd); }   // l'interface change à l'instant
-  // Le fond de Roblox suit celui du verre, tant que c'est bien ce thème qui l'a posé.
-  if (patch.glassBg && mine && matchTheme(settings)?.id === 'glass') applyTheme('glass');
   applyNeeds();
   if (Object.keys(patch).some(k => LOOK_KEYS.has(k))) renderLooks();
   return save(patch);
@@ -878,7 +861,7 @@ function wire() {
   $('#theme-export').addEventListener('click', async () => {
     const got = await B.storage.local.get(['pageBgImage', 'projectedIcon']).catch(() => ({}));
     const file = {
-      app: 'RoNote', kind: 'ronote-theme', name: matchTheme(settings)?.name || t('Mon thème'),
+      app: 'RoNote', kind: 'ronote-theme', name: t('Mon thème'),
       exportedAt: new Date().toISOString(),
       settings: Object.fromEntries(THEME_KEYS.map(k => [k, settings[k] ?? DEFAULTS[k]])),
       pageBgImage: got?.pageBgImage || '',

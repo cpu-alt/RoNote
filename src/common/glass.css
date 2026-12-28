@@ -5,7 +5,7 @@
    l'essentiel, puis ce qui change de forme. Trois matières, pas une de plus :
    - la VITRE : ce qui flotte au-dessus de la page (compte, boutons, rail, pied,
      menus). Elle floute, dévie (common/glass.js) et porte un reflet ;
-   - la PLAQUE : les cartes. Teintée et dépolie, sans déviation : on lit dessus ;
+   - la PLAQUE : les cartes. Une teinte claire et une arête, sans flou : le fond est uni, et il y en a trop ;
    - la GOUTTE : ce qui est choisi (onglet, interrupteur, puce).
    `prefers-reduced-transparency` est ignoré exprès : beaucoup coupent la transparence de Windows pour gagner en
    vitesse, et celui qui choisit ce thème la demande. Neuronal reste le style opaque.
@@ -14,7 +14,7 @@
 [data-skin=glass] {
   --bg:        #10172a;
   --panel:     rgba(22, 27, 44, .78);
-  --surface:   rgba(13, 17, 30, .62);
+  --surface:   rgba(222, 230, 255, .065);
   --surface-2: rgba(255, 255, 255, .09);
   --surface-3: rgba(255, 255, 255, .16);
   --sel:       rgba(255, 255, 255, .22);
@@ -45,7 +45,7 @@
   --gl-drop: 0 8px 24px rgba(0, 0, 0, .28), 0 1px 3px rgba(0, 0, 0, .25);
   --gl-light: radial-gradient(150px circle at var(--mx, -200px) var(--my, -200px), rgba(255, 255, 255, .15), transparent);
 }
-[data-skin=glass] body { background: var(--bg) var(--gl-bg) center / cover no-repeat fixed; }
+[data-skin=glass] body { background: var(--gl-bg, var(--bg)); background-attachment: fixed; }
 [data-skin=glass] ::selection { background: rgba(125, 184, 255, .45); }
 
 /* La vitre. `--gl-lens` : le filtre taillé à l'élément (glass.js) ; absent, il reste le flou. */
@@ -62,11 +62,10 @@
 /* La plaque. */
 [data-skin=glass] :is(.panel, .jr-day, .tc, .w-hero, .z-hero, .p-hero, .ls, .cf-table, .rc-open, .w-sh-chart, .h-tiles, .w-tiles, .h-news, .ph-card,
   .group, .hero, .theme, .dg-tile, .diag-more) {
-  border: 1px solid rgba(255, 255, 255, .1); background: var(--gl-light), var(--surface); backdrop-filter: blur(22px) saturate(1.25);
+  border: 1px solid rgba(255, 255, 255, .1); background: var(--gl-light), var(--surface);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 6px 18px rgba(0, 0, 0, .16);
 }
-/* Une carte dans une carte : le dépoli est déjà fait. */
-[data-skin=glass] :is(.hero .dg-tile, .hero .diag-more, .group .theme, .panel .panel) { background: rgba(255, 255, 255, .07); backdrop-filter: none; }
+[data-skin=glass] :is(.hero .dg-tile, .hero .diag-more, .group .theme, .panel .panel) { background: rgba(255, 255, 255, .05); }
 [data-skin=glass] :is(.tc, .h-news, .ph-card, .theme):hover { border-color: rgba(255, 255, 255, .26); }
 
 /* ================================= popup ================================= */
@@ -197,12 +196,12 @@
 /* ================================ Mass send ===============================
    mass.css lit les mêmes jetons : le gros est déjà fait. Reste ce qui flotte (la colonne, la barre) et ce qui s'ouvre. */
 [data-skin=glass][data-page=mass] body { --bg: rgba(8, 12, 24, .34); }
-[data-skin=glass][data-page=mass] { background: #10172a var(--gl-bg) center / cover no-repeat fixed; }
+[data-skin=glass][data-page=mass] { background: var(--gl-bg, #10172a); background-attachment: fixed; }
 [data-page=mass][data-skin=glass] body { background: none; }
 [data-page=mass][data-skin=glass] .app { grid-template-columns: 262px minmax(0, 1fr); }
-[data-page=mass][data-skin=glass] .side { margin: 12px 0 12px 12px; border: 0; border-radius: 24px; background: var(--gl-light), var(--gl-tint); backdrop-filter: blur(6px) var(--gl-lens, ) saturate(1.35); box-shadow: var(--gl-rim), var(--gl-drop); }
-[data-page=mass][data-skin=glass] .bar { margin: 12px 12px 0; border: 0; border-radius: 22px; background: var(--gl-tint); backdrop-filter: blur(20px) saturate(1.35); box-shadow: var(--gl-rim), var(--gl-drop); }
-[data-page=mass][data-skin=glass] :is(.run, .stats) { margin: 10px 12px 0; border: 1px solid var(--line); border-radius: 18px; backdrop-filter: blur(20px) saturate(1.25); }
+[data-page=mass][data-skin=glass] .side { margin: 12px 0 12px 12px; border: 0; border-radius: 24px; background: var(--gl-light), var(--surface); box-shadow: var(--gl-rim), var(--gl-drop); }
+[data-page=mass][data-skin=glass] .bar { margin: 12px 12px 0; border: 0; border-radius: 22px; background: var(--surface); box-shadow: var(--gl-rim), var(--gl-drop); }
+[data-page=mass][data-skin=glass] :is(.run, .stats) { margin: 10px 12px 0; border: 1px solid var(--line); border-radius: 18px; }
 [data-page=mass][data-skin=glass] :is(.canvas, .canvas .react-flow) { background: none; --xy-background-color: transparent; }
 [data-page=mass][data-skin=glass] .react-flow__panel > div, [data-page=mass][data-skin=glass] .cv-probs { border-radius: 20px; }
 [data-page=mass][data-skin=glass] :is(.seg, .mini, .react-flow__panel button) { border-radius: 99px; }
@@ -221,7 +220,7 @@
 [data-skin=glass][data-page=code] .tsv-modal { background: none; backdrop-filter: none; }
 [data-skin=glass] .tsv-box { border: 0; border-radius: 24px; background: rgba(24, 30, 50, .62); backdrop-filter: blur(24px) saturate(1.4); box-shadow: var(--gl-rim), 0 24px 60px rgba(0, 0, 0, .4); }
 [data-skin=glass] :is(.tsv-code, .tsv-ok) { border-radius: 14px; }
-[data-skin=glass] .ac-panel .card { padding: 18px; border-radius: 24px; background: var(--surface); backdrop-filter: blur(22px) saturate(1.25); box-shadow: var(--gl-rim), var(--gl-drop); }
+[data-skin=glass] .ac-panel .card { padding: 18px; border-radius: 24px; background: var(--surface); box-shadow: var(--gl-rim), var(--gl-drop); }
 
 @media (prefers-reduced-motion: no-preference) {
   /* L'écran suivant arrive carte après carte. `translate` seul : un fondu couperait le dépoli le temps qu'il dure. */
