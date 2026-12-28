@@ -8,9 +8,9 @@ body{margin:0;background:#212529;color:#e9ecef;font:15px/1.35 -apple-system,Blin
 .go{background:#0084dd;border-radius:14px;padding:4px 10px;font-size:13px;align-self:center}
 </style></head><body><div class="trade_ads_container"></div>
 <script>
-  const PLAYERS = { 1: ['raybeam_alt', { ads: 1284, value: 412500, rap: 398120 }], 2: ['Identiqal', { ads: 37, value: 7300000, rap: 9628560 }],
-    3: ['PrivateTrader', { ads: 5, value: 0, rap: 0, private: true }], 4: ['a_very_long_player_name', { ads: 20417, value: 128450000, rap: 1 }], 5: ['far_below', { ads: 1, value: 2, rap: 3 }],
-    6: ['cached_one', null] };
+  const PLAYERS = { 1: ['raybeam_alt', { ads: 1284, value: 412500, rap: 398120, rank: 11204, online: Date.now() - 6e4 }], 2: ['Identiqal', { ads: 37, value: 7300000, rap: 9628560, rank: 912, online: Date.now() - 80 * 36e5 }],
+    3: ['PrivateTrader', { ads: 5, value: 0, rap: 0, rank: 0, online: 0, private: true }], 4: ['a_very_long_player_name', { ads: 20417, value: 128450000, rap: 1 }], 5: ['far_below', { ads: 1, value: 2, rap: 3 }],
+    6: ['cached_one', { ads: 613, value: 96000, rap: 91000, online: Date.now() - 65 * 6e4 }] };
   const card = (id) => `<div class="mix_item"><div class="trade_ad_header d-flex"><div class="d-flex between" style="width:100%"><div class="d-flex"><div><a href="/player/${id}"><span class="ad_creator_pfp"></span></a></div>
     <div class="ml-2"><div style="margin-top:3px;line-height:1.35em"><a href="/player/${id}" class="ad_creator_name my-auto">${PLAYERS[id][0]}</a></div><div style="line-height:1em;padding-bottom:3px"><span class="trade-ad-timestamp small text-truncate">5 seconds ago</span></div></div></div>
     <span class="go">Send Trade</span></div></div></div>`;
@@ -18,9 +18,10 @@ body{margin:0;background:#212529;color:#e9ecef;font:15px/1.35 -apple-system,Blin
   list.innerHTML = [1, 6, 2].map(card).join('') + '<div style="height:3000px"></div>' + card(5);
   globalThis.asked = [];
   globalThis.fail = 0;
+  globalThis.pending = 0;
   globalThis.chrome = {
-    runtime: { sendMessage: async (m) => { asked.push(m.userId); await new Promise(r => setTimeout(r, 60)); return fail-- > 0 ? { error: 'HTTP 429' } : { player: PLAYERS[m.userId][1] }; } },
-    storage: { local: { get: async () => ({ settings: {}, adPlayers: { 6: { at: Date.now() - 36e5, player: { ads: 612, value: 95000, rap: 90000 } } } }) } }
+    runtime: { sendMessage: async (m) => { asked.push(m.userId); pending = 1; await new Promise(r => setTimeout(r, 60)); setTimeout(() => { pending = 0; }, 0); return fail-- > 0 ? { error: 'HTTP 429' } : { player: PLAYERS[m.userId][1] }; } },
+    storage: { local: { get: async () => ({ settings: {}, adPlayers: { 6: { at: Date.now() - 2 * 36e5, player: { ads: 612, value: 95000, rap: 90000 } } } }) } }
   };
   globalThis.page2 = () => { list.innerHTML = [4, 3, 1].map(card).join(''); };
 </script>

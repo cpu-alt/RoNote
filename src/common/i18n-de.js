@@ -352,7 +352,7 @@ export const DE = {
   "Données de rolimons.com/deals, en direct. Un clic ouvre l'item sur Roblox.": "Daten von rolimons.com/deals, live. Ein Klick öffnet das Item auf Roblox.",
   "Mon profit sur Rolimon's": "Mein Profit auf Rolimon's",
   "Les joueurs des trade ads": "Die Spieler hinter den Trade Ads",
-  "Sur rolimons.com, à côté du pseudo de chaque trade ad : combien le joueur en a publié, et sa value.": "Auf rolimons.com, neben dem Namen jeder Trade Ad: wie viele der Spieler veröffentlicht hat, und seine Value.",
+  "Sur rolimons.com, à côté du pseudo de chaque trade ad : combien le joueur en a publié, sa value, son RAP, son rang et sa dernière connexion.": "Auf rolimons.com, neben dem Namen jeder Trade Ad: wie viele der Spieler veröffentlicht hat, seine Value, sein RAP, sein Rang und wann er zuletzt online war.",
   "Sur ta page joueur Rolimon's, sous chaque item : depuis quand tu l'as, et ce qu'il a pris ou perdu (value, sinon RAP) depuis.": "Auf deiner Rolimon's-Spielerseite, unter jedem Item: seit wann du es hast und was es seitdem gewonnen oder verloren hat (Value, sonst RAP).",
   "Roblox plus fluide": "Flüssigeres Roblox",
   "Pages prêtes au survol": "Seiten beim Überfahren bereit",

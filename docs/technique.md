@@ -1613,12 +1613,13 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
 
 ## Les joueurs des trade ads Rolimon's (`content/rolimons-ads.js`, 28 déc.)
 
-Sur `rolimons.com/trades` et `/itemtrades/<item>` : trade ads publiées (`num_trade_ads`) et value de chaque auteur, à côté du
-pseudo. Les deux viennent de `playerinfo`, un appel par joueur ; la page n'a pas ces chiffres et son API lui est fermée (CORS),
+Sur `rolimons.com/trades` et `/itemtrades/<item>` : trade ads publiées (`num_trade_ads`), value et RAP de chaque auteur, à côté du
+pseudo ; dessous, dernière connexion (`last_online`) et rang (nul pour les petits comptes). Relevé le 28 déc. : une annonce postée
+il y a quelques secondes, son auteur vu en ligne il y a 3 jours. Tout vient de `playerinfo`, un appel par joueur ; la page n'a pas ces chiffres et son API lui est fermée (CORS),
 donc tout passe par le worker (`ronote:ad-player`). Une page montre 40 annonces de 40 joueurs, et l'API Rolimon's est tenue à
 12 appels par minute pour tout RoNote (bannissement d'IP du 29 nov.) : on ne demande que les annonces à l'écran depuis 0,4 s,
-une à la fois, de haut en bas. Les 12 premières arrivent d'un coup, les suivantes toutes les 5 s environ. Gardé 6 h (`adPlayers`,
-500 joueurs). Un refus : 20 s de pause, doublées jusqu'à 5 min.
+une à la fois, de haut en bas. Les 12 premières arrivent d'un coup, les suivantes toutes les 5 s environ. Montré jusqu'à 24 h (`adPlayers`,
+500 joueurs), relu après 1 h si l'annonce est à l'écran et que tous les inconnus sont passés. Un refus : 20 s de pause, doublées jusqu'à 5 min.
 
 ## Le compteur des trades envoyés (`noteSent`, 7 déc.)
 
