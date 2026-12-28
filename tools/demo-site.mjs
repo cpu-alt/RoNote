@@ -1,5 +1,5 @@
 // La démo publique de RoNote pour neuronal.live/ronote : le banc d'essai du popup (tools/preview/demo.html, le vrai
-// popup nourri par un faux service worker) et la page de trades simulée (demo-trade.html), emballés en une poignée de fichiers statiques.
+// popup nourri par un faux service worker), la page de trades simulée (demo-trade.html) et Mass send (demo-mass.html), emballés en une poignée de fichiers statiques.
 // Usage : node tools/demo-site.mjs [dossier de sortie]      (défaut : dist/demo)
 //
 // L'arbre de sortie garde les chemins relatifs du dépôt (tools/preview, tools/fixtures, src/popup…) : le code du banc
@@ -14,7 +14,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = resolve(process.argv[2] || join(root, 'dist', 'demo'));
 rmSync(out, { recursive: true, force: true });
 
-for (const [entry, prefix] of [['tools/preview/popup.js', 'm'], ['tools/preview/demo-trade.js', 't'], ['src/popup/popup.js', 'p']]) {
+for (const [entry, prefix] of [['tools/preview/popup.js', 'm'], ['tools/preview/demo-trade.js', 't'], ['src/popup/popup.js', 'p'],
+  ['tools/preview/mass-bench.js', 'b'], ['src/mass/mass.js', 'w']]) {
   const bundle = await rolldown({ input: join(root, entry), logLevel: 'warn' });
   await bundle.write({ dir: join(out, dirname(entry)), format: 'esm', minify: true,
     entryFileNames: '[name].js', chunkFileNames: `${prefix}-[hash].js` });
@@ -23,12 +24,13 @@ for (const [entry, prefix] of [['tools/preview/popup.js', 'm'], ['tools/preview/
 
 // Ce que le banc et le popup lisent par adresse (fetch, <link>, <script>, url()).
 const COPIES = [
-  'tools/preview/demo.html', 'tools/preview/demo-trade.html',
+  'tools/preview/demo.html', 'tools/preview/demo-trade.html', 'tools/preview/demo-mass.html',
+  'src/mass/mass.html', 'src/mass/mass.css', 'src/mass/flow/canvas.css',
   ...['tradedom', 'projected-badge', 'delta-banner', 'trade-delta'].map(f => `src/content/${f}.js`),
   'tools/fixtures/rolimons-v3-itemdetails.json', 'tools/fixtures/rolimons-itemdetails.json',
   'tools/fixtures/thumbs.json', 'tools/fixtures/portfolio-sample.json',
   'src/popup/popup.html', 'src/popup/popup.css', 'src/popup/neuronal.css',
-  'src/content/item-marks.js', 'src/icons/icon48.png',
+  'src/content/item-marks.js', 'src/icons/icon48.png', 'src/icons/icon32.png',
   // un 404 compte comme une faute pour le garde du site : tous les logos et la police, même ceux qu'un seul écran montre
   ...['onest.woff2', 'neuronal-logo.png', 'rolimons-logo.webp', 'routility-logo.png', 'roop.webp'].map(f => `src/assets/${f}`),
   ...process.argv.slice(3)

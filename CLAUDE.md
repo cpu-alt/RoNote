@@ -16,7 +16,7 @@ On répond à l'utilisateur en **français** ; l'extension est en français **et
 - **Le navigateur charge `D:\RoNote\dist\chrome`**, pas le `dist/` d'un worktree : un changement ne se voit
   qu'une fois sur `main` (`git -C D:/RoNote merge --ff-only <branche>`) **et** `python tools/build.py` relancé
   dans `D:\RoNote`. Puis recharger l'extension **et** faire F5 sur l'onglet Roblox (l'ancien script y reste).
-- Démo publique de neuronal.live/ronote (le banc `demo.html` + `demo-trade.html`, emballé) :
+- Démo publique de neuronal.live/ronote (le banc `demo.html` + `demo-trade.html` + `demo-mass.html`, emballé) :
   `node tools/demo-site.mjs D:/RobloxTrade/neuronal/site/rn-demo`, à relancer après une version publiée, puis commiter côté Neuronal
 - Prévisualiser : `python tools/serve.py`, puis `http://127.0.0.1:8777/tools/preview/popup.html`
   (`options.html`, `item-page.html`, `trade-delta.html`) et `tools/selftest.html`

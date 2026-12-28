@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoNote: Mass send, live demo</title>
+<!-- Mass send dans la page du site (neuronal.live/ronote) : la vraie page (src/mass), nourrie par le banc (mass-bench.js), sans sa
+     colonne de gauche ni ses boutons de lancement, sur le fond de la page qui l'embarque. `node tools/demo-site.mjs` l'emballe ;
+     ici : http://127.0.0.1:8777/tools/preview/demo-mass.html?lang=en&promo=1&run=1&bg=0f1012 -->
+<style>
+  html, body { margin:0; height:100%; background:transparent; overflow:hidden; color-scheme:dark; }
+  iframe { display:block; width:100%; height:100%; border:0; }
+</style>
+</head>
+<body>
+  <iframe id="f" title="RoNote, Mass send"></iframe>
+  <script type="module" src="./mass-bench.js"></script>
+  <script type="module">
+    const q = new URLSearchParams(location.search), f = document.getElementById('f');
+    const bg = /^[0-9a-f]{6}$/.test(q.get('bg') || '') ? '#' + q.get('bg') : '#0f1012';
+    const until = async (test) => { for (let i = 0; i < 400; i++) { const r = test(); if (r) return r; await new Promise(ok => setTimeout(ok, 50)); } };
+    const tell = (o) => parent !== window && parent.postMessage({ ronoteDemo: o }, location.origin);
+    // De haut en bas : la phrase du scénario, ses blocs, l'envoi en cours. Rien n'est redessiné : on range et on masque.
+    const CSS = `
+      html,body{background:${bg}!important}
+      .app{grid-template-columns:minmax(0,1fr)!important}
+      .side,.bar .grow,.bar #saved,#stats-btn,#z-help,.bar-sep,.bar .launch,#live-ctl,.flow-live,.run-side,.run-top .btn,.run-name,.run-bar,.mass-tools,.mass-map,.cv-probs{display:none!important}
+      .bar{background:none!important;border:0!important;padding:2px 0 6px!important}
+      .work{order:2;flex:1 1 0!important;min-height:0!important}
+      .canvas,.react-flow{background:none!important}
+      .canvas{mask:linear-gradient(90deg,transparent,#000 22px,#000 calc(100% - 110px),transparent)}
+      .run{order:3;background:none!important;border:0!important;padding:0!important}
+      .run-top{flex-wrap:nowrap!important;gap:16px!important}
+      #run-wait+.kv{display:none!important}.inspector{width:auto!important}
+      .run-t{border:0!important;padding:0 0 0 6px!important}
+      .run-cols .feed{height:204px!important;max-height:none!important;overflow:hidden!important;background:none!important;border:0!important;padding:0!important;mask:linear-gradient(#000 72%,transparent)}
+      .feed-in{padding-right:0!important}
+      .fd time{left:0!important;text-align:left!important}
+      .fd:first-child{animation:in .5s cubic-bezier(.2,.8,.2,1)}
+      @media (max-width:600px){.run-t~.run-t~.run-t,.fd-id{display:none!important}.flow-say{font-size:13px}}
+      @keyframes in{from{opacity:0;transform:translateY(-10px)}}
+      @media (prefers-reduced-motion:reduce){.fd:first-child{animation:none}}
+    `;
+    const d = await until(() => { const x = f.contentDocument; return x?.querySelector('.react-flow__node') && x.querySelector('.feed') && x; });
+    d.head.append(Object.assign(d.createElement('style'), { textContent: CSS }));
+    // La molette appartient à la page : la toile ne zoome pas sous le doigt de quelqu'un qui défile. Tirer la toile la déplace.
+    let own = false;
+    d.addEventListener('wheel', (e) => { if (!own && e.target.closest?.('.canvas')) e.stopPropagation(); }, { capture: true, passive: true });
+    d.querySelector('.mass-tools [title*="and" i][aria-pressed="false"]')?.click();
+    // Les blocs assez grands pour se lire, le premier à gauche ; la suite se découvre en tirant la toile. Un seul coup de molette
+    // simulé fait les deux : zoomer autour du bon point amène le coin du premier bloc où on le veut.
+    const frame = () => {
+      const node = d.querySelector('.react-flow__node'), a = node.getBoundingClientRect(), h = d.querySelector('.react-flow').getBoundingClientRect();
+      const r = 0.7 / (a.width / node.offsetWidth), at = (from, to) => (to - from * r) / (1 - r);
+      if (Math.abs(r - 1) < 0.01) return;
+      own = true;
+      d.querySelector('.react-flow__pane').dispatchEvent(new d.defaultView.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -Math.log2(r) / 0.002,
+        clientX: at(a.left, h.left + 14), clientY: at(a.top, h.top + 12) }));
+      own = false;
+    };
+    await new Promise(ok => setTimeout(ok, 250));   // la page cadre d'abord ses blocs elle-même
+    frame();
+    // L'envoi avance tant que la page le demande ({run: true}) : elle ne le fait que quand on regarde.
+    let timer = 0;
+    addEventListener('message', (e) => {
+      const go = e.source === parent && e.origin === location.origin && e.data?.ronoteDemo;
+      if (!go || typeof go.run !== 'boolean') return;
+      clearInterval(timer);
+      if (go.run) timer = setInterval(() => document.hidden || globalThis.__ronoteMock.demoStep?.(), 2600);
+    });
+    tell({ ready: true });
+  </script>
+</body>
+</html>
