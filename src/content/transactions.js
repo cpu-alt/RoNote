@@ -1,9 +1,11 @@
 /**
  * LA PAGE « TRANSACTIONS » DE ROBLOX, EN PLUS COURT (28 déc.)
  *
- * C'est la page de Roblox, avec son tableau et ses menus. RoNote y ajoute trois choses, sans rien demander ni garder :
+ * C'est la page de Roblox, avec son tableau et ses menus. RoNote y ajoute peu, sans rien demander ni garder :
  *  - le même item vendu ou acheté plusieurs fois dans la journée tient sur une ligne, « ×76 », le montant additionné ;
  *    un clic sur ×76 rouvre les lignes ;
+ *  - une ligne de titre par jour (« Aujourd'hui », le nombre, le total), et l'heure seule dessous. Pas dans une liste où
+ *    chaque jour n'a qu'une ou deux lignes : il y aurait plus de titres que de lignes ;
  *  - 100 lignes par page d'office, puisque Roblox les a déjà ;
  *  - dans le sommaire, les lignes à zéro s'effacent un peu et un clic sur une ligne ouvre son détail.
  * MYd a rejeté le même jour une page redessinée par RoNote : ne pas remplacer la sienne.
@@ -27,6 +29,7 @@
   style.textContent = `tr[data-rn-row=hide]{display:none} tr[data-rn-band="1"]>td{background-color:var(--rn-band)!important} tr[data-rn-band="0"]>td{background-color:transparent!important}
     tr[data-rn-row=sum] .amount-display:not([data-rn]){display:none} .rn-times{margin-left:8px;padding:1px 8px;border:0;border-radius:12px;background:color-mix(in srgb,currentColor 14%,transparent);color:inherit;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
     .rn-times:hover,.rn-times[aria-expanded=true]{background:color-mix(in srgb,currentColor 26%,transparent)} .rn-more{display:block;font-size:14px;opacity:.65} tr[data-rn-row=open] .rn-more,tr[data-rn-row=open] .amount-display[data-rn]{display:none}
+    table[data-rn-days] tr:not([data-rn])>td.date>div:first-child:not(:only-child){display:none} tr.rn-day>td{padding:22px 6px 8px!important;background:none!important;border:0!important;font-size:18px;font-weight:700;vertical-align:baseline} tr.rn-day:nth-child(2)>td{padding-top:12px!important} tr.rn-day small{margin-left:10px;font-size:14px;font-weight:500;opacity:.65} tr.rn-day .amount-display{font-weight:700}
     tr[data-rn-zero]{opacity:.5} td[data-rn-go]{cursor:pointer} td[data-rn-go]:hover{text-decoration:underline;text-underline-offset:3px} :is(td[data-rn-go],.rn-times):focus-visible{outline:2px solid #5f82ff;outline-offset:2px}`;
 
   /** Le montant d'une cellule ; null si Roblox l'abrège (« 1K+ ») : on n'additionne pas de l'à-peu-près. */
@@ -43,15 +46,57 @@
     return [date.firstElementChild?.textContent, link.getAttribute('href').split('?')[0], text?.textContent, v < 0, !!amount.querySelector('.icon-clock')].join('|');
   }
 
+  const lang = document.documentElement.lang || undefined;
+  /** « 12/28/26 » dans l'ordre de la langue de la page → « Aujourd'hui », « vendredi 25 décembre ». Illisible : tel quel. */
+  function dayName(text) {
+    const nums = text.match(/\d+/g)?.map(Number) || [], now = new Date();
+    const order = new Intl.DateTimeFormat(lang, { year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(now).map(p => p.type).filter(t => t !== 'literal');
+    if (nums.length !== 3 || order.length !== 3) return text;
+    const p = Object.fromEntries(order.map((t, i) => [t, nums[i]])), y = p.year < 100 ? 2000 + p.year : p.year, at = new Date(y, p.month - 1, p.day);
+    if (at.getMonth() !== p.month - 1 || at.getDate() !== p.day || at - now > 2 * 864e5) return text;
+    const ago = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - at) / 864e5);
+    if (ago === 0) return L('Aujourd’hui', 'Today', 'Heute');
+    if (ago === 1) return L('Hier', 'Yesterday', 'Gestern');
+    const name = new Intl.DateTimeFormat(lang, { weekday: 'long', day: 'numeric', month: 'long', ...(y !== now.getFullYear() && { year: 'numeric' }) }).format(at);
+    return name[0].toUpperCase() + name.slice(1);
+  }
+  const dayOf = (tr) => tr.cells[0].firstElementChild?.textContent.trim() || '';
+  /** Les titres de jour. Un jour coupé par le changement de page a un « + » : son vrai total est plus grand. */
+  function days(table, rows, [before, after]) {
+    const byDay = new Map();
+    for (const r of rows) { const d = dayOf(r); if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(r); }
+    const on = rows.length >= 3 * byDay.size && !byDay.has('');
+    table.toggleAttribute('data-rn-days', on);
+    if (!on) return;
+    [...byDay].forEach(([text, list], i, all) => {
+      const more = (i === 0 && before) || (i === all.length - 1 && after) ? '+' : '', amounts = list.map(r => amountOf(r.cells[3]));
+      const tr = document.createElement('tr'), n = `${list.length.toLocaleString(lang)}${more}`;
+      tr.className = 'rn-day'; tr.dataset.rn = '';
+      const td = add(tr, 'td', '', dayName(text) + ' '), sum = add(tr, 'td', 'amount icon-robux-container', '');
+      td.colSpan = 3;
+      add(td, 'small', '', list.length === 1 && !more ? L('1 transaction', '1 transaction', '1 Transaktion') : L(`${n} transactions`, `${n} transactions`, `${n} Transaktionen`));
+      if (!amounts.includes(null)) {
+        const v = amounts.reduce((a, b) => a + b, 0), el = list[0].cells[3].querySelector('.amount-display').cloneNode(true);
+        el.firstElementChild.textContent = v < 0 ? '-' : '';
+        el.lastElementChild.textContent = Math.abs(v).toLocaleString(lang) + more;
+        sum.append(el);
+      }
+      if (more) tr.title = L('Ce jour continue sur une autre page', 'This day continues on another page', 'Dieser Tag geht auf einer anderen Seite weiter');
+      list[0].before(tr);
+    });
+  }
+
   function clean(table) {
+    table.removeAttribute('data-rn-days');
     table.querySelectorAll('[data-rn]').forEach(x => x.remove());
     for (const tr of table.querySelectorAll('tr')) { delete tr.dataset.rnRow; delete tr.dataset.rnBand; }
   }
   const add = (parent, tag, cls, text) => { const el = document.createElement(tag); el.dataset.rn = ''; el.className = cls; el.textContent = text; parent.append(el); return el; };
 
   function regroup(table) {
-    const rows = [...table.tBodies].flatMap(b => [...b.rows]).filter(r => r.querySelector('td')), keys = rows.map(keyOf);
-    const sig = keys.join('\n') + rows.length + [...open].join('\n');
+    const rows = [...table.tBodies].flatMap(b => [...b.rows]).filter(r => !('rn' in r.dataset) && r.querySelector('td')), keys = rows.map(keyOf);
+    const cut = [...document.querySelectorAll(`${BOX} .pager-holder button`)].map(b => !b.disabled);
+    const sig = [cut, rows.map(r => dayOf(r) + amountOf(r.cells[3])).join('\n'), keys.join('\n'), [...open].join('\n')].join('\n\n');
     // Rien de neuf, et nos marques sont encore là : ce sont nos propres ajouts qui ont réveillé l'observateur.
     if (sig === seen && rows.every(r => r.dataset.rnBand)) return;
     seen = sig;
@@ -65,7 +110,7 @@
       const first = list[0], [, who, item, amount] = first.cells, on = open.has(k);
       const own = amount.querySelector('.amount-display'), total = own.cloneNode(true), who1 = (r) => r.cells[1].querySelector('a[href]')?.getAttribute('href');
       total.dataset.rn = '';
-      total.lastElementChild.textContent = list.reduce((s, r) => s + Math.abs(amountOf(r.cells[3])), 0).toLocaleString(document.documentElement.lang || undefined);
+      total.lastElementChild.textContent = list.reduce((s, r) => s + Math.abs(amountOf(r.cells[3])), 0).toLocaleString(lang);
       own.after(total);
       const b = add(item.querySelector('a.text-link, a[href]').parentElement, 'button', 'rn-times', `×${list.length}`);
       b.type = 'button'; b.dataset.key = k; b.setAttribute('aria-expanded', String(on));
@@ -75,7 +120,14 @@
       first.dataset.rnRow = on ? 'open' : 'sum';
       if (!on) for (const r of list.slice(1)) r.dataset.rnRow = 'hide';
     }
-    rows.filter(r => r.dataset.rnRow !== 'hide').forEach((r, i) => { r.dataset.rnBand = String((i + 1) % 2); });
+    days(table, rows, cut);
+    // Les bandes repartent à chaque titre de jour.
+    let i = 0, day = '';
+    for (const r of rows) {
+      if (r.dataset.rnRow === 'hide') continue;
+      if (table.hasAttribute('data-rn-days') && dayOf(r) !== day) { day = dayOf(r); i = 0; }
+      r.dataset.rnBand = String(++i % 2);
+    }
     rows.filter(r => r.dataset.rnRow === 'hide').forEach((r) => { r.dataset.rnBand = '-'; });
   }
 

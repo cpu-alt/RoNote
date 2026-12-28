@@ -2925,6 +2925,7 @@ Si Roblox ne rend pas les copies, sa liste reste telle quelle. Réglage `quickSe
 
 `content/transactions.js` ne remplace rien : il marque les lignes du tableau de Roblox (`table.transactions`, tenu par React), sans
 requête ni stockage. Même jour, même item, même sens, même état « en attente » = une ligne, montant additionné ; `×N` rouvre.
+Un titre par jour (nombre, total) dès trois lignes par jour en moyenne ; « + » quand les flèches de page disent que le jour continue.
 Une ligne sans lien d'item (trade, transfert) ou au montant abrégé ne se regroupe pas. Les bandes de couleur sont reposées, car celles
 de Roblox comptent aussi les lignes cachées. La page passe de 10 à 100 lignes une fois par visite (une lecture de plus).
 Quota de Roblox : quelques listes d'affilée rendent « Unknown Error » pendant quelques minutes, RoNote n'y ajoute donc aucune lecture.

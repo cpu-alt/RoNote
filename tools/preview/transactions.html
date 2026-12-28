@@ -16,12 +16,13 @@ history.replaceState(null, '', '/transactions?' + q);
 const amount = (v, wait) => `<td class="amount icon-robux-container"><span class="amount-display"><span>${String(v).startsWith('-') ? '-' : ''}</span><span class="icon-robux-16x16"></span><span>${String(v).replace('-', '')}</span></span>${wait ? '<span class="tooltip-container"><span class="icon-clock"></span></span>' : ''}</td>`;
 const row = ([day, hour, who, verb, name, href, v, wait]) => `<tr><td class="date"><div>${day}</div><div>${hour}</div></td><td class="user"><div class="avatar-card"><div class="avatar-card-caption"><a class="avatar-card-name text-name text-overflow" href="/users/${who.length}${who.charCodeAt(0)}/profile">${who}</a></div></div></td>
 <td class="item"><div class="item-format item-sale-format"><div class="item-description"><div><span>${verb} ${href ? `<a class="text-link text-overflow" href="${href}">${name}</a>` : name}</span></div><div></div></div></div></td>${amount(v, wait)}</tr>`;
+const D = (ago) => { const d = new Date(); d.setDate(d.getDate() - ago); return new Intl.DateTimeFormat(document.documentElement.lang === 'en' ? 'en-US' : document.documentElement.lang, { day: '2-digit', month: '2-digit', year: '2-digit' }).format(d); };
 const MEX = ['Sold', 'MEXICO - World Cup 2026 Football Jersey', '/catalog/11/MEXICO'];
 const DATA = {
-  'Sales of Goods': [['12/28/26', '2:54 PM', 'Dancor', ...MEX, '2', 1], ['12/28/26', '1:28 PM', 'oboxx', 'Sold', 'GERMANY Jersey', '/catalog/12/G', '1', 1], ['12/28/26', '1:15 PM', 'mistake', ...MEX, '1,200', 1], ['12/28/26', '12:44 PM', 'Kaa', ...MEX, '2', 1], ['12/28/26', '9:00 AM', 'Kaa', ...MEX, '2', 0],
-    ['12/27/26', '9:07 PM', 'v1olet', 'Sold', '8-Bit Tabby Cat', '/catalog/13/T', '5,590', 1], ['12/27/26', '8:00 PM', 'zed', ...MEX, '2', 1], ['12/27/26', '7:00 PM', 'zed', ...MEX, '2', 1], ['12/27/26', '6:00 PM', 'zed', 'Sold', 'Abrégé', '/catalog/14/A', '1K+', 1], ['12/27/26', '5:00 PM', 'zed', 'Sold', 'Abrégé', '/catalog/14/A', '1K+', 1]],
-  'Purchases': [['12/28/26', '2:54 PM', 'Studio', 'Purchased', '100 coins', '/games/5/x', '-75', 0], ['12/28/26', '2:50 PM', 'Studio', 'Purchased', '100 coins', '/games/5/x', '-75', 0], ['12/28/26', '2:40 PM', 'Studio', 'Purchased', 'VIP', '/games/5/x', '-300', 0]],
-  'Earnings from Trades': [['12/27/26', '11:01 PM', 'cursed', 'Earning from Trade', '', '', '-67', 0], ['12/27/26', '2:24 PM', 'Fin', 'Earning from Trade', '', '', '155', 0]]
+  'Sales of Goods': [[D(0), '2:54 PM', 'Dancor', ...MEX, '2', 1], [D(0), '1:28 PM', 'oboxx', 'Sold', 'GERMANY Jersey', '/catalog/12/G', '1', 1], [D(0), '1:15 PM', 'mistake', ...MEX, '1,200', 1], [D(0), '12:44 PM', 'Kaa', ...MEX, '2', 1], [D(0), '9:00 AM', 'Kaa', ...MEX, '2', 0],
+    [D(1), '9:07 PM', 'v1olet', 'Sold', '8-Bit Tabby Cat', '/catalog/13/T', '5,590', 1], [D(1), '8:00 PM', 'zed', ...MEX, '2', 1], [D(1), '7:00 PM', 'zed', ...MEX, '2', 1], [D(1), '6:00 PM', 'zed', 'Sold', 'Abrégé', '/catalog/14/A', '1K+', 1], [D(1), '5:00 PM', 'zed', 'Sold', 'Abrégé', '/catalog/14/A', '1K+', 1]],
+  'Purchases': [[D(0), '2:54 PM', 'Studio', 'Purchased', '100 coins', '/games/5/x', '-75', 0], [D(0), '2:50 PM', 'Studio', 'Purchased', '100 coins', '/games/5/x', '-75', 0], [D(0), '2:40 PM', 'Studio', 'Purchased', 'VIP', '/games/5/x', '-300', 0]],
+  'Earnings from Trades': [[D(1), '11:01 PM', 'cursed', 'Earning from Trade', '', '', '-67', 0], [D(1), '2:24 PM', 'Fin', 'Earning from Trade', '', '', '155', 0]]
 };
 const SUM = [['Robux Stipends', '0'], ['Sales of Goods', '9,021'], ['Earnings from Trades', '14,890'], ['Robux Transfers Received', '4,745', 1], ['Total', '28,656'], ['Purchases', '-3,340']];
 let type = 'Summary', size = 10; globalThis.reads = 0;
@@ -30,7 +31,7 @@ function render() {
   $('.transaction-num-items-dropdown ul').innerHTML = type === 'Summary' ? '' : [10, 25, 50, 100].map(n => `<li class="${n === size ? 'active' : ''}"><a>${n} per page</a></li>`).join('');
   if (type !== 'Summary') reads++;
   $('#body').innerHTML = type === 'Summary' ? `<div class="summary"><table class="table"><tbody>${SUM.map(([l, v, b]) => `<tr><td class="summary-transaction-label">${l}${b ? '<button class="btn-link summary-view-details">View all</button>' : ''}</td>${amount(v)}</tr>`).join('')}</tbody></table></div>`
-    : `<div class="section"><div class="transactions-container"><table class="table table-striped transactions"><tbody><tr><th class="date">Date</th><th class="user">Source</th><th class="item">Description</th><th class="amount">Amount</th></tr>${DATA[type].map(row).join('')}</tbody></table></div></div>`;
+    : `<div class="section"><div class="transactions-container"><table class="table table-striped transactions"><tbody><tr><th class="date">Date</th><th class="user">Source</th><th class="item">Description</th><th class="amount">Amount</th></tr>${DATA[type].map(row).join('')}</tbody></table><div class="pager-holder"><button class="btn-generic-left-sm" disabled>‹</button>1<button class="btn-generic-right-sm">›</button></div></div></div>`;
 }
 document.addEventListener('click', (e) => { const li = e.target.closest('li'); if (!li) return; if (li.closest('.transaction-type-dropdown')) type = li.textContent; else size = parseInt(li.textContent, 10); render(); });
 render();

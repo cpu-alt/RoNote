@@ -1214,16 +1214,18 @@ try {
     document.body.append(f);
     await new Promise(r => { f.onload = r; });
     const wait = (ok) => new Promise((r) => { const t0 = Date.now(), i = setInterval(() => { if (ok() || Date.now() - t0 > 4000) { clearInterval(i); r(); } }, 50); });
-    const d = f.contentDocument, shown = () => [...d.querySelectorAll('table.transactions td.amount')].filter(x => x.offsetParent).map(x => x.innerText.replace(/[^\d,K+-]/g, ''));
+    const d = f.contentDocument, shown = () => [...d.querySelectorAll('table.transactions td.amount')].filter(x => x.offsetParent && !x.closest('.rn-day')).map(x => x.innerText.replace(/[^\d,K+-]/g, ''));
     await wait(() => d.querySelector('[data-rn-go]'));
     [...d.querySelectorAll('[data-rn-go]')].find(x => x.textContent.startsWith('Sales')).click();
     await wait(() => d.querySelector('.rn-times') && d.querySelector('.transaction-num-items-dropdown .active')?.textContent.startsWith('100'));
     check('transactions : montants additionnés ; en attente, autre jour ou montant abrégé restent à part', shown(), ['1,204', '1', '2', '5,590', '4', '1K+', '1K+']);
+    const heads = [...d.querySelectorAll('tr.rn-day')].map(x => x.innerText.replace(/[^\w,+ ]+/g, ' ').trim());
+    check('transactions : un titre par jour ; total absent si un montant est abrégé, « + » sur un jour coupé par la page', heads, ['Today 5 transactions 1,207', 'Yesterday 5+ transactions']);
     d.querySelector('.rn-times').click();
     check('transactions : ×N rouvre chaque ligne', shown().length, 9);
     f.contentWindow.change(false);
     await wait(() => !d.querySelector('[data-rn-band]'));
-    check('transactions : réglage coupé, le tableau de Roblox est intact', [shown().length, d.querySelectorAll('#transactions-web-app [data-rn]').length], [10, 0]);
+    check('transactions : réglage coupé, le tableau de Roblox est intact', [shown().length, d.querySelectorAll('#transactions-web-app [data-rn], [data-rn-days]').length], [10, 0]);
     f.remove();
   }
 } catch (e) {
