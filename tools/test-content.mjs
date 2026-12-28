@@ -21,7 +21,7 @@ import { dirname, join } from 'node:path';
 import vm from 'node:vm';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const src = (f) => readFileSync(join(here, '../src/content/', f), 'utf8');
+const src = (f) => readFileSync(join(here, f.includes('/') ? '../src/' : '../src/content/', f), 'utf8');   // common/… : partagé avec le popup
 const manifest = JSON.parse(readFileSync(join(here, '../src/manifest.json'), 'utf8'));
 
 let passed = 0, failed = 0;
@@ -63,6 +63,7 @@ function tab() {
   };
   ctx.navigator = { language: 'fr-FR' };
   ctx.MutationObserver = ctx.IntersectionObserver = class { observe() {} disconnect() {} };
+  ctx.CSSStyleSheet = class { replaceSync() {} }; ctx.Element = class { attachShadow() {} };
   ctx.document = {
     ...node(),
     documentElement: node(), body: node(), head: node(),

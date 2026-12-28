@@ -194,21 +194,58 @@
   box-shadow: inset 0 1px 1px rgba(255, 255, 255, .7), inset 0 -1px 1px rgba(255, 255, 255, .3), 0 6px 16px rgba(0, 0, 0, .28);
 }
 
+/* ================================ Mass send ===============================
+   mass.css lit les mêmes jetons : le gros est déjà fait. Reste ce qui flotte (la colonne, la barre) et ce qui s'ouvre. */
+[data-skin=glass][data-page=mass] body { --bg: rgba(8, 12, 24, .34); }
+[data-skin=glass][data-page=mass] { background: #10172a var(--gl-bg) center / cover no-repeat fixed; }
+[data-page=mass][data-skin=glass] body { background: none; }
+[data-page=mass][data-skin=glass] .app { grid-template-columns: 262px minmax(0, 1fr); }
+[data-page=mass][data-skin=glass] .side { margin: 12px 0 12px 12px; border: 0; border-radius: 24px; background: var(--gl-light), var(--gl-tint); backdrop-filter: blur(6px) var(--gl-lens, ) saturate(1.35); box-shadow: var(--gl-rim), var(--gl-drop); }
+[data-page=mass][data-skin=glass] .bar { margin: 12px 12px 0; border: 0; border-radius: 22px; background: var(--gl-tint); backdrop-filter: blur(20px) saturate(1.35); box-shadow: var(--gl-rim), var(--gl-drop); }
+[data-page=mass][data-skin=glass] :is(.run, .stats) { margin: 10px 12px 0; border: 1px solid var(--line); border-radius: 18px; backdrop-filter: blur(20px) saturate(1.25); }
+[data-page=mass][data-skin=glass] :is(.canvas, .canvas .react-flow) { background: none; --xy-background-color: transparent; }
+[data-page=mass][data-skin=glass] .react-flow__panel > div, [data-page=mass][data-skin=glass] .cv-probs { border-radius: 20px; }
+[data-page=mass][data-skin=glass] :is(.seg, .mini, .react-flow__panel button) { border-radius: 99px; }
+[data-page=mass][data-skin=glass] .tabs { border-radius: 0; }
+[data-page=mass][data-skin=glass] :is(.pal-b, .tpl, .tile) { border-radius: 16px; }
+[data-page=mass][data-skin=glass] .pal-q { background: none; box-shadow: none; backdrop-filter: blur(14px); border-radius: 99px; }
+[data-page=mass][data-skin=glass] :is(.inspector, .sheet) { background: rgba(8, 12, 24, .4); backdrop-filter: blur(12px) saturate(1.2); }
+[data-page=mass][data-skin=glass] :is(.insp-card, .sheet-card) { border: 0; border-radius: 26px; box-shadow: var(--gl-rim), 0 24px 60px rgba(0, 0, 0, .4); }
+[data-page=mass][data-skin=glass] .picker { background: rgba(14, 19, 34, .72); backdrop-filter: blur(26px) saturate(1.3); }
+[data-page=mass][data-skin=glass] :is(.qadd, .apply-bar, .toast, .inv-hits) { border: 0; border-radius: 18px; background: rgba(24, 30, 50, .72); backdrop-filter: blur(22px) saturate(1.4); box-shadow: var(--gl-rim), 0 18px 44px rgba(0, 0, 0, .4); }
+[data-page=mass][data-skin=glass] :is(.log th, .pv th, .qadd-q) { background: rgba(24, 30, 50, .9); }
+[data-page=mass][data-skin=glass] .btn.primary { background: linear-gradient(rgba(96, 164, 255, .95), rgba(47, 126, 240, .95)); }
+
+/* Les petites fenêtres du code 2FA. */
+[data-skin=glass] .tsv-modal { background: rgba(8, 12, 24, .4); backdrop-filter: blur(12px); }
+[data-skin=glass][data-page=code] .tsv-modal { background: none; backdrop-filter: none; }
+[data-skin=glass] .tsv-box { border: 0; border-radius: 24px; background: rgba(24, 30, 50, .62); backdrop-filter: blur(24px) saturate(1.4); box-shadow: var(--gl-rim), 0 24px 60px rgba(0, 0, 0, .4); }
+[data-skin=glass] :is(.tsv-code, .tsv-ok) { border-radius: 14px; }
+[data-skin=glass] .ac-panel .card { padding: 18px; border-radius: 24px; background: var(--surface); backdrop-filter: blur(22px) saturate(1.25); box-shadow: var(--gl-rim), var(--gl-drop); }
+
 @media (prefers-reduced-motion: no-preference) {
-  [data-skin=glass] :is(button, .btn, .join):active { transform: none; }        /* l'appui est au ressort */
+  /* L'écran suivant arrive carte après carte. `translate` seul : un fondu couperait le dépoli le temps qu'il dure. */
+  [data-skin=glass] .gl-enter > * { animation: gl-rise .62s cubic-bezier(.16, 1, .3, 1) backwards; }
+  [data-skin=glass] .gl-enter > :nth-child(2) { animation-delay: .035s; }
+  [data-skin=glass] .gl-enter > :nth-child(3) { animation-delay: .07s; }
+  [data-skin=glass] .gl-enter > :nth-child(4) { animation-delay: .1s; }
+  [data-skin=glass] .gl-enter > :nth-child(n + 5) { animation-delay: .125s; }
+  @keyframes gl-rise { from { translate: 0 22px; } }
+
+  [data-skin=glass] :is(button, .btn, .join, .tab):active { transform: none; }  /* l'appui est au ressort */
   [data-skin=glass] .gl-cross::before { animation: gl-cross .46s cubic-bezier(.3, 0, .3, 1); }
   @keyframes gl-cross {
     30%, 55% { margin: -4px; width: 25px; height: 25px; background: rgba(255, 255, 255, .3); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .85), inset 0 3px 5px rgba(255, 255, 255, .5), 0 4px 12px rgba(0, 0, 0, .35); }
   }
 
   /* L'icône fait un petit geste, le sien quand elle en a un. Propriétés `scale`, `rotate`, `translate` : son `transform` reste à elle. */
-  [data-skin=glass] :is(button, .btn, .join, .tab, .nav a):not(.spin):hover .ic { animation: gl-pop .55s var(--spring-pop); }
-  [data-skin=glass] :is(button, .btn, .tab, .nav a):not(.spin):hover :is(.i-settings, .i-refresh, .i-undo, .i-redo, .i-plus) { animation: gl-turn .7s var(--spring-pop); }
+  [data-skin=glass] :is(button, .btn, .join, .tab, .nav a):not(.spin):hover .ic { animation: gl-pop .5s ease-in-out; }
+  [data-skin=glass] :is(button, .btn, .tab, .nav a):not(.spin):hover :is(.i-settings, .i-refresh, .i-undo, .i-redo, .i-plus) { animation: gl-turn .8s cubic-bezier(.2, 1.1, .3, 1); }
   [data-skin=glass] :is(button, .btn, .tab, .nav a):hover :is(.i-bell, .i-lock, .i-pin, .i-megaphone, .i-star) { animation: gl-swing .7s ease-out; transform-origin: 50% 10%; }
   [data-skin=glass] :is(button, .btn, .tab, .nav a):hover :is(.i-send, .i-external, .i-trend-up) { animation: gl-fly .55s ease-in-out; }
   [data-skin=glass] :is(button, .btn, .tab, .nav a):hover :is(.i-swap, .i-counter, .i-sidebar, .i-chevron, .i-reply) { animation: gl-slide .5s ease-in-out; }
   [data-skin=glass] :is(button, .btn, .tab, .nav a):hover :is(.i-inbox, .i-download) { animation: gl-drop-in .55s ease-in-out; }
-  @keyframes gl-pop { from { scale: .8; } }
+  @keyframes gl-pop { 35% { scale: 1.12; } }
   @keyframes gl-turn { from { rotate: -90deg; } }
   @keyframes gl-swing { 20% { rotate: 14deg; } 45% { rotate: -10deg; } 70% { rotate: 5deg; } }
   @keyframes gl-fly { 45% { translate: 3px -3px; scale: 1.08; } }

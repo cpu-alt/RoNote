@@ -957,12 +957,14 @@ try {
     check('thèmes : un autre fichier est refusé', themes.themeFromFile({ settings: {} }), null);
     check('thèmes : les fonds sont peints en JPEG', /^data:image\/jpeg;base64,/.test(await themes.paintBackground('ocean')), true);
     check('thèmes : le fond du Liquid Glass aussi', /^data:image\/jpeg;base64,.{9999}/.test(await themes.paintBackground('glass', 'aube')), true);
+    await import('../src/common/glass-core.js');
     const glass = await import('../src/common/glass.js');
     check('verre : distance et direction du bord (côté, coin arrondi, dehors)', [glass.edge(3, 50, 200, 100, 20), glass.edge(20, 0, 200, 100, 20), glass.edge(1, 1, 200, 100, 20)[0] < 0],
       [[3, -1, 0], [0, 0, -1], true]);
     const s = { x: 0, v: 0 }; let top = 0, n = 0;
-    while (glass.spring(s, 1, 17, .42, .016) && n++ < 500) top = Math.max(top, s.x);
+    while (globalThis.rnGlass.spring(s, 1, 17, .42, .016) && n++ < 500) top = Math.max(top, s.x);
     check('verre : le ressort dépasse sa cible, puis s’y pose pour de bon', [top > 1.1 && top < 1.4, s.x, s.v, n < 90], [true, 1, 0, true]);
+    check('thèmes : « Thème Roblox » ne pose pas d’image, la page la peint', await themes.paintBackground('glass', 'roblox'), '');
     // src/common/skin.js : script classique, dans sa propre page.
     const f = document.createElement('iframe');
     document.body.append(f);

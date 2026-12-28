@@ -1611,7 +1611,7 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
 `chat.js` pose sur le panneau Chat. Les shadow roots sont fermés : pour le tester, utiliser
 `tools/preview/chat.html` (faux worker, vraies vignettes en `data:`).
 
-## Liquid Glass (`common/skin.js`, `glass.css`, `glass.js`, 28 déc.)
+## Liquid Glass (`common/skin.js`, `glass.css`, `glass.js`, `glass-core.js`, `content/page-glass.js`, 28 déc.)
 
 - **Posé par-dessus Neuronal** : `uiTheme: 'glass'` garde `data-ui=neuronal` et ajoute `data-skin=glass`. `skin.js` est un script classique du
   `<head>` : il relit le dernier style de localStorage, donc la fenêtre s'ouvre sans éclair ; feuille, script et fond ne sont chargés que
@@ -1623,13 +1623,19 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
   fondu sous les vitres repeint par `body::before/::after`, et les entrées animées coupées. `prefers-reduced-transparency` est ignoré
   exprès : Windows le met dès qu'on coupe ses effets de transparence, et le thème devenait opaque.
 - **Mesuré** : 60 images/s en défilant dans 25 trades, comme Neuronal ; contraste des textes relevé sur les quatre fonds.
-- **Le toucher** (`glass.js`, réglages de ressort de bilalgursen/liquid-glass, MIT) : un seul écouteur pour tout ce qui se clique ; largeur
+- **Le toucher** (`common/glass-core.js`, partagé par le popup et Roblox, réglages de ressort de bilalgursen/liquid-glass, MIT) : un seul écouteur pour tout ce qui se clique ; largeur
   et hauteur ont deux ressorts différents, écrits dans la propriété `scale` (jamais `transform`, déjà pris par chaque composant). La boucle
   s'arrête quand tout est posé. Rien sous « animations réduites ». Une mesure de place faite pendant le survol passe par le centre de
   l'élément (`around`) : son coin a bougé. `ic()` pose une classe `i-<nom>`, qui donne son geste à chaque icône.
-- **Sur Roblox** (`content/page-bg.js`, `glassCss`) : la ligne violette du trade ouvert était la couleur du thème Roblox du compte, opaque
-  par-dessus l'image. Les pièces sont nommées une à une ; flou réservé à ce qui est seul à l'écran, pas aux cartes (120 au catalogue).
-- Fonds : `python tools/glass-fonds.py` (peints par nous, 125 Ko). Mass send et l'assistant 2FA restent en Neuronal.
+- **Les bruits** (`glass-core.js`, réglage `glassSound`) : cinq bulles faites à la volée en WebAudio (appui, relâche, marche, arrêt, glissement),
+  aucun fichier. Entre −20 et −28 dB de crête, 66 à 170 ms, une par type toutes les 45 ms ; le contexte s'endort après 5 s.
+- **Sur Roblox** (`content/page-glass.js`) : le verre suit le thème officiel, ceux de Roblox Plus compris. On lit les jetons `--color-surface-*`
+  du `body` (pas de liste de thèmes) et on les rend translucides dans le contenu ; les pièces qui flottent sont nommées, avec un vrai flou.
+  Un observateur sur la classe du `body` suit un changement de thème sans recharger. Fond « Thème Roblox » (`glassBg: 'roblox'`) : des
+  vagues SVG de ces couleurs, rangées dans `robloxBg` (sur l'appareil) pour que le popup ait les mêmes. Flou jamais sur les cartes (120 au catalogue).
+- **Les panneaux de RoNote sur Roblox** sont des racines fermées : `page-glass.js` passe le premier, note chaque racine à sa naissance et
+  lui donne une feuille commune. Firefox refuse cette feuille depuis une extension : ses panneaux gardent leur fond.
+- Fonds : `python tools/glass-fonds.py` (peints par nous, 125 Ko). Flex, « Mon année » et la cabine d'essayage gardent leur propre style.
 
 ## Les joueurs des trade ads Rolimon's (`content/rolimons-ads.js`, 28 déc.)
 

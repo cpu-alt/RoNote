@@ -26,7 +26,7 @@ function showUnreachable() {
 const BOOLS = ['enabled', 'neuronalShareInv', 'watchInbound', 'watchCompleted', 'notifyMessages', 'watchOutbound', 'watchRejectedError',
   'autoTrackOutbound', 'autoTrackCounters', 'notifyUntrackedOutbound',
   'desktopNotifications', 'showItems', 'requireInteraction', 'openOnClick', 'badge',
-  'sound', 'soundByQuality', 'useRolimons', 'rolimonsProfit', 'rolimonsAds', 'rolimonsAdFree', 'robloxPrefetch', 'robloxLazyRender', 'robloxLight', 'trackPortfolio', 'robuxTax', 'revalAlerts',
+  'sound', 'glassSound', 'soundByQuality', 'useRolimons', 'rolimonsProfit', 'rolimonsAds', 'rolimonsAdFree', 'robloxPrefetch', 'robloxLazyRender', 'robloxLight', 'trackPortfolio', 'robuxTax', 'revalAlerts',
   'onlyWins', 'ignoreProjected', 'alwaysNotifyCounters', 'dealAlerts', 'dealSkipProjected', 'watchPriceAlerts', 'watchSaleAlerts',
   'showRare', 'showLuckyCat', 'pageDelta', 'pageItemValues', 'hideDoubles', 'itemPageValue', 'quickSell', 'dayTransactions', 'profileCard', 'profileHeader', 'profilePanel', 'profileChart', 'profileTrades', 'sentHistory', 'bannerPct', 'listBadges', 'gamePlayButton', 'composeInPopup', 'listLabels', 'sidePanel', 'syncDevices', 'syncSettings', 'syncLists', 'syncNotifs',
   'anonShowValues', 'anonShowRobux'];
@@ -457,7 +457,7 @@ function render() {
 /** Le style de cette page (common/skin.js), et le choix du fond, qui n'a de sens que sous le verre. */
 function dress() {
   globalThis.rnSkin?.(settings.uiTheme, settings.glassBg);
-  $('#glass-row').hidden = settings.uiTheme !== 'glass';
+  for (const row of document.querySelectorAll('.glass-only')) row.hidden = settings.uiTheme !== 'glass';
 }
 
 function fill() {
@@ -706,10 +706,11 @@ async function save(patch) {
 
 /** Un changement local : l'aperçu et les dépendances suivent tout de suite. */
 function set(patch) {
+  const mine = pageBgImage || settings.glassBg === 'roblox';   // ce fond-là n'a pas d'image à lui
   settings = { ...settings, ...patch };
   if (patch.uiTheme || patch.glassBg) { dress(); requestAnimationFrame(placeNavInd); }   // l'interface change à l'instant
   // Le fond de Roblox suit celui du verre, tant que c'est bien ce thème qui l'a posé.
-  if (patch.glassBg && pageBgImage && matchTheme(settings)?.id === 'glass') applyTheme('glass');
+  if (patch.glassBg && mine && matchTheme(settings)?.id === 'glass') applyTheme('glass');
   applyNeeds();
   if (Object.keys(patch).some(k => LOOK_KEYS.has(k))) renderLooks();
   return save(patch);

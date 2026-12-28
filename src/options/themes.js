@@ -106,6 +106,7 @@ const PAINT = {
 /** Le fond d'un thème en data: URL JPEG, prêt à ranger sous `pageBgImage`. `glass` : le fond de verre choisi, un fichier. */
 export async function paintBackground(kind, glassBg = DEFAULTS.glassBg) {
   let paint = PAINT[kind];
+  if (kind === 'glass' && glassBg === 'roblox') return '';   // peint sur la page même (content/page-glass.js)
   if (kind === 'glass') {
     const img = Object.assign(new Image(), { src: new URL(`../assets/glass/${glassBg}.webp`, import.meta.url).href });
     await img.decode();

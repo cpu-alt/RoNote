@@ -119,6 +119,7 @@
   function ensureMenu() {
     if (menu) return;
     menu = document.createElement('div');
+    menu.dataset.rn = 'friends-menu';
     msh = menu.attachShadow({ mode: 'closed' });
     msh.addEventListener('click', onMenuClick);
     menu.addEventListener('keydown', e => {

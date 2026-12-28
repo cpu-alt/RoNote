@@ -9,21 +9,20 @@
  *     un filet de lumière suit l'arête.
  *  2. La goutte : l'onglet actif du rail est une goutte qui s'étire vers le
  *     suivant puis se rassemble.
- *  3. La lumière suit la souris sur la vitre survolée (`--mx`, `--my`), et le
- *     reflet des boutons tourne vers elle (`--lx`, `--ly`).
- *  4. Le toucher : ce qui se clique gonfle sous la souris, s'écrase à l'appui
- *     et se remet en tremblant. Largeur et hauteur ont chacune leur ressort,
- *     réglés différemment : c'est ce décalage qui fait la goutte.
- *  5. Le choix voyage : dans une rangée d'options, une goutte va de l'ancienne
+ *  3. La lumière suit la souris sur la vitre survolée (`--mx`, `--my`).
+ *  4. Le choix voyage : dans une rangée d'options, une goutte va de l'ancienne
  *     à la nouvelle ; le bouton d'un interrupteur devient verre en traversant.
+ *  5. Un écran qui arrive monte en douceur, carte après carte.
+ *  Le toucher (ressorts) et les bruits sont dans common/glass-core.js.
  *
  *  Technique de la carte de déplacement : shuding/liquid-glass et
- *  archisvaze/liquid-glass (MIT) ; ressorts du toucher : réglages de
- *  bilalgursen/liquid-glass (MIT). Réécrits ici, sans dépendance.
+ *  archisvaze/liquid-glass (MIT) ; réécrite ici, sans dépendance.
  *  Chromium seul sait passer un filtre SVG à backdrop-filter : ailleurs la
  *  vitre garde son flou et ses reflets (glass.css).
  * ==========================================================================
  */
+import './glass-core.js';
+const { touch, sound } = globalThis.rnGlass;
 const LENSES = '.me, .actions, #rail, .foot, .shell > .side, .saved';
 const BEZEL = 16, PULL = 34;            // largeur du bord courbe, déviation au plus fort (px)
 const NS = 'http://www.w3.org/2000/svg';
@@ -96,6 +95,16 @@ function flow() {
   Object.assign(drop.style, px(to), { opacity: 1 });
   if (!from || calm.matches) return;
   drop.animate(stretch(from, to), { duration: 460 });
+  arrive();
+}
+
+/** L'écran suivant monte en douceur (glass.css). Une classe le temps de l'entrée : une liste qui se rafraîchit ne la rejoue pas. */
+let entering = 0;
+function arrive() {
+  const list = document.getElementById('list');
+  if (!list) return;
+  list.classList.remove('gl-enter'); void list.offsetWidth; list.classList.add('gl-enter');
+  clearTimeout(entering); entering = setTimeout(() => list.classList.remove('gl-enter'), 900);
 }
 
 const px = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, `${v}px`]));
@@ -112,7 +121,7 @@ function stretch(from, to) {
 
 /** Une rangée où un seul choix est allumé : une goutte claire part de l'ancien et se pose sur `el`. */
 function travel(el) {
-  const old = [...el.parentElement.children].find(n => n !== el && (n.classList.contains('on') || n.querySelector(':scope > input:checked')));
+  const old = [...el.parentElement.children].find(n => n !== el && (n.matches('.on, [aria-selected=true]') || n.querySelector(':scope > input:checked')));
   if (!old) return;
   const lens = Object.assign(document.createElement('span'), { className: 'gl-lens' });
   lens.setAttribute('aria-hidden', 'true');
@@ -122,47 +131,9 @@ function travel(el) {
   move.onfinish = () => { lens.animate({ opacity: 0 }, { duration: 140, fill: 'forwards' }).onfinish = () => lens.remove(); };
 }
 
-/* -------------------------------- le toucher ------------------------------- */
-
 const TOUCH = 'button:not(.rail-toggle, :disabled), .btn, .join, .tab, .nav a, .seg label';
-const PICK = '.w-ranges button, .lchips button, .seg label';
-const SWELL = 5, PRESS = -.9;               // px gagnés au survol ; à l'appui, rétrécit d'autant ou presque
-
-/** Un pas de ressort amorti vers `target` (omega : vitesse ; zeta : 1 = sans rebond). Vrai tant qu'il bouge. */
-export function spring(s, target, omega, zeta, dt) {
-  const d = s.x - target, wd = omega * Math.sqrt(1 - zeta * zeta), b = (s.v + zeta * omega * d) / wd;
-  const e = Math.exp(-zeta * omega * dt), cos = Math.cos(wd * dt), sin = Math.sin(wd * dt), x = (d * cos + b * sin) * e;
-  s.x = target + x; s.v = e * wd * (b * cos - d * sin) - zeta * omega * x;
-  if (Math.abs(x) > .002 || Math.abs(s.v) > .02) return true;
-  s.x = target; s.v = 0;
-  return false;
-}
-
-const touched = new Map();                  // élément -> ses deux ressorts, sa taille, ce qu'on lui fait
-let frame = 0, last = 0;
-function wobble(now) {
-  const dt = Math.min(.032, (now - last) / 1000 || .016);
-  last = now; frame = 0;
-  for (const [el, s] of touched) {
-    const goal = s.down ? PRESS : s.over ? 1 : 0;
-    // L'appui est vif et franc, le reste ondule.
-    const x = spring(s.w, goal, s.down ? 30 : 17, s.down ? .7 : .42, dt), y = spring(s.h, goal, s.down ? 26 : 12, s.down ? .7 : .34, dt);
-    s.moving = x || y;
-    if ((!s.moving && !goal) || !el.isConnected) { el.style.removeProperty('scale'); touched.delete(el); continue; }
-    el.style.scale = `${(1 + s.w.x * s.kw).toFixed(4)} ${(1 + s.h.x * s.kh).toFixed(4)}`;
-  }
-  if ([...touched.values()].some(s => s.moving)) frame = requestAnimationFrame(wobble);
-}
-function touch(el, change) {
-  let s = touched.get(el);
-  if (!s) {
-    const w = el.offsetWidth, h = el.offsetHeight;
-    if (!w || !h) return;
-    touched.set(el, s = { w: { x: 0, v: 0 }, h: { x: 0, v: 0 }, kw: Math.min(.12, SWELL / w), kh: Math.min(.12, SWELL / h) });
-  }
-  Object.assign(s, change);
-  if (!frame) { last = performance.now(); frame = requestAnimationFrame(wobble); }
-}
+const PICK = '.w-ranges button, .lchips button, .seg label, .tabs[role=tablist] button:not(.tab)';
+const SWITCH = '.row.switch > input[type=checkbox], .switch-only > input[type=checkbox]';
 
 /* ------------------------------ marche, arrêt ------------------------------ */
 
@@ -193,30 +164,33 @@ export function start() {
   }
   if (document.body && document.readyState !== 'loading') begin(); else addEventListener('DOMContentLoaded', begin, { once: true, signal: kill.signal });
 
+  const B = globalThis.browser ?? globalThis.chrome;
+  let loud = false;
+  const listen = (settings) => { loud = settings?.glassSound !== false; };
+  const heard = (changes) => { if (changes.settings) listen(changes.settings.newValue); };
+  B?.storage?.local?.get('settings').then(got => listen(got?.settings)).catch(() => {});
+  B?.storage?.onChanged?.addListener(heard);
+  const play = (kind) => { if (loud) sound(kind); };
+
+  touch({ selector: TOUCH, still: '#rail', play, signal: kill.signal });
   const on = (type, run) => document.addEventListener(type, run, { passive: true, capture: true, signal: kill.signal });
-  const hit = (e) => (calm.matches ? null : e.target.closest?.(TOUCH));
-  on('pointerover', (e) => { const el = hit(e); if (el && e.pointerType !== 'touch' && !el.contains(e.relatedTarget)) touch(el, { over: true }); });
-  on('pointerout', (e) => {
-    const el = hit(e);
-    if (!el || el.contains(e.relatedTarget)) return;
-    if (touched.has(el)) touch(el, { over: false, down: false });
-    el.style.removeProperty('--lx'); el.style.removeProperty('--ly');
-  });
-  on('pointerdown', (e) => { const el = hit(e); if (el && !e.button) touch(el, { down: true }); });
-  for (const type of ['pointerup', 'pointercancel', 'dragstart']) on(type, () => { for (const [el, s] of touched) if (s.down) touch(el, { down: false }); });
   // Le clic qu'une étiquette renvoie à son champ est ignoré : à ce moment-là, l'ancien choix est déjà éteint.
-  on('click', (e) => { const el = e.target.nodeName === 'INPUT' || calm.matches ? null : e.target.closest?.(PICK); if (el) travel(el); });
-  on('change', (e) => { if (!calm.matches && e.target.matches?.('.row.switch > input[type=checkbox], .switch-only > input[type=checkbox]')) e.target.classList.add('gl-cross'); });
+  on('click', (e) => {
+    if (e.target.nodeName === 'INPUT') return;
+    const el = e.target.closest?.(PICK);
+    if (el && !calm.matches) travel(el);
+    if (el || e.target.closest?.('.tab, .nav a')) play('slide');
+  });
+  on('change', (e) => {
+    if (!e.target.matches?.(SWITCH)) return;
+    play(e.target.checked ? 'on' : 'off');
+    if (!calm.matches) e.target.classList.add('gl-cross');
+  });
   on('animationend', (e) => { if (e.animationName === 'gl-cross') e.target.classList.remove('gl-cross'); });
 
   let lit = null;
   document.addEventListener('pointermove', (e) => {
     if (calm.matches || e.pointerType === 'touch') return;
-    const bead = e.target.closest?.(TOUCH);
-    if (bead) {
-      const r = bead.getBoundingClientRect(), side = (v) => Math.max(-1.3, Math.min(1.3, v * 2.6)).toFixed(2);
-      bead.style.setProperty('--lx', side((r.left + r.width / 2 - e.clientX) / r.width)); bead.style.setProperty('--ly', side((r.top + r.height / 2 - e.clientY) / r.height));
-    }
     const el = e.target.closest?.('.gl-lit, .me, .actions, #rail, .foot, .tc, .panel, .w-hero, .h-news, .ph-card, .zoom-card, .hero, .group, .side, .theme');
     if (lit && lit !== el) { lit.style.removeProperty('--mx'); lit.style.removeProperty('--my'); }
     lit = el;
@@ -228,8 +202,7 @@ export function start() {
   off = () => {
     kill.abort(); resized.disconnect(); seen.disconnect();
     for (const el of lenses.keys()) el.style.removeProperty('--gl-lens');
-    for (const el of touched.keys()) el.style.removeProperty('scale');
-    cancelAnimationFrame(frame); frame = 0; touched.clear();
+    B?.storage?.onChanged?.removeListener?.(heard);
     lenses.clear(); svg.remove(); drop?.remove(); drop = spot = null;
   };
 }

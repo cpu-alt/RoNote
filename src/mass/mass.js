@@ -2945,6 +2945,7 @@ async function boot() {
   const state = send('state');   // le réveil du service worker se fait pendant la lecture du stockage
   const { settings } = await B.storage.local.get('settings');
   applyLang(settings?.lang);
+  globalThis.rnSkin?.(settings?.uiTheme, settings?.glassBg);
   // Première visite : le guide s'ouvre sur « c'est quoi ».
   if (!localStorage.getItem('ronote.mass.guideSeen')) setTimeout(() => openGuide('intro'), 400);
   S.neuronal = !!settings?.neuronalLookup;
@@ -2980,7 +2981,7 @@ async function boot() {
   onStoredChange(['state', 'massDays'], 1000, (v) => { if ('state' in v) S.sent24 = sentTimes(v.state); if ('massDays' in v) S.days = v.massDays || {}; renderStats(); });
   setInterval(renderStats, 60e3);
   B.storage?.onChanged?.addListener((c, area) => { if (Object.keys(c).some(k => k.startsWith('autoCode'))) refreshAuth(); });
-  onStoredChange(['settings'], 250, (v) => { S.neuronal = !!v.settings?.neuronalLookup; if (block()?.type === 'discovery') renderInspector(); });
+  onStoredChange(['settings'], 250, (v) => { globalThis.rnSkin?.(v.settings?.uiTheme, v.settings?.glassBg); S.neuronal = !!v.settings?.neuronalLookup; if (block()?.type === 'discovery') renderInspector(); });
   // Le compte à rebours seul : redessiner tout le panneau chaque seconde ferait sauter le défilement du journal.
   setInterval(() => {
     const el = $('#run-wait'), j = S.job;

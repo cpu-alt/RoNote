@@ -7,9 +7,9 @@
  */
 (() => {
   const root = document.documentElement, me = document.currentScript, at = (f) => new URL(f, me.src).href;
-  const FONDS = ['lac', 'aube', 'sauge', 'graphite'];
+  const FONDS = ['lac', 'aube', 'sauge', 'graphite', 'roblox'];
   root.dataset.page = me.dataset.page;
-  let link = null, glass = null, now = '';
+  let link = null, glass = null, now = '', watching = false;
 
   function skin(ui = 'neuronal', bg = 'lac') {
     if (!FONDS.includes(bg)) bg = 'lac';
@@ -22,7 +22,7 @@
     if (link) link.disabled = !on;
     if (!on) { glass?.then(m => m.stop()); return; }
     root.dataset.skin = 'glass';
-    root.style.setProperty('--gl-bg', `url("${at(`../assets/glass/${bg}.webp`)}")`);
+    backdrop(bg);
     if (!link) {
       link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: at('glass.css') });
       link.setAttribute('blocking', 'render');
@@ -31,6 +31,17 @@
     link.onload = () => dispatchEvent(new Event('resize'));   // les tailles viennent de changer : ce qui se place à la main se replace
     glass ||= import(at('glass.js'));
     glass.then(m => { if (root.dataset.skin === 'glass') m.start(); }).catch(() => {});   // sans lui, le verre est juste moins vivant
+  }
+  /** Le fond. « Thème Roblox » : celui que content/page-glass.js a peint ; pas encore passé sur Roblox : graphite en attendant. */
+  function backdrop(bg) {
+    const put = (url) => root.style.setProperty('--gl-bg', `url("${url}")`);
+    if (bg !== 'roblox') { put(at(`../assets/glass/${bg}.webp`)); return; }
+    let mine = ''; try { mine = localStorage.rnRobloxBg || ''; } catch { /* idem */ }
+    put(mine || at('../assets/glass/graphite.webp'));
+    const wear = (url) => { if (!/^data:image\/svg\+xml,[\w%.!~*'()-]+$/.test(url || '') || !now.endsWith('roblox')) return; put(url.replaceAll("'", '%27')); try { localStorage.rnRobloxBg = url; } catch { /* idem */ } };
+    const store = (globalThis.browser ?? globalThis.chrome)?.storage;
+    store?.local?.get('robloxBg').then(got => wear(got?.robloxBg)).catch(() => {});
+    if (!watching) { watching = true; store?.onChanged?.addListener((c) => wear(c.robloxBg?.newValue)); }
   }
   globalThis.rnSkin = skin;
   let last = ''; try { last = localStorage.rnSkin || ''; } catch { /* idem */ }
