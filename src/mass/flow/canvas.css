@@ -1427,19 +1427,19 @@
 }
 
 .flow-host .react-flow__pane {
-  cursor: grab;
+  cursor: var(--rn-grab, grab);
 }
 
 .flow-host .mode-select .react-flow__pane:not(.draggable) {
-  cursor: default;
+  cursor: var(--rn-arrow, default);
 }
 
 .flow-host .react-flow__pane.dragging {
-  cursor: grabbing;
+  cursor: var(--rn-hold, grabbing);
 }
 
 .flow-host .react-flow__node {
-  cursor: default;
+  cursor: var(--rn-arrow, default);
 }
 
 .flow-host :is(.react-flow__edge.selectable, .react-flow__controls-button, .react-flow__pane.selection) {
@@ -1447,7 +1447,7 @@
 }
 
 .flow-host .react-flow__node.dragging {
-  cursor: grabbing;
+  cursor: var(--rn-hold, grabbing);
 }
 
 .flow-host .react-flow__node.dragging .mass-card {
@@ -1957,7 +1957,7 @@
 }
 
 .flow-host .react-flow__nodesselection-rect {
-  cursor: grab;
+  cursor: var(--rn-grab, grab);
 }
 
 .mass-multi {

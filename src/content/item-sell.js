@@ -56,7 +56,7 @@
     .line p{flex:1;min-width:190px;margin:0} .line em{margin-left:8px;font-style:normal;font-size:13px;font-weight:600} .line em.a{color:var(--g)}.line em.b{color:var(--o)}
     .s{height:32px;padding:0 12px;border:0;border-radius:8px;background:none;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 28%,transparent);font-size:13px;font-weight:600} .s:hover:not(:disabled){background:color-mix(in srgb,currentColor 9%,transparent)} .s.up{background:#335fff;color:#fff;box-shadow:none} .s.up:hover:not(:disabled){background:#4a72ff} .s.up.sure{background:#d9660b}
     .msg{padding:12px 20px;border-top:1px solid color-mix(in srgb,currentColor 10%,transparent);font-weight:600} .msg:empty{display:none} .msg.ok{color:var(--g)}.msg.bad{color:var(--r)}
-    :disabled{opacity:.4;cursor:default} button:focus-visible{outline:2px solid #5f82ff;outline-offset:2px}
+    :disabled{opacity:.4;cursor:var(--rn-arrow, default)} button:focus-visible{outline:2px solid #5f82ff;outline-offset:2px}
     .code{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:14px 20px;border-top:1px solid color-mix(in srgb,currentColor 10%,transparent)} .code span{flex:1;min-width:180px;font-weight:600} .code input{width:116px;height:38px;border:0;border-radius:8px;outline:0;box-shadow:inset 0 0 0 2px #335fff;background:none;text-align:center;font-size:18px;font-weight:700;letter-spacing:3px}
     @media (max-width:760px){.deal{grid-template-columns:1fr} .get{border-left:0;border-top:1px solid color-mix(in srgb,currentColor 10%,transparent)} .f{grid-template-columns:1fr}}`;
 

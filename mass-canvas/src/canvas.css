@@ -52,12 +52,12 @@
   --xy-selection-border: 1px solid var(--accent);
   font-family: inherit;
 }
-.flow-host .react-flow__pane { cursor: grab; }
-.flow-host .mode-select .react-flow__pane:not(.draggable) { cursor: default; }
-.flow-host .react-flow__pane.dragging { cursor: grabbing; }
-.flow-host .react-flow__node { cursor: default; }
+.flow-host .react-flow__pane { cursor: var(--rn-grab, grab); }
+.flow-host .mode-select .react-flow__pane:not(.draggable) { cursor: var(--rn-arrow, default); }
+.flow-host .react-flow__pane.dragging { cursor: var(--rn-hold, grabbing); }
+.flow-host .react-flow__node { cursor: var(--rn-arrow, default); }
 .flow-host :is(.react-flow__edge.selectable, .react-flow__controls-button, .react-flow__pane.selection) { cursor: var(--rn-hand, pointer); }
-.flow-host .react-flow__node.dragging { cursor: grabbing; }
+.flow-host .react-flow__node.dragging { cursor: var(--rn-hold, grabbing); }
 .flow-host .react-flow__node.dragging .mass-card { border-color: color-mix(in srgb, var(--sc) 60%, var(--line-2)); }
 
 /* Un bloc : la carte (à gauche, le liseré de son étape), son icône, son ×, ses ronds. */
@@ -149,7 +149,7 @@
 /* Le rectangle de sélection, puis le cadre autour des blocs choisis. */
 .flow-host .react-flow__selection { border-radius: 8px; border: 1px dashed var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .flow-host .react-flow__nodesselection-rect { border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent);
-  background: color-mix(in srgb, var(--accent) 4%, transparent); cursor: grab; }
+  background: color-mix(in srgb, var(--accent) 4%, transparent); cursor: var(--rn-grab, grab); }
 
 /* La barre flottante d'une sélection de plusieurs blocs. */
 .mass-multi { display: flex; align-items: center; gap: 2px; padding: 4px; background: var(--panel); border: 1px solid var(--line-2);

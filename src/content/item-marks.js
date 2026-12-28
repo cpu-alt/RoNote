@@ -98,7 +98,7 @@
     root.innerHTML = `<style>
       :host{all:initial}
       .s{display:flex;gap:4px;align-items:center}
-      .m{box-sizing:border-box;width:${px}px;height:${px}px;border-radius:50%;display:grid;place-items:center;cursor:help;
+      .m{box-sizing:border-box;width:${px}px;height:${px}px;border-radius:50%;display:grid;place-items:center;cursor:var(--rn-help, help);
         animation:pop .28s cubic-bezier(.3,1.6,.5,1) both}
       .m svg{width:${Math.round(px * 0.72)}px;height:${Math.round(px * 0.72)}px;display:block}
       .rare svg{width:${Math.round(px * 1.1)}px;height:${Math.round(px * 1.1)}px;overflow:visible}

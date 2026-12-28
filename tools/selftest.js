@@ -166,6 +166,18 @@ try {
     check('elles prennent la couleur du haut de la photo, pas celle des habits', rnEars.coat(c).map(Math.round), [60, 120, 240]);
   }
 
+  group('Curseurs');
+  {
+    await import('../src/common/cursors.js');
+    const drawn = await Promise.all(Object.keys(rnCursor.sets).map(async ui => {
+      const all = [...rnCursor(ui).matchAll(/url\("(data:[^"]+)"\) (\d+) (\d+)/g)];
+      const good = await Promise.all(all.map(([, url, x, y]) => new Promise(r => { const i = new Image(); i.onload = () => r(i.naturalWidth === 32 && x < 32 && y < 32); i.onerror = () => r(false); i.src = url; })));
+      return good.filter(Boolean).length;
+    }));
+    check('dix dessins lisibles par thème, leur point actif dedans', drawn, Array(6).fill(10));
+    check('un thème sans dessin garde la souris du système', rnCursor('classic'), '');
+  }
+
   group('Modules');
   line('ok', '✓ tous les modules se chargent (syntaxe + imports)');
   pass++;

@@ -299,7 +299,7 @@
   // La demande : une icône colorée selon la note (par défaut cinq barres, comme un signal), la note à côté.
   const DEMAND_COLORS = ['', '#e5534b', '#f0954a', '#e3b341', '#8fd14f', '#3fcf6e'];
   const DEMAND_CSS = `
-    .d{display:none;align-items:center;gap:1px;flex:none;font:inherit;font-weight:600;line-height:1;color:inherit;white-space:nowrap;cursor:help}
+    .d{display:none;align-items:center;gap:1px;flex:none;font:inherit;font-weight:600;line-height:1;color:inherit;white-space:nowrap;cursor:var(--rn-help, help)}
     .d[data-on]{display:inline-flex}
     .d .ic{display:contents}
     .d svg,.d img{display:block;width:.9em;height:.9em;flex:none;fill:var(--c);object-fit:contain}
@@ -1446,7 +1446,7 @@
     .send{display:flex;align-items:center;justify-content:center;gap:8px;padding:11px;border-radius:11px;border:0;background:#2f9e5a;color:#fff;font-weight:700}
     .send.allow{background:#2f6fd0}
     .send:hover{filter:brightness(1.1)}
-    button:disabled{opacity:.55;cursor:default;filter:none}
+    button:disabled{opacity:.55;cursor:var(--rn-arrow, default);filter:none}
     .lock{padding:9px 11px;border-radius:10px;background:#15171c;border:1px dashed #30343c;color:#aeb3bc;font-size:12px}
     .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
     .row button{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;border-radius:10px;border:1px solid #262a31;background:#191c22;font-size:12px}

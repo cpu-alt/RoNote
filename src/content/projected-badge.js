@@ -45,7 +45,7 @@
     const style = `
       :host{all:initial}
       .b{box-sizing:border-box;width:${px}px;height:${px}px;border-radius:${radius}px;display:grid;place-items:center;
-        overflow:hidden;cursor:help;
+        overflow:hidden;cursor:var(--rn-help, help);
         background:${image ? '#0000' : `linear-gradient(160deg,${top},${color} 55%,${deep})`};
         box-shadow:0 0 0 2px #fff,0 0 0 3.5px rgba(0,0,0,.35),0 0 ${Math.round(px * 0.55)}px ${color}cc,0 3px 8px rgba(0,0,0,.5);
         animation:pop .28s cubic-bezier(.3,1.6,.5,1) both}

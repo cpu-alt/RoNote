@@ -318,7 +318,7 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
   #rail .rail-pins > [hidden] { display: none; }
   /* Glisser pour ranger (popup.js bindPinDrag) : l'outil décroché se soulève, les autres suivent. */
   #rail .rail-pins > * { touch-action: none; }
-  #rail .rail-pins.sorting > * { cursor: grabbing; }
+  #rail .rail-pins.sorting > * { cursor: var(--rn-hold, grabbing); }
   #rail .rail-pins.sorting { overflow: visible; }
   #rail .rail-pins > .pin-drag { position: relative; z-index: 2; pointer-events: none; background: var(--surface-3); color: #f5d27a;
     outline: 1.5px solid #f5d27a; box-shadow: 0 6px 18px #000a; }
@@ -372,7 +372,7 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
   #rail .pill { position: absolute; top: 1px; right: 10px; margin: 0; min-width: 15px; padding: 0 4px; border-radius: 8px; line-height: 15px; font-size: 10px; background: var(--accent); color: #04101f; }
   #rail .pill.amber { background: var(--warn); }
   #rail .rail-sep { flex: none; width: 28px; height: 1px; margin: 2px 0; background: var(--line); }   /* 2 px : quatre épinglés et les jeux tiennent en 600 px */
-  #rail .rail-btn:disabled { opacity: .45; cursor: not-allowed; }
+  #rail .rail-btn:disabled { opacity: .45; cursor: var(--rn-no, not-allowed); }
   #rail .rail-btn:disabled .tab-l { text-decoration: line-through; }
   /* en icônes : fiche d'un joueur ouverte, ou barre latérale */
   html.side-open #rail .tab-l, html.in-panel #rail .tab-l { display: none; }
@@ -509,7 +509,7 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
 .ph-key i { box-sizing: border-box; width: 9px; height: 9px; border-radius: 3px; }
 .ph-card.prem:hover, .ph-card.prem:focus-visible { border-color: color-mix(in srgb, var(--rk1) 45%, var(--line)); }
 /* Mass send barrée dans le paquet publié sans lui (flags.js, MYd 7 déc.). */
-.ph-card:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+.ph-card:disabled { opacity: .5; cursor: var(--rn-no, not-allowed); transform: none; }
 .ph-card:disabled b { text-decoration: line-through; }
 /* Popup bas (600 px) : la phrase s'efface, les dix lignes tiennent sans défiler. Après les règles générales, qu'il corrige. */
 @media (max-height: 700px) {
@@ -525,6 +525,6 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
 .ph-pin:hover, .ph-pin:focus-visible { background: var(--surface-3); color: var(--fg); }
 .ph-pin.on { color: var(--rk2); }
 .ph-pin.on .ic { fill: currentColor; }
-.ph-pin:disabled { opacity: .35; cursor: not-allowed; }
+.ph-pin:disabled { opacity: .35; cursor: var(--rn-no, not-allowed); }
 @media (max-width: 399.98px) { .ph-pin { display: none; } .ph-card { padding-right: 11px; } }   /* pas de rail : rien à épingler */
 @media (prefers-reduced-motion: reduce) { .ph-card { transition: none; } .ph-card:hover, .ph-card:active { transform: none; } }

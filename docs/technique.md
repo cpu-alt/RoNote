@@ -1621,6 +1621,9 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
   oreilles, dessinées en SVG et posées dans `--nk-ear`, `--nk-fur`, `--nk-ink`, `--nk-soft`, `--nk-w`. L'oreille n'a pas de trait à la base : elle se fond dans l'anneau. Un écouteur `load` en capture attrape chaque
   photo qui arrive, aussi dans les panneaux fermés. Photo illisible : `oreille-blanc.svg`. Sur Roblox, `ears()` et les listes `HEAD`, `self`, `row` : y ajouter le sélecteur d'un avatar oublié. `nekoPage()` (page-glass.js), page claire
   forcée comme en 2008. `cat()` y donne des oreilles à un bouton, une puce ou une carte : deux pseudo-éléments de sa couleur sur son arête du haut (il faut `overflow: visible`). Le gain et la perte y sont vert et orangé : du rouge se perdrait dans le rose.
+- **Roblox 2017, ses mesures** : lues dans la feuille du site d'avril 2017 (page du Fedora dans la Wayback Machine, `leanbase.css` encore en ligne) : fond #e3e3e3, barre #0074bd, bleu #00a2ff, vert #02b757, ombre
+  `0 1px 4px rgba(25,25,25,.3)`, coins 3 px. Le gris des libellés (#b8b8b8) et les petits prix sont un peu foncés pour rester lisibles. Police : `assets/dix-sept/*` (Source Sans, latin, 3 × 14 Ko, OFL, renommée
+  car « Source » est un nom réservé), servie aussi à Roblox (`web_accessible_resources`) sous le nom de ses polices à lui. Votes : `vote()` lit le pourcentage et pose `--rn-v`, le CSS dessine les cinq segments.
 - **Roblox 2017** (`y2017.css`, `page17()`) : pas de moteur ; une seule image, le film de sa tuile (`tools/themes-3d/2017.py`). « Hello » remplace le titre de l'accueil par du CSS (`me17()` : ton nom et ta photo, déjà dans la
   page ; rien en mode anonyme). Titres en Source Sans Pro si elle est installée, sinon Segoe UI.
 - **La 3D** : `tools/themes-3d/neko.py` (surfaces lisses par distances signées) donne la tuile et `assets/neko.webp`, le chat détouré ; `stickers.py`, les autocollants d'`assets/neko/`. Tout se refait avec `faire.py`.
@@ -1632,10 +1635,12 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
 - Barre du navigateur : `wearIcon()` (service-worker.js), au réveil et à chaque changement de réglages ; le navigateur oublie `setIcon` en se fermant. Pages : `<img data-logo>`, tenu par skin.js.
 - Le store, la page des extensions et les notifications lisent des fichiers fixes : ces endroits ne peuvent pas suivre le thème.
 
-## Les curseurs de thème (`rnCursor`, common/skin.js, 28 déc.)
+## Les curseurs de thème (`rnCursor`, common/cursors.js, 28 déc.)
 
-- `HANDS` : par thème, la flèche et la main, en SVG 32 × 32 avec leur point actif. Neko, Void, Liquid Glass et Roblox 2008 ; les autres gardent le curseur du système. Réglage `themeCursor`.
-- Dans le code de RoNote, écrire `cursor: var(--rn-hand, pointer)`, jamais `pointer` seul : la variable descend jusque dans les panneaux fermés. Sur Roblox, la liste `CLICK` couvre presque tout ce
+- `SETS` : dix états par thème (`arrow hand press text grab hold no wait cross help`), chacun `[SVG 32 × 32, x, y]`. 32 pixels au plus : au-delà, Chrome remet le sien au bord de la fenêtre. Classique garde
+  ceux du système. Les pixels de 2008 sont des grilles de lettres (`pix`), les mains deux passes de traits (`hand`). Réglage `themeCursor`.
+- Une variable par état. Dans le code de RoNote, écrire `cursor: var(--rn-hand, pointer)`, `var(--rn-grab, grab)`, `var(--rn-no, not-allowed)`…, jamais le mot seul. « Appuyé » et « interdit » ne posent pas
+  `cursor` : ils remplacent `--rn-hand` sur l'élément, donc ils passent aussi dans les feuilles qui écrivent leur propre `cursor`. La variable descend jusque dans les panneaux fermés. Sur Roblox, la liste `CLICK` couvre presque tout ce
   qui se clique (6 751 éléments sur 6 773 mesurés sur l'accueil).
 
 ## L'arrière-plan (`options/fond.js`, `common/skin.js`, `content/page-bg.js`, 28 déc.)
