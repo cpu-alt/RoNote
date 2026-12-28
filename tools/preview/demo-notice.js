@@ -16,7 +16,7 @@ export async function catalogue(json) {
     if (!r) throw new Error('demo item missing from the catalogue: ' + name);
     return { id: r.id, name, rap: r.rap, value: r.value ?? r.rap, projected: !!r.projected };
   };
-  return { catalog, thumbs, trade: ({ who, give, get, robux = 0 }) => ({ who, robux, give: give.map(item), get: get.map(item) }) };
+  return { catalog, thumbs, item, trade: ({ who, give, get, robux = 0 }) => ({ who, robux, give: give.map(item), get: get.map(item) }) };
 }
 export const rap = (list) => list.reduce((s, i) => s + i.rap, 0);
 /** Un trade jugé comme les alertes le font, Robux compris. */

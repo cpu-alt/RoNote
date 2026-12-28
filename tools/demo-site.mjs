@@ -37,11 +37,13 @@ const COPIES = [
   'src/flex/flex.html', 'src/flex/flex.css', 'src/icons/icon128.png',
   ...['cash.webp', 'golden.webp', 'midnight.webp', 'bill.webm', 'blimp.webm', 'rooftop.webm'].flatMap(f => [`src/assets/flex/${f}`, `src/assets/flex/thumbs/${f.replace('webm', 'webp')}`]),
   ...['drill', 'hyper', 'love', 'slowed'].map(f => `src/assets/flex/sounds/${f}.mp3`),
-  // « Also in RoNote » (demo-extra.html) : Mon année et ses musiques, la vente rapide, la colonne des listes et le fond de page
+  // « Also in RoNote » (demo-extra.html) : Mon année et ses musiques, la recherche, le profil, la page d'un objet, la vente rapide, la colonne des listes et le fond de page
   'src/wrapped/wrapped.html', 'src/wrapped/wrapped.css', ...[1, 2, 3].map(n => `src/assets/wrapped/${n}.ogg`),
-  ...['item-sell', 'trade-list', 'page-bg', 'trade-flex', 'send-quota'].map(f => `src/content/${f}.js`),
+  ...['item-sell', 'trade-list', 'page-bg', 'trade-flex', 'send-quota', 'search-user', 'profile-card', 'item-page'].map(f => `src/content/${f}.js`),
   // un 404 compte comme une faute pour le garde du site : tous les logos et la police, même ceux qu'un seul écran montre
   ...['onest.woff2', 'neuronal-logo.png', 'rolimons-logo.webp', 'routility-logo.png', 'roop.webp'].map(f => `src/assets/${f}`),
+  // l'habillage du popup et des réglages, et ses fonds
+  'src/common/skin.js', 'src/common/glass.js', 'src/common/glass.css', ...['lac', 'aube', 'sauge', 'graphite'].map(f => `src/assets/glass/${f}.webp`),
   ...process.argv.slice(3)
 ];
 for (const f of COPIES) {

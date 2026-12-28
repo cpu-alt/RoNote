@@ -37,6 +37,7 @@
       .feed-in{padding-right:0!important}
       .fd time{left:0!important;text-align:left!important}
       .fd:first-child{animation:in .5s cubic-bezier(.2,.8,.2,1)}
+      @media (min-height:641px){.run-cols .feed{height:262px!important;mask:linear-gradient(#000 88%,transparent)}}
       @media (max-width:600px){.run-t~.run-t~.run-t,.fd-id,.fd-gain em{display:none!important}.flow-say{font-size:13px}}
       @keyframes in{from{opacity:0;transform:translateY(-10px)}}
       @media (prefers-reduced-motion:reduce){.fd:first-child{animation:none}}
@@ -51,7 +52,7 @@
     // simulé fait les deux : zoomer autour du bon point amène le coin du premier bloc où on le veut.
     const frame = () => {
       const node = d.querySelector('.react-flow__node'), a = node.getBoundingClientRect(), h = d.querySelector('.react-flow').getBoundingClientRect();
-      const r = 0.7 / (a.width / node.offsetWidth), at = (from, to) => (to - from * r) / (1 - r);
+      const r = (innerHeight > 640 ? 0.94 : 0.7) / (a.width / node.offsetWidth), at = (from, to) => (to - from * r) / (1 - r);
       if (Math.abs(r - 1) < 0.01) return;
       own = true;
       d.querySelector('.react-flow__pane').dispatchEvent(new d.defaultView.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -Math.log2(r) / 0.002,

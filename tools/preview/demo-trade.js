@@ -8,6 +8,10 @@
 const ROOT = new URL('../../', location.href).href;   // lu avant que l'adresse ne devienne /trades
 // Dans un morceau du site (demo-extra.js), réglages et fond de page viennent du stockage du cadre parent : un thème choisi à côté s'applique ici.
 const SHARED = parent !== window && parent.__ronoteMock?.storage;
+// Les scripts de RoNote attendent 120 à 300 ms avant de redessiner : utile sur la vraie page, lourde ; ici tout doit suivre le clic.
+const wait = globalThis.setTimeout;
+globalThis.setTimeout = (fn, ms, ...a) => wait(fn, ms >= 100 && ms <= 300 ? 24 : ms, ...a);
+const START = new URLSearchParams(location.search).get('start') || '';
 const tell = (o) => parent !== window && parent.postMessage({ ronoteDemo: o }, location.origin);
 // Le faux service worker, posé avant les modules de RoNote (shim.js le lit en se chargeant) ; ses réponses sont plus bas.
 const mock = globalThis.chrome = { storage: { local: { get: async () => ({}), set: async () => {} } }, runtime: { id: 'demo', getURL: path => ROOT + 'src/' + path } };
@@ -15,7 +19,8 @@ const { resolveItem } = await import('../../src/common/analysis.js');
 const { pageDetail, analyzePage, findByName } = await import('../../src/common/page-trade.js');
 const { INBOUND, OUTBOUND, COMPLETED, PARTNERS } = await import('./demo-offers.js');
 const { catalogue, judge, weigh, notice: written, rap } = await import('./demo-notice.js');
-const { catalog, thumbs, trade: read } = await catalogue(p => fetch(ROOT + 'tools/fixtures/' + p).then(r => r.json()));
+const { pages } = await import('./demo-pages.js');
+const { catalog, thumbs, item, trade: read } = await catalogue(p => fetch(ROOT + 'tools/fixtures/' + p).then(r => r.json()));
 
 const ME = 1234567890;
 const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-US');
@@ -63,20 +68,92 @@ function show(t) {
 }
 /** L'onglet est dans l'adresse, comme sur Roblox : c'est là que les scripts de RoNote le lisent. */
 function open(name, t) {
-  tab = name;
+  tab = name; if (app.hidden || !drop.hidden) leave();
   chips.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
   history.replaceState(null, '', '/trades?tab=' + name);
   const list = LISTS[TABS[name]];
   rows.innerHTML = list.map(row).join(''); rows.scrollTop = 0;
   show(t || list[0]);
 }
+
+/* ---- D'une page de Roblox à l'autre : les trades, le profil d'un joueur, la page d'un objet, la fenêtre d'envoi ---- */
+const app = document.getElementById('trades-web-app'), other = document.getElementById('autre'), search = document.getElementById('navbar-search-input'), drop = document.getElementById('choix');
+const SENT = Array.from({ length: 24 }, (_, i) => Date.now() - (i + 1) * 31e5), hear = [];
+const more = pages({ catalog, thumbs, item, card, line, tell, send: offerSent });
+function leave() { closeSearch(true); note.textContent = ''; other.innerHTML = ''; other.onclick = other.oninput = null; other.hidden = true; app.hidden = false; }
+/** Ouvre une adresse de Roblox dans la démo ; `false` si elle n'y existe pas. */
+function visit(url) {
+  const [, user, page] = /\/users\/(\d+)\/(profile|trade)\b/.exec(url) || [], thing = /\/(?:catalog|item)\/(\d+)/.exec(url)?.[1];
+  if (user ? !more.player(user) : !more.known(thing)) return false;
+  leave(); app.hidden = true; other.hidden = false; scrollTo(0, 0);
+  history.replaceState(null, '', user ? `/users/${user}/${page}` : `/catalog/${thing}/x`);
+  if (page === 'trade') { more.compose(other, Number(user)); say('Click an item on each side: RoNote weighs the trade as you build it.'); }
+  else other.innerHTML = user ? more.profile(Number(user)) : more.catalogue(thing);
+  other.firstElementChild.animate?.([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  globalThis.RoNoteRoute?.recheck();
+  return true;
+}
+/** Le trade composé part : il rejoint les envoyés, le compteur avance, et le joueur répond comme un vrai (il refuse ce qui lui coûte plus de 10 %). */
+function offerSent(o) {
+  const t = { id: nextId++, date: day(0), status: 'Open', ...o }, robux = o.robux - o.robuxMine;
+  LISTS.outbound.unshift(t); SENT.unshift(Date.now());
+  hear.forEach(fn => fn({ state: { newValue: snapshot() } }, 'local'));
+  open('Outbound', t); say(`Trade sent to ${t.who[1]}. Watch for the answer.`);
+  wait(async () => {
+    if (!LISTS.outbound.includes(t)) return;
+    const analysis = weigh({ ...t, robux }, catalog), yes = !(analysis.pctMain > 10);
+    move(t, 'outbound', yes ? 'completed' : 'inactive', yes ? 'Completed' : 'Declined');
+    if (!app.hidden && tab === 'Outbound') open('Outbound');
+    tell({ event: { type: yes ? 'accepted' : 'declined', who: t.who[1], face: thumbs['u' + t.who[0]] || null, notice: await written({ kind: yes ? 'outbound_accepted' : 'outbound_declined', tradeId: t.id, who: t.who[1], analysis }) } });
+  }, 6500);
+}
+/** Un lien suivi : dans la démo s'il y a sa page ; un objet chez Rolimon's s'ouvre pour de vrai (il existe) ; le reste, on le dit. */
+function follow(e, url) {
+  if (/^https:\/\/www\.rolimons\.com\/item\/\d+/.test(url)) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (!visit(url)) say(/rolimons\.com/.test(url) ? "In the extension, this opens the player's Rolimon's page. The players here are made up." : 'This page is not part of the demo.');
+}
+// Les liens posés par RoNote sont dans des ombres fermées, et mèneraient à roblox.com : on les suit ici.
+const attach = Element.prototype.attachShadow;
+Element.prototype.attachShadow = function (o) {
+  const root = attach.call(this, o), css = new CSSStyleSheet();
+  css.replaceSync('[data-native]{display:none!important}.d[data-on][data-line]{flex-basis:var(--ligne,100%);margin-top:0}');   // « Roblox's list » (vente rapide) rouvrirait une liste qui n'existe pas ici
+  root.adoptedStyleSheets = [css];
+  root.addEventListener('click', (e) => { const el = e.target.closest('a[href],[data-go]'), a = el?.matches('[data-go=profile]') ? root.querySelector('a[data-go=profile]') : el; if (a?.href) follow(e, a.href); }, true);
+  return root;
+};
+
+/* La recherche de Roblox : ses choix dès qu'on tape ; quand c'est le pseudo exact d'un joueur, RoNote met sa fiche en tête (search-user.js). */
+const IN = [['Marketplace', '/catalog?Keyword='], ['Games', '/discover/?Keyword='], ['People', '/search/users?keyword='], ['Communities', '/search/communities?keyword=']];
+let typing = 0;
+const typed = () => search.dispatchEvent(new Event('input', { bubbles: true }));
+function closeSearch(empty) { clearTimeout(typing); if (empty && search.value) { search.value = ''; typed(); } drop.hidden = true; }
+function choices() {
+  const q = esc(search.value.trim());
+  drop.hidden = false;
+  drop.querySelectorAll('.dans').forEach(x => x.remove());
+  if (q) drop.insertAdjacentHTML('afterbegin', IN.map(([t, u]) => `<li class="dans"><a href="${u}${encodeURIComponent(search.value.trim())}"><b>${q}</b> in ${t}</a></li>`).join(''));
+}
+/** Écrit un pseudo lettre à lettre, comme une main. */
+function write(name) { clearTimeout(typing); let n = 0; const next = () => { search.value = name.slice(0, ++n); typed(); if (n < name.length) typing = wait(next, 65); }; next(); }
+search.addEventListener('input', choices);
+search.addEventListener('focus', choices);
+search.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeSearch(true); search.blur(); } });
+drop.querySelector('.essai').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) write(b.textContent); });
+addEventListener('pointerdown', (e) => { clearTimeout(typing); if (!e.target.closest('.navbar-search')) closeSearch(false); }, true);
+
 const pick = (e) => { const r = e.target.closest('.trade-row'); if (r) show(LISTS[TABS[tab]].find(t => String(t.id) === r.getAttribute('tradeid'))); };
 chips.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) open(b.dataset.tab); });
 rows.addEventListener('click', pick);
 rows.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e); } });
 // Page simulée : aucun lien ne quitte la démo, aucun bouton n'agit sur un vrai compte.
 addEventListener('click', (e) => {
-  if (e.target.closest('a[href]')) e.preventDefault();
+  const a = e.target.closest('a[href]');
+  if (a?.closest('#rows, .trade-request-window')) e.preventDefault();   // une ligne ouvre son trade, un objet de l'inventaire entre dans l'offre
+  else if (a) { follow(e, a.href); return; }
+  if (e.target.closest('[data-back]')) { open(tab, cur); return; }
+  if (e.target.closest('[data-bulk]')) { tell({ nav: 'bulk' }); return; }
+  if (e.target.closest('[data-off]')) { say('Simulated page: nothing here touches a real account.'); return; }
   const b = e.target.closest('.trade-buttons button');
   if (!b || !cur) return;
   const act = b.textContent.trim().toLowerCase(), t = cur;
@@ -84,7 +161,7 @@ addEventListener('click', (e) => {
   // « Counter » : l'éditeur de RoNote, dans le popup ; « Send again » (RoNote) ouvrirait une fenêtre de Roblox
   e.stopImmediatePropagation();
   if (act === 'counter' && tab === 'Inbound' && parent !== window) tell({ nav: 'counter', who: t.who[0] });
-  else say(`Simulated page: on Roblox, this opens a new trade with ${t.who[1]}.`);
+  else visit(`/users/${t.who[0]}/trade`);
 }, true);
 
 /** La question de Roblox avant d'accepter ou de refuser. Échap, la croix et « Cancel » ne font rien. */
@@ -116,6 +193,7 @@ async function settle(act, t) {
 const WAY = { accept: ['inbound', 'Completed'], accepted: ['outbound', 'Completed'], declined: ['outbound', 'Inactive'], received: [null, 'Inbound'] };
 addEventListener('message', (e) => {
   const s = e.source === parent && e.origin === location.origin && e.data?.ronoteDemo?.show;
+  if (s?.go) { open('Inbound'); if (s.go === 'search') write('ValkFlipper'); else visit(s.go); return; }
   if (!s || !Object.hasOwn(WAY, s.type)) return;
   const [from, to] = WAY[s.type], same = t => t.who[1] === s.who, t = from && LISTS[from].find(same);
   if (t) move(t, from, TABS[to], to === 'Completed' ? 'Completed' : 'Declined');
@@ -127,9 +205,9 @@ addEventListener('message', (e) => {
   open(to, LISTS[TABS[to]].find(there));
 });
 
-const snapshot = () => ({ userId: ME, sentAt: { [ME]: Object.fromEntries(Array.from({ length: 24 }, (_, i) => [i, Date.now() - (i + 1) * 31e5])) },
+const snapshot = () => ({ userId: ME, sentAt: { [ME]: Object.fromEntries(SENT.map((at, i) => [i, at])) },
   snapshot: Object.fromEntries(Object.entries(LISTS).map(([k, l]) => [k, l.map(t => ({ tradeId: t.id, partner: { name: t.who[1], displayName: t.who[1] } }))])) });
-Object.assign(mock, { storage: { onChanged: SHARED ? SHARED.onChanged : { addListener() {} }, local: { set: async () => {}, get: async (k) => (k === 'state' ? { state: snapshot() } : SHARED ? SHARED.local.get(k) : {}) } },
+Object.assign(mock, { storage: { onChanged: { addListener(fn) { hear.push(fn); SHARED && SHARED.onChanged.addListener(fn); } }, local: { set: async () => {}, get: async (k) => { if (k === 'state') return { state: snapshot() }; const got = SHARED ? await SHARED.local.get(k) : {}; return k === 'settings' ? { ...got, settings: { ...got.settings, ...more.kept() } } : got; } } },
   runtime: { id: 'demo', getURL: path => ROOT + 'src/' + path, sendMessage: async (msg) => {
   const { type, page, items } = msg || {};
   if (type === 'ronote:hydrate') return { cards: Object.values(LISTS).flat().filter(t => msg.ids.includes(t.id)).map(t => ({ tradeId: t.id, analysis: judge(t, catalog) })) };
@@ -146,12 +224,16 @@ Object.assign(mock, { storage: { onChanged: SHARED ? SHARED.onChanged : { addLis
       return { key: i.key, known: true, value: !it.noValue && !it.unknown ? it.value : null, projected: !!it.projected };
     }) };
   }
+  if (more.answers[type]) return more.answers[type](msg);
+  if (msg?.only) return more.sell(msg);
   if (!page) return {};   // réglages, premium, proof, chat chanceux : le visiteur n'est connecté à rien
   const detail = pageDetail(page, null);
   return { analysis: detail ? analyzePage(page, detail, catalog) : null };
 } } });
 
 open('Inbound');
-for (const file of ['page-bg.js', 'list-look.js', 'tradedom.js', 'projected-badge.js', 'delta-banner.js', 'trade-flex.js', 'trade-delta.js', 'trade-list.js', 'send-quota.js']) {
+for (const file of ['page-bg.js', 'list-look.js', 'tradedom.js', 'projected-badge.js', 'delta-banner.js', 'trade-flex.js', 'trade-delta.js', 'trade-list.js', 'send-quota.js', 'item-marks.js', 'search-user.js', 'profile-card.js', 'item-page.js', 'item-sell.js']) {
   await new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = ROOT + 'src/content/' + file; s.onload = resolve; s.onerror = reject; document.head.append(s); });
 }
+// `?start=search`, `/users/26/profile` ou `/catalog/19027209/x` : par où la démo commence.
+{ const start = START; if (start === 'search') wait(() => write('ValkFlipper'), 450); else if (start) visit(start); }

@@ -16,24 +16,24 @@
   body { background:var(--page, #121215); color:var(--txt); font:16px/normal "Builder Sans", Onest, "Helvetica Neue", Arial, sans-serif; overflow-y:auto; }
   a { color:inherit; text-decoration:none; } button { font:inherit; color:inherit; } svg { display:block; }
   h1, h2, h3, p, ul { margin:0; padding:0; }
-  #header { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:10px; height:44px; padding:0 14px; background:#191a1f; }
+  #header { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:10px; height:52px; padding:0 14px 0 20px; background:var(--page, #121215); }
   #header .nav { padding:6px 9px; font-weight:500; white-space:nowrap; } #header svg { flex:none; }
-  .navbar-search { flex:1; display:flex; align-items:center; gap:8px; min-width:60px; height:30px; margin:0 8px; padding:0 10px; border:1px solid var(--voile); border-radius:8px; background:#121215; color:var(--mute); }
+  .navbar-search { flex:1; display:flex; align-items:center; gap:8px; min-width:60px; height:34px; margin:0 8px; padding:0 13px; border-radius:99px; background:var(--voile); color:var(--mute); position:relative; }
   #header .me { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; } #header .me img { width:26px; height:26px; border-radius:50%; background:var(--voile); }
   #header .cloche { position:relative; } .cloche b { position:absolute; top:-6px; right:-6px; min-width:15px; padding:0 4px; border-radius:8px; background:var(--bleu); font-size:10px; line-height:15px; text-align:center; }
   #header .solde { display:flex; align-items:center; gap:5px; font-weight:600; }
-  .trades-container { display:flex; max-width:1200px; min-height:calc(100% - 44px); margin:0 auto; } main { height:100%; } #trades-web-app { height:100%; }
-  .trade-row-list { flex:none; width:36%; min-width:352px; max-width:400px; padding:24px 8px 24px 20px; border-right:1px solid var(--voile); }
-  .trades-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 14px 24px 0; }
+  .trades-container { display:flex; max-width:1200px; min-height:calc(100% - 52px); margin:0 auto; } main { height:100%; } #trades-web-app { height:100%; }
+  .trade-row-list { flex:none; width:36%; min-width:352px; max-width:400px; padding:12px 10px 24px 8px; background:linear-gradient(transparent, var(--voile) 18%, var(--voile) 72%, transparent) right/1px 100% no-repeat; }
+  .trades-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 14px 20px 12px; }
   .trades-header h1 { padding:5px 0; font-size:28px; font-weight:800; line-height:33.6px; white-space:nowrap; }
   .trades-header-actions { display:flex; gap:16px; padding-right:8px; }
-  .trade-filter-chips-scroll { display:flex; gap:7px; margin-bottom:16px; }
+  .trade-filter-chips-scroll { display:flex; gap:7px; margin:0 0 14px 12px; }
   .trade-filter-chips-scroll button { height:32px; padding:1px 12px; border:0; border-radius:99px; background:var(--voile); font-size:13.5px; font-weight:600; cursor:pointer; }
   .trade-filter-chips-scroll button[aria-selected=true] { background:#fff; color:#202227; }
   #rows { max-height:800px; overflow-y:auto; scrollbar-width:thin; scrollbar-color:#4a4c55 transparent; }
-  .trade-row { position:relative; height:84px; color:var(--mid); cursor:pointer; } .trade-row:hover { background:rgb(208 217 251 / .05); }
+  .trade-row { position:relative; height:84px; margin-bottom:4px; border-radius:16px; color:var(--mid); cursor:pointer; transition:background 160ms; } .trade-row:hover { background:rgb(208 217 251 / .05); }
   .trade-row.selected { background:var(--choisi); color:var(--txt); }
-  .trade-row-divider { height:1px; margin-left:72px; background:var(--voile); }
+  .trade-row-divider { height:1px; }
   .trade-row-details { height:83px; padding:15px; }
   .avatar-headshot { float:left; width:48px; height:48px; margin:2px 12px 0 0; } .avatar-card-image { display:block; width:48px; height:48px; border-radius:50%; overflow:hidden; background:var(--voile); } .avatar-card-image img { width:48px; height:48px; }
   .text-lead { font-weight:500; } .trade-row .text-lead { padding-top:6px; color:var(--txt); line-height:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -45,7 +45,7 @@
   .trade-list-detail-offer-header { padding:5px 0; font-size:20px; font-weight:700; line-height:28px; }
   .hlist { display:flex; flex-wrap:wrap; list-style:none; } .trade-item-card { flex:none; width:142px; padding:10px; }
   .item-card-container { width:126px; } .item-card-link { display:block; }
-  .item-card-thumb-container { position:relative; height:126px; border-radius:8px; background:var(--voile); overflow:hidden; } .item-card-thumb-container img { display:block; width:126px; height:126px; }
+  .item-card-thumb-container { position:relative; height:126px; border-radius:16px; background:var(--voile); overflow:hidden; } .item-card-thumb-container img { display:block; width:126px; height:126px; }
   .limited-icon-container { position:absolute; left:8px; bottom:8px; display:grid; place-items:center; width:24px; height:24px; border-radius:12px; background:#494d5a; }
   .item-card-caption { padding-top:6px; } .item-card-name { font-weight:500; line-height:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .item-card-price { display:flex; align-items:center; gap:2px; height:22px; margin-top:4px; color:var(--mute); font-weight:500; }
@@ -53,11 +53,11 @@
   .robux-line { display:flex; align-items:center; justify-content:space-between; padding:5px 0 9px; }
   .robux-line-amount { display:flex; align-items:center; gap:2px; } .text-robux-lg { font-size:20px; font-weight:700; }
   .trade-buttons { display:flex; flex-wrap:wrap; gap:12px; } .trade-buttons:empty { display:none; }
-  .trade-buttons button { height:40px; padding:0 12px; border:0; border-radius:8px; background:var(--voile); font-size:14px; font-weight:600; cursor:pointer; } .trade-buttons button:hover { background:rgb(208 217 251 / .2); }
+  .trade-buttons button { height:40px; padding:0 18px; border:0; border-radius:12px; background:var(--voile); font-size:14px; font-weight:600; cursor:pointer; } .trade-buttons button:hover { background:rgb(208 217 251 / .2); }
   .trade-buttons button.primary { background:var(--bleu); color:#fff; } .trade-buttons button.primary:hover { background:#4a72ff; }
   :is(button, .trade-row):focus-visible { outline:2px solid #fff; outline-offset:2px; }
   /* Ce que Roblox répond : un bandeau sous la barre du haut, le temps de le lire. */
-  #note { position:fixed; z-index:4; top:54px; left:50%; width:max-content; max-width:calc(100vw - 32px); padding:10px 18px; border:1px solid var(--voile); border-radius:8px; background:var(--choisi); box-shadow:0 8px 24px rgb(4 4 8 / .4); font-size:14px; font-weight:500; translate:-50% 0; animation:note 240ms cubic-bezier(.2,.8,.2,1); }
+  #note { position:fixed; z-index:4; top:62px; left:50%; width:max-content; max-width:calc(100vw - 32px); padding:10px 18px; border-radius:99px; background:#2b2d35; box-shadow:0 8px 24px rgb(4 4 8 / .4); font-size:14px; font-weight:500; translate:-50% 0; animation:note 240ms cubic-bezier(.2,.8,.2,1); }
   #note:empty { display:none; } @keyframes note { from { opacity:0; translate:-50% -10px; } }
   /* La question avant d'accepter ou de refuser : la fenêtre de Roblox. */
   #ask { width:min(400px, calc(100vw - 32px)); padding:24px; border:1px solid var(--voile); border-radius:16px; background:var(--choisi); color:var(--txt); box-shadow:0 16px 32px rgb(4 4 8 / .4); }
@@ -68,9 +68,34 @@
   #ask .x { position:absolute; top:18px; right:16px; display:grid; place-items:center; width:36px; height:36px; border-radius:50%; background:none; }
   #ask .duo { display:flex; gap:8px; } .duo button { flex:1 1 0; height:40px; font-size:16px; } #ask .primary { background:var(--bleu); } #ask .primary:hover { background:#4a72ff; }
   #ask small { display:block; margin-top:16px; color:var(--mute); font-size:12px; text-align:center; }
+  /* La recherche et ses choix. */
+  #navbar-search-input { flex:1; min-width:0; height:100%; padding:0; border:0; outline:0; background:none; color:var(--txt); font:inherit; font-size:15px; } #navbar-search-input::placeholder { color:var(--mute); opacity:1; } .navbar-search:focus-within { box-shadow:inset 0 0 0 2px rgb(255 255 255 / .5); }
+  #choix { position:absolute; z-index:6; top:42px; left:50%; width:max(100%, 600px); translate:-50% 0; overflow:hidden; list-style:none; border-radius:16px; background:#1f2026; box-shadow:0 0 0 1px var(--voile), 0 24px 60px rgb(0 0 0 / .6); color:var(--mid); font-size:14.5px; } #choix[hidden] { display:none; }
+  #choix a { display:block; padding:11px 18px; } #choix a:hover { background:var(--voile); } #choix b { color:var(--txt); font-weight:700; }
+  .essai { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:11px 18px; color:var(--mute); font-size:13px; } .essai button { height:28px; padding:0 12px; border:0; border-radius:99px; background:var(--voile); font-weight:600; cursor:pointer; } .essai button:hover { background:rgb(208 217 251 / .22); }
+  /* Le profil, la page d'un objet, la fenêtre d'envoi (demo-pages.js). */
+  #autre { padding:14px 32px 40px; } #autre:has(.trade-request-window) { padding-bottom:10px; } #autre > div { max-width:880px; margin:0 auto; } #autre .trade-request-window { max-width:1100px; }
+  .retour { display:inline-flex; align-items:center; gap:4px; margin:0 0 10px; padding:0; border:0; background:none; color:var(--mid); font-size:14px; font-weight:500; cursor:pointer; } .retour span { text-decoration:underline; text-underline-offset:3px; }
+  .primary { background:var(--bleu) !important; color:#fff; } .primary:hover:not(:disabled) { background:#4a72ff !important; }
+  .tete { display:flex; align-items:center; gap:16px; } .tete img { display:block; width:92px; height:92px; border-radius:50%; background:var(--voile); } .user-profile-header-info { flex:1; min-width:0; } .profil h1 { font-size:25px; font-weight:800; line-height:30px; } .stylistic-alts-username { font-weight:500; }
+  .actions { display:flex; gap:8px; } .actions button { height:38px; padding:0 20px; border:0; border-radius:12px; background:var(--voile); font-size:14px; font-weight:600; cursor:pointer; }
+  .user-profile-header > .flex-nowrap { display:flex; gap:8px; margin-top:14px; } .user-profile-header > .flex-nowrap span { padding:8px 12px; border-radius:99px; background:var(--voile); font-size:13.500px; font-weight:600; line-height:16px; } .profile-content { margin-top:18px; }
+  .objet .haut { display:grid; grid-template-columns:224px minmax(0,1fr); gap:32px; } .vignette { height:224px; border-radius:20px; background:var(--voile); } .vignette img { width:100%; height:100%; } .objet h1 { font-size:27px; font-weight:800; line-height:31px; letter-spacing:-.015em; text-wrap:balance; }
+  .par { margin:3px 0 10px; color:var(--mid); font-size:15px; } .par b { color:var(--txt); font-weight:500; } .par span { margin-left:14px; }
+  #item-details { display:flex; flex-direction:column; gap:8px; font-size:15px; } .item-info-row-container { display:flex; } .row-label { flex:none; width:132px; } .row-content { flex:1; min-width:0; }
+  .prix { display:flex; align-items:center; gap:4px; font-size:20px; font-weight:700; line-height:23px; } .achat { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; } .achat button { height:40px; border:0; border-radius:12px; font-size:16px; font-weight:600; cursor:pointer; } .blanc { background:#fff; color:#111; }
+  .objet h2 { margin:14px 0 6px; font-size:18px; font-weight:700; } .courbe { display:grid; grid-template-columns:52px minmax(0,1fr); gap:4px 12px; margin-bottom:16px; color:var(--mute); font-size:12px; } .courbe svg { width:100%; height:66px; color:#fff; } .axe { display:flex; flex-direction:column; justify-content:space-between; text-align:right; } .dates { grid-column:2; display:flex; justify-content:space-between; }
+  .aussi { color:var(--mute); font-size:14px; } .aussi button { padding:0; border:0; background:none; color:var(--txt); font-weight:600; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+  .trade-request-window .retour { margin-bottom:4px; } body:has(.trade-request-window) #note { top:auto; bottom:12px; left:36%; } .trade-request-window .trades-header-nowrap { margin:0; padding:0; font-size:27px; line-height:34px; } .trade-request-window-body { display:grid; grid-template-columns:minmax(0,1fr) 280px; gap:36px; margin-top:4px; } .trade-request-window h2 { font-size:18px; font-weight:700; line-height:28px; }
+  .inventory-panel-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:4px; } .trade-inventory-pager { display:flex; align-items:center; gap:8px; color:var(--mid); font-size:14px; } .trade-inventory-pager button { width:30px; height:30px; border:0; border-radius:50%; background:none; font-size:20px; line-height:1; cursor:pointer; } .trade-inventory-pager button:hover:not(:disabled) { background:var(--voile); } :disabled { opacity:.4; cursor:default !important; }
+  .trade-inventory-panel .item-card { cursor:pointer; } .trade-inventory-panel .item-card-thumb-container { transition:box-shadow 140ms, transform 140ms; } .trade-inventory-panel .item-card:hover .item-card-thumb-container { box-shadow:0 0 0 2px rgb(255 255 255 / .35); } .item-card.pris .item-card-thumb-container { box-shadow:0 0 0 2px var(--bleu) !important; }
+  .item-cards-stackable { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; margin:0 !important; } .item-cards-stackable :is(.trade-item-card, .item-card-container, .item-card-thumb-container, .item-card-thumb-container img) { width:100% !important; height:auto !important; padding:0 !important; } .item-cards-stackable .item-card-thumb-container { aspect-ratio:1; }
+  #autre:has(.profil, .objet)::after { content:''; position:fixed; z-index:3; left:0; right:0; bottom:0; height:44px; background:linear-gradient(transparent, var(--page, #121215)); pointer-events:none; }
+  .cases { display:grid; gap:5px; margin:4px 0 8px; } .trade-request-item { --ligne:auto; display:flex; align-items:center; gap:10px; height:38px; padding:0 8px; border-radius:11px; background:var(--voile); cursor:pointer; } .blank-item { background:rgb(208 217 251 / .055); cursor:default; } .trade-request-item img { width:34px; height:34px; } .trade-request-item > div { display:flex; flex-wrap:wrap; align-items:center; gap:0 9px; flex:1; min-width:0; } .trade-request-item > div > * { margin:0 !important; font-size:13px !important; line-height:16px !important; } .nom { flex:0 0 100%; overflow:hidden; font-size:13px; font-weight:600; line-height:17px; white-space:nowrap; text-overflow:ellipsis; } .trade-request-item .item-card-price { height:16px; margin:0; font-size:13px; } .trade-request-item .icon-robux-16x16 { scale:.8; margin-left:-2px; }
+  .plus { display:flex; align-items:center; gap:8px; height:34px; padding:0 9px; border-radius:11px; box-shadow:inset 0 0 0 1px rgb(208 217 251 / .22); } .plus input { flex:1; min-width:0; border:0; outline:0; background:none; color:var(--txt); font:inherit; font-size:14px; } .plus:focus-within { box-shadow:inset 0 0 0 2px var(--bleu); } .trade-request-window-offer + .trade-request-window-offer { margin-top:6px; } .faire { width:100%; height:40px; margin-top:8px; border:0; border-radius:12px; font-weight:600; cursor:pointer; }
   /* Assez large : chaque offre tient en une bande, ses totaux à droite des objets, et le trade entier se lit sans défiler. */
   @media (min-width:768px) {
-    main { height:calc(100% - 44px); } .trades-container { height:100%; min-height:0; max-width:1500px; } .trade-row-list { display:flex; flex-direction:column; } #rows { flex:1; min-height:0; max-height:none; }
+    main { height:calc(100% - 52px); } .trades-container { height:100%; min-height:0; max-width:1500px; } .trade-row-list { display:flex; flex-direction:column; } #rows { flex:1; min-height:0; max-height:none; }
     .trades-list-detail { padding:0 24px 0 32px; } .trades-list-detail > div { max-width:760px; } .trades-header-nowrap { margin-top:12px; padding:0; }
     .trade-list-detail-offer { display:grid; grid-template-columns:minmax(0,1fr) 236px; column-gap:12px; align-items:center; max-width:none; margin-top:4px; padding-bottom:0; } .trade-list-detail-offer-header { grid-column:1/-1; padding:0; }
     .hlist { margin-left:-8px; } .trade-item-card { width:114px; padding:4px 5px 2px 8px; } .item-card-container { width:100px; }
@@ -81,7 +106,8 @@
   /* Étroit : la liste passe au-dessus du trade, comme sur Roblox. */
   @media (max-width:767px) {
     #header .nav, #header .me span, #header .gear { display:none; }
-    .trades-container { display:block; } .trade-row-list { width:auto; min-width:0; max-width:none; padding:16px 16px 8px; border-right:0; } .trades-header { margin:0 0 12px; } #rows { max-height:253px; }
+    .trades-container { display:block; } .trade-row-list { width:auto; min-width:0; max-width:none; padding:16px 16px 8px; background:none; } .trades-header { margin:0 0 12px; } #rows { max-height:253px; }
+    #autre { padding:12px 16px 32px; } #choix { position:fixed; top:50px; left:8px; right:8px; width:auto; translate:none; } .tete img { width:64px; height:64px; } .objet .haut, .trade-request-window-body { grid-template-columns:minmax(0,1fr); gap:16px; } .vignette { height:200px; width:200px; } .achat button { font-size:14px; } .row-label { width:104px; } .actions button:last-child { display:none; }
     .trades-list-detail { padding:0 16px 32px; } .trades-header-nowrap { font-size:20px; line-height:32px; } .trade-item-card { width:auto; padding:8px 10px 8px 0; }
   }
 </style>
@@ -90,7 +116,8 @@
 <div id="header">
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
   <span class="nav">Charts</span><span class="nav">Marketplace</span><span class="nav">Create</span><span class="nav">Robux</span>
-  <div class="navbar-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>Search</div>
+  <div class="navbar-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id="navbar-search-input" type="search" placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false" maxlength="40">
+    <ul id="choix" hidden><li class="essai">Players in this demo <button type="button">ValkFlipper</button><button type="button">lunaRoblox</button><button type="button">midnight_rap</button></li></ul></div>
   <div class="me"><img id="me-face" alt=""><span>DemoTrader</span></div>
   <div class="cloche"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3.5a6 6 0 0 0-6 6V14l-2 3.5h16L18 14V9.5a6 6 0 0 0-6-6zM9.5 20.5h5"/></svg><b>3</b></div>
   <div class="solde"><span class="icon-robux-16x16" style="scale:1.2"></span>12K+</div>
@@ -104,8 +131,9 @@
     <div class="trade-filter-chips"><div class="trade-filter-chips-scroll" role="tablist" id="chips"><button type="button" role="tab" data-tab="Inbound">Received</button><button type="button" role="tab" data-tab="Outbound">Sent</button><button type="button" role="tab" data-tab="Completed">Completed</button><button type="button" role="tab" data-tab="Inactive">Closed</button></div></div>
     <div id="rows"></div>
   </div>
-  <div class="trades-list-detail"><div id="stage"></div><p id="note" role="status"></p></div>
-</div></div></main>
+  <div class="trades-list-detail"><div id="stage"></div></div>
+</div></div><div id="autre" hidden></div></main>
+<p id="note" role="status"></p>
 <dialog id="ask" tabindex="-1" aria-labelledby="ask-t"></dialog>
 <script>
   // L'icône Robux : un hexagone arrondi, un second dedans, percé d'un carré.

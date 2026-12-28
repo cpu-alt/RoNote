@@ -1,6 +1,6 @@
 /**
  * Un morceau de RoNote en direct (demo-extra.html) : la vraie page de l'extension (Réglages, Studio Flex, Mon année) ou le vrai
- * script de page (trade, vente rapide), nourri par un faux service worker, et rien autour de la fonction montrée.
+ * script de page (trade, profil, objet), nourri par un faux service worker, et rien autour de la fonction montrée.
  */
 const ROOT = new URL('../../', location.href).href;   // lu avant que l'adresse ne devienne /catalog
 const q = new URLSearchParams(location.search), view = q.get('v');
@@ -46,12 +46,17 @@ async function page(path, { css = '', before, wide } = {}) {
   d.open(); d.write(html.replace('<head>', `<head><base href="${base}"><style>${css}</style>`)); d.close();
   return f;
 }
+/** Quand RoNote a fini de repeindre cette page : le bandeau puis la colonne d'écarts, et plus rien pendant 24 ms. */
+const calm = (d) => new Promise(ok => {
+  let t = 0; const end = () => { clearTimeout(max); o.disconnect(); ok(); }, o = new MutationObserver(() => { clearTimeout(t); t = setTimeout(end, 24); }), max = setTimeout(end, 350);
+  o.observe(d.documentElement, { childList: true, subtree: true, attributes: true }); t = setTimeout(end, 60);
+});
 const until = async (test) => { for (let i = 0; i < 200 && !test(); i++) await new Promise(r => setTimeout(r, 50)); return test(); };
 
 /** Des Réglages, ne garder que ces blocs : leurs ancêtres perdent leur habillage, le reste disparaît. Le cadre prend leur hauteur. */
 async function options(keep, css = '') {
   const f = await page('options/options.html', { css: `html{color-scheme:dark}html,body{height:auto!important;min-height:0!important;overflow:hidden!important;background:none!important}
-    [data-garde=non]{display:none!important}
+    [data-garde=non],[data-theme=glass]{display:none!important}
     [data-garde=chemin]{display:block!important;columns:auto!important;margin:0!important;padding:0!important;width:auto!important;max-width:none!important;min-height:0!important;border:0!important;background:none!important;box-shadow:none!important;transform:none!important;animation:none!important}${css}` });
   const d = f.contentDocument;
   await until(() => d.querySelector('#themes .theme') && d.querySelector('#snd-inbound option') && d.querySelector('main .gblock'));
@@ -76,8 +81,8 @@ function fit(f, wide, narrow, tall = 0) {
   return f;
 }
 /** La page de trades simulée ; les thèmes choisis à côté s'y appliquent (elle lit le même stockage). Ce qu'elle dit remonte au site. */
-function trade() {
-  const f = fit(Object.assign(document.createElement('iframe'), { title: 'A Roblox trades page with RoNote', src: `./demo-trade.html?bg=${bg}` }), 1000, 480, 700);   // 700 : un trade entier, boutons compris
+function trade(start = '') {
+  const f = fit(Object.assign(document.createElement('iframe'), { title: 'A Roblox trades page with RoNote', src: `./demo-trade.html?bg=${bg}&start=${start}` }), 1000, 480, 700);   // 700 : un trade entier, boutons compris
   addEventListener('message', e => {
     if (e.source === f.contentWindow && e.data?.ronoteDemo) tell(e.data.ronoteDemo);
     else if (e.source === parent && e.origin === location.origin && e.data?.ronoteDemo?.show) f.contentWindow.postMessage(e.data, location.origin);
@@ -91,7 +96,9 @@ async function studio(job, chrome = mock) {
 }
 
 const VIEWS = {
-  values: trade,
+  values: () => trade(),
+  player: () => trade('search'),
+  item: () => trade('/catalog/19027209/x'),
   // Les thèmes en une bande basse, et dessous la page qu'ils changent : le nouveau s'y répand depuis la pastille cliquée.
   async look() {
     document.body.className = 'look';
@@ -99,23 +106,21 @@ const VIEWS = {
       #themes .th-sw{height:40px;border-radius:9px}#themes .th-pill{gap:6px;padding:2px 6px;font-size:10.5px;white-space:nowrap}#themes .th-name{justify-content:center;font-size:12.5px}`);
     await trade();
     const f = document.getElementById('options'), d = f.contentDocument, page = document.getElementById('page');
-    let going = false, real = false;
-    d.addEventListener('click', async (e) => {
+    let real = false;
+    d.addEventListener('click', (e) => {
       const b = e.target.closest?.('button[data-theme]');
-      if (going && !real) { e.stopPropagation(); return; }
       if (!b || real || b.getAttribute('aria-pressed') === 'true' || !document.startViewTransition || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
       e.stopPropagation();
-      going = true;
+      for (const x of d.querySelectorAll('.theme')) x.setAttribute('aria-pressed', x === b);   // la pastille répond au doigt ; la page suit
       const c = b.getBoundingClientRect(), o = f.getBoundingClientRect(), p = page.getBoundingClientRect(), id = b.dataset.theme;
       const x = o.left + c.left + c.width / 2 - p.left, y = o.top + c.top + c.height / 2 - p.top;
-      for (const [k, v] of [['--x', x], ['--y', y], ['--far', Math.hypot(Math.max(x, p.width - x), p.height - y) + 160]]) document.documentElement.style.setProperty(k, Math.round(v) + 'px');
+      for (const [k, v] of [['--x', x], ['--y', y], ['--far', Math.hypot(Math.max(x, p.width - x), p.height - y)]]) document.documentElement.style.setProperty(k, Math.round(v) + 'px');
+      // Un second thème choisi en route prend la suite : le navigateur termine le premier sur-le-champ.
       const t = document.startViewTransition(async () => {
-        real = true; b.click(); real = false;   // le vrai clic, celui des Réglages
-        await until(() => d.querySelector(`.theme[data-theme="${id}"][aria-pressed="true"]`));
-        await new Promise(r => setTimeout(r, 90));   // le bandeau et la colonne d'écarts se repeignent
+        real = true; d.querySelector(`.theme[data-theme="${id}"]`).click(); real = false;   // le vrai clic, celui des Réglages
+        await calm(page.firstElementChild.contentDocument);
       });
-      await t.finished.catch(() => {});
-      going = false;
+      t.ready.catch(() => {});
     }, true);
   },
   // Le son et la notification vont ensemble : écouter une note fait arriver un trade qui la mérite. L'affichage suit le système choisi.
@@ -185,32 +190,6 @@ const VIEWS = {
     } });
     f.contentWindow.addEventListener('keydown', e => { if (e.key === 'Escape') e.stopImmediatePropagation(); }, true);   // Échap fermerait l'onglet
     await until(() => f.contentDocument.body?.dataset.step === 'play');
-  },
-  async sell() {
-    const mine = Array.from({ length: 11 }, (_, i) => ({ instance: 'c' + i, serial: null, on: i === 1, price: i === 1 ? 3550 : 0 }));
-    answers['ronote:sale-copies'] = () => ({ quote: { fee: 30, minFee: 1, floor: 10, best: 3596, owned: 12, held: 1, rap: 3542, copies: mine.map(c => ({ ...c })) } });
-    const sell = async (m) => {
-      await new Promise(r => setTimeout(r, 300));
-      const hit = mine.filter(c => m.only.includes(c.instance));
-      hit.forEach(c => { c.on = !m.off; c.price = m.off ? 0 : m.price; });
-      return { ok: true, total: hit.length };
-    };
-    mock.runtime.sendMessage = async (m) => (answers[m.type] || (m.only ? sell : () => ({})))(m);
-    const thumbs = await json('thumbs.json');
-    // La page d'un objet, aux tailles de Roblox : l'aperçu, le nom, le prix. RoNote pose son panneau au-dessus de la liste des exemplaires.
-    document.body.className = 'item';
-    document.body.insertAdjacentHTML('afterbegin', `<div class="fiche"><img alt="" src="${thumbs['19027209'] || ''}"><div><h1>Perfectly Legitimate Business Hat</h1><p>By <b>Roblox</b></p>
-      <dl><dt>Best Price</dt><dd>3,596 R$</dd><dt>Owned</dt><dd>12 copies</dd></dl></div></div>`);
-    document.body.insertAdjacentHTML('beforeend', '<p class="aussi">Different items to sell? <button type="button">Bulk sell</button> lists them all at once, from the popup.</p>');
-    document.querySelector('.aussi button').addEventListener('click', () => tell({ nav: 'bulk' }));
-    document.querySelector('.fiche').insertAdjacentHTML('afterend', `<div id="item-details-limited-inventory-container"><div class="item-details-limited-inventory">${'<div class="item-details-limited-inventory-row"></div>'.repeat(11)}</div></div>`);
-    history.replaceState(null, '', '/catalog/19027209/Perfectly-Legitimate-Business-Hat');
-    // « Roblox's list » rouvre la liste de Roblox et peut recharger la page : ni l'une ni l'autre n'existe ici.
-    const sheet = new CSSStyleSheet(), attach = Element.prototype.attachShadow;
-    sheet.replaceSync('[data-native]{display:none!important}');
-    Element.prototype.attachShadow = function (o) { const root = attach.call(this, o); root.adoptedStyleSheets = [sheet]; return root; };
-    await new Promise((ok, ko) => document.head.append(Object.assign(document.createElement('script'), { src: ROOT + 'src/content/item-sell.js', onload: ok, onerror: ko })));
-    await until(() => document.querySelector('#item-details-limited-inventory-container').previousElementSibling);
   }
 };
 if (Object.hasOwn(VIEWS, view)) {

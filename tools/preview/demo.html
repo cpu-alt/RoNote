@@ -82,11 +82,12 @@
       else if (el) tell({ nav: el.dataset.tab || el.dataset.goTab });
     }, true));
     // Le site pilote la démo au fil de sa page : {ronoteDemo: {tab, click: [sélecteurs]}} montre un onglet du popup, puis
-    // clique dans l'ordre (ouvrir une fiche, passer en vente groupée ; un nombre = une pause en ms). Un sélecteur précédé de « ? » est facultatif : on
+    // clique dans l'ordre (ouvrir une fiche, passer en vente groupée ; un nombre = une pause en ms, [champ, texte] = l'écrire). Un sélecteur précédé de « ? » est facultatif : on
     // le clique s'il est là dans la seconde, sinon on passe. Une demande plus récente annule la précédente.
     let run = 0;
     addEventListener('message', async (e) => {
       const go = e.source === parent && e.origin === location.origin && e.data?.ronoteDemo;
+      if (go?.ring) { globalThis.__ronoteMock.demoRing?.(); return; }
       if (go?.accepted) {   // « un partenaire vient d'accepter » : le banc déplace le trade, le popup relit son état
         globalThis.__ronoteMock.demoAccepted?.();
         return;
@@ -100,6 +101,12 @@
       d.querySelector(`.tab[data-tab="${go.tab}"]`)?.click();
       for (const item of Array.isArray(go.click) ? go.click : []) {
         if (typeof item === 'number') { await new Promise(r => setTimeout(r, Math.min(item, 3000))); if (mine !== run) return; continue; }   // une pause, en ms
+        if (Array.isArray(item)) {   // [champ, texte] : écrit dedans, lettre à lettre
+          const [sel, text] = item.map(String);
+          if (!await until(() => d.querySelector(sel))) return;
+          for (let n = 1; n <= Math.min(text.length, 24) && mine === run; n++) { const field = d.querySelector(sel); if (!field) return; field.value = text.slice(0, n); field.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 45)); }
+          if (mine !== run) return; continue;
+        }
         if (typeof item !== 'string') return;
         const opt = item.startsWith('?'), sel = opt ? item.slice(1) : item;
         if (await until(() => d.querySelector(sel), opt ? 20 : 200)) d.querySelector(sel).click();
@@ -145,8 +152,8 @@
       page.contentWindow.chrome = mock;
       const d = page.contentDocument;
       d.open();
-      // La croix du Studio fermerait l'onglet : le retour est au-dessus.
-      d.write(html.replace('<head>', `<head><base href="${base}"><style>#close{display:none!important}</style>`));
+      // La croix du Studio fermerait l'onglet : le retour est au-dessus. Liquid Glass : pas montré tant que les stores ne l'ont pas (aussi dans demo-extra.js).
+      d.write(html.replace('<head>', `<head><base href="${base}"><style>#close{display:none!important}[data-theme=glass],label:has([name=uiTheme][value=glass]),#glass-row{display:none!important}</style>`));
       d.close();
       if (hash) setTimeout(() => {   // le chemin d'un lien du menu
         const a = Object.assign(d.createElement('a'), { href: '#' + hash, hidden: true });

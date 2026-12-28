@@ -820,7 +820,7 @@ function settle(c, yes) {
 }
 // Ce qui arrive à un trade dans la démo est dit à la page qui l'embarque (demo.html pose `demoEvent`) : elle en fait la
 // notification que l'extension enverrait.
-const SAID = { accept: 'completed', accepted: 'outbound_accepted', declined: 'outbound_declined' };   // un trade qu'on refuse soi-même ne notifie rien
+const SAID = { accept: 'completed', accepted: 'outbound_accepted', declined: 'outbound_declined', received: 'inbound' };   // un trade qu'on refuse soi-même ne notifie rien
 async function demoTell(type, card) {
   if (!card || !mockChrome.demoEvent) return;
   const who = card.partner?.displayName || '';
@@ -829,6 +829,8 @@ async function demoTell(type, card) {
 }
 // Un partenaire accepte un trade envoyé, sans que le visiteur ait rien fait : il quitte les envoyés et rejoint les terminés.
 mockChrome.demoAccepted = () => settle(CARDS.outbound[0], true);
+// La notification d'une offre qui arrive, demandée par la page : rien ne change dans les listes.
+mockChrome.demoRing = () => demoTell('received', ALL_CARDS.inbound[0]);
 mockChrome.demoSwitch = (id) => {
   const k = STATE.accounts.findIndex(a => a.id === Number(id));
   if (k < 0) return false;
