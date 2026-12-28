@@ -70,7 +70,7 @@ const seeded = () => Object.fromEntries(['inbound', 'outbound', 'completed', 'in
   .map(k => [k, { seen: [], newest: 0, seededAt: 1, belowMark: 0 }]));
 function preset(state = {}) {
   store.clear();
-  store.set('settings', { enabled: true, useRolimons: false, trackPortfolio: false, desktopNotifications: false, sound: false });
+  store.set('settings', { enabled: true, useRolimons: false, trackPortfolio: false, desktopNotifications: false, sound: false, pollSeconds: 30, pollV: 2 });
   store.set('state', { userId: 1, userName: 'me', meCheckedAt: Date.now(), ...state });
   store.set('streams', seeded());
   calls = [];
@@ -648,6 +648,43 @@ console.log('\nLes notes jouent vraiment, pour chaque son et chaque famille');
   check('note 3 = le son tel quel', count(gradeTone(3, 'grow', 'coins')) === count('coins'));
   check('qui grandit : très bon a plus de notes que très mauvais', count(gradeTone(5, 'grow', 'ping')) > count(gradeTone(1, 'grow', 'ping')));
   delete globalThis.window;
+}
+
+console.log('\nUn trade reçu n’attend pas le reste (28 déc.)');
+{
+  const api = await import(new URL('../src/common/api.js', import.meta.url).href);
+  const { withDefaults } = await import(new URL('../src/common/state.js', import.meta.url).href);
+  const them = { id: 9, name: 'bob', displayName: 'bob' }, me = { id: 1 };
+  const row = (id, status, age) => ({ id, user: them, status, isActive: status === 'Open', created: new Date(Date.now() - age).toISOString() });
+  const item = (assetId) => [{ id: assetId, assetId, name: 'I' + assetId, recentAveragePrice: 100 }];
+  let countered = false, chat = 0;
+  preset();
+  store.set('settings', { ...store.get('settings'), desktopNotifications: true, pollSeconds: 5 });
+  const shown = [];
+  const create = chrome.notifications.create;
+  chrome.notifications.create = async (id) => { shown.push(id); return id; };
+  route = async (url, json) => {
+    if (url.includes('thumbnails')) return new Response('{}', { status: 429, headers: { 'retry-after': '30' } });
+    if (url.includes('platform-chat-api')) { chat++; await sleep(20000); }
+    if (/\/trades\/Outbound\?/.test(url)) return json({ data: countered ? [] : [row(555, 'Open', 6e4)] });
+    if (/\/trades\/Inactive\?/.test(url)) return json({ data: countered ? [row(555, 'Countered', 6e4)] : [] });
+    if (/\/trades\/Inbound\?/.test(url)) return json({ data: countered ? [row(777, 'Open', 0)] : [] });
+    if (/v1\/trades\/777/.test(url)) return json({ ...row(777, 'Open', 0), offers: [{ user: me, robux: 0, userAssets: item(11) }, { user: them, robux: 0, userAssets: item(12) }] });
+    return null;
+  };
+  await import(SW + '?run=vite');
+  await waitFor(() => chat > 0);                  // la première vérification est finie, les messages traînent
+  api.getUserHeadshot(4242).catch(() => {});      // et Roblox vient de refuser une photo pour 30 s
+  await waitFor(() => api.rateHolds().thumbs > 20000);
+  countered = true;
+  const t0 = Date.now();
+  const got = await waitFor(() => shown.some(id => id.endsWith(':777')), 12000);
+  check(`photos refusées et messages lents : le trade est annoncé à la vérification suivante (${((Date.now() - t0) / 1000).toFixed(1)} s)`, got && Date.now() - t0 < 9000);
+  check('à 5 s, une contre-offre est annoncée comme telle', shown.includes('ronote:counter:777') && !shown.includes('ronote:inbound:777'));
+  chrome.notifications.create = create;
+  route = null;
+  api.clearRateHolds();
+  check('cadence : le 30 s d’office passe à 10 s, un choix reste', [withDefaults({ pollSeconds: 30 }), withDefaults({ pollSeconds: 60 }), withDefaults({ pollSeconds: 30, pollV: 2 })].map(s => s.pollSeconds).join() === '10,60,30');
 }
 
 console.log(`\n${passed} réussis, ${failed} échoués.`);

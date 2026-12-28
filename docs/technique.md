@@ -1046,10 +1046,16 @@ seule alerte. Un trade résolu par le tracker est marqué « déjà vu » sur le
 
 ### Cadence de vérification
 
-Le minimum garanti par l'API `alarms` est de **30 secondes**. Les valeurs
-inférieures (10 s / 15 s) fonctionnent « au mieux », tant que le navigateur garde le
-service worker éveillé : c'est pour ça que 30 s est la valeur recommandée : elle est
-**garantie**, y compris après mise en veille de l'extension.
+10 s d'office depuis le 28 décembre (30 s avant ; `pollV` distingue l'ancien réglage d'office d'un choix). L'API `alarms` ne
+garantit que **30 secondes** : entre deux, une minuterie relance la vérification, et ses propres lectures gardent le service
+worker éveillé.
+
+Mesuré sur un faux Roblox, cadence de 5 s, du trade créé à la notification : au calme 4,6 s ; 160 photos en cours, plus de 45 s ;
+une photo refusée (429, 30 s), 35 s ; messages lents de 20 s, 25 s. Trois causes, corrigées le 28 décembre (4 à 6 s partout) :
+- une seule file pour tout roblox.com. `gateFor` (`common/api.js`) en donne une par service : `watch` (listes, détail v1, identité),
+  `trades-v2`, `inventories`, `thumbs`, le reste. Un 429 ne ferme que la sienne ;
+- la vérification tenait son verrou pendant le portefeuille, les messages, les ventes et les deals : c'est `chores`, après elle ;
+- la fiche attendait ses images : 1,5 s au plus (`PICS_MS`), elles la rejoignent ensuite.
 
 ---
 

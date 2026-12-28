@@ -22,6 +22,9 @@ export function withDefaults(s) {
     stored.notifyUntrackedOutbound = !!stored.watchDeclined;
     delete stored.watchDeclined;
   }
+  // 28 dec. : 30 s etait la cadence d'office, enregistree chez tout le monde. Un autre choix ne bouge pas.
+  if (stored.pollSeconds === 30 && !stored.pollV) stored.pollSeconds = DEFAULTS.pollSeconds;
+
   // Migration v2 -> v3 : la base « rolimons » s'appelle desormais « value ».
   if (stored.valueBasis === 'rolimons') stored.valueBasis = 'value';
 

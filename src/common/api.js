@@ -46,7 +46,7 @@ const ROBLOX_TABS = 'https://www.roblox.com/*';
  * vaut pour l'hote entier : la porte se ferme pour tout le monde le temps
  * demande, au lieu de laisser chaque appel suivant aller le chercher.
  */
-const MAX_INFLIGHT = { 'roblox.com': 5, 'trades-v1': 8, 'sales': 2, "rolimons.com": 2, 'www.rolimons.com': 1 };
+const MAX_INFLIGHT = { 'roblox.com': 5, 'watch': 4, 'trades-v2': 4, 'inventories': 4, 'thumbs': 4, 'trades-v1': 8, 'sales': 2, "rolimons.com": 2, 'www.rolimons.com': 1 };
 
 /**
  * Plafond de cadence, en requetes par minute et par hote.
@@ -64,6 +64,13 @@ const RATE = {
   // Mesuré le 25 déc. (en-têtes x-ratelimit) : trades v1, liste et détail, 500/min ; trades v2, 50/min. « Mon année »
   // relit tout par la v1, avec sa propre porte ; la surveillance garde le reste.
   'trades-v1':        { start: 470, min: 60 },
+  // 28 déc. (« super lent pour recevoir les trades ») : tout Roblox passait par une seule file. Des photos ou des
+  // inventaires en cours, et un trade reçu attendait plus de 45 s ; une photo refusée, 35 s. Chaque service a la sienne,
+  // comme chez Roblox. `watch` : les listes de trades, leur détail v1 et l'identité, rien d'autre.
+  'watch':            { start: 120, min: 40, keep: 0 },
+  'trades-v2':        { start: 48, min: 10, keep: 3 },
+  'inventories':      { start: 90, min: 15, keep: 3 },
+  'thumbs':           { start: 90, min: 15, keep: 3 },
   // Relevé le 25 déc. : la vente (marketplace-sales) a sa limite à elle, 50/min, que la page Roblox entame aussi.
   // Chaque réponse dit ce qui reste : à 3 (`keep`), on attend la minute suivante au lieu de prendre un 429.
   'sales':            { start: 48, min: 10, keep: 3 },
@@ -79,8 +86,11 @@ const gates = new Map();
 function gateFor(url, as = '') {
   let host = as || 'roblox.com';
   if (!as) try {
-    const h = new URL(url).hostname;
-    host = h === 'www.rolimons.com' ? h : h.endsWith('rolimons.com') ? 'rolimons.com' : 'roblox.com';
+    const { hostname: h, pathname: p } = new URL(url);
+    host = h === 'www.rolimons.com' ? h : h.endsWith('rolimons.com') ? 'rolimons.com'
+      : h === 'thumbnails.roblox.com' ? 'thumbs'
+      : h === 'trades.roblox.com' ? (p.endsWith('/tradableItems') ? 'inventories' : p.startsWith('/v2/') ? 'trades-v2' : 'watch')
+      : p.endsWith('/users/authenticated') ? 'watch' : 'roblox.com';
   } catch { /* url relative : Roblox */ }
   let g = gates.get(host);
   if (!g) {
@@ -138,7 +148,7 @@ function holdBack(url, seconds, as = '') {
 
 /** Ce que Roblox dit qu'il reste dans la minute : presque rien, et la porte attend sa remise à zéro. */
 function noteQuota(url, res, gate) {
-  const left = res.headers.get('x-ratelimit-remaining'), g = gateFor(url, gate);
+  const left = res.headers?.get?.('x-ratelimit-remaining'), g = gateFor(url, gate);
   if (left && Number(left) < (RATE[g.host].keep ?? 25)) g.holdUntil = Math.max(g.holdUntil, Date.now() + (Number(res.headers.get('x-ratelimit-reset')) || 10) * 1000);
 }
 
@@ -291,7 +301,7 @@ async function apiGet(url, { allowRelay = true, retryOn429 = true, retryOnCsrf =
   }
 
   // Bientôt au bout du quota annoncé : on attend la minute suivante au lieu d'aller chercher le 429.
-  if (gate && res?.ok) noteQuota(url, res, gate);
+  if (res?.ok && gateFor(url, gate).host !== 'roblox.com') noteQuota(url, res, gate);
   if (res?.ok) return res.json();
 
   // Roblox limite le debit par salves courtes. Une seule attente suffit

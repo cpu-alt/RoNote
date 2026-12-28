@@ -314,7 +314,7 @@ async function postTradeAds(force = false) {
   return runTradeAds({ inputs: tradeAdsInputs, force });   // lus seulement si un site est dû
 }
 
-const FAST_OTHERS_MS = 15e3;          // mode 5 s : sortants, terminés, inactifs et messages lus toutes les 15 s
+const FAST_OTHERS_MS = 15e3;          // mode 5 s : sortants, terminés et messages lus toutes les 15 s
 let lastMessagesAt = 0;
 const stepAt = {};                    // dernière lecture de chaque liste (en mémoire : pas une écriture d'état par passage)
 
@@ -869,7 +869,7 @@ async function tick(reason = 'manual') {
   // le considere perdu et on repart.
   if (runningSince && Date.now() - runningSince < TICK_STALE_MS) return;
   runningSince = Date.now();
-  let settings = null;
+  let settings = null, after = null;
   try {
     settings = await getSettings();
     setLang(settings.lang);
@@ -932,12 +932,12 @@ async function tick(reason = 'manual') {
       [settings.watchInbound, stepInbound, 'inbound'],
       [settings.watchCompleted, stepCompleted, 'completed']
     ];
-    // 14 déc. : à 5 s (« rapide »), seuls les trades REÇUS sont lus à chaque passage ; les autres listes
-    // toutes les 15 s, comme à 15 s. Autant de requêtes vers Roblox qu'à 10 s, et l'offre reçue arrive 2× plus vite.
+    // À 5 s (« rapide »), les trades reçus à chaque passage, et avec eux les inactifs : c'est là qu'un trade contré
+    // se voit, sans quoi la contre-offre était annoncée comme une offre ordinaire (28 déc.). Le reste toutes les 15 s.
     const fast = (Number(settings.pollSeconds) || 30) < 10 && reason !== 'manual';
     for (const [enabled, step, kind] of steps) {
       if (!enabled) continue;
-      if (fast && kind !== 'inbound' && Date.now() - (stepAt[kind] || 0) < FAST_OTHERS_MS) continue;
+      if (fast && kind !== 'inbound' && kind !== 'inactive' && Date.now() - (stepAt[kind] || 0) < FAST_OTHERS_MS) continue;
       stepAt[kind] = Date.now();
       // Si l'etape echoue APRES avoir lu sa page, les trades qu'elle venait de
       // decouvrir etaient deja marques « vus » : jamais notifies, sans un mot.
@@ -1007,13 +1007,33 @@ async function tick(reason = 'manual') {
     await commitStore(state, streams);
     await setBadge(state.inboundCount, settings, !!state.lastError);   // une étape a échoué (429, réseau) : le « ! » reste
 
+    after = () => chores(ctx);
+  } catch (e) {
+    console.error('[RoNote] tick:', e);
+  } finally {
+    releaseStore();
+    runningSince = 0;
+    if (settings) scheduleSoftTick(settings);
+  }
+  // La verification suivante n'attend pas ce qui suit : Rolimon's ou les messages mettaient parfois plus de temps que
+  // la cadence, et un trade recu pendant ce temps attendait la fin (28 dec.).
+  if (after) await after();
+}
+
+let choresSince = 0;
+/** Ce qui ne presse pas, apres chaque verification : un seul a la fois. */
+async function chores({ settings, state, me, cat }) {
+  if (choresSince && Date.now() - choresSince < TICK_STALE_MS) return;
+  const mine = choresSince = Date.now();
+  try {
     // Portefeuille : chiffres du moment, liste des objets, historique Rolimon's.
-    // Le plus souvent rien n'est du : l'etat vient d'etre ecrit, inutile de
-    // le reecrire a l'identique.
+    // Une autre verification a pu ecrire l'etat entre-temps : on n'y pose que les champs du portefeuille.
     if (settings.useRolimons && settings.trackPortfolio) {
       const before = portfolioSig(state);
-      await refreshPortfolio(state, settings, ctx.cat);
-      if (portfolioSig(state) !== before) await commitStore(state, streams, { writeStreams: false });
+      await refreshPortfolio(state, settings, cat);
+      if (portfolioSig(state) !== before) await editStore((s) => {
+        if (Number(s.userId) === Number(state.userId)) for (const k of PORTFOLIO_FIELDS) if (state[k] !== undefined) s[k] = state[k];
+      });
     }
     await saveDetailCache();
     // Contribution au réseau Neuronal (option) : rien que du déjà lu, voir neuronal.js.
@@ -1035,17 +1055,13 @@ async function tick(reason = 'manual') {
       await safe(() => checkMessages(settings, me.id));
     }
     // Ventes : une requête par minute au plus. Un item parti n'est plus à proposer dans l'éditeur.
-    if (await safe(() => checkSales(settings, me.id, ctx.cat), false)) dropCollectibles(me.id);
+    if (await safe(() => checkSales(settings, me.id, cat), false)) dropCollectibles(me.id);
     // Deals Rolimon's sous mes critères (option) : en direct avec RoNote premium Deals.
-    if (settings.dealAlerts) await safe(async () => checkDealAlerts(settings, ctx.cat, await premiumHas('roli_deals')));
+    if (settings.dealAlerts) await safe(async () => checkDealAlerts(settings, cat, await premiumHas('roli_deals')));
     else await safe(() => checkDealAlerts(settings));
   } catch (e) {
-    console.error('[RoNote] tick:', e);
-  } finally {
-    releaseStore();
-    runningSince = 0;
-    if (settings) scheduleSoftTick(settings);
-  }
+    console.error('[RoNote] chores:', e);
+  } finally { if (choresSince === mine) choresSince = 0; }
 }
 
 /**

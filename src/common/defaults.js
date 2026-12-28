@@ -13,7 +13,8 @@ export const DEFAULTS = {
   neuronalAsked: false,       // la question « rejoindre la carte Neuronal ? » a eu sa reponse (installation ou mise a jour)
   neuronalJoinAt: 0,          // « Contribuer » cliqué : le worker finit le travail si le popup s'est ferme sur la demande de permission
 
-  pollSeconds: 30,            // 30s = cadence fiable (les alarmes MV3 sont limitees a 30s)
+  pollSeconds: 10,            // l'alarme MV3 ne garantit que 30 s ; entre deux, le worker reste eveille par ses propres lectures
+  pollV: 2,                   // 28 dec. : la cadence d'office passe de 30 a 10 s (withDefaults) ; un 30 choisi ensuite est garde
 
   // --- Flux surveilles ---------------------------------------------------
   watchInbound: true,         // nouveaux trades recus

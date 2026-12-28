@@ -238,6 +238,7 @@ const analysisSig = (cat, settings) =>
     settings?.valueSource || 'rolimons', cat?.ruTs || 0, 4].join('|');   // 4 : RoUtility toujours affiché en mode « les deux » (30 nov.)
 
 /** Fiche complete a partir d'un detail deja recupere (aucun appel superflu). */
+const PICS_MS = 1500;   // une notification n'attend pas ses images plus longtemps
 export async function makeCard(detail, kind, myId, cat, settings, prev = null) {
   // 1) Assets qu'aucune table ne connait : depuis la bascule des visages en
   //    bundles, l'objet echange peut n'etre que le CONTENU d'un bundle. On
@@ -272,11 +273,12 @@ export async function makeCard(detail, kind, myId, cat, settings, prev = null) {
 
   // Vignettes et portrait en parallele : ce sont des conforts, ils ne doivent
   // jamais faire perdre la carte ni retarder les deux autres appels.
-  const [headshot, thumbs] = await Promise.all([
+  const pics = Promise.all([
     // Portrait deja connu (fiche precedente du meme trade) : pas de nouvel appel.
     partner.id ? (prev?.headshot || safe(() => api.getUserHeadshot(partner.id), null)) : null,
     safe(() => resolveThumbs(items.map(thumbKeysFor)), [])
   ]);
+  const [headshot, thumbs] = await Promise.race([pics, new Promise(r => setTimeout(r, PICS_MS, [null, null]))]);
   items.forEach((it, i) => { it.thumb = thumbs?.[i] || null; });
 
   const card = {
@@ -296,6 +298,13 @@ export async function makeCard(detail, kind, myId, cat, settings, prev = null) {
   const old = memDetails.get(card.tradeId)?.card;
   memDetails.set(card.tradeId, { at: Date.now(), sig: analysisSig(cat, settings), detail, card });
   if (!old || stableJson(old) !== stableJson(card)) dirtyIds.add(card.tradeId);
+  // Images arrivées trop tard pour la notification : la fiche gardée les prend, le popup les montrera.
+  if (!thumbs) pics.then(([face, list]) => {
+    card.headshot = face;
+    items.forEach((it, i) => { it.thumb = list?.[i] || null; });
+    dirtyIds.add(card.tradeId);
+    saveDetailCacheSoon();
+  });
   return card;
 }
 
