@@ -33,7 +33,7 @@ import {
   sendRoom, dayKey, ownerId, allBlocks, FLOW_ICONS, cleanMark, hasAlt, altsOf, usedBlocks,
   dressOf, dressPreview, DRESS_DY, DRESS_SHARES, DRESS_KINDS, DRESS_ORDERS, DAY_LIMIT, FREE_DAY, paceSeen
 } from '../common/mass.js';
-import { SEND_LIMIT, sentWindow } from '../common/state.js';
+import { SEND_LIMIT, sentTimes } from '../common/state.js';
 import { vaultOf, openSecret, massSecret, holdForMass, releaseMass, secretFromPassword, keepOpen } from '../common/totp.js';
 import { pwField } from '../common/pwfield.js';
 import { openSetupBeside } from '../common/autocode-beside.js';
@@ -1554,7 +1554,7 @@ function bodyOf(b) {
           tt('Ghost : seulement dans la liste Neuronal.'))
         + group('coin', tt('Inventaire minimum'), minv())
         + row('pulse', tt('Attendre les nouveaux profils, sans s’arrêter'), toggle('watch', b.watch !== false), tt(b.watch !== false
-          ? 'RoNote commence par les profils les plus récents, puis relit la liste toutes les 2 minutes et envoie à chaque nouveau profil, sans s’arrêter : seulement quand tu l’arrêtes. À 100 trades sur 24 h (la limite de Roblox), il attend qu’une place se libère.'
+          ? 'RoNote commence par les profils les plus récents, puis relit la liste toutes les 2 minutes et envoie à chaque nouveau profil, sans s’arrêter : seulement quand tu l’arrêtes. À 100 trades sur 24 h (la limite de Roblox), il attend la fin des 24 h.'
           : 'Décoché : la source s’arrête une fois la liste vidée.'))
         + row('ban', tt('Exclure les comptes de stockage'), toggle('noStorage', b.noStorage !== false))
         + exts(b, [limit(tt('Joueurs contactés, au plus'), tt(b.watch !== false ? 'Au départ, ce nombre de joueurs au plus, les plus récents d’abord ; ensuite, chaque nouveau profil.' : 'Cette source s’arrête après ce nombre de joueurs, les plus récents d’abord.'))]);
@@ -1657,7 +1657,7 @@ function bodyOf(b) {
           : 'À la première limite atteinte, ou quand il n’y a plus personne à contacter. Tu peux l’arrêter à tout moment.'))
         + (endless ? '' : row('flag', tt('Nombre de trades'), words(tt('{n} au plus'), { n: numIn('maxTrades', b.maxTrades, { min: 1, max: MAX_TRADES }) })))
         + row('calendar', tt('Durée'), words(tt('{n} h au plus'), { n: numIn('maxHours', b.maxHours ?? 0, { min: 0, max: 72 }) }), tt('Comptée depuis le lancement, pauses comprises. 0 = pas de limite de durée.'))
-        + sec('', tt('Sur 24 heures'), tt('Roblox en accepte 100, ceux faits à la main compris. Baisse cette limite pour garder des trades pour toi : une fois atteinte, l’envoi attend qu’une place se libère.'))
+        + sec('', tt('Sur 24 heures'), tt('Roblox en accepte 100, ceux faits à la main compris. Baisse cette limite pour garder des trades pour toi : une fois atteinte, l’envoi attend la fin des 24 h.'))
         + row('shield', tt('Trades sur 24 h'), words(tt('{n} au plus'), { n: numIn('dayMax', b.dayMax ?? DAY_LIMIT, { min: 1, max: DAY_LIMIT, inc: 5 }) }))
         + (S.free ? `<p class="insp-note">${esc(tt('Sans Insider ni Elite, le Mass send envoie {n} offres par 24 h au plus.', { n: FREE_DAY }))}</p>` : '')
         + sec('', tt('Le même joueur'), tt('Un joueur déjà contacté par un mass send est sauté pendant ce temps.'))
@@ -2185,7 +2185,7 @@ function whyBars(j) {
 
 /* ---------------------------------- stats ---------------------------------- */
 /**
- * Le panneau Stats (16 déc., MYd) : la limite de Roblox (100 trades sur 24 h glissantes, tous envois confondus), ce qui
+ * Le panneau Stats (16 déc., MYd) : la limite de Roblox (100 trades par fenêtre de 24 h, tous envois confondus), ce qui
  * peut encore partir aujourd'hui, et les trades du mass send par jour. Rien de neuf à demander : `state.sentAt` (tenu par
  * le service worker) et `massDays` (background/mass.js) sont déjà dans le stockage.
  */
@@ -2209,12 +2209,12 @@ function renderStats() {
       <b class="st-n">${r.sent}<small> / ${r.limit}</small></b>
       <span class="bar-p"><i style="width:${Math.min(100, (r.sent / r.limit) * 100)}%"></i></span>
       <small>${esc([r.left ? tt('{n} places libres', { n: r.left }) : tt('Limite atteinte'),
-        r.nextFree ? tt('une place revient à {t}', { t: hm(r.nextFree) }) : ''].filter(Boolean).join(' · '))}</small>
+        r.reset ? tt('les 100 reviennent à {t}', { t: hm(r.reset) }) : ''].filter(Boolean).join(' · '))}</small>
     </div>
     <div class="st-card">
       <span class="st-h">${esc(tt('Encore possible aujourd’hui'))}</span>
       <b class="st-n">${r.room}</b>
-      <small>${esc(r.freed ? tt('{left} places libres, et {freed} qui reviennent avant minuit', { left: r.left, freed: r.freed }) : tt('jusqu’à minuit, d’après la limite de Roblox'))}</small>
+      <small>${esc(r.fresh ? tt('{left} places libres, puis 100 nouvelles à {t}', { left: r.left, t: hm(r.reset) }) : tt('jusqu’à minuit, d’après la limite de Roblox'))}</small>
     </div>
     <div class="st-card">
       <span class="st-h">${esc(tt('Reste à envoyer'))}</span>
@@ -2232,7 +2232,7 @@ function renderStats() {
 }
 async function loadStats() {
   const g = await B.storage.local.get(['state', 'massDays']).catch(() => ({}));
-  S.sent24 = sentWindow(g.state); S.days = g.massDays || {};
+  S.sent24 = sentTimes(g.state); S.days = g.massDays || {};
   renderStats();
 }
 
@@ -2977,7 +2977,7 @@ async function boot() {
   S.statsOpen = !!localStorage.getItem('ronote.mass.stats');
   loadStats();
   // Un envoi qui part (state.sentAt, massDays) ou un envoi qui avance (massJob) : les chiffres suivent ; et chaque minute, l'heure tourne.
-  onStoredChange(['state', 'massDays'], 1000, (v) => { if ('state' in v) S.sent24 = sentWindow(v.state); if ('massDays' in v) S.days = v.massDays || {}; renderStats(); });
+  onStoredChange(['state', 'massDays'], 1000, (v) => { if ('state' in v) S.sent24 = sentTimes(v.state); if ('massDays' in v) S.days = v.massDays || {}; renderStats(); });
   setInterval(renderStats, 60e3);
   B.storage?.onChanged?.addListener((c, area) => { if (Object.keys(c).some(k => k.startsWith('autoCode'))) refreshAuth(); });
   onStoredChange(['settings'], 250, (v) => { S.neuronal = !!v.settings?.neuronalLookup; if (block()?.type === 'discovery') renderInspector(); });

@@ -2067,10 +2067,10 @@ function dayChange(series) {
   return { delta: last.v - ref.v, pct: ((last.v - ref.v) / ref.v) * 100 };
 }
 
-/** Trades envoyés sur 24 h glissantes, face à la limite de Roblox : la plus vieille place revient 24 h après. */
+/** Trades envoyés, face à la limite de Roblox : les 100 reviennent d'un coup, 24 h après le premier (common/send-window.js). */
 function quotaHtml(sent) {
   const n = sent.length, left = Math.max(0, SEND_LIMIT - n);
-  const free = sent.length ? t('une place se libère {when}', { when: untilHtml(sent[0] + 864e5) }) : '';
+  const free = sent.length ? t('les 100 reviennent {when}', { when: untilHtml(sent[0] + 864e5) }) : '';
   const tone = left === 0 ? 'loss' : left <= 10 ? 'warn' : '';
   return `<div class="w-fact h-quota" data-tone="${tone}" title="${escapeHtml(t('Les contre-offres ne comptent pas dans la limite de Roblox.'))}">
     <span>${t('Trades envoyés · 24 h')}</span>

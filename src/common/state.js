@@ -2,6 +2,7 @@ import { B } from './shim.js';
 import { DEFAULTS } from './defaults.js';
 import { schedulePush, settingsLock, stampChanges, LEAVE_KEYS } from './sync.js';
 import { serialQueue, stableJson } from './utils.js';
+import { openWindow, pruneSends } from './send-window.js';
 
 const KEY_SETTINGS = 'settings';
 const KEY_STATE    = 'state';
@@ -165,21 +166,20 @@ export function withStateDefaults(st) {
   };
 }
 
-/* Trades envoyés sur 24 h glissantes : Roblox bloque l'envoi vers 100, sans afficher de compteur. */
-export const SEND_LIMIT = 100;
+/* Trades envoyés, face à la limite de Roblox (send-window.js), qu'il n'affiche nulle part. */
+export { SEND_LIMIT } from './send-window.js';
 const DAY_MS = 864e5;
 
 const recent = (map, now) => Object.fromEntries(Object.entries(map || {}).filter(([, t]) => now - t < DAY_MS));
 
-/** Retient l'envoi `id` (créé à `at`) dans `st.sentAt[uid]`, et oublie ce qui a plus de 24 h.
+/** Retient l'envoi `id` (créé à `at`) dans `st.sentAt[uid]`, qui garde la fenêtre en cours et celle d'avant.
  *  Une contre-offre (`noteCounterSent`) n'y entre pas : la limite de Roblox ne la compte pas (MYd, 8 déc.). */
 export function noteSent(st, uid, id, at = Date.now(), now = Date.now()) {
   if (!uid || !id || !(now - at < DAY_MS)) return;
   if (st.sentCounters?.[uid]?.[id]) return;
   const all = st.sentAt ||= {};
-  const mine = recent(all[uid], now);
-  mine[id] ??= at;
-  all[uid] = mine;
+  if (all[uid]?.[id]) return;
+  all[uid] = pruneSends({ ...all[uid], [id]: at });
 }
 
 /** `id` est une contre-offre que j'ai faite : retirée du compteur, et gardée de côté pour que la liste
@@ -193,9 +193,18 @@ export function noteCounterSent(st, uid, id, at = Date.now(), now = Date.now()) 
   if (st.sentAt?.[uid]) delete st.sentAt[uid][id];
 }
 
-/** Les heures des envois du compte connecté encore dans la fenêtre, de la plus ancienne à la plus récente. */
-export const sentWindow = (st, now = Date.now()) =>
-  Object.values(st?.sentAt?.[st?.userId] || {}).filter(t => now - t < DAY_MS).sort((a, b) => a - b);
+/** Les heures des envois du compte connecté, de la plus ancienne à la plus récente. */
+export const sentTimes = (st) => Object.values(st?.sentAt?.[st?.userId] || {}).sort((a, b) => a - b);
+/** Celles que Roblox compte en ce moment : tout revient 24 h après la première. */
+export const sentWindow = (st, now = Date.now()) => openWindow(sentTimes(st), now);
+
+/** Les envois d'avant ce que RoNote avait noté, relus une fois (sent.js) : ils disent où commence la fenêtre. */
+export function addPastSends(st, uid, past) {
+  const cur = st.sentAt?.[uid] || {}, from = Math.min(Date.now(), ...Object.values(cur));
+  const old = Object.entries(past).filter(([id, at]) => at < from && !st.sentCounters?.[uid]?.[id]);
+  (st.sentAt ||= {})[uid] = pruneSends({ ...Object.fromEntries(old), ...cur });
+  (st.sentRead ||= {})[uid] = Date.now();
+}
 
 /**
  * LE POULS À PART (12 déc.). `state` pèse ~35 Ko (snapshot, liens, suivis) et était réécrit à chaque passage,

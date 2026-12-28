@@ -2,12 +2,12 @@
  * ==========================================================================
  *  LE COMPTEUR D'ENVOIS SUR LES PAGES DE TRADE
  * --------------------------------------------------------------------------
- *  Roblox bloque l'envoi vers 100 trades par 24 h glissantes, sans compteur.
+ *  Roblox bloque l'envoi à 100 trades par fenêtre de 24 h, sans compteur.
  *  Une pastille dans le style des puces de Roblox, au bout du titre :
  *    - liste /trades : « Trades  58 / 100 » ;
  *    - page d'envoi (« Trade with … », ou « Your Inventory » sur l'écran de
  *      counter) : « 58 / 100 envois · 42 restants ».
- *  Au survol : ce qu'il reste et quand la prochaine place se libère. Un point
+ *  Au survol : ce qu'il reste et quand les 100 reviennent. Un point
  *  orange à 10 places, rouge à la limite (rien en temps normal).
  *
  *  Aucune requête : le service worker tient `state.sentAt` (noteSent, voir
@@ -45,13 +45,18 @@
   function draw() {
     if (!shadow) return;
     const now = Date.now();
-    const times = Object.values(st?.sentAt?.[st?.userId] || {}).filter(t => now - t < DAY).sort((a, b) => a - b);
+    // La fenêtre ouverte : même calcul que openWindow (common/send-window.js).
+    let times = [];
+    for (const t of Object.values(st?.sentAt?.[st?.userId] || {}).sort((a, b) => a - b)) {
+      if (!times.length || t >= times[0] + DAY) times = [t]; else times.push(t);
+    }
+    times = times.length && now < times[0] + DAY ? times.slice(0, LIMIT) : [];
     const n = times.length, left = Math.max(0, LIMIT - n);
     const m = n ? Math.max(1, Math.round((times[0] + DAY - now) / 60e3)) : 0;
     const free = m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
     const tone = left === 0 ? '#ff5f66' : left <= 10 ? '#f5a524' : '';
-    const tip = n ? L(`Trades envoyés sur 24 h : ${left} restants · une place se libère dans ${free}`,
-      `Trades sent in 24 h: ${left} left · a slot frees up in ${free}`, `Gesendete Trades in 24 Std.: ${left} übrig · ein Platz wird frei in ${free}`)
+    const tip = n ? L(`Trades envoyés sur 24 h : ${left} restants · les 100 reviennent dans ${free}`,
+      `Trades sent in 24 h: ${left} left · all 100 come back in ${free}`, `Gesendete Trades in 24 Std.: ${left} übrig · alle 100 wieder frei in ${free}`)
       : L('Trades envoyés sur 24 h : Roblox en autorise 100', 'Trades sent in 24 h: Roblox allows 100', 'Gesendete Trades in 24 Std.: Roblox erlaubt 100');
     const tipAll = tip + L(' (contre-offres non comptées)', ' (counter offers not counted)', ' (Gegenangebote nicht gezählt)');
     const text = short ? `${n} / ${LIMIT}`

@@ -86,18 +86,46 @@ const marked = markHeld({ items: [{ assetId: 1 }, { assetId: 2 }, { bundleId: 3 
 check('hold : tout en hold grisé, un exemplaire libre suffit, absent non marqué', JSON.stringify(marked) === '[true,false,true,false]');
 check('hold : sans inventaire, rien n’est marqué', markHeld({ items: [{ assetId: 1 }] }, null).items[0].hold === undefined);
 
-// Compteur des trades envoyés sur 24 h glissantes (accueil) : par compte, dédupliqué, 24 h oubliées.
-const { noteSent, sentWindow } = await import('../src/common/state.js');
-const now = Date.now(), q = { userId: 42 };
-noteSent(q, 42, 1, now - 25 * 3600e3, now);           // trop vieux : ignoré
-noteSent(q, 42, 2, now - 23 * 3600e3, now);
-noteSent(q, 42, 3, now - 3600e3, now);
+// Compteur des trades envoyés : la fenêtre de 24 h de Roblox, ouverte au premier trade, par compte, dédupliqué.
+const { noteSent, sentWindow, addPastSends } = await import('../src/common/state.js');
+const { openWindow, pastSends } = await import('../src/common/send-window.js');
+const { readPastSends } = await import('../src/background/sent.js');
+const now = Date.now(), q = { userId: 42 }, HR = 3600e3;
+noteSent(q, 42, 1, now - 25 * HR, now);               // trop vieux : ignoré
+noteSent(q, 42, 2, now - 23 * HR, now);
+noteSent(q, 42, 3, now - HR, now);
 noteSent(q, 42, 3, now, now);                         // le même trade revu : compté une fois, heure d'origine
 noteSent(q, 7, 4, now, now);                          // un autre compte
-check('compteur 24 h : dédupliqué, par compte, trié', JSON.stringify(sentWindow(q, now)) === JSON.stringify([now - 23 * 3600e3, now - 3600e3]));
-check('compteur 24 h : une place revient après 24 h', sentWindow(q, now + 2 * 3600e3).length === 1);
-noteSent(q, 42, 5, now + 2 * 3600e3, now + 2 * 3600e3);
-check('compteur 24 h : les vieux envois sont oubliés au passage', Object.keys(q.sentAt[42]).join() === '3,5');
+check('compteur : dédupliqué, par compte, trié', JSON.stringify(sentWindow(q, now)) === JSON.stringify([now - 23 * HR, now - HR]));
+check('compteur : tout revient 24 h après le premier envoi', sentWindow(q, now + 2 * HR).length === 0);
+noteSent(q, 42, 5, now + 2 * HR, now + 2 * HR);
+check('compteur : le trade suivant ouvre une fenêtre neuve', sentWindow(q, now + 2 * HR).length === 1);
+noteSent(q, 42, 6, now + 27 * HR, now + 27 * HR);
+check('compteur : seules la fenêtre en cours et celle d’avant sont gardées', Object.keys(q.sentAt[42]).join() === '5,6');
+// Le cas de MYd (28 déc.) : 100 trades dans une fenêtre, la suivante déjà entamée. « Sur 24 h » disait plus de 100.
+const two = [...Array.from({ length: 5 }, (_, i) => now - 26 * HR + i), ...Array.from({ length: 95 }, (_, i) => now - 20 * HR + i), ...Array.from({ length: 27 }, (_, i) => now - HR + i)];
+check('compteur : deux fenêtres ne s’additionnent pas (122 sur 24 h, 27 dans la fenêtre)', two.filter(t => now - t < 864e5).length === 122 && openWindow(two, now).length === 27);
+check('compteur : jamais plus de 100', openWindow(Array.from({ length: 127 }, (_, i) => now - HR + i), now).length === 100);
+
+// Les jours d'avant, relus une fois : ils calent le début de la fenêtre.
+const row = (id, pid, h, status = 'Declined') => ({ id, user: { id: pid }, created: new Date(now - h * HR).toISOString(), status });
+const rows = [row(1, 5, 60), row(2, 6, 40), row(3, 6, 39, 'Countered'), row(4, 6, 38), row(5, 7, 30), row(6, 8, 10)];
+const past = pastSends(rows, new Set([1, 2, 4, 5, 6]));
+check('jours d’avant : mes envois, sans la contre-offre ni le trade reçu', Object.keys(past).join() === '1,2,5,6');
+const w = { userId: 42, sentAt: { 42: { 6: now - 10 * HR, 9: now - 5 * HR } }, sentCounters: { 42: { 5: 1 } } };
+addPastSends(w, 42, past);                             // fenêtres : 60 h, puis 10 h (le 2 est dans la première)
+check('jours d’avant : la fenêtre en cours garde ce qui était noté', sentWindow(w, now).length === 2 && w.sentRead[42] > 0);
+const cold = { userId: 42, sentAt: { 42: { 7: now - 20 * HR, 8: now - HR } } };
+addPastSends(cold, 42, { 1: now - 74 * HR, 2: now - 49 * HR, 3: now - 25 * HR });
+check('jours d’avant : ils disent que la fenêtre a commencé avant ce que RoNote avait noté', sentWindow(cold, now).length === 1);
+{
+  ROUTES['/v1/trades/outbound'].data = [row(6, 8, 10, 'Open')]; ROUTES['/v1/trades/inactive'].data = [row(1, 5, 60), row(5, 7, 30)];
+  roblox = true;
+  check('jours d’avant : rien sans flux assez ancien', await readPastSends({ seen: [1, 5, 6], seededAt: now }, 0) === null);
+  const read = await readPastSends({ seen: [1, 5, 6], seededAt: now - 9 * 864e5 }, 0);
+  check('jours d’avant : lus dans les listes de Roblox', Object.keys(read || {}).join() === '1,5,6');
+  roblox = false;
+}
 
 // Les contre-offres ne comptent pas dans la limite de Roblox (MYd, 8 déc.).
 const { noteCounterSent } = await import('../src/common/state.js');

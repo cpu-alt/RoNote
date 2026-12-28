@@ -86,6 +86,7 @@ try {
   const utils = await import('../src/common/utils.js');
   await import('../src/common/defaults.js');
   await import('../src/common/state.js');
+  await import('../src/common/send-window.js');
   await import('../src/common/filters.js');
   await import('../src/common/tones.js');
   await import('../src/common/totp.js');

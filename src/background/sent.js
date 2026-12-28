@@ -28,6 +28,7 @@ import { serialQueue, eachLimit } from '../common/utils.js';
 import * as api from '../common/api.js';
 import { directionOf } from './streams.js';
 import { itemKeys } from '../common/counter-match.js';
+import { pastSends } from '../common/send-window.js';
 
 const KEY = 'sentLog';
 export const SENT_CAP = 150;
@@ -125,6 +126,31 @@ async function backfill(me) {
     });
   })().catch(() => {}).finally(() => { backfilling = null; });
   return backfilling;
+}
+
+/*
+ * LES ENVOIS DES JOURS D'AVANT (28 déc.), pour situer la fenêtre de 24 h de Roblox (common/send-window.js). Mesuré sur
+ * 10 jours de MYd : relire 3 jours tombe juste 92 fois sur 100, 5 jours toujours. Sans flux Outbound assez ancien, on ne
+ * sait pas qui a envoyé quoi : null, et le compteur se cale tout seul à la première pause de 24 h. Un échec : null aussi,
+ * retenté 10 min après.
+ */
+const PAST_MS = 7 * 864e5, PAST_PAGES = 30, PAST_GAP = 1500;
+let pastTried = 0;
+export async function readPastSends(outbound, gap = PAST_GAP) {
+  if (!(Date.now() - outbound?.seededAt > 5 * 864e5) || Date.now() - pastTried < 10 * 60e3) return null;
+  pastTried = Date.now();
+  const since = Date.now() - PAST_MS, rows = [];
+  for (const type of ['outbound', 'completed', 'inactive']) {
+    let cursor = '';
+    for (let n = 0; n < PAST_PAGES; n++) {
+      const page = await api.listTrades(type, 100, cursor), data = page?.data || [];
+      rows.push(...data);
+      cursor = page?.nextPageCursor || '';
+      if (!cursor || !(Date.parse(data.at(-1)?.created) > since)) break;
+      await new Promise(r => setTimeout(r, gap));
+    }
+  }
+  return pastSends(rows.filter(t => Date.parse(t.created) > since), new Set((outbound.seen || []).map(Number)));
 }
 
 // Une fiche de trade envoyé (suivi jusqu'à son issue) : elle compte aussi.

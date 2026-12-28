@@ -1613,23 +1613,34 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
 
 ## Le compteur des trades envoyés (`noteSent`, 7 déc.)
 
-Roblox bloque l'envoi de trades vers 100 par 24 h glissantes (chiffre des joueurs : aucune source officielle,
-ni compteur sur le site ni en-tête dans l'API). RoNote compte donc lui-même, dans `state.sentAt[uid][tradeId] = ms`,
-sans aucune requête de plus : `afterSend` note chaque envoi qu'il voit (popup, page roblox.com, contre-offre, Mass
-send), et `stepOutbound` note les trades de la liste Outbound qu'il lit déjà (envois faits depuis un autre appareil,
-avec leur date `created`). Un id déjà noté garde sa première heure ; plus de 24 h, il est oublié à l'écriture
-suivante. Limite connue : un trade envoyé ailleurs et refusé avant le passage suivant n'est pas compté.
+Roblox bloque l'envoi à 100 trades par **fenêtre de 24 h**, sans compteur sur le site ni en-tête dans l'API (aucune source
+officielle). La fenêtre s'ouvre au premier trade envoyé après la fin de la précédente, puis le compte repart de zéro : elle
+ne glisse pas. RoNote comptait les dernières 24 h et additionnait donc deux fenêtres (127 / 100 chez des joueurs).
+Établi le 28 déc. sur 10 jours de MYd (577 envois) : en glissant, le pic est à 105 ; par fenêtres après une vraie pause
+(56 h), 93, 102, 100 et 100, l'envoi s'arrêtant à chaque fois jusqu'à la suivante. Même règle, contre-offres exclues, dans
+un projet public (`shibahex/RobloxAutoTrader`, `limit_window`). Le 102 : sans doute deux contre-offres mal reconnues.
+
+Tout le calcul est dans `common/send-window.js`. RoNote compte lui-même, dans `state.sentAt[uid][tradeId] = ms` :
+`afterSend` note chaque envoi qu'il voit (popup, page roblox.com, Mass send), et `stepOutbound` les trades de la liste
+Outbound qu'il lit déjà (autre appareil, avec leur date `created`). Un id déjà noté garde sa première heure. Le début d'une
+fenêtre dépend de la précédente : `pruneSends` garde la fenêtre en cours **et** celle d'avant.
+**Le début, à la mise à jour** : `readPastSends` (`background/sent.js`) relit une fois par compte (`state.sentRead`) les 7 derniers
+jours d'Outbound, Completed et Inactive, 30 pages par liste au plus, 1,5 s entre deux. Avec 3 jours le compteur tombe juste
+92 fois sur 100, avec 5 toujours ; deviner le départ d'après les seules 24 dernières heures, une fois sur deux. Les listes ne
+disent pas qui a envoyé (le détail v1 et v2 met toujours le lecteur en premier) : seuls les ids vus dans Outbound comptent,
+donc rien n'est relu tant que ce flux a moins de 5 jours. Une installation neuve se cale à la première pause de 24 h sans envoi.
+Limite connue : un trade envoyé ailleurs et refusé avant le passage suivant n'est pas compté.
 **Les contre-offres ne comptent pas (8 déc., constaté par MYd : le compteur dépassait ce que Roblox bloquait).**
 Une contre-offre crée pourtant un trade qui apparaît dans Outbound : elle est mise à part dans `state.sentCounters`
 (`noteCounterSent`), que `noteSent` respecte. Elle est reconnue à trois endroits : l'éditeur du popup (`counterTrade`),
 la page Roblox (`hook.js` voit l'adresse `…/trades/{id}/counter`) et, pour une contre-offre faite sur le téléphone,
 le lien que `stepOutbound` fait déjà avec le trade reçu passé en « Countered » (`myCounters` → `links[id].counterTo`).
 Roblox ne publie rien sur sa limite : si un jour elle comptait les contre-offres, c'est `noteCounterSent` à retirer.
-La plus vieille heure + 24 h dit quand une place se libère. `SEND_LIMIT` est dans `common/state.js`.
+La première heure de la fenêtre + 24 h dit quand les 100 reviennent.
 Deux affichages : une tuile en haut de l'accueil du popup (sous les autres tuiles, personne ne la voyait), et
 `content/send-quota.js`, une pastille au bout du titre « Trade with … » qui lit `state` dans `storage.local` et
 suit ses changements (aucun message au worker). Elle est dans un shadow DOM fermé : le `textContent` du titre,
-que `tradedom.js` relit pour trouver le partenaire, ne change pas. Sa limite (100) est recopiée de `SEND_LIMIT`.
+que `tradedom.js` relit pour trouver le partenaire, ne change pas. Son calcul est recopié de `openWindow`.
 Sur la liste /trades, la même pastille, courte (« 58 / 100 »), se pose dans `div.trades-header > h1` (relevé le
 7 déc. sur la vraie page). Une bande de trois tuiles (envois, reçus en attente, portefeuille) a été essayée puis
 retirée le même jour : trop chargée, MYd préfère le seul compteur, dans le style des puces de Roblox.

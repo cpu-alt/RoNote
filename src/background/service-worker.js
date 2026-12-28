@@ -6,7 +6,7 @@ import { TWO_STEP_TTL, putPending, getPending, dropPending, noteVerified, verifi
 import {
   getSettings, saveSettings, replaceSettings, cleanSettings, getState, setState, getStreams, saveStreams,
   pushHistory, getHistory, keepWithToday, clearHistory, getPortfolio, savePortfolio,
-  getPortfolioReport, savePortfolioReport, noteSent, noteCounterSent, sentWindow
+  getPortfolioReport, savePortfolioReport, noteSent, noteCounterSent, sentTimes, addPastSends
 } from '../common/state.js';
 import { getCatalog, readEntry, valueChanges } from '../common/roli.js';
 import { profitBases, profitFromHistory } from './profit.js';
@@ -29,7 +29,7 @@ import { pollStream, markSeen, directionOf } from './streams.js';
 import { neuronalPlayerTrades, neuronalLookup, neuronalProfiles, neuronalDeals, neuronalTracked, neuronalBots, neuronalBestPrices, neuronalProjected, neuronalDemand, shareWithNeuronal, shareInventories, noteInventory, neuronalExternal, syncHelloScript, neuronalForget, neuronalWatch, neuronalRoop, neuronalPeek } from './neuronal.js';
 import { premiumStatus, premiumService, premiumConnect, premiumKey, premiumLink, premiumVerify, premiumRobloxOAuth, premiumCancel, premiumLogout, premiumShowcase, premiumGet, premiumHeaders, premiumHas, premiumTrial, premiumElite } from './premium.js';
 import { proofPrepare, proofShare, proofSave } from './proof.js';
-import { recordSent, sentHistory, clearSent, markHeld } from './sent.js';
+import { recordSent, sentHistory, clearSent, markHeld, readPastSends } from './sent.js';
 import { roliDeals } from './roli-deals.js';
 import { checkMessages } from './messages.js';
 import { checkSales } from './sales.js';
@@ -1022,7 +1022,7 @@ async function tick(reason = 'manual') {
 
 let choresSince = 0;
 /** Ce qui ne presse pas, apres chaque verification : un seul a la fois. */
-async function chores({ settings, state, me, cat }) {
+async function chores({ settings, state, streams, me, cat }) {
   if (choresSince && Date.now() - choresSince < TICK_STALE_MS) return;
   const mine = choresSince = Date.now();
   try {
@@ -1036,6 +1036,11 @@ async function chores({ settings, state, me, cat }) {
       });
     }
     await saveDetailCache();
+    // Le compteur d'envois : une seule fois par compte, les jours d'avant (le début de la fenêtre de Roblox en dépend).
+    if (settings.watchOutbound && !state.sentRead?.[me.id]) {
+      const past = await safe(() => readPastSends(streams.outbound), null);
+      if (past) await editStore((s) => { if (Number(s.userId) === Number(me.id)) addPastSends(s, me.id, past); });
+    }
     // Contribution au réseau Neuronal (option) : rien que du déjà lu, voir neuronal.js.
     if (settings.neuronalShare) {
       await safe(() => shareWithNeuronal({
@@ -1781,8 +1786,8 @@ function massDeps() {
       }
       return { items };
     },
-    // Mes envois des dernières 24 h (state.sentAt, tenu par afterSend) : la limite de Roblox, sans requête.
-    sent24: async () => sentWindow(await getState()),
+    // Mes derniers envois (state.sentAt, tenu par afterSend) : la limite de Roblox, sans requête.
+    sent24: async () => sentTimes(await getState()),
     freeCap: async () => !await premiumService('discovery', 'bundle'),
     // Le temps laissé entre deux joueurs lus chez Roblox (ms), doublé après chaque freinage (mass.js).
     robloxGap: 2500,

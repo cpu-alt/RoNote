@@ -106,7 +106,7 @@ export const BLOCK_DOC = {
     ['Attendre au moins', '2 min au moins. L’attente varie de ±20 % pour ne pas tomber pile. Elle suit un trade parti : les joueurs sautés s’enchaînent sans elle.'],
     ['Trades par heure', 'Tes trades faits à la main et tes autres envois comptent aussi. Au-delà d’une quinzaine par heure, Roblox bloque et redemande le code 2FA.'],
     ['Quand l’envoi s’arrête', 'À la première limite atteinte, ou quand il n’y a plus personne à contacter. Tu peux l’arrêter à tout moment.'],
-    ['Trades sur 24 h', 'Roblox en accepte 100, ceux faits à la main compris. Baisse cette limite pour garder des trades pour toi : une fois atteinte, l’envoi attend qu’une place se libère.'],
+    ['Trades sur 24 h', 'Roblox en accepte 100, ceux faits à la main compris. Baisse cette limite pour garder des trades pour toi : une fois atteinte, l’envoi attend la fin des 24 h.'],
     ['Ne pas le relancer avant', 'Un joueur déjà contacté par un mass send est sauté pendant ce temps.']]
 };
 

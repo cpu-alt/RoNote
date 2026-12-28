@@ -30,6 +30,7 @@
  */
 import { B, safe } from '../common/shim.js';
 import { releaseMass } from '../common/totp.js';
+import { openWindow, SEND_LIMIT } from '../common/send-window.js';
 import { cfgKey, cfgOfPlan, cleanMark, compileFlow, dayKey, eliteUses, FREE_DAY, ensureGraph, gapOf, guardPlan, HOUR_LIMIT, isRunnable, MIN_DELAY, pct, pickDeals, pickPartners, pickProfiles, pickRecentOwners, planOffer, pricedOf, unprojected, validateFlow, valueFloor } from '../common/mass.js';
 
 export const ALARM = 'ronote:mass';
@@ -62,7 +63,6 @@ const OPEN_MAX = 300;
 const VALUES_MAX_AGE = 2 * 3600e3;       // Rolimon's muet depuis plus longtemps : on n'envoie plus
 const FAILS_MAX = 2;                     // un item qui fait échouer deux envois est mis de côté
 const RATE_WINDOW = 3 * 3600e3;
-const SEND_LIMIT = 100;                  // Roblox : 100 trades envoyés sur 24 h glissantes (common/state.js)
 const WATCH_POLL = 2 * 60_000;           // Profile discovery en continu : la liste relue toutes les 2 min (le cache de Neuronal)
 const DAYS = 'massDays';                 // les trades du mass send partis, par jour local (panneau Stats)
 const DAYS_KEEP = 60;          // le rythme affiché : les envois des 3 dernières heures
@@ -492,7 +492,7 @@ async function tickOnce(deps, clock, rnd, slot = 0) {
   if (lim > clock() && lim > (job.pauseUntil || 0)) job.pauseUntil = lim;
   if (job.pauseUntil > clock()) { await schedule(job, job.pauseUntil); await saveJob(job); return job; }
   job.pauseUntil = 0;
-  // La limite de Roblox (100 trades sur 24 h glissantes) atteinte : l'envoi attend que la plus vieille place revienne,
+  // La limite de Roblox (100 trades par fenêtre de 24 h, common/send-window.js) atteinte : l'envoi attend la fenêtre suivante,
   // au lieu d'aller au refus (et de finir en pause sur cinq erreurs). Aperçu et test n'envoient rien : pas concernés.
   // Sans Insider ni Elite : 50 offres du Mass send par 24 h (27 déc.). Les trades faits à la main n'y comptent pas.
   if (!job.test && deps.freeCap && await safe(deps.freeCap, false)) {
@@ -504,11 +504,11 @@ async function tickOnce(deps, clock, rnd, slot = 0) {
   }
   if (!job.test && deps.sent24) {
     const sent = (await safe(() => deps.sent24(), null)) || [];
-    const day = sent.filter(t => clock() - t < 864e5).sort((a, b) => a - b);
+    const day = [...sent].sort((a, b) => a - b), used = openWindow(day, clock());
     // Le plafond du bloc Limites, s'il est plus bas (garder des trades pour soi) : `quota` porte alors ce nombre.
     const cap = Math.min(SEND_LIMIT, job.cfg.pace.dayMax || SEND_LIMIT);
-    if (day.length >= cap) {
-      job.pauseUntil = day[day.length - cap] + 864e5 + 60_000; job.quota = cap < SEND_LIMIT ? cap : true;
+    if (used.length >= cap) {
+      job.pauseUntil = used[0] + 864e5 + 60_000; job.quota = cap < SEND_LIMIT ? cap : true;
       await schedule(job, job.pauseUntil); await saveJob(job); return job;
     }
     // Le rythme du compte (23 déc.) : les deux envois et les trades faits à la main comptent ensemble.

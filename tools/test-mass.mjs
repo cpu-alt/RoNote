@@ -313,13 +313,13 @@ const ready = () => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['ac
 
   await R.controlJob('stop', d4, clock); await R.controlJob('clear', d4, clock); store.delete('massSent');
   {
-    // 100 trades sur 24 h : rien n'est tenté, l'envoi reste en cours et repasse quand la plus vieille place revient.
+    // 100 trades dans la fenêtre de 24 h : rien n'est tenté, l'envoi reste en cours et repasse à sa fin.
     const full = Array.from({ length: 100 }, (_, k) => now - 20 * 3600e3 + k * 1000);
     const dq = deps({ sent24: async () => full });
     await R.startJob(ready(), dq, clock);
     await new Promise(res => setTimeout(res, 10));
     const jq = await R.getJob();
-    check('limite Roblox atteinte : aucun envoi, l’envoi attend la place qui revient', dq.sent.length === 0 && jq.status === 'running' && jq.quota
+    check('limite Roblox atteinte : aucun envoi, l’envoi attend la fenêtre suivante', dq.sent.length === 0 && jq.status === 'running' && jq.quota
       && jq.pauseUntil === full[0] + 864e5 + 60e3 && alarms.get(R.ALARM)?.when === jq.pauseUntil);
     await R.controlJob('stop', dq, clock); await R.controlJob('clear', dq, clock); store.delete('massSent');
   }
@@ -380,7 +380,7 @@ const ready = () => build([['owners', { items: [{ id: 100, name: 'T' }] }], ['ac
     await R.startJob(lim({ dayMax: 40 }), dl, clock);
     await new Promise(res => setTimeout(res, 10));
     const jl = await R.getJob();
-    check('… ton plafond atteint (40 sur 24 h) : rien ne part, l’envoi attend la place qui revient', dl.sent.length === 0 && jl.status === 'running' && jl.quota === 40 && jl.pauseUntil === some[0] + 864e5 + 60e3);
+    check('… ton plafond atteint (40 sur 24 h) : rien ne part, l’envoi attend la fenêtre suivante', dl.sent.length === 0 && jl.status === 'running' && jl.quota === 40 && jl.pauseUntil === some[0] + 864e5 + 60e3);
     await R.controlJob('stop', dl, clock); await R.controlJob('clear', dl, clock); store.delete('massSent');
     const dh = deps({});
     let t = now;
@@ -1075,18 +1075,18 @@ console.log('\nStats : ce qui peut encore partir aujourd’hui');
 {
   const at = (h, m = 0, day = 16) => new Date(2026, 11, day, h, m).getTime();
   const now = at(20);
-  // 98 envois sur 24 h : 3 hier à 21 h (reviennent à 21 h, avant minuit), 95 aujourd'hui à 10 h.
-  const sent = [...Array(3).fill(at(21, 0, 15)), ...Array(95).fill(at(10)), at(10, 0, 14)];
+  // Fenêtre ouverte hier à 21 h : 98 envois dedans, tout revient à 21 h, avant minuit. Celle du 14 est finie.
+  const sent = [...Array(3).fill(at(21, 0, 15)), ...Array(95).fill(at(10)), at(20, 0, 14)];
   const run = { status: 'running', cfg: { pace: { maxTrades: 25, delay: 600 } }, stats: { sent: 5 }, nextAt: now };
   const r = M.sendRoom(sent, [run, null], now, 100);
-  check('limite Roblox : 98 envois sur 24 h (un plus vieux ne compte plus), 2 places libres', r.sent === 98 && r.left === 2);
+  check('limite Roblox : 98 envois dans la fenêtre (celle d’avant ne compte plus), 2 places libres', r.sent === 98 && r.left === 2);
   // Le délai n'est qu'un minimum : avec un rythme constaté (un trade toutes les 40 min), la prévision le suit.
   const slow = { ...run, sentAt: [now - 80 * 60e3, now - 40 * 60e3, now] };
   check('rythme réel : 40 min entre deux trades constatées, pas les 10 min du délai', M.paceSeen(slow) === 40 * 60e3 && M.paceSeen(run) === 0
     && M.sendRoom([], [slow, null], now, 100).planned === 7 && M.sendRoom([], [run, null], now, 100).planned === 20);
-  check('… 3 places reviennent avant minuit : 5 trades au plus aujourd’hui', r.freed === 3 && r.room === 5);
-  check('reste à envoyer : 20 ; à 1 trade / 10 min jusqu’à minuit, plafonné par la limite', r.queued === 20 && r.planned === 5);
-  check('la prochaine place revient 24 h après le plus vieil envoi', r.nextFree === at(21, 0, 15) + 864e5);
+  check('… 100 nouvelles places à 21 h : 102 trades au plus aujourd’hui', r.fresh && r.room === 102);
+  check('reste à envoyer : 20 ; à 1 trade / 10 min jusqu’à minuit', r.queued === 20 && r.planned === 20);
+  check('tout revient 24 h après le premier envoi de la fenêtre', r.reset === at(21, 0, 15) + 864e5);
   const idle = M.sendRoom([], [{ ...run, status: 'paused' }, { ...run, test: true }], now, 100);
   check('envoi en pause : compté dans le reste, pas dans le rythme ; un test ne compte pas', idle.queued === 20 && idle.planned === 0 && idle.room === 100);
   check('jour local des envois', M.dayKey(at(23, 59)) === '2026-12-16' && M.dayKey(at(0, 1, 17)) === '2026-12-17');

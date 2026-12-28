@@ -36,6 +36,7 @@
  * ==========================================================================
  */
 
+import { openWindow } from './send-window.js';
 export const MAX_SIDE = 4;          // Roblox : 4 items par côté
 export const POOL_CAP = 12;         // candidats gardés par côté
 // 23 déc. : 20 trades en une heure ou 10 en dix minutes, et Roblox bloque et redemande le code 2FA.
@@ -1582,15 +1583,15 @@ export const SKIP_LABEL = {
 export const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /**
- * Ce qui peut encore partir aujourd'hui (jusqu'à minuit). Roblox bloque à `limit` trades sur 24 h glissantes : une
- * place revient 24 h après chaque envoi. `sent` : les heures d'envoi des dernières 24 h (tous les trades, mass send ou
+ * Ce qui peut encore partir aujourd'hui (jusqu'à minuit). Roblox bloque à `limit` trades par fenêtre de 24 h, puis tout
+ * revient d'un coup (common/send-window.js). `sent` : les heures de mes derniers envois (tous les trades, mass send ou
  * non). `jobs` : les envois du mass send ; seuls ceux en cours avancent, à leur rythme (un trade par délai).
  *   left     places libres maintenant
- *   freed    places qui reviennent avant minuit
+ *   fresh    vrai si une fenêtre neuve s'ouvre avant minuit
  *   room     au plus, d'ici minuit (limite Roblox)
  *   queued   ce qu'il reste à envoyer dans les envois en cours ou en pause (nombre de trades choisi − envoyés)
  *   planned  ce que les envois en cours enverront d'ici minuit à leur rythme, sans dépasser `room`
- *   nextFree l'heure où la prochaine place revient (0 si aucun envoi sur 24 h)
+ *   reset    l'heure où toutes les places reviennent (0 si aucune fenêtre n'est ouverte)
  */
 /**
  * Le rythme réel d'un envoi : le temps moyen entre deux de ses trades partis (0 tant qu'il y en a moins de 3).
@@ -1604,10 +1605,11 @@ export function sendRoom(sent, jobs, now = Date.now(), limit = 100) {
   const DAY = 864e5;
   const mid = new Date(now); mid.setHours(24, 0, 0, 0);
   const end = mid.getTime();
-  const times = (sent || []).filter(t => now - t < DAY).sort((a, b) => a - b);
+  const times = openWindow(sent, now);
   const left = Math.max(0, limit - times.length);
-  const freed = times.filter(t => t + DAY <= end).length;
-  const room = Math.min(limit, left + freed);
+  const reset = times.length ? times[0] + DAY : 0;
+  const fresh = !!reset && reset <= end;               // une fenêtre neuve s'ouvre avant minuit
+  const room = left + (fresh ? limit : 0);
   const live = (jobs || []).filter(j => j && !j.test && !j.preview && (j.status === 'running' || j.status === 'paused'));
   const rest = (j) => (j.cfg?.pace?.endless ? Infinity : Math.max(0, num(j.cfg?.pace?.maxTrades) - num(j.stats?.sent)));
   const queued = live.reduce((n, j) => n + rest(j), 0);
@@ -1617,6 +1619,6 @@ export function sendRoom(sent, jobs, now = Date.now(), limit = 100) {
     return n + (from >= end ? 0 : Math.min(rest(j), 1 + Math.floor((end - from) / step)));
   }, 0);
   const perHour = Math.max(0, ...live.filter(j => j.status === 'running').map(j => j.cfg?.pace?.hourMax || HOUR_LIMIT));
-  return { sent: times.length, limit, left, freed, room, queued, planned: Math.min(room, pace, Math.ceil((end - now) / 3600e3 * perHour)), nextFree: times.length ? times[0] + DAY : 0,
+  return { sent: times.length, limit, left, fresh, room, queued, planned: Math.min(room, pace, Math.ceil((end - now) / 3600e3 * perHour)), reset,
     endless: live.some(j => j.cfg?.pace?.endless) };
 }
