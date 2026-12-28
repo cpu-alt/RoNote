@@ -1,8 +1,12 @@
 /**
  * Le thème Neko : la tête du chat qui saute d'un onglet à l'autre est la goutte de glass.js ;
- * ici, seulement la patte qui se pose où l'on clique, et trois cœurs qui s'envolent.
+ * ici, les oreilles de chaque photo (ears.js), la patte qui se pose où l'on clique, et trois cœurs qui s'envolent.
  */
 import { start as drop, stop as undrop } from './glass.js';
+import './ears.js';
+
+const HEAD = '.me-av, .av-ring, .h-user-av, .pf-avw, .fd-av';
+const dress = (e) => { const el = e.target.tagName === 'IMG' && e.target.closest(HEAD); if (el) rnEars.dress(el); };
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let kill = null, left = false;
@@ -10,6 +14,8 @@ export function start() {
   if (kill) return;
   drop();
   kill = new AbortController();
+  document.addEventListener('load', dress, { capture: true, signal: kill.signal });
+  document.querySelectorAll(HEAD).forEach(rnEars.dress);
   document.addEventListener('pointerdown', (e) => {
     if (calm.matches || e.button) return;
     const paw = Object.assign(document.createElement('i'), { className: 'nk-paw' });
@@ -26,4 +32,4 @@ export function start() {
     }
   }, { passive: true, capture: true, signal: kill.signal });
 }
-export function stop() { undrop(); kill?.abort(); kill = null; document.querySelectorAll('.nk-paw').forEach(p => p.remove()); }
+export function stop() { undrop(); rnEars.undress(); kill?.abort(); kill = null; document.querySelectorAll('.nk-paw').forEach(p => p.remove()); }

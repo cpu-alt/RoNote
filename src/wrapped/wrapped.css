@@ -13,7 +13,7 @@ body { font: 16px/1.4 "Onest", system-ui, sans-serif; color: var(--fg); backgrou
 [data-room=white] { --fg: #12151b; --dim: #596273; --rule: #c3cad7; --off: #d3dae6; --hot: var(--blue); }
 [data-room=graphite] { --fg: #fff; --dim: #a7afbd; --rule: #3a404c; --off: #3d4554; --hot: #5c94ff; --win: #38d58d; --loss: #ff6b7d; }
 [data-room=blue] { --fg: #fff; --dim: #d3e1ff; --rule: #5b8ff8; --off: #3b79f5; --hot: #fff; }
-button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+button { font: inherit; color: inherit; cursor: var(--rn-hand, pointer); border: 0; background: none; padding: 0; }
 :focus-visible { outline: 3px solid var(--hot); outline-offset: 3px; }
 p, h1, h2, dl, dd { margin: 0; font-weight: inherit; }
 .ic { width: 20px; height: 20px; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

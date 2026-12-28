@@ -55,7 +55,7 @@
 
   /* ---- Le bouton ⋯ sur chaque carte ---- */
   const BTN_CSS = `:host{position:absolute;top:6px;right:6px;z-index:3}
-    button{width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:50%;cursor:pointer;color:#fff;
+    button{width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:50%;cursor:var(--rn-hand, pointer);color:#fff;
       background:rgba(0,0,0,.28);opacity:.55;transition:opacity .15s,background .15s,transform .15s}
     button:hover,button[aria-expanded=true]{opacity:1;background:rgba(167,139,250,.55);transform:scale(1.06)}
     button:focus-visible{opacity:1;outline:2px solid #a78bfa;outline-offset:2px}
@@ -104,7 +104,7 @@
       border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:4px}
     .h b{opacity:1;color:#fff;font-size:13px}
     button,a{display:flex;align-items:center;gap:10px;width:100%;height:34px;padding:0 10px;border:0;border-radius:9px;
-      background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+      background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:var(--rn-hand, pointer)}
     button:hover,a:hover,button:focus-visible,a:focus-visible{background:rgba(255,255,255,.09);outline:none}
     .i{width:18px;text-align:center;flex:none;font-size:14px}
     .i img{width:16px;height:16px;border-radius:50%;display:block;margin:auto}

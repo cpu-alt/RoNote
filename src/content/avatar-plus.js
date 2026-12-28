@@ -64,7 +64,7 @@
     a:focus-visible,button:focus-visible{outline:2px solid #5b8cff;outline-offset:1px}
     a span{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;font-size:15px;opacity:.5}
     img{width:100%;height:100%;object-fit:contain;display:block}
-    .x{position:absolute;top:-6px;right:-6px;width:18px;height:18px;padding:0;border:0;border-radius:50%;background:#4b4f5c;color:#fff;cursor:pointer;display:grid;place-items:center;transition:background .15s,opacity .12s,transform .12s}
+    .x{position:absolute;top:-6px;right:-6px;width:18px;height:18px;padding:0;border:0;border-radius:50%;background:#4b4f5c;color:#fff;cursor:var(--rn-hand, pointer);display:grid;place-items:center;transition:background .15s,opacity .12s,transform .12s}
     /* À la souris, la croix n'apparaît que sur l'item visé ; au doigt, elle reste. */
     @media (hover:hover){.x{opacity:0;transform:scale(.7)}.t:hover .x,.t:focus-within .x{opacity:1;transform:none}}
     .x::before{content:"";position:absolute;inset:-4px}
@@ -73,11 +73,11 @@
     .worth{display:flex;justify-content:space-between;font-size:13px;padding-top:10px;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
     .worth b{font-variant-numeric:tabular-nums}
     .acts{display:flex;gap:12px;margin-left:auto}
-    .acts button{padding:0;border:0;background:none;color:inherit;font:inherit;font-size:12px;font-weight:600;opacity:.75;cursor:pointer}
+    .acts button{padding:0;border:0;background:none;color:inherit;font:inherit;font-size:12px;font-weight:600;opacity:.75;cursor:var(--rn-hand, pointer)}
     .acts button:hover{opacity:1;text-decoration:underline}
     .t.new{animation:in .22s cubic-bezier(.2,.9,.3,1.2)} .t.out{opacity:.25;transform:scale(.9)} .t{transition:opacity .15s,transform .15s}
     @keyframes in{from{opacity:0;transform:scale(.8)}}
-    summary{display:flex;align-items:baseline;justify-content:space-between;list-style:none;cursor:pointer;font-size:14px;font-weight:700}
+    summary{display:flex;align-items:baseline;justify-content:space-between;list-style:none;cursor:var(--rn-hand, pointer);font-size:14px;font-weight:700}
     summary::-webkit-details-marker{display:none} summary span{font-size:13px;opacity:.8}
     summary:focus-visible{outline:2px solid #5b8cff;outline-offset:2px;border-radius:4px}
     details .grid{margin-top:10px}
@@ -85,9 +85,9 @@
     .sk{aspect-ratio:1;border-radius:8px;background:color-mix(in srgb,currentColor 8%,transparent);animation:p 1.2s ease-in-out infinite alternate}
     @keyframes p{to{opacity:.45}}
     @media (prefers-reduced-motion:reduce){.sk,.t.new{animation:none}.t,.x{transition:none}}
-    .fit{height:38px;border:0;border-radius:8px;background:#335fff;color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:filter .15s} .fit:hover{filter:brightness(1.12)}
+    .fit{height:38px;border:0;border-radius:8px;background:#335fff;color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:var(--rn-hand, pointer);transition:filter .15s} .fit:hover{filter:brightness(1.12)}
     .fit,.studio{display:none} :host(.nodoor) .fit{display:block}
-    :host(.nopill) .studio{display:inline-flex;align-items:center;gap:5px;justify-self:start;padding:0;border:0;background:none;color:#5b8cff;font:inherit;font-weight:700;cursor:pointer}
+    :host(.nopill) .studio{display:inline-flex;align-items:center;gap:5px;justify-self:start;padding:0;border:0;background:none;color:#5b8cff;font:inherit;font-weight:700;cursor:var(--rn-hand, pointer)}
     .studio svg{width:15px;height:15px}`;
   const FIND = `:host{display:contents;font:14px/1.35 "Builder Sans",system-ui,sans-serif;color:inherit}
     .top{padding:12px 0 10px;font:14px/1.35 "Builder Sans",system-ui,sans-serif}
@@ -99,23 +99,23 @@
       background:color-mix(in srgb,currentColor 6%,transparent);color:inherit;font:inherit;font-size:16px;transition:border-color .15s,background .15s}
     input::placeholder{color:inherit;opacity:.6} input::-webkit-search-cancel-button{display:none}
     input:focus{outline:none;border-color:#5b8cff;background:color-mix(in srgb,currentColor 9%,transparent)}
-    .wipe{position:absolute;right:4px;top:4px;width:32px;height:32px;padding:0;border:0;border-radius:6px;background:none;color:inherit;cursor:pointer;display:grid;place-items:center}
+    .wipe{position:absolute;right:4px;top:4px;width:32px;height:32px;padding:0;border:0;border-radius:6px;background:none;color:inherit;cursor:var(--rn-hand, pointer);display:grid;place-items:center}
     .wipe svg{position:static;width:11px;height:11px} [hidden]{display:none!important}
     .cats{display:flex;gap:6px;margin-top:8px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
-    .cats button{flex:none;height:32px;padding:0 12px;border:0;border-radius:99px;background:color-mix(in srgb,currentColor 9%,transparent);color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s}
+    .cats button{flex:none;height:32px;padding:0 12px;border:0;border-radius:99px;background:color-mix(in srgb,currentColor 9%,transparent);color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:var(--rn-hand, pointer);transition:background .15s}
     .cats button:hover,.wipe:hover{background:color-mix(in srgb,currentColor 17%,transparent)}
     .cats button[aria-pressed=true]{background:#335fff;color:#fff}
     button:focus-visible{outline:2px solid #5b8cff;outline-offset:2px}
     .cats i{font-style:normal;opacity:.65;margin-left:5px;font-variant-numeric:tabular-nums}
     .res{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:14px 10px;margin:4px 0 14px}
-    .it{padding:0;border:0;background:none;color:inherit;font:inherit;font-size:13px;font-weight:600;text-align:left;cursor:pointer;content-visibility:auto;contain-intrinsic-size:112px 156px}
+    .it{padding:0;border:0;background:none;color:inherit;font:inherit;font-size:13px;font-weight:600;text-align:left;cursor:var(--rn-hand, pointer);content-visibility:auto;contain-intrinsic-size:112px 156px}
     .it>span{position:relative;display:block;aspect-ratio:1;margin-bottom:6px;border-radius:8px;background:color-mix(in srgb,currentColor 16%,transparent);transition:background .15s,box-shadow .15s}
     .it:hover>span{background:color-mix(in srgb,currentColor 24%,transparent)}
     .it b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;overflow-wrap:anywhere}
     .it img{width:100%;height:100%;object-fit:contain;display:block;animation:f .2s;transition:transform .2s cubic-bezier(.2,.8,.2,1)} .it:hover img{transform:scale(1.06)} @keyframes f{from{opacity:0}}
     .it.on>span{box-shadow:inset 0 0 0 2px #5b8cff;background:color-mix(in srgb,#335fff 30%,transparent)}
     .it.on>span::after{content:"";position:absolute;top:6px;right:6px;width:18px;height:18px;border-radius:50%;background:#335fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9.3l2.7 2.7L13 6.5'/%3E%3C/svg%3E")}
-    .msg{margin:14px 0 0;font-size:13px;opacity:.8} .msg button{padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+    .msg{margin:14px 0 0;font-size:13px;opacity:.8} .msg button{padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:var(--rn-hand, pointer)}
     @media (prefers-reduced-motion:reduce){.it img{animation:none}}`;
   // Pendant que Roblox dessine : un trait qui glisse en bas de l'aperçu, l'ancien avatar reste visible.
   const DRAW = `:host{position:absolute;left:0;right:0;bottom:0;height:3px;overflow:hidden;z-index:2;pointer-events:none;opacity:0;transition:opacity .2s} :host(.on){opacity:1}
@@ -131,7 +131,7 @@
   }
   const PILL = `:host{position:absolute;z-index:2}
     button{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:6px;height:var(--h,40px);padding:0 14px 0 12px;border:0;border-radius:var(--r,8px);
-      background:rgba(18,20,26,.62);color:#fff;font:600 14px/1 "Builder Sans",system-ui,sans-serif;cursor:pointer;white-space:nowrap;
+      background:rgba(18,20,26,.62);color:#fff;font:600 14px/1 "Builder Sans",system-ui,sans-serif;cursor:var(--rn-hand, pointer);white-space:nowrap;
       transition:background .15s,transform .15s}
     button:hover{background:rgba(18,20,26,.85)} 
     button:active{transform:scale(.96)}
@@ -152,7 +152,7 @@
     .row{display:flex;gap:8px;width:100%}
     button.dice{flex:none;flex-direction:column;justify-content:center;width:82px;padding:0;gap:5px;background:color-mix(in srgb,currentColor 10%,transparent);color:inherit;font-size:13px;font-weight:600}
     button.dice:hover{background:color-mix(in srgb,currentColor 17%,transparent)} button.dice span{flex:none} button.dice b{font-size:13px} button.dice svg{width:24px;height:24px;transition:transform .35s cubic-bezier(.2,.8,.2,1)} button.dice:hover svg{transform:rotate(18deg)}
-    button{flex:1;min-width:0;display:flex;align-items:center;gap:12px;height:66px;padding:0 14px;border:0;border-radius:12px;background:#335fff;color:#fff;font-family:"Builder Sans",system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .15s,transform .12s} button:active{transform:scale(.98)}
+    button{flex:1;min-width:0;display:flex;align-items:center;gap:12px;height:66px;padding:0 14px;border:0;border-radius:12px;background:#335fff;color:#fff;font-family:"Builder Sans",system-ui,sans-serif;text-align:left;cursor:var(--rn-hand, pointer);transition:background .15s,transform .12s} button:active{transform:scale(.98)}
     @container (max-width:330px){small,button:not(.dice) svg:last-child{display:none}}
     button:not(.dice):hover{background:#4a72ff} button:not(.dice):active{background:#2b52e0} button:focus-visible{outline:2px solid #fff;outline-offset:2px}
     span{flex:1;min-width:0} b{display:block;font-size:18px;font-weight:700;line-height:1.25} small{font-size:13px;opacity:.9}

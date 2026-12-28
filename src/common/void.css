@@ -86,11 +86,11 @@
 [data-matter=void] #rail .pill { color: #0a0a10; }
 
 /* Les boutons : des disques noirs, une seule arête, tournée vers la souris. */
-[data-matter=void] :is(.actions button.icon, .tc-btn, .z-close, .w-eye, .jr-ic, .h-news-ic, .nav a > i, section.card h2 > i, .rail-pins > *,
+[data-matter=void] :is(.actions button.icon, .tc-btn, .z-close, .w-eye, .jr-ic, .h-news-ic, .brand-ic, .nav a > i, section.card h2 > i, .rail-pins > *,
   .btn:not(.ghost), .w-btn, .w-flex, .lchips button, .w-series button, .foot .join, .rc-btn, .cf-go) {
   box-shadow: inset 0 0 0 1px rgba(222, 219, 255, .12), inset calc(var(--lx, 0) * 1px) calc(var(--ly, 1) * 1px) 1px rgba(233, 231, 255, .42);
 }
-[data-matter=void] :is(.actions button.icon, .tc-btn, .z-close, .w-eye, .w-flex, .w-btn, .jr-ic, .h-news-ic, .nav a > i, section.card h2 > i, .rail-pins > *, .btn:not(.ghost, .danger, .pm-main)) { --tk: 7%; }
+[data-matter=void] :is(.actions button.icon, .tc-btn, .z-close, .w-eye, .w-flex, .w-btn, .jr-ic, .h-news-ic, .brand-ic, .nav a > i, section.card h2 > i, .rail-pins > *, .btn:not(.ghost, .danger, .pm-main)) { --tk: 7%; }
 [data-matter=void] :is(.actions button.icon, .tc-btn, .z-close, .w-eye):hover { --tk: 20%; }
 [data-matter=void] :is(.jr-ic, .h-news-ic) { --tk: 22%; }
 [data-matter=void] .nav a.on > i { background: #000; color: var(--accent); }

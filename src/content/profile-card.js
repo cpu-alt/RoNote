@@ -100,7 +100,7 @@
     .kp span{font-size:12px;font-weight:600;color:var(--mut)}
     .acts{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
     .b{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 14px;border-radius:999px;border:0;color:inherit;
-      font:600 14px/1 "Builder Sans","Gotham SSm",system-ui,sans-serif;text-decoration:none;white-space:nowrap;cursor:pointer;
+      font:600 14px/1 "Builder Sans","Gotham SSm",system-ui,sans-serif;text-decoration:none;white-space:nowrap;cursor:var(--rn-hand, pointer);
       background:var(--s3);transition:background .15s}
     .b:hover{background:var(--s4)}
     .b:focus-visible,.it:focus-visible,.rg button:focus-visible,.srch:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
@@ -122,7 +122,7 @@
     .bd{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:800}
     .bd.good{background:color-mix(in srgb,var(--good) 15%,transparent)}.bd.bad{background:color-mix(in srgb,var(--bad) 15%,transparent)}
     .rg{display:flex;gap:2px;margin-left:auto;padding:3px;border-radius:9px;background:var(--s2)}
-    .rg button{height:24px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--mut);cursor:pointer;
+    .rg button{height:24px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--mut);cursor:var(--rn-hand, pointer);
       font:700 12px/1 "Builder Sans","Gotham SSm",system-ui,sans-serif;transition:background .15s,color .15s}
     .rg button:hover{color:currentColor}
     .rg button[aria-pressed=true]{color:currentColor;background:var(--s4)}
@@ -394,7 +394,7 @@
     .p{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;border:0;color:inherit;
       font:inherit;text-decoration:none;background:color-mix(in srgb,currentColor 12%,transparent);white-space:nowrap}
     .p .k{opacity:.6;font-weight:600}
-    a.p,button.p{cursor:pointer;transition:background .15s,transform .15s}
+    a.p,button.p{cursor:var(--rn-hand, pointer);transition:background .15s,transform .15s}
     a.p:hover,button.p:hover{background:color-mix(in srgb,currentColor 20%,transparent);transform:translateY(-1px)}
     .p:focus-visible{outline:2px solid #a78bfa;outline-offset:2px}
     .p.v{background:rgba(167,139,250,.2);box-shadow:inset 0 0 0 1.5px rgba(167,139,250,.75)}
@@ -608,7 +608,7 @@
     .rn-dr-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin-top:18px;padding:4px;border-radius:14px;
       background:rgba(0,0,0,.25);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
     .rn-dr-tabs button{display:flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 8px;border-radius:10px;
-      border:0;cursor:pointer;color:inherit;font:inherit;background:none;opacity:.7;transition:background .15s,opacity .15s}
+      border:0;cursor:var(--rn-hand, pointer);color:inherit;font:inherit;background:none;opacity:.7;transition:background .15s,opacity .15s}
     .rn-dr-tabs button:hover{opacity:1;background:rgba(255,255,255,.07)}
     .rn-dr-tabs button[aria-selected=true]{opacity:1;color:#0b0b14;background:linear-gradient(90deg,#c4b5fd,#7dd3fc);
       box-shadow:0 4px 14px rgba(125,211,252,.25)}
@@ -617,7 +617,7 @@
     .rn-dr-tabs button[aria-selected=true] i{background:rgba(11,11,20,.15)}
     .rn-dr-sep{height:1px;margin:16px -20px 0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.14),transparent)}
     .rn-dr-tabs button:focus-visible,.rn-dr-x:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px}
-    .rn-dr-x{position:absolute;top:16px;right:16px;width:36px;height:36px;border-radius:50%;border:0;cursor:pointer;
+    .rn-dr-x{position:absolute;top:16px;right:16px;width:36px;height:36px;border-radius:50%;border:0;cursor:var(--rn-hand, pointer);
       background:rgba(255,255,255,.12);color:#fff;font:600 20px/1 system-ui;transition:background .15s,transform .2s}
     .rn-dr-x:hover{transform:rotate(90deg)}
     .rn-dr-body{position:absolute;top:var(--rn-top,64px);left:0;right:0;bottom:0;overflow-y:auto;overscroll-behavior:contain;
@@ -636,14 +636,14 @@
       rgba(255,255,255,.05) 75%);background-size:200% 100%;animation:rnSh 1.2s infinite linear}
     @keyframes rnSh{to{background-position:-200% 0}}
     .rn-dr-more{display:flex;justify-content:center;gap:10px;margin-top:18px}
-    .rn-dr-more button,.rn-dr-more a{height:36px;padding:0 16px;border-radius:999px;border:0;cursor:pointer;color:#fff;font:inherit;
+    .rn-dr-more button,.rn-dr-more a{height:36px;padding:0 16px;border-radius:999px;border:0;cursor:var(--rn-hand, pointer);color:#fff;font:inherit;
       text-decoration:none;display:inline-flex;align-items:center;background:rgba(255,255,255,.1);transition:background .15s}
     .rn-dr-more button:hover,.rn-dr-more a:hover{background:rgba(255,255,255,.2)}
     .rn-dr-empty{opacity:.65;text-align:center;padding:40px 0}
     .rn-dr-x:hover{background:rgba(255,255,255,.26)}
     .rn-dr-bg{position:fixed;inset:0;z-index:100000;background:rgba(8,4,20,.45);backdrop-filter:blur(2px);animation:rnFade .25s}
     @keyframes rnFade{from{opacity:0}}
-    html.rn-pc .user-profile-header-details-avatar-container{cursor:pointer;transition:transform .2s,filter .2s}
+    html.rn-pc .user-profile-header-details-avatar-container{cursor:var(--rn-hand, pointer);transition:transform .2s,filter .2s}
     html.rn-pc .user-profile-header-details-avatar-container:hover{transform:scale(1.04);filter:drop-shadow(0 0 14px rgba(167,139,250,.75))}
     @media (prefers-reduced-motion:reduce){${ON},.rn-dr-panel,.rn-dr-bg{animation:none}}`;
   let pageCss = null, drawer = null, tab = 'wear';

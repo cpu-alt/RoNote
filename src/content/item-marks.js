@@ -82,7 +82,7 @@
     .rn-mark{display:inline-grid;place-items:center;flex:none;vertical-align:-.15em;font-style:normal;line-height:0}
     .rn-mark svg{display:block}
     .rn-rare svg{width:1em;height:1em;overflow:visible}
-    .rn-lucky{cursor:pointer}
+    .rn-lucky{cursor:var(--rn-hand, pointer)}
     .rn-lucky svg{width:1.25em;height:1.25em;filter:drop-shadow(0 0 .7px rgba(0,0,0,.7))}
     ${WAVE}`;
 
@@ -102,7 +102,7 @@
         animation:pop .28s cubic-bezier(.3,1.6,.5,1) both}
       .m svg{width:${Math.round(px * 0.72)}px;height:${Math.round(px * 0.72)}px;display:block}
       .rare svg{width:${Math.round(px * 1.1)}px;height:${Math.round(px * 1.1)}px;overflow:visible}
-      .lucky{cursor:pointer;background:rgba(24,16,8,.86);box-shadow:0 0 0 1.5px #ffcf5a,0 0 ${Math.round(px * 0.5)}px rgba(255,190,60,.45),0 2px 6px rgba(0,0,0,.45)}
+      .lucky{cursor:var(--rn-hand, pointer);background:rgba(24,16,8,.86);box-shadow:0 0 0 1.5px #ffcf5a,0 0 ${Math.round(px * 0.5)}px rgba(255,190,60,.45),0 2px 6px rgba(0,0,0,.45)}
       .lucky svg{width:${Math.round(px * 0.8)}px;height:${Math.round(px * 0.8)}px}
       ${WAVE}
       @keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}

@@ -164,9 +164,9 @@
   const CSS = `.rn-cal{margin:18px 0 6px} .rn-cal-top{display:flex;align-items:baseline;gap:10px;min-height:26px;margin-bottom:8px;font-size:16px}
     .rn-cal-top b{font-size:18px;font-weight:700} .rn-cal-top small,.rn-cal-key,.rn-cal-names,.rn-cal-say{font-size:12px;font-weight:500;opacity:.65} .rn-cal-top small{font-size:14px}
     .rn-cal-key{display:flex;align-items:center;gap:3px;margin-left:auto} .rn-cal-key i{width:11px;height:11px;border-radius:3px} .rn-cal-key i:first-of-type{margin-left:5px} .rn-cal-key i:last-of-type{margin-right:5px}
-    .rn-cal-all{padding:3px 12px;border:0;border-radius:12px;background:color-mix(in srgb,currentColor 14%,transparent);color:inherit;font:inherit;font-size:14px;font-weight:600;cursor:pointer} .rn-cal-all:hover{background:color-mix(in srgb,currentColor 26%,transparent)}
+    .rn-cal-all{padding:3px 12px;border:0;border-radius:12px;background:color-mix(in srgb,currentColor 14%,transparent);color:inherit;font:inherit;font-size:14px;font-weight:600;cursor:var(--rn-hand, pointer)} .rn-cal-all:hover{background:color-mix(in srgb,currentColor 26%,transparent)}
     .rn-cal-box{overflow-x:auto;scrollbar-width:none;padding:2px} .rn-cal-names,.rn-cal-grid{display:grid;grid-template-columns:repeat(53,minmax(11px,1fr));gap:3px;min-width:740px} .rn-cal-names{margin-bottom:4px;white-space:nowrap} .rn-cal-names span{width:0}
-    .rn-cal-grid{grid-template-rows:repeat(7,14px);grid-auto-flow:column} .rn-cal-grid button{padding:0;border:0;color:inherit;cursor:pointer;min-width:0;border-radius:4px}
+    .rn-cal-grid{grid-template-rows:repeat(7,14px);grid-auto-flow:column} .rn-cal-grid button{padding:0;border:0;color:inherit;cursor:var(--rn-hand, pointer);min-width:0;border-radius:4px}
     .rn-cal [data-l]{background:color-mix(in srgb,currentColor var(--l),transparent)} [data-l="-"]{--l:3%} [data-l="0"]{--l:8%} [data-l="1"]{--l:24%} [data-l="2"]{--l:42%} [data-l="3"]{--l:64%} [data-l="4"]{--l:92%}
     .rn-cal-grid button:hover{box-shadow:0 0 0 1.5px currentColor} .rn-cal-grid button[aria-pressed=true]{box-shadow:0 0 0 2px #335fff,0 0 0 3.5px currentColor} .rn-cal :focus-visible{outline:2px solid #5f82ff;outline-offset:2px}
     .rn-cal-say:not(:empty){margin-top:14px;font-size:14px} .rn-cal table{margin-top:10px} .rn-cal[data-day]+.section{display:none}`;

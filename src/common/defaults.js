@@ -4,6 +4,7 @@ export const DEFAULTS = {
   sidePanel: false,           // l'icone ouvre une barre laterale au lieu du popup
   uiTheme: 'neuronal',        // style du popup et des reglages : neuronal | classic | retro | y2017 | neko | glass | void (common/skin.js)
   glassSound: true,           // Liquid Glass : les petits bruits au clic (common/glass-core.js)
+  themeCursor: true,          // la flèche et la main du thème (common/skin.js, rnCursor)
   syncSettings: true,         // synchro : les réglages (propre à chaque appareil, common/sync.js)
   syncLists: true,            // synchro : joueurs favoris, ignorés, plus tard, et la watchlist
   syncNotifs: true,           // synchro : une alerte montrée ou fermée sur un PC ne ressonne pas ailleurs

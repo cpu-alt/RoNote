@@ -151,6 +151,15 @@ try {
   await import('../src/common/autocode-beside.js');   // activer le code 2FA à côté de Roblox
   await import('../src/options/autocode.js');         // l'assistant du code 2FA (réglages, barre latérale)
 
+  group('Oreilles de Neko');
+  {
+    await import('../src/common/ears.js');
+    const c = Object.assign(document.createElement('canvas'), { width: 80, height: 80 }), g = c.getContext('2d');
+    check('photo vide : pas de couleur', rnEars.coat(c), null);
+    g.fillStyle = '#3c78f0'; g.fillRect(0, 0, 80, 34); g.fillStyle = '#e03030'; g.fillRect(0, 44, 80, 36);
+    check('elles prennent la couleur du haut de la photo, pas celle des habits', rnEars.coat(c).map(Math.round), [60, 120, 240]);
+  }
+
   group('Modules');
   line('ok', '✓ tous les modules se chargent (syntaxe + imports)');
   pass++;

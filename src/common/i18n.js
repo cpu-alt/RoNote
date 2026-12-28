@@ -1306,6 +1306,8 @@ const EN = {
   "Exporter mon thème": "Export my theme",
   "Importer un thème": "Import a theme",
   "Petits bruits": "Soft sounds",
+  "Curseur du thème": "Theme cursor",
+  "La flèche et la main de ta souris suivent le thème, dans RoNote et sur Roblox.": "Your mouse’s arrow and hand follow the theme, in RoNote and on Roblox.",
   "Une touche feutrée, à peine audible, quand tu appuies, dans RoNote et sur Roblox.": "A muffled, barely audible touch when you press, in RoNote and on Roblox.",
   "Graphite": "Graphite",
   "Thème « {name} » appliqué aux onglets Roblox ouverts.": "\"{name}\" theme applied to open Roblox tabs.",

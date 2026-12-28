@@ -98,7 +98,7 @@
   const ROW_CSS = `
     :host{all:initial;display:block;color:inherit;font:13px/1.45 "Builder Sans","Gotham SSm",system-ui,sans-serif}
     .row{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;align-items:center;width:100%;min-height:44px;box-sizing:border-box;
-      padding:6px 12px;border:0;background:color-mix(in srgb,#3b82f6 12%,transparent);color:inherit;font:inherit;text-align:left;cursor:pointer}
+      padding:6px 12px;border:0;background:color-mix(in srgb,#3b82f6 12%,transparent);color:inherit;font:inherit;text-align:left;cursor:var(--rn-hand, pointer)}
     .row:hover{background:color-mix(in srgb,#3b82f6 20%,transparent)}
     .ic{width:32px;height:32px;border-radius:50%;overflow:hidden;background:#0b0b0b}
     .ic img{width:100%;height:100%;object-fit:cover;display:block}

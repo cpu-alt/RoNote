@@ -5,7 +5,7 @@
 html, body { height: 100%; margin: 0; }
 body { display: grid; grid-template-columns: minmax(340px, 5fr) minmax(0, 7fr); font: 14px/1.45 "Onest", system-ui, sans-serif; color: var(--fg); background: var(--bg); -webkit-font-smoothing: antialiased; }
 button, input { font: inherit; color: inherit; }
-button { cursor: pointer; }
+button { cursor: var(--rn-hand, pointer); }
 button:disabled { opacity: .4; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 [hidden] { display: none !important; }

@@ -142,7 +142,7 @@
     .lbl.ok{color:#7ee2b0;opacity:.9}.lbl.miss{color:#f8c471;opacity:.9}
     .row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
     .row::-webkit-scrollbar{display:none}
-    .t{position:relative;flex:none;width:34px;height:34px;padding:0;border:0;border-radius:8px;cursor:pointer;overflow:hidden;
+    .t{position:relative;flex:none;width:34px;height:34px;padding:0;border:0;border-radius:8px;cursor:var(--rn-hand, pointer);overflow:hidden;
       background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);opacity:.82;
       transition:opacity .15s,transform .15s,box-shadow .15s}
     .t:hover,.t:focus-visible{opacity:1;transform:translateY(-1px);outline:none;box-shadow:inset 0 0 0 1px rgba(196,181,253,.7)}

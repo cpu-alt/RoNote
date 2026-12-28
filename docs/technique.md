@@ -1616,13 +1616,20 @@ le serveur, faute d'équivalent ; leurs cartes sont redessinées (`serverCards`,
 
 - **`clair.css`** : le popup et les réglages sont écrits pour un fond sombre ; ce fichier reprend leurs couleurs écrites en dur, pour Roblox 2008, Roblox 2017 et Neko. Un thème clair
   de plus : ses jetons (`--on-accent`, `--win-soft`, `--loss-soft`…), sa feuille, et une ligne dans `LOOKS` (skin.js).
-- **Neko** : l'onglet ouvert est la goutte de glass.js avec des oreilles ; `neko.js` ne fait que la patte du clic et ses trois cœurs. Les oreilles des
-  photos de profil sont trois SVG (`assets/neko/oreille-*.svg`, la droite est le miroir de la gauche) posés en `::before`/`::after` DERRIÈRE la photo (`isolation` et `z-index: -1` : pas de couture), dans le popup (neko.css) comme sur
-  Roblox (`ears()` et les listes `self`, `head`, `row` de `nekoPage()` : y ajouter le sélecteur d'un avatar oublié). Sur Roblox, `nekoPage()` (page-glass.js), page claire
+- **Neko** : l'onglet ouvert est la goutte de glass.js avec des oreilles ; `neko.js` fait la patte du clic, ses trois cœurs, et habille les photos.
+- **Les oreilles** (`common/ears.js`, partagé par le popup et Roblox) : la photo est relue en 40 × 40, la couleur dominante du haut (le tour d'abord, là où l'oreille touche) devient celle de l'anneau et des
+  oreilles, dessinées en SVG et posées dans `--nk-ear`, `--nk-fur`, `--nk-ink`, `--nk-soft`, `--nk-w`. L'oreille n'a pas de trait à la base : elle se fond dans l'anneau. Un écouteur `load` en capture attrape chaque
+  photo qui arrive, aussi dans les panneaux fermés. Photo illisible : `oreille-blanc.svg`. Sur Roblox, `ears()` et les listes `HEAD`, `self`, `row` : y ajouter le sélecteur d'un avatar oublié. `nekoPage()` (page-glass.js), page claire
   forcée comme en 2008. `cat()` y donne des oreilles à un bouton, une puce ou une carte : deux pseudo-éléments de sa couleur sur son arête du haut (il faut `overflow: visible`). Le gain et la perte y sont vert et orangé : du rouge se perdrait dans le rose.
 - **Roblox 2017** (`y2017.css`, `page17()`) : pas de moteur ; une seule image, le film de sa tuile (`tools/themes-3d/2017.py`). « Hello » remplace le titre de l'accueil par du CSS (`me17()` : ton nom et ta photo, déjà dans la
   page ; rien en mode anonyme). Titres en Source Sans Pro si elle est installée, sinon Segoe UI.
 - **La 3D** : `tools/themes-3d/neko.py` (surfaces lisses par distances signées) donne la tuile et `assets/neko.webp`, le chat détouré ; `stickers.py`, les autocollants d'`assets/neko/`. Tout se refait avec `faire.py`.
+
+## Les curseurs de thème (`rnCursor`, common/skin.js, 28 déc.)
+
+- `HANDS` : par thème, la flèche et la main, en SVG 32 × 32 avec leur point actif. Neko, Void, Liquid Glass et Roblox 2008 ; les autres gardent le curseur du système. Réglage `themeCursor`.
+- Dans le code de RoNote, écrire `cursor: var(--rn-hand, pointer)`, jamais `pointer` seul : la variable descend jusque dans les panneaux fermés. Sur Roblox, la liste `CLICK` couvre presque tout ce
+  qui se clique (6 751 éléments sur 6 773 mesurés sur l'accueil).
 
 ## L'arrière-plan (`options/fond.js`, `common/skin.js`, `content/page-bg.js`, 28 déc.)
 

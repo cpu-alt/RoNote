@@ -291,7 +291,7 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
   #rail .tab-ind, #rail .fh { display: none; }
   #rail .tab, #rail .rail-btn {
     position: relative; flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px;
-    width: calc(var(--rail-w0) - 8px); padding: 6px 0 5px; border: 0; border-radius: 12px; background: none; cursor: pointer;
+    width: calc(var(--rail-w0) - 8px); padding: 6px 0 5px; border: 0; border-radius: 12px; background: none; cursor: var(--rn-hand, pointer);
     color: var(--dim); font-size: 9.5px; font-weight: 500; line-height: 1.25;
     transition: background var(--d-fast), color var(--d-fast);
   }
@@ -328,7 +328,7 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
   #rail .rail-pins .tab.active { background: #f5d27a24; color: #f5d27a; }
   #rail .rail-pins .tab.active::before { display: none; }
   #rail .rail-fold-btn { display: grid; place-items: center; width: 100%; height: 12px; padding: 0; border: 0; border-radius: 0 0 12px 12px;
-    background: none; color: var(--faint); cursor: pointer; transition: color var(--d-fast), background var(--d-fast); }
+    background: none; color: var(--faint); cursor: var(--rn-hand, pointer); transition: color var(--d-fast), background var(--d-fast); }
   #rail .rail-fold-btn[hidden] { display: none; }
   #rail .rail-fold-btn:hover, #rail .rail-fold-btn:focus-visible { color: var(--fg); background: var(--surface-2); }
   #rail .rail-fold-btn .ic { width: 11px; height: 11px; stroke-width: 2.6; transition: transform .28s cubic-bezier(.3, .7, .2, 1); }
@@ -402,7 +402,7 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
      le compte vers la droite, en douceur ; elle se referme un quart de seconde après qu'on l'a quittée. */
   .rail-toggle {
     --tg-x: calc((var(--rail-w0) - 38px) / 2);   /* ouvert, le bouton est centré sur la colonne du rail */
-    flex: none; position: relative; align-self: stretch; width: 18px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; color: var(--dim);
+    flex: none; position: relative; align-self: stretch; width: 18px; margin: 0; padding: 0; border: 0; background: none; cursor: var(--rn-hand, pointer); color: var(--dim);
     transition: width .42s cubic-bezier(.3, 1.2, .4, 1) .25s, color var(--d-fast);
   }
   .rail-toggle::before {
@@ -474,7 +474,7 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
   background: linear-gradient(100deg, var(--rk1), var(--rk2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .ph-hero small { color: var(--dim); font-size: 11.5px; }
 .ph-state {
-  flex: none; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 12px; cursor: pointer;
+  flex: none; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 12px; cursor: var(--rn-hand, pointer);
   border-radius: 99px; border: 0; background: linear-gradient(110deg, var(--rk1), var(--rk2)); color: #0b0b14;
   font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
   transition: filter var(--d-fast);
@@ -483,7 +483,7 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
 .ph-state .ic { width: 12px; height: 12px; stroke-width: 3; }
 .ph-cell { position: relative; display: grid; min-width: 0; }
 .ph-card {
-  display: flex; align-items: center; gap: 11px; min-width: 0; padding: 6px 40px 6px 11px; text-align: left; cursor: pointer;
+  display: flex; align-items: center; gap: 11px; min-width: 0; padding: 6px 40px 6px 11px; text-align: left; cursor: var(--rn-hand, pointer);
   border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit;
   transition: background var(--d-fast), border-color var(--d-fast), transform var(--d-mod) var(--spring-pop);
 }
@@ -519,7 +519,7 @@ html.side-open body { width: calc(420px + var(--rail-w0) + var(--side-w)); }
   .ph-rows > .ph-cell { min-height: 31px; } .ph-card { padding-block: 2px; } .ph-card .jr-ic { width: 24px; height: 24px; border-radius: 8px; }
 }
 /* L'épingle : envoie l'outil sur le rail, sous l'étoile (renderPins). Hors de la carte, qui est déjà un bouton. */
-.ph-pin { position: absolute; top: calc(50% - 11px); right: 9px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; cursor: pointer;
+.ph-pin { position: absolute; top: calc(50% - 11px); right: 9px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; cursor: var(--rn-hand, pointer);
   border-radius: 7px; border: 0; background: none; color: var(--faint); transition: background var(--d-fast), color var(--d-fast); }
 .ph-pin .ic { width: 13px; height: 13px; }
 .ph-pin:hover, .ph-pin:focus-visible { background: var(--surface-3); color: var(--fg); }

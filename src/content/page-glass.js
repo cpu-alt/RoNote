@@ -40,6 +40,7 @@
   Element.prototype.attachShadow = function (init) {
     const root = born.call(this, init);
     roots.set(this, root);
+    root.addEventListener('load', dress, true);                    // Neko : les photos des panneaux
     try { root.adoptedStyleSheets = [...root.adoptedStyleSheets, coat]; } catch { /* Firefox */ }
     return root;
   };
@@ -459,23 +460,26 @@
 
   /** Rose et blanc (common/neko.css) : la page est une feuille blanche sur le papier à pattes, et les avatars portent des oreilles. */
   const kit = (name) => { try { return `url("${B.runtime.getURL(`assets/neko/${name}.${name.startsWith('oreille') ? 'svg' : 'webp'}`)}")`; } catch { return 'none'; } };
-  /** Les oreilles de Neko, sur tout avatar : deux dessins glissés derrière la photo (mêmes réglages que common/neko.css). `mine` : ton avatar, avec le ruban. */
-  const ears = (heads, mine, warm) => `${heads}{position:relative!important;overflow:visible!important;isolation:isolate}
-      ${heads}::before,${heads}::after{content:""!important;display:block!important;position:absolute!important;z-index:-1!important;inset:-35% auto auto 26%!important;width:48%!important;height:50%!important;margin:0;border:0!important;border-radius:0!important;box-shadow:none!important;pointer-events:none;background:var(--nk-ear,${kit('oreille-blanc')}) 50%/100% 100% no-repeat!important;opacity:1;rotate:-35deg;transform-origin:50% 170%}
-      ${heads}::after{rotate:35deg;scale:-1 1}
-      ${mine ? `${mine}::after{background:${kit('noeud')} 40% 62%/78% no-repeat,${kit('oreille-blanc')} 50%/100% 100% no-repeat!important}` : ''}
+  /** Le cadre « tête de chat » de Neko, sur tout avatar : un anneau, et deux oreilles qui en sortent sans couture. Couleurs et épaisseur viennent de la photo (common/ears.js) ; mêmes réglages que common/neko.css. `mine` : ton avatar, avec le ruban. */
+  const ears = (heads, mine, warm) => `${heads}{position:relative!important;overflow:visible!important;isolation:isolate;border-radius:50%!important;box-shadow:0 0 0 var(--nk-w,2.5px) var(--nk-fur,#fff7fa),0 0 0 calc(var(--nk-w,2.5px)*1.62) var(--nk-ink,#7d2450)!important}
+      ${heads} :is(.thumbnail-2d-container,img){border-radius:50%!important;background-color:var(--nk-soft,#fff0f6)!important}
+      ${heads}::before,${heads}::after{content:""!important;display:block!important;position:absolute!important;z-index:-1!important;inset:-36% auto auto 27.5%!important;width:45%!important;height:55.8%!important;margin:0;border:0!important;border-radius:0!important;box-shadow:none!important;pointer-events:none;background:var(--nk-bow,none),var(--nk-ear,${kit('oreille-blanc')}) 50%/100% 100% no-repeat!important;opacity:1;rotate:-36deg;transform-origin:50% 154.1%}
+      ${heads}::after{rotate:36deg;scale:-1 1}
+      ${mine ? `${mine}::after{--nk-bow:${kit('noeud')} 40% 52%/78% no-repeat}` : ''}
       @media (prefers-reduced-motion:no-preference){${heads}::before{animation:nk-ear 6.4s var(--nk-beat,0s) ease-in-out infinite}${heads}::after{animation:nk-ear 7.9s var(--nk-beat,0s) ease-in-out infinite}
       ${warm}:hover ${heads}::before,${heads}:hover::before{animation:nk-perk .7s cubic-bezier(.3,1.6,.5,1)}${warm}:hover ${heads}::after,${heads}:hover::after{animation:nk-perk .7s .07s cubic-bezier(.3,1.6,.5,1)}}
       @keyframes nk-ear{0%,62%,82%,100%{transform:none}66%{transform:translateY(-80%) rotate(-11deg) translateY(80%)}70%{transform:translateY(-80%) rotate(5deg) translateY(80%)}74%{transform:translateY(-80%) rotate(-8deg) translateY(80%)}}
       @keyframes nk-perk{0%,100%{transform:none}32%{transform:scale(1.05,1.12)}58%{transform:scale(.99,.965)}80%{transform:scale(1.01,1.02)}}`;
   const LACE = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 14"><path fill="#fff" fill-rule="evenodd" d="M0 0h24v3a12 10.500 0 0 1-24 0zM12 7.200a1.700 1.700 0 1 0 0 3.400 1.700 1.700 0 0 0 0-3.400zM5.600 4.800a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600zM18.400 4.800a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600z"/></svg>')}")`;
+  const HEAD = ':is(.rbx-header .avatar,.left-nav a>span:has(>.thumbnail-2d-container),:is(.content,main) .avatar:has(img):not(.avatar *),.react-chat-dialog-avatar-wrap)', NEKO_HEAD = ':is(.pic,.rn-dr-av,.av:not(img,.pic *):has(img))';
+  /** Une photo vient d'arriver, dans la page ou dans un panneau : sa tête prend sa couleur. */
+  const dress = (e) => { const el = settings.uiTheme === 'neko' && !dead && e.target.tagName === 'IMG' && e.target.closest(`${HEAD},${NEKO_HEAD}`); if (el) rnEars.dress(el); };
   function nekoPage() {
     const url = (body, box) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}">${body}</svg>`)}")`;
     const paw = (c, o = 1) => `<g fill="${c}" fill-opacity="${o}"><ellipse cx="12" cy="15.6" rx="5" ry="4.1"/><ellipse cx="5.2" cy="10.6" rx="1.9" ry="2.5" transform="rotate(-24 5.2 10.6)"/><ellipse cx="9.4" cy="6.9" rx="1.95" ry="2.7" transform="rotate(-8 9.4 6.9)"/><ellipse cx="14.6" cy="6.9" rx="1.95" ry="2.7" transform="rotate(8 14.6 6.9)"/><ellipse cx="18.8" cy="10.6" rx="1.9" ry="2.5" transform="rotate(24 18.8 10.6)"/></g>`;
     const paper = url(`<g transform="translate(14 12) rotate(-18 12 12)">${paw('#fff', .62)}</g><g transform="translate(82 70) rotate(22 12 12) scale(1.15)">${paw('#fff', .62)}</g><path d="M96 22c-3-4-9-1-6 4l6 6 6-6c3-5-3-8-6-4zM30 84c-2-3-7-1-5 3l5 5 5-5c2-4-3-6-5-3z" fill="#ff9dc0" fill-opacity=".34"/>`, '0 0 128 112');
     const line = '#ffc7db', pad = `background:#fff!important;border:1.5px solid ${line}!important;border-radius:18px!important;box-shadow:0 8px 24px rgba(214,50,120,.16)!important`, main = 'linear-gradient(#ea4a90,#d42873)', gloss = 'inset 0 1.5px 0 rgba(255,255,255,.45),0 3px 8px rgba(214,40,115,.3)';
-    const self = ':is(.rbx-header .avatar,.left-nav a>span:has(>.thumbnail-2d-container))';
-    const head = ':is(.rbx-header .avatar,.left-nav a>span:has(>.thumbnail-2d-container),:is(.content,main) .avatar:has(img):not(.avatar *),.react-chat-dialog-avatar-wrap)';
+    const self = ':is(.rbx-header .avatar,.left-nav a>span:has(>.thumbnail-2d-container))', head = HEAD;
     const row = ':is(.friends-carousel-list-container>*,.trade-row-list .trade-row,.trade-row-list div:has(>.trade-row),.avatar-card)';
     // Les pièces de Roblox ont des oreilles, elles aussi : posées sur leur arête du haut, de leur couleur. Le bouton qui compte et ce qui est ouvert les gardent, une carte les dresse sous la souris.
     const tip = (c, inside, edge) => url(`<path d="M1.500 18C2 11 3.500 5 6.500 2.200 8 .8 10 .8 11.500 2 17.500 6 22.500 12 25 18" fill="${c}" stroke="${edge}" stroke-width="1.500"/><path d="M6.500 18C7 12.500 8 8.500 9.300 6.500 13.500 9 17.500 13 19.500 18Z" fill="${inside}"/>`, '0 0 26 18');
@@ -546,7 +550,7 @@
       :is(.content,main) a:is(.text-link,.text-name){color:#cf1f6e!important}
       ::selection{background:#ff9dc0;color:#4c1632}
       ${ears(head, self, ':is(.avatar-card,.trade-row,.friends-carousel-tile,.left-nav a,.age-bracket-label)')}
-      ${row}:nth-child(3n+2){--nk-ear:${kit('oreille-rose')};--nk-beat:-2.3s}${row}:nth-child(3n){--nk-ear:${kit('oreille-noir')};--nk-beat:-4.1s}
+      ${row}:nth-child(3n+2){--nk-beat:-2.3s}${row}:nth-child(3n){--nk-beat:-4.1s}
       /* Les oreilles dépassent : la rangée d'amis les coupait. */
       :is(.friends-carousel-container,.friends-carousel-list-container){height:auto!important;margin:-26px 0 0 -10px!important;padding:26px 0 0 10px!important}
       .rbx-header.navbar-fixed-top::after{content:""!important;display:block!important;position:absolute;inset:100% 0 auto;z-index:-1;height:14px;pointer-events:none;background:${LACE} 0 0/24px 14px repeat-x;filter:drop-shadow(0 2px 2px rgba(190,40,105,.22))}
@@ -561,10 +565,9 @@
       /* De la place au-dessus des têtes : la barre et le menu coupaient les oreilles. */
       .left-nav .scroll-y>div{padding-top:20px}.rbx-header .avatar-headshot-xs{scale:.86;translate:0 4px}`;
   }
-  const NEKO_HEAD = ':is(.pic,.rn-dr-av,.av:not(img,.pic *):has(img))';
   const NEKO_PANEL = () => `:host([data-ronote="send-quota"]) span{color:#a8135a!important;background:#ffe0ec!important}
     ${ears(NEKO_HEAD, '', ':is(.u,.c,.r,button)')}
-    .av:has(>img) img{border-radius:50%}.u:nth-child(3n+2){--nk-ear:${kit('oreille-rose')};--nk-beat:-2.3s}.u:nth-child(3n){--nk-ear:${kit('oreille-noir')};--nk-beat:-4.1s}
+    .av:has(>img) img{border-radius:50%}.u:nth-child(3n+2){--nk-beat:-2.3s}.u:nth-child(3n){--nk-beat:-4.1s}
     :host(:is([data-rn="item-sell"],[data-rn="profile-card"])) :is(.box,.pane){border:1.5px solid #ffc7db;border-radius:18px;background:#fff;box-shadow:0 6px 18px rgba(214,50,120,.14)}
     :host(:is([data-rn="item-sell"],[data-rn="profile-card"],[data-rn="proof-panel"])) :is(.go,.s,.b,.send){border-radius:99px}
     :host([data-rn=delta]) .cell{border-radius:99px;background:#ffe9f1;color:#84435f;box-shadow:inset 0 0 0 1.5px #ffc7db;text-shadow:none;backdrop-filter:none}
@@ -729,10 +732,10 @@
     // La classe du body bouge aussi pour un menu ou une fenêtre : on ne repeint que si les couleurs ont changé.
     const who = late ? me17() : [];
     if (ready && who[0] && !who[1] && waits++ < 12) setTimeout(apply, 500);   // le menu de gauche, et ta photo, arrivent après la page
-    const now = JSON.stringify([p, who, settings.uiTheme, settings.robloxLight]);
+    const now = JSON.stringify([p, who, settings.uiTheme, settings.robloxLight, settings.themeCursor]);
     if (now !== look) {
       look = now;
-      style.textContent = neko ? nekoPage() : late ? page17() : old ? oldPage() : pageCss(p);
+      style.textContent = (neko ? nekoPage() : late ? page17() : old ? oldPage() : pageCss(p)) + (settings.themeCursor === false ? '' : rnCursor(settings.uiTheme, true));
       coat.replaceSync(neko ? NEKO_PANEL() : late ? PANEL17 : old ? OLD_PANEL : panelCss(p));
     }
     if (ready && !old && JSON.stringify(p) !== JSON.stringify(seen)) { seen = p; B.storage.local.set({ robloxLook: p }).catch(() => {}); }
@@ -743,6 +746,7 @@
     }
     last();
     if (!ready) return;
+    if (neko) { document.addEventListener('load', dress, true); document.querySelectorAll(HEAD).forEach(rnEars.dress); }
     if (!settings.robloxLight && !late) logo(p);
     if (!themes) { themes = new MutationObserver(apply); themes.observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
     if (kill || old || settings.robloxLight) return;               // les briques s'enfoncent en CSS
@@ -771,14 +775,14 @@
     }, { passive: true, capture: true, signal: kill.signal });
   }
   const worn = (e) => { if (e.animationName === 'rn-gl-lens' && !e.pseudoElement) glass?.add(e.target, light((seen || palette()).page) ? 'milk' : 'frost', e.target.matches(PANE) ? { w: 8, h: 16, r: 24 } : null); };
-  function off() { look = ''; day(false); glass?.stop(); glass = null; mark?.remove(); document.removeEventListener('animationstart', worn, { capture: true }); coat.replaceSync(''); style?.remove(); themes?.disconnect(); themes = null; kill?.abort(); kill = null; }
+  function off() { look = ''; document.removeEventListener('load', dress, true); rnEars.undress(); day(false); glass?.stop(); glass = null; mark?.remove(); document.removeEventListener('animationstart', worn, { capture: true }); coat.replaceSync(''); style?.remove(); themes?.disconnect(); themes = null; kill?.abort(); kill = null; }
 
   B.storage.local.get(['settings', 'robloxLook', 'anon']).then(got => { settings = got?.settings || {}; anon = !!got?.anon; seen = got?.robloxLook || null; apply(); }).catch(() => {});
   B.storage.onChanged?.addListener((changes, area) => {
     if (area !== 'local' || dead) return;
     if (changes.anon) { anon = !!changes.anon.newValue; if (settings.uiTheme === 'y2017') apply(); }
     if (!changes.settings) return;
-    const next = changes.settings.newValue || {}, same = ['uiTheme', 'robloxLight'].every(k => next[k] === settings[k]);
+    const next = changes.settings.newValue || {}, same = ['uiTheme', 'robloxLight', 'themeCursor'].every(k => next[k] === settings[k]);
     if (next.robloxLight && kill) { kill.abort(); kill = null; }
     if (next.uiTheme !== settings.uiTheme) off();                 // du verre au vide : on repart de rien
     settings = next;

@@ -38,7 +38,7 @@
   const floor = () => Math.max(1, q.floor);
 
   const CSS = `:host{display:block;color:inherit;margin:0 0 24px;font:14px/1.35 "Builder Sans","Gotham SSm",system-ui,sans-serif;--g:color-mix(in srgb,#17b26a 85%,currentColor);--r:color-mix(in srgb,#f04452 85%,currentColor);--o:color-mix(in srgb,#ef7d00 85%,currentColor)}
-    *{box-sizing:border-box} button,input{font:inherit;color:inherit} button{cursor:pointer}
+    *{box-sizing:border-box} button,input{font:inherit;color:inherit} button{cursor:var(--rn-hand, pointer)}
     header{display:flex;align-items:baseline;gap:10px;margin:0 0 12px} h2{flex:1;margin:0;font-size:20px;line-height:1.3;font-weight:700} h2 span{margin-left:8px;font-size:14px;font-weight:400;opacity:.65}
     .link{padding:0;border:0;background:none;font-size:12px;font-weight:500} .link:hover{text-decoration:underline;text-underline-offset:3px}
     .box{border-radius:8px;background:color-mix(in srgb,currentColor 5%,transparent);font-variant-numeric:tabular-nums}

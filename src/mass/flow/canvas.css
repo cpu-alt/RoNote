@@ -164,7 +164,7 @@
     }
 
     .react-flow__pane.selection, .react-flow__pane.selection:before {
-      cursor: pointer;
+      cursor: var(--rn-hand, pointer);
     }
 
     .react-flow__viewport {
@@ -212,7 +212,7 @@
     }
 
     .react-flow__edge.selectable {
-      cursor: pointer;
+      cursor: var(--rn-hand, pointer);
     }
 
     .react-flow__edge.animated path {
@@ -286,7 +286,7 @@
     }
 
     .react-flow__node.selectable {
-      cursor: pointer;
+      cursor: var(--rn-hand, pointer);
     }
 
     .react-flow__node.draggable {
@@ -485,7 +485,7 @@
       width: 26px;
       height: 26px;
       color: var(--xy-controls-button-color-props, var(--xy-controls-button-color, var(--xy-controls-button-color-default)));
-      cursor: pointer;
+      cursor: var(--rn-hand, pointer);
       -webkit-user-select: none;
       user-select: none;
       justify-content: center;
@@ -851,7 +851,7 @@
   }
 
   .cursor-pointer {
-    cursor: pointer;
+    cursor: var(--rn-hand, pointer);
   }
 
   .touch-none {
@@ -1517,7 +1517,7 @@
   width: 22px;
   height: 22px;
   color: var(--dim);
-  cursor: pointer;
+  cursor: var(--rn-hand, pointer);
   opacity: 0;
   background: none;
   border: 0;
@@ -1637,7 +1637,7 @@
 .flow-host .mass-fix {
   color: var(--warn);
   font: inherit;
-  cursor: pointer;
+  cursor: var(--rn-hand, pointer);
   font-weight: 700;
 }
 
@@ -1816,7 +1816,7 @@
   letter-spacing: .06em;
   text-transform: uppercase;
   color: var(--muted, var(--dim));
-  cursor: pointer;
+  cursor: var(--rn-hand, pointer);
   border-radius: 10px;
   align-items: center;
   padding: 0 9px;
@@ -1973,7 +1973,7 @@
   height: 30px;
   color: var(--fg);
   font: inherit;
-  cursor: pointer;
+  cursor: var(--rn-hand, pointer);
   white-space: nowrap;
   background: none;
   border: 0;

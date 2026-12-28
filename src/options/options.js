@@ -28,7 +28,7 @@ function showUnreachable() {
 const BOOLS = ['enabled', 'neuronalShareInv', 'watchInbound', 'watchCompleted', 'notifyMessages', 'watchOutbound', 'watchRejectedError',
   'autoTrackOutbound', 'autoTrackCounters', 'notifyUntrackedOutbound',
   'desktopNotifications', 'showItems', 'requireInteraction', 'openOnClick', 'badge',
-  'sound', 'glassSound', 'soundByQuality', 'useRolimons', 'rolimonsProfit', 'rolimonsAds', 'rolimonsAdFree', 'robloxPrefetch', 'robloxLazyRender', 'robloxLight', 'trackPortfolio', 'robuxTax', 'revalAlerts',
+  'sound', 'glassSound', 'themeCursor', 'soundByQuality', 'useRolimons', 'rolimonsProfit', 'rolimonsAds', 'rolimonsAdFree', 'robloxPrefetch', 'robloxLazyRender', 'robloxLight', 'trackPortfolio', 'robuxTax', 'revalAlerts',
   'onlyWins', 'ignoreProjected', 'alwaysNotifyCounters', 'dealAlerts', 'dealSkipProjected', 'watchPriceAlerts', 'watchSaleAlerts',
   'showRare', 'showLuckyCat', 'pageDelta', 'pageItemValues', 'hideDoubles', 'itemPageValue', 'quickSell', 'dayTransactions', 'profileCard', 'profileHeader', 'profilePanel', 'profileChart', 'profileTrades', 'sentHistory', 'bannerPct', 'listBadges', 'gamePlayButton', 'composeInPopup', 'listLabels', 'sidePanel', 'syncDevices', 'syncSettings', 'syncLists', 'syncNotifs',
   'anonShowValues', 'anonShowRobux', 'pageBgRoblox', 'pageBgApp'];
@@ -447,6 +447,7 @@ function render() {
 /** Le style de cette page (common/skin.js), et le choix du fond, qui n'a de sens que sous le verre. */
 function dress() {
   globalThis.rnSkin?.(settings.uiTheme);
+  $('.cursor-only').hidden = !rnCursor(settings.uiTheme);
   for (const row of document.querySelectorAll('.glass-only')) row.hidden = !['glass', 'void'].includes(settings.uiTheme);
 }
 

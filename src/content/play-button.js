@@ -30,7 +30,7 @@
   };
 
   const CSS = `:host{position:absolute;right:6px;bottom:6px;z-index:3}
-    button{width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:50%;cursor:pointer;color:#fff;
+    button{width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:50%;cursor:var(--rn-hand, pointer);color:#fff;
       background:#00b06f;box-shadow:0 2px 8px rgba(0,0,0,.45);opacity:.92;transition:transform .15s,opacity .15s,background .15s}
     button:hover{opacity:1;transform:scale(1.1);background:#00c77d}
     button:active{transform:scale(.95)}

@@ -749,7 +749,7 @@
     .v[data-state="wait"] img,.v[data-state="none"] img{filter:grayscale(1);opacity:.65}
     .v[data-state="wait"]{opacity:.7}
     .go{display:none;align-items:center;justify-content:center;width:1.15em;height:1.15em;margin-left:1px;border-radius:4px;flex:none;
-      color:inherit;opacity:.55;cursor:pointer;transition:opacity .15s,background .15s}
+      color:inherit;opacity:.55;cursor:var(--rn-hand, pointer);transition:opacity .15s,background .15s}
     .go[data-on]{display:inline-flex}
     .go:hover,.go:focus-visible{opacity:1;background:rgba(125,185,255,.22);outline:none}
     .go svg{width:.8em;height:.8em;display:block}
@@ -1410,7 +1410,7 @@
       font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;outline:none}
     *{box-sizing:border-box}
     button,input{font:inherit;color:inherit}
-    button{cursor:pointer}
+    button{cursor:var(--rn-hand, pointer)}
     :focus-visible{outline:2px solid #5aa2ff;outline-offset:2px}
     header{display:flex;align-items:center;gap:10px;padding:16px 16px 14px;border-bottom:1px solid #1d2026}
     .logo{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#11301e;color:#3fcf6e;flex:none}
@@ -1431,8 +1431,8 @@
     .img i{width:48px;height:32px;border-radius:7px;background:#0b0c0f center/cover no-repeat;border:1px solid #262a31;flex:none}
     .mini{padding:6px 10px;border-radius:8px;border:1px solid #262a31;background:#191c22;font-size:12px}
     .mini:hover{background:#20242b}
-    .sw{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;cursor:pointer}
-    .sw input{appearance:none;position:relative;width:34px;height:20px;margin:0;border-radius:99px;background:#2a2e36;cursor:pointer;flex:none;transition:background .15s}
+    .sw{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;cursor:var(--rn-hand, pointer)}
+    .sw input{appearance:none;position:relative;width:34px;height:20px;margin:0;border-radius:99px;background:#2a2e36;cursor:var(--rn-hand, pointer);flex:none;transition:background .15s}
     .sw input::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#cfd3da;transition:transform .15s}
     .sw input:checked{background:#2f9e5a}.sw input:checked::after{transform:translateX(14px);background:#fff}
     .f{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:8px;font-size:12px;color:#9aa0aa}
@@ -1440,7 +1440,7 @@
     .f input{min-width:0;width:100%;padding:7px 9px;border-radius:8px;border:1px solid #262a31;background:#0c0d11;color:#e7e9ee}
     .f input:focus{outline:none;border-color:#5aa2ff}
     .swap{width:30px;height:30px;border-radius:8px;border:1px solid #262a31;background:#191c22;color:#cfd3da}
-    details summary{cursor:pointer;color:#9aa0aa;font-size:12px}
+    details summary{cursor:var(--rn-hand, pointer);color:#9aa0aa;font-size:12px}
     pre{margin:8px 0 0;padding:10px;border-radius:9px;background:#0c0d11;border:1px solid #1f2229;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#c9d4e8}
     footer{display:flex;flex-direction:column;gap:8px;padding:12px 16px 14px;border-top:1px solid #1d2026;background:#0f1115}
     .send{display:flex;align-items:center;justify-content:center;gap:8px;padding:11px;border-radius:11px;border:0;background:#2f9e5a;color:#fff;font-weight:700}
@@ -1517,7 +1517,7 @@
     return `<section data-mask><h3>${TEXT.proofMaskTitle}</h3>
       <span class="k">${TEXT.proofMaskLabel}</span>${proofSeg('proofMask', proofLook.mask, [['dots', m[0]], ['blur', m[1]], ['blank', m[2]], ['image', m[3]]], TEXT.proofMaskLabel)}
       <div class="img"${proofLook.mask === 'image' ? '' : ' hidden'}><i style="background-image:${proofLook.image ? `url('${proofLook.image}')` : 'none'}"></i>
-        <label class="mini" tabindex="0" role="button" data-pick style="cursor:pointer">${proofLook.image ? TEXT.proofChangeImage : TEXT.proofImport}<input type="file" data-img accept="image/png,image/jpeg,image/gif,image/webp" hidden></label>
+        <label class="mini" tabindex="0" role="button" data-pick style="cursor:var(--rn-hand, pointer)">${proofLook.image ? TEXT.proofChangeImage : TEXT.proofImport}<input type="file" data-img accept="image/png,image/jpeg,image/gif,image/webp" hidden></label>
         ${proofLook.image ? `<button type="button" class="mini" data-clear>${TEXT.proofRemoveImage}</button>` : ''}</div>
       <span class="k">${TEXT.proofScopeLabel}</span>${proofSeg('proofScope', proofLook.scope, [['others', TEXT.proofScopes[0]], ['list', TEXT.proofScopes[1]]], TEXT.proofScopeLabel)}
       <label class="sw">${TEXT.proofSerials}<input type="checkbox" data-serials${serialHidden ? ' checked' : ''}></label>
@@ -1919,7 +1919,7 @@
       serialControl = document.createElement('button');
       serialControl.type = 'button'; serialControl.dataset.rn = 'serial-toggle';
       serialControl.textContent = '#';
-      serialControl.style.cssText = profileLink.style.cssText + 'font:700 18px/1 Arial;cursor:pointer;padding:0;';
+      serialControl.style.cssText = profileLink.style.cssText + 'font:700 18px/1 Arial;cursor:var(--rn-hand, pointer);padding:0;';
       serialControl.addEventListener('click', () => hideSerials(!serialHidden));
     }
     if (profileLink.previousElementSibling !== serialControl) profileLink.before(serialControl);
@@ -2119,7 +2119,7 @@
       b.append(ic, label);
       b.title = TEXT.proofBtnTitle; b.setAttribute('aria-label', TEXT.proofBtnTitle);
       b.style.cssText = 'display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border:0;border-radius:8px;'
-        + 'background:rgba(255,255,255,.12);color:#fff;font:inherit;font-weight:700;font-size:14px;cursor:pointer;transition:background .15s,transform .1s;';
+        + 'background:rgba(255,255,255,.12);color:#fff;font:inherit;font-weight:700;font-size:14px;cursor:var(--rn-hand, pointer);transition:background .15s,transform .1s;';
       b.addEventListener('mouseenter', () => { b.style.background = 'rgba(255,255,255,.2)'; });
       b.addEventListener('mouseleave', () => { b.style.background = 'rgba(255,255,255,.12)'; b.style.transform = ''; });
       b.addEventListener('mousedown', () => { b.style.transform = 'scale(.97)'; });
@@ -2191,7 +2191,7 @@
         flexControl.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>';
         flexControl.title = TEXT.flex;
         flexControl.setAttribute('aria-label', flexControl.title);
-        flexControl.style.cssText = profileLink.style.cssText + 'padding:0;cursor:pointer;color:#ffc94d;';
+        flexControl.style.cssText = profileLink.style.cssText + 'padding:0;cursor:var(--rn-hand, pointer);color:#ffc94d;';
         flexControl.addEventListener('click', () => { if (isCompleted(shownPage)) globalThis.RoNoteFlex.open(shownPage, shownAnalysis); });
       }
       if (tools.firstElementChild !== flexControl) tools.prepend(flexControl);

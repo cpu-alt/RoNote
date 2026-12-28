@@ -79,7 +79,7 @@
     :host{all:initial;display:block;color:inherit;font:13px/1.45 "Builder Sans","Gotham SSm",system-ui,sans-serif}
     *{box-sizing:border-box}
     [hidden]{display:none!important}
-    button{font:inherit;color:inherit;cursor:pointer}
+    button{font:inherit;color:inherit;cursor:var(--rn-hand, pointer)}
     a{color:inherit}
     .pane{position:absolute;inset:48px 0 0 0;display:flex;flex-direction:column;background:var(--bg,#191b1d);z-index:5;
       --ln:color-mix(in srgb,currentColor 11%,transparent);--sf:color-mix(in srgb,currentColor 5%,transparent);--sf2:color-mix(in srgb,currentColor 9%,transparent);

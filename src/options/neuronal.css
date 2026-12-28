@@ -47,6 +47,7 @@
 
 /* --------------------------------- menu ---------------------------------- */
 
+[data-ui=neuronal] .brand-ic { width: 38px; height: 38px; border-radius: 9px; background: var(--surface-2); border: 0; box-shadow: none; }
 [data-ui=neuronal] .brand .name { font-weight: 600; letter-spacing: -.01em; }
 [data-ui=neuronal] .brand .sub { color: var(--faint); }
 [data-ui=neuronal] .nav a { border-radius: 8px; color: var(--dim); font-weight: 500; }

@@ -160,6 +160,7 @@
 [data-matter=retro] .nav-ind { border-radius: 2px; background: var(--yellow); box-shadow: inset 1px 1px 0 #fff3b8, inset -1px -2px 0 #b58f0c, 0 0 0 1px #33383f; }
 [data-matter=retro] .nav a { color: var(--accent); border-radius: 2px; }
 [data-matter=retro] .nav a.on, [data-matter=retro] .nav a.on > i { color: #14171b; }
+[data-matter=retro] .brand-ic { border: 1px solid #2c3138; border-radius: 3px; }
 [data-matter=retro] .hero { border-radius: 4px; }
 [data-matter=retro] :is(.hero h1, section.card h2) { font-family: "Comic Sans MS", "Comic Sans", "Comic Neue", Verdana, sans-serif; font-weight: 700; letter-spacing: 0; }
 [data-matter=retro] section.card > :is(h2, .lead) { color: #0f2438; }

@@ -28,10 +28,10 @@
   const style = document.createElement('style');
   style.dataset.rn = 'transactions';
   style.textContent = `tr[data-rn-row=hide]{display:none} tr[data-rn-band="1"]>td{background-color:var(--rn-band)!important} tr[data-rn-band="0"]>td{background-color:transparent!important}
-    tr[data-rn-row=sum] .amount-display:not([data-rn]){display:none} .rn-times{margin-left:8px;padding:1px 8px;border:0;border-radius:12px;background:color-mix(in srgb,currentColor 14%,transparent);color:inherit;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+    tr[data-rn-row=sum] .amount-display:not([data-rn]){display:none} .rn-times{margin-left:8px;padding:1px 8px;border:0;border-radius:12px;background:color-mix(in srgb,currentColor 14%,transparent);color:inherit;font:inherit;font-size:14px;font-weight:600;cursor:var(--rn-hand, pointer)}
     .rn-times:hover,.rn-times[aria-expanded=true]{background:color-mix(in srgb,currentColor 26%,transparent)} .rn-more{display:block;font-size:14px;opacity:.65} tr[data-rn-row=open] .rn-more,tr[data-rn-row=open] .amount-display[data-rn]{display:none}
     table[data-rn-days] tr:not([data-rn])>td.date>div:first-child:not(:only-child){display:none} tr.rn-day>td{padding:22px 6px 8px!important;background:none!important;border:0!important;font-size:18px;font-weight:700;vertical-align:baseline} tr.rn-day:nth-child(2)>td{padding-top:12px!important} tr.rn-day small{margin-left:10px;font-size:14px;font-weight:500;opacity:.65} tr.rn-day .amount-display{font-weight:700}
-    tr[data-rn-zero]{opacity:.5} td[data-rn-go]{cursor:pointer} td[data-rn-go]:hover{text-decoration:underline;text-underline-offset:3px} :is(td[data-rn-go],.rn-times):focus-visible{outline:2px solid #5f82ff;outline-offset:2px}`;
+    tr[data-rn-zero]{opacity:.5} td[data-rn-go]{cursor:var(--rn-hand, pointer)} td[data-rn-go]:hover{text-decoration:underline;text-underline-offset:3px} :is(td[data-rn-go],.rn-times):focus-visible{outline:2px solid #5f82ff;outline-offset:2px}`;
 
   /** Le montant d'une cellule ; null si Roblox l'abrège (« 1K+ ») : on n'additionne pas de l'à-peu-près. */
   function amountOf(cell) {

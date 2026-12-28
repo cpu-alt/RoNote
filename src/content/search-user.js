@@ -44,7 +44,7 @@
   const CSS = `
     :host{display:block;contain:content}
     *{box-sizing:border-box}
-    .c{position:relative;display:flex;align-items:center;gap:12px;padding:9px 16px;color:#f3f0ff;cursor:pointer;
+    .c{position:relative;display:flex;align-items:center;gap:12px;padding:9px 16px;color:#f3f0ff;cursor:var(--rn-hand, pointer);
       font:14px/1.3 "Builder Sans","Gotham SSm",system-ui,sans-serif;font-variant-numeric:tabular-nums;
       background:linear-gradient(90deg,rgba(167,139,250,.24),rgba(125,211,252,.08) 70%,transparent);
       border-bottom:1px solid rgba(255,255,255,.1);transition:background .15s;animation:in .18s ease-out}
@@ -77,7 +77,7 @@
     @keyframes sh{to{background-position:-200% 0}}
     .acts{display:flex;align-items:center;gap:6px;flex:none}
     .b{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0 12px;border:0;border-radius:999px;
-      color:inherit;font:inherit;font-weight:700;font-size:12.5px;text-decoration:none;cursor:pointer;
+      color:inherit;font:inherit;font-weight:700;font-size:12.5px;text-decoration:none;cursor:var(--rn-hand, pointer);
       background:rgba(255,255,255,.12);transition:background .15s,transform .15s}
     .b:hover{background:rgba(255,255,255,.22);transform:translateY(-1px)}
     .b.p{background:rgba(167,139,250,.5)}.b.p:hover{background:rgba(167,139,250,.7)}
