@@ -42,7 +42,7 @@
     // `?hide=tracked,coin` : des onglets que la démo ne montre pas (le site y met ce qui n'est pas encore dans la version
     // publiée). L'onglet du rail et sa ligne dans le menu Premium disparaissent ; le reste du popup n'en sait rien.
     // `?bg=0f1012` : le fond de la page qui embarque la démo, pour que le popup s'y fonde au lieu de s'y découper (ni en-tête ni rail plus clairs, sans barre de défilement).
-    // Le bandeau « Ton année » (le wrapped) et sa ligne du journal ne sont jamais montrés : la fonction s'arrête avec l'année.
+    // Le grand bandeau « Ton année » cacherait les trades : seule sa ligne du journal reste, elle mène à la fonction plus bas dans la page.
     const q = new URLSearchParams(location.search);
     const hide = (q.get('hide') || '').split(',').filter(x => /^[a-z]+$/.test(x));
     const bg = /^[0-9a-f]{6}$/.test(q.get('bg') || '') ? '#' + q.get('bg') : '';
@@ -52,7 +52,7 @@
         if (!d?.getElementById('acct')) return;
         clearInterval(wait);
         const st = d.createElement('style');
-        st.textContent = [...hide.map(x => `.tab[data-tab="${x}"],.ph-cell:has([data-go-tab="${x}"])`), '.h-year', '.rc-open[data-year]'].join(',') + '{display:none!important}'
+        st.textContent = [...hide.map(x => `.tab[data-tab="${x}"],.ph-cell:has([data-go-tab="${x}"])`), '.h-year', ...(parent === window ? ['.rc-open[data-year]'] : [])].join(',') + '{display:none!important}'
           + (bg ? `body{background:${bg}!important}.top,.rail{background:none!important}*{scrollbar-width:none!important}` : '');
         d.head.append(st);
         ok(d);
@@ -123,6 +123,9 @@
     // réglage changé change le popup. Un objet s'ouvre pour de vrai (il existe) ; un joueur, non (il est inventé) : `false`, et on le dit.
     function demoOpen(url, job) {
       const [path, hash] = String(url).split('#');
+      // Le Studio Flex et Mon année ont leur place dans la page du site : elle y descend et les ouvre, le Studio avec ce qu'on lui a donné.
+      if (parent !== window && path === 'flex/flex.html') { tell({ nav: 'flex', job }); return true; }
+      if (parent !== window && path === 'wrapped/wrapped.html') { tell({ nav: 'year' }); return true; }
       if (/^(options\/options|flex\/flex)\.html$/.test(path)) { openPage(path, hash, job); return true; }
       if (parent !== window && path === 'mass/mass.html') { tell({ nav: 'mass' }); return true; }
       if (parent !== window && /^https:\/\/www\.roblox\.com\/trades\b/.test(path)) { tell({ nav: 'page' }); return true; }

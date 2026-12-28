@@ -35,10 +35,10 @@ const mock = globalThis.__ronoteMock = {
 const json = (p) => fetch(ROOT + 'tools/fixtures/' + p).then(r => r.json());
 
 /** Une page de l'extension dans son cadre, écrite comme le fait demo.html : même origine, `chrome` posé avant ses scripts. */
-async function page(path, { css = '', before } = {}) {
+async function page(path, { css = '', before, wide } = {}) {
   const base = ROOT + 'src/' + path, html = await fetch(base).then(r => r.text());
   const f = Object.assign(document.createElement('iframe'), { id: path.split('/')[0], title: 'RoNote' });
-  document.body.append(f);
+  if (wide) fit(f, wide, 0); else document.body.append(f);
   f.contentWindow.chrome = mock;
   before?.(f.contentWindow);
   const d = f.contentDocument;
@@ -62,20 +62,35 @@ async function options(keep, css = '') {
   for (const p of d.querySelectorAll('[data-garde=chemin]')) if (p !== d.documentElement) for (const c of p.children) if (!c.dataset.garde) c.dataset.garde = 'non';
   new ResizeObserver(() => { f.style.height = Math.ceil(d.body.getBoundingClientRect().height) + 'px'; }).observe(d.body);
 }
-/** La page de trades simulée, sans sa barre ; les thèmes choisis à côté s'y appliquent (elle lit le même stockage). */
+/** Un cadre qui garde ses vraies proportions : dessiné à `wide` px au moins (`narrow` sur un téléphone), puis réduit à la place offerte. */
+function fit(f, wide, narrow) {
+  const box = Object.assign(document.createElement('div'), { id: 'page' });
+  document.documentElement.classList.add('plein');
+  document.body.append(box); box.append(f);
+  new ResizeObserver(() => {
+    const w = box.clientWidth, v = Math.max(w >= 620 ? wide : narrow, w), k = w / v;
+    if (w) Object.assign(f.style, { width: v + 'px', height: Math.ceil(box.clientHeight / k) + 'px', transform: `scale(${k})` });
+  }).observe(box);
+  return f;
+}
+/** La page de trades simulée ; les thèmes choisis à côté s'y appliquent (elle lit le même stockage). Ce qu'elle dit remonte au site. */
 function trade() {
-  const f = Object.assign(document.createElement('iframe'), { id: 'trade', title: 'A Roblox trade page with RoNote', src: `./demo-trade.html?seul=1&bg=${bg}` });
-  document.body.append(f);
-  return new Promise(ok => addEventListener('message', e => { if (e.source === f.contentWindow && e.data?.hauteur) { f.style.height = e.data.hauteur + 'px'; ok(); } }));
+  const f = fit(Object.assign(document.createElement('iframe'), { title: 'A Roblox trades page with RoNote', src: `./demo-trade.html?bg=${bg}` }), 1000, 480);
+  addEventListener('message', e => { if (e.source === f.contentWindow && e.data?.ronoteDemo) tell(e.data.ronoteDemo); });
+  return until(() => f.contentDocument?.querySelector('.ronote-lb'));
+}
+async function studio(job, chrome = mock) {
+  document.documentElement.classList.add('plein');
+  const f = await page('flex/flex.html', { wide: 1120, css: '#close,.keys{display:none!important}', before: w => { w.chrome = chrome; w.__RONOTE_FLEX_JOB = job; } });
+  await until(() => f.contentDocument.querySelector('#tilt.ready'));
 }
 
 const VIEWS = {
   values: trade,
-  // Large : les thèmes en deux colonnes à gauche de la page qu'ils changent ; étroit : une bande qui défile au-dessus.
+  // Les thèmes sur une ligne (une bande qui défile, à l'étroit), et dessous la page qu'ils changent.
   async look() {
     document.body.className = 'look';
-    await options(['#themes'], `.themes{grid-template-columns:1fr 1fr!important}.theme small{font-size:11px}
-      @media (min-width:301px){.themes{display:flex!important;overflow-x:auto;scrollbar-width:none;padding:2px}.theme{flex:0 0 136px}}`);
+    await options(['#themes'], '.themes{display:flex!important;overflow-x:auto;scrollbar-width:none;padding:2px}.theme{flex:1 0 136px}.theme small{font-size:11px}');
     await trade();
   },
   async alerts() {
@@ -84,8 +99,16 @@ const VIEWS = {
     answers['ronote:test'] = () => ({ ok: playToneInPage(gradeTone(5, mem.settings.gradeSound, mem.settings.sounds.inbound), mem.settings.volume) });
     await options(['#s-notif .snd-master', '#s-notif .ev:has(#watchInbound)', '#s-notif .ev-sub:has(.grade-pick)'], 'body[data-garde]{max-width:760px!important}[data-garde=tout] small a{display:none}.snd-master{gap:14px}@media (max-width:560px){.snd-master small{display:none!important}}');
   },
-  // Un trade gagnant de la démo : le même que le premier reçu du popup.
+  // Ouvert d'ailleurs dans la page (le popup, le trophée d'un trade terminé), le site laisse sa demande dans `ronoteJob` : c'est elle qu'on
+  // montre. Portefeuille et mois se calculent sur le compte du popup, qu'on lui emprunte. Sinon, un trade gagnant de la démo.
   async flex() {
+    const asked = parent !== window && parent.ronoteJob;
+    if (asked) {
+      parent.ronoteJob = null;
+      const popup = Array.from({ length: parent.length }, (_, i) => parent[i]).find(w => w.__ronoteMock?.demoOpen)?.__ronoteMock;
+      return studio({ ...asked, at: Date.now(), ...(asked.trade && { trade: { ...asked.trade, images: await inlineImages(asked.trade.images || []) } }) },
+        asked.kind !== 'trade' && popup ? { ...popup, storage: { ...popup.storage, onChanged: mock.storage.onChanged } } : mock);
+    }
     const [roli, { INBOUND }, v3, v1, thumbs] = await Promise.all([import('../../src/common/roli.js'), import('./demo-offers.js'),
       json('rolimons-v3-itemdetails.json'), json('rolimons-itemdetails.json'), json('thumbs.json')]);
     const byName = new Map(Object.entries(roli.mergeSources(roli.parseItems(v3), roli.parseItems(v1)).assets).map(([id, e]) => { const r = roli.readEntry(e); return [r.name.trim(), { id, ...r }]; }));
@@ -94,10 +117,7 @@ const VIEWS = {
       const items = t[role].map(n => byName.get(n)).map(i => ({ id: i.id, name: i.name, rap: i.rap, value: i.value ?? i.rap, projected: !!i.projected }));
       return { role, robux: 0, rap: sum(items, 'rap'), value: sum(items, 'value'), items };
     });
-    const job = { kind: 'trade', at: Date.now(), trade: { sides, images: await inlineImages(sides.flatMap(s => s.items).map(i => thumbs[i.id] || '')) } };
-    document.documentElement.className = 'plein';
-    const f = await page('flex/flex.html', { css: '#close,.keys{display:none!important}', before: w => { w.__RONOTE_FLEX_JOB = job; } });
-    await until(() => f.contentDocument.querySelector('#tilt.ready'));
+    return studio({ kind: 'trade', at: Date.now(), trade: { sides, images: await inlineImages(sides.flatMap(s => s.items).map(i => thumbs[i.id] || '')) } });
   },
   async year() {
     const [st, sample, { yearOf }, { badgeTitle }, { PARTNERS }, thumbs] = await Promise.all([import('../../src/wrapped/stats.js'), import('./wrapped-data.js'),

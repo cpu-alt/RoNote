@@ -4,78 +4,93 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RoNote: simulated trades page</title>
-<!-- La page de trades simulée de la démo publique (neuronal.live/ronote) : la structure de la page Roblox, sans son logo,
-     avec le compte et les trades de démonstration du popup. Les annotations sont posées par les vrais scripts de page
-     de RoNote (tradedom, projected-badge, delta-banner, trade-delta) ; seul le service worker est simulé (demo-trade.js).
+<!-- La page de trades simulée de la démo publique (neuronal.live/ronote), avec le compte et les trades de démonstration du popup.
+     Structure, tailles et couleurs relevées sur roblox.com/trades le 28/12/2026 (thème sombre, sans le logo de Roblox) ; tout ce que
+     RoNote y ajoute est posé par ses vrais scripts de page. Seul le service worker est simulé (demo-trade.js).
      http://127.0.0.1:8777/tools/preview/demo-trade.html -->
 <style>
-  html, body { margin:0; height:100%; }
-  /* Dans le cadre du site : des barres de défilement sombres et fines, pas celles, claires, du système. */
-  html, body { color-scheme:dark; scrollbar-width:thin; scrollbar-color:#4a4c4f transparent; }
-  body { background:var(--page, #191b1d); color:#fff; font:14px "Segoe UI", system-ui, Arial, sans-serif; overflow-y:auto; }
-  a { color:inherit; text-decoration:none; }
-  .nav { display:flex; align-items:center; gap:18px; height:44px; padding:0 18px; background:var(--bar, #232527); border-bottom:1px solid var(--bar-line, #111214); position:sticky; top:0; z-index:5; }
-  .nav b { font-size:13px; letter-spacing:.02em; }
-  .nav span { color:#bdbebe; font-size:13px; }
-  .nav .sim { color:#8f9296; font-size:12px; }
-  .nav .me { margin-left:auto; display:flex; align-items:center; gap:8px; font-weight:600; font-size:13px; }
-  .nav .me img { width:26px; height:26px; border-radius:50%; background:#393b3d; }
-  /* Calé à gauche et étroit : sur le site, le popup de RoNote s'ouvre à droite et ne doit pas cacher le trade. */
-  .trades-container { display:flex; align-items:flex-start; gap:20px; max-width:700px; padding:16px 18px 40px; }
-  h1 { margin:16px 0 0; padding:0 18px; font-size:22px; font-weight:700; }
-  .trade-row-list { flex:none; width:206px; background:#232527; border-radius:8px; overflow:hidden; }
-  .trade-row { display:flex; align-items:center; gap:10px; padding:10px 12px; border-bottom:1px solid #191b1d; cursor:pointer; }
-  .trade-row:hover { background:#2b2d30; }
-  .trade-row.selected { background:#393b3d; }
-  .trade-row img { width:40px; height:40px; border-radius:50%; background:#393b3d; flex:none; }
-  .trade-row-details { min-width:0; }
-  .text-lead { font-weight:600; }
-  .text-label, .trade-sent-date { color:#bdbebe; font-size:12px; }
-  .trade-sent-date { margin-left:6px; }
-  .trades-list-detail { flex:1; min-width:0; }
-  .paired-name { margin:0 0 4px; font-size:20px; font-weight:700; }
-  .paired-name span:last-child { color:#bdbebe; font-weight:400; font-size:14px; }
-  .trade-offer-divider { height:1px; border-top:1px solid #393b3d; margin:12px 0; }
-  .trade-list-detail-offer h3 { font-size:16px; font-weight:700; margin:4px 0 10px; }
-  .hlist { display:flex; flex-wrap:wrap; gap:12px; list-style:none; margin:0; padding:0; }
-  .item-card-container { width:110px; min-width:0; }
-  .item-card-thumb-container { height:110px; background:#393b3d; border-radius:8px; margin-bottom:6px; overflow:hidden; }
-  .item-card-thumb-container img { width:110px; height:110px; display:block; }
-  .item-card-name { font-weight:600; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .item-card-price { display:flex; align-items:center; gap:4px; color:#bdbebe; font-size:13px; }
-  .icon-robux-16x16 { width:13px; height:13px; border-radius:3px; border:2px solid #bdbebe; box-sizing:border-box; display:inline-block; }
-  .robux-line { display:flex; justify-content:flex-end; align-items:center; gap:10px; margin-top:10px; color:#bdbebe; }
-  .robux-line-amount { display:flex; align-items:center; gap:5px; }
-  .text-robux-lg { color:#fff; font-weight:700; }
-  .trade-buttons { display:flex; gap:10px; margin-top:16px; }
-  .trade-buttons button { flex:1; height:38px; border-radius:8px; border:1px solid #4a4c4f; background:transparent; color:#fff; font:600 14px inherit; cursor:pointer; }
-  .trade-buttons button:first-child { background:#fff; color:#191b1d; border-color:#fff; }
-  #note { min-height:18px; margin:10px 0 0; color:#8f9296; font-size:12px; text-align:center; }
-  .seul .nav, .seul h1, .seul .trade-buttons, .seul #note { display:none; } .seul body { overflow:hidden; } .seul .trades-container { max-width:none; padding:14px; } .seul .trade-row-list { width:264px; } .seul .trade-row { position:relative; } .seul .trade-row-details { flex:1; } .seul .trade-sent-date { position:absolute; top:12px; right:12px; }
-  @media (max-width:700px) {
-    .trades-container { flex-direction:column; }
-    .trade-row-list { width:100%; display:flex; overflow-x:auto; scrollbar-width:none; }
-    .trade-row { border-bottom:0; flex:none; } .seul .trade-row-list { width:auto; } .seul .trade-row { width:240px; }
-    .nav span:not(.sim) { display:none; }
+  @font-face { font-family:Onest; src:url(../../src/assets/onest.woff2) format("woff2"); font-weight:100 900; }
+  :root { --txt:#f7f7f8; --mid:#d5d7dd; --mute:#bcbec8; --voile:rgb(208 217 251 / .12); --choisi:#272930; --bleu:#335fff; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; color-scheme:dark; scrollbar-width:thin; scrollbar-color:#4a4c55 transparent; }
+  body { background:var(--page, #121215); color:var(--txt); font:16px/normal "Builder Sans", Onest, "Helvetica Neue", Arial, sans-serif; overflow-y:auto; }
+  a { color:inherit; text-decoration:none; } button { font:inherit; color:inherit; } svg { display:block; }
+  h1, h2, h3, p, ul { margin:0; padding:0; }
+  #header { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:10px; height:44px; padding:0 14px; background:#191a1f; }
+  #header .nav { padding:6px 9px; font-weight:500; white-space:nowrap; } #header svg { flex:none; }
+  .navbar-search { flex:1; display:flex; align-items:center; gap:8px; min-width:60px; height:30px; margin:0 8px; padding:0 10px; border:1px solid var(--voile); border-radius:8px; background:#121215; color:var(--mute); }
+  #header .me { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; } #header .me img { width:26px; height:26px; border-radius:50%; background:var(--voile); }
+  #header .cloche { position:relative; } .cloche b { position:absolute; top:-6px; right:-6px; min-width:15px; padding:0 4px; border-radius:8px; background:var(--bleu); font-size:10px; line-height:15px; text-align:center; }
+  #header .solde { display:flex; align-items:center; gap:5px; font-weight:600; }
+  .trades-container { display:flex; max-width:1200px; min-height:calc(100% - 44px); margin:0 auto; } main { height:100%; } #trades-web-app { height:100%; }
+  .trade-row-list { flex:none; width:36%; min-width:352px; max-width:400px; padding:24px 8px 24px 20px; border-right:1px solid var(--voile); }
+  .trades-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 14px 24px 0; }
+  .trades-header h1 { padding:5px 0; font-size:28px; font-weight:800; line-height:33.6px; white-space:nowrap; }
+  .trades-header-actions { display:flex; gap:16px; padding-right:8px; }
+  .trade-filter-chips-scroll { display:flex; gap:7px; margin-bottom:16px; }
+  .trade-filter-chips-scroll button { height:32px; padding:1px 12px; border:0; border-radius:99px; background:var(--voile); font-size:13.5px; font-weight:600; cursor:pointer; }
+  .trade-filter-chips-scroll button[aria-selected=true] { background:#fff; color:#202227; }
+  #rows { max-height:800px; overflow-y:auto; scrollbar-width:thin; scrollbar-color:#4a4c55 transparent; }
+  .trade-row { position:relative; height:84px; color:var(--mid); cursor:pointer; } .trade-row:hover { background:rgb(208 217 251 / .05); }
+  .trade-row.selected { background:var(--choisi); color:var(--txt); }
+  .trade-row-divider { height:1px; margin-left:72px; background:var(--voile); }
+  .trade-row-details { height:83px; padding:15px; }
+  .avatar-headshot { float:left; width:48px; height:48px; margin:2px 12px 0 0; } .avatar-card-image { display:block; width:48px; height:48px; border-radius:50%; overflow:hidden; background:var(--voile); } .avatar-card-image img { width:48px; height:48px; }
+  .text-lead { font-weight:500; } .trade-row .text-lead { padding-top:6px; color:var(--txt); line-height:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .text-date-hint { font-size:11.5px; line-height:16px; } .trade-sent-date { position:absolute; top:8px; right:12px; }
+  .trades-list-detail { flex:1; min-width:0; padding:0 22px 40px 40px; }
+  .trades-header-nowrap { position:relative; margin-top:8px; padding:5px 0; font-size:25px; font-weight:800; line-height:38px; letter-spacing:-.02em; text-wrap:balance; } .connector, .connector + .element { color:var(--mute); }
+  .text-label { color:var(--mid); font-weight:500; }
+  .trade-list-detail-offer { max-width:568px; margin-top:12px; padding-bottom:15px; }
+  .trade-list-detail-offer-header { padding:5px 0; font-size:20px; font-weight:700; line-height:28px; }
+  .hlist { display:flex; flex-wrap:wrap; list-style:none; } .trade-item-card { flex:none; width:142px; padding:10px; }
+  .item-card-container { width:126px; } .item-card-link { display:block; }
+  .item-card-thumb-container { position:relative; height:126px; border-radius:8px; background:var(--voile); overflow:hidden; } .item-card-thumb-container img { display:block; width:126px; height:126px; }
+  .limited-icon-container { position:absolute; left:8px; bottom:8px; display:grid; place-items:center; width:24px; height:24px; border-radius:12px; background:#494d5a; }
+  .item-card-caption { padding-top:6px; } .item-card-name { font-weight:500; line-height:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item-card-price { display:flex; align-items:center; gap:2px; height:22px; margin-top:4px; color:var(--mute); font-weight:500; }
+  .icon-robux-16x16 { display:inline-block; flex:none; width:20px; height:20px; background:currentColor; -webkit-mask:var(--robux) center/18px no-repeat; mask:var(--robux) center/18px no-repeat; }
+  .robux-line { display:flex; align-items:center; justify-content:space-between; padding:5px 0 9px; }
+  .robux-line-amount { display:flex; align-items:center; gap:2px; } .text-robux-lg { font-size:20px; font-weight:700; }
+  .trade-buttons { display:flex; flex-wrap:wrap; gap:12px; } .trade-buttons:empty { display:none; }
+  .trade-buttons button { height:40px; padding:0 12px; border:0; border-radius:8px; background:var(--voile); font-size:14px; font-weight:600; cursor:pointer; } .trade-buttons button:hover { background:rgb(208 217 251 / .2); }
+  .trade-buttons button.primary { background:var(--bleu); color:#fff; } .trade-buttons button.primary:hover { background:#4a72ff; }
+  :is(button, .trade-row):focus-visible { outline:2px solid #fff; outline-offset:2px; }
+  #note { min-height:20px; margin-top:14px; color:var(--mute); font-size:14px; }
+  /* Étroit : la liste passe au-dessus du trade, comme sur Roblox. */
+  @media (max-width:767px) {
+    #header .nav, #header .me span, #header .gear { display:none; }
+    .trades-container { display:block; } .trade-row-list { width:auto; min-width:0; max-width:none; padding:16px 16px 8px; border-right:0; } .trades-header { margin:0 0 12px; } #rows { max-height:253px; }
+    .trades-list-detail { padding:0 16px 32px; } .trades-header-nowrap { font-size:20px; line-height:32px; } .trade-item-card { width:auto; padding:8px 10px 8px 0; }
   }
 </style>
 </head>
 <body>
-<div class="nav"><b>Trades</b><span>Inbound</span><span>Outbound</span><span>Completed</span>
-  <span class="sim">Simulated page · nothing is sent to Roblox</span>
-  <div class="me"><img id="me-face" alt=""><span>DemoTrader</span></div></div>
-<h1>Trades</h1>
+<div id="header">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  <span class="nav">Charts</span><span class="nav">Marketplace</span><span class="nav">Create</span><span class="nav">Robux</span>
+  <div class="navbar-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>Search</div>
+  <div class="me"><img id="me-face" alt=""><span>DemoTrader</span></div>
+  <div class="cloche"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3.5a6 6 0 0 0-6 6V14l-2 3.5h16L18 14V9.5a6 6 0 0 0-6-6zM9.5 20.5h5"/></svg><b>3</b></div>
+  <div class="solde"><span class="icon-robux-16x16" style="scale:1.2"></span>12K+</div>
+  <svg class="gear" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m12 2.8 2 2.6 3.2-.4.8 3.1 3 1.3L19.6 12l1.4 2.6-3 1.3-.8 3.1-3.2-.4-2 2.6-2-2.6-3.2.4-.8-3.1-3-1.3L4.4 12 3 9.4l3-1.3.8-3.1 3.2.4z"/><circle cx="12" cy="12" r="3.2"/></svg>
+</div>
 <main><div id="trades-web-app"><div class="trades-container">
-  <div class="trade-row-list" id="rows"></div>
-  <div class="trades-list-detail"><div id="stage"></div>
-    <div class="trade-buttons"><button type="button">Accept</button><button type="button">Counter</button><button type="button">Decline</button></div>
-    <p id="note" role="status"></p></div>
+  <div class="trade-row-list">
+    <div class="trades-header"><h1>Trades</h1><div class="trades-header-actions" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500v.1"/></svg>
+      <svg class="gear" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="m12 2.8 2 2.6 3.2-.4.8 3.1 3 1.300L19.6 12l1.4 2.6-3 1.3-.8 3.1-3.2-.4-2 2.6-2-2.6-3.2.4-.8-3.1-3-1.300L4.4 12 3 9.4l3-1.3.8-3.1 3.2.4z"/><circle cx="12" cy="12" r="3.2"/></svg></div></div>
+    <div class="trade-filter-chips"><div class="trade-filter-chips-scroll" role="tablist" id="chips"><button type="button" role="tab" data-tab="Inbound">Received</button><button type="button" role="tab" data-tab="Outbound">Sent</button><button type="button" role="tab" data-tab="Completed">Completed</button><button type="button" role="tab" data-tab="Inactive">Closed</button></div></div>
+    <div id="rows"></div>
+  </div>
+  <div class="trades-list-detail"><div id="stage"></div><p id="note" role="status"></p></div>
 </div></div></main>
 <script>
-  // `?bg=0f1012` : le fond de la page qui embarque la démo. La page s'y fond (plus de rectangle gris), sa barre reste lisible.
+  // L'icône Robux : un hexagone arrondi, un second dedans, percé d'un carré.
+  document.documentElement.style.setProperty('--robux', `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2.3 20.4 7.100v9.800L12 21.7 3.6 16.900V7.100z" fill="none" stroke="#000" stroke-width="2.2" stroke-linejoin="round"/><path fill-rule="evenodd" d="M12 5.9 17.3 8.950v6.100L12 18.1 6.7 15.050v-6.100zM9.9 9.900v4.200h4.200V9.900z"/></svg>')}")`);
+  // `?bg=0f1012` : le fond de la page qui embarque la démo, pour qu'elle s'y fonde.
   { const bg = new URLSearchParams(location.search).get('bg') || '';
-    if (/^[0-9a-f]{6}$/.test(bg)) { const s = document.documentElement.style;
-      s.setProperty('--page', '#' + bg); s.setProperty('--bar', '#' + bg + 'e6'); s.setProperty('--bar-line', '#232527'); } }
+    if (/^[0-9a-f]{6}$/.test(bg)) document.documentElement.style.setProperty('--page', '#' + bg); }
 </script>
 <script type="module" src="./demo-trade.js"></script>
 </body>

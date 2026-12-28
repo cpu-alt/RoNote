@@ -717,6 +717,9 @@ const mockRuntime = {
       case 'ronote:flex-open':
         mockChrome.demoOpen?.('flex/flex.html', msg.job);
         return { ok: true };
+      case 'ronote:wrapped-open':
+        mockChrome.demoOpen?.('wrapped/wrapped.html');
+        return { ok: true };
       case 'ronote:premium-status': return { signedIn: false, permission: true, roblox: { id: STATE.userId, name: STATE.userLogin } };
       default:
         return {};

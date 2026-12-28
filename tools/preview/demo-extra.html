@@ -11,9 +11,10 @@
   html { color-scheme:dark; }
   html, body { margin:0; background:transparent; color:#fff; font:14px "Segoe UI",system-ui,Arial,sans-serif; }
   iframe { display:block; width:100%; border:0; color-scheme:dark; }
-  .plein, .plein body { height:100%; overflow:hidden; } .plein iframe { height:100%; }
-  #trade { border-radius:12px; }
-  .look { display:grid; gap:14px; align-items:start; } @media (min-width:860px) { .look { grid-template-columns:300px minmax(0,1fr); } }
+  .plein, .plein body { height:100%; overflow:hidden; } .plein body > iframe:not(#options) { height:100%; }
+  /* La page de trade garde ses vraies proportions : dessinée large, réduite à la place offerte (trade()). */
+  #page { position:relative; flex:1; min-height:0; height:100%; overflow:hidden; border-radius:12px; } #page iframe { transform-origin:0 0; border-radius:12px; }
+  .look { display:flex; flex-direction:column; gap:14px; }
   #item-details-limited-inventory-container { padding:2px; }
 </style>
 </head>

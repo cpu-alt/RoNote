@@ -39,7 +39,7 @@ const COPIES = [
   ...['drill', 'hyper', 'love', 'slowed'].map(f => `src/assets/flex/sounds/${f}.mp3`),
   // « Also in RoNote » (demo-extra.html) : Mon année et ses musiques, la vente rapide, la colonne des listes et le fond de page
   'src/wrapped/wrapped.html', 'src/wrapped/wrapped.css', ...[1, 2, 3].map(n => `src/assets/wrapped/${n}.ogg`),
-  ...['item-sell', 'trade-list', 'page-bg'].map(f => `src/content/${f}.js`),
+  ...['item-sell', 'trade-list', 'page-bg', 'trade-flex', 'send-quota'].map(f => `src/content/${f}.js`),
   // un 404 compte comme une faute pour le garde du site : tous les logos et la police, même ceux qu'un seul écran montre
   ...['onest.woff2', 'neuronal-logo.png', 'rolimons-logo.webp', 'routility-logo.png', 'roop.webp'].map(f => `src/assets/${f}`),
   ...process.argv.slice(3)
