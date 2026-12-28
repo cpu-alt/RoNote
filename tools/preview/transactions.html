@@ -1,37 +1,40 @@
 <!doctype html>
-<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RoNote : page Transactions</title>
-<style>body{margin:0;background:#121215;color:#f7f7f8;font:16px "Builder Sans",Arial,sans-serif}#container-main{max-width:1338px;margin:0 auto;padding:24px 16px}h1{font-size:32px;margin:0 0 12px}.native{padding:40px;border:1px dashed #666}</style>
-<main id="container-main"><div id="transactions-web-app"></div></main>
+<style>
+body{margin:0;background:#300363;color:#f6f6f8;font:16px "Builder Sans",Arial,sans-serif}#container-main{max-width:990px;margin:0 auto;padding:24px 16px}
+table{width:100%;border-collapse:collapse}th,td{padding:12px 6px;text-align:left}.table-striped tbody tr:nth-child(odd) td{background:#410886}a{color:inherit;text-decoration:none}
+.avatar-card,.item-format{display:flex;align-items:center;gap:8px}.icon-robux-16x16::before{content:"⏣"}.icon-clock::before{content:"⏰"}ul{display:flex;gap:12px;list-style:none;padding:0}li.active{font-weight:700}.summary-view-details{margin-left:8px}
+</style>
+<main id="container-main"><div id="transactions-web-app"><div class="user-transactions-container"><h1>My Transactions</h1>
+<div class="transaction-type-dropdown"><ul></ul></div><div class="transaction-num-items-dropdown"><ul></ul></div><div id="body"></div></div></div></main>
 <script>
-// Seule l'extension est simulée : le vrai script tourne ici. ?lang=en|de, ?wait, ?fail, ?empty, ?light, ?theme
-const q = new URLSearchParams(location.search);
-document.documentElement.lang = q.get('lang') || 'fr';
-if (q.has('light')) Object.assign(document.body.style, { background: '#fff', color: '#191b1d' });
-if (q.has('theme')) document.body.style.background = '#300363';
+// La page de Roblox, structure relevée sur roblox.com le 28/12 ; seule l'extension est simulée. ?lang=fr|de, ?off
+const q = new URLSearchParams(location.search), $ = (s) => document.querySelector(s);
+document.documentElement.lang = q.get('lang') || 'en';
 history.replaceState(null, '', '/transactions?' + q);
-setTimeout(() => { document.getElementById('transactions-web-app').innerHTML = '<div class="user-transactions-container"><div class="container-header"><h1>My Transactions</h1></div><div class="dropdown-container native">Roblox : menus</div><div class="summary native">Roblox : tableau</div></div>'; }, 150);
-const it = (key, name, n, sum, limited = false) => ({ key, name, type: key.split(':')[0], id: Number(key.split(':')[1]) || 0, n, sum, limited });
-const day = (ago) => { const d = new Date(); d.setDate(d.getDate() - ago); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-const DAY = (ago, items) => ({ day: day(ago), items, sum: items.reduce((s, i) => s + i.sum, 0) });
-const small = (k) => [it('Asset:11', 'Panda Plush Backpack', 19 + k, 798 + 42 * k), it('Asset:12', 'Pink Honey Bear Backpack', 11, 462), it('Asset:13', 'Star :)', 6, 18)];
-const sales = (p) => Array.from({ length: p * 3 }, (_, k) => DAY(k, k === 1 ? [it('Asset:21', '8-Bit Tabby Cat', 1, 5590, true), ...small(k), ...Array.from({ length: 12 }, (_, x) => it('Asset:' + (30 + x), 'T-shirt ' + x, 1, 2))] : small(k)));
-const buys = [DAY(0, [it('Bundle:5', 'Rthro Knight', 1, -250), it('GamePass:6', 'VIP', 1, -99), it('DeveloperProduct:7', 'Un très long nom de produit de développeur qui passe à la ligne', 3, -75)])];
-let pages = 1; globalThis.sent = [];
-async function answer(m) {
-  sent.push(m); await new Promise(r => setTimeout(r, 150));
-  if (m.type === 'ronote:tx-thumbs') return {};
-  if (m.type === 'ronote:tx-totals') return m.peek ? {} : q.has('fail') ? { error: true } : { totals: q.has('empty') ? { incomingRobuxTotal: 0 } : { salesTotal: 9120, tradeSystemEarningsTotal: 14900, incomingRobuxTransferTotal: 4700, groupPayoutsTotal: 230, subscriptionsRevshareTotal: 50, incomingRobuxTotal: 29000, pendingRobuxTotal: 23200, purchasesTotal: -3350, tradeSystemCostsTotal: -38600, outgoingRobuxTransferTotal: -4700, outgoingRobuxTotal: -46650 } };
-  if (q.has('fail') && !m.peek) return { days: sales(1), error: true };
-  if (q.has('empty')) return { days: [], read: true, end: !m.peek };
-  if (m.kind === 'Purchase') return { days: buys, read: true, end: true };
-  if (m.kind !== 'Sale') return { days: [DAY(0, [it('User:7', 'KeroKero_7', 2, 1500), it('User:8', 'bread_lord', 1, -8000), it('Group:9', 'Studio Panda', 1, 230)])], read: true, end: true };
-  if (m.peek) return { days: [], read: false };
-  if (m.more) pages++;
-  const days = sales(pages), end = pages >= 5; if (!end) days[days.length - 1].partial = true;
-  return { days, read: true, end, wait: q.has('wait') ? 170 : 0 };
+const amount = (v, wait) => `<td class="amount icon-robux-container"><span class="amount-display"><span>${String(v).startsWith('-') ? '-' : ''}</span><span class="icon-robux-16x16"></span><span>${String(v).replace('-', '')}</span></span>${wait ? '<span class="tooltip-container"><span class="icon-clock"></span></span>' : ''}</td>`;
+const row = ([day, hour, who, verb, name, href, v, wait]) => `<tr><td class="date"><div>${day}</div><div>${hour}</div></td><td class="user"><div class="avatar-card"><div class="avatar-card-caption"><a class="avatar-card-name text-name text-overflow" href="/users/${who.length}${who.charCodeAt(0)}/profile">${who}</a></div></div></td>
+<td class="item"><div class="item-format item-sale-format"><div class="item-description"><div><span>${verb} ${href ? `<a class="text-link text-overflow" href="${href}">${name}</a>` : name}</span></div><div></div></div></div></td>${amount(v, wait)}</tr>`;
+const MEX = ['Sold', 'MEXICO - World Cup 2026 Football Jersey', '/catalog/11/MEXICO'];
+const DATA = {
+  'Sales of Goods': [['12/28/26', '2:54 PM', 'Dancor', ...MEX, '2', 1], ['12/28/26', '1:28 PM', 'oboxx', 'Sold', 'GERMANY Jersey', '/catalog/12/G', '1', 1], ['12/28/26', '1:15 PM', 'mistake', ...MEX, '1,200', 1], ['12/28/26', '12:44 PM', 'Kaa', ...MEX, '2', 1], ['12/28/26', '9:00 AM', 'Kaa', ...MEX, '2', 0],
+    ['12/27/26', '9:07 PM', 'v1olet', 'Sold', '8-Bit Tabby Cat', '/catalog/13/T', '5,590', 1], ['12/27/26', '8:00 PM', 'zed', ...MEX, '2', 1], ['12/27/26', '7:00 PM', 'zed', ...MEX, '2', 1], ['12/27/26', '6:00 PM', 'zed', 'Sold', 'Abrégé', '/catalog/14/A', '1K+', 1], ['12/27/26', '5:00 PM', 'zed', 'Sold', 'Abrégé', '/catalog/14/A', '1K+', 1]],
+  'Purchases': [['12/28/26', '2:54 PM', 'Studio', 'Purchased', '100 coins', '/games/5/x', '-75', 0], ['12/28/26', '2:50 PM', 'Studio', 'Purchased', '100 coins', '/games/5/x', '-75', 0], ['12/28/26', '2:40 PM', 'Studio', 'Purchased', 'VIP', '/games/5/x', '-300', 0]],
+  'Earnings from Trades': [['12/27/26', '11:01 PM', 'cursed', 'Earning from Trade', '', '', '-67', 0], ['12/27/26', '2:24 PM', 'Fin', 'Earning from Trade', '', '', '155', 0]]
+};
+const SUM = [['Robux Stipends', '0'], ['Sales of Goods', '9,021'], ['Earnings from Trades', '14,890'], ['Robux Transfers Received', '4,745', 1], ['Total', '28,656'], ['Purchases', '-3,340']];
+let type = 'Summary', size = 10; globalThis.reads = 0;
+function render() {
+  $('.transaction-type-dropdown ul').innerHTML = ['Summary', ...Object.keys(DATA)].map(t => `<li class="${t === type ? 'active' : ''}"><a>${t}</a></li>`).join('');
+  $('.transaction-num-items-dropdown ul').innerHTML = type === 'Summary' ? '' : [10, 25, 50, 100].map(n => `<li class="${n === size ? 'active' : ''}"><a>${n} per page</a></li>`).join('');
+  if (type !== 'Summary') reads++;
+  $('#body').innerHTML = type === 'Summary' ? `<div class="summary"><table class="table"><tbody>${SUM.map(([l, v, b]) => `<tr><td class="summary-transaction-label">${l}${b ? '<button class="btn-link summary-view-details">View all</button>' : ''}</td>${amount(v)}</tr>`).join('')}</tbody></table></div>`
+    : `<div class="section"><div class="transactions-container"><table class="table table-striped transactions"><tbody><tr><th class="date">Date</th><th class="user">Source</th><th class="item">Description</th><th class="amount">Amount</th></tr>${DATA[type].map(row).join('')}</tbody></table></div></div>`;
 }
-globalThis.chrome = { runtime: { id: 'preview', sendMessage: answer }, storage: { local: { get: async () => ({ settings: {} }) }, onChanged: { addListener() {} } } };
+document.addEventListener('click', (e) => { const li = e.target.closest('li'); if (!li) return; if (li.closest('.transaction-type-dropdown')) type = li.textContent; else size = parseInt(li.textContent, 10); render(); });
+render();
+globalThis.chrome = { runtime: { id: 'preview' }, storage: { local: { get: async () => ({ settings: { dayTransactions: !q.has('off') } }) }, onChanged: { addListener(f) { globalThis.change = (v) => f({ settings: { newValue: { dayTransactions: v } } }, 'local'); } } } };
 </script>
 <script src="/src/content/lang-de.js"></script>
 <script src="/src/content/tradedom.js"></script>

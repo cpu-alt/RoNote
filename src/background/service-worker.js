@@ -33,7 +33,6 @@ import { recordSent, sentHistory, clearSent, markHeld } from './sent.js';
 import { roliDeals } from './roli-deals.js';
 import { checkMessages } from './messages.js';
 import { checkSales } from './sales.js';
-import { transactions, txThumbs, txTotals } from './transactions.js';
 import { checkDealAlerts } from './deal-alerts.js';
 import { checkWatchlist, readWatchPrices, watchKey, WATCH_MAX, WATCH_FREE } from './watchlist.js';
 import { ALARM as TRADEADS_ALARM, tradeAdsStatus, saveTradeAds, scheduleTradeAds, runTradeAds, tradeAdsLogin, onTradeAdsTab, drawTradeAds, relayPush, relayPull, getConfig as getTradeAdsConfig } from './tradeads.js';
@@ -2643,14 +2642,6 @@ async function handleMessage(msg, sender = null) {
         const best = await safe(() => api.bestResale(kind, id, !!msg.fresh), 0);
         return { quote: { ...quote, best, rap: (cat && resolveItem(kind === 'bundle' ? { bundleId: id } : { assetId: id }, cat).rap) || 0 } };
       } catch (e) { return { error: String(e?.message || e) }; }
-    }
-    // La page Transactions de Roblox, jour par jour (content/transactions.js).
-    case 'ronote:tx': case 'ronote:tx-thumbs': case 'ronote:tx-totals': {
-      const me = (await getState()).userId;
-      if (!me) return { error: 'non connecté' };
-      if (msg.type === 'ronote:tx-thumbs') return txThumbs(me, msg.kind, msg.keys);
-      if (msg.type === 'ronote:tx-totals') return txTotals(me, msg.frame, msg.peek);
-      return transactions(me, msg, await safe(async () => getCatalog(await getSettings(), { fast: true }), null));
     }
     case 'ronote:sell-prep':
       await safe(() => api.prepareSales(msg.items || []));

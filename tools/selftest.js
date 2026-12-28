@@ -391,9 +391,7 @@ try {
 
   group('Notifications : ventes et jugement');
   const sales = await import('../src/background/sales.js');
-  const tx = await import('../src/background/transactions.js');
   check('ventes : une vente neuve d’un item hors catalogue, mode « toutes »', sales.newSales([{ idHash: 'h', details: { id: 9, name: 'U', type: 'Asset' }, currency: { amount: 5 } }], [], null, 'all').length, 1);
-  check('transactions : deux ventes du même item, une ligne', tx.txDays(tx.addPage({}, { data: ['a', 'b'].map(idHash => ({ idHash, created: '2026-12-28T12:00:00Z', details: { id: 9, name: 'U', type: 'Asset' }, currency: { amount: 5 } })) }), null)[0].items.map(i => [i.n, i.sum]), [[2, 10]]);
   const ns = await import('../src/common/notif-score.js');
   check('jugement : petit gain', ns.tradeScore({ pctMain: 40, mainGet: 1400, mainGive: 1000, deltaMain: 400, get: { items: [] } }, { smallWin: 1000 }).small, true);
   const rdPop = await import('../src/popup/roli-deals.js');
@@ -1206,6 +1204,27 @@ try {
     check('tracker : ventes et achats ensemble', tk.eventsOf([{ kind: 'trade' }, { kind: 'sold' }, { kind: 'bought' }, { kind: 'value' }], 'market').map(x => x.kind), ['sold', 'bought']);
     check('tracker : 22 h UTC pendant 4 h, à Paris l’hiver', tk.localSpan(22, 4, -60), ['23:00', '3:00']);
     check('tracker : une heure et demie de décalage en Inde', tk.localSpan(20, 4, -330), ['1:30', '5:30']);
+  }
+
+  group('Page Transactions : le même item sur une ligne');
+  {
+    const f = document.createElement('iframe');
+    f.style.cssText = 'width:1000px;height:600px';
+    f.src = 'preview/transactions.html';
+    document.body.append(f);
+    await new Promise(r => { f.onload = r; });
+    const wait = (ok) => new Promise((r) => { const t0 = Date.now(), i = setInterval(() => { if (ok() || Date.now() - t0 > 4000) { clearInterval(i); r(); } }, 50); });
+    const d = f.contentDocument, shown = () => [...d.querySelectorAll('table.transactions td.amount')].filter(x => x.offsetParent).map(x => x.innerText.replace(/[^\d,K+-]/g, ''));
+    await wait(() => d.querySelector('[data-rn-go]'));
+    [...d.querySelectorAll('[data-rn-go]')].find(x => x.textContent.startsWith('Sales')).click();
+    await wait(() => d.querySelector('.rn-times') && d.querySelector('.transaction-num-items-dropdown .active')?.textContent.startsWith('100'));
+    check('transactions : montants additionnés ; en attente, autre jour ou montant abrégé restent à part', shown(), ['1,204', '1', '2', '5,590', '4', '1K+', '1K+']);
+    d.querySelector('.rn-times').click();
+    check('transactions : ×N rouvre chaque ligne', shown().length, 9);
+    f.contentWindow.change(false);
+    await wait(() => !d.querySelector('[data-rn-band]'));
+    check('transactions : réglage coupé, le tableau de Roblox est intact', [shown().length, d.querySelectorAll('#transactions-web-app [data-rn]').length], [10, 0]);
+    f.remove();
   }
 } catch (e) {
   fail++;

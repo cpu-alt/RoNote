@@ -1017,7 +1017,7 @@ src/
     trade-list.js          écarts sur les listes Reçus / Envoyés / Terminés
     item-page.js           rangée Value / RAP sur la page d'un limited
     item-sell.js           vente rapide de mes copies sur cette page
-    transactions.js        ventes et achats jour par jour sur la page Transactions
+    transactions.js        le même item sur une ligne par jour, page Transactions
     page-bg.js             ton image en fond de roblox.com
     smooth.js              préchargement au survol, catalogue allégé, mode léger
   popup/                   tableau de bord : onglets, pile ou face (coinflip.js),
@@ -2921,18 +2921,15 @@ sans la retirer. Copies par `ronote:sale-copies`, envois par `ronote:sell-many` 
 code 2FA tapé dans le panneau (`ronote:2sv`). Ombre fermée et `isTrusted` : la page ne peut pas déclencher une vente.
 Si Roblox ne rend pas les copies, sa liste reste telle quelle. Réglage `quickSell`.
 
-### La page Transactions, jour par jour (28 déc.)
+### La page Transactions, plus courte (28 déc.)
 
-`content/transactions.js` se pose sous le titre de Roblox, dans `#transactions-web-app .user-transactions-container`, et cache
-le reste (dropdowns, tableau) sans le retirer. Le sommaire d'abord, chaque ligne ouvrant son type ; puis un jour par bloc, une ligne
-par item (ou par joueur), limiteds d'abord. Une ligne de total que RoNote ne connaît pas tombe dans « Autres ». La page de Roblox
-reste pour les achats en argent et les signalements. `background/transactions.js` lit et garde (`tx:<compte>:<type>`) :
-- **Quota** : cinq lectures d'affilée donnent un 429. Quatre par minute au plus, 3 min de repos après un refus ; la page demande
-  la suite seulement quand le bas de la liste approche et que l'onglet est regardé. 100 ventes peuvent tenir en quinze heures.
-- **Suites sans trou** (`segs`) : seule la première s'affiche, et elle s'allonge jusqu'à rejoindre la précédente. 20 000 lignes au plus.
-- Le plus vieux jour lu n'a pas de total tant qu'il n'est pas complet. Les totaux viennent de `transaction-totals`, 10 min par période.
-- Ce quota est commun avec la page de Roblox : pendant que RoNote lit, ses propres listes peuvent rendre « Unknown Error ».
-- Le nom des acheteurs n'est jamais gardé ; celui du joueur l'est pour un trade ou un transfert, c'est la ligne. Réglage `dayTransactions`. Aperçu : `tools/preview/transactions.html`.
+`content/transactions.js` ne remplace rien : il marque les lignes du tableau de Roblox (`table.transactions`, tenu par React), sans
+requête ni stockage. Même jour, même item, même sens, même état « en attente » = une ligne, montant additionné ; `×N` rouvre.
+Une ligne sans lien d'item (trade, transfert) ou au montant abrégé ne se regroupe pas. Les bandes de couleur sont reposées, car celles
+de Roblox comptent aussi les lignes cachées. La page passe de 10 à 100 lignes une fois par visite (une lecture de plus).
+Quota de Roblox : quelques listes d'affilée rendent « Unknown Error » pendant quelques minutes, RoNote n'y ajoute donc aucune lecture.
+Le même jour, une page redessinée (jour par jour, lecture et historique à nous) a été codée puis rejetée par MYd : commit 95559c1.
+Réglage `dayTransactions`. Aperçu : `tools/preview/transactions.html`.
 
 ### Values affichées sans attendre (25 déc.)
 
