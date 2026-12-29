@@ -1,8 +1,8 @@
 # Terms of Use: RoNote
 
-**Last updated: 6 November 2026 · Version 2.16.8**
+**Last updated: 29 December 2026 · Version 2.16.8**
 
-RoNote is a free, open-source browser extension for Roblox traders, made by the Neuronal
+RoNote is a free browser extension for Roblox traders, with public source code, made by the Neuronal
 community (`neuronal.live`, `discord.gg/neuronal`). By installing or using it, you agree to
 these terms. How your data is handled is described in the [Privacy Policy](PRIVACY.md).
 

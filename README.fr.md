@@ -2,7 +2,7 @@
 
 *[English](README.md)* · **Français**
 
-[![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+[![Code public](https://img.shields.io/badge/licence-code%20public-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-2.22.0-brightgreen.svg)](CHANGELOG.md)
 [![Tests](https://github.com/cpu-alt/RoNote/actions/workflows/tests.yml/badge.svg)](https://github.com/cpu-alt/RoNote/actions/workflows/tests.yml)
 
@@ -148,8 +148,9 @@ tourner `python tools/check.py` et les 98 tests du navigateur.
 
 ## Licence
 
-[MIT](LICENSE) : libre d'utilisation, de modification et de redistribution, en
-gardant la mention de copyright.
+[Code public, tous droits réservés](LICENSE) : le code est public pour que chacun puisse vérifier
+ce que fait RoNote. On peut le lire et le construire pour soi. Le republier ou le reprendre dans
+un autre produit demande notre accord. Les versions jusqu'à la 2.22.0 sont sorties sous licence MIT et le restent.
 
 ## Absence d'affiliation
 

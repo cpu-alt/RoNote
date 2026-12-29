@@ -15,8 +15,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGES = {
-    "PRIVACY.md": ("privacy.html", "en", "Contents", "Source on GitHub", "MIT licence", "Terms of Service"),
-    "PRIVACY.fr.md": ("privacy.fr.html", "fr", "Sommaire", "Code source sur GitHub", "Licence MIT", "Conditions d'utilisation (en anglais)"),
+    "PRIVACY.md": ("privacy.html", "en", "Contents", "Source on GitHub", '<a href="https://github.com/cpu-alt/RoNote/blob/main/LICENSE">source-available licence</a>', "Terms of Service"),
+    "PRIVACY.fr.md": ("privacy.fr.html", "fr", "Sommaire", "Code source sur GitHub", '<a href="https://github.com/cpu-alt/RoNote/blob/main/LICENSE">code public, tous droits réservés</a>', "Conditions d'utilisation (en anglais)"),
 }
 LINKS = {"PRIVACY.md": "privacy.html", "PRIVACY.fr.md": "privacy.fr.html"}
 

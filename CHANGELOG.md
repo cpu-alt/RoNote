@@ -5,6 +5,7 @@ l'utilisateur, pas la liste des commits.
 
 ## En préparation
 
+- **Licence** : le code de RoNote reste public, pour que chacun puisse vérifier ce que fait l’extension, mais il n’est plus sous licence MIT. Le lire et le construire pour soi reste permis ; le republier ou le reprendre dans un autre produit demande notre accord. Les versions jusqu’à la 2.22.0 restent sous MIT.
 - **Notifications refaites de fond en comble** :
   - une contre-offre est reconnue même si ton trade date de plusieurs heures. Avant, elle passait souvent pour un nouveau trade, ou « contré » arrivait seul ;
   - une seule alerte par contre-offre, avec son contenu. « Ton trade a été contré » ne part que si la contre-offre n’arrive pas ;

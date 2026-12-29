@@ -1223,7 +1223,7 @@ peut la recréer), les cases sont repeintes toutes les 400 ms. Sur OK, chaque li
 ## RoNote premium : le verrou est sur le serveur (2.16.7)
 
 Les fonctions servies par Neuronal (fiches joueur et objet, Profils, Deals) sont réservées
-aux abonnés du Discord Neuronal. RoNote est open source : un verrou dans l'extension se
+aux abonnés du Discord Neuronal. Le code de RoNote est public : un verrou dans l'extension se
 retirerait en une ligne. Le verrou est donc **côté Neuronal** : ses routes `/ext/v1/player`,
 `/item`, `/profiles`, `/deals` ne rendent rien sans un jeton signé (HMAC) et revérifient
 l'abonnement en base à chaque appel. L'extension ne fait qu'obtenir le jeton, le garder

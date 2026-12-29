@@ -63,7 +63,7 @@ Vite à partir de `mass-canvas/` (React, React Flow, Tailwind), **sans minificat
 le zip des sources du dépôt (ou le lien GitHub) avec la commande :
 `npm ci && npm run build:canvas` (Node 22) puis `python tools/build.py`.
 
-**License** → **MIT**
+**License** → **All Rights Reserved** (depuis le 29/12/2026 : code public mais plus sous MIT, voir `LICENSE` ; à changer à la main dans la fiche AMO)
 
 **Privacy policy**
 

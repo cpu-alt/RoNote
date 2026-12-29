@@ -2,7 +2,7 @@
 
 **English** · *[Français](README.fr.md)*
 
-[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Source available](https://img.shields.io/badge/license-source--available-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-2.22.0-brightgreen.svg)](CHANGELOG.md)
 [![Tests](https://github.com/cpu-alt/RoNote/actions/workflows/tests.yml/badge.svg)](https://github.com/cpu-alt/RoNote/actions/workflows/tests.yml)
 
@@ -210,8 +210,9 @@ Node tests on every pull request.
 
 ## License
 
-[MIT](LICENSE) : free to use, modify and redistribute, as long as the copyright
-notice is kept.
+[Source-available](LICENSE): the code is public so that anyone can check what RoNote does.
+You may read it, and build it for your own use. Republishing it or reusing it in another
+product needs our permission. Versions up to 2.22.0 were released under MIT and stay so.
 
 ## No affiliation
 

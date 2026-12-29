@@ -1,3 +1,69 @@
+RoNote License (source-available), version 1.0
+29 December 2026
+
+Copyright (c) 2026 cpu-alt. All rights reserved.
+
+RoNote's source code is public so that anyone can check what the extension
+does. It is not open source: the code may be read and checked, not reused.
+
+1. What you may do
+
+   a. Read and audit the source code.
+   b. Install and use the official releases of RoNote: the browser stores and
+      the releases of https://github.com/cpu-alt/RoNote.
+   c. Build RoNote from this source and run that build on your own devices,
+      with or without changes of your own, for your own use.
+   d. Report bugs and propose changes in this repository. By proposing a
+      change you allow the copyright holder to use it in RoNote, under this
+      licence or any other.
+   e. Fork this repository on GitHub, as GitHub's terms allow, to look at the
+      code or to propose a change, and for nothing listed in section 2.
+
+2. What you may not do without written permission from the copyright holder
+
+   a. Publish, distribute, sell, rent or sublicense RoNote or any part of it,
+      changed or not. This covers browser stores, other repositories, package
+      registries, download sites and file sharing.
+   b. Reuse its code, interface, designs, texts, sounds, icons or other assets
+      in another extension, program, website or service.
+   c. Use the code, by hand or with an automated or AI tool, to produce a
+      copy of RoNote or a product derived from it.
+   d. Remove or change a copyright, licence or attribution notice.
+   e. Use the names RoNote or Neuronal, or their logos, for anything that is
+      not the official extension, or in a way that suggests we endorse it.
+
+3. Parts made by others
+
+   Fonts, icons and other third-party parts keep their own licences: see the
+   notices in src/assets/ and in docs/technique.md.
+
+4. Earlier versions
+
+   Everything published in this repository up to commit 409074d
+   (29 December 2026), which holds version 2.22.0 and all earlier versions,
+   was released under the MIT License, printed below, and stays under it.
+   This licence covers every later change.
+
+5. End of your rights
+
+   Your rights under this licence end as soon as you break it.
+
+6. No warranty
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+   FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+   DEALINGS IN THE SOFTWARE.
+
+To ask for a permission: open an issue in this repository, or a ticket on the
+Neuronal Discord server (discord.gg/neuronal).
+
+------------------------------------------------------------------------------
+Up to commit 409074d (version 2.22.0 and earlier):
+
 MIT License
 
 Copyright (c) 2026 cpu-alt
