@@ -5,3 +5,4 @@
 - [ ] Envoi rapide (« Recent ») : `backfill` (`background/sent.js`) croit que l'offre en premier est celle de l'envoyeur, or Roblox met toujours le lecteur en premier ; un trade reçu jamais vu en Inbound peut y entrer (28/12)
 - [ ] Prochains vrais thèmes, une matière chacun, sur RoNote ET Roblox : Titane (métal brossé, reflet qui suit la souris), Papier (clair, le R est un livre), Obsidienne (noir pur, le plus léger), Aurore (fond vivant selon le portefeuille). Void est fait le 28/12 et couvre l'essentiel d'Obsidienne (28/12)
 - [ ] Renouveler la clé d'API d'Edge Add-ons avant le 11/03/2027 (docs/publication-auto.md §4), sinon l'envoi automatique est refusé (29/12)
+- [ ] Mode live de l'extension : pour ceux qui streament (TikTok, YouTube), à concevoir avec MYd ; à relier au programme créateurs de Neuronal, qui détecte déjà les lives (29/12)
