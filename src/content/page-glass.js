@@ -245,6 +245,21 @@
       @media (prefers-reduced-motion:no-preference){.rbx-header .navbar-brand::before{animation:rn-hole 14s linear infinite}}
       @keyframes rn-hole{from{transform:${SPIN} rotate(0deg)}to{transform:${SPIN} rotate(360deg)}}`;
 
+  /** Neuronal et Classique laissent Roblox tel quel (29 déc.) : seulement les cartes, à ses couleurs, et seulement sur une image importée. */
+  const quietPage = () => {
+    const box = 'background:color-mix(in srgb,var(--rn-veil) 86%,transparent)!important;border:0!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 9%,transparent)';
+    const tile = 'background:color-mix(in srgb,currentColor 6%,transparent)!important';
+    return `html[data-rn-bg]{
+      .trade-list-detail-offer{box-sizing:content-box;padding:14px 18px 12px!important;margin-bottom:12px;border-radius:12px;${box}}
+      ${desk(`border-radius:12px;${box}`)}
+      /* En clair, le bandeau est assombri par un filtre (trade-delta.js) : son voile blanc virait au gris. */
+      .light-theme [data-rn=delta][data-plain]{background:none!important}
+      :is(.content,main) :is(.scroller,.spacer){background:none!important}
+      :is(.content,main) .scroller:not(.disabled)::before{content:"";position:absolute;left:50%;top:50%;width:34px;height:34px;translate:-50% -50%;z-index:-1;border-radius:50%;${box}}
+      ${parts(box, tile, [12, 8])}
+      ${game(box, tile, [12, 8])}}`;
+  };
+
   /** Les boutons de Roblox en verre, un par rôle : teinté là où Roblox met une couleur, neutre ailleurs. */
   function jellies({ gel, well, rim, pale, shine }) {
     const all = (sel) => `:is(.content,main,.modal-content,[role=dialog]) :is(${sel})`, ink = 'color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.28)';
@@ -935,7 +950,12 @@
   function apply() {
     if (!alive()) return;
     const old = plain(), neko = settings.uiTheme === 'neko', late = settings.uiTheme === 'y2017';
-    if (!old && !['glass', 'void'].includes(settings.uiTheme)) { off(); return; }
+    if (!old && !['glass', 'void'].includes(settings.uiTheme)) {
+      off();
+      style = document.createElement('style'); style.dataset.rn = 'page-glass'; style.textContent = quietPage();
+      (document.head || document.documentElement).append(style);
+      return;
+    }
     const ready = document.body && document.readyState !== 'loading';
     if (!ready) { document.addEventListener('DOMContentLoaded', apply, { once: true }); if (!seen && !old) return; }
     if (old) day(true);

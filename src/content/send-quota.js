@@ -62,12 +62,12 @@
     const text = short ? `${n} / ${LIMIT}`
       : left ? L(`${n} / ${LIMIT} envois · ${left} restants`, `${n} / ${LIMIT} sent · ${left} left`, `${n} / ${LIMIT} gesendet · ${left} übrig`)
         : L(`Limite atteinte · ${free}`, `Limit reached · ${free}`, `Limit erreicht · ${free}`);
-    // Comme les puces Received / Sent de la page : pilule, blanc sur voile clair, police de Roblox.
+    // Comme les puces Received / Sent de la page : pilule, encre du titre voisin (clair ou sombre) sur un voile, police de Roblox.
     const html = `<style>
-      :host{all:initial;display:inline-flex;vertical-align:middle;margin-left:12px}
+      :host{all:initial;color:inherit;display:inline-flex;vertical-align:middle;margin-left:12px}
       span{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;white-space:nowrap;
-        font-family:"Builder Sans","Gotham SSm",Arial,sans-serif;font-size:13px;font-weight:600;color:#fff;
-        font-variant-numeric:tabular-nums;background:rgba(255,255,255,.12)}
+        font-family:"Builder Sans","Gotham SSm",Arial,sans-serif;font-size:13px;font-weight:600;color:inherit;
+        font-variant-numeric:tabular-nums;background:color-mix(in srgb,currentColor 12%,transparent)}
       i{width:7px;height:7px;border-radius:50%;background:${tone || 'transparent'}}
     </style><span title="${esc(tipAll)}">${tone ? '<i></i>' : ''}${esc(text)}</span>`;
     if (shadow._html !== html) shadow.innerHTML = shadow._html = html;

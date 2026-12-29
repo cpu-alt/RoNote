@@ -99,7 +99,7 @@
       .row{display:grid;grid-template-columns:repeat(var(--rn-cols,2),minmax(0,1fr));gap:10px;font:650 ${z.font}px/1.4 "Builder Sans",Arial,sans-serif;color:#f4f5f7}
       .cell{position:relative;min-width:0;min-height:${z.h + 18}px;display:flex;align-items:center;justify-content:center;gap:8px;padding:23px 12px 9px;border-radius:12px;
         white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:normal;
-        background:linear-gradient(145deg,rgba(37,40,53,.97),rgba(24,26,36,.97));border:1px solid rgba(180,190,220,.16);
+        background:var(--rn-flat,linear-gradient(145deg,rgba(37,40,53,.97),rgba(24,26,36,.97)));border:1px solid rgba(180,190,220,.16);
         box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 3px 10px rgba(0,0,0,.1);
         transition:background .2s ease,border-color .2s ease,color .2s ease,box-shadow .2s ease}
       .cell::before{content:attr(data-metric);position:absolute;top:7px;left:50%;transform:translateX(-50%);width:max-content;text-align:center;font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;opacity:.65}
