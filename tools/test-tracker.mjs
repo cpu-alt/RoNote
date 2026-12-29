@@ -71,12 +71,11 @@ console.log('\nRésolution des trades suivis');
 {
   const limited = Object.assign(new Error('HTTP 429'), { status: 429 });
   let calls = 0;
-  let thrown = null;
-  try {
-    await resolveTracked({ 40: {}, 41: {}, 42: {} }, new Set(), async () => { calls++; throw limited; });
-  } catch (e) { thrown = e; }
-  check('limite de débit : la boucle s\'arrête au premier refus', calls, 1);
-  check('limite de débit : l\'erreur remonte pour mettre la vérification en pause', thrown?.status, 429);
+  const tracked = { 40: {}, 41: {}, 42: {} };
+  const out = await resolveTracked(tracked, new Set(), async (id) => { if (calls++) throw limited; return { id, status: 'Declined' }; });
+  check('limite de débit : la boucle s\'arrête au premier refus', calls, 2);
+  check('… ce qui était déjà lu est rendu', out.map(r => r.tradeId), [40]);
+  check('… et les autres seront redemandés dès le passage suivant', [tracked[41].checkedAt, tracked[42].checkedAt], [undefined, undefined]);
 }
 
 console.log('\nDirection d\'un trade (sans appel réseau)');

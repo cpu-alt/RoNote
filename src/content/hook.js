@@ -23,6 +23,9 @@
   // numero part vers l'extension (historique d'envoi, content/sent-history.js).
   // Le counter (« …/trades/{id}/counter ») crée lui aussi un trade envoyé : même traitement.
   const SEND_RE = /\/\/[^/]*roblox\.com\/(?:[^?#]*\/)?trades\/(?:send|\d+\/counter)(?:$|[?#])/i;
+  // Accepter, refuser, annuler : la page dit seulement « c'est fait », RoNote relit alors ses listes sans attendre.
+  const ACT_RE = /\/\/[^/]*roblox\.com\/(?:[^?#]*\/)?trades\/\d+\/(?:accept|decline)(?:$|[?#])/i;
+  const acted = () => window.postMessage({ __ronote: 'trade-acted' }, location.origin);
   const sent = (j, url = '') => {
     const id = j && typeof j === 'object' ? (j.id ?? j.tradeId) : null;
     if (!/^\d+$/.test(String(id ?? ''))) return;
@@ -69,7 +72,8 @@
         }
         const url = typeof args[0] === 'string' ? args[0] : args[0]?.url || '';
         const m = SEND_RE.test(url) ? null : TRADE_RE.exec(url);
-        if (m) {
+        if (ACT_RE.test(url)) res.then(r => { if (r?.ok) acted(); }, () => {});
+        else if (m) {
           res.then(r => {
             if (!r?.ok) return;
             r.clone().json().then(j => send(m[1], j)).catch(() => {});
@@ -460,7 +464,9 @@
       }
       try {
         const isSend = SEND_RE.test(this.__ronoteUrl || '');
-        const m = isSend ? null : TRADE_RE.exec(this.__ronoteUrl || '');
+        const isAct = ACT_RE.test(this.__ronoteUrl || '');
+        const m = isSend || isAct ? null : TRADE_RE.exec(this.__ronoteUrl || '');
+        if (isAct) this.addEventListener('load', () => { if (this.status >= 200 && this.status < 300) acted(); });
         if (isSend) {
           this.addEventListener('load', () => {
             try {

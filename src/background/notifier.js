@@ -1,7 +1,7 @@
 import { B, HAS_OFFSCREEN, IS_FIREFOX, safe } from '../common/shim.js';
 import { playToneInPage, playAudioInPage, CUSTOM_MAX_MS, gradeTone, GRADE_RATES } from '../common/tones.js';
 import { SOUND_GROUPS, soundGroupOf } from '../common/defaults.js';
-import { fmtNum, fmtFull, fmtPct, fmtSigned, inQuietHours, sleep, serialQueue } from '../common/utils.js';
+import { fmtNum, fmtFull, fmtPct, fmtSigned, inQuietHours, sleep, serialQueue, within } from '../common/utils.js';
 import { tradeScore } from '../common/notif-score.js';
 import { TRADE_URL, TAB_URL, ASSET_URL, BUNDLE_URL } from '../common/api.js';
 import { BASIS_SHORT } from '../common/roli.js';
@@ -107,7 +107,22 @@ async function playOffscreen(sound, volume, data = null, rate = 1) {
   return false;
 }
 
-/** Repli quand offscreen n'existe pas (Firefox) : on joue le son dans un onglet. */
+/**
+ * Firefox : pas de document offscreen, mais le fond de l'extension y est une vraie page, qui sait jouer un son elle-même.
+ * Seulement si le navigateur laisse vraiment l'audio partir (sinon false, et on passe par un onglet).
+ */
+async function playHere(sound, volume, data = null, rate = 1) {
+  if (typeof window === 'undefined' || !window.AudioContext) return false;
+  return safe(async () => {
+    const probe = new AudioContext();
+    await within(probe.resume(), 300);
+    const ok = probe.state === 'running';
+    probe.close();
+    return ok && (data ? playAudioInPage(data, volume, CUSTOM_MAX_MS, rate) : playToneInPage(sound, volume));
+  }, false);
+}
+
+/** Dernier repli (Firefox) : on joue le son dans un onglet. */
 async function playViaTab(sound, volume, data = null, rate = 1) {
   if (!B.tabs?.query || !B.scripting?.executeScript) return false;
   const tabs = await safe(() => B.tabs.query({ url: ['*://*.roblox.com/*', 'http://*/*', 'https://*/*'] }), []);
@@ -147,9 +162,9 @@ export async function playSound(settings, name = null, { force = false } = {}) {
     const got = await safe(() => B.storage.local.get('customSounds'), {});
     data = (got?.customSounds || []).find(x => x.id === custom[1])?.data || null;
     sound = graded ? sound.replace(/custom:.+$/, 'chime') : 'chime';
-    if (data && (await playOffscreen(sound, vol, data, rate) || await playViaTab(sound, vol, data, rate))) return true;
+    if (data && (await playOffscreen(sound, vol, data, rate) || await playHere(sound, vol, data, rate) || await playViaTab(sound, vol, data, rate))) return true;
   }
-  if (await playOffscreen(sound, vol)) return true;
+  if (await playOffscreen(sound, vol) || await playHere(sound, vol)) return true;
   return playViaTab(sound, vol);
 }
 
@@ -194,7 +209,8 @@ export async function playSoundsFor(events, settings) {
 /* ------------------------------ icones -------------------------------- */
 
 const ICON_CAP = 60;
-const iconCache = new Map();   // url -> data: URL (ou null si irrecuperable)
+const ICON_MS = 1200;          // un portrait ne retarde pas l'alerte davantage
+const iconCache = new Map();   // url -> promesse d'une data: URL (ou null si irrecuperable)
 
 /**
  * Chrome n'accepte pour icone qu'une ressource de l'extension, un blob ou un
@@ -203,12 +219,12 @@ const iconCache = new Map();   // url -> data: URL (ou null si irrecuperable)
  * degradee (icone generique, sans boutons) : quand elle ne prenait pas
  * plusieurs secondes a echouer. On telecharge donc le portrait nous-memes.
  */
-async function iconData(url) {
-  if (!url) return null;
+function iconData(url) {
+  if (!url) return Promise.resolve(null);
   if (iconCache.has(url)) return iconCache.get(url);
-  const data = await safe(async () => {
+  const data = safe(async () => {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 2500);
+    const timer = setTimeout(() => ctrl.abort(), ICON_MS);
     try {
       const r = await fetch(url, { signal: ctrl.signal });
       if (!r.ok) return null;
@@ -227,13 +243,17 @@ async function iconData(url) {
 
 /* --------------------------- notifications ----------------------------- */
 
-async function create(id, opts) {
+/** Les portraits de plusieurs alertes se chargent ensemble, pas l'un apres l'autre. */
+export const warmIcons = (cards) => { if (!IS_FIREFOX) for (const c of cards) iconData(c.headshot); };
+
+async function create(id, opts, update = false) {
   // Firefox refuse les proprietes qu'il ne connait pas : on degrade proprement.
   const base = {
     type: 'basic',
     iconUrl: opts.iconUrl || FALLBACK_ICON,
     title: opts.title,
-    message: opts.message
+    // Firefox n'a pas de ligne du bas : le verdict et les chiffres passent dans le texte au lieu de se perdre.
+    message: IS_FIREFOX && opts.contextMessage ? `${opts.message}\n${opts.contextMessage}` : opts.message
   };
   const rich = IS_FIREFOX ? base : {
     ...base,
@@ -243,6 +263,8 @@ async function create(id, opts) {
     priority: opts.priority ?? 1,
     buttons: opts.buttons
   };
+  // Complétée sur place, sans se remontrer. Firefox ne sait pas le faire : elle reste telle quelle, le popup a le détail.
+  if (update) return B.notifications.update ? !!await safe(() => B.notifications.update(id, rich), false) : false;
   try {
     await B.notifications.create(id, rich);
     return true;
@@ -284,7 +306,7 @@ function itemsLine(side, max = 3) {
 /**
  * @param card {kind, tradeId, partner, headshot, analysis, url, counterTo, round}
  */
-export async function notifyTrade(card, settings) {
+export async function notifyTrade(card, settings, { update = false } = {}) {
   if (!settings.desktopNotifications) return null;
   if (inQuietHours(settings.quietHours) && !settings.quietHours.stillNotify) return null;
 
@@ -353,7 +375,8 @@ export async function notifyTrade(card, settings) {
     requireInteraction: settings.requireInteraction,
     priority: meta.prio,
     buttons
-  });
+  }, update);
+  if (update) return id;
 
   await rememberNotif(id, {
     url: card.url || TRADE_URL(card.tradeId),

@@ -24,7 +24,7 @@ import { buildPortfolio, portfolioThumbKeys, attachPortfolioThumbs } from '../co
 import { detectRevaluations, newestRevision } from '../common/revalue.js';
 import { passesFilters } from '../common/filters.js';
 import { historyFor, thinSeries, playerFaces, partnerTimeline, partnerStats } from '../common/player.js';
-import { eachLimit, inQuietHours, newestEntries, serialQueue, sleep } from '../common/utils.js';
+import { eachLimit, inQuietHours, within, newestEntries, serialQueue, sleep } from '../common/utils.js';
 import { pollStream, markSeen, directionOf } from './streams.js';
 import { neuronalPlayerTrades, neuronalLookup, neuronalProfiles, neuronalDeals, neuronalTracked, neuronalBots, neuronalBestPrices, neuronalProjected, neuronalDemand, shareWithNeuronal, shareInventories, noteInventory, neuronalExternal, syncHelloScript, neuronalForget, neuronalWatch, neuronalRoop, neuronalPeek } from './neuronal.js';
 import { premiumStatus, premiumService, premiumConnect, premiumKey, premiumLink, premiumVerify, premiumRobloxOAuth, premiumCancel, premiumLogout, premiumShowcase, premiumGet, premiumHeaders, premiumHas, premiumTrial, premiumElite } from './premium.js';
@@ -37,11 +37,11 @@ import { checkDealAlerts } from './deal-alerts.js';
 import { checkWatchlist, readWatchPrices, watchKey, WATCH_MAX, WATCH_FREE } from './watchlist.js';
 import { ALARM as TRADEADS_ALARM, tradeAdsStatus, saveTradeAds, scheduleTradeAds, runTradeAds, tradeAdsLogin, onTradeAdsTab, drawTradeAds, relayPush, relayPull, getConfig as getTradeAdsConfig } from './tradeads.js';
 import {
-  resolveTracked, normStatus, OUTCOMES,
+  resolveTracked, normStatus, OUTCOMES, OPEN_STATUSES,
   noteCounterFromPartner, noteCounterByMe, takeHint, purgeHints
 } from './tracker.js';
 import {
-  notifyTrade, notifySummary, notifyRevaluations, notifySystem, playSound, playSoundsFor, setBadge,
+  notifyTrade, notifySummary, notifyRevaluations, notifySystem, playSound, playSoundsFor, setBadge, warmIcons,
   notifTarget, forgetNotif
 } from './notifier.js';
 import {
@@ -52,6 +52,7 @@ import {
 import { alarmSlot as massAlarmSlot, massTick, startJob as massStart, controlJob as massControl, previewFlow as massPreview,
   getJobs as massJobs, listFlows as massFlows, saveFlow as massSaveFlow, deleteFlow as massDeleteFlow, massWatch, needsElite as massNeedsElite,
   twoStepWaiting as massTwoStepWaiting, twoStepDone as massTwoStepDone, updateJob as massUpdate, rearmJobs as massRearm } from './mass.js';
+import { alertId, queueAlerts, waitingAlerts, settleAlerts, dropCountered, clearAlerts } from './alerts.js';
 import { updateInfo, checkForUpdate, installNow, onUpdateAvailable } from './update.js';
 
 /** La langue des réglages, dictionnaire compris (common/lang/). */
@@ -61,7 +62,7 @@ const ALARM = 'ronote:poll';
 const HYDRATE_PARALLEL = 3;   // trades evalues en meme temps pour le popup
 const ME_TTL = 15 * 60 * 1000;   // on ne redemande pas l'identite a chaque tour
 const LINKS_CAP = 120;
-const PAGE_LIMIT = 25;
+const PAGE_LIMIT = 100;     // Roblox classe ses listes par date de CRÉATION : 25 inactifs = une heure chez qui envoie beaucoup
 const SNAPSHOT_LIMIT = 25;  // trades remontes au popup (etait 12)
 
 let runningSince = 0;     // verrou anti-recouvrement, horodate (voir tick)
@@ -327,9 +328,8 @@ async function postTradeAds(force = false) {
   return runTradeAds({ inputs: tradeAdsInputs, force });   // lus seulement si un site est dû
 }
 
-const FAST_OTHERS_MS = 15e3;          // mode 5 s : sortants, terminés et messages lus toutes les 15 s
+const FAST_OTHERS_MS = 15e3;          // mode 5 s : les messages privés, eux, toutes les 15 s
 let lastMessagesAt = 0;
-const stepAt = {};                    // dernière lecture de chaque liste (en mémoire : pas une écriture d'état par passage)
 
 async function configureAlarm(settings) {
   await safe(() => B.alarms.clear(ALARM));
@@ -338,18 +338,28 @@ async function configureAlarm(settings) {
   await safe(() => B.alarms.create(ALARM, { periodInMinutes: minutes }));
 }
 
+let lookAgain = false;   // une contre-offre attendue : relire les listes dans 3 s, sans attendre la cadence
+
 function scheduleSoftTick(settings) {
   clearTimeout(softTimer);
-  const s = Number(settings.pollSeconds) || 30;
-  if (s >= 30 || !settings.enabled) return;
-  softTimer = setTimeout(() => tick('soft'), s * 1000);
+  if (!settings.enabled) return;
+  const s = lookAgain ? 3.2 : Number(settings.pollSeconds) || 30;
+  lookAgain = false;
+  if (s < 30) softTimer = setTimeout(() => tick('soft'), s * 1000);
 }
+
+/** Je viens d'accepter ou de refuser un trade : Roblox met une à trois secondes à le ranger. */
+function lookSoon() {
+  for (const ms of [900, 3500]) setTimeout(() => { safe(() => tick('manual')); }, ms);
+}
+// Retour du réseau (réveil du PC, Wi-Fi) : on n'attend pas la fin de la pause posée par les échecs.
+globalThis.addEventListener?.('online', () => { safe(() => tick('manual')); });
 
 /* ============================== journal ================================ */
 
-function record(ctx, card, extra = {}) {
-  ctx.history.push({
-    at: Date.now(), kind: card.kind, tradeId: card.tradeId, uid: ctx.me?.id ?? null,
+function record(uid, card, extra = {}) {
+  return {
+    at: Date.now(), kind: card.kind, tradeId: card.tradeId, uid: uid ?? null,
     partner: card.partner?.displayName || card.partner?.name || '?',
     partnerId: card.partner?.id ?? null,
     basis: card.analysis?.basis ?? null,
@@ -362,20 +372,21 @@ function record(ctx, card, extra = {}) {
     counterTo: card.counterTo ?? null,
     notified: true, skipped: null,
     ...extra
-  });
+  };
 }
 
 /* ========================= etapes de la boucle ========================= */
 
 /**
- * La carte d'un evenement : evaluee si possible, minimale sinon. Le type vient
- * de l'evenement, pas du cache : un trade recu puis termine garde sa fiche.
+ * Un evenement a annoncer. Les etapes ne lisent que les listes : la fiche (detail, cotes, images) se fait ensuite, a
+ * l'affichage (`deliver`), et son echec ne retarde ni l'alerte ni les listes suivantes.
  */
-async function eventCard(ctx, t, kind, opts = {}) {
-  const card = await safeCard(() => buildCard(t.id, kind, ctx.me.id, ctx.cat, ctx.settings, opts), null)
-    || stubCard(t, kind);
-  card.kind = kind;
-  return card;
+function announce(ctx, t, kind, { meta = null, ...more } = {}) {
+  ctx.alerts.push({
+    id: alertId(kind, t.id), uid: Number(ctx.me.id), kind, at: Date.now(), pid: Number(t.user?.id) || null,
+    t: { id: Number(t.id), user: t.user || null, status: t.status, created: t.created, expiration: t.expiration },
+    counterTo: meta?.counterTo || null, round: meta?.round || 1, ...more
+  });
 }
 
 /**
@@ -387,12 +398,71 @@ function wantsOutcome(ctx, meta, opt) {
   return meta ? (!meta.auto || on) : (ctx.settings.notifyUntrackedOutbound && on);
 }
 
-/** La negociation dont le trade fait partie : a quel trade il repond, a quel tour. */
-const withRound = (card, meta) => Object.assign(card, { counterTo: meta?.counterTo || null, round: meta?.round || 1 });
+const COUNTER_WAIT = 12e3;   // « ton trade a été contré » laisse ce temps à la contre-offre : une alerte au lieu de deux
+
+/**
+ * Le partenaire a contre un de mes envois. La contre-offre est la vraie nouvelle (stepInbound) : cette alerte-ci ne part
+ * que si elle n'arrive pas.
+ */
+function counteredByPartner(ctx, t, meta) {
+  const id = Number(t.id), pid = t.user?.id;
+  if (Object.values(ctx.state.links).some(l => Number(l.counterTo) === id)) return;   // sa contre-offre est deja annoncee
+  noteCounterFromPartner(ctx.state.counterHints, pid, id, (meta?.round || ctx.state.links[id]?.round || 1) + 1);
+  if (!wantsOutcome(ctx, meta, 'countered')) return;
+  announce(ctx, t, 'outbound_countered', { meta, label: OUTCOMES.Countered.title, extra: { status: 'Countered', tracked: !!meta },
+    holdUntil: ctx.settings.watchInbound && pid ? Date.now() + COUNTER_WAIT : 0 });
+}
+
+/* Mes envois encore sans issue connue : [id, partenaire, date], du plus recent au plus ancien. La page « Envoyes » n'en
+ * montre que 100 ; une contre-offre peut repondre a un envoi plus ancien. */
+const SENT_TO = 'sentTo', SENT_TO_CAP = 800, SENT_TO_AGE = 8 * 864e5;
+let sentTo = null, sentToDirty = false;
+const loadSentTo = async () => { sentTo ||= (await B.storage.local.get(SENT_TO))[SENT_TO] || []; };
+function endSent(id) {
+  const n = sentTo.length;
+  sentTo = sentTo.filter(r => r[0] !== Number(id));
+  if (sentTo.length !== n) sentToDirty = true;
+}
+function rememberSent(list) {
+  const known = new Set(sentTo.map(r => r[0]));
+  const add = list.filter(t => !known.has(Number(t.id)) && t.user?.id).map(t => [Number(t.id), Number(t.user.id), Date.parse(t.created) || Date.now()]);
+  if (!add.length) return;
+  sentTo = [...add, ...sentTo].filter(r => Date.now() - r[2] < SENT_TO_AGE).sort((a, b) => b[2] - a[2]).slice(0, SENT_TO_CAP);
+  sentToDirty = true;
+}
+async function saveSentTo() {
+  if (!sentToDirty) return;
+  sentToDirty = false;
+  await B.storage.local.set({ [SENT_TO]: sentTo });
+}
+
+/**
+ * Ce trade recu repond-il a un de mes envois ? Roblox ne le dit pas. La liste des inactifs le montre souvent, mais elle est
+ * classee par date de creation : un envoi de ce matin contre ce soir n'y est pas (29 dec. : 100 lignes = 4,8 h). On regarde
+ * donc aussi mes envois a ce joueur qui ne sont plus ouverts, et on demande leur sort a Roblox.
+ */
+async function counterOf(ctx, pid) {
+  const hint = takeHint(ctx.state.counterHints, pid, ctx.windowMs);
+  if (hint) return hint;
+  if (!ctx.openIds) return null;
+  for (const [id, , at] of sentTo.filter(r => r[1] === Number(pid) && !ctx.openIds.has(r[0])).slice(0, 3)) {
+    const detail = await within(api.getTrade(id), DETAIL_MS, null);
+    // Sans reponse : un envoi assez recent pour etre sur la page et qui n'y est plus a bien pris fin.
+    const status = detail ? normStatus(detail.status) : at >= ctx.oldestOpen ? 'Countered' : 'Open';
+    if (OPEN_STATUSES.has(status)) continue;
+    endSent(id);
+    if (status !== 'Countered') continue;
+    const round = (ctx.state.tracked[id]?.round || ctx.state.links[id]?.round || 1) + 1;
+    delete ctx.state.tracked[id];
+    return { fromOutbound: id, round };
+  }
+  return null;
+}
 
 /** 1) Onglet Inactive : erreurs Roblox, refus/expirations, detection des contres. */
 async function stepInactive(ctx) {
   const r = await pollStream('inactive', ctx.streams, { pageLimit: PAGE_LIMIT });
+  for (const t of r.all) endSent(t.id);
   if (r.seeded) return;
 
   for (const t of r.fresh) {
@@ -415,23 +485,19 @@ async function stepInactive(ctx) {
         // apparaitra dans Outbound, il faudra le suivre.
         noteCounterByMe(ctx.state.myCounters, pid, id, ctx.state.links[id]?.round || 1);
       } else if (dir === 'outbound') {
-        // Le partenaire a contre un trade envoye.
-        noteCounterFromPartner(ctx.state.counterHints, pid, id, (meta?.round || ctx.state.links[id]?.round || 1) + 1);
-        if (pid && wantsOutcome(ctx, meta, 'countered')) {
-          ctx.pendingCountered.set(pid, withRound(stubCard(t, 'outbound_countered'), meta));
-        }
+        counteredByPartner(ctx, t, meta);
+      } else {
+        // Envoye puis contre avant d'avoir ete lu dans les envoyes : la reponse, elle, doit etre reconnue.
+        noteCounterFromPartner(ctx.state.counterHints, pid, id, 2);
       }
       continue;
     }
 
     if (status === 'RejectedDueToError' || status === 'InterventionRequired') {
       if (!ctx.settings.watchRejectedError) continue;
-      const card = await eventCard(ctx, t, 'trade_error');
       // Traduit morceau par morceau : la phrase collée n'existe pas dans le dictionnaire (restait en français).
-      card.statusLabel = tr(OUTCOMES[status].title)
-        + (dir === 'outbound' ? ' ' + tr('· trade envoyé') : dir === 'inbound' ? ' ' + tr('· trade reçu') : '');
-      ctx.events.push(card);
-      record(ctx, card, { status });
+      announce(ctx, t, 'trade_error', { extra: { status }, label: tr(OUTCOMES[status].title)
+        + (dir === 'outbound' ? ' ' + tr('· trade envoyé') : dir === 'inbound' ? ' ' + tr('· trade reçu') : '') });
       continue;
     }
 
@@ -441,18 +507,14 @@ async function stepInactive(ctx) {
       const info = OUTCOMES[status];
       if (!info) continue;
       if (!wantsOutcome(ctx, meta, info.opt)) continue;
-      const card = withRound(await eventCard(ctx, t, info.kind), meta);
-      card.statusLabel = info.title;
-      ctx.events.push(card);
-      record(ctx, card, { status, tracked: !!meta });
+      announce(ctx, t, info.kind, { meta, label: info.title, extra: { status, tracked: !!meta } });
     }
   }
 }
 
 /** 2) Onglet Outbound : auto-suivi des nouveaux envois + resolution des suivis. */
 async function stepOutbound(ctx) {
-  const trackedCount = Object.keys(ctx.state.tracked).length;
-  const r = await pollStream('outbound', ctx.streams, { pageLimit: trackedCount ? 100 : PAGE_LIMIT });
+  const r = await pollStream('outbound', ctx.streams, { pageLimit: PAGE_LIMIT });
   // Un envoi tout juste fait (afterSend) que Roblox ne liste pas encore reste affiché une minute.
   const listedIds = new Set(r.all.map(t => Number(t.id)));
   const justSent = (ctx.snapshot.outbound || []).filter(t => t.pending && !listedIds.has(Number(t.tradeId))
@@ -466,7 +528,9 @@ async function stepOutbound(ctx) {
   for (const id of Object.keys(ctx.state.sentAt?.[ctx.state.userId] || {})) {
     if (ctx.state.links[id]?.counterTo) noteCounterSent(ctx.state, ctx.state.userId, id, ctx.state.sentAt[ctx.state.userId][id]);
   }
-  const openIds = new Set(r.all.map(t => Number(t.id)));
+  ctx.openIds = listedIds;
+  ctx.oldestOpen = r.all.length < PAGE_LIMIT ? 0 : Math.min(...r.all.map(t => Date.parse(t.created) || 0));
+  rememberSent(r.all);
 
   // --- nouveaux trades envoyes ---
   if (!r.seeded && r.fresh.length) {
@@ -498,11 +562,17 @@ async function stepOutbound(ctx) {
     }
   }
 
-  // --- issue des trades suivis ---
-  const resolutions = await resolveTracked(ctx.state.tracked, openIds, id => api.getTrade(id));
+}
+
+/** 5) Trades suivis sortis de la page Outbound et absents des listes finies : leur sort se demande un par un. En dernier :
+ *  ces details-la ne passent jamais devant un trade recu. */
+async function stepTracked(ctx) {
+  if (!ctx.openIds) return;
+  const resolutions = await resolveTracked(ctx.state.tracked, ctx.openIds, id => api.getTrade(id));
   for (const res of resolutions) {
     const meta = res.meta || {};
     delete ctx.state.tracked[res.tradeId];
+    endSent(res.tradeId);
     // Le trade va aussi apparaitre dans Completed / Inactive : on le marque
     // comme deja traite pour ne pas notifier deux fois le meme evenement.
     markSeen(ctx.streams, 'completed', [res.tradeId]);
@@ -510,23 +580,9 @@ async function stepOutbound(ctx) {
 
     const info = OUTCOMES[res.status];
     if (!info) continue;
-
-    const card = withRound(await safeCard(() => makeCard(res.detail, info.kind, ctx.me.id, ctx.cat, ctx.settings), null)
-      || stubCard({ id: res.tradeId, user: meta.partner, status: res.status }, info.kind), meta);
-    card.kind = info.kind;
-    card.statusLabel = info.title;
-    record(ctx, card, { status: res.status, tracked: true });
-
-    if (res.status === 'Countered') {
-      // On attend de voir si la contre-offre arrive dans le meme passage :
-      // une seule notification vaut mieux que deux pour le meme evenement.
-      const pid = card.partner?.id;
-      noteCounterFromPartner(ctx.state.counterHints, pid, res.tradeId, (meta.round || 1) + 1);
-      if (pid && wantsOutcome(ctx, meta, 'countered')) ctx.pendingCountered.set(pid, card);
-      else if (!pid) ctx.events.push(card);
-      continue;
-    }
-    if (wantsOutcome(ctx, meta, info.opt)) ctx.events.push(card);
+    const t = { id: res.tradeId, user: meta.partner || null, status: res.status, created: res.detail?.created, expiration: res.detail?.expiration };
+    if (res.status === 'Countered') counteredByPartner(ctx, t, meta);
+    else announce(ctx, t, info.kind, { meta, label: info.title, mute: !wantsOutcome(ctx, meta, info.opt), extra: { status: res.status, tracked: true } });
   }
 }
 
@@ -550,23 +606,15 @@ async function stepInbound(ctx) {
 
   if (r.seeded) return;
 
-  for (const t of r.fresh) {
-    const card = await eventCard(ctx, t, 'inbound', { force: true, hint: liteTrade(t) });
-
-    const pid = card.partner?.id ?? t.user?.id;
-    const hint = pid ? takeHint(ctx.state.counterHints, pid, ctx.windowMs) : null;
-    if (hint) {
-      card.kind = 'counter';
-      card.counterTo = hint.fromOutbound;
-      card.round = hint.round || 2;
-      ctx.state.links[card.tradeId] = { counterTo: hint.fromOutbound, round: card.round, at: Date.now() };
-      ctx.pendingCountered.delete(pid);   // fusionne avec la notif "trade contre"
-    }
-
-    const check = passesFilters(card, ctx.settings);
-    record(ctx, card, { notified: check.ok, skipped: check.ok ? null : check.why, note: check.note ?? null });
-    if (check.ok) ctx.events.push(card);
-  }
+  const answers = await Promise.all(r.fresh.map(t => (t.user?.id ? counterOf(ctx, t.user.id) : null)));
+  r.fresh.forEach((t, i) => {
+    const hint = answers[i];
+    if (!hint) return announce(ctx, t, 'inbound');
+    const meta = { counterTo: hint.fromOutbound, round: hint.round || 2 };
+    ctx.state.links[t.id] = { ...meta, at: Date.now() };
+    ctx.answered.add(Number(hint.fromOutbound));
+    announce(ctx, t, 'counter', { meta });
+  });
 }
 
 let completedAt = 0;   // dernière lecture réussie de cette liste ; en mémoire : dans l'état, il serait réécrit à chaque passage
@@ -579,6 +627,8 @@ async function stepCompleted(ctx) {
   // La contribution prend toute la page : un trade créé il y a des jours et conclu aujourd'hui est au-delà des 25 premiers.
   ctx.snapshot.completedIds = r.all.map(t => Number(t.id)).filter(Boolean);
   completedAt = Date.now();
+  const sentIds = new Set(sentTo.map(x => x[0]));
+  for (const t of r.all) endSent(t.id);
   if (r.seeded) return;
   // Un trade conclu ailleurs (accepté sur roblox.com, ou par le partenaire) change les deux inventaires : sans
   // ça, l'éditeur et l'envoi rapide proposaient pendant 3 min des objets déjà partis (Roblox refuse tout le trade).
@@ -589,15 +639,11 @@ async function stepCompleted(ctx) {
     // Un trade que J'AI envoye et qui aboutit, c'est « ton trade a ete
     // accepte » : pas un simple « trade complete » : le titre, le son et le
     // point de vue (tu as recu / tu as donne) de la notification changent.
-    const mine = directionOf(ctx.streams, t.id) === 'outbound';
+    const mine = directionOf(ctx.streams, t.id) === 'outbound' || sentIds.has(Number(t.id));
     // Meme raison qu'en Inactifs : la liste dit que c'est fini, le tracker n'a
     // plus a en demander le detail : et ne notifiera donc pas une seconde fois.
     delete ctx.state.tracked[t.id];
-    const kind = mine ? 'outbound_accepted' : 'completed';
-    const card = await eventCard(ctx, t, kind, { force: true, hint: liteTrade(t) });
-    if (mine) card.statusLabel = OUTCOMES.Completed.title;
-    ctx.events.push(card);
-    record(ctx, card, mine ? { status: 'Completed' } : {});
+    announce(ctx, t, mine ? 'outbound_accepted' : 'completed', mine ? { label: OUTCOMES.Completed.title, extra: { status: 'Completed' } } : {});
   }
 }
 
@@ -742,6 +788,8 @@ async function stepRevaluations(ctx) {
 async function forgetAccount(state, streams) {
   for (const k of Object.keys(streams)) delete streams[k];
   state.tracked = {}; state.counterHints = {}; state.myCounters = {}; state.links = {};
+  sentTo = []; sentToDirty = true;
+  await clearAlerts();
   await B.storage.local.set({ portfolio: [], portfolioReport: null });
   state.portfolioAt = 0; state.historyFetchedAt = 0; state.historyFails = 0; state.historyLastAt = 0; state.chartScannedAt = 0;
   state.portfolioLast = null; state.portfolioRank = 0; state.collectibles = 0;
@@ -927,7 +975,6 @@ async function tick(reason = 'manual') {
     state.lastError = null;
     state.backoffUntil = 0;
     state.backoffWhy = '';
-    state.rateHits = 0;
 
     const windowMs = Math.max(1, Number(settings.counterWindowMinutes) || 90) * 60000;
     purgeHints(state.counterHints, windowMs);
@@ -935,45 +982,49 @@ async function tick(reason = 'manual') {
 
     const ctx = {
       settings, state, streams, me, windowMs,
-      cat: await getCatalog(settings),
-      events: [],
+      // Rolimon's lent ou en panne : la table gardée sert, une alerte ne l'attend pas.
+      cat: await within(getCatalog(settings), 2000, null) || await getCatalog(settings, { fast: true }),
+      events: [],          // réévaluations
       history: [],
-      pendingCountered: new Map(),
+      alerts: [],          // trades à annoncer (alerts.js)
+      answered: new Set(), // mes envois dont la contre-offre vient d'arriver
+      openIds: null,
       snapshot: { ...(state.snapshot || {}), at: Date.now() }
     };
 
     // L'ordre compte : Inactive alimente les indices de contre-offre que
     // Outbound puis Inbound consomment dans le meme passage.
+    await loadSentTo();
     const steps = [
       [settings.watchOutbound || settings.watchRejectedError, stepInactive, 'inactive'],
       [settings.watchOutbound, stepOutbound, 'outbound'],
       [settings.watchInbound, stepInbound, 'inbound'],
-      [settings.watchCompleted || settings.neuronalShare, stepCompleted, 'completed']   // un contributeur dit tous ses trades, même sans alerte
+      [settings.watchCompleted || settings.neuronalShare, stepCompleted, 'completed'],   // un contributeur dit tous ses trades, même sans alerte
+      [settings.watchOutbound, stepTracked, 'tracked']
     ];
-    // À 5 s (« rapide »), les trades reçus à chaque passage, et avec eux les inactifs : c'est là qu'un trade contré
-    // se voit, sans quoi la contre-offre était annoncée comme une offre ordinaire (28 déc.). Le reste toutes les 15 s.
-    const fast = (Number(settings.pollSeconds) || 30) < 10 && reason !== 'manual';
+    // Les quatre listes à chaque passage, même à 5 s : elles se lisent ensemble ou se contredisent, et Roblox accepte
+    // 500 lectures par minute (mesuré le 25 déc.).
+    let failed = false;
     for (const [enabled, step, kind] of steps) {
       if (!enabled) continue;
-      if (fast && kind !== 'inbound' && kind !== 'inactive' && Date.now() - (stepAt[kind] || 0) < FAST_OTHERS_MS) continue;
-      stepAt[kind] = Date.now();
       // Si l'etape echoue APRES avoir lu sa page, les trades qu'elle venait de
       // decouvrir etaient deja marques « vus » : jamais notifies, sans un mot.
       // On remet le flux dans l'etat d'avant et on oublie ce que l'etape avait
       // commence a produire : le prochain passage reprendra tout proprement.
       const before = streams[kind];
-      const nEvents = ctx.events.length, nHistory = ctx.history.length;
+      const nAlerts = ctx.alerts.length;
       try { await step(ctx); }
       catch (e) {
+        failed = true;
         if (before) streams[kind] = before; else delete streams[kind];
-        ctx.events.length = nEvents;
-        ctx.history.length = nHistory;
+        ctx.alerts.length = nAlerts;
         await handleError(e, state, streams, settings);
         // Limite de debit : les etapes suivantes appelleraient la meme API,
         // chacune avec son attente, et la prolongeraient.
         if (e instanceof ApiError && e.isRate) break;
       }
     }
+    if (!failed) { state.rateHits = 0; state.netHits = 0; }
 
     // UN AUTRE COMPTE, MEME NAVIGATEUR. L'identite n'est redemandee que toutes
     // les 15 min : entre-temps, un changement de compte sur roblox.com faisait
@@ -981,7 +1032,7 @@ async function tick(reason = 'manual') {
     // prevenir de quoi que ce soit avec une identite gardee en memoire, on la
     // reverifie (un appel, seulement quand il y a du neuf). Si le compte a
     // change, rien n'est notifie : les flux repartent d'une photo silencieuse.
-    if (me.cached && (ctx.events.length || ctx.history.length || ctx.pendingCountered.size)) {
+    if (me.cached && (ctx.alerts.length)) {
       const real = await safe(() => api.getAuthenticatedUser(), null);
       if (real?.id) state.meCheckedAt = Date.now();
       if (real?.id && Number(real.id) !== Number(me.id)) {
@@ -994,9 +1045,6 @@ async function tick(reason = 'manual') {
         return;
       }
     }
-
-    // Contres non rattaches a une contre-offre entrante : on notifie a part.
-    for (const card of ctx.pendingCountered.values()) ctx.events.push(card);
 
     // Objets possedes reevalues depuis le dernier passage. L'inventaire vient
     // du rafraichissement precedent du portefeuille (10 min au plus) : il
@@ -1022,10 +1070,20 @@ async function tick(reason = 'manual') {
     state.ruError = ctx.cat?.ruError || '';
     state.lastOkAt = Date.now();
     if (ctx.history.length) await pushHistory(ctx.history.reverse(), settings.historyLimit);
+    // La file d'abord, les « déjà vus » ensuite : coupé entre les deux, le worker retrouve l'alerte au lieu de l'oublier.
+    await dropCountered(ctx.answered);
+    await queueAlerts(ctx.alerts.filter(a => !(a.kind === 'outbound_countered' && ctx.answered.has(a.t.id))));
+    await saveSentTo();
     await commitStore(state, streams);
+    lookAgain = ctx.alerts.some(a => a.holdUntil && !ctx.answered.has(a.t.id)) || (heldUntil > Date.now());
     await setBadge(state.inboundCount, settings, !!state.lastError);   // une étape a échoué (429, réseau) : le « ! » reste
 
-    after = () => chores(ctx);
+    after = async () => {
+      // Déjà affichée : la contre-offre dit la même chose, en mieux.
+      for (const id of ctx.answered) await safe(() => B.notifications.clear(alertId('outbound_countered', id)));
+      await deliver();
+      await chores(ctx);
+    };
   } catch (e) {
     console.error('[RoNote] tick:', e);
   } finally {
@@ -1208,22 +1266,78 @@ B.storage.onChanged?.addListener(async (changes, areaName) => {
   }
 });
 
-const notifIdOf = (card) => `ronote:${card.kind}:${card.tradeId}`;
+const notifIdOf = (card) => alertId(card.kind, card.tradeId);
+
+/* ====================== affichage des alertes de trade ====================== */
+
+const DETAIL_MS = 2500;        // au-delà, l'alerte part sans son détail, qui la complète ensuite
+const NUMBERS_MS = 15e3;       // … sauf si un filtre a besoin des chiffres pour décider
+const COMPLETE_MS = 90e3;      // on cherche encore le détail d'une alerte déjà montrée
+const showing = serialQueue();
+let deliverTimer = null, heldUntil = 0;
+
+const needsNumbers = (s) => !!(s.onlyWins || s.ignoreProjected || s.minTheirValue > 0 || s.minGainValue > 0);
+
+/** Montre ce que la file contient. Une seule à la fois ; le reste (détail en retard, contre-offre attendue) se représente seul. */
+const deliver = () => showing(showAlerts).catch(e => console.error('[RoNote] deliver:', e));
+
+async function showAlerts() {
+  const all = await waitingAlerts();
+  if (!all.length) { heldUntil = 0; return; }
+  const [settings, state] = await Promise.all([getSettings(), getState()]);
+  await useLang(settings.lang);
+  const uid = Number(state.userId), now = Date.now();
+  heldUntil = Math.max(0, ...all.map(a => a.holdUntil || 0));
+  const settled = all.filter(a => a.uid !== uid).map(a => a.id);   // un autre compte : plus rien à dire
+  const due = all.filter(a => a.uid === uid && !(a.holdUntil > now) && !(a.nextAt > now));
+  const cat = due.length ? await getCatalog(settings, { fast: true }) : null;
+  const cards = await Promise.all(due.map(a => within(
+    buildCard(a.t.id, a.kind, uid, cat, settings, { hint: liteTrade(a.t) }), DETAIL_MS, null)));
+
+  const events = [], history = [], changed = {};
+  for (const [i, a] of due.entries()) {
+    const late = Date.now() - a.at;
+    const again = () => { changed[a.id] = { ...changed[a.id], tries: (a.tries || 0) + 1, nextAt: Date.now() + 2000 * 2 ** Math.min(4, a.tries || 0) }; };
+    const received = a.kind === 'inbound' || a.kind === 'counter';
+    if (!cards[i] && !a.shown && received && needsNumbers(settings) && late < NUMBERS_MS) { again(); continue; }
+    const card = Object.assign(cards[i] || stubCard(a.t, a.kind), { kind: a.kind, counterTo: a.counterTo, round: a.round });
+    if (a.label) card.statusLabel = a.label;
+    const check = received && !a.shown ? passesFilters(card, settings) : { ok: true };
+    if (a.shown) { if (cards[i]) await notifyTrade(card, settings, { update: true }); }
+    else if (check.ok && !a.mute) events.push(card);
+    // Sans détail, l'alerte est montrée quand même, puis complétée : la ligne du journal attend les chiffres.
+    if (!cards[i] && check.ok && !a.mute && late < COMPLETE_MS) { changed[a.id] = { shown: true }; again(); continue; }
+    history.push(record(uid, card, { ...a.extra, ...(received && !a.shown ? { notified: check.ok, skipped: check.ok ? null : check.why, note: check.note ?? null } : {}) }));
+    settled.push(a.id);
+    // Conclu : « nouveau trade reçu », encore affichée, ne mène plus à rien.
+    if (a.kind === 'completed') for (const k of ['inbound', 'counter']) await safe(() => B.notifications.clear(alertId(k, a.t.id)));
+  }
+  await emit({ events, settings });
+  if (history.length) await pushHistory(history.reverse(), settings.historyLimit);
+  await settleAlerts(settled, changed);
+
+  const next = Math.min(...Object.values(changed).map(c => c.nextAt), ...all.map(a => (a.holdUntil > now ? a.holdUntil : a.nextAt > now ? a.nextAt : Infinity)));
+  clearTimeout(deliverTimer);
+  if (Number.isFinite(next)) deliverTimer = setTimeout(deliver, Math.max(200, next - Date.now()));
+}
 
 /** Envoi groupe : au-dela du plafond, une notification resume par type. */
 async function emit(ctx) {
   if (!ctx.events.length) return;
-  // Un trade deja notifie par un autre de mes appareils ne sonne pas une seconde fois ici.
-  const elsewhere = await safe(() => notifiedElsewhere(ctx.settings), new Set());
-  const events = ctx.events.filter(c => !c.tradeId || !elsewhere.has(notifIdOf(c)));
+  // Deja montre par un autre de mes appareils : affiche ici aussi (personne n'est peut-etre devant l'autre), mais sans le
+  // son. Deja ferme ou clique la-bas : c'est lu, rien ici.
+  const elsewhere = await safe(() => notifiedElsewhere(ctx.settings), new Map());
+  const events = ctx.events.filter(c => !c.tradeId || !elsewhere.get(notifIdOf(c)));
   if (!events.length) return;
+  const loud = events.filter(c => !c.tradeId || !elsewhere.has(notifIdOf(c)));
   await safe(() => shareNotifs(events.filter(c => c.tradeId).map(notifIdOf), ctx.settings));
   // Le son part tout de suite, en parallele des notifications : il n'attend
   // ni le telechargement d'un portrait ni l'ecriture de l'etat. Pas de son
   // pendant les heures silencieuses, meme si les notifications restent.
   const sound = inQuietHours(ctx.settings.quietHours)
     ? null
-    : playSoundsFor(events, ctx.settings).catch(() => 0);
+    : playSoundsFor(loud, ctx.settings).catch(() => 0);
+  warmIcons(events);
   const max = Math.max(1, ctx.settings.maxNotificationsPerPoll || 5);
   const byKind = new Map();
   for (const card of events) {
@@ -1275,8 +1389,9 @@ async function handleError(e, state, streams, settings) {
     state.lastError.message = t('Trop de requêtes : {who} nous met en pause {n} s.',
       { who: err.source || 'Roblox', n: wait });
   } else {
-    const prev = state.backoffUntil && state.backoffUntil > Date.now() ? state.backoffUntil - Date.now() : 15000;
-    state.backoffUntil = Date.now() + Math.min(5 * 60000, prev * 2);
+    // Un raté isolé ne coûte qu'un passage (30 s d'office avant le 29 déc.) ; une vraie panne espace les essais.
+    state.netHits = (state.netHits || 0) + 1;
+    state.backoffUntil = Date.now() + Math.min(5 * 60000, 5000 * 2 ** (state.netHits - 1));
     state.backoffWhy = 'net';
   }
   // Appelee pendant un passage : ecrire aussi les flux enregistrerait des
@@ -2526,6 +2641,10 @@ async function handleMessage(msg, sender = null) {
     case 'ronote:page-sent':
       await afterSend(msg.tradeId, null, !!msg.counter);
       return { ok: true };
+    // Accepté, refusé ou annulé sur roblox.com : la page vient de le dire (hook.js).
+    case 'ronote:page-acted':
+      lookSoon();
+      return { ok: true };
     case 'ronote:sent-record': {
       const settings = await getSettings();
       if (!settings.sentHistory) return { ok: false };
@@ -2727,22 +2846,23 @@ async function handleMessage(msg, sender = null) {
       try {
         const res = await api.acceptTrade(id, msg.challengeHeaders || {});
         dropCollectibles((await getState()).userId, msg.partnerId);   // les objets ont changé de main
-        // Le trade va réapparaître en « Completed » : on le marque déjà vu, sinon
-        // on s'alerterait de son propre geste. Le flux Inactive reste surveillé :
-        // si Roblox le rejette ensuite (« Rejected due to an error »), l'alerte part.
+        // « Trade complété » arrive quand Roblox l'a vraiment conclu (Completed), ou « rejeté » (Inactive). Jusqu'au
+        // 29 déc. l'alerte était coupée exprès pour son propre geste : on ne savait pas si le trade était passé.
         const state = await editStore((st, streams, replay) => {
-          markSeen(streams, 'completed', [id]);
           const list = st.snapshot?.inbound;
           if (Array.isArray(list)) st.snapshot.inbound = list.filter(t => Number(t.tradeId) !== id);
           if (!replay && st.inboundCount > 0) st.inboundCount -= 1;
         });
         await forgetCard(id);
-        await setBadge(state.inboundCount, await getSettings(), false);
-        await pushHistory([{
+        const settings = await getSettings();
+        await setBadge(state.inboundCount, settings, false);
+        // Surveillé, le trade conclu écrit sa propre ligne, avec ses chiffres.
+        if (!settings.watchCompleted) await pushHistory([{
           at: Date.now(), kind: 'accepted_by_me', tradeId: id,
           partner: msg.partner || '?', partnerId: Number(msg.partnerId) || null, notified: false,
           skipped: 'accepté depuis RoNote'
         }]);
+        lookSoon();
         return { ok: true, via: res.via, state };
       } catch (e) {
         if (e?.challenge) return askTwoStep(e.challenge, msg);
@@ -2926,7 +3046,8 @@ async function handleMessage(msg, sender = null) {
         await notifySystem(t('Notification de test'), t('Voilà à quoi ressemblera une alerte de trade. Son et affichage OK !'));
       }
       if (!await playSoundsFor([card], settings)) await playSound(settings);
-      return { ok: true };
+      // Bloquées dans le navigateur lui-même : les réglages le disent, au lieu d'un essai qui ne montre rien.
+      return { ok: true, denied: await safe(() => B.notifications.getPermissionLevel(), 'granted') === 'denied' };
     }
     /** Bouton d'ecoute des reglages : joue une sonnerie, meme si le son est coupe. */
     case 'ronote:play': {
@@ -3160,6 +3281,8 @@ async function studioAvatar(msg) {
 // Les regles de session ne survivent pas au redemarrage du navigateur : on les
 // repose a chaque reveil du worker, avant la premiere requete.
 installHeaderRules().finally(() => tick('boot'));
+// Chrome perd parfois une alarme (mise à jour, plantage) : sans elle, plus rien ne réveille le worker.
+safe(async () => { if (!await safe(() => B.alarms.get(ALARM), true)) await configureAlarm(await getSettings()); });
 
 
 /* ------------- inventaires de la contre-offre, gardes une minute ------------ */

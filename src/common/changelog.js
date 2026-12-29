@@ -24,6 +24,7 @@ const ALL_RELEASES = [
     version: null,
     title: item('Tout le trade à l’écran', 'The whole trade on screen'),
     items: [
+      item('Notifications refaites : les contre-offres sont reconnues à coup sûr et annoncées une seule fois, « Trade complété » arrive aussi quand tu acceptes depuis RoNote, et une alerte ne se perd plus quand Roblox est lent.', 'Notifications rebuilt: counter-offers are reliably recognized and announced once, “Trade completed” also arrives when you accept from RoNote, and an alert is no longer lost when Roblox is slow.'),
       item('Plus besoin de défiler ni de dézoomer pour décider : les deux côtés, les écarts et les boutons Accept, Counter, Decline tiennent sur ton écran, dans tous les thèmes.', 'No more scrolling or zooming out to decide: both sides, the difference and the Accept, Counter, Decline buttons fit on your screen, in every theme.'),
       item('Chaque côté du trade a son cadre, avec les écarts de RAP et de Value entre les deux. Pareil quand tu composes un trade.', 'Each side of the trade has its own frame, with the RAP and Value difference in between. Same when you build a trade.'),
       item('Ton image de fond est maintenant une seule grande image, partagée entre Roblox et la barre latérale : même cadrage, même teinte, et elle ne bouge pas quand tu ouvres ou fermes la barre.', 'Your background image is now one big picture shared between Roblox and the side panel: same framing, same tint, and it stays still when you open or close the panel.'),

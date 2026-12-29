@@ -5,8 +5,8 @@ import { readdirSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
-const MODES = { away: ['absent', 'present', 'pulse', 'cache'] };   // un scénario par processus
-const LONG = ['worker', 'away', 'sync'];                           // attendent de vrais délais : lancés d'abord
+const MODES = { alerts: ['freine', 'ancien', 'attente', 'seul', 'filtre', 'accepte', 'coupe', 'appareils'], away: ['absent', 'present', 'pulse', 'cache'] };   // un scénario par processus
+const LONG = ['worker', 'alerts', 'away', 'sync'];                           // attendent de vrais délais : lancés d'abord
 const only = process.argv.slice(2);
 const all = readdirSync(new URL('.', import.meta.url)).map(f => /^test-(.+)\.mjs$/.exec(f)?.[1]).filter(Boolean);
 const unknown = only.filter(n => !all.includes(n));

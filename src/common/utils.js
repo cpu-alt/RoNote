@@ -87,6 +87,12 @@ export function chunk(arr, size) {
 }
 
 export const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+/** Le résultat de `p`, ou `fallback` s'il échoue ou tarde plus de `ms`. */
+export const within = (p, ms, fallback = null) => {
+  let timer;
+  return Promise.race([Promise.resolve(p).catch(() => fallback), new Promise(r => { timer = setTimeout(r, ms, fallback); })])
+    .finally(() => clearTimeout(timer));
+};
 
 /**
  * JSON aux clés triées, pour COMPARER une valeur en mémoire à sa copie rangée. Chrome et Brave rendent les objets

@@ -78,8 +78,7 @@ export const TRACK_MAX_AGE_AUTO = 7 * 24 * 60 * 60 * 1000;
  * verifies depuis le plus longtemps d'abord (`checkedAt`, ecrit sur le suivi),
  * et jamais deux fois le meme avant `recheck`.
  * Avec des centaines d'envois ouverts, verifier tout a chaque passage menait
- * droit a la limite de debit. Une limite atteinte arrete la boucle et remonte :
- * insister ne ferait que la prolonger.
+ * droit a la limite de debit. Une limite atteinte arrete la boucle.
  *
  * @param tracked     { [tradeId]: meta }, modifie en place (checkedAt, abandons)
  * @param openIds     Set des ids encore presents dans Outbound
@@ -104,14 +103,14 @@ export async function resolveTracked(tracked, openIds, fetchDetail,
   const out = [];
   for (const key of due.slice(0, max)) {
     const id = Number(key);
-    if (tracked[key] && typeof tracked[key] === 'object') tracked[key].checkedAt = now;
     let detail;
     try {
       detail = await fetchDetail(id);
     } catch (e) {
-      if (e?.status === 429) throw e;
+      if (e?.status === 429) break;   // limite atteinte : insister la prolongerait ; ce qui est deja lu est rendu
       continue; // erreur reseau : on retentera au prochain passage
     }
+    if (tracked[key] && typeof tracked[key] === 'object') tracked[key].checkedAt = now;   // seulement si Roblox a repondu
     const status = normStatus(detail?.status);
     if (!isFinal(status)) continue;
     out.push({ tradeId: id, status, detail, meta: tracked[key] || {} });

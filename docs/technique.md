@@ -744,8 +744,8 @@ de temps, 90 min par défaut) :
    `🔄 Contre-offre reçue : Bob` avec le détail des objets et
    `↩ 3ᵉ contre-offre de la négociation (trade #401)`.
 
-Si la contre-offre n'arrive pas dans le même passage, tu reçois quand même l'alerte
-« Ton trade a été contré », puis la contre-offre sera rattachée à son arrivée.
+Si la contre-offre n'arrive pas dans les 12 secondes, tu reçois quand même l'alerte
+« Ton trade a été contré », puis la contre-offre la remplace à son arrivée.
 Le lien est affiché dans le popup et exporté dans le CSV (colonne
 `reponse_au_trade`).
 
@@ -1044,6 +1044,23 @@ ton envoi a été contré ; `Outbound` résout les trades suivis et alimente les
 de contre-offre ; `Inbound` les consomme pour fusionner les deux événements en une
 seule alerte. Un trade résolu par le tracker est marqué « déjà vu » sur les flux
 `Completed` et `Inactive` : jamais deux notifications pour le même événement.
+
+### La file des alertes (`background/alerts.js`, 29 déc.)
+
+MYd : contre-offres mal annoncées, « trade complété » absent, alertes en retard. Causes trouvées, et ce qui les remplace :
+- **La liste Inactive est classée par date de création** (mesuré : 100 lignes = 4,8 h, RoNote en lisait 25). Un envoi du matin
+  contré le soir n'y est pas. `sentTo` (stockage local) garde à qui vont mes 800 derniers envois ; à chaque trade reçu,
+  `counterOf` regarde si un envoi à ce joueur n'est plus ouvert et demande son sort à Roblox. Les quatre listes se lisent par 100.
+- **Les étapes ne lisent que les listes** (`announce`). La fiche se fait à l'affichage (`deliver`), 2,5 s au plus : sans réponse,
+  l'alerte part sans son contenu et `notifications.update` la complète (90 s d'essais). Avant, un 429 sur un seul détail
+  rejetait toute l'étape et arrêtait la surveillance 30 s. Avec un filtre sur les chiffres, on attend jusqu'à 15 s.
+- **La file est écrite avant les « déjà vus »** : un worker coupé entre les deux la retrouve. `done` évite de montrer deux fois.
+- **« Contré » attend 12 s** (`COUNTER_WAIT`) la contre-offre, listes relues toutes les 3 s ; elle le remplace.
+- **Accepter depuis RoNote** ne marque plus le trade « vu ». Un geste fait sur roblox.com (`trade-acted`, hook.js) relance une lecture.
+- Un raté réseau coûte 5 s, puis 10, 20… (`netHits`) au lieu de 30 s d'office ; le retour du réseau relance tout de suite.
+- Synchro : montrée sur un autre appareil, elle s'affiche ici sans son ; fermée là-bas, rien.
+- Firefox : pas de `contextMessage` ni de `update` ; le verdict passe dans le texte, le son se joue dans la page de fond.
+- `tools/test-alerts.mjs` rejoue huit cas de bout en bout.
 
 ### Cadence de vérification
 

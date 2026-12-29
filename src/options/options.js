@@ -989,7 +989,16 @@ function wire() {
   };
   ['#qh-enabled', '#qh-start', '#qh-end', '#qh-still'].forEach(s => $(s).addEventListener('change', qh));
 
-  $('#btn-test').addEventListener('click', () => send({ type: 'ronote:test' }));
+  $('#btn-test').addEventListener('click', async () => {
+    const r = await send({ type: 'ronote:test' });
+    // Un système qui cache les notifications ne le dit à personne : on montre où regarder.
+    const os = navigator.userAgentData?.platform || navigator.platform || '';
+    $('#test-help').textContent = r?.denied ? t("Ton navigateur bloque les notifications de RoNote : autorise-les dans ses réglages, puis réessaie.")
+      : /^win/i.test(os) ? t("Rien à l'écran ? Windows : Paramètres > Système > Notifications, autorise ton navigateur, et coupe « Ne pas déranger ».")
+        : /^mac/i.test(os) ? t("Rien à l'écran ? macOS : Réglages Système > Notifications, choisis ton navigateur et autorise-le, puis coupe la concentration.")
+          : t("Rien à l'écran ? Ouvre les réglages de notifications de ton système, autorise ton navigateur et coupe « Ne pas déranger ».");
+    $('#test-help').hidden = false;
+  });
 
   // --- utilisateurs ignorés ---------------------------------------------
   const mute = async () => {

@@ -5,6 +5,14 @@ l'utilisateur, pas la liste des commits.
 
 ## En préparation
 
+- **Notifications refaites de fond en comble** :
+  - une contre-offre est reconnue même si ton trade date de plusieurs heures. Avant, elle passait souvent pour un nouveau trade, ou « contré » arrivait seul ;
+  - une seule alerte par contre-offre, avec son contenu. « Ton trade a été contré » ne part que si la contre-offre n’arrive pas ;
+  - un trade que tu acceptes depuis RoNote t’envoie bien « Trade complété », environ une seconde après, et « Nouveau trade reçu » quitte l’écran ;
+  - si Roblox tarde à donner le contenu d’un trade, l’alerte part quand même et se complète ensuite, au lieu de bloquer toute la surveillance 30 secondes ;
+  - une alerte trouvée est gardée sur le disque jusqu’à son affichage : un navigateur qui s’endort ne la perd plus ;
+  - Firefox affiche aussi le verdict et les chiffres ;
+  - le bouton **Tester** explique où autoriser les notifications sous Windows, macOS ou Linux.
 - **Tout le trade à l’écran, sans défiler ni dézoomer** : les totaux d’un côté tiennent sur une seule ligne, les images des items s’ajustent à la hauteur de ta fenêtre, et Accept, Counter, Decline restent toujours visibles. Dans tous les thèmes.
 - **Chaque partie du trade dans son cadre** : ce que tu donnes, ce que tu reçois, et les écarts de RAP et de Value entre les deux, à la même largeur. Pareil quand tu composes un trade : les deux inventaires et les deux offres ont chacun leur cadre (thèmes Liquid Glass, Void, Neko, Roblox 2017 et 2008).
 - **Ton image de fond, une seule pour la page et la barre latérale** : elle traverse les deux sans coupure, avec la même teinte. Ouvre, ferme ou élargis la barre : l’image ne bouge pas.

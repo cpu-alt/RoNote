@@ -83,6 +83,7 @@ try {
   await import('../src/common/projected-estimate.js');   // vrai prix d'un projected (Elite)
   const streams = await import('../src/background/streams.js');
   const tracker = await import('../src/background/tracker.js');
+  await import('../src/background/alerts.js');
   const utils = await import('../src/common/utils.js');
   await import('../src/common/defaults.js');
   await import('../src/common/state.js');

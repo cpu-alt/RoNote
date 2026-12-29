@@ -374,14 +374,14 @@ async function readAllNotifs() {
   return out;
 }
 
-/** Les ids de notification déjà montrés par un AUTRE appareil. */
+/** Les notifications déjà montrées par un AUTRE appareil : id → fermée ou cliquée là-bas. */
 export async function notifiedElsewhere(settings) {
-  if (!settings?.syncDevices || settings.syncNotifs === false) return new Set();
+  if (!settings?.syncDevices || settings.syncNotifs === false) return new Map();
   const all = await safe(readAllNotifs, {});
-  const me = await myDevice(), now = Date.now(), out = new Set();
+  const me = await myDevice(), now = Date.now(), out = new Map();
   for (const [dev, map] of Object.entries(all)) {
     if (dev === me) continue;
-    for (const [id, v] of Object.entries(map)) if (now - (v?.at || 0) < NOTIF_KEEP) out.add(id);
+    for (const [id, v] of Object.entries(map)) if (now - (v?.at || 0) < NOTIF_KEEP) out.set(id, !!v.done || !!out.get(id));
   }
   return out;
 }

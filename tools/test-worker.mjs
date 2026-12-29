@@ -139,7 +139,7 @@ console.log('\nAccepter un trade reçu, puis une vérification exigée par Roblo
   const st = store.get('state'), streams = store.get('streams');
   check('le trade accepté sort de la liste des reçus', !st.snapshot.inbound.some(t => t.tradeId === 888));
   check('le compteur des reçus baisse', st.inboundCount === 1);
-  check('le trade accepté est marqué vu (Completed) : pas d\'alerte de son propre geste', streams.completed.seen.includes(888));
+  check('le trade accepté reste à découvrir (Completed) : son alerte partira une fois conclu', !streams.completed.seen.includes(888));
   check('le flux Inactive reste libre : un rejet de Roblox sera signalé', !streams.inactive.seen.includes(888));
   challenge = true;
   const ch = await send({ type: 'ronote:accept', tradeId: 889 });
