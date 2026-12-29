@@ -168,6 +168,13 @@ section.card h2 .hint {
 }
 .row:hover { background: #ffffff05; }
 
+/* RAFK, le programme anti-AFK : son logo, puis ses deux liens. */
+.row.rafk { flex-wrap: wrap; }
+.row.rafk > img { flex: none; }
+.row.rafk > span:not(.btnrow) { flex: 1 1 260px; }
+.row.rafk .btnrow { align-items: center; }
+.row.rafk .btn { margin: 0; text-decoration: none; }
+
 /* Source des values : trois cartes, une seule choisie. */
 .row.src-row { flex-direction: column; align-items: stretch; gap: 10px; }
 .row.src-row:hover { background: none; }

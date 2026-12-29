@@ -457,6 +457,8 @@ function fill() {
   $('#neuronalShare').checked = !!settings.neuronalShare;
   $('#neuronalShareInv').disabled = !settings.neuronalShare;     // un complément de la contribution, rien sans elle
   $('#nwRonoteLink').href = NEURONAL.ronote;
+  $('#rafkPage').href = NEURONAL.rafk;
+  $('#rafkCode').href = 'https://github.com/cpu-alt/RAFK';
   showShareState();
   for (const k of [...BOOLS, 'routilityAdFree']) { const el = $('#' + k); if (el) el.checked = !!settings[k]; }
   for (const k of SELECTS) { const el = $('#' + k); if (el) el.value = String(settings[k] ?? DEFAULTS[k]); }

@@ -1685,6 +1685,7 @@ MYd devait dézoomer pour voir un trade entier. Feuille commune à **tous** les 
 - Mesuré : les deux offres, le bandeau et les boutons tiennent dès 720 px de haut avec 4 items de chaque côté au plus.
 - Le bandeau est posé **entre** les deux offres (Roblox range son filet dans la seconde) et suit la largeur de la seconde (`follow`, ResizeObserver).
 - La page d'un jeu : `game(carte, case, [arrondis])` (page-glass.js), une seule mise en page pour les cinq thèmes qui habillent Roblox ; chacun donne sa carte et sa case. `GAME` = les parties qui deviennent une carte (en verre, elles sont dans `SLAB`) : y ajouter celle que Roblox inventerait. Classique et Neuronal laissent la page de Roblox telle quelle.
+- RAFK (dépôt cpu-alt/RAFK) : une ligne dans Réglages › Sur Roblox › Jeux (`#rafk-row`), deux liens (`NEURONAL.rafk`, GitHub). L'extension ne le lance pas et ne lui parle pas.
 - Neuronal et Classique : `quietPage()`, les mêmes cartes aux couleurs du compte (`--rn-veil`), sous `html[data-rn-bg]` seulement. Sans image, Roblox reste tel quel.
 - Item, communauté, transactions : `PARTS` (les parties qui deviennent une carte) et `parts(carte, case, [arrondis], bouton)`. Connecté, le graphique, les exemplaires et les vendeurs sont trois `.tab-pane` ; déconnecté, le graphique est seul dans `.tab-content`.
 - Les cadres : `SLAB` et `desk()` (page-glass.js). Dans l'éditeur ils débordent de 14 px dans la gouttière, pour garder les 680 px de la grille.

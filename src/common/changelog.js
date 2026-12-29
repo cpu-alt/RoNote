@@ -32,6 +32,7 @@ const ALL_RELEASES = [
       item('La page d’un jeu est refaite : tout l’en-tête dans un seul cadre, puis une carte par partie, au style de ton thème. Plus de texte posé sur ton image de fond.', 'The game page is redone: the whole header in one frame, then one card per section, in your theme’s style. No more text sitting on your background image.'),
       item('Page d’un item, communautés et transactions : chaque partie a sa carte, les vendeurs sont mieux rangés et le graphique des prix est lisible dans tous les thèmes.', 'Item page, communities and transactions: every section has its card, resellers are tidier and the price chart is readable in every theme.'),
       item('Neuronal et Classique, avec une image de fond : le texte des pages Roblox n’est plus posé sur l’image, chaque partie a sa carte.', 'Neuronal and Classic, with a background image: text on Roblox pages no longer sits on the picture, every section has its card.'),
+      item('RAFK dans les Réglages : le programme Windows qui garde ta partie active pendant ton absence.', 'RAFK in Settings: the Windows program that keeps your game active while you are away.'),
       item('Nouvelles bulles de chat : rondes, avec la photo, les messages non lus, la présence, et une croix pour fermer au survol.', 'New chat bubbles: round, with the photo, unread messages, presence, and a cross to close on hover.'),
     ],
   },

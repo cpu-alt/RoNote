@@ -21,6 +21,8 @@ l'utilisateur, pas la liste des commits.
 - **La page d’un jeu, refaite** : l’image, le titre, Play et les votes tiennent dans un seul cadre, et chaque partie (Events, Description, liens, badges, boutique, serveurs) a sa carte. Plus aucun texte posé directement sur ton image de fond. Badges plus compacts, chiffres du jeu en petites cases. Au style de chaque thème : Liquid Glass, Void, Neko, Roblox 2017 et Roblox 2008.
 - **Page d’un item, communautés, transactions** : même soin. L’item et son prix, le graphique, les vendeurs et les recommandations ont chacun leur carte. Les vendeurs ne touchent plus les bords, et leur bouton Buy prend le style du thème. Les légendes du graphique étaient presque invisibles en 2008, 2017 et Neko.
 - **Neuronal et Classique, avec une image de fond** : les pages d’un jeu, d’un item, d’une communauté, des transactions et des trades ont aussi leurs cartes, aux couleurs de Roblox. Sans image, rien ne change.
+- **RAFK dans les Réglages** (Sur Roblox › Jeux) : le programme Windows qui garde ta partie active pendant ton absence, avec sa page et son GitHub.
+- **Roblox 2008** : les réglages de ton compte Roblox ont aussi leurs coins carrés. Et les dates du graphique d’un item se lisent dans tous les thèmes.
 - **Roblox 2008** : la liste de tes communautés est lisible, en briques comme le menu.
 - **Roblox 2008** : la carte « Rejoindre la carte Neuronal ? » est de nouveau lisible. Plus de deuxième barre de défilement en 2008 et en Neko dans la barre latérale.
 - **Avec une image de fond**, les textes gris de RoNote et les écarts de RAP et de Value restent lisibles.

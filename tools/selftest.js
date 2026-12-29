@@ -533,7 +533,7 @@ try {
     'projected', 'rare', 'value', 'Notifications', 'Maintenance', 'Test',
     'Volume', 'Ping', '1 minute', '2 minutes', '5 minutes', '15 min',
     'Value {v}', 'RAP {v}', 'Value {a} vs RAP {b}', 'Total value', 'proj',
-    'Français', 'English', 'Deutsch', 'Español', 'Português (Brasil)', 'Italiano', 'Bahasa Indonesia', 'bundles', 'Volume', 'Notifications', 'Ping', 'Flex', 'Popup', 'Format', 'Style', 'Interface', 'Neuronal', 'Discord',
+    'Français', 'English', 'Deutsch', 'Español', 'Português (Brasil)', 'Italiano', 'Bahasa Indonesia', 'bundles', 'Volume', 'Notifications', 'Ping', 'Flex', 'Popup', 'Format', 'Style', 'Interface', 'Neuronal', 'Discord', 'GitHub',
     'Deals', 'Premium', 'Pause', 'Trades', 'My items', 'Trade ads', 'Watchlist', "Rolimon's", 'Trading',
     'Values', 'Values {ago}', 'Value changes', 'Style', 'Upgrade', 'Downgrade', 'vs RAP', 'vs value', 'Best price', 'RoUtility', 'Menu', 'Mass send', 'Liquid Glass', 'Graphite']);
   const reallyMissing = [...missingT].filter(x => !SAME.has(x));

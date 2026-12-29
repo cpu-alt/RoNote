@@ -1579,6 +1579,8 @@ const EN = {
   'Inventaire minimum': 'Minimum inventory',
   'Jeux sur Roblox': 'Games on Roblox',
   'Bouton Jouer sur les vignettes': 'Play button on game tiles',
+  "RAFK, pour rester en jeu pendant ton absence": "RAFK, to stay in game while you're away",
+  "Roblox te déconnecte après 20 minutes sans toucher au clavier. Ce petit programme Windows, gratuit et séparé de RoNote, garde ta partie active et la relance si elle plante.": "Roblox disconnects you after 20 minutes without touching the keyboard. This small Windows program, free and separate from RoNote, keeps your game active and opens it again if it crashes.",
   "Watchlist gratuite : {n} items surveillés. Illimitée avec Insider ou Elite (Réglages › Neuronal et Premium).": "Free watchlist: {n} items watched. Unlimited with Insider or Elite (Settings › Neuronal and Premium).",
   "Données de rolimons.com/deals, mises à jour toutes les 20 min. En direct avec Elite. Un clic ouvre l'item sur Roblox.": "Data from rolimons.com/deals, updated every 20 min. Live with Elite. A click opens the item on Roblox.",
   "Watchlist illimitée": "Unlimited watchlist",

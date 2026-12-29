@@ -211,7 +211,7 @@
       ${RESALE} .container-header{margin:0 0 10px!important;padding:0!important}
       ${RESALE} .container-header :is(h1,h2,h3){margin:0!important;padding:0!important}
       ${RESALE} .section-content{margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;backdrop-filter:none!important}
-      ${plot} text{fill:currentColor!important;opacity:.7}
+      ${plot} text{color:inherit!important;fill:currentColor!important;opacity:.75}
       ${plot} :is(.highcharts-grid path,.highcharts-grid-line,.highcharts-axis-line){stroke:currentColor!important;opacity:.14}
       ${plot} .highcharts-xaxis-grid :is(path,.highcharts-grid-line){stroke:none!important}
       ${RESALE} [id^=vertical_bar_chart] :is(rect.highcharts-point,.highcharts-series rect){fill:currentColor!important;stroke:none!important;opacity:.45}
@@ -500,7 +500,7 @@
       .content .nav-tabs>.rbx-tab>.rbx-tab-heading{border:1px solid ${line}!important;border-bottom:0!important;border-radius:4px 4px 0 0!important;background:#dbe1e7!important;box-shadow:inset 1px 1px 0 #fff!important}
       .content .nav-tabs>.rbx-tab:is(.active,:has(>.active))>.rbx-tab-heading{background:#2f6094!important;color:#fff!important}
       .content .nav-tabs>.rbx-tab:is(.active,:has(>.active))>.rbx-tab-heading *{color:#fff!important}
-      .content :is(ul.menu-vertical,.section-content,table.summary,.messages-list,.message-list,.group-list,.group-section-content,.stack-row,.avatar-card-container,.trade-row-list,.trade-list-detail-offer){border:1px solid #6d7783!important;border-radius:3px!important}
+      .content :is(ul.menu-vertical,.section-content,table.summary,.messages-list,.message-list,.group-list,.group-section-content,.stack-row,.avatar-card-container,.trade-row-list,.trade-list-detail-offer,.stroke-standard.radius-large,.foundation-web-card){border:1px solid #6d7783!important;border-radius:3px!important}
       .trade-row-list .trade-row.selected{background:#d3e4f4!important}
       .trade-row-list .trade-row:hover{background:#eef4fa!important}
       :is(.content,main) :is(input.form-control,textarea.form-control,.input-group,.input-dropdown-btn){border:1px solid #6d7783!important;border-radius:2px!important;background:#fff!important}

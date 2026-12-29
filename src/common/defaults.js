@@ -188,6 +188,7 @@ export const DEFAULTS = {
 export const NEURONAL = {
   site: 'https://neuronal.live/network',
   ronote: 'https://neuronal.live/ronote',
+  rafk: 'https://neuronal.live/rafk',
   api: 'https://neuronal.live/ext/v1/',
   origins: ['https://neuronal.live/*']
 };
