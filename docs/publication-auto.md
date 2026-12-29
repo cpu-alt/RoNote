@@ -138,6 +138,11 @@ Les identifiants ci-dessus ne vont **que** dans les secrets GitHub : jamais dans
 fichier, un commit ou une issue. Un secret exposé se révoque tout de suite (Google
 Cloud Console, page des clés AMO), puis se remplace.
 
+## Où en est chaque store ?
+
+Le tableau de bord `/admin` de Neuronal, onglet RoNote, « Les versions » : relu toutes les heures, rien à y saisir (il lit le CHANGELOG, les Releases et les trois stores).
+Il ne voit pas un refus : une version refusée y reste « en attente ».
+
 ## Où en est Firefox ?
 
 `gh workflow run stores.yml`, puis lire le journal : toutes les versions reçues par Mozilla, celles en attente comprises
