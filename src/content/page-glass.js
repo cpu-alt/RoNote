@@ -114,8 +114,11 @@
   const OVER = `.foundation-web-menu,.filters-modal-container,.tab-horizontal-submenu,.notification-stream-base,.modal-content,.popover:not(:has(>.popover-content:only-child)),.popover>.popover-content:only-child,.dropdown-menu,
     [class*="shadow-transient"][class*="bg-surface-"],:is([role=dialog],[role=alertdialog],[role=menu],[role=listbox])[class*="bg-surface-"],section.react-chat-dialog-shell,section.react-chat-top-radius,[class*="friend-tile-dropdown"]>div`;
   const GAME = '#game-detail-page :is(.game-description-container,.game-about-tab-container>.section,.game-badges-list,.games-detail,.virtual-event-game-details-container,#store .container-list,#running-game-instances-container>div>div:is(.margin-bottom-large,.server-list-section))';
+  // Item, communauté, transactions : les parties qui flottaient sur le fond (29 déc.).
+  const ITEM = '#content .page-content .clearfix:has(>#item-thumbnail-container-frontend)', RESALE = '#content #asset-resale-data-container :is(.tab-pane,.tab-content:has(>.price-volume-charts-container))';
+  const PARTS = `${ITEM},${RESALE},#content .item-list-container.layer,#content #item-list-container-included-items:has(.item-card-container),#content .group-profile-header,#content .group-posts-list,#content .user-transactions-container>div:has(>table)`;
   // Les grands panneaux du contenu : peu nombreux, et rien ne s'y déroule par-dessus le voisin.
-  const SLAB = `.content :is(.trade-row-list,.trade-list-detail-offer,.section-content:not(.age-rating-details,:has(.input-dropdown-btn,.dropdown-menu,.section-content)),.group-section-content,.stack-row:not(.badge-row),.messages-list,.trade-inventory-panel,.trade-request-window-offers),${GAME}`;
+  const SLAB = `.content :is(.trade-row-list,.trade-list-detail-offer,.section-content:not(.age-rating-details,#asset-resale-data-container *,:has(.input-dropdown-btn,.dropdown-menu,.section-content)),.group-section-content,.stack-row:not(.badge-row),.messages-list,.trade-inventory-panel,.trade-request-window-offers),${GAME},${PARTS}`;
   // L'éditeur de trade : chaque inventaire et chaque panier dans son cadre, le bandeau des écarts entre les deux (28 déc.).
   // Les cadres débordent dans la gouttière : la grille d'items garde ses 680 px, donc ses cinq colonnes.
   const DESK = '.trade-request-window-body :is(.trade-inventory-panel,.trade-request-window-offers)';
@@ -200,6 +203,30 @@
       ${main} .game-details-play-button-container>*{width:100%!important}
       ${main} :is(.game-title-container,.game-buttons-container){position:static!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important}
       @media(min-width:992px){${main}{grid-template-columns:minmax(0,1.78fr) minmax(0,1fr);gap:20px}}`; };
+  /** Mêmes pièces que `game()`, pour `PARTS`. Le graphique de Roblox garde l'encre du thème du compte : il prend celle de la page. `buy` : le bouton des vendeurs. */
+  const parts = (box, tile, [r, t], buy = '') => { const sell = '#content .reseller-item', plot = `${RESALE} .highcharts-container`; return `
+      :is(${PARTS}){box-sizing:border-box;margin-bottom:14px!important;padding:16px 18px!important;border-radius:${r}px!important;${box}}
+      :where(${ITEM}) h1{font-size:28px!important}
+      ${ITEM} .thumbnail-holder{border-radius:${t}px!important}
+      ${RESALE} .container-header{margin:0 0 10px!important;padding:0!important}
+      ${RESALE} .container-header :is(h1,h2,h3){margin:0!important;padding:0!important}
+      ${RESALE} .section-content{margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;backdrop-filter:none!important}
+      ${plot} text{fill:currentColor!important;opacity:.7}
+      ${plot} :is(.highcharts-grid path,.highcharts-grid-line,.highcharts-axis-line){stroke:currentColor!important;opacity:.14}
+      ${plot} .highcharts-xaxis-grid :is(path,.highcharts-grid-line){stroke:none!important}
+      ${RESALE} [id^=vertical_bar_chart] :is(rect.highcharts-point,.highcharts-series rect){fill:currentColor!important;stroke:none!important;opacity:.45}
+      ${RESALE} .legend-text{color:inherit!important;opacity:.75}
+      ${RESALE} .line.volume{background:currentColor!important;opacity:.45}
+      #content .resellers .vlist{display:grid;gap:8px;margin:0!important;padding:0!important}
+      ${sell}{display:flex!important;align-items:center;gap:14px;box-sizing:border-box;height:auto!important;min-height:0!important;margin:0!important;padding:8px 14px!important;border-radius:${t}px;${tile}}
+      ${sell}::before,${sell}::after{content:none!important}
+      ${sell}>*{float:none!important;margin:0!important}
+      ${sell}>.resale-info{display:flex;flex:1;align-items:center;flex-wrap:wrap;width:auto!important;height:auto!important;min-width:0;padding:0!important}
+      ${sell} .reseller-price-container{margin:0 0 0 auto!important;float:none!important}
+      ${sell} :is(.reseller-item-avatar,.avatar-headshot-md,.thumbnail-2d-container){width:44px!important;height:44px!important}
+      ${sell} .reseller-purchase-button{min-width:96px;width:auto!important;height:auto!important;padding:9px 18px!important;${buy}}
+      #content .group-profile-header{margin-bottom:12px!important}
+      #content .group-posts-list .group-posts-preview:last-child{border-bottom:0!important}`; };
   const BTN = `:is(.content,main) :is(button.foundation-web-button,a.foundation-web-button[class*="bg-action-"],.foundation-web-icon-button[class*="bg-action-"],button.MuiButton-root,button[class*="bg-shift-"],button[class*="bg-inverse-surface"],.topic,[class*="btn-secondary-"]:not(.btn-more),[class*="btn-control-"],[class*="btn-primary-"],[class*="btn-cta-"],[class*="btn-growth-"]),
     .modal-content [class*="btn-"],[role=dialog] button.foundation-web-button`;
 
@@ -252,7 +279,7 @@
 
   function pageCss(p) {
     const { tint, shine, rim, edge, frost, lens, pane, glow, drop, card, gel, well, pale, void: empty } = sheet(p);
-    const mine = 'html[data-rn-bg]';
+    const mine = 'html[data-rn-bg]', inner = `background:rgba(${pale ? '30,40,70,.055' : empty ? `${shine},.05` : '255,255,255,.075'})!important;box-shadow:inset 0 0 0 1px rgba(${pale ? '30,40,70,.06' : `${shine},.07`})`;
     return `
       ${empty ? `html:not([data-rn-bg]) body{background:transparent!important}
       html:not([data-rn-bg]) body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;will-change:transform;contain:strict;background:${sky.VIDE}}
@@ -294,10 +321,12 @@
       /* La marge du cadre s'ajoute aux 568 px de Roblox : prise dedans, la quatrième carte était coupée. */
       .trade-list-detail-offer{box-sizing:content-box;padding:14px 18px 12px!important;margin-bottom:12px}`}
       ${empty ? `.trade-list-detail-offer{box-sizing:content-box;padding:14px 18px 12px!important;margin-bottom:12px;${card};border:0!important;border-radius:20px;box-shadow:${rim}}` : ''}
+      ${empty ? `${mine} .content .group-section-content{${card}}` : ''}
       ${empty ? 'html[data-rn-bg] [data-rn=delta]{background:rgba(7,7,10,.8);border-radius:14px}' : ''}
       :root{--rn-bar:rgb(${tint})}
       ${desk(empty ? `${card};border-radius:20px;box-shadow:${rim}` : '')}
-      ${game(empty ? `${card};border:0!important;box-shadow:${rim}` : '', `background:rgba(${pale ? '30,40,70,.055' : empty ? `${shine},.05` : '255,255,255,.075'})!important;box-shadow:inset 0 0 0 1px rgba(${pale ? '30,40,70,.06' : `${shine},.07`})`, empty ? [20, 14] : [22, 14])}${empty ? `#game-detail-page .vote-background{background:rgba(${shine},.28)!important}` : ''}
+      ${parts(empty ? `${card};border:0!important;box-shadow:${rim}` : '', inner, empty ? [20, 14] : [22, 14])}
+      ${game(empty ? `${card};border:0!important;box-shadow:${rim}` : '', inner, empty ? [20, 14] : [22, 14])}${empty ? `#game-detail-page .vote-background{background:rgba(${shine},.28)!important}` : ''}
       ${OVER}{${lens(.62, 15)};border-color:${edge}!important;border-radius:18px;box-shadow:${rim},0 18px 44px rgba(0,0,0,.34)}
       .notification-stream-base{overflow:hidden}
       .filters-modal-container{border-radius:20px!important}
@@ -412,7 +441,7 @@
   function oldPage() {
     const line = '#2c3138', up = 'inset 1px 1px 0 #fff,inset -1px -2px 0 #a9b1ba', plate = `background:#f4f6f8!important;border:1px solid ${line}!important;border-radius:4px!important;box-shadow:inset 1px 1px 0 #fff,0 2px 0 rgba(0,0,0,.3)!important`,
       key = `border:1px solid ${line}!important;border-radius:3px!important;background:#e4e7eb!important;color:#14171b!important;box-shadow:${up}!important`, count = 'background:#c4281c!important;border:1px solid #5c0f0b;border-radius:2px!important;box-shadow:inset 1px 1px 0 #f39a90,inset -1px -2px 0 #8a150d',
-      badge = ':is(.left-nav,.rbx-header,.content) .foundation-web-status-indicator', offer = '.content .trade-list-detail-offer';
+      tile = 'background:#e4e8ed!important;border:1px solid #a7b0ba!important;box-shadow:none!important', badge = ':is(.left-nav,.rbx-header,.content) .foundation-web-status-indicator', offer = '.content .trade-list-detail-offer';
     // Le Robux d'alors s'écrivait « R$ », en vert.
     const robux = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><text x="10" y="14.8" text-anchor="middle" textLength="19" lengthAdjust="spacingAndGlyphs" font-family="Verdana,Arial,sans-serif" font-weight="900" font-size="13.5" fill="#17792c">R$</text></svg>')}")`;
     // Une règle par graisse : Roblox déclare les siennes une à une, et la plus précise gagne.
@@ -433,6 +462,10 @@
       :is(${PANE}){background:linear-gradient(rgba(141,147,155,.5) 0 0),${sky.STUD} 0 0/22px 22px,#8d939b!important;border-right:2px solid ${line}!important;box-shadow:none!important}
       .left-nav :is(a,li>button){margin-block:2px;border-radius:2px!important;background:#c3c7cc!important;color:#1d2126!important;box-shadow:inset 1px 1px 0 #eceef0,inset -1px -2px 0 #7d848c,0 0 0 1px #33383f}
       .left-nav :is(a,li>button) *{color:inherit!important}
+      .groups-list-sidebar .groups-list-item{box-sizing:border-box;height:52px!important;margin:0 0 6px!important;border-radius:2px!important;background:#c3c7cc!important;color:#1d2126!important;box-shadow:inset 1px 1px 0 #eceef0,inset -1px -2px 0 #7d848c,inset 0 0 0 1px #33383f!important}
+      .groups-list-sidebar .groups-list-item:hover{background:#d9dce0!important}.groups-list-sidebar .groups-list-item.active{background:#f5cd30!important}
+      .groups-list-sidebar .groups-list-item *{color:inherit!important}
+      .groups-list-sidebar .groups-list-search-input{border:1px solid ${line}!important;border-radius:3px!important;background:#fff!important;color:#14171b!important}
       .left-nav :is(a,li>button):hover{background:#d9dce0!important}
       .left-nav :is(a,li>button):active{box-shadow:inset 1px 2px 0 #7d848c,0 0 0 1px #33383f}
       .left-nav a[class*="bg-shift-"]{background:#f5cd30!important;box-shadow:inset 1px 1px 0 #fff3b8,inset -1px -3px 0 #b58f0c,0 0 0 1px #33383f}
@@ -476,7 +509,8 @@
       .content h3.trade-list-detail-offer-header{display:block;float:none;width:auto;margin:0 -14px 10px;padding:7px 14px;background:#2f6094;box-shadow:inset 0 1px 0 #7ea3c9,0 1px 0 ${line},0 -1px 0 ${line};font:700 13px/18px Verdana,sans-serif!important;color:#fff!important}
       :root{--rn-rest:716px}html[data-rn-ru]{--rn-rest:752px}
       ${desk(plate)}
-      ${game(plate, 'background:#e4e8ed!important;border:1px solid #a7b0ba!important;box-shadow:none!important', [4, 3], 'color:#515a64!important')}
+      ${parts(plate, tile, [4, 3], `border:1px solid ${line}!important;border-radius:3px!important;background:#217a35!important;color:#fff!important;box-shadow:inset 1px 1px 0 #6fc07f,inset -1px -2px 0 #12501f!important`)}
+      ${game(plate, tile, [4, 3], 'color:#515a64!important')}
       :is([data-rn=trade-tools]>*,[data-rn=trade-proof-bottom]>button){${key}}
       :is([data-rn=trade-tools]>*,[data-rn=trade-proof-bottom]>button):hover{background:#f7f8fa!important}
       [data-rn=trade-tools]>[data-rn=trade-flex]{color:#8a5a00!important}
@@ -627,6 +661,8 @@
       :root{--rn-rest:726px}html[data-rn-ru]{--rn-rest:762px}
       @media(max-height:830px){.content .trade-list-detail-offer{padding:15px 16px 6px!important}.content .trade-list-detail-offer::before{height:9px;background-size:16px 9px}.trade-buttons{padding-top:8px}}
       ${desk(pad)}
+      ${parts(pad, 'background:#fff0f6!important;border:0!important;box-shadow:none!important', [18, 14], `border:0!important;border-radius:99px!important;background:${main}!important;color:#fff!important;box-shadow:${gloss}!important`)}
+      #content .item-name-container h1::after{content:none!important}
       ${game(pad, 'background:#fff0f6!important;border:0!important;box-shadow:none!important', [18, 14], 'color:#8a4a68!important')}
       #game-detail-page .game-name::after{content:none!important}
       .limited-icon-container{border-radius:99px!important;background:rgba(255,255,255,.92)!important;color:#a8135a!important}
@@ -793,6 +829,7 @@
       .content :is(ul.menu-vertical,.section-content,table.summary,.messages-list,.message-list,.group-list,.group-section-content,.stack-row,.avatar-card-container,.trade-row-list,.trade-list-detail-offer){${card}}
       .content .section-content :is(.section-content,.stack-row){box-shadow:none!important}
       ${desk(card)}
+      ${parts(card, 'background:#f2f2f2!important;border:0!important;box-shadow:none!important', [3, 3], `border:0!important;border-radius:3px!important;background:${green}!important;color:#fff!important`)}
       ${game(card, 'background:#f2f2f2!important;border:0!important;box-shadow:none!important', [3, 3], 'color:#757575!important')}
       ${main} :is(.trade-filter-chips,.trade-filter-chips-scroll){padding:0!important}${main} .trade-filter-chips{margin:0 0 6px!important;border-bottom:1px solid #e3e3e3}
       ${main} .trade-filter-chips-scroll{display:flex!important;gap:0!important}

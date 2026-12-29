@@ -1668,6 +1668,7 @@ MYd devait dézoomer pour voir un trade entier. Feuille commune à **tous** les 
 - Mesuré : les deux offres, le bandeau et les boutons tiennent dès 720 px de haut avec 4 items de chaque côté au plus.
 - Le bandeau est posé **entre** les deux offres (Roblox range son filet dans la seconde) et suit la largeur de la seconde (`follow`, ResizeObserver).
 - La page d'un jeu : `game(carte, case, [arrondis])` (page-glass.js), une seule mise en page pour les cinq thèmes qui habillent Roblox ; chacun donne sa carte et sa case. `GAME` = les parties qui deviennent une carte (en verre, elles sont dans `SLAB`) : y ajouter celle que Roblox inventerait. Classique et Neuronal laissent la page de Roblox telle quelle.
+- Item, communauté, transactions : `PARTS` (les parties qui deviennent une carte) et `parts(carte, case, [arrondis], bouton)`. Connecté, le graphique, les exemplaires et les vendeurs sont trois `.tab-pane` ; déconnecté, le graphique est seul dans `.tab-content`.
 - Les cadres : `SLAB` et `desk()` (page-glass.js). Dans l'éditeur ils débordent de 14 px dans la gouttière, pour garder les 680 px de la grille.
 
 ## Liquid Glass (`common/skin.js`, `glass.css`, `glass.js`, `glass-core.js`, `content/page-glass.js`, 28 déc.)
