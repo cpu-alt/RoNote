@@ -110,6 +110,8 @@
 [data-matter=retro] :is(.w-skel, .p-cskel, .p-skel, .p-fskel, .tc-skel::after) { background: linear-gradient(90deg, #dde2e8, #f4f6f8, #dde2e8); background-size: 200% 100%; }
 [data-matter=retro] .tc-skel i { background: #dde2e8; }
 [data-matter=retro] :is(.h-seg, .h-year, .ta-head, .rel) { border-radius: 4px; }
+[data-matter=retro] .h-year { background: #0d69ac; } [data-matter=retro] .h-year:hover { background: #1177bf; }
+[data-matter=retro] .hy-go { border-radius: 4px; color: #0a5594; }
 [data-matter=retro] .h-seg { border: 1px solid #2c3138; box-shadow: inset 1px 1px 0 #fff, 0 3px 0 rgba(10, 30, 10, .38); }
 [data-matter=retro] .rel summary:hover .rel-t { color: #000; }
 
@@ -129,7 +131,7 @@
 @media (min-width: 400px) {
   html[data-matter=retro] { --rail-r: 0px; }
   [data-matter=retro] .top::before { left: 0; height: 3px; background: linear-gradient(#073f69 2px, rgba(0, 0, 0, .35) 0); }
-  [data-matter=retro] .top::after { width: 2px; top: calc(100% + 2px); background: #2c3138; }
+  [data-matter=retro] .top::after { width: 2px; top: calc(100% + 2px); height: calc(100vh - var(--band-h) - 2px); background: #2c3138; }
   /* Le rail : un mur de briques grises, une par onglet. */
   [data-matter=retro] #rail { gap: 0; padding: 5px 0 0; background: linear-gradient(rgba(141, 147, 155, .5) 0 0), var(--stud) 0 0 / 22px 22px, #8d939b; }
   [data-matter=retro] #rail .tabs, [data-matter=retro] #rail .rail-end { gap: 2px; padding-top: 2px; }

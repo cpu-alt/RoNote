@@ -50,6 +50,7 @@
 [data-matter=y2017] :is(.tc, .h-news, .ph-card, .pf-card):hover { box-shadow: 0 2px 9px rgba(25, 25, 25, .38); }
 [data-matter=y2017] .h-seg.on { box-shadow: var(--lift), inset 0 -4px 0 var(--sky); }
 [data-matter=y2017] :is(.h-year, .ta-head, .rel, .tc-tile, .h-news-ic, .jr-ic) { border-radius: 3px; }
+[data-matter=y2017] .lchips button.on small { color: inherit; }
 [data-matter=y2017] .hy-go { border-radius: 3px; color: var(--accent); }
 [data-matter=y2017] .h-year { background: var(--nav); } [data-matter=y2017] .h-year:hover { background: #0080d0; }
 /* Les grands chiffres et les titres : fins, comme « Hello ». */
