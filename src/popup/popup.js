@@ -682,20 +682,20 @@ function cardHtml(c, { outbound = false, enter = false } = {}) {
     : '';
   // Un geste armé survit au redessin de la liste (voir quickAct).
   const armed = armedAct?.id === c.tradeId ? armedAct.act : null;
-  const actionable = a && isOpen && tab !== 'completed';
+  const actionable = a && isOpen && tab !== 'completed', leaving = nixing.has(c.tradeId);   // refus en file : plus rien à cliquer
   const nix = actionable
-    ? `<button class="tc-btn nix${armed === 'nix' ? ' armed' : ''}" data-act="nix" data-trade="${c.tradeId}" data-kind="${outbound ? 'outbound' : 'inbound'}" data-armed="${armed === 'nix' ? 1 : 0}"
-         title="${escapeHtml(t(outbound ? 'Annuler ce trade' : 'Refuser ce trade'))}">${armed === 'nix' ? t('Confirmer ?') : ic('x')}</button>`
+    ? `<button class="tc-btn nix${armed === 'nix' ? ' armed' : ''}" data-act="nix" data-trade="${c.tradeId}" data-kind="${outbound ? 'outbound' : 'inbound'}" data-armed="${armed === 'nix' ? 1 : 0}"${leaving ? ' disabled' : ''}
+         title="${escapeHtml(t(outbound ? 'Annuler ce trade' : 'Refuser ce trade'))}">${leaving ? '…' : armed === 'nix' ? t('Confirmer ?') : ic('x')}</button>`
     : '';
   // Un trade reçu s'accepte d'ici (deux clics) ; la contre-offre s'ouvre sur Roblox.
   const incoming = actionable && !outbound;
   const held = heldIn(a);
   const ok = incoming
-    ? `<button class="tc-btn ok${armed === 'ok' ? ' armed' : ''}" data-act="ok" data-trade="${c.tradeId}" data-kind="inbound" data-armed="${armed === 'ok' ? 1 : 0}"${held ? ' disabled' : ''}
+    ? `<button class="tc-btn ok${armed === 'ok' ? ' armed' : ''}" data-act="ok" data-trade="${c.tradeId}" data-kind="inbound" data-armed="${armed === 'ok' ? 1 : 0}"${held || leaving ? ' disabled' : ''}
          title="${escapeHtml(held ? t('Un objet est en hold : Roblox refuserait le trade.') : t('Accepter ce trade'))}">${armed === 'ok' ? t('Accepter ?') : ic('check')}</button>`
     : '';
   const ctr = incoming
-    ? `<button class="tc-btn ctr" data-ctr="${c.tradeId}" title="${escapeHtml(t('Contre-offre'))}">${ic('counter')}</button>`
+    ? `<button class="tc-btn ctr" data-ctr="${c.tradeId}"${leaving ? ' disabled' : ''} title="${escapeHtml(t('Contre-offre'))}">${ic('counter')}</button>`
     : '';
   const verdict = a
     ? `<span class="tc-pill ${tone}" title="${escapeHtml(t(c.verdict?.label || ''))}${a.hasValues && a.basis === 'value' && !a.incomplete ? escapeHtml(` · RAP ${fmtSigned(a.deltaRap)} (${fmtPct(a.pctRap)})`) : ''}${a.showRu && !a.incomplete ? escapeHtml(` · RoUtility ${fmtSigned(a.deltaRu)} (${fmtPct(a.pctRu)})`) : ''}">${verdictIcon(c.verdict)} ${a.incomplete
@@ -1069,18 +1069,49 @@ async function copyTradeImage(c, kind, wrap) {
  * Refuser un trade reçu ou annuler un trade envoyé : le même appel côté
  * Roblox. Réussi, le trade disparaît du popup sans attendre la vérification.
  */
-async function sendDecline(tradeId, kind) {
-  const card = findCard(tradeId)?.card;
-  const res = await send({
-    type: 'ronote:decline', tradeId, kind: card?.kind || kind,
-    partner: card?.partner?.displayName || card?.partner?.name || '',
-    partnerId: card?.partner?.id || null
-  }).catch((e) => ({ error: String(e?.message || e) }));   // worker injoignable : l'erreur s'affiche, le bouton revient
-  if (res?.ok) {
-    forgetTrade(tradeId);
-    if (res.state) data.state = res.state;
+const nixing = new Map();   // trade → son refus en cours ou en file
+let nixLine = Promise.resolve();
+/** Un refus à la fois : une rafale de clics passe à la suite, et une pause de Roblox vaut pour toute la file. */
+function sendDecline(tradeId, kind) {
+  if (!nixing.has(tradeId)) {
+    const run = nixLine.then(() => declineNow(tradeId, kind)).finally(() => nixing.delete(tradeId));
+    nixing.set(tradeId, run);
+    nixLine = run.catch(() => {});
   }
-  return res;
+  return nixing.get(tradeId);
+}
+async function declineNow(tradeId, kind) {
+  const card = findCard(tradeId)?.card;
+  for (let tries = 0; ; tries++) {
+    const res = await send({
+      type: 'ronote:decline', tradeId, kind: card?.kind || kind,
+      partner: card?.partner?.displayName || card?.partner?.name || '',
+      partnerId: card?.partner?.id || null
+    }).catch((e) => ({ error: String(e?.message || e) }));   // worker injoignable : l'erreur s'affiche, le bouton revient
+    if (res?.ok) {
+      forgetTrade(tradeId);
+      if (res.state) data.state = res.state;
+    }
+    if (res?.status !== 429) return res;
+    // Roblox freine : on attend ce qu'il demande (5 s s'il ne dit rien), deux fois plus à chaque refus de suite, puis on reprend tout seul.
+    const wait = Math.ceil((Number(res.retryAfter) || 5) * 2 ** tries);
+    if (tries > 3 || wait > 120) return { ...res, error: t('Roblox limite encore les refus : réessaie dans une minute.') };
+    await waitToast(wait);
+  }
+}
+/** Le compte à rebours d'une pause demandée par Roblox. */
+async function waitToast(seconds) {
+  const until = Date.now() + seconds * 1000;
+  document.querySelector('.rn-toast')?.remove();
+  const el = document.createElement('div');
+  el.className = 'rn-toast wait';
+  el.setAttribute('role', 'status');
+  document.body.appendChild(el);
+  for (let left; (left = Math.ceil((until - Date.now()) / 1000)) > 0;) {
+    el.innerHTML = `${ic('clock')}<span>${escapeHtml(t('Roblox limite les refus : patiente {n} s. La suite part toute seule, garde RoNote ouvert.', { n: left }))}</span>`;
+    await new Promise(r => setTimeout(r, Math.min(1000, until - Date.now())));
+  }
+  el.remove();
 }
 
 /**
@@ -1178,18 +1209,22 @@ compose.open = (partner, mine, theirs) => {
  * est déjà (le worker l'y ajoute à l'instant : afterSend). Il s'efface seul au bout de 5 s.
  */
 let toastTimer = 0;
-function sentToast(partner) {
+function toast(icon, text) {
   document.querySelector('.rn-toast')?.remove();
-  const who = partner?.displayName || partner?.name || '';
   const el = document.createElement('div');
-  el.className = 'rn-toast';
+  el.className = `rn-toast${icon === 'alert' ? ' wait' : ''}`;
   el.setAttribute('role', 'status');
-  el.innerHTML = `${ic('check')}<span>${escapeHtml(who ? t('Trade envoyé à {who}', { who }) : t('Trade envoyé'))}</span>
-    <button type="button">${t('Voir')}</button>`;
-  el.querySelector('button').addEventListener('click', () => { el.remove(); selectTab('outbound'); });
+  el.innerHTML = `${ic(icon)}<span>${escapeHtml(text)}</span>`;
   document.body.appendChild(el);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.remove(), 5000);
+  return el;
+}
+function sentToast(partner) {
+  const who = partner?.displayName || partner?.name || '';
+  const el = toast('check', who ? t('Trade envoyé à {who}', { who }) : t('Trade envoyé'));
+  el.insertAdjacentHTML('beforeend', `<button type="button">${t('Voir')}</button>`);
+  el.querySelector('button').addEventListener('click', () => { el.remove(); selectTab('outbound'); });
 }
 
 /** Ce qu'affiche un bouton de geste, au repos et armé. `act` : nix (refuser/annuler) ou ok (accepter). */
@@ -1242,7 +1277,7 @@ async function decline(btn, card, kind, wrap, act = 'nix') {
   btn.textContent = L.busy;
   const res = await L.run(card.tradeId);
   if (res?.ok) {
-    closeZoom();
+    if (wrap.isConnected) closeZoom();   // après une pause de Roblox, un autre trade est peut-être ouvert
     renderHeader();
     renderList();
     return;
@@ -1297,7 +1332,9 @@ async function quickAct(btn, tradeId, kind, act) {
   armedAct = null;
   btn.disabled = true;
   btn.textContent = '…';
-  const res = act === 'ok' ? await sendAccept(tradeId) : await sendDecline(tradeId, kind);
+  const going = act === 'ok' ? sendAccept(tradeId) : sendDecline(tradeId, kind);
+  if (act !== 'ok') renderList();   // la carte dit « … » tant que son refus est en file, même si on en refuse d'autres
+  const res = await going;
   if (res?.ok) {
     renderHeader();
     renderList();
@@ -1305,10 +1342,11 @@ async function quickAct(btn, tradeId, kind, act) {
   }
   btn.disabled = false;
   disarmAct(btn);
+  renderList();   // la liste a pu se redessiner pendant l'attente : le bouton affiché revient lui aussi
   if (res?.cancelled) return;
-  btn.title = res?.challenge
+  toast('alert', res?.challenge
     ? t('Roblox demande une vérification : le trade s\'est ouvert sur roblox.com, accepte-le là-bas.')
-    : failText(res);
+    : failText(res));
 }
 
 /* =========================== fiche d'un joueur =========================== */
@@ -3211,7 +3249,7 @@ function listSignature(snap) {
     tab, listFilter[tab], data.state?.inboundCount,
     Object.keys(data.state?.tracked || {}), Object.keys(data.state?.links || {}).length,
     snap.map(x => [x.tradeId, x.status, cards[tab].has(x.tradeId), failures[tab].get(x.tradeId) || '']),
-    armedAct ? `${armedAct.id}:${armedAct.act}` : '', marksSig(),
+    armedAct ? `${armedAct.id}:${armedAct.act}` : '', [...nixing.keys()].join(), marksSig(),
     [more[tab]?.loading, more[tab]?.error, hasMore(tab), hydrating.has(tab)]
   ]);
 }

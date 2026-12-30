@@ -50,6 +50,8 @@ export function start() {
   canvas.setAttribute('aria-hidden', 'true');
   glow.width = glow.height = 64;
   { const ink = glow.getContext('2d'), g = ink.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [at, a] of [[0, 1], [.18, .8], [.45, .3], [1, 0]]) g.addColorStop(at, `rgba(158,204,255,${a})`); ink.fillStyle = g; ink.fillRect(0, 0, 64, 64); }
+  // `drift` : seul l'arbre bouge, 30 images par seconde lui suffisent. `touched` : le dernier geste ; une minute sans rien, tout s'arrête.
+  let drift = false, touched = performance.now();
   let W = 0, H = 0, frame = 0, beat = 0, last = 0, yaw = .3, soma = null, runs = [], sparks = [], flash = 0, words = {};
   const lean = { x: 0, y: 0, tx: 0, ty: 0 };
   const watch = new MutationObserver(wake), size = new ResizeObserver(() => { fit(); wake(); });
@@ -147,11 +149,12 @@ export function start() {
   }
 
   function draw(now) {
+    if (drift && now - last < 26) { frame = requestAnimationFrame(draw); return; }
     frame = 0;
     const dt = Math.min(.05, (now - (last || now)) / 1000), top = document.getElementById('list')?.getBoundingClientRect().top || 0, s = stage(top, now), n = place();
     last = now;
     pen.clearRect(0, 0, W, H); pen.lineCap = 'round';
-    let moving = !!s && !calm.matches;
+    let moving = !!s && !calm.matches && !asleep(), busy = flash > 0;
     if (moving) { yaw += dt * .06; for (const k of ['x', 'y']) lean[k] += (lean['t' + k] - lean[k]) * Math.min(1, dt * 2.2); }
     if (s) {                                                         // jamais par-dessus la barre du haut : le titre passe dessous en défilant
       pen.save(); pen.beginPath(); pen.rect(0, top, W, H); pen.clip();
@@ -166,17 +169,20 @@ export function start() {
         const y = r.y - n.top - n.r, d = Math.max(0, (now - r.at) / 1000 * SPEED), head = y + way * d, tail = y + way * Math.max(0, d - 80), lo = Math.max(Math.min(head, tail), n.r ? -(W - n.x) : 0), hi = Math.min(Math.max(head, tail), all);
         if (hi > lo) { pen.strokeStyle = `rgba(${BLUE},${(1 - (now - r.at) / 1400).toFixed(3)})`; pen.lineWidth = 2; nerve(n, lo, hi); }
       }
-      moving ||= runs.length > 0;
+      busy ||= runs.length > 0;
       if (n.tab) {                                                  // la cellule de l'onglet ouvert : elle glisse le long du trait
         soma ??= n.tab;
-        if (Math.abs(n.tab - soma) > .4 && !calm.matches) { soma += (n.tab - soma) * .2; moving = true; } else soma = n.tab;
+        if (Math.abs(n.tab - soma) > .4 && !calm.matches) { soma += (n.tab - soma) * .2; busy = true; } else soma = n.tab;
         pen.drawImage(glow, n.x - 13, soma - 13, 26, 26);
         for (const [r, ink] of [[4.4, `rgb(${BLUE})`], [1.8, '#fff']]) { pen.fillStyle = ink; pen.beginPath(); pen.arc(n.x, soma, r, 0, 7); pen.fill(); }
       }
     } else runs = [];
-    if (moving) wake(); else last = 0;
+    if (moving || busy) { wake(); drift = !busy; } else last = 0;
   }
-  function wake() { frame ||= requestAnimationFrame(draw); }
+  function wake() { drift = false; frame ||= requestAnimationFrame(draw); }
+  /** La barre latérale reste souvent ouverte pendant une partie : personne n'y touche depuis une minute, l'arbre se pose. */
+  const asleep = () => performance.now() - touched > 60e3;
+  function touch() { const back = asleep(); touched = performance.now(); if (back) wake(); }
   /** Un signal sur le trait, depuis la hauteur `y`. */
   function fire(y) { if (calm.matches) return; runs = [...runs.slice(-3), { at: performance.now(), y }]; wake(); }
 
@@ -189,14 +195,16 @@ export function start() {
   on(window, 'resize', () => { fit(); wake(); });
   document.fonts?.ready.then(() => { if (!kill.signal.aborted) wake(); });
   on(document, 'scroll', wake, { capture: true });
-  on(document, 'pointerdown', () => { if (!calm.matches) { flash = 1; wake(); } });
+  on(document, 'keydown', touch);
+  on(document, 'wheel', touch);
+  on(document, 'pointerdown', () => { touch(); if (!calm.matches) { flash = 1; wake(); } });
   on(document, 'click', (e) => {                                   // un onglet : le signal part de sa cellule, quand elle arrive
     const tab = e.target.closest?.('#rail .tab, .nav a'); if (!tab) return;
     const r = tab.getBoundingClientRect(); setTimeout(() => { if (!kill.signal.aborted) fire(r.top + r.height / 2); }, 170);
   });
-  on(document, 'pointermove', (e) => { lean.tx = e.clientX / W - .5; lean.ty = e.clientY / H - .5; });
+  on(document, 'pointermove', (e) => { touch(); lean.tx = e.clientX / W - .5; lean.ty = e.clientY / H - .5; });
   // Au repos, un signal part de temps en temps.
-  beat = setInterval(() => { if (!document.hidden && soma && !runs.length) fire(soma); }, 7000);
+  beat = setInterval(() => { if (!document.hidden && !asleep() && soma && !runs.length) fire(soma); }, 7000);
 
   off = () => { kill.abort(); clearInterval(beat); cancelAnimationFrame(frame); watch.disconnect(); size.disconnect(); canvas.remove(); };
 }

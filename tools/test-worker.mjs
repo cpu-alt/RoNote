@@ -91,6 +91,15 @@ console.log('\nUn suivi et un refus demandés pendant une vérification');
   check('le suivi répond tout de suite', !!tr?.tracked?.[555]);
   const de = await send({ type: 'ronote:decline', tradeId: 777, kind: 'inbound', partner: 'bob', partnerId: 9 });
   check('le refus répond tout de suite', de?.ok === true);
+  // Roblox freine : le délai demandé remonte au popup, et rien n'est renvoyé depuis un onglet.
+  const before = route, tabsQuery = globalThis.chrome.tabs.query;
+  let relays = 0;
+  globalThis.chrome.tabs.query = async () => { relays++; return []; };
+  route = async (url, ...rest) => (url.includes('/trades/778/decline') ? new Response('{"errors":[{"code":0,"message":"Too many requests"}]}', { status: 429, headers: { 'retry-after': '7' } }) : before(url, ...rest));
+  const n429 = calls.length, slow = await send({ type: 'ronote:decline', tradeId: 778, kind: 'inbound' });
+  check('un refus freiné rend le statut et le délai de Roblox', slow?.status === 429 && slow.retryAfter === 7 && !slow.ok);
+  check('un refus freiné ne part qu\'une fois', calls.slice(n429).filter(c => c.includes('/778/decline')).length === 1 && relays === 0);
+  route = before; globalThis.chrome.tabs.query = tabsQuery;
   release();
   check('la vérification se termine', await waitFor(() => (store.get('state')?.lastOkAt || 0) > 0));
   await sleep(100);

@@ -5,6 +5,9 @@ l'utilisateur, pas la liste des commits.
 
 ## En préparation
 
+- **Refuser plusieurs trades à la suite** : les refus partent un par un. Si Roblox te limite, un message dit combien de secondes patienter, puis RoNote continue tout seul. Avant, le bouton revenait sans explication, et RoNote redemandait aussitôt, ce qui comptait double. Sur la page Roblox, un message dit aussi quand réessayer.
+- **Cacher les numéros de série** : seul le numéro est flouté. L’icône et l’étiquette LIMITED restent nettes, dans tous les thèmes.
+- **Thème Neuronal plus léger** : l’arbre animé demande environ deux fois moins de travail au PC, et se pose après une minute sans y toucher (barre latérale laissée ouverte pendant une partie).
 - **Licence** : le code de RoNote reste public, pour que chacun puisse vérifier ce que fait l’extension, mais il n’est plus sous licence MIT. Le lire et le construire pour soi reste permis ; le republier ou le reprendre dans un autre produit demande notre accord. Les versions jusqu’à la 2.22.0 restent sous MIT.
 - **Notifications refaites de fond en comble** :
   - une contre-offre est reconnue même si ton trade date de plusieurs heures. Avant, elle passait souvent pour un nouveau trade, ou « contré » arrivait seul ;

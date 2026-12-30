@@ -2781,7 +2781,7 @@ async function handleMessage(msg, sender = null) {
         }]);
         return { ok: true, via: res.via, state };
       } catch (e) {
-        return { error: String(e?.message || e) };
+        return { error: String(e?.message || e), status: e?.status || 0, retryAfter: e?.retryAfter || 0 };   // 429 : le popup attend et recommence
       }
     }
 

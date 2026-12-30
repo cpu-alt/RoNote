@@ -3178,3 +3178,16 @@ Mesuré sur la base de Neuronal avant de toucher au code :
 - **Les inventaires d'autres joueurs** (`noteInventory`, `shareInventories`) : notés par `collectiblesOf`, jamais lus pour ça.
   Case à part (`neuronalShareInv`), jamais allumée chez qui avait consenti à l'ancienne liste. Les écritures passent l'une après
   l'autre (`invChain`) : le Mass send en lit plusieurs à la fois, et `storage.session` n'a pas de transaction.
+
+## Test de vitesse et refus freinés (30 déc.)
+
+- `node tools/speed.mjs [dossier] [passages] --only=pages,repos,trades,web` : l'extension chargée dans un Chrome neuf (`Extensions.loadUnpacked`),
+  profil CPU rangé par fichier. Avant/après sur la même machine seulement, rien d'autre en route : ce sont des ordres de grandeur.
+- Mesuré le 30 déc. : 12 à 14 ms de RoNote sur une page publique de Roblox (400 à 750 ms de script au total), 12 ms pour ouvrir deux trades du banc.
+  Le vrai coût était l'arbre du thème Neuronal (`synapse.js`), redessiné à chaque image de l'écran. 30 images par seconde quand lui seul
+  bouge, pleine cadence pour un signal ou un clic, arrêt après 60 s sans geste (`asleep`). Au repos, par seconde : popup 48 → 27 ms,
+  réglages 94 → 42 ms ; les six autres thèmes sont à 3 à 6 ms.
+- **Refus freinés** : `apiPost` ne relaie plus un 429 par un onglet et rend `retryAfter`. Le popup tient la file (`sendDecline`, `nixing`) : un refus
+  à la fois, le délai de Roblox doublé à chaque échec de suite, abandon après 4 reprises ou au-delà de 120 s. File en mémoire, exprès : fermer RoNote
+  l'arrête, rien ne se refuse dans le dos du joueur. Sur roblox.com, `hook.js` signale le 429 et `send-quota.js` l'affiche, sans rejouer.
+- Essai : `tools/preview/popup.html?frein=1`. La limite réelle de Roblox n'est pas connue.

@@ -3,6 +3,8 @@
 "Injoignable": "Tak terjangkau",
 "l'extension n'a pas répondu : recharge la page": "ekstensi tidak merespons, muat ulang halaman",
 "Trop de requêtes : {who} nous met en pause {n} s.": "Terlalu banyak permintaan: {who} menahan kita {n} dtk.",
+"Roblox limite les refus : patiente {n} s. La suite part toute seule, garde RoNote ouvert.": "Roblox membatasi penolakan: tunggu {n} dtk. Sisanya terkirim sendiri, biarkan RoNote terbuka.",
+"Roblox limite encore les refus : réessaie dans une minute.": "Roblox masih membatasi penolakan: coba lagi semenit lagi.",
 "Chargement…": "Memuat…",
 "Initialisation…": "Menyiapkan…",
 "Surveillance en pause": "Pemantauan dijeda",

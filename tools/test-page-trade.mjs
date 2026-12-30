@@ -137,6 +137,7 @@ class Node {
   removeAttribute(k) { this.attrs.delete(k); }
   addEventListener(k, fn) { this.listeners.set(k, fn); }
   removeEventListener(k) { this.listeners.delete(k); }
+  get childNodes() { return this.children.length ? this.children : this.textContent ? [{ nodeType: 3, textContent: this.textContent }] : []; }
   attachShadow() { this.shadow = new Node(); return this.shadow; }
 }
 const parent = new Node(), left = new Node(), right = new Node();
@@ -239,19 +240,21 @@ assert.equal(bar().children.length, 2, 'Flex button removed on a trade that fell
 delete shown.sides[0].heading; delete shown.sides[1].heading; delete context.RoNoteFlex;
 const serial = new Node(); serial.textContent = '#123'; serial.closest = () => null;
 const serialLeaf = new Node(); serialLeaf.textContent = '#123'; serialLeaf.closest = () => null;
-serial.append(serialLeaf);
+const star = new Node(); star.textContent = ''; star.closest = () => null;   // l'étoile (ou le ruban LIMITED) à côté du numéro
+serial.append(star, serialLeaf);
+for (const n of [serial, star, serialLeaf]) n.querySelectorAll = () => n.children;
 serial.querySelector = selector => selector === 'button' ? null : new Node(); // image star inside badge
 left.querySelectorAll = selector => selector === '*' || selector.includes('serial') ? [serialLeaf] : [];
 a.pageItems[0][0].instances = [{ uaid: 99999, serial: 123 }];
 const opened = []; context.window = { open: (...args) => opened.push(args) };
 docListeners.scroll(); await flush();
 bar().children[0].listeners.get('click')();
-assert.equal(serial.style.filter, 'blur(5px)', 'privacy toggle blurs serial');
+assert.deepEqual([serialLeaf, serial, star].map(n => n.style.filter), ['blur(5px)', undefined, undefined], 'privacy toggle blurs the number only, never the limited badge');
 assert.equal(bar().children[0].getAttribute('aria-pressed'), 'true');
 serial.listeners.get('click')({ preventDefault() {}, stopImmediatePropagation() {} });
 assert.equal(opened[0][0], 'https://www.rolimons.com/uaid/99999', 'serial opens matching copy');
 bar().children[0].listeners.get('click')();
-assert.equal(serial.style.filter, undefined, 'second click restores serial');
+assert.equal(serialLeaf.style.filter, undefined, 'second click restores serial');
 serial.textContent = serialLeaf.textContent = '#456'; docListeners.scroll(); await flush();
 serial.listeners.get('click')({ preventDefault() {}, stopImmediatePropagation() {} });
 assert.equal(opened.length, 1, 'different serial must not open the wrong copy');

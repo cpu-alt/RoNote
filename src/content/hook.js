@@ -26,6 +26,8 @@
   // Accepter, refuser, annuler : la page dit seulement « c'est fait », RoNote relit alors ses listes sans attendre.
   const ACT_RE = /\/\/[^/]*roblox\.com\/(?:[^?#]*\/)?trades\/\d+\/(?:accept|decline)(?:$|[?#])/i;
   const acted = () => window.postMessage({ __ronote: 'trade-acted' }, location.origin);
+  // Trop de refus d'un coup : Roblox n'affiche qu'une erreur vague, RoNote dit combien de temps patienter (send-quota.js).
+  const limited = (header) => window.postMessage({ __ronote: 'trade-limited', seconds: Number(header('retry-after')) || Number(header('x-ratelimit-reset')) || 0 }, location.origin);
   const sent = (j, url = '') => {
     const id = j && typeof j === 'object' ? (j.id ?? j.tradeId) : null;
     if (!/^\d+$/.test(String(id ?? ''))) return;
@@ -72,7 +74,7 @@
         }
         const url = typeof args[0] === 'string' ? args[0] : args[0]?.url || '';
         const m = SEND_RE.test(url) ? null : TRADE_RE.exec(url);
-        if (ACT_RE.test(url)) res.then(r => { if (r?.ok) acted(); }, () => {});
+        if (ACT_RE.test(url)) res.then(r => { if (r?.ok) acted(); else if (r?.status === 429) limited(h => r.headers.get(h)); }, () => {});
         else if (m) {
           res.then(r => {
             if (!r?.ok) return;
@@ -466,7 +468,7 @@
         const isSend = SEND_RE.test(this.__ronoteUrl || '');
         const isAct = ACT_RE.test(this.__ronoteUrl || '');
         const m = isSend || isAct ? null : TRADE_RE.exec(this.__ronoteUrl || '');
-        if (isAct) this.addEventListener('load', () => { if (this.status >= 200 && this.status < 300) acted(); });
+        if (isAct) this.addEventListener('load', () => { if (this.status >= 200 && this.status < 300) acted(); else if (this.status === 429) limited(h => this.getResponseHeader(h)); });
         if (isSend) {
           this.addEventListener('load', () => {
             try {

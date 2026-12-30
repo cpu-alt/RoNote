@@ -97,4 +97,25 @@
     draw();                                              // l'heure de la prochaine place avance
   }
   timer = setInterval(tick, 1500);
+
+  // Refuser ou accepter trop vite sur la page : Roblox répond 429 (hook.js). On dit combien de temps patienter.
+  let note = null, noteTimer = null;
+  window.addEventListener('message', (e) => {
+    if (e.source !== window || e.origin !== location.origin || e.data?.__ronote !== 'trade-limited' || !alive()) return;
+    const asked = Math.min(300, Math.max(0, Math.ceil(Number(e.data.seconds) || 0))), until = Date.now() + (asked || 8) * 1000;
+    clearInterval(noteTimer); note?.remove();
+    note = document.createElement('div');
+    note.setAttribute('data-ronote', 'trade-limited');
+    note.setAttribute('role', 'status');
+    note.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483000;max-width:calc(100vw - 32px);padding:12px 18px;border-radius:12px;'
+      + 'background:#191b22;color:#fff;border:1px solid #f5a524;box-shadow:0 10px 30px rgba(0,0,0,.45);font:600 14px/1.35 "Builder Sans","Gotham SSm",Arial,sans-serif;font-variant-numeric:tabular-nums';
+    const paint = () => {
+      const n = Math.ceil((until - Date.now()) / 1000);
+      if (n <= 0) { clearInterval(noteTimer); note.remove(); return; }
+      note.textContent = asked ? L(`Roblox te limite : patiente ${n} s, puis réessaie.`, `Roblox is limiting you: wait ${n} s, then try again.`, `Roblox bremst dich: Warte ${n} s und versuch es dann erneut.`)
+        : L('Roblox te limite : patiente un instant, puis réessaie.', 'Roblox is limiting you: wait a moment, then try again.', 'Roblox bremst dich: Warte kurz und versuch es dann erneut.');
+    };
+    paint(); document.body.append(note);
+    noteTimer = setInterval(paint, 1000);
+  });
 })();

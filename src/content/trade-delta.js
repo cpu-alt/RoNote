@@ -1898,9 +1898,20 @@
       if (rec) { rec.click(event); return; }
     }
   }, true);
+  /** Ce qui se floute dans un badge : les éléments qui écrivent le numéro, jamais l'étoile ni le ruban LIMITED à côté. */
+  const inked = (el) => (!/\d/.test(el.textContent || '') ? [] : [el, ...el.querySelectorAll('*')]
+    .filter(n => [...n.childNodes].some(c => c.nodeType === 3 && c.textContent.trim())));
+  function blurSerial(el, rec, on = serialHidden) {
+    const want = on ? inked(el) : [];
+    for (const [n, before] of rec.blurred) if (!want.includes(n)) { n.style.filter = before; rec.blurred.delete(n); }
+    for (const n of want) {
+      if (!rec.blurred.has(n)) rec.blurred.set(n, n.style.filter);
+      n.style.filter = 'blur(5px)';
+    }
+  }
   /** Un numéro de série rendu tel que Roblox l'avait affiché. */
   function releaseSerial(el, rec) {
-    el.style.filter = rec.filter;
+    blurSerial(el, rec, false);
     el.style.cursor = rec.cursor;
     el.style.pointerEvents = rec.pointerEvents;
     el.removeEventListener('click', rec.click, true);
@@ -1929,7 +1940,7 @@
   function hideSerials(on) {
     serialHidden = on;
     paintSerialControl();
-    for (const [el, rec] of serialNodes) el.style.filter = serialHidden ? 'blur(5px)' : rec.filter;
+    for (const [el, rec] of serialNodes) blurSerial(el, rec);
     const sw = proofQ('[data-serials]');
     if (sw) sw.checked = on;
   }
@@ -1969,7 +1980,7 @@
         live.add(el);
         let rec = serialNodes.get(el);
         if (!rec) {
-          rec = { filter: el.style.filter, cursor: el.style.cursor, pointerEvents: el.style.pointerEvents,
+          rec = { blurred: new Map(), cursor: el.style.cursor, pointerEvents: el.style.pointerEvents,
             attrs: ['role', 'tabindex', 'aria-label', 'title'].map(name => [name, el.getAttribute(name)]) };
           rec.click = e => {
             e.preventDefault(); e.stopImmediatePropagation();
@@ -1982,7 +1993,7 @@
         }
         rec.url = url;
         el.style.pointerEvents = 'auto';
-        el.style.filter = serialHidden ? 'blur(5px)' : rec.filter;
+        blurSerial(el, rec);
         el.style.cursor = url ? 'pointer' : rec.cursor;
         if (url) {
           el.setAttribute('role', 'link'); el.setAttribute('tabindex', '0');

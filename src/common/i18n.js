@@ -36,6 +36,8 @@ const EN = {
   'Injoignable': 'Unreachable',
   "l'extension n'a pas répondu : recharge la page": 'the extension did not answer, reload the page',
   'Trop de requêtes : {who} nous met en pause {n} s.': 'Too many requests: {who} is holding us for {n}s.',
+  "Roblox limite les refus : patiente {n} s. La suite part toute seule, garde RoNote ouvert.": "Roblox is limiting declines: wait {n}s. The rest goes out on its own, keep RoNote open.",
+  "Roblox limite encore les refus : réessaie dans une minute.": "Roblox is still limiting declines: try again in a minute.",
   'Chargement…': 'Loading…',
   'Initialisation…': 'Initialising…',
   'Surveillance en pause': 'Monitoring paused',

@@ -668,7 +668,7 @@ function relayPost(url, body = '{}', extra = {}, method = 'POST') {
       }
       // Vérification en deux étapes exigée : Roblox décrit le défi dans ces en-têtes.
       const ch = ['rblx-challenge-id', 'rblx-challenge-type', 'rblx-challenge-metadata'].map(h => r.headers.get(h) || '');
-      return { ok: r.ok, status: r.status, body: await r.text(), ch };
+      return { ok: r.ok, status: r.status, body: await r.text(), ch, wait: Number(r.headers.get('retry-after')) || Number(r.headers.get('x-ratelimit-reset')) || 0 };
     } catch (e) {
       return { ok: false, status: 0, body: String(e) };
     }
@@ -766,9 +766,9 @@ async function apiPost(url, payload = {}, extra = {}, method = 'POST') {
   const sales = url.startsWith(SALES);
   if (sales && res?.ok) noteQuota(url, res, 'sales');
   if (res?.ok) return { ok: true, via: 'direct', body: await res.text().catch(() => '') };
-  // Freiné : le redemander depuis un onglet compterait double sur la même limite.
+  const pause = Number(res?.headers?.get?.('retry-after')) || Number(res?.headers?.get?.('x-ratelimit-reset')) || 0;
   if (sales && res?.status === 429) {
-    const wait = Number(res.headers.get('retry-after')) || Number(res.headers.get('x-ratelimit-reset')) || 10;
+    const wait = pause || 10;
     holdBack(url, wait, 'sales');
     throw new ApiError('HTTP 429', 429, wait);
   }
@@ -783,7 +783,8 @@ async function apiPost(url, payload = {}, extra = {}, method = 'POST') {
 
   // Le service worker n'a pas toujours le cookie ni le bon Origin. Depuis un
   // onglet Roblox, la requete est indistinguable de celle du site.
-  if (!relayed && only !== 'direct') relayed = await relayPost(url, body, extra, method);
+  // Freiné (429) : le redemander depuis un onglet compterait double sur la même limite.
+  if (!relayed && only !== 'direct' && res?.status !== 429) relayed = await relayPost(url, body, extra, method);
   if (relayed?.ok) {
     if (res?.status === 401 || res?.status === 403) tabFirst.add(hostOf(url));
     return { ok: true, via: 'onglet', body: relayed.body || '' };
@@ -802,7 +803,7 @@ async function apiPost(url, payload = {}, extra = {}, method = 'POST') {
     const msg = JSON.parse(text || '{}')?.errors?.[0]?.message;
     if (msg) reason = msg;
   } catch { /* corps illisible : on garde le statut */ }
-  throw Object.assign(new ApiError(reason, relayed?.status || res?.status || 0), { code });
+  throw Object.assign(new ApiError(reason, relayed?.status || res?.status || 0, relayed?.wait || pause), { code });
 }
 
 /* ================ vérification en deux étapes (2SV) ================

@@ -3,6 +3,8 @@
 "Injoignable": "Nicht erreichbar",
 "l'extension n'a pas répondu : recharge la page": "die Erweiterung hat nicht geantwortet, lade die Seite neu",
 "Trop de requêtes : {who} nous met en pause {n} s.": "Zu viele Anfragen: {who} pausiert uns für {n} s.",
+"Roblox limite les refus : patiente {n} s. La suite part toute seule, garde RoNote ouvert.": "Roblox bremst Ablehnungen: Warte {n} s. Der Rest geht von allein raus, lass RoNote offen.",
+"Roblox limite encore les refus : réessaie dans une minute.": "Roblox bremst Ablehnungen noch: Versuch es in einer Minute erneut.",
 "Chargement…": "Lädt…",
 "Initialisation…": "Initialisierung…",
 "Surveillance en pause": "Überwachung pausiert",

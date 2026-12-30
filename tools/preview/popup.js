@@ -618,6 +618,8 @@ const mockRuntime = {
         return { tracked: STATE.tracked };
       }
       case 'ronote:decline': {
+        // ?frein=1 : Roblox freine un refus sur trois (429, 3 s), pour voir la file et le compte à rebours.
+        if (new URLSearchParams(location.search).has('frein') && (globalThis.nixTries = (globalThis.nixTries || 0) + 1) % 3 === 2) return { error: 'Too many requests', status: 429, retryAfter: 3 };
         // On simule ce que fait le service worker : le trade disparait des
         // listes et le compteur baisse. Aucun appel reseau, evidemment.
         demoTell('decline', [...CARDS.inbound, ...CARDS.outbound].find(c => c.tradeId === msg.tradeId));
