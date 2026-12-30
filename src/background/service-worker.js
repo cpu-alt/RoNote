@@ -1845,7 +1845,7 @@ async function sendNewTrade(msg) {
     return { ok: true, via: res.via, tradeId, state: sentState, card };
   } catch (e) {
     if (e?.challenge) return askTwoStep(e.challenge, msg);      // Mass send : seulement si le code automatique est déverrouillé
-    return { error: String(e?.message || e), status: Number(e?.status) || 0 };
+    return { error: String(e?.message || e), status: Number(e?.status) || 0, retryAfter: e?.retryAfter || 0 };
   }
 }
 
@@ -2866,7 +2866,7 @@ async function handleMessage(msg, sender = null) {
         return { ok: true, via: res.via, state };
       } catch (e) {
         if (e?.challenge) return askTwoStep(e.challenge, msg);
-        return { error: String(e?.message || e) };
+        return { error: String(e?.message || e), status: e?.status || 0, retryAfter: e?.retryAfter || 0 };
       }
     }
 
@@ -2963,7 +2963,7 @@ async function handleMessage(msg, sender = null) {
         return { ok: true, via: res.via, state: after || state, card };
       } catch (e) {
         if (e?.challenge) return askTwoStep(e.challenge, msg);
-        return { error: String(e?.message || e) };
+        return { error: String(e?.message || e), status: e?.status || 0, retryAfter: e?.retryAfter || 0 };
       }
     }
 

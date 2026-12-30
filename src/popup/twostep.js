@@ -34,8 +34,10 @@ export const tsvText = (auto, media, mass = false) => (auto ? (mass ? TEXT.mass 
  * Le message d'un échec d'action. Après un code accepté (`codeOk`), il dit que le code n'y est pour rien
  * (12 déc., MYd : l'erreur arrivait juste après la saisie et passait pour un mauvais code).
  */
-export const failText = (res, why = res?.error || '?') => (res?.codeOk
-  ? t('Ton code est bon, mais Roblox refuse le trade : {why}', { why })
+export const failText = (res, why = res?.error || '?') => (res?.status === 429
+  // Roblox limite : le délai plutôt que son « Too many requests ». Rien ne repart tout seul, le geste peut déplacer des items.
+  ? (res.retryAfter ? t('Roblox te limite : patiente {n} s, puis réessaie.', { n: Math.ceil(res.retryAfter) }) : t('Roblox te limite : patiente un instant, puis réessaie.'))
+  : res?.codeOk ? t('Ton code est bon, mais Roblox refuse le trade : {why}', { why })
   : t('Échec : {why}', { why }));
 
 /** Le code automatique est-il prêt pour ce défi ? (un coffre pour ce compte, et Roblox demande l'application d'authentification) */

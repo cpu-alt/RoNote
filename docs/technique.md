@@ -3189,5 +3189,5 @@ Mesuré sur la base de Neuronal avant de toucher au code :
   réglages 94 → 42 ms ; les six autres thèmes sont à 3 à 6 ms.
 - **Refus freinés** : `apiPost` ne relaie plus un 429 par un onglet et rend `retryAfter`. Le popup tient la file (`sendDecline`, `nixing`) : un refus
   à la fois, le délai de Roblox doublé à chaque échec de suite, abandon après 4 reprises ou au-delà de 120 s. File en mémoire, exprès : fermer RoNote
-  l'arrête, rien ne se refuse dans le dos du joueur. Sur roblox.com, `hook.js` signale le 429 et `send-quota.js` l'affiche, sans rejouer.
+  l'arrête, rien ne se refuse dans le dos du joueur. Accepter, contrer, envoyer : `failText` donne le délai, sans reprise automatique (des items bougent). Sur roblox.com, `hook.js` signale le 429 et `send-quota.js` l'affiche, sans rejouer.
 - Essai : `tools/preview/popup.html?frein=1`. La limite réelle de Roblox n'est pas connue.

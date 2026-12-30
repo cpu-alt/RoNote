@@ -1095,7 +1095,7 @@ async function declineNow(tradeId, kind) {
     if (res?.status !== 429) return res;
     // Roblox freine : on attend ce qu'il demande (5 s s'il ne dit rien), deux fois plus à chaque refus de suite, puis on reprend tout seul.
     const wait = Math.ceil((Number(res.retryAfter) || 5) * 2 ** tries);
-    if (tries > 3 || wait > 120) return { ...res, error: t('Roblox limite encore les refus : réessaie dans une minute.') };
+    if (tries > 3 || wait > 120) return res;   // failText dit combien patienter
     await waitToast(wait);
   }
 }
